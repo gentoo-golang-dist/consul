@@ -7,7 +7,7 @@ GOTOOLS = \
 PACKAGES=$(shell go list ./... | grep -v '/vendor/')
 VETARGS?=-asmdecl -atomic -bool -buildtags -copylocks -methods \
          -nilfunc -printf -rangeloops -shift -structtags -unsafeptr
-BUILD_TAGS?=consul
+BUILD_TAGS?=ent
 
 # all builds binaries for all targets
 all: bin
