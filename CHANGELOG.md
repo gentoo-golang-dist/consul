@@ -3,16 +3,19 @@
 BACKWARDS INCOMPATIBILITIES:
 
 * Child process reaping support has been removed, along with the `reap` configuration option. Reaping is also done via [dumb-init](https://github.com/Yelp/dumb-init) in the [Consul Docker image](https://github.com/hashicorp/docker-consul), so removing it from Consul itself simplifies the code and eases future maintainence for Consul. If you are running Consul as PID 1 in a container you will need to arrange for a wrapper process to reap child processes. [GH-1988]
+* The api package's PreparedQuery.Delete() method now takes WriteOptions instead of QueryOptions. [GH-2417]
 
 FEATURES:
 
+* **AWS auto-discovery:** New `-retry-join-ec2` configuration options added to allow bootstrapping by automatically discovering AWS instances with a given tag key/value at startup. [GH-2459]
 * **Key/Value Store Command Line Interface:** New `consul kv` commands were added for easy access to all basic key/value store operations. [GH-2360]
 * **Snapshot/Restore:** A new /v1/snapshot HTTP endpoint and corresponding set of `consul snapshot` commands were added for easy point-in-time snapshots for disaster recovery. Snapshots include all state managed by Consul's Raft [consensus protocol](/docs/internals/consensus.html), including Key/Value Entries, Service Catalog, Prepared Queries, Sessions, and ACLs. Snapshots can be restored on the fly into a completely fresh cluster. [GH-2396]
 
 IMPROVEMENTS:
 
-* agent: New `-retry-join-ec2` options added to allow bootstrapping by automatically discovering AWS instances with a given tag key/value at startup. [GH-2459]
 * api: All session options can now be set when using `api.Lock()`. [GH-2372]
+* agent: Added the ability to bind Serf WAN and LAN to different interfaces than the general bind address. [GH-2007]
+* agent: Added a new `tls_skip_verify` configuration option for HTTP checks. [GH-1984]
 
 BUG FIXES:
 
@@ -23,6 +26,7 @@ BUG FIXES:
 * agent: Fixed a panic when both -dev and -bootstrap-expect flags were provided. [GH-2464]
 * dns: Fixed external services that pointed to consul addresses (CNAME records) not resolving to A-records. [GH-1228]
 * dns: Fixed an issue with SRV lookups where the service address was different from the node's. [GH-832]
+* dns: Fixed an issue where truncated records from a recursor query were improperly reported as errors. [GH-2384]
 * server: Fixed the port numbers in the sample JSON inside peers.info. [GH-2391]
 * ui: Fixed an XSS issue with the display of sessions and ACLs in the web UI. [GH-2456]
 
