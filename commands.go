@@ -158,6 +158,13 @@ func init() {
 			}, nil
 		},
 
+		"snapshot agent": func() (cli.Command, error) {
+			return &command.SnapshotAgentCommand{
+				ShutdownCh: makeShutdownCh(),
+				Ui:         ui,
+			}, nil
+		},
+
 		"snapshot restore": func() (cli.Command, error) {
 			return &command.SnapshotRestoreCommand{
 				Ui: ui,

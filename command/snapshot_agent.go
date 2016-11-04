@@ -1,0 +1,117 @@
+package command
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/snapshot"
+	"github.com/mitchellh/cli"
+)
+
+// SnapshotAgentCommand is a Command implementation that is used to run a
+// long-running process that takes periodic snapshots of a cluster and
+// optionally pushes them to offsite storage.
+type SnapshotAgentCommand struct {
+	ShutdownCh <-chan struct{}
+	Ui         cli.Ui
+}
+
+func (c *SnapshotAgentCommand) Help() string {
+	helpText := `
+Usage: consul snapshot agent [options]
+
+  Starts a long-running process that takes periodic snapshots of the state of
+  the Consul servers and optionally pushes them to offsite storage.
+
+  If ACLs are enabled, a management token must be supplied in order to perform
+  snapshot operations.
+
+  For a full list of options and examples, please see the Consul documentation.
+
+` + apiOptsText
+
+	return strings.TrimSpace(helpText)
+}
+
+func (c *SnapshotAgentCommand) Run(args []string) int {
+	cmdFlags := flag.NewFlagSet("get", flag.ContinueOnError)
+	cmdFlags.Usage = func() { c.Ui.Output(c.Help()) }
+
+	// Consul client flags.
+	httpAddr := HTTPAddrFlag(cmdFlags)
+	datacenter := cmdFlags.String("datacenter", "", "")
+	token := cmdFlags.String("token", "", "")
+
+	// Logging flags.
+	loggerConfig := &logger.Config{}
+	cmdFlags.StringVar(&loggerConfig.LogLevel, "log-level", "INFO", "")
+	cmdFlags.BoolVar(&loggerConfig.EnableSyslog, "syslog", false, "")
+	cmdFlags.StringVar(&loggerConfig.SyslogFacility, "syslog-facility", "LOCAL0", "")
+
+	// Snapshot agent flags.
+	agentConfig := &snapshot.AgentConfig{}
+	cmdFlags.DurationVar(&agentConfig.Interval, "interval", time.Hour, "")
+	cmdFlags.BoolVar(&agentConfig.Stale, "stale", false, "")
+
+	if err := cmdFlags.Parse(args); err != nil {
+		return 1
+	}
+
+	// Create the HTTP client.
+	apiConfig := api.DefaultConfig()
+	apiConfig.Address = *httpAddr
+	apiConfig.Datacenter = *datacenter
+	apiConfig.Token = *token
+	client, err := api.NewClient(apiConfig)
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
+		return 1
+	}
+
+	// Create the logger.
+	_, gatedWriter, _, logOutput, ok := logger.Setup(loggerConfig, c.Ui)
+	if !ok {
+		return 1
+	}
+	logger := log.New(logOutput, "", log.LstdFlags)
+
+	// Initialize the snapshot agent.
+	agent, err := snapshot.NewAgent(agentConfig, logger, client)
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
+		return 1
+	}
+
+	// Start flushing live logs since we are about to start the agent. All
+	// output after this point should go to the logger, not the UI.
+	gatedWriter.Flush()
+
+	// Start running the agent.
+	shutdownCh := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		agent.Run(shutdownCh)
+		wg.Done()
+	}()
+
+	// Wait for the shutdown signal, then notify the snapshotter and wait
+	// for it to clean up.
+	<-c.ShutdownCh
+	logger.Printf("[INFO] Shutdown triggered, waiting for agent to clean up...")
+	close(shutdownCh)
+	wg.Wait()
+
+	logger.Printf("[INFO] Snapshot agent shutdown")
+	return 0
+}
+
+func (c *SnapshotAgentCommand) Synopsis() string {
+	return "Periodically saves snapshots of Consul server state"
+}
