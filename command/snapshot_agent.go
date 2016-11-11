@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/hashicorp/consul/api"
@@ -92,21 +91,20 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	// output after this point should go to the logger, not the UI.
 	gatedWriter.Flush()
 
-	// Start running the agent.
-	shutdownCh := make(chan struct{})
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		agent.Run(shutdownCh)
-		wg.Done()
-	}()
-
 	// Wait for the shutdown signal, then notify the snapshotter and wait
 	// for it to clean up.
-	<-c.ShutdownCh
-	logger.Printf("[INFO] Shutdown triggered, waiting for agent to clean up...")
-	close(shutdownCh)
-	wg.Wait()
+	shutdownCh := make(chan struct{})
+	go func() {
+		<-c.ShutdownCh
+		logger.Printf("[INFO] Shutdown triggered, waiting for agent to clean up...")
+		close(shutdownCh)
+	}()
+
+	// Run the agent (this will block).
+	if err := agent.Run(shutdownCh); err != nil {
+		logger.Printf("[ERR] Snapshot agent error: %v", err)
+		return 1
+	}
 
 	logger.Printf("[INFO] Snapshot agent shutdown")
 	return 0

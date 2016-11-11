@@ -1,11 +1,16 @@
 package snapshot
 
 import (
+	"fmt"
 	"io"
 	"sort"
 )
 
 type SnapshotID int64
+
+func (s SnapshotID) String() string {
+	return fmt.Sprintf("snap:%d", s)
+}
 
 type SnapshotIDs []SnapshotID
 
