@@ -230,7 +230,7 @@ LEADER_WAIT:
 	// becomes leader again and tries taking snapshots.
 	check := &api.AgentCheckRegistration{
 		ID:        ttlID,
-		Name:      "Consul Snapshot Agent Successful Snapshots",
+		Name:      "Consul Snapshot Agent Saving Snapshots",
 		Notes:     "This check is periodically updated as long as the leader is successfully taking snapshots.",
 		ServiceID: serviceID,
 		AgentServiceCheck: api.AgentServiceCheck{
