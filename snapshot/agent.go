@@ -184,8 +184,6 @@ func (a *Agent) snapshot(id SnapshotID) error {
 }
 
 func (a *Agent) runSnapshots(serviceID string, shutdownCh chan struct{}) {
-	ttlID := fmt.Sprintf("%s:leader-ttl", serviceID)
-
 	// Arrange to give up any held lock any time we exit the goroutine so
 	// another agent can pick up without delay.
 	var lock *api.Lock
@@ -202,9 +200,23 @@ LEADER_WAIT:
 	default:
 	}
 
+	// If there's an existing TTL check, set it to critical immediately
+	// since we lost leadership. If any of this fails we move on, since
+	// it's a TTL check, so it should fail on its own.
+	ttlID := fmt.Sprintf("%s:snapshot-ttl", serviceID)
+	checks, err := a.client.Agent().Checks()
+	if err != nil {
+		a.logger.Printf("[WARN] Error trying to find existing check: %v", err)
+	} else {
+		if _, ok := checks[ttlID]; ok {
+			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
+				a.logger.Printf("[WARN] Failed to set agent TTL check to critical: %v", err)
+			}
+		}
+	}
+
 	// Wait to get the leader lock before running snapshots.
 	a.logger.Printf("[INFO] Waiting to obtain leadership...")
-	var err error
 	lock, err = a.client.LockKey("todo")
 	if err != nil {
 		a.logger.Printf("[ERR] Error trying to create leader lock (will retry): %v", err)
@@ -222,6 +234,7 @@ LEADER_WAIT:
 		// we closed the shutdown channel.
 		return
 	}
+	a.logger.Printf("[INFO] Obtained leadership")
 
 	// Install a leader check that is healthy as long as we are taking
 	// snapshots (we set this to 2X the interval). This also covers us if
@@ -245,28 +258,15 @@ LEADER_WAIT:
 		goto LEADER_WAIT
 	}
 
-	// We use this to immediately set the TTL check to warning if we get an
-	// error taking a snapshot, giving operators some early feedback. We
-	// need to make sure we don't keep setting it to warning, though, so that
-	// we let it go critical on its own.
+	// We use this to decide when to give up, even if we have the leader
+	// lock.
 	var failures int
-
-	// Run snapshots until we lose leadership or are shut down.
-	a.logger.Printf("[INFO] Obtained leadership")
 	for {
 		// Try to take a snapshot.
 		id := SnapshotID(time.Now().UTC().UnixNano())
 		a.logger.Printf("[DEBUG] Starting snapshot %q...", id)
 		if err := a.snapshot(id); err != nil {
 			a.logger.Printf("[ERR] Snapshot %q failed (will retry at next interval): %v", id, err)
-			if failures == 0 {
-				if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthWarning); err != nil {
-					a.logger.Printf("[ERR] Failed to set agent TTL check to warning (will give up leadership): %v", err)
-					lock.Unlock()
-					time.Sleep(retryTime)
-					goto LEADER_WAIT
-				}
-			}
 			failures++
 		} else {
 			a.logger.Printf("[INFO] Snapshot %q complete", id)
