@@ -183,6 +183,17 @@ func (a *Agent) snapshot(id SnapshotID) error {
 	return nil
 }
 
+func (a *Agent) hasCheck(checkID string) bool {
+	checks, err := a.client.Agent().Checks()
+	if err != nil {
+		a.logger.Printf("[ERR] Error trying to find existing check: %v", err)
+		return false
+	}
+
+	_, ok := checks[checkID]
+	return ok
+}
+
 func (a *Agent) runSnapshots(serviceID string, shutdownCh chan struct{}) {
 	// Arrange to give up any held lock any time we exit the goroutine so
 	// another agent can pick up without delay.
@@ -204,20 +215,15 @@ LEADER_WAIT:
 	// since we lost leadership. If any of this fails we move on, since
 	// it's a TTL check, so it should fail on its own.
 	ttlID := fmt.Sprintf("%s:snapshot-ttl", serviceID)
-	checks, err := a.client.Agent().Checks()
-	if err != nil {
-		a.logger.Printf("[WARN] Error trying to find existing check: %v", err)
-	} else {
-		if _, ok := checks[ttlID]; ok {
-			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
-				a.logger.Printf("[WARN] Failed to set agent TTL check to critical: %v", err)
-			}
+	if a.hasCheck(ttlID) {
+		if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
+			a.logger.Printf("[ERR] Failed to set agent TTL check to critical: %v", err)
 		}
 	}
 
 	// Wait to get the leader lock before running snapshots.
 	a.logger.Printf("[INFO] Waiting to obtain leadership...")
-	lock, err = a.client.LockKey("todo")
+	lock, err := a.client.LockKey("todo")
 	if err != nil {
 		a.logger.Printf("[ERR] Error trying to create leader lock (will retry): %v", err)
 		time.Sleep(retryTime)
@@ -239,23 +245,26 @@ LEADER_WAIT:
 	// Install a leader check that is healthy as long as we are taking
 	// snapshots (we set this to 2X the interval). This also covers us if
 	// this goroutine dies for some reason, so it's an active check. If this
-	// fails and we lose leadership, it will remain failed until this agent
-	// becomes leader again and tries taking snapshots.
-	check := &api.AgentCheckRegistration{
-		ID:        ttlID,
-		Name:      "Consul Snapshot Agent Saving Snapshots",
-		Notes:     "This check is periodically updated as long as the leader is successfully taking snapshots.",
-		ServiceID: serviceID,
-		AgentServiceCheck: api.AgentServiceCheck{
-			TTL:    (2 * a.config.Interval).String(),
-			Status: api.HealthPassing,
-		},
-	}
-	if err := a.client.Agent().CheckRegister(check); err != nil {
-		a.logger.Printf("[ERR] Failed to register TTL check (will give up leadership): %v", err)
-		lock.Unlock()
-		time.Sleep(retryTime)
-		goto LEADER_WAIT
+	// fails and we lose leadership, it will be marked critical immediately
+	// and remain critical until this agent becomes leader again and tries
+	// taking snapshots.
+	if !a.hasCheck(ttlID) {
+		check := &api.AgentCheckRegistration{
+			ID:        ttlID,
+			Name:      "Consul Snapshot Agent Saving Snapshots",
+			Notes:     "This check is periodically updated as long as the leader is successfully taking snapshots.",
+			ServiceID: serviceID,
+			AgentServiceCheck: api.AgentServiceCheck{
+				TTL:    (2 * a.config.Interval).String(),
+				Status: api.HealthPassing,
+			},
+		}
+		if err := a.client.Agent().CheckRegister(check); err != nil {
+			a.logger.Printf("[ERR] Failed to register TTL check (will give up leadership): %v", err)
+			lock.Unlock()
+			time.Sleep(retryTime)
+			goto LEADER_WAIT
+		}
 	}
 
 	// We use this to decide when to give up, even if we have the leader
@@ -271,12 +280,11 @@ LEADER_WAIT:
 		} else {
 			a.logger.Printf("[INFO] Snapshot %q complete", id)
 			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthPassing); err != nil {
-				a.logger.Printf("[ERR] Failed to refresh agent TTL check (will give up leadership): %v", err)
-				lock.Unlock()
-				time.Sleep(retryTime)
-				goto LEADER_WAIT
+				a.logger.Printf("[ERR] Failed to refresh agent TTL check: %v", err)
+				failures++
+			} else {
+				failures = 0
 			}
-			failures = 0
 		}
 
 		// See if we have failed too many times.
