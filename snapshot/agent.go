@@ -278,7 +278,7 @@ LEADER_WAIT:
 			a.logger.Printf("[ERR] Snapshot %q failed (will retry at next interval): %v", id, err)
 			failures++
 		} else {
-			a.logger.Printf("[INFO] Snapshot %q complete", id)
+			a.logger.Printf("[INFO] Saved snapshot %q", id)
 			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthPassing); err != nil {
 				a.logger.Printf("[ERR] Failed to refresh agent TTL check: %v", err)
 				failures++
