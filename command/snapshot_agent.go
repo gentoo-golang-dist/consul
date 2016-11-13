@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -63,6 +64,10 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	cmdFlags.StringVar(&agentConfig.LockKey, "lock-key", "consul-snapshot/lock", "")
 	cmdFlags.IntVar(&agentConfig.MaxFailures, "max-failures", 3, "")
 
+	// Librarian flags.
+	var snapshotPath string
+	cmdFlags.StringVar(&snapshotPath, "snapshot-path", ".", "")
+
 	if err := cmdFlags.Parse(args); err != nil {
 		return 1
 	}
@@ -85,12 +90,19 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 		return 1
 	}
 
-	// TODO
-	librarian, err := snapshot.NewFileLibrarian("/tmp/todo")
+	// Create the file librarian (we will support other librarian types in
+	// the future).
+	snapshotPath, err = filepath.Abs(snapshotPath)
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
+		return 1
+	}
+	librarian, err := snapshot.NewFileLibrarian(snapshotPath)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error creating file librarian: %v", err))
 		return 1
 	}
+	logger.Printf("[INFO] Storing snapshots at %q", snapshotPath)
 
 	// Initialize the snapshot agent.
 	agent, err := snapshot.NewAgent(agentConfig, logger, client, librarian)
