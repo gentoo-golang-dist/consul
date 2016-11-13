@@ -14,32 +14,37 @@ const agentTTL = 30 * time.Second
 const retryTime = 10 * time.Second
 
 type AgentConfig struct {
-	Interval time.Duration
-	Stale    bool
+	Interval   time.Duration
+	Retain     int
+	AllowStale bool
+
+	Service         string
+	DeregisterAfter time.Duration
+
+	LockKey     string
+	MaxFailures int
 }
 
 type Agent struct {
 	config    *AgentConfig
 	logger    *log.Logger
 	client    *api.Client
-	id        string
 	librarian Librarian
+	id        string
 }
 
-func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client) (*Agent, error) {
+func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
 	agent := &Agent{
-		config: config,
-		logger: logger,
-		client: client,
+		config:    config,
+		logger:    logger,
+		client:    client,
+		librarian: librarian,
 	}
 
+	// Generate a unique ID for this agent so we can disambiguate different
+	// instances on the same machine.
 	var err error
 	agent.id, err = uuid.GenerateUUID()
-	if err != nil {
-		return nil, err
-	}
-
-	agent.librarian, err = NewFileLibrarian("/tmp/todo")
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +55,7 @@ func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client) (*Age
 func (a *Agent) register(serviceID string) error {
 	service := &api.AgentServiceRegistration{
 		ID:   serviceID,
-		Name: "consul-snapshot",
+		Name: a.config.Service,
 	}
 	if err := a.client.Agent().ServiceRegister(service); err != nil {
 		return err
@@ -61,7 +66,7 @@ func (a *Agent) register(serviceID string) error {
 
 func (a *Agent) Run(shutdownCh chan struct{}) error {
 	// Do the initial service registration.
-	serviceID := fmt.Sprintf("consul-snapshot:%s", a.id)
+	serviceID := fmt.Sprintf("%s:%s", a.config.Service, a.id)
 	if err := a.register(serviceID); err != nil {
 		return err
 	}
@@ -138,7 +143,7 @@ REGISTER:
 		AgentServiceCheck: api.AgentServiceCheck{
 			TTL:    agentTTL.String(),
 			Status: api.HealthPassing,
-			DeregisterCriticalServiceAfter: "60s", // todo
+			DeregisterCriticalServiceAfter: a.config.DeregisterAfter.String(),
 		},
 	}
 	if err := a.client.Agent().CheckRegister(check); err != nil {
@@ -164,8 +169,11 @@ REGISTER:
 }
 
 func (a *Agent) snapshot(id SnapshotID) error {
-	// TODO - stale
-	snap, _, err := a.client.Snapshot().Save(nil)
+	q := &api.QueryOptions{
+		AllowStale: a.config.AllowStale,
+	}
+
+	snap, _, err := a.client.Snapshot().Save(q)
 	if err != nil {
 		return err
 	}
@@ -175,8 +183,7 @@ func (a *Agent) snapshot(id SnapshotID) error {
 		return err
 	}
 
-	// TODO - retain count plumbed in.
-	if err := Rotate(a.librarian, 5); err != nil {
+	if err := Rotate(a.librarian, a.config.Retain); err != nil {
 		return err
 	}
 
@@ -223,7 +230,7 @@ LEADER_WAIT:
 
 	// Wait to get the leader lock before running snapshots.
 	a.logger.Printf("[INFO] Waiting to obtain leadership...")
-	lock, err := a.client.LockKey("todo")
+	lock, err := a.client.LockKey(a.config.LockKey)
 	if err != nil {
 		a.logger.Printf("[ERR] Error trying to create leader lock (will retry): %v", err)
 		time.Sleep(retryTime)
@@ -288,7 +295,7 @@ LEADER_WAIT:
 		}
 
 		// See if we have failed too many times.
-		if failures > 3 { // todo
+		if failures > a.config.MaxFailures {
 			a.logger.Printf("[WARN] Too many snapshot failures (will give up leadership)")
 			lock.Unlock()
 			time.Sleep(retryTime)

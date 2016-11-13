@@ -56,11 +56,23 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	// Snapshot agent flags.
 	agentConfig := &snapshot.AgentConfig{}
 	cmdFlags.DurationVar(&agentConfig.Interval, "interval", time.Hour, "")
-	cmdFlags.BoolVar(&agentConfig.Stale, "stale", false, "")
+	cmdFlags.IntVar(&agentConfig.Retain, "retain", 5, "")
+	cmdFlags.BoolVar(&agentConfig.AllowStale, "stale", false, "")
+	cmdFlags.StringVar(&agentConfig.Service, "service", "consul-snapshot", "")
+	cmdFlags.DurationVar(&agentConfig.DeregisterAfter, "deregister-after", 72*time.Hour, "")
+	cmdFlags.StringVar(&agentConfig.LockKey, "lock-key", "consul-snapshot/lock", "")
+	cmdFlags.IntVar(&agentConfig.MaxFailures, "max-failures", 3, "")
 
 	if err := cmdFlags.Parse(args); err != nil {
 		return 1
 	}
+
+	// Create the logger.
+	_, gatedWriter, _, logOutput, ok := logger.Setup(loggerConfig, c.Ui)
+	if !ok {
+		return 1
+	}
+	logger := log.New(logOutput, "", log.LstdFlags)
 
 	// Create the HTTP client.
 	apiConfig := api.DefaultConfig()
@@ -73,15 +85,15 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 		return 1
 	}
 
-	// Create the logger.
-	_, gatedWriter, _, logOutput, ok := logger.Setup(loggerConfig, c.Ui)
-	if !ok {
+	// TODO
+	librarian, err := snapshot.NewFileLibrarian("/tmp/todo")
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error creating file librarian: %v", err))
 		return 1
 	}
-	logger := log.New(logOutput, "", log.LstdFlags)
 
 	// Initialize the snapshot agent.
-	agent, err := snapshot.NewAgent(agentConfig, logger, client)
+	agent, err := snapshot.NewAgent(agentConfig, logger, client, librarian)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
 		return 1
