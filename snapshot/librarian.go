@@ -24,7 +24,7 @@ type Librarian interface {
 	List() (SnapshotIDs, error)
 }
 
-func Rotate(l Librarian, retain int) (int, error) {
+func Rotate(l Librarian, retain int, limit int) (int, error) {
 	ids, err := l.List()
 	if err != nil {
 		return 0, err
@@ -35,6 +35,10 @@ func Rotate(l Librarian, retain int) (int, error) {
 	for n, id := range ids {
 		if n < retain {
 			continue
+		}
+
+		if n >= retain+limit {
+			break
 		}
 
 		if err := l.Delete(id); err != nil {
