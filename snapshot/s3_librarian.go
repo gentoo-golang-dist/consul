@@ -129,6 +129,11 @@ func (l *S3Librarian) List() (SnapshotIDs, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// We don't expect to have a huge number of objects, especially with our
+	// prefix filter, so we don't deal with the complexity of pagination.
+	// This will at least let us know if we need it without getting confused
+	// and eating snapshots.
 	if *resp.IsTruncated {
 		return nil, fmt.Errorf("truncated S3 responses not supported")
 	}
