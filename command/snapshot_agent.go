@@ -28,7 +28,8 @@ func (c *SnapshotAgentCommand) Help() string {
 Usage: consul snapshot agent [options]
 
   Starts a long-running process that takes periodic snapshots of the state of
-  the Consul servers and optionally pushes them to offsite storage.
+  the Consul servers and optionally pushes them to offsite storage. This command
+  is only available in Consul Enterprise.
 
   If ACLs are enabled, a management token must be supplied in order to perform
   snapshot operations.
