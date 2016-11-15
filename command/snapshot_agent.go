@@ -70,11 +70,11 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 
 	// S3 librarian flags.
 	var s3Config snapshot.S3LibrarianConfig
-	cmdFlags.StringVar(&s3Config.AccessKeyID, "s3-access-key-id", "", "")
-	cmdFlags.StringVar(&s3Config.SecretAccessKey, "s3-secret-access-key", "", "")
-	cmdFlags.StringVar(&s3Config.Region, "s3-region", "", "")
-	cmdFlags.StringVar(&s3Config.Bucket, "s3-bucket", "", "")
-	cmdFlags.StringVar(&s3Config.KeyPrefix, "s3-key-prefix", "consul-snapshot", "")
+	cmdFlags.StringVar(&s3Config.AccessKeyID, "aws-access-key-id", "", "")
+	cmdFlags.StringVar(&s3Config.SecretAccessKey, "aws-secret-access-key", "", "")
+	cmdFlags.StringVar(&s3Config.Region, "aws-s3-region", "", "")
+	cmdFlags.StringVar(&s3Config.Bucket, "aws-s3-bucket", "", "")
+	cmdFlags.StringVar(&s3Config.KeyPrefix, "aws-s3-key-prefix", "consul-snapshot", "")
 
 	if err := cmdFlags.Parse(args); err != nil {
 		return 1
