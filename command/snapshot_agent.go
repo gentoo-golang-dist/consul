@@ -34,7 +34,93 @@ Usage: consul snapshot agent [options]
 
   For a full list of options and examples, please see the Consul documentation.
 
-` + apiOptsText
+` + apiOptsText + `
+
+Snapshot Options:
+
+  -interval               Interval at which to perform snapshots as a time with
+                          a unit suffix, which can be "s", "m", "h" for seconds,
+                          minutes, or hours. If 0 is provided, the agent will
+                          take a single snapshot and then exit, which is useful
+                          for running snapshots via batch jobs. Defaults to "1h".
+
+  -lock-key               A prefix in Consul's key-value store used to coordinate
+                          between different instances of the snapshot agent in
+                          order to only have one active instance at a time. For
+                          highly available operation of the snapshot agent,
+                          simply run multiple instances. All instances must be
+                          configured with the same lock key in order to properly
+                          coordinate. Defaults to "consul-snapshot/lock".
+
+  -max-failures           Number of snapshot failures after which the snapshot
+                          agent will give up leadership. In a highly available
+                          operation with multiple snapshot agents available, this
+                          gives another agent a chance to take over if an agent
+                          is experiencing issues, such as running out of disk
+                          space for snapshots. Defaults to 3.
+
+  -retain                 Number of snapshots to retain. After each snapshot is
+                          taken, the oldest snapshots will start to be deleted
+                          in order to retain at most this many snapshots. If
+                          this is set to 0, the agent will not perform this and
+                          snapshots will accumulate forever. Defaults to 30.
+
+Local Storage Options:
+
+  -snapshot-path          Location to store snapshots locally. The default
+                          behavior of the snapshot agent is to store snapshots
+                          locally in this directory, which must exist and be
+                          writable by the agent. Defaults to "." to use the
+                          current working directory. If an alternate storage
+                          option is configured, then local storage will be
+                          disabled and this option will be ignored.
+
+Amazon S3 Storage Options:
+
+  -aws-access-key-id      These arguments supply authentication information for
+  -aws-secret-access-key  connecting to AWS. These may also be supplied using
+                          the following alternative methods:
+
+                          - AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment
+                            variables
+                          - A credentials file (~/.aws/credentials) or the file at
+                            the path specified by the AWS_SHARED_CREDENTIALS_FILE
+                            environment variable
+                          - ECS task role metadata (container-specific)
+                          - EC2 instance role metadata
+
+  -aws-s3-bucket          S3 bucket to use. Required for S3 storage, and setting
+                          this disables local storage.
+
+  -aws-s3-key-prefix      Prefix to use for snapshot files in S3. Defaults to
+                          "consul-snapshot".
+
+  -aws-s3-region          S3 region to use. Required for S3 storage.
+
+Agent Options:
+
+  -deregister-after       An interval, after which if the agent is unhealthy it
+                          will be automatically deregistered from Consul. This is
+                          a time with a unit suffix, which can be "s", "m", "h"
+                          for seconds, minutes, or hours. If 0 is provided, this
+                          will be disabled. Defaults to "72h".
+
+  -log-level              Controls verbosity of snapshot agent logs. Valid options
+                          are "TRACE", "DEBUG", "INFO", "WARN", "ERR". Defaults
+                          to "INFO".
+
+  -service                The service name to used when registering the agent
+                          with Consul. Registering helps monitor running agents
+                          and the leader registers an additional health check to
+                          monitor that snapshots are taking place. Defaults to
+                          "consul-snapshot".
+
+  -syslog                 This enables forwarding logs to syslog. Defaults to
+                          false.
+
+  -syslog-facility        Sets the facility to use for forwarding logs to syslog.
+                          Defaults to "LOCAL0".
+`
 
 	return strings.TrimSpace(helpText)
 }
@@ -66,7 +152,7 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 
 	// Local librarian flags.
 	var snapshotPath string
-	cmdFlags.StringVar(&snapshotPath, "local-snapshot-path", ".", "")
+	cmdFlags.StringVar(&snapshotPath, "snapshot-path", ".", "")
 
 	// S3 librarian flags.
 	var s3Config snapshot.S3LibrarianConfig
