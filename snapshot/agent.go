@@ -10,29 +10,77 @@ import (
 	"github.com/hashicorp/go-uuid"
 )
 
-const agentTTL = 30 * time.Second
-const retryTime = 10 * time.Second
+const (
+	// agentTTL controls the TTL of the "agent alive" check, and also
+	// determines how often we poll the agent to check on service
+	// registration.
+	agentTTL = 30 * time.Second
 
+	// retryTime is used as a dead time before retrying a failed operation,
+	// and is also used when trying to give up leadership to another
+	// instance.
+	retryTime = 10 * time.Second
+)
+
+// AgentConfig configures a snapshot agent.
 type AgentConfig struct {
-	Interval   time.Duration
-	Retain     int
+	// Interval is how often to take snapshots. If set to zero, then the
+	// agent will take a single snapshot and then exit.
+	Interval time.Duration
+
+	// Retain is how many snapshots to keep with the given librarian. If
+	// set to zero, then the agent will never delete any snapshots. This
+	// is also used to regulate how quickly we delete old snapshots (we
+	// delete 2X this value so that we don't delete in huge batches).
+	Retain int
+
+	// AllowStale, if true, allows snapshots from non-leader servers.
 	AllowStale bool
 
-	Service         string
+	// Service is the name to use when registering this agent as a Consul
+	// service.
+	Service string
+
+	// DeregisterAfter controls how long the "agent alive" check can be in a
+	// failed state before we let Consul deregister this agent. Setting this
+	// to zero will disable automatic deregistration.
 	DeregisterAfter time.Duration
 
-	LockKey     string
+	// LockKey is the prefix in Consul's key-value store to use for leader
+	// election. This allows multiple instances of the agent to be run
+	// simultaneously with one active and automatic failover.
+	LockKey string
+
+	// MaxFailures is the number of snapshot-related failures before this
+	// agent will give up leadership and attempt to let another instance
+	// take over. This allows an agent that is able to hold the leader lock
+	// signal to others that it's in a degraded state.
 	MaxFailures int
 }
 
+// Agent is a snapshot agent that can run as a daemon or in a one-shot mode for
+// batch jobs.
 type Agent struct {
-	config    *AgentConfig
-	logger    *log.Logger
-	client    *api.Client
+	// config is the configuration of the agent as given at create time.
+	config *AgentConfig
+
+	// logger is used to present information once the agent is running.
+	logger *log.Logger
+
+	// client is used to interact with Consul to take snapshots.
+	client *api.Client
+
+	// librarian manages storage of snapshots.
 	librarian Librarian
-	id        string
+
+	// id is a UUID for this instance of the snapshot agent, which is used
+	// for service registration to disambiguate different instances on the
+	// same host.
+	id string
 }
 
+// NewAgent returns a snapshot agent with the given configuration and
+// dependencies.
 func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
 	agent := &Agent{
 		config:    config,
@@ -42,7 +90,7 @@ func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, libra
 	}
 
 	// Generate a unique ID for this agent so we can disambiguate different
-	// instances on the same machine.
+	// instances on the same host.
 	var err error
 	agent.id, err = uuid.GenerateUUID()
 	if err != nil {
@@ -52,6 +100,7 @@ func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, libra
 	return agent, nil
 }
 
+// register is used to register this agent with Consul service discovery.
 func (a *Agent) register(serviceID string) error {
 	service := &api.AgentServiceRegistration{
 		ID:   serviceID,
@@ -64,7 +113,16 @@ func (a *Agent) register(serviceID string) error {
 	return nil
 }
 
+// Run is a long-lived routine that will take snapshots at the given
+// interval until the shutdownCh is closed. This will block until that
+// happens. It will perform leader election and register this agent with
+// Consul's service discovery, with some associated health checks.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
+	// You need to call RunOnce for one-shot mode.
+	if a.config.Interval <= 0 {
+		return fmt.Errorf("interval must be > 0 for daemon mode")
+	}
+
 	// Do the initial service registration.
 	serviceID := fmt.Sprintf("%s:%s", a.config.Service, a.id)
 	if err := a.register(serviceID); err != nil {
@@ -97,6 +155,8 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 	return nil
 }
 
+// RunOnce runs a snapshot in one-shot mode, which is useful for batch jobs. It
+// doesn't do leader election or register with Consul's service discovery.
 func (a *Agent) RunOnce() error {
 	if err := a.snapshotAndRotate(); err != nil {
 		return err
@@ -105,6 +165,8 @@ func (a *Agent) RunOnce() error {
 	return nil
 }
 
+// runRegister is a long-running goroutine that ensures this agent is registered
+// with Consul's service discovery. It will run until the shutdownCh is closed.
 func (a *Agent) runRegister(serviceID string, shutdownCh chan struct{}) {
 	for {
 	REGISTER_CHECK:
@@ -132,6 +194,8 @@ func (a *Agent) runRegister(serviceID string, shutdownCh chan struct{}) {
 	}
 }
 
+// runTTL is a long-running goroutine that registers an "agent alive" TTL health
+// check and services it periodically. It will run until the shutdownCh is closed.
 func (a *Agent) runTTL(serviceID string, shutdownCh chan struct{}) {
 	ttlID := fmt.Sprintf("%s:agent-ttl", serviceID)
 
@@ -176,45 +240,9 @@ REGISTER:
 	}
 }
 
-func (a *Agent) snapshotAndRotate() error {
-	q := &api.QueryOptions{
-		AllowStale: a.config.AllowStale,
-	}
-
-	snap, _, err := a.client.Snapshot().Save(q)
-	if err != nil {
-		return err
-	}
-	defer snap.Close()
-
-	id := SnapshotID(time.Now().UTC().UnixNano())
-	if err := a.librarian.Create(id, snap); err != nil {
-		return err
-	}
-	a.logger.Printf("[INFO] Saved snapshot %d", id)
-
-	if a.config.Retain > 0 {
-		n, err := Rotate(a.librarian, a.config.Retain, 2*a.config.Retain)
-		if err != nil {
-			return err
-		}
-		a.logger.Printf("[DEBUG] Rotated snapshots (deleted %d)", n)
-	}
-
-	return nil
-}
-
-func (a *Agent) hasCheck(checkID string) bool {
-	checks, err := a.client.Agent().Checks()
-	if err != nil {
-		a.logger.Printf("[ERR] Error trying to find existing check: %v", err)
-		return false
-	}
-
-	_, ok := checks[checkID]
-	return ok
-}
-
+// runSnapshots is a long-running goroutine that will perform a leader election,
+// register a "snapshots healthy" TTL check and periodically service it, and
+// perform the actual snapshots. It will run until the shutdownCh is closed.
 func (a *Agent) runSnapshots(serviceID string, shutdownCh chan struct{}) {
 	// Arrange to give up any held lock any time we exit the goroutine so
 	// another agent can pick up without delay.
@@ -324,4 +352,47 @@ LEADER_WAIT:
 			return
 		}
 	}
+}
+
+// snapshotAndRotate performs a single cycle of taking a snapshot and rotating
+// it in to the library, and possibly deleting some old snapshots.
+func (a *Agent) snapshotAndRotate() error {
+	q := &api.QueryOptions{
+		AllowStale: a.config.AllowStale,
+	}
+
+	snap, _, err := a.client.Snapshot().Save(q)
+	if err != nil {
+		return err
+	}
+	defer snap.Close()
+
+	id := SnapshotID(time.Now().UTC().UnixNano())
+	if err := a.librarian.Create(id, snap); err != nil {
+		return err
+	}
+	a.logger.Printf("[INFO] Saved snapshot %d", id)
+
+	if a.config.Retain > 0 {
+		n, err := Rotate(a.librarian, a.config.Retain, 2*a.config.Retain)
+		if err != nil {
+			return err
+		}
+		a.logger.Printf("[DEBUG] Rotated snapshots (deleted %d)", n)
+	}
+
+	return nil
+}
+
+// hasCheck is a helper that queries the Consul agent and checks to see if it
+// has the given check registered.
+func (a *Agent) hasCheck(checkID string) bool {
+	checks, err := a.client.Agent().Checks()
+	if err != nil {
+		a.logger.Printf("[ERR] Error trying to find existing check: %v", err)
+		return false
+	}
+
+	_, ok := checks[checkID]
+	return ok
 }

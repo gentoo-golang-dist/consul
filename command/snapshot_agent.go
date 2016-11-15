@@ -22,6 +22,7 @@ type SnapshotAgentCommand struct {
 	Ui         cli.Ui
 }
 
+// Help returns information about this command's configuration and usage.
 func (c *SnapshotAgentCommand) Help() string {
 	helpText := `
 Usage: consul snapshot agent [options]
@@ -69,8 +70,7 @@ Local Storage Options:
 
   -snapshot-path          Location to store snapshots locally. The default
                           behavior of the snapshot agent is to store snapshots
-                          locally in this directory, which must exist and be
-                          writable by the agent. Defaults to "." to use the
+                          locally in this directory. Defaults to "." to use the
                           current working directory. If an alternate storage
                           option is configured, then local storage will be
                           disabled and this option will be ignored.
@@ -125,6 +125,16 @@ Agent Options:
 	return strings.TrimSpace(helpText)
 }
 
+// Synopsis returns a one line description of the command for higher-level
+// summaries of available commands.
+func (c *SnapshotAgentCommand) Synopsis() string {
+	return "Periodically saves snapshots of Consul server state"
+}
+
+// Run is the main work routine for the snapshot agent. This returns an error
+// code with the results of running the agent, which will be plumbed to the exit
+// code for the process. If you are not configured for one-shot mode this will
+// block until interrupted.
 func (c *SnapshotAgentCommand) Run(args []string) int {
 	cmdFlags := flag.NewFlagSet("get", flag.ContinueOnError)
 	cmdFlags.Usage = func() { c.Ui.Output(c.Help()) }
@@ -243,8 +253,4 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	}
 
 	return 0
-}
-
-func (c *SnapshotAgentCommand) Synopsis() string {
-	return "Periodically saves snapshots of Consul server state"
 }

@@ -9,11 +9,15 @@ import (
 	"regexp"
 )
 
+// LocalLibrarian stores snapshots in a local directory.
 type LocalLibrarian struct {
+	// path points to the local directory to use for snapshots.
 	path string
 }
 
+// NewLocalLibrarian returns a new local librarian for the given path.
 func NewLocalLibrarian(path string) (*LocalLibrarian, error) {
+	// TODO try to create if it doesn't exist.
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to stat path %q: %v", path, err)
@@ -25,8 +29,10 @@ func NewLocalLibrarian(path string) (*LocalLibrarian, error) {
 	return &LocalLibrarian{path}, nil
 }
 
+// nameRegExp lets us filter the path's contents for snapshots.
 var nameRegExp = regexp.MustCompile(`^consul-(\d+).snap$`)
 
+// makeFileName returns a file name for the given snapshot ID and suffix.
 func (l *LocalLibrarian) makeFileName(id SnapshotID, suffix string) string {
 	if suffix == "" {
 		suffix = ".snap"
@@ -34,6 +40,7 @@ func (l *LocalLibrarian) makeFileName(id SnapshotID, suffix string) string {
 	return fmt.Sprintf("consul-%d%s", id, suffix)
 }
 
+// See Librarian.
 func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
 	// Create the file with a suffix that indicates it's a temp snapshot.
 	temp := filepath.Join(l.path, l.makeFileName(id, ".tmp"))
@@ -70,6 +77,7 @@ func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
 	return nil
 }
 
+// See Librarian.
 func (l *LocalLibrarian) Delete(id SnapshotID) error {
 	final := filepath.Join(l.path, l.makeFileName(id, ""))
 	if err := os.Remove(final); err != nil {
@@ -78,6 +86,7 @@ func (l *LocalLibrarian) Delete(id SnapshotID) error {
 	return nil
 }
 
+// See Librarian.
 func (l *LocalLibrarian) List() (SnapshotIDs, error) {
 	contents, err := ioutil.ReadDir(l.path)
 	if err != nil {

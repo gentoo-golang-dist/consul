@@ -14,20 +14,45 @@ import (
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
 )
 
+// S3LibrarianConfig configures an S3 librarian.
 type S3LibrarianConfig struct {
+	// AccessKeyID and SecretAccessKey are used to supply authentication
+	// information for AWS. If these aren't supplied we will also use:
+	// - AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment
+	// variables
+	// - A credentials file (~/.aws/credentials) or the file at
+	// the path specified by the AWS_SHARED_CREDENTIALS_FILE
+	// environment variable
+	// - ECS task role metadata (container-specific)
+	// - EC2 instance role metadata
 	AccessKeyID     string
 	SecretAccessKey string
-	Region          string
-	Bucket          string
-	KeyPrefix       string
+
+	// Region is the AWS region where the bucket resides.
+	Region string
+
+	// Bucket is the S3 bucket to use for snapshots.
+	Bucket string
+
+	// KeyPrefix is the path in the bucket to use for snapshots.
+	KeyPrefix string
 }
 
+// S3Librarian stores snapshots in Amazon's S3.
 type S3Librarian struct {
-	config   *S3LibrarianConfig
-	client   *s3.S3
+	// config is the configuration of the librarian as given at create time.
+	config *S3LibrarianConfig
+
+	// client is an S3 client used to list and delete snapshots.
+	client *s3.S3
+
+	// uploader is an upload manager used to create new snapshots.
 	uploader *s3manager.Uploader
 }
 
+// NewS3Librarian returns an S3 librarian with the given configuration. See
+// S3LibrarianConfig for details on where the AWS authentication information can
+// come from.
 func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 	awsConfig := &aws.Config{
 		Region: &config.Region,
@@ -57,14 +82,17 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 	}, nil
 }
 
+// keyRegExp lets us filter S3's contents for snapshots.
 var keyRegExp = regexp.MustCompile(`^consul-(\d+).snap$`)
 
+// makeKey returns a key name for the given snapshot ID.
 func (l *S3Librarian) makeKey(id SnapshotID) *string {
 	base := fmt.Sprintf("consul-%d.snap", id)
 	key := path.Join(l.config.KeyPrefix, base)
 	return &key
 }
 
+// See Librarian.
 func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 	req := &s3manager.UploadInput{
 		Bucket: &l.config.Bucket,
@@ -78,6 +106,7 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 	return nil
 }
 
+// See Librarian.
 func (l *S3Librarian) Delete(id SnapshotID) error {
 	req := &s3.DeleteObjectInput{
 		Bucket: &l.config.Bucket,
@@ -90,6 +119,7 @@ func (l *S3Librarian) Delete(id SnapshotID) error {
 	return nil
 }
 
+// See Librarian.
 func (l *S3Librarian) List() (SnapshotIDs, error) {
 	req := &s3.ListObjectVersionsInput{
 		Bucket: &l.config.Bucket,
