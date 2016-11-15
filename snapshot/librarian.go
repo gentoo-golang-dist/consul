@@ -9,7 +9,7 @@ import (
 type SnapshotID int64
 
 func (s SnapshotID) String() string {
-	return fmt.Sprintf("snap:%d", s)
+	return fmt.Sprintf("%d", s)
 }
 
 type SnapshotIDs []SnapshotID
@@ -24,12 +24,13 @@ type Librarian interface {
 	List() (SnapshotIDs, error)
 }
 
-func Rotate(l Librarian, retain int) error {
+func Rotate(l Librarian, retain int) (int, error) {
 	ids, err := l.List()
 	if err != nil {
-		return err
+		return 0, err
 	}
 
+	var deleted int
 	sort.Sort(sort.Reverse(ids))
 	for n, id := range ids {
 		if n < retain {
@@ -37,9 +38,10 @@ func Rotate(l Librarian, retain int) error {
 		}
 
 		if err := l.Delete(id); err != nil {
-			return err
+			return deleted, err
 		}
+		deleted++
 	}
 
-	return nil
+	return deleted, nil
 }

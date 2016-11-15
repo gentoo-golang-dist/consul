@@ -57,7 +57,7 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	// Snapshot agent flags.
 	agentConfig := &snapshot.AgentConfig{}
 	cmdFlags.DurationVar(&agentConfig.Interval, "interval", time.Hour, "")
-	cmdFlags.IntVar(&agentConfig.Retain, "retain", 5, "")
+	cmdFlags.IntVar(&agentConfig.Retain, "retain", 30, "")
 	cmdFlags.BoolVar(&agentConfig.AllowStale, "stale", false, "")
 	cmdFlags.StringVar(&agentConfig.Service, "service", "consul-snapshot", "")
 	cmdFlags.DurationVar(&agentConfig.DeregisterAfter, "deregister-after", 72*time.Hour, "")

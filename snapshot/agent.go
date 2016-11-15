@@ -99,7 +99,7 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 
 func (a *Agent) RunOnce() error {
 	id := SnapshotID(time.Now().UTC().UnixNano())
-	if err := a.snapshot(id); err != nil {
+	if err := a.snapshotAndRotate(id); err != nil {
 		return err
 	}
 
@@ -177,9 +177,7 @@ REGISTER:
 	}
 }
 
-func (a *Agent) snapshot(id SnapshotID) error {
-	a.logger.Printf("[DEBUG] Starting snapshot %q...", id)
-
+func (a *Agent) snapshotAndRotate(id SnapshotID) error {
 	q := &api.QueryOptions{
 		AllowStale: a.config.AllowStale,
 	}
@@ -193,12 +191,16 @@ func (a *Agent) snapshot(id SnapshotID) error {
 	if err := a.librarian.Create(id, snap); err != nil {
 		return err
 	}
+	a.logger.Printf("[INFO] Saved snapshot %q", id)
 
-	if err := Rotate(a.librarian, a.config.Retain); err != nil {
-		return err
+	if a.config.Retain > 0 {
+		n, err := Rotate(a.librarian, a.config.Retain)
+		if err != nil {
+			return err
+		}
+		a.logger.Printf("[DEBUG] Rotated snapshots (deleted %d old)", n)
 	}
 
-	a.logger.Printf("[INFO] Saved snapshot %q", id)
 	return nil
 }
 
@@ -292,7 +294,7 @@ LEADER_WAIT:
 	for {
 		// Try to take a snapshot.
 		id := SnapshotID(time.Now().UTC().UnixNano())
-		if err := a.snapshot(id); err != nil {
+		if err := a.snapshotAndRotate(id); err != nil {
 			a.logger.Printf("[ERR] Snapshot %q failed (will retry at next interval): %v", id, err)
 			failures++
 		} else {
