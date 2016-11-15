@@ -64,9 +64,17 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	cmdFlags.StringVar(&agentConfig.LockKey, "lock-key", "consul-snapshot/lock", "")
 	cmdFlags.IntVar(&agentConfig.MaxFailures, "max-failures", 3, "")
 
-	// Librarian flags.
+	// Local librarian flags.
 	var snapshotPath string
-	cmdFlags.StringVar(&snapshotPath, "snapshot-path", ".", "")
+	cmdFlags.StringVar(&snapshotPath, "local-snapshot-path", ".", "")
+
+	// S3 librarian flags.
+	var s3Config snapshot.S3LibrarianConfig
+	cmdFlags.StringVar(&s3Config.AccessKeyID, "s3-access-key-id", "", "")
+	cmdFlags.StringVar(&s3Config.SecretAccessKey, "s3-secret-access-key", "", "")
+	cmdFlags.StringVar(&s3Config.Region, "s3-region", "", "")
+	cmdFlags.StringVar(&s3Config.Bucket, "s3-bucket", "", "")
+	cmdFlags.StringVar(&s3Config.KeyPrefix, "s3-key-prefix", "consul-snapshot", "")
 
 	if err := cmdFlags.Parse(args); err != nil {
 		return 1
@@ -90,19 +98,28 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 		return 1
 	}
 
-	// Create the file librarian (we will support other librarian types in
-	// the future).
-	snapshotPath, err = filepath.Abs(snapshotPath)
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
-		return 1
+	// If they gave an S3 bucket make the S3 librarian, otherwise fall back
+	// to the local librarian.
+	var librarian snapshot.Librarian
+	if s3Config.Bucket != "" {
+		librarian, err = snapshot.NewS3Librarian(&s3Config)
+		if err != nil {
+			c.Ui.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
+			return 1
+		}
+	} else {
+		snapshotPath, err = filepath.Abs(snapshotPath)
+		if err != nil {
+			c.Ui.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
+			return 1
+		}
+		librarian, err = snapshot.NewLocalLibrarian(snapshotPath)
+		if err != nil {
+			c.Ui.Error(fmt.Sprintf("Error creating local librarian: %v", err))
+			return 1
+		}
+		logger.Printf("[INFO] Storing snapshots at %q", snapshotPath)
 	}
-	librarian, err := snapshot.NewFileLibrarian(snapshotPath)
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error creating file librarian: %v", err))
-		return 1
-	}
-	logger.Printf("[INFO] Storing snapshots at %q", snapshotPath)
 
 	// Initialize the snapshot agent.
 	agent, err := snapshot.NewAgent(agentConfig, logger, client, librarian)
