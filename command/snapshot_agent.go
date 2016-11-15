@@ -141,13 +141,21 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 		close(shutdownCh)
 	}()
 
-	// Run the agent (this will block).
-	if err := agent.Run(shutdownCh); err != nil {
-		logger.Printf("[ERR] Snapshot agent error: %v", err)
-		return 1
+	// Run the agent in blocking mode, or one-shot, depending on the
+	// interval.
+	if agentConfig.Interval > 0 {
+		if err := agent.Run(shutdownCh); err != nil {
+			logger.Printf("[ERR] Snapshot agent error: %v", err)
+			return 1
+		}
+		logger.Printf("[INFO] Snapshot agent shutdown")
+	} else {
+		if err := agent.RunOnce(); err != nil {
+			logger.Printf("[ERR] Snapshot error: %v", err)
+			return 1
+		}
 	}
 
-	logger.Printf("[INFO] Snapshot agent shutdown")
 	return 0
 }
 

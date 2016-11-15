@@ -97,6 +97,15 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 	return nil
 }
 
+func (a *Agent) RunOnce() error {
+	id := SnapshotID(time.Now().UTC().UnixNano())
+	if err := a.snapshot(id); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (a *Agent) runRegister(serviceID string, shutdownCh chan struct{}) {
 	for {
 	REGISTER_CHECK:
@@ -169,6 +178,8 @@ REGISTER:
 }
 
 func (a *Agent) snapshot(id SnapshotID) error {
+	a.logger.Printf("[DEBUG] Starting snapshot %q...", id)
+
 	q := &api.QueryOptions{
 		AllowStale: a.config.AllowStale,
 	}
@@ -187,6 +198,7 @@ func (a *Agent) snapshot(id SnapshotID) error {
 		return err
 	}
 
+	a.logger.Printf("[INFO] Saved snapshot %q", id)
 	return nil
 }
 
@@ -280,12 +292,10 @@ LEADER_WAIT:
 	for {
 		// Try to take a snapshot.
 		id := SnapshotID(time.Now().UTC().UnixNano())
-		a.logger.Printf("[DEBUG] Starting snapshot %q...", id)
 		if err := a.snapshot(id); err != nil {
 			a.logger.Printf("[ERR] Snapshot %q failed (will retry at next interval): %v", id, err)
 			failures++
 		} else {
-			a.logger.Printf("[INFO] Saved snapshot %q", id)
 			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthPassing); err != nil {
 				a.logger.Printf("[ERR] Failed to refresh agent TTL check: %v", err)
 				failures++
