@@ -198,7 +198,7 @@ func (a *Agent) snapshotAndRotate(id SnapshotID) error {
 		if err != nil {
 			return err
 		}
-		a.logger.Printf("[DEBUG] Rotated snapshots (deleted %d old)", n)
+		a.logger.Printf("[DEBUG] Rotated snapshots (deleted %d old snapshot)", n)
 	}
 
 	return nil
