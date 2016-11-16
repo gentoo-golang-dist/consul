@@ -173,7 +173,15 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	cmdFlags.StringVar(&s3Config.Bucket, "aws-s3-bucket", "", "")
 	cmdFlags.StringVar(&s3Config.KeyPrefix, "aws-s3-key-prefix", "consul-snapshot", "")
 
+	// Parse and validate the flags.
 	if err := cmdFlags.Parse(args); err != nil {
+		return 1
+	}
+
+	// Make sure they specify both required S3 args, otherwise there will be
+	// a confusing low-level error from the AWS client.
+	if (s3Config.Region == "") != (s3Config.Bucket == "") {
+		c.Ui.Error("S3 requires -aws-s3-region and -aws-s3-bucket to both be set")
 		return 1
 	}
 
