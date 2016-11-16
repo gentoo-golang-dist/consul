@@ -154,12 +154,12 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	// Snapshot agent flags.
 	agentConfig := &snapshot.AgentConfig{}
 	cmdFlags.DurationVar(&agentConfig.Interval, "interval", time.Hour, "")
-	cmdFlags.IntVar(&agentConfig.Retain, "retain", 30, "")
+	cmdFlags.UintVar(&agentConfig.Retain, "retain", 30, "")
 	cmdFlags.BoolVar(&agentConfig.AllowStale, "stale", false, "")
 	cmdFlags.StringVar(&agentConfig.Service, "service", "consul-snapshot", "")
 	cmdFlags.DurationVar(&agentConfig.DeregisterAfter, "deregister-after", 72*time.Hour, "")
 	cmdFlags.StringVar(&agentConfig.LockKey, "lock-key", "consul-snapshot/lock", "")
-	cmdFlags.IntVar(&agentConfig.MaxFailures, "max-failures", 3, "")
+	cmdFlags.UintVar(&agentConfig.MaxFailures, "max-failures", 3, "")
 
 	// Local librarian flags.
 	var snapshotPath string

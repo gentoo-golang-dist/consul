@@ -32,7 +32,7 @@ type AgentConfig struct {
 	// set to zero, then the agent will never delete any snapshots. This
 	// is also used to regulate how quickly we delete old snapshots (we
 	// delete 2X this value so that we don't delete in huge batches).
-	Retain int
+	Retain uint
 
 	// AllowStale, if true, allows snapshots from non-leader servers.
 	AllowStale bool
@@ -51,11 +51,11 @@ type AgentConfig struct {
 	// simultaneously with one active and automatic failover.
 	LockKey string
 
-	// MaxFailures is the number of snapshot-related failures before this
-	// agent will give up leadership and attempt to let another instance
-	// take over. This allows an agent that is able to hold the leader lock
-	// signal to others that it's in a degraded state.
-	MaxFailures int
+	// MaxFailures is the number of snapshot-related failures after which,
+	// this agent will give up leadership and attempt to let another
+	// instance take over. This allows an agent that is able to hold the
+	// leader lock signal to others that it's in a degraded state.
+	MaxFailures uint
 }
 
 // Agent is a snapshot agent that can run as a daemon or in a one-shot mode for
@@ -117,11 +117,11 @@ func (a *Agent) register(serviceID string) error {
 // interval until the shutdownCh is closed. This will block until that
 // happens. It will perform leader election and register this agent with
 // Consul's service discovery, with some associated health checks. If the
-// interval is <= 0 this will run once and exit without leader election or
+// interval is == 0 this will run once and exit without leader election or
 // service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
 	// See if we can shortcut to one-shot mode.
-	if a.config.Interval <= 0 {
+	if a.config.Interval == 0 {
 		return a.snapshotAndRotate()
 	}
 
@@ -310,7 +310,7 @@ LEADER_WAIT:
 
 	// We use this to decide when to give up, even if we have the leader
 	// lock.
-	var failures int
+	var failures uint
 	for {
 		// Try to take a snapshot.
 		if err := a.snapshotAndRotate(); err != nil {
@@ -366,7 +366,8 @@ func (a *Agent) snapshotAndRotate() error {
 	a.logger.Printf("[INFO] Saved snapshot %d", id)
 
 	if a.config.Retain > 0 {
-		n, err := Rotate(a.librarian, a.config.Retain, 2*a.config.Retain)
+		retain := int(a.config.Retain)
+		n, err := Rotate(a.librarian, retain, 2*retain)
 		if err != nil {
 			return err
 		}
