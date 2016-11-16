@@ -116,11 +116,13 @@ func (a *Agent) register(serviceID string) error {
 // Run is a long-lived routine that will take snapshots at the given
 // interval until the shutdownCh is closed. This will block until that
 // happens. It will perform leader election and register this agent with
-// Consul's service discovery, with some associated health checks.
+// Consul's service discovery, with some associated health checks. If the
+// interval is <= 0 this will run once and exit without leader election or
+// service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
-	// You need to call RunOnce for one-shot mode.
+	// See if we can shortcut to one-shot mode.
 	if a.config.Interval <= 0 {
-		return fmt.Errorf("interval must be > 0 for daemon mode")
+		return a.snapshotAndRotate()
 	}
 
 	// Do the initial service registration.
@@ -149,16 +151,6 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 
 	// Clean up.
 	if err := a.client.Agent().ServiceDeregister(serviceID); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// RunOnce runs a snapshot in one-shot mode, which is useful for batch jobs. It
-// doesn't do leader election or register with Consul's service discovery.
-func (a *Agent) RunOnce() error {
-	if err := a.snapshotAndRotate(); err != nil {
 		return err
 	}
 
