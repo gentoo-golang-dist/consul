@@ -47,17 +47,9 @@ func Rotate(l Librarian, retain int, limit int) (int, error) {
 	}
 
 	var deleted int
-	sort.Sort(sort.Reverse(ids))
-	for n, id := range ids {
-		if n < retain {
-			continue
-		}
-
-		if n >= retain+limit {
-			break
-		}
-
-		if err := l.Delete(id); err != nil {
+	sort.Sort(ids)
+	for i := 0; (i < (len(ids) - retain)) && (i < limit); i++ {
+		if err := l.Delete(ids[i]); err != nil {
 			return deleted, err
 		}
 		deleted++
