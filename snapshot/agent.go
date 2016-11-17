@@ -42,8 +42,8 @@ type AgentConfig struct {
 	Service string
 
 	// DeregisterAfter controls how long the "agent alive" check can be in a
-	// failed state before we let Consul deregister this agent. Setting this
-	// to zero will disable automatic deregistration.
+	// critical state before we let Consul deregister this agent. Setting
+	// this to zero will disable automatic deregistration.
 	DeregisterAfter time.Duration
 
 	// LockKey is the prefix in Consul's key-value store to use for leader
