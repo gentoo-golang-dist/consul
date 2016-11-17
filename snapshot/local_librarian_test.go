@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -46,6 +47,14 @@ func TestLocalLibrarian(t *testing.T) {
 		}
 		if !bytes.Equal(contents, written) {
 			t.Fatalf("bad: %v vs. %v", contents, written)
+		}
+
+		info, err := os.Stat(filename)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Fatalf("bad: %x", perm)
 		}
 
 		expected = append(expected, id)
@@ -88,5 +97,34 @@ func TestLocalLibrarian(t *testing.T) {
 	}
 	if !bytes.Equal(safeContents, written) {
 		t.Fatalf("bad: %v vs. %v", safeContents, written)
+	}
+}
+
+func TestLocalLibrarian_Path_Issues(t *testing.T) {
+	dir, err := ioutil.TempDir("", "librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
+	// Give a file that's not a directory.
+	badPath := filepath.Join(dir, "bad")
+	if err := ioutil.WriteFile(badPath, []byte{}, os.ModePerm); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	_, err = NewLocalLibrarian(badPath)
+	if err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Make a directory on the fly.
+	newPath := filepath.Join(dir, "new", "dir", "please")
+	l, err := NewLocalLibrarian(newPath)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := l.Create(1234, bytes.NewBufferString("hello")); err != nil {
+		t.Fatalf("err: %v", err)
 	}
 }

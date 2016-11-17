@@ -17,13 +17,18 @@ type LocalLibrarian struct {
 
 // NewLocalLibrarian returns a new local librarian for the given path.
 func NewLocalLibrarian(path string) (*LocalLibrarian, error) {
-	// TODO try to create if it doesn't exist.
 	info, err := os.Stat(path)
-	if err != nil {
-		return nil, fmt.Errorf("failed to stat path %q: %v", path, err)
-	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("path %q is not a directory")
+	if os.IsNotExist(err) {
+		if err := os.MkdirAll(path, 0700); err != nil {
+			return nil, fmt.Errorf("failed to create %q: %v", path, err)
+		}
+	} else {
+		if err != nil {
+			return nil, fmt.Errorf("failed to stat path %q: %v", path, err)
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("path %q is not a directory")
+		}
 	}
 
 	return &LocalLibrarian{path}, nil
@@ -44,7 +49,7 @@ func (l *LocalLibrarian) makeFileName(id SnapshotID, suffix string) string {
 func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
 	// Create the file with a suffix that indicates it's a temp snapshot.
 	temp := filepath.Join(l.path, l.makeFileName(id, ".tmp"))
-	t, err := os.Create(temp)
+	t, err := os.OpenFile(temp, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create snapshot: %v", err)
 	}
