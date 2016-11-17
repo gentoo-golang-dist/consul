@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go/aws/defaults"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/s3"
+	"github.com/aws/aws-sdk-go/service/s3/s3iface"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
 )
 
@@ -43,11 +44,41 @@ type S3Librarian struct {
 	// config is the configuration of the librarian as given at create time.
 	config *S3LibrarianConfig
 
+	// proxy connects us to AWS.
+	proxy liteS3
+}
+
+// liteS3 is a tiny version of the S3 interface with just the bits we use here,
+// and it abstracts over the fact that we have an uploader and a regular S3 client.
+// This allows for much easier mocking for unit tests.
+type liteS3 interface {
+	Upload(*s3manager.UploadInput) (*s3manager.UploadOutput, error)
+	DeleteObject(*s3.DeleteObjectInput) (*s3.DeleteObjectOutput, error)
+	ListObjectVersions(*s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error)
+}
+
+// realS3 adds the s3Lite interface to the real AWS client and uploader.
+type realS3 struct {
 	// client is an S3 client used to list and delete snapshots.
-	client *s3.S3
+	client s3iface.S3API
 
 	// uploader is an upload manager used to create new snapshots.
 	uploader *s3manager.Uploader
+}
+
+// See s3manager.Uploader.
+func (s *realS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, error) {
+	return s.uploader.Upload(input)
+}
+
+// See s3iface.S3API.
+func (s *realS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutput, error) {
+	return s.client.DeleteObject(input)
+}
+
+// See s3iface.S3API.
+func (s *realS3) ListObjectVersions(input *s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
+	return s.client.ListObjectVersions(input)
 }
 
 // NewS3Librarian returns an S3 librarian with the given configuration. See
@@ -74,11 +105,16 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 	if err != nil {
 		return nil, err
 	}
+	client := s3.New(s)
+	uploader := s3manager.NewUploaderWithClient(client)
+	proxy := &realS3{
+		client:   client,
+		uploader: uploader,
+	}
 
 	return &S3Librarian{
-		config:   config,
-		client:   s3.New(s),
-		uploader: s3manager.NewUploader(s),
+		config: config,
+		proxy:  proxy,
 	}, nil
 }
 
@@ -99,7 +135,7 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 		Key:    l.makeKey(id),
 		Body:   snap,
 	}
-	if _, err := l.uploader.Upload(req); err != nil {
+	if _, err := l.proxy.Upload(req); err != nil {
 		return err
 	}
 
@@ -112,7 +148,7 @@ func (l *S3Librarian) Delete(id SnapshotID) error {
 		Bucket: &l.config.Bucket,
 		Key:    l.makeKey(id),
 	}
-	if _, err := l.client.DeleteObject(req); err != nil {
+	if _, err := l.proxy.DeleteObject(req); err != nil {
 		return err
 	}
 
@@ -125,7 +161,7 @@ func (l *S3Librarian) List() (SnapshotIDs, error) {
 		Bucket: &l.config.Bucket,
 		Prefix: &l.config.KeyPrefix,
 	}
-	resp, err := l.client.ListObjectVersions(req)
+	resp, err := l.proxy.ListObjectVersions(req)
 	if err != nil {
 		return nil, err
 	}
