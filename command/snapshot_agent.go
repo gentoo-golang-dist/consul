@@ -27,9 +27,15 @@ func (c *SnapshotAgentCommand) Help() string {
 	helpText := `
 Usage: consul snapshot agent [options]
 
-  Starts a long-running process that takes periodic snapshots of the state of
-  the Consul servers and optionally pushes them to offsite storage. This command
-  is only available in Consul Enterprise.
+  The snapshot agent takes snapshots of the state of the Consul servers and
+  saves them locally, or pushes them to an optional remote storage service.
+
+  The agent can be run as a long-running daemon process or in a one-shot mode
+  from a batch job. As a long-running daemon, the agent will perform a leader
+  election so multiple processes can be run in a highly available fashion with
+  automatic failover. In daemon mode, the agent will also register itself with
+  Consul as a service, along with health checks that show the agent is alive
+  and able to take snapshots.
 
   If ACLs are enabled, a management token must be supplied in order to perform
   snapshot operations.
@@ -67,6 +73,29 @@ Snapshot Options:
                           this is set to 0, the agent will not perform this and
                           snapshots will accumulate forever. Defaults to 30.
 
+Agent Options:
+
+  -deregister-after       An interval, after which if the agent is unhealthy it
+                          will be automatically deregistered from Consul service.
+                          discovery. This is a time with a unit suffix, which
+                          can be "s", "m", "h" for seconds, minutes, or hours.
+                          If 0 is provided, this will be disabled. Defaults to "72h".
+
+  -log-level              Controls verbosity of snapshot agent logs. Valid options
+                          are "TRACE", "DEBUG", "INFO", "WARN", "ERR". Defaults
+                          to "INFO".
+
+  -service                The service name to used when registering the agent
+                          with Consul. Registering helps monitor running agents
+                          and the leader registers an additional health check to
+                          monitor that snapshots are taking place. Defaults to
+                          "consul-snapshot".
+
+  -syslog                 This enables forwarding logs to syslog. Defaults to
+                          false.
+
+  -syslog-facility        Sets the facility to use for forwarding logs to syslog.
+                          Defaults to "LOCAL0".
 Local Storage Options:
 
   -snapshot-path          Location to store snapshots locally. The default
@@ -84,9 +113,9 @@ Amazon S3 Storage Options:
 
                           - AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment
                             variables
-                          - A credentials file (~/.aws/credentials) or the file at
+                          - A credentials file (~/.aws/credentials or the file at
                             the path specified by the AWS_SHARED_CREDENTIALS_FILE
-                            environment variable
+                            environment variable)
                           - ECS task role metadata (container-specific)
                           - EC2 instance role metadata
 
@@ -97,30 +126,6 @@ Amazon S3 Storage Options:
                           "consul-snapshot".
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
-
-Agent Options:
-
-  -deregister-after       An interval, after which if the agent is unhealthy it
-                          will be automatically deregistered from Consul. This is
-                          a time with a unit suffix, which can be "s", "m", "h"
-                          for seconds, minutes, or hours. If 0 is provided, this
-                          will be disabled. Defaults to "72h".
-
-  -log-level              Controls verbosity of snapshot agent logs. Valid options
-                          are "TRACE", "DEBUG", "INFO", "WARN", "ERR". Defaults
-                          to "INFO".
-
-  -service                The service name to used when registering the agent
-                          with Consul. Registering helps monitor running agents
-                          and the leader registers an additional health check to
-                          monitor that snapshots are taking place. Defaults to
-                          "consul-snapshot".
-
-  -syslog                 This enables forwarding logs to syslog. Defaults to
-                          false.
-
-  -syslog-facility        Sets the facility to use for forwarding logs to syslog.
-                          Defaults to "LOCAL0".
 `
 
 	return strings.TrimSpace(helpText)
