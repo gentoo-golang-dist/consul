@@ -6,14 +6,19 @@ import (
 	"io/ioutil"
 	"reflect"
 	"sort"
+	"sync"
 	"testing"
 )
 
 type testLibrarian struct {
+	sync.RWMutex
 	snaps SnapshotIDs
 }
 
 func (l *testLibrarian) Create(id SnapshotID, snap io.Reader) error {
+	l.Lock()
+	defer l.Unlock()
+
 	if _, err := io.Copy(ioutil.Discard, snap); err != nil {
 		return err
 	}
@@ -22,6 +27,9 @@ func (l *testLibrarian) Create(id SnapshotID, snap io.Reader) error {
 }
 
 func (l *testLibrarian) Delete(id SnapshotID) error {
+	l.Lock()
+	defer l.Unlock()
+
 	for i, _ := range l.snaps {
 		if l.snaps[i] == id {
 			l.snaps = append(l.snaps[:i], l.snaps[i+1:]...)
@@ -32,6 +40,9 @@ func (l *testLibrarian) Delete(id SnapshotID) error {
 }
 
 func (l *testLibrarian) List() (SnapshotIDs, error) {
+	l.RLock()
+	defer l.RUnlock()
+
 	snaps := make(SnapshotIDs, len(l.snaps))
 	copy(snaps, l.snaps)
 	return snaps, nil
@@ -145,7 +156,9 @@ func TestLibrarian_Rotate(t *testing.T) {
 		},
 	}
 	for i, c := range cases {
-		l := &testLibrarian{c.input}
+		l := &testLibrarian{}
+		l.snaps = c.input
+
 		n, err := Rotate(l, c.retain, c.limit)
 		if err != nil {
 			t.Fatalf("err (case %d): %v", i, err)
