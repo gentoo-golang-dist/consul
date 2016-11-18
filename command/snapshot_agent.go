@@ -18,8 +18,9 @@ import (
 // long-running process that takes periodic snapshots of a cluster and
 // optionally pushes them to offsite storage.
 type SnapshotAgentCommand struct {
-	ShutdownCh <-chan struct{}
-	Ui         cli.Ui
+	ShutdownCh   <-chan struct{}
+	Ui           cli.Ui
+	HumanVersion string
 }
 
 // Help returns information about this command's configuration and usage.
@@ -137,11 +138,23 @@ func (c *SnapshotAgentCommand) Synopsis() string {
 	return "Periodically saves snapshots of Consul server state"
 }
 
+// SnapshotAgentConfig allows configuring the agent via config files.
+type SnapshotAgentConfig struct {
+	log logger.Config
+}
+
 // Run is the main work routine for the snapshot agent. This returns an error
 // code with the results of running the agent, which will be plumbed to the exit
 // code for the process. If you are not configured for one-shot mode this will
 // block until interrupted.
 func (c *SnapshotAgentCommand) Run(args []string) int {
+	c.Ui = &cli.PrefixedUi{
+		OutputPrefix: "==> ",
+		InfoPrefix:   "    ",
+		ErrorPrefix:  "==> ",
+		Ui:           c.Ui,
+	}
+
 	cmdFlags := flag.NewFlagSet("get", flag.ContinueOnError)
 	cmdFlags.Usage = func() { c.Ui.Output(c.Help()) }
 
@@ -212,12 +225,15 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	// If they gave an S3 bucket make the S3 librarian, otherwise fall back
 	// to the local librarian.
 	var librarian snapshot.Librarian
+	var librarianInfo string
 	if s3Config.Bucket != "" {
 		librarian, err = snapshot.NewS3Librarian(&s3Config)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
 			return 1
 		}
+		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q",
+			s3Config.Region, s3Config.Bucket, s3Config.KeyPrefix)
 	} else {
 		snapshotPath, err = filepath.Abs(snapshotPath)
 		if err != nil {
@@ -229,7 +245,7 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 			c.Ui.Error(fmt.Sprintf("Error creating local librarian: %v", err))
 			return 1
 		}
-		logger.Printf("[INFO] Storing snapshots at %q", snapshotPath)
+		librarianInfo = fmt.Sprintf("Local -> Path: %q", snapshotPath)
 	}
 
 	// Initialize the snapshot agent.
@@ -239,8 +255,32 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 		return 1
 	}
 
+	// Give a welcome message along with a aynopsis of the config.
+	c.Ui.Output("Consul snapshot agent running!")
+	c.Ui.Info(fmt.Sprintf("         Version: %s", c.HumanVersion))
+	if *datacenter == "" {
+		c.Ui.Info(fmt.Sprintf("      Datacenter: (default)"))
+	} else {
+		c.Ui.Info(fmt.Sprintf("      Datacenter: %q", *datacenter))
+	}
+	c.Ui.Info(fmt.Sprintf("        Interval: %q", agentConfig.Interval))
+	c.Ui.Info(fmt.Sprintf("          Retain: %d", agentConfig.Retain))
+	c.Ui.Info(fmt.Sprintf("           Stale: %v", agentConfig.AllowStale))
+	if agentConfig.Interval > 0 {
+		c.Ui.Info(fmt.Sprintf("            Mode: daemon"))
+		c.Ui.Info(fmt.Sprintf("         Service: %q", agentConfig.Service))
+		c.Ui.Info(fmt.Sprintf("Deregister After: %q", agentConfig.DeregisterAfter))
+		c.Ui.Info(fmt.Sprintf("        Lock Key: %q", agentConfig.LockKey))
+		c.Ui.Info(fmt.Sprintf("    Max Failures: %d", agentConfig.MaxFailures))
+	} else {
+		c.Ui.Info(fmt.Sprintf("            Mode: one-shot"))
+	}
+	c.Ui.Info(fmt.Sprintf("Snapshot Storage: %s", librarianInfo))
+
 	// Start flushing live logs since we are about to start the agent. All
 	// output after this point should go to the logger, not the UI.
+	c.Ui.Info("")
+	c.Ui.Output("Log data will now stream in as it occurs:\n")
 	gatedWriter.Flush()
 
 	// Wait for the shutdown signal, then notify the snapshotter and wait

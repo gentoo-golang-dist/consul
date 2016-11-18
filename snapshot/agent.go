@@ -143,7 +143,6 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 	wrapAndGo(a.runRegister)
 	wrapAndGo(a.runTTL)
 	wrapAndGo(a.runSnapshots)
-	a.logger.Printf("[INFO] Snapshot agent running")
 
 	// Wait for shutdown.
 	<-shutdownCh
