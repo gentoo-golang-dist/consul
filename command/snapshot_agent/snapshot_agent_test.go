@@ -1,4 +1,4 @@
-package command
+package snapshot_agent
 
 import (
 	"io/ioutil"
@@ -7,15 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/testutil"
 	"github.com/mitchellh/cli"
 )
 
 func TestSnapshotAgentCommand_implements(t *testing.T) {
 	var _ cli.Command = &SnapshotAgentCommand{}
-}
-
-func TestSnapshotAgentCommand_noTabs(t *testing.T) {
-	assertNoTabs(t, new(SnapshotAgentCommand))
 }
 
 func TestSnapshotAgentCommand_Validation(t *testing.T) {
@@ -58,9 +56,8 @@ func TestSnapshotAgentCommand_Validation(t *testing.T) {
 }
 
 func TestSnapshotAgentCommand_Run(t *testing.T) {
-	srv, client := testAgentWithAPIClient(t)
-	defer srv.Shutdown()
-	waitForLeader(t, srv.httpAddr)
+	srv := testutil.NewTestServer(t)
+	defer srv.Stop()
 
 	ui := new(cli.MockUi)
 	c := &SnapshotAgentCommand{Ui: ui}
@@ -72,7 +69,7 @@ func TestSnapshotAgentCommand_Run(t *testing.T) {
 	defer os.RemoveAll(dir)
 
 	args := []string{
-		"-http-addr=" + srv.httpAddr,
+		"-http-addr=" + srv.HTTPAddr,
 		"-snapshot-path=" + dir,
 		"-interval=0",
 	}
@@ -102,6 +99,11 @@ func TestSnapshotAgentCommand_Run(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 	defer f.Close()
+
+	client, err := api.NewClient(&api.Config{Address: srv.HTTPAddr})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
 
 	if err := client.Snapshot().Restore(nil, f); err != nil {
 		t.Fatalf("err: %v", err)

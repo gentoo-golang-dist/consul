@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/consul/command"
 	"github.com/hashicorp/consul/command/agent"
+	"github.com/hashicorp/consul/command/snapshot_agent"
 	"github.com/hashicorp/consul/version"
 	"github.com/mitchellh/cli"
 )
@@ -159,7 +160,7 @@ func init() {
 		},
 
 		"snapshot agent": func() (cli.Command, error) {
-			return &command.SnapshotAgentCommand{
+			return &snapshot_agent.SnapshotAgentCommand{
 				ShutdownCh:   makeShutdownCh(),
 				Ui:           ui,
 				HumanVersion: version.GetHumanVersion(),
