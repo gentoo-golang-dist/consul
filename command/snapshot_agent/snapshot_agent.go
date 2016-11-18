@@ -182,8 +182,8 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 
 	// Consul client flags.
 	httpAddr := command.HTTPAddrFlag(cmdFlags)
-	datacenter := cmdFlags.String("datacenter", "", "")
 	token := cmdFlags.String("token", "", "")
+	datacenter := cmdFlags.String("datacenter", "", "")
 
 	// Logging flags.
 	loggerConfig := &logger.Config{}
@@ -235,9 +235,13 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 
 	// Create the HTTP client.
 	apiConfig := api.DefaultConfig()
-	apiConfig.Address = *httpAddr
+	if *httpAddr != "" {
+		apiConfig.Address = *httpAddr
+	}
+	if *token != "" {
+		apiConfig.Token = *token
+	}
 	apiConfig.Datacenter = *datacenter
-	apiConfig.Token = *token
 	client, err := api.NewClient(apiConfig)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
