@@ -177,7 +177,7 @@ func (c *Command) Run(args []string) int {
 		Ui:           c.Ui,
 	}
 
-	cmdFlags := flag.NewFlagSet("get", flag.ContinueOnError)
+	cmdFlags := flag.NewFlagSet("agent", flag.ContinueOnError)
 	cmdFlags.Usage = func() { c.Ui.Output(c.Help()) }
 
 	// Consul client flags.
