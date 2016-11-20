@@ -70,7 +70,7 @@ func TestCommand_Run(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + srv.HTTPAddr,
-		"-snapshot-path=" + dir,
+		"-local-path=" + dir,
 		"-interval=0",
 	}
 
