@@ -102,7 +102,7 @@ func (l *LocalLibrarian) Delete(id SnapshotID) error {
 func (l *LocalLibrarian) List() (SnapshotIDs, error) {
 	contents, err := ioutil.ReadDir(l.config.Path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read path %q: %v", err)
+		return nil, fmt.Errorf("failed to read path %q: %v", l.config.Path, err)
 	}
 
 	var ids SnapshotIDs

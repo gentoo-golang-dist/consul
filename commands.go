@@ -160,7 +160,7 @@ func init() {
 		},
 
 		"snapshot agent": func() (cli.Command, error) {
-			return &snapshot_agent.SnapshotAgentCommand{
+			return &snapshot_agent.Command{
 				ShutdownCh:   makeShutdownCh(),
 				Ui:           ui,
 				HumanVersion: version.GetHumanVersion(),

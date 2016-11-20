@@ -42,7 +42,7 @@ func (s *testS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutp
 	if _, ok := s.store[*input.Key]; ok {
 		delete(s.store, *input.Key)
 	} else {
-		return nil, fmt.Errorf("object %q not found")
+		return nil, fmt.Errorf("object %q not found", *input.Key)
 	}
 	return nil, nil
 }

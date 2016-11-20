@@ -15,17 +15,17 @@ import (
 	"github.com/mitchellh/cli"
 )
 
-// SnapshotAgentCommand is a Command implementation that is used to run a
-// long-running process that takes periodic snapshots of a cluster and
-// optionally pushes them to offsite storage.
-type SnapshotAgentCommand struct {
+// Command is a cli.Command implementation that is used to run a long-running
+// process or one-shot batch process that takes periodic snapshots of a cluster
+// and optionally pushes them to offsite storage, with rotation.
+type Command struct {
 	ShutdownCh   <-chan struct{}
 	Ui           cli.Ui
 	HumanVersion string
 }
 
 // Help returns information about this command's configuration and usage.
-func (c *SnapshotAgentCommand) Help() string {
+func (c *Command) Help() string {
 	helpText := `
 Usage: consul snapshot agent [options]
 
@@ -156,7 +156,7 @@ Amazon S3 Storage Options:
 
 // Synopsis returns a one line description of the command for higher-level
 // summaries of available commands.
-func (c *SnapshotAgentCommand) Synopsis() string {
+func (c *Command) Synopsis() string {
 	return "Periodically saves snapshots of Consul server state"
 }
 
@@ -169,7 +169,7 @@ type SnapshotAgentConfig struct {
 // code with the results of running the agent, which will be plumbed to the exit
 // code for the process. If you are not configured for one-shot mode this will
 // block until interrupted.
-func (c *SnapshotAgentCommand) Run(args []string) int {
+func (c *Command) Run(args []string) int {
 	c.Ui = &cli.PrefixedUi{
 		OutputPrefix: "==> ",
 		InfoPrefix:   "    ",

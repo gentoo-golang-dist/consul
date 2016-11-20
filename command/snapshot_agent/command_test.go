@@ -12,13 +12,13 @@ import (
 	"github.com/mitchellh/cli"
 )
 
-func TestSnapshotAgentCommand_implements(t *testing.T) {
-	var _ cli.Command = &SnapshotAgentCommand{}
+func TestCommand_implements(t *testing.T) {
+	var _ cli.Command = &Command{}
 }
 
-func TestSnapshotAgentCommand_Validation(t *testing.T) {
+func TestCommand_Validation(t *testing.T) {
 	ui := new(cli.MockUi)
-	c := &SnapshotAgentCommand{Ui: ui}
+	c := &Command{Ui: ui}
 
 	cases := map[string]struct {
 		args   []string
@@ -55,12 +55,12 @@ func TestSnapshotAgentCommand_Validation(t *testing.T) {
 	}
 }
 
-func TestSnapshotAgentCommand_Run(t *testing.T) {
+func TestCommand_Run(t *testing.T) {
 	srv := testutil.NewTestServer(t)
 	defer srv.Stop()
 
 	ui := new(cli.MockUi)
-	c := &SnapshotAgentCommand{Ui: ui}
+	c := &Command{Ui: ui}
 
 	dir, err := ioutil.TempDir("", "snapshot")
 	if err != nil {
