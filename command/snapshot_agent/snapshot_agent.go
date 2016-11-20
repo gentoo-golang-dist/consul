@@ -121,7 +121,7 @@ Agent Options:
                           Defaults to "LOCAL0".
 Local Storage Options:
 
-  -snapshot-path          Location to store snapshots locally. The default
+  -local-path             Location to store snapshots locally. The default
                           behavior of the snapshot agent is to store snapshots
                           locally in this directory. Defaults to "." to use the
                           current working directory. If an alternate storage
@@ -202,11 +202,11 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	cmdFlags.UintVar(&agentConfig.MaxFailures, "max-failures", 3, "")
 
 	// Local librarian flags.
-	var snapshotPath string
-	cmdFlags.StringVar(&snapshotPath, "snapshot-path", ".", "")
+	localConfig := &snapshot.LocalLibrarianConfig{}
+	cmdFlags.StringVar(&localConfig.Path, "local-path", ".", "")
 
 	// S3 librarian flags.
-	var s3Config snapshot.S3LibrarianConfig
+	s3Config := &snapshot.S3LibrarianConfig{}
 	cmdFlags.StringVar(&s3Config.AccessKeyID, "aws-access-key-id", "", "")
 	cmdFlags.StringVar(&s3Config.SecretAccessKey, "aws-secret-access-key", "", "")
 	cmdFlags.StringVar(&s3Config.Region, "aws-s3-region", "", "")
@@ -253,7 +253,7 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	var librarian snapshot.Librarian
 	var librarianInfo string
 	if s3Config.Bucket != "" {
-		librarian, err = snapshot.NewS3Librarian(&s3Config)
+		librarian, err = snapshot.NewS3Librarian(s3Config)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
 			return 1
@@ -261,17 +261,17 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q",
 			s3Config.Region, s3Config.Bucket, s3Config.KeyPrefix)
 	} else {
-		snapshotPath, err = filepath.Abs(snapshotPath)
+		localConfig.Path, err = filepath.Abs(localConfig.Path)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
 			return 1
 		}
-		librarian, err = snapshot.NewLocalLibrarian(snapshotPath)
+		librarian, err = snapshot.NewLocalLibrarian(localConfig)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error creating local librarian: %v", err))
 			return 1
 		}
-		librarianInfo = fmt.Sprintf("Local -> Path: %q", snapshotPath)
+		librarianInfo = fmt.Sprintf("Local -> Path: %q", localConfig.Path)
 	}
 
 	// Initialize the snapshot agent.

@@ -9,14 +9,21 @@ import (
 	"regexp"
 )
 
+// LocalLibrarianConfig configures a local librarian.
+type LocalLibrarianConfig struct {
+	// Path is the local directory to use for snapshots.
+	Path string
+}
+
 // LocalLibrarian stores snapshots in a local directory.
 type LocalLibrarian struct {
-	// path points to the local directory to use for snapshots.
-	path string
+	// config is the configuration of the librarian as given at create time.
+	config *LocalLibrarianConfig
 }
 
 // NewLocalLibrarian returns a new local librarian for the given path.
-func NewLocalLibrarian(path string) (*LocalLibrarian, error) {
+func NewLocalLibrarian(config *LocalLibrarianConfig) (*LocalLibrarian, error) {
+	path := config.Path
 	info, err := os.Stat(path)
 	if os.IsNotExist(err) {
 		if err := os.MkdirAll(path, 0700); err != nil {
@@ -27,11 +34,11 @@ func NewLocalLibrarian(path string) (*LocalLibrarian, error) {
 			return nil, fmt.Errorf("failed to stat path %q: %v", path, err)
 		}
 		if !info.IsDir() {
-			return nil, fmt.Errorf("path %q is not a directory")
+			return nil, fmt.Errorf("path %q is not a directory", path)
 		}
 	}
 
-	return &LocalLibrarian{path}, nil
+	return &LocalLibrarian{config}, nil
 }
 
 // nameRegExp lets us filter the path's contents for snapshots.
@@ -48,7 +55,7 @@ func (l *LocalLibrarian) makeFileName(id SnapshotID, suffix string) string {
 // See Librarian.
 func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
 	// Create the file with a suffix that indicates it's a temp snapshot.
-	temp := filepath.Join(l.path, l.makeFileName(id, ".tmp"))
+	temp := filepath.Join(l.config.Path, l.makeFileName(id, ".tmp"))
 	t, err := os.OpenFile(temp, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create snapshot: %v", err)
@@ -73,7 +80,7 @@ func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
 
 	// Move the file a name with a suffix that shows it's complete, which
 	// should be atomic since it's in the same directory.
-	final := filepath.Join(l.path, l.makeFileName(id, ""))
+	final := filepath.Join(l.config.Path, l.makeFileName(id, ""))
 	if err := os.Rename(temp, final); err != nil {
 		return fmt.Errorf("failed to finalize snapshot: %v", err)
 	}
@@ -84,7 +91,7 @@ func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
 
 // See Librarian.
 func (l *LocalLibrarian) Delete(id SnapshotID) error {
-	final := filepath.Join(l.path, l.makeFileName(id, ""))
+	final := filepath.Join(l.config.Path, l.makeFileName(id, ""))
 	if err := os.Remove(final); err != nil {
 		return fmt.Errorf("failed to remove snapshot %d: %v", id, err)
 	}
@@ -93,7 +100,7 @@ func (l *LocalLibrarian) Delete(id SnapshotID) error {
 
 // See Librarian.
 func (l *LocalLibrarian) List() (SnapshotIDs, error) {
-	contents, err := ioutil.ReadDir(l.path)
+	contents, err := ioutil.ReadDir(l.config.Path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read path %q: %v", err)
 	}

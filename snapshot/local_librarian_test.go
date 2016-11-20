@@ -19,7 +19,7 @@ func TestLocalLibrarian(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 
-	l, err := NewLocalLibrarian(dir)
+	l, err := NewLocalLibrarian(&LocalLibrarianConfig{dir})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -113,14 +113,14 @@ func TestLocalLibrarian_Path_Issues(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	_, err = NewLocalLibrarian(badPath)
+	_, err = NewLocalLibrarian(&LocalLibrarianConfig{badPath})
 	if err == nil || !strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("err: %v", err)
 	}
 
 	// Make a directory on the fly.
 	newPath := filepath.Join(dir, "new", "dir", "please")
-	l, err := NewLocalLibrarian(newPath)
+	l, err := NewLocalLibrarian(&LocalLibrarianConfig{newPath})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
