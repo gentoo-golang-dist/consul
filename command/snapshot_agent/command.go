@@ -6,10 +6,9 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command"
+	"github.com/hashicorp/consul/command/agent"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/cli"
@@ -66,6 +65,57 @@ API Options:
                           throughput, but can result in stale data. This option
                           has no effect on non-read operations. The default
                           value is false.
+
+Config File Options:
+
+  -config-dir             Directory to look for JSON config files. Files will be
+                          read in alphabetical order and must end with the
+                          extension ".json". This won't recursively descend
+                          directories. This can be specified multiple times on
+                          the command line.
+
+  -config-file            File to read JSON configuration from. Files must end
+                          with the extension ".json". This can be specified
+                          multiple times on the command line.
+
+  Config files referenced using -config-dir and -config-file have the following
+  format (shown populated with default values):
+
+  {
+    "snapshot_agent": {
+      "http_addr": "127.0.0.1:8500",
+      "token": "",
+      "datacenter": "",
+      "log": {
+        "level": "INFO",
+        "enable_syslog": false,
+        "syslog_facility": "LOCAL0"
+      },
+      "snapshot": {
+        "interval": "1h",
+        "retain": 30,
+        "stale": false,
+        "service": "consul-snapshot",
+        "deregister_after": "72h",
+        "lock_key": "consul-snapshot/lock",
+        "max_failures": 3
+      },
+      "local_storage": {
+        "path": "."
+      },
+      "aws_storage": {
+        "access_key_id": "",
+        "secret_access_key": "",
+        "s3_region": "",
+        "s3_bucket": "",
+        "s3_key_prefix": "consul-snapshot"
+      }
+    }
+  }
+
+  All fields are optional, and config files without a snapshot_agent object will
+  be ignored. At least one config file needs to have a snapshot_agent object, or
+  the snapshot agent will fail to start.
 
 Snapshot Options:
 
@@ -180,54 +230,64 @@ func (c *Command) Run(args []string) int {
 	cmdFlags := flag.NewFlagSet("agent", flag.ContinueOnError)
 	cmdFlags.Usage = func() { c.Ui.Output(c.Help()) }
 
+	// Config meta flags.
+	var configFiles agent.AppendSliceValue
+	cmdFlags.Var(&configFiles, "config-file", "")
+	cmdFlags.Var(&configFiles, "config-dir", "")
+
 	// Consul client flags.
-	httpAddr := command.HTTPAddrFlag(cmdFlags)
-	token := cmdFlags.String("token", "", "")
-	datacenter := cmdFlags.String("datacenter", "", "")
+	var cmdConfig humanConfig
+	cmdFlags.Var(&cmdConfig.HTTPAddr, "http-addr", "")
+	cmdFlags.Var(&cmdConfig.Token, "token", "")
+	cmdFlags.Var(&cmdConfig.Datacenter, "datacenter", "")
 
 	// Logging flags.
-	loggerConfig := &logger.Config{}
-	cmdFlags.StringVar(&loggerConfig.LogLevel, "log-level", "INFO", "")
-	cmdFlags.BoolVar(&loggerConfig.EnableSyslog, "syslog", false, "")
-	cmdFlags.StringVar(&loggerConfig.SyslogFacility, "syslog-facility", "LOCAL0", "")
+	cmdFlags.Var(&cmdConfig.Log.Level, "log-level", "")
+	cmdFlags.Var(&cmdConfig.Log.EnableSyslog, "syslog", "")
+	cmdFlags.Var(&cmdConfig.Log.SyslogFacility, "syslog-facility", "")
 
 	// Snapshot agent flags.
-	agentConfig := &snapshot.AgentConfig{}
-	cmdFlags.DurationVar(&agentConfig.Interval, "interval", time.Hour, "")
-	cmdFlags.UintVar(&agentConfig.Retain, "retain", 30, "")
-	cmdFlags.BoolVar(&agentConfig.AllowStale, "stale", false, "")
-	cmdFlags.StringVar(&agentConfig.Service, "service", "consul-snapshot", "")
-	cmdFlags.DurationVar(&agentConfig.DeregisterAfter, "deregister-after", 72*time.Hour, "")
-	cmdFlags.StringVar(&agentConfig.LockKey, "lock-key", "consul-snapshot/lock", "")
-	cmdFlags.UintVar(&agentConfig.MaxFailures, "max-failures", 3, "")
+	cmdFlags.Var(&cmdConfig.Snapshot.Interval, "interval", "")
+	cmdFlags.Var(&cmdConfig.Snapshot.Retain, "retain", "")
+	cmdFlags.Var(&cmdConfig.Snapshot.AllowStale, "stale", "")
+	cmdFlags.Var(&cmdConfig.Snapshot.Service, "service", "")
+	cmdFlags.Var(&cmdConfig.Snapshot.DeregisterAfter, "deregister-after", "")
+	cmdFlags.Var(&cmdConfig.Snapshot.LockKey, "lock-key", "")
+	cmdFlags.Var(&cmdConfig.Snapshot.MaxFailures, "max-failures", "")
 
 	// Local librarian flags.
-	localConfig := &snapshot.LocalLibrarianConfig{}
-	cmdFlags.StringVar(&localConfig.Path, "local-path", ".", "")
+	cmdFlags.Var(&cmdConfig.Local.Path, "local-path", "")
 
 	// S3 librarian flags.
-	s3Config := &snapshot.S3LibrarianConfig{}
-	cmdFlags.StringVar(&s3Config.AccessKeyID, "aws-access-key-id", "", "")
-	cmdFlags.StringVar(&s3Config.SecretAccessKey, "aws-secret-access-key", "", "")
-	cmdFlags.StringVar(&s3Config.Region, "aws-s3-region", "", "")
-	cmdFlags.StringVar(&s3Config.Bucket, "aws-s3-bucket", "", "")
-	cmdFlags.StringVar(&s3Config.KeyPrefix, "aws-s3-key-prefix", "consul-snapshot", "")
+	cmdFlags.Var(&cmdConfig.S3.AccessKeyID, "aws-access-key-id", "")
+	cmdFlags.Var(&cmdConfig.S3.SecretAccessKey, "aws-secret-access-key", "")
+	cmdFlags.Var(&cmdConfig.S3.Region, "aws-s3-region", "")
+	cmdFlags.Var(&cmdConfig.S3.Bucket, "aws-s3-bucket", "")
+	cmdFlags.Var(&cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
 
 	// Parse and validate the flags.
 	if err := cmdFlags.Parse(args); err != nil {
 		return 1
 	}
 
+	// Config precedence is default -> config file(s) -> CLI flags.
+	config := DefaultConfig()
+	if err := MergeConfigPaths(config, []string(configFiles)); err != nil {
+		c.Ui.Error(fmt.Sprintf("Error reading config files: %v", err))
+		return 1
+	}
+	MergeConfig(config, &cmdConfig)
+
 	// Make sure they specify both required S3 args, otherwise there will be
 	// a confusing low-level error from the AWS client.
-	if (s3Config.Region == "") != (s3Config.Bucket == "") {
-		c.Ui.Error("S3 requires -aws-s3-region and -aws-s3-bucket to both be set")
+	if (config.S3.Region == "") != (config.S3.Bucket == "") {
+		c.Ui.Error("S3 requires region and bucket to both be set")
 		return 1
 	}
 
 	// Create the logger. This is shared with the Consul agent so logging
 	// will be similar.
-	_, gatedWriter, _, logOutput, ok := logger.Setup(loggerConfig, c.Ui)
+	_, gatedWriter, _, logOutput, ok := logger.Setup(&config.Logger, c.Ui)
 	if !ok {
 		return 1
 	}
@@ -235,13 +295,9 @@ func (c *Command) Run(args []string) int {
 
 	// Create the HTTP client.
 	apiConfig := api.DefaultConfig()
-	if *httpAddr != "" {
-		apiConfig.Address = *httpAddr
-	}
-	if *token != "" {
-		apiConfig.Token = *token
-	}
-	apiConfig.Datacenter = *datacenter
+	apiConfig.Address = config.HTTPAddr
+	apiConfig.Token = config.Token
+	apiConfig.Datacenter = config.Datacenter
 	client, err := api.NewClient(apiConfig)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
@@ -252,30 +308,30 @@ func (c *Command) Run(args []string) int {
 	// to the local librarian.
 	var librarian snapshot.Librarian
 	var librarianInfo string
-	if s3Config.Bucket != "" {
-		librarian, err = snapshot.NewS3Librarian(s3Config)
+	if config.S3.Bucket != "" {
+		librarian, err = snapshot.NewS3Librarian(&config.S3)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
 			return 1
 		}
 		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q",
-			s3Config.Region, s3Config.Bucket, s3Config.KeyPrefix)
+			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix)
 	} else {
-		localConfig.Path, err = filepath.Abs(localConfig.Path)
+		config.Local.Path, err = filepath.Abs(config.Local.Path)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
 			return 1
 		}
-		librarian, err = snapshot.NewLocalLibrarian(localConfig)
+		librarian, err = snapshot.NewLocalLibrarian(&config.Local)
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error creating local librarian: %v", err))
 			return 1
 		}
-		librarianInfo = fmt.Sprintf("Local -> Path: %q", localConfig.Path)
+		librarianInfo = fmt.Sprintf("Local -> Path: %q", config.Local.Path)
 	}
 
 	// Initialize the snapshot agent.
-	agent, err := snapshot.NewAgent(agentConfig, logger, client, librarian)
+	agent, err := snapshot.NewAgent(&config.Agent, logger, client, librarian)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
 		return 1
@@ -284,20 +340,20 @@ func (c *Command) Run(args []string) int {
 	// Give a welcome message along with a aynopsis of the config.
 	c.Ui.Output("Consul snapshot agent running!")
 	c.Ui.Info(fmt.Sprintf("         Version: %s", c.HumanVersion))
-	if *datacenter == "" {
+	if config.Datacenter == "" {
 		c.Ui.Info(fmt.Sprintf("      Datacenter: (default)"))
 	} else {
-		c.Ui.Info(fmt.Sprintf("      Datacenter: %q", *datacenter))
+		c.Ui.Info(fmt.Sprintf("      Datacenter: %q", config.Datacenter))
 	}
-	c.Ui.Info(fmt.Sprintf("        Interval: %q", agentConfig.Interval))
-	c.Ui.Info(fmt.Sprintf("          Retain: %d", agentConfig.Retain))
-	c.Ui.Info(fmt.Sprintf("           Stale: %v", agentConfig.AllowStale))
-	if agentConfig.Interval > 0 {
+	c.Ui.Info(fmt.Sprintf("        Interval: %q", config.Agent.Interval))
+	c.Ui.Info(fmt.Sprintf("          Retain: %d", config.Agent.Retain))
+	c.Ui.Info(fmt.Sprintf("           Stale: %v", config.Agent.AllowStale))
+	if config.Agent.Interval > 0 {
 		c.Ui.Info(fmt.Sprintf("            Mode: daemon"))
-		c.Ui.Info(fmt.Sprintf("         Service: %q", agentConfig.Service))
-		c.Ui.Info(fmt.Sprintf("Deregister After: %q", agentConfig.DeregisterAfter))
-		c.Ui.Info(fmt.Sprintf("        Lock Key: %q", agentConfig.LockKey))
-		c.Ui.Info(fmt.Sprintf("    Max Failures: %d", agentConfig.MaxFailures))
+		c.Ui.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
+		c.Ui.Info(fmt.Sprintf("Deregister After: %q", config.Agent.DeregisterAfter))
+		c.Ui.Info(fmt.Sprintf("        Lock Key: %q", config.Agent.LockKey))
+		c.Ui.Info(fmt.Sprintf("    Max Failures: %d", config.Agent.MaxFailures))
 	} else {
 		c.Ui.Info(fmt.Sprintf("            Mode: one-shot"))
 	}

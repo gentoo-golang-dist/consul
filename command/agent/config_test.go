@@ -938,6 +938,13 @@ func TestDecodeConfig(t *testing.T) {
 	if config.SessionTTLMin != 5*time.Second {
 		t.Fatalf("bad: %s %#v", config.SessionTTLMin.String(), config)
 	}
+
+	// Ignored shapshot_agent object.
+	input = `{"snapshot_agent": {}}`
+	config, err = DecodeConfig(bytes.NewReader([]byte(input)))
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
 }
 
 func TestDecodeConfig_invalidKeys(t *testing.T) {

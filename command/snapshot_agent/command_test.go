@@ -55,7 +55,7 @@ func TestCommand_Validation(t *testing.T) {
 	}
 }
 
-func TestCommand_Run(t *testing.T) {
+func run(t *testing.T, args []string) {
 	srv := testutil.NewTestServer(t)
 	defer srv.Stop()
 
@@ -68,12 +68,8 @@ func TestCommand_Run(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 
-	args := []string{
-		"-http-addr=" + srv.HTTPAddr,
-		"-local-path=" + dir,
-		"-interval=0",
-	}
-
+	args = append(args, "-http-addr="+srv.HTTPAddr)
+	args = append(args, "-local-path="+dir)
 	code := c.Run(args)
 	if code != 0 {
 		t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
@@ -108,4 +104,18 @@ func TestCommand_Run(t *testing.T) {
 	if err := client.Snapshot().Restore(nil, f); err != nil {
 		t.Fatalf("err: %v", err)
 	}
+}
+
+func TestCommand_Run(t *testing.T) {
+	run(t, []string{
+		"-interval=0",
+	})
+
+	run(t, []string{
+		"-config-file=../../test/snapshot_agent/one_shot.json",
+	})
+
+	run(t, []string{
+		"-config-dir=../../test/snapshot_agent",
+	})
 }
