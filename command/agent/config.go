@@ -840,8 +840,16 @@ func DecodeConfig(r io.Reader) (*Config, error) {
 	// telemetry-related fields used to be available as top-level keys, so they
 	// are here for backward compatibility with the old format.
 	allowedKeys := []string{
-		"service", "services", "check", "checks", "statsd_addr", "statsite_addr", "statsite_prefix",
-		"dogstatsd_addr", "dogstatsd_tags",
+		"check",
+		"checks",
+		"dogstatsd_addr",
+		"dogstatsd_tags",
+		"service",
+		"services",
+		"snapshot_agent", // Allows snapshot agent configs in same location.
+		"statsd_addr",
+		"statsite_addr",
+		"statsite_prefix",
 	}
 
 	var unused []string

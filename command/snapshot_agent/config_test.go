@@ -1,0 +1,121 @@
+package snapshot_agent
+
+import (
+	"bytes"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/snapshot"
+)
+
+func TestConfig(t *testing.T) {
+	buf := bytes.NewBufferString(`
+{
+  "snapshot_agent": {
+    "http_addr": "1.2.3.4:8500",
+    "token": "my-token",
+    "datacenter": "my-datacenter",
+    "log": {
+        "level": "my-log-level",
+        "enable_syslog": true,
+        "syslog_facility": "my-syslog-facility"
+    },
+    "snapshot": {
+      "interval": "23h",
+      "retain": 5,
+      "stale": true,
+      "service": "my-service",
+      "deregister_after": "23m",
+      "lock_key": "my-lock-key",
+      "max_failures": 11
+    },
+    "local_storage": {
+      "path": "my-path"
+    },
+    "aws_storage": {
+      "access_key_id": "my-access-key",
+      "secret_access_key": "my-secret-key",
+      "s3_region": "my-region",
+      "s3_bucket": "my-bucket",
+      "s3_key_prefix": "my-key-prefix"
+    }
+  }
+}`)
+	ok, human, err := DecodeConfig(buf)
+	if !ok || err != nil {
+		t.Fatalf("ok: %v err: %v", ok, err)
+	}
+
+	config := DefaultConfig()
+	MergeConfig(config, human)
+
+	expected := &Config{
+		HTTPAddr:   "1.2.3.4:8500",
+		Token:      "my-token",
+		Datacenter: "my-datacenter",
+		Logger: logger.Config{
+			LogLevel:       "my-log-level",
+			EnableSyslog:   true,
+			SyslogFacility: "my-syslog-facility",
+		},
+		Agent: snapshot.AgentConfig{
+			Interval:        23 * time.Hour,
+			Retain:          5,
+			AllowStale:      true,
+			Service:         "my-service",
+			DeregisterAfter: 23 * time.Minute,
+			LockKey:         "my-lock-key",
+			MaxFailures:     11,
+		},
+		Local: snapshot.LocalLibrarianConfig{
+			Path: "my-path",
+		},
+		S3: snapshot.S3LibrarianConfig{
+			AccessKeyID:     "my-access-key",
+			SecretAccessKey: "my-secret-key",
+			Region:          "my-region",
+			Bucket:          "my-bucket",
+			KeyPrefix:       "my-key-prefix",
+		},
+	}
+	if !reflect.DeepEqual(config, expected) {
+		t.Fatalf("bad: %#v", *config)
+	}
+
+	paths := []string{
+		"../../test/snapshot_agent/merge",
+	}
+	if err := MergeConfigPaths(config, paths); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	expected.Agent.Interval = 2 * time.Hour // from b.json
+	if !reflect.DeepEqual(config, expected) {
+		t.Fatalf("bad: %#v", *config)
+	}
+
+	paths = append(paths, "../../test/snapshot_agent/merge/subdir/c.json")
+	if err := MergeConfigPaths(config, paths); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	expected.Agent.Interval = 5 * time.Hour // from c.json
+	if !reflect.DeepEqual(config, expected) {
+		t.Fatalf("bad: %#v", *config)
+	}
+}
+
+func TestConfig_MergeNotFound(t *testing.T) {
+	paths := []string{
+		"../../test/snapshot_agent/merge/empty",
+	}
+
+	config := DefaultConfig()
+	err := MergeConfigPaths(config, paths)
+	if err == nil || !strings.Contains(err.Error(), "no snapshot_agent objects found") {
+		t.Fatalf("err: %v", err)
+	}
+}

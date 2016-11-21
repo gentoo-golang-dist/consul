@@ -1,0 +1,205 @@
+package snapshot_agent
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/hashicorp/consul/command"
+	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/snapshot"
+	"github.com/mitchellh/mapstructure"
+)
+
+// Config specifies the complete configuration for a snapshot agent.
+type Config struct {
+	HTTPAddr   string
+	Token      string
+	Datacenter string
+	Logger     logger.Config
+	Agent      snapshot.AgentConfig
+	Local      snapshot.LocalLibrarianConfig
+	S3         snapshot.S3LibrarianConfig
+}
+
+// humanConfig is the config file representation of the snapshot agent config.
+// This is a little tedious to keep in sync, but we compose the agent from
+// several pieces, so this means we don't need to export the details of this
+// format back onto those different pieces (such as mapstructure annotations).
+// It also lets us keep the configurations for those pieces more friendly to use
+// by having this be pointer-based for merging, but not having to deal with the
+// pointers outside of this set of functions.
+type humanConfig struct {
+	HTTPAddr   stringValue `mapstructure:"http_addr"`
+	Token      stringValue `mapstructure:"token"`
+	Datacenter stringValue `mapstructure:"datacenter"`
+	Log        struct {
+		Level          stringValue `mapstructure:"level"`
+		EnableSyslog   boolValue   `mapstructure:"enable_syslog"`
+		SyslogFacility stringValue `mapstructure:"syslog_facility"`
+	} `mapstructure:"log"`
+	Snapshot struct {
+		Interval        durationValue `mapstructure:"interval"`
+		Retain          uintValue     `mapstructure:"retain"`
+		AllowStale      boolValue     `mapstructure:"stale"`
+		Service         stringValue   `mapstructure:"service"`
+		DeregisterAfter durationValue `mapstructure:"deregister_after"`
+		LockKey         stringValue   `mapstructure:"lock_key"`
+		MaxFailures     uintValue     `mapstructure:"max_failures"`
+	} `mapstructure:"snapshot"`
+	Local struct {
+		Path stringValue `mapstructure:"path"`
+	} `mapstructure:"local_storage"`
+	S3 struct {
+		AccessKeyID     stringValue `mapstructure:"access_key_id"`
+		SecretAccessKey stringValue `mapstructure:"secret_access_key"`
+		Region          stringValue `mapstructure:"s3_region"`
+		Bucket          stringValue `mapstructure:"s3_bucket"`
+		KeyPrefix       stringValue `mapstructure:"s3_key_prefix"`
+	} `mapstructure:"aws_storage"`
+}
+
+// DefaultConfig returns a default configuration for the snapshot agent.
+func DefaultConfig() *Config {
+	defaultHTTPAddr := os.Getenv(command.HTTPAddrEnvName)
+	if defaultHTTPAddr == "" {
+		defaultHTTPAddr = "127.0.0.1:8500"
+	}
+
+	return &Config{
+		HTTPAddr: defaultHTTPAddr,
+		Logger: logger.Config{
+			LogLevel:       "INFO",
+			SyslogFacility: "LOCAL0",
+		},
+		Agent: snapshot.AgentConfig{
+			Interval:        time.Hour,
+			Retain:          30,
+			Service:         "consul-snapshot",
+			DeregisterAfter: 72 * time.Hour,
+			LockKey:         "consul-snapshot/lock",
+			MaxFailures:     3,
+		},
+		Local: snapshot.LocalLibrarianConfig{
+			Path: ".",
+		},
+		S3: snapshot.S3LibrarianConfig{
+			KeyPrefix: "consul-snapshot",
+		},
+	}
+}
+
+// DecodeConfig decodes the contents of the reader and returns a human config
+// structure, along with a bool that indicates if any snapshot_agent objects
+// were found (it's not an error not to find one, but the returned structure
+// will be nil).
+func DecodeConfig(r io.Reader) (bool, *humanConfig, error) {
+	// Decode JSON into a raw interface.
+	var raw interface{}
+	dec := json.NewDecoder(r)
+	if err := dec.Decode(&raw); err != nil {
+		return false, nil, err
+	}
+
+	// See if we found a snapshot agent config in there. If not it's ok as
+	// we ignore other configs we don't understand.
+	obj, ok := raw.(map[string]interface{})
+	if !ok {
+		return false, nil, nil
+	}
+	agent, ok := obj["snapshot_agent"]
+	if !ok {
+		return false, nil, nil
+	}
+
+	// Load the structure into
+	var result humanConfig
+	msdec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		DecodeHook:  configDecodeHook,
+		Result:      &result,
+		ErrorUnused: true,
+	})
+	if err != nil {
+		return true, nil, err
+	}
+	if err := msdec.Decode(agent); err != nil {
+		return true, nil, err
+	}
+	return true, &result, nil
+}
+
+// MergeConfigPaths takes a list of config files or config directories and
+// merges them on top of the given config.
+func MergeConfigPaths(dst *Config, paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+
+	var found bool
+	visitor := func(path string) error {
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+
+		fi, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if !strings.HasSuffix(fi.Name(), ".json") {
+			return nil
+		}
+		if fi.Size() == 0 {
+			return nil
+		}
+
+		ok, src, err := DecodeConfig(f)
+		if err != nil {
+			return err
+		}
+		if ok {
+			MergeConfig(dst, src)
+		}
+
+		found = found || ok
+		return nil
+	}
+
+	for _, path := range paths {
+		if err := visit(path, visitor); err != nil {
+			return err
+		}
+	}
+	if !found {
+		return fmt.Errorf("no snapshot_agent objects found")
+	}
+
+	return nil
+}
+
+// MergeConfig merges a human config structure onto a config structure.
+func MergeConfig(dst *Config, src *humanConfig) {
+	src.HTTPAddr.Merge(&dst.HTTPAddr)
+	src.Token.Merge(&dst.Token)
+	src.Datacenter.Merge(&dst.Datacenter)
+	src.Log.Level.Merge(&dst.Logger.LogLevel)
+	src.Log.EnableSyslog.Merge(&dst.Logger.EnableSyslog)
+	src.Log.SyslogFacility.Merge(&dst.Logger.SyslogFacility)
+	src.Snapshot.Interval.Merge(&dst.Agent.Interval)
+	src.Snapshot.Retain.Merge(&dst.Agent.Retain)
+	src.Snapshot.AllowStale.Merge(&dst.Agent.AllowStale)
+	src.Snapshot.Service.Merge(&dst.Agent.Service)
+	src.Snapshot.DeregisterAfter.Merge(&dst.Agent.DeregisterAfter)
+	src.Snapshot.LockKey.Merge(&dst.Agent.LockKey)
+	src.Snapshot.MaxFailures.Merge(&dst.Agent.MaxFailures)
+	src.Local.Path.Merge(&dst.Local.Path)
+	src.S3.AccessKeyID.Merge(&dst.S3.AccessKeyID)
+	src.S3.SecretAccessKey.Merge(&dst.S3.SecretAccessKey)
+	src.S3.Region.Merge(&dst.S3.Region)
+	src.S3.Bucket.Merge(&dst.S3.Bucket)
+	src.S3.KeyPrefix.Merge(&dst.S3.KeyPrefix)
+}
