@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/command"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/mapstructure"
@@ -64,7 +64,7 @@ type humanConfig struct {
 
 // DefaultConfig returns a default configuration for the snapshot agent.
 func DefaultConfig() *Config {
-	defaultHTTPAddr := os.Getenv(command.HTTPAddrEnvName)
+	defaultHTTPAddr := os.Getenv(api.HTTPAddrEnvName)
 	if defaultHTTPAddr == "" {
 		defaultHTTPAddr = "127.0.0.1:8500"
 	}
