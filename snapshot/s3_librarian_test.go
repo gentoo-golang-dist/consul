@@ -24,7 +24,6 @@ func (s *testS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, 
 		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
 	}
 
-	fmt.Printf("XXX %s\n", *input.Key)
 	var value bytes.Buffer
 	if _, err := io.Copy(&value, input.Body); err != nil {
 		return nil, err
