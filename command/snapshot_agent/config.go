@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/command/base"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/mapstructure"
@@ -33,32 +34,32 @@ type Config struct {
 // by having this be pointer-based for merging, but not having to deal with the
 // pointers outside of this set of functions.
 type humanConfig struct {
-	HTTPAddr   stringValue `mapstructure:"http_addr"`
-	Token      stringValue `mapstructure:"token"`
-	Datacenter stringValue `mapstructure:"datacenter"`
+	HTTPAddr   base.StringValue `mapstructure:"http_addr"`
+	Token      base.StringValue `mapstructure:"token"`
+	Datacenter base.StringValue `mapstructure:"datacenter"`
 	Log        struct {
-		Level          stringValue `mapstructure:"level"`
-		EnableSyslog   boolValue   `mapstructure:"enable_syslog"`
-		SyslogFacility stringValue `mapstructure:"syslog_facility"`
+		Level          base.StringValue `mapstructure:"level"`
+		EnableSyslog   base.BoolValue   `mapstructure:"enable_syslog"`
+		SyslogFacility base.StringValue `mapstructure:"syslog_facility"`
 	} `mapstructure:"log"`
 	Snapshot struct {
-		Interval        durationValue `mapstructure:"interval"`
-		Retain          uintValue     `mapstructure:"retain"`
-		AllowStale      boolValue     `mapstructure:"stale"`
-		Service         stringValue   `mapstructure:"service"`
-		DeregisterAfter durationValue `mapstructure:"deregister_after"`
-		LockKey         stringValue   `mapstructure:"lock_key"`
-		MaxFailures     uintValue     `mapstructure:"max_failures"`
+		Interval        base.DurationValue `mapstructure:"interval"`
+		Retain          base.UintValue     `mapstructure:"retain"`
+		AllowStale      base.BoolValue     `mapstructure:"stale"`
+		Service         base.StringValue   `mapstructure:"service"`
+		DeregisterAfter base.DurationValue `mapstructure:"deregister_after"`
+		LockKey         base.StringValue   `mapstructure:"lock_key"`
+		MaxFailures     base.UintValue     `mapstructure:"max_failures"`
 	} `mapstructure:"snapshot"`
 	Local struct {
-		Path stringValue `mapstructure:"path"`
+		Path base.StringValue `mapstructure:"path"`
 	} `mapstructure:"local_storage"`
 	S3 struct {
-		AccessKeyID     stringValue `mapstructure:"access_key_id"`
-		SecretAccessKey stringValue `mapstructure:"secret_access_key"`
-		Region          stringValue `mapstructure:"s3_region"`
-		Bucket          stringValue `mapstructure:"s3_bucket"`
-		KeyPrefix       stringValue `mapstructure:"s3_key_prefix"`
+		AccessKeyID     base.StringValue `mapstructure:"access_key_id"`
+		SecretAccessKey base.StringValue `mapstructure:"secret_access_key"`
+		Region          base.StringValue `mapstructure:"s3_region"`
+		Bucket          base.StringValue `mapstructure:"s3_bucket"`
+		KeyPrefix       base.StringValue `mapstructure:"s3_key_prefix"`
 	} `mapstructure:"aws_storage"`
 }
 
@@ -118,7 +119,7 @@ func DecodeConfig(r io.Reader) (bool, *humanConfig, error) {
 	// Load the structure into
 	var result humanConfig
 	msdec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
-		DecodeHook:  configDecodeHook,
+		DecodeHook:  base.ConfigDecodeHook,
 		Result:      &result,
 		ErrorUnused: true,
 	})
@@ -170,7 +171,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 	}
 
 	for _, path := range paths {
-		if err := visit(path, visitor); err != nil {
+		if err := base.Visit(path, visitor); err != nil {
 			return err
 		}
 	}
