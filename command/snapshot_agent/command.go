@@ -293,10 +293,23 @@ func (c *Command) Run(args []string) int {
 	}
 	logger := log.New(logOutput, "", log.LstdFlags)
 
+	// TODO (slackpad) - When we got command/base from OSS, we removed the
+	// config util duplication, but we can't use the base command itself
+	// because we also load configuration from files, and we can't poke in
+	// to the HTTP client variables in base.Command. For now we've fixed the
+	// token bug by checking for a non-empty string, so this gets close to
+	// base.Command behavior, but we should either extend base.Command to
+	// maybe have support for parsing config files, or we should have a way
+	// to hook in to the API settings.
+
 	// Create the HTTP client.
 	apiConfig := api.DefaultConfig()
-	apiConfig.Address = config.HTTPAddr
-	apiConfig.Token = config.Token
+	if config.HTTPAddr != "" {
+		apiConfig.Address = config.HTTPAddr
+	}
+	if config.Token != "" {
+		apiConfig.Token = config.Token
+	}
 	apiConfig.Datacenter = config.Datacenter
 	client, err := api.NewClient(apiConfig)
 	if err != nil {
