@@ -419,6 +419,15 @@ func (a *Agent) consulConfig() *consul.Config {
 	if a.config.Autopilot.CleanupDeadServers != nil {
 		base.AutopilotConfig.CleanupDeadServers = *a.config.Autopilot.CleanupDeadServers
 	}
+	if a.config.Autopilot.LastContactThreshold != nil {
+		base.AutopilotConfig.LastContactThreshold = *a.config.Autopilot.LastContactThreshold
+	}
+	if a.config.Autopilot.MaxTrailingLogs != nil {
+		base.AutopilotConfig.MaxTrailingLogs = *a.config.Autopilot.MaxTrailingLogs
+	}
+	if a.config.Autopilot.ServerStabilizationTime != nil {
+		base.AutopilotConfig.ServerStabilizationTime = *a.config.Autopilot.ServerStabilizationTime
+	}
 
 	// Format the build string
 	revision := a.config.Revision
@@ -637,6 +646,7 @@ func (a *Agent) setupNodeID(config *Config) error {
 	// If they've configured a node ID manually then just use that, as
 	// long as it's valid.
 	if config.NodeID != "" {
+		config.NodeID = types.NodeID(strings.ToLower(string(config.NodeID)))
 		if _, err := uuid.ParseUUID(string(config.NodeID)); err != nil {
 			return err
 		}
@@ -665,6 +675,7 @@ func (a *Agent) setupNodeID(config *Config) error {
 		}
 
 		nodeID := strings.TrimSpace(string(rawID))
+		nodeID = strings.ToLower(nodeID)
 		if _, err := uuid.ParseUUID(nodeID); err != nil {
 			return err
 		}
