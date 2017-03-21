@@ -107,6 +107,8 @@ func (c *consulFSM) Apply(log *raft.Log) interface{} {
 		return c.applyTxn(buf[1:], log.Index)
 	case structs.AutopilotRequestType:
 		return c.applyAutopilotUpdate(buf[1:], log.Index)
+	case structs.AreaRequestType:
+		return c.applyAreaOperation(buf[1:], log.Index)
 	default:
 		if ignoreUnknown {
 			c.logger.Printf("[WARN] consul.fsm: ignoring unknown message type (%d), upgrade to newer version", msgType)
@@ -328,6 +330,23 @@ func (c *consulFSM) applyAutopilotUpdate(buf []byte, index uint64) interface{} {
 		}
 	} else {
 		return c.state.AutopilotSetConfig(index, &req.Config)
+	}
+}
+
+func (c *consulFSM) applyAreaOperation(buf []byte, index uint64) interface{} {
+	var req structs.AreaRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+	defer metrics.MeasureSince([]string{"consul", "fsm", "area"}, time.Now())
+	switch req.Op {
+	case structs.AreaCreate:
+		return c.state.AreaSet(index, req.Area)
+	case structs.AreaDelete:
+		return c.state.AreaDelete(index, req.Area.ID)
+	default:
+		c.logger.Printf("[WARN] consul.fsm: Invalid Area operation '%s'", req.Op)
+		return fmt.Errorf("Invalid Area operation '%s'", req.Op)
 	}
 }
 

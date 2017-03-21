@@ -124,6 +124,9 @@ func (s *Server) handleConn(conn net.Conn, isTLS bool) {
 	case rpcSnapshot:
 		s.handleSnapshotConn(conn)
 
+	case rpcGossip:
+		s.handleGossipConn(conn)
+
 	default:
 		s.logger.Printf("[ERR] consul.rpc: unrecognized RPC byte: %v %s", buf[0], logConn(conn))
 		conn.Close()

@@ -1,0 +1,185 @@
+package agent
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/hashicorp/consul/consul/structs"
+	"github.com/hashicorp/consul/types"
+)
+
+const (
+	operatorAreaJoinSuffix    = "/join"
+	operatorAreaMembersSuffix = "/members"
+)
+
+// areaCreateResponse is used to wrap the area ID.
+type areaCreateResponse struct {
+	ID types.AreaID
+}
+
+func (s *HTTPServer) operatorAreaCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.AreaRequest
+	args.Op = structs.AreaCreate
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+	if err := decodeBody(req, &args.Area, nil); err != nil {
+		resp.WriteHeader(400)
+		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		return nil, nil
+	}
+
+	var reply types.AreaID
+	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+		return nil, err
+	}
+	return areaCreateResponse{reply}, nil
+}
+
+func (s *HTTPServer) operatorAreaList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.DCSpecificRequest
+	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
+		return nil, nil
+	}
+
+	var reply structs.IndexedAreas
+	if err := s.agent.RPC("Operator.AreaList", &args, &reply); err != nil {
+		return nil, err
+	}
+
+	if reply.Areas == nil {
+		reply.Areas = make(structs.Areas, 0)
+	}
+	return reply.Areas, nil
+}
+
+func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	switch req.Method {
+	case "POST":
+		return s.operatorAreaCreate(resp, req)
+
+	case "GET":
+		return s.operatorAreaList(resp, req)
+
+	default:
+		resp.WriteHeader(http.StatusMethodNotAllowed)
+		return nil, nil
+	}
+}
+
+func (s *HTTPServer) operatorAreaGet(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.AreaSpecificRequest
+	args.ID = areaID
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+
+	var reply structs.IndexedAreas
+	if err := s.agent.RPC("Operator.AreaGet", &args, &reply); err != nil {
+		return nil, err
+	}
+
+	if len(reply.Areas) < 1 {
+		resp.WriteHeader(http.StatusNotFound)
+		return nil, nil
+	}
+
+	return reply.Areas[0], nil
+}
+
+func (s *HTTPServer) operatorAreaGetMembers(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.AreaSpecificRequest
+	args.ID = areaID
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+
+	var reply structs.AreaMembersResponse
+	if err := s.agent.RPC("Operator.AreaMembers", &args, &reply); err != nil {
+		return nil, err
+	}
+
+	if reply.Area == nil {
+		resp.WriteHeader(http.StatusNotFound)
+		return nil, nil
+	}
+
+	if reply.Members == nil {
+		reply.Members = make(structs.SerfMembers, 0)
+	}
+	return reply.Members, nil
+}
+
+func (s *HTTPServer) operatorAreaDelete(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.AreaRequest
+	args.Op = structs.AreaDelete
+	args.Area = &structs.Area{ID: areaID}
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+
+	var reply types.AreaID
+	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}
+
+func (s *HTTPServer) operatorAreaJoin(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.AreaSpecificRequest
+	args.ID = areaID
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+	if err := decodeBody(req, &args.Join, nil); err != nil {
+		resp.WriteHeader(400)
+		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		return nil, nil
+	}
+
+	var reply []*structs.AreaJoinResponse
+	if err := s.agent.RPC("Operator.AreaJoin", &args, &reply); err != nil {
+		return nil, err
+	}
+
+	if len(reply) == 0 {
+		resp.WriteHeader(http.StatusNotFound)
+		return nil, nil
+	}
+
+	return reply, nil
+}
+
+func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	rawID := strings.TrimPrefix(req.URL.Path, "/v1/operator/area/")
+	members, join := false, false
+	if strings.HasSuffix(rawID, operatorAreaJoinSuffix) {
+		join = true
+		rawID = strings.TrimSuffix(rawID, operatorAreaJoinSuffix)
+	} else if strings.HasSuffix(rawID, operatorAreaMembersSuffix) {
+		members = true
+		rawID = strings.TrimSuffix(rawID, operatorAreaMembersSuffix)
+	}
+	areaID := types.AreaID(rawID)
+
+	switch req.Method {
+	case "GET":
+		if members {
+			return s.operatorAreaGetMembers(areaID, resp, req)
+		} else {
+			return s.operatorAreaGet(areaID, resp, req)
+		}
+
+	case "DELETE":
+		return s.operatorAreaDelete(areaID, resp, req)
+
+	case "PUT":
+		if join {
+			return s.operatorAreaJoin(areaID, resp, req)
+		} else {
+			resp.WriteHeader(http.StatusMethodNotAllowed)
+			return nil, nil
+		}
+
+	default:
+		resp.WriteHeader(http.StatusMethodNotAllowed)
+		return nil, nil
+	}
+}
