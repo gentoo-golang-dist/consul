@@ -467,6 +467,15 @@ func (c *consulFSM) Restore(old io.ReadCloser) error {
 				return err
 			}
 
+		case structs.AreaRequestType:
+			var req structs.Area
+			if err := dec.Decode(&req); err != nil {
+				return err
+			}
+			if err := restore.Area(&req); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("Unrecognized msg type: %v", msgType)
 		}
@@ -529,6 +538,11 @@ func (s *consulSnapshot) Persist(sink raft.SnapshotSink) error {
 	}
 
 	if err := s.persistPreparedQueries(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+
+	if err := s.persistAreas(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -690,6 +704,21 @@ func (s *consulSnapshot) persistPreparedQueries(sink raft.SnapshotSink,
 	for _, query := range queries {
 		sink.Write([]byte{byte(structs.PreparedQueryRequestType)})
 		if err := encoder.Encode(query); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *consulSnapshot) persistAreas(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	areas, err := s.state.Areas()
+	if err != nil {
+		return err
+	}
+
+	for area := areas.Next(); area != nil; area = areas.Next() {
+		sink.Write([]byte{byte(structs.AreaRequestType)})
+		if err := encoder.Encode(area); err != nil {
 			return err
 		}
 	}
