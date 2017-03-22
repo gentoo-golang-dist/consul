@@ -67,20 +67,22 @@ func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresse
 // gossip network.
 func (s *Server) syncGossip() {
 	for {
-		doneCh := make(chan struct{})
-		go func() {
-			defer close(doneCh)
-			if err := s.syncGossipAreasAndBlock(); err != nil {
-				s.logger.Printf("[WARN] consul: Gossip area sync error (will retry): %v", err)
-				time.Sleep(gossipSyncWait)
+		if err := s.syncGossipAreasAndBlock(); err != nil {
+			s.logger.Printf("[WARN] consul: Gossip area sync error (will retry): %v", err)
+			select {
+			case <-s.shutdownCh:
+				return
+
+			case <-time.After(gossipSyncWait):
+				// Wait a while before we retry.
 			}
-		}()
+		}
 
 		select {
 		case <-s.shutdownCh:
 			return
 
-		case <-doneCh:
+		default:
 		}
 	}
 }
@@ -168,6 +170,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 	state := s.fsm.State()
 	ws := memdb.NewWatchSet()
 	ws.Add(state.AbandonCh())
+	ws.Add(s.shutdownCh)
 	_, areas, err := state.AreaList(ws)
 	if err != nil {
 		return err
