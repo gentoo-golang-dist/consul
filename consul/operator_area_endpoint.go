@@ -190,7 +190,7 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	// Look for a cluster and then do the join.
 	cluster, ok := op.srv.gossipNetwork.GetArea(area.ID)
 	if !ok {
-		return fmt.Errorf("could get members for area %q, area may not be fully started, or may no longer exist", area.ID)
+		return fmt.Errorf("could not get members for area %q, area may not be fully started, or may no longer exist", area.ID)
 	}
 
 	reply.Members = structs.FormatSerfMembers(cluster)
