@@ -19,14 +19,21 @@ type areaCreateResponse struct {
 	ID types.AreaID
 }
 
+// operatorAreaCreate makes a new network area.
 func (s *HTTPServer) operatorAreaCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.AreaRequest
 	args.Op = structs.AreaCreate
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
 	if err := decodeBody(req, &args.Area, nil); err != nil {
-		resp.WriteHeader(400)
+		resp.WriteHeader(http.StatusBadRequest)
 		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		return nil, nil
+	}
+
+	if args.Area.ID != "" {
+		resp.WriteHeader(http.StatusBadRequest)
+		resp.Write([]byte("ID must be empty when creating a new area"))
 		return nil, nil
 	}
 
@@ -37,6 +44,7 @@ func (s *HTTPServer) operatorAreaCreate(resp http.ResponseWriter, req *http.Requ
 	return areaCreateResponse{reply}, nil
 }
 
+// operatorAreaList lists all available network areas.
 func (s *HTTPServer) operatorAreaList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.DCSpecificRequest
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
@@ -54,6 +62,8 @@ func (s *HTTPServer) operatorAreaList(resp http.ResponseWriter, req *http.Reques
 	return reply.Areas, nil
 }
 
+// OperatorAreaGeneral handles all the general /area operations, like creating
+// and listing areas.
 func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	switch req.Method {
 	case "POST":
@@ -68,6 +78,7 @@ func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Req
 	}
 }
 
+// operatorAreaGet retrieves a specific network area.
 func (s *HTTPServer) operatorAreaGet(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.AreaSpecificRequest
 	args.ID = areaID
@@ -84,10 +95,12 @@ func (s *HTTPServer) operatorAreaGet(areaID types.AreaID, resp http.ResponseWrit
 		return nil, nil
 	}
 
-	return reply.Areas[0], nil
+	return reply.Areas, nil
 }
 
-func (s *HTTPServer) operatorAreaGetMembers(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+// operatorAreaMembers retrieves the Serf information about the members
+// in a specific network area.
+func (s *HTTPServer) operatorAreaMembers(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.AreaSpecificRequest
 	args.ID = areaID
 	s.parseDC(req, &args.Datacenter)
@@ -109,6 +122,7 @@ func (s *HTTPServer) operatorAreaGetMembers(areaID types.AreaID, resp http.Respo
 	return reply.Members, nil
 }
 
+// operatorAreaDelete deletes a network area.
 func (s *HTTPServer) operatorAreaDelete(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.AreaRequest
 	args.Op = structs.AreaDelete
@@ -123,30 +137,35 @@ func (s *HTTPServer) operatorAreaDelete(areaID types.AreaID, resp http.ResponseW
 	return nil, nil
 }
 
+// operatorAreaJoin attempts to join a list of servers into a network area.
 func (s *HTTPServer) operatorAreaJoin(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.AreaSpecificRequest
 	args.ID = areaID
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
 	if err := decodeBody(req, &args.Join, nil); err != nil {
-		resp.WriteHeader(400)
+		resp.WriteHeader(http.StatusBadRequest)
 		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
 		return nil, nil
 	}
 
-	var reply []*structs.AreaJoinResponse
+	var reply structs.AreaJoinResponse
 	if err := s.agent.RPC("Operator.AreaJoin", &args, &reply); err != nil {
 		return nil, err
 	}
 
-	if len(reply) == 0 {
+	if reply.Area == nil {
 		resp.WriteHeader(http.StatusNotFound)
 		return nil, nil
 	}
-
-	return reply, nil
+	if reply.Results == nil {
+		reply.Results = make([]*structs.AreaJoinResult, 0)
+	}
+	return reply.Results, nil
 }
 
+// OperatorAreaSpecific handles all the specific /area/<id> operations like
+// querying or deleting network areas.
 func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	rawID := strings.TrimPrefix(req.URL.Path, "/v1/operator/area/")
 	members, join := false, false
@@ -162,7 +181,7 @@ func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Re
 	switch req.Method {
 	case "GET":
 		if members {
-			return s.operatorAreaGetMembers(areaID, resp, req)
+			return s.operatorAreaMembers(areaID, resp, req)
 		} else {
 			return s.operatorAreaGet(areaID, resp, req)
 		}

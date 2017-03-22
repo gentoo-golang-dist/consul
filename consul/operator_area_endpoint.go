@@ -12,6 +12,9 @@ import (
 	"github.com/hashicorp/go-uuid"
 )
 
+// AreaApply updates the state store for a network area create or delete
+// operation. The gossip syncer will pick up these changes and configure the
+// gossip network and router to match.
 func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) error {
 	if done, err := op.srv.forward("Operator.AreaApply", args, args, reply); done {
 		return err
@@ -88,6 +91,9 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 	return nil
 }
 
+// AreaList returns all network areas from the state store. These may not yet
+// be set up in the gossip network or router, depending on if the gossip syncer
+// has run yet.
 func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.IndexedAreas) error {
 	if done, err := op.srv.forward("Operator.AreaList", args, args, reply); done {
 		return err
@@ -116,6 +122,9 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 		})
 }
 
+// AreaGet returns a network area from the state store. This may not yet be set
+// up in the gossip network or router, depending on if the gossip syncer has run
+// yet.
 func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.IndexedAreas) error {
 	if done, err := op.srv.forward("Operator.AreaGet", args, args, reply); done {
 		return err
@@ -147,6 +156,7 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 		})
 }
 
+// AreaMembers returns the Serf information about the servers in a network area.
 func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *structs.AreaMembersResponse) error {
 	if done, err := op.srv.forward("Operator.AreaMembers", args, args, reply); done {
 		return err
@@ -169,20 +179,28 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	}
 
 	// Construct a basic response. This is enough to give a 404 if the
-	// area doesn't exist, or an empty list of members if the area exists
-	// but hasn't had Serf set up yet.
+	// area doesn't exist.
 	*reply = structs.AreaMembersResponse{
 		Area: area,
 	}
-
-	// Try to pull the members.
-	if cluster, ok := op.srv.gossipNetwork.GetArea(area.ID); ok {
-		reply.Members = structs.FormatSerfMembers(cluster)
+	if area == nil {
+		return nil
 	}
+
+	// Look for a cluster and then do the join.
+	cluster, ok := op.srv.gossipNetwork.GetArea(area.ID)
+	if !ok {
+		return fmt.Errorf("could get members for area %q, area may not be fully started, or may no longer exist", area.ID)
+	}
+
+	reply.Members = structs.FormatSerfMembers(cluster)
 	return nil
 }
 
-func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *[]*structs.AreaJoinResponse) error {
+// AreaJoin attempts to join the given addresses into the network area. If the
+// area exists in the state store but not the gossip network, then we do not
+// return an error, but give a response where none of the joins worked.
+func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.AreaJoinResponse) error {
 	if done, err := op.srv.forward("Operator.AreaJoin", args, args, reply); done {
 		return err
 	}
@@ -209,7 +227,11 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *[]*struct
 		return err
 	}
 
-	// Return a nil response if the area doesn't exist.
+	// Construct a basic response. This is enough to give a 404 if the
+	// area doesn't exist.
+	*reply = structs.AreaJoinResponse{
+		Area: area,
+	}
 	if area == nil {
 		return nil
 	}
@@ -222,7 +244,6 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *[]*struct
 
 	// Join individually so we can do a nicer job with the reporting per
 	// address.
-	*reply = []*structs.AreaJoinResponse{}
 	for _, addr := range args.Join {
 		n, err := cluster.Join([]string{addr}, true)
 		var what string
@@ -240,7 +261,7 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *[]*struct
 				what = err.Error()
 			}
 		}
-		*reply = append(*reply, &structs.AreaJoinResponse{
+		reply.Results = append(reply.Results, &structs.AreaJoinResult{
 			Address: addr,
 			Joined:  n > 0,
 			Error:   what,

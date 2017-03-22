@@ -52,8 +52,13 @@ type AreaMembersResponse struct {
 	Members SerfMembers
 }
 
-type AreaJoinResponse struct {
+type AreaJoinResult struct {
 	Address string
 	Joined  bool
 	Error   string
+}
+
+type AreaJoinResponse struct {
+	Area    *Area
+	Results []*AreaJoinResult
 }
