@@ -267,7 +267,7 @@ func NewServer(config *Config) (*Server, error) {
 	}
 
 	// Set up the autopilot policy
-	s.autopilotPolicy = &BasicAutopilot{server: s}
+	s.autopilotPolicy = &AdvancedAutopilot{server: s, zoneFn: s.getServerZone}
 
 	// Initialize the stats fetcher that autopilot will use.
 	s.statsFetcher = NewStatsFetcher(logger, s.connPool, s.config.Datacenter)
