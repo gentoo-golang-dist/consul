@@ -476,6 +476,15 @@ func (c *consulFSM) Restore(old io.ReadCloser) error {
 				return err
 			}
 
+		case structs.AutopilotRequestType:
+			var req structs.AutopilotConfig
+			if err := dec.Decode(&req); err != nil {
+				return err
+			}
+			if err := restore.Autopilot(&req); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("Unrecognized msg type: %v", msgType)
 		}
@@ -543,6 +552,11 @@ func (s *consulSnapshot) Persist(sink raft.SnapshotSink) error {
 	}
 
 	if err := s.persistAreas(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+
+	if err := s.persistAutopilot(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -712,15 +726,21 @@ func (s *consulSnapshot) persistPreparedQueries(sink raft.SnapshotSink,
 
 func (s *consulSnapshot) persistAreas(sink raft.SnapshotSink, encoder *codec.Encoder) error {
 	areas, err := s.state.Areas()
-	if err != nil {
-		return err
-	}
-
 	for area := areas.Next(); area != nil; area = areas.Next() {
 		sink.Write([]byte{byte(structs.AreaRequestType)})
 		if err := encoder.Encode(area); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (s *consulSnapshot) persistAutopilot(sink raft.SnapshotSink,
+	encoder *codec.Encoder) error {
+	autopilot, err := s.state.Autopilot()
+	sink.Write([]byte{byte(structs.AutopilotRequestType)})
+	if err := encoder.Encode(autopilot); err != nil {
+		return err
 	}
 	return nil
 }
