@@ -22,6 +22,7 @@ func (n *Network) makeTag(peerDatacenter string) NetworkTag {
 	return NetworkTag(fmt.Sprintf("dc-tuple:%s", strings.Join(tuple, ":")))
 }
 
+// AddArea registers a new network area.
 func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
 	n.Lock()
 	defer n.Unlock()
@@ -67,7 +68,8 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *se
 	return cluster, nil
 }
 
-func (n *Network) ListAreas() ([]types.AreaID, error) {
+// ListAreas returns all the known network area IDs.
+func (n *Network) ListAreas() []types.AreaID {
 	n.RLock()
 	defer n.RUnlock()
 
@@ -75,9 +77,10 @@ func (n *Network) ListAreas() ([]types.AreaID, error) {
 	for id, _ := range n.areas {
 		areas = append(areas, id)
 	}
-	return areas, nil
+	return areas
 }
 
+// GetArea returns the cluster for a given network area.
 func (n *Network) GetArea(areaID types.AreaID) (*serf.Serf, bool) {
 	n.RLock()
 	defer n.RUnlock()
@@ -89,6 +92,7 @@ func (n *Network) GetArea(areaID types.AreaID) (*serf.Serf, bool) {
 	}
 }
 
+// RemoveArea deletes a network area.
 func (n *Network) RemoveArea(areaID types.AreaID) error {
 	n.Lock()
 	defer n.Unlock()

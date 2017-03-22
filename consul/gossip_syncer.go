@@ -223,11 +223,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 	}
 
 	// Remove any areas that are no longer present in the state store.
-	ids, err := s.gossipNetwork.ListAreas()
-	if err != nil {
-		return err
-	}
-	for _, areaID := range ids {
+	for _, areaID := range s.gossipNetwork.ListAreas() {
 		if _, ok := index[areaID]; !ok {
 			if cluster, ok := s.gossipNetwork.GetArea(areaID); ok {
 				if err := cluster.Leave(); err != nil {
