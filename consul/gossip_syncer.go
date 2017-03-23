@@ -1,0 +1,257 @@
+// The gossip syncer is responsible for syncing the gossip network with the
+// areas defined in the state store.
+package consul
+
+import (
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/hashicorp/consul/consul/agent"
+	"github.com/hashicorp/consul/consul/servers"
+	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/memberlist"
+	"github.com/hashicorp/serf/serf"
+)
+
+// gossipSyncWait is a required backoff time if there's an error in the sync
+// process
+const gossipSyncWait = 30 * time.Second
+
+// retryJoinArea is a potentially long-running goroutine that is responsible
+// for trying to join to something in the retry join list for an area, if one
+// is present. This will exit when the area's cluster is shut down, or if it
+// can do one of the joins, or if there's a healthy server from the peer DC
+// already (since flooding will keep things in sync on that end).
+func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresses []string) {
+	ticker := time.NewTicker(s.config.SerfFloodInterval)
+	defer ticker.Stop()
+	defer s.logger.Printf("[DEBUG] consul: Retry join for area %q complete", areaID)
+
+	for {
+	JOIN:
+		for _, member := range cluster.Members() {
+			if ok, server := agent.IsConsulServer(member); ok {
+				if server.Datacenter != s.config.Datacenter {
+					s.logger.Printf("[DEBUG] consul: Retry join for area %q found existing peer %q",
+						areaID, server.Name)
+					return
+				}
+			}
+		}
+
+		if n, _ := cluster.Join(addresses, true); n > 0 {
+			s.logger.Printf("[DEBUG] consul: Retry join for %q joined %d peers",
+				areaID, n)
+			return
+		}
+
+	WAIT:
+		select {
+		case <-cluster.ShutdownCh():
+			return
+
+		case <-ticker.C:
+			goto JOIN
+		}
+		goto WAIT
+	}
+}
+
+// syncGossip is a long-running goroutine that is responsible for watching
+// changes to the areas in the state store and applying them to this server's
+// gossip network.
+func (s *Server) syncGossip() {
+	for {
+		if err := s.syncGossipAreasAndBlock(); err != nil {
+			s.logger.Printf("[WARN] consul: Gossip area sync error (will retry): %v", err)
+			select {
+			case <-s.shutdownCh:
+				return
+
+			case <-time.After(gossipSyncWait):
+				// Wait a while before we retry.
+			}
+		}
+
+		select {
+		case <-s.shutdownCh:
+			return
+
+		default:
+		}
+	}
+}
+
+// serfSnapshotPath returns the location of the given area's snapshot.
+func (s *Server) serfSnapshotPath(areaID types.AreaID) string {
+	return filepath.Join(s.config.DataDir, "serf", "area", string(areaID))
+}
+
+// gossipSerfConfig returns a base Serf configuration for a gossip network.
+func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.Event, error) {
+	// Create a base configuration, similar to the WAN Serf.
+	config := serf.DefaultConfig()
+	config.Init()
+	config.EnableNameConflictResolution = false
+	config.LogOutput = s.config.LogOutput
+	config.MemberlistConfig = memberlist.DefaultWANConfig()
+	config.MemberlistConfig.LogOutput = s.config.LogOutput
+	config.NodeName = fmt.Sprintf("%s.%s", s.config.NodeName, s.config.Datacenter)
+	config.ProtocolVersion = protocolVersionMap[s.config.ProtocolVersion]
+	config.ReconnectTimeout = 3 * 24 * time.Hour
+	config.Tags["role"] = "consul"
+	config.Tags["dc"] = s.config.Datacenter
+	config.Tags["id"] = string(s.config.NodeID)
+	config.Tags["vsn"] = fmt.Sprintf("%d", s.config.ProtocolVersion)
+	config.Tags["vsn_min"] = fmt.Sprintf("%d", ProtocolVersionMin)
+	config.Tags["vsn_max"] = fmt.Sprintf("%d", ProtocolVersionMax)
+	config.Tags["build"] = s.config.Build
+
+	// Figure out the advertise address that ended up in the WAN Serf. This
+	// is super jank but totally avoids adding even more address config, so
+	// it can ride off the WAN configs for now.
+	var wanIP net.IP
+	for _, member := range s.serfWAN.Members() {
+		if member.Name == config.NodeName {
+			wanIP = member.Addr
+			break
+		}
+	}
+	if wanIP == nil {
+		return nil, nil, fmt.Errorf("could not find WAN IP address")
+	}
+	config.MemberlistConfig.AdvertiseAddr = wanIP.String()
+
+	// Advertise the RPC port, and also set it to the bind port, which is
+	// what we will default to for joins when no port is supplied.
+	addr := s.rpcListener.Addr().(*net.TCPAddr)
+	config.Tags["port"] = fmt.Sprintf("%d", addr.Port)
+	config.MemberlistConfig.BindPort = addr.Port
+	config.MemberlistConfig.AdvertisePort = addr.Port
+
+	// The ID is a GUID so that's a safe string to use to form the snapshot
+	// path.
+	if s.config.DevMode {
+		config.SnapshotPath = ""
+	} else {
+		path := s.serfSnapshotPath(areaID)
+		if err := lib.EnsurePath(path, false); err != nil {
+			return nil, nil, fmt.Errorf("could not create snapshot path %q: %v", path, err)
+		}
+		config.SnapshotPath = path
+	}
+
+	// Create a new event channel.
+	eventCh := make(chan serf.Event, 256)
+	config.EventCh = eventCh
+
+	return config, eventCh, nil
+}
+
+// rpcPort is used for the flood joiner. In this case we want to try to join to
+// the advertised RPC port since that's where gossip goes.
+func rpcPort(s *agent.Server) (int, bool) {
+	if s.Port > 0 {
+		return s.Port, true
+	} else {
+		return 0, false
+	}
+}
+
+// syncGossipAreasAndBlock syncs the current state store areas with the gossip
+// network and then blocks for changes to the state store.
+func (s *Server) syncGossipAreasAndBlock() error {
+	// Pull the state store contents and set up to block for changes.
+	state := s.fsm.State()
+	ws := memdb.NewWatchSet()
+	ws.Add(state.AbandonCh())
+	ws.Add(s.shutdownCh)
+	_, areas, err := state.AreaList(ws)
+	if err != nil {
+		return err
+	}
+
+	// Index all the areas to make it easier to find areas to delete. Add
+	// any areas that are in the state store but not the gossip network.
+	index := make(map[types.AreaID]struct{})
+	for _, area := range areas {
+		areaID := area.ID
+		index[areaID] = struct{}{}
+		if _, ok := s.gossipNetwork.GetArea(areaID); !ok {
+			config, eventCh, err := s.gossipSerfConfig(areaID)
+			if err != nil {
+				return err
+			}
+
+			// Register the area with the gossip network, which will
+			// plumb gossip messages directed to this area over the
+			// RPC socket into the Serf instance.
+			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, config)
+			if err != nil {
+				return err
+			}
+
+			// Register the area with the router, which will make it
+			// available for RPC forwarding. We also arrange to plumb
+			// Serf events into the router to keep the active servers
+			// manager up to date.
+			if err := s.router.AddArea(areaID, cluster, s.connPool); err != nil {
+				return err
+			}
+			go servers.HandleSerfEvents(s.logger, s.router, areaID,
+				cluster.ShutdownCh(), eventCh)
+
+			// Do a one-off join to any other LAN servers, and then
+			// fire up a join goroutine for maintenance.
+			servers.FloodJoins(s.logger, rpcPort, s.config.Datacenter, s.serfLAN, cluster)
+			go s.Flood(rpcPort, cluster)
+
+			// Fire off a retry join routine if the user configured
+			// some addresses.
+			if len(area.RetryJoin) > 0 {
+				addresses := area.RetryJoin
+				go s.retryJoinArea(areaID, cluster, addresses)
+			}
+
+			s.logger.Printf("[DEBUG] Added area %q to gossip network", areaID)
+		}
+	}
+
+	// Remove any areas that are no longer present in the state store.
+	for _, areaID := range s.gossipNetwork.ListAreas() {
+		if _, ok := index[areaID]; !ok {
+			if cluster, ok := s.gossipNetwork.GetArea(areaID); ok {
+				if err := cluster.Leave(); err != nil {
+					s.logger.Printf("[WARN] Could not leave area %q: %v", areaID, err)
+				}
+
+				if err := s.gossipNetwork.RemoveArea(areaID); err != nil {
+					return err
+				}
+
+				if err := s.router.RemoveArea(areaID); err != nil {
+					return err
+				}
+
+				if !s.config.DevMode {
+					path := s.serfSnapshotPath(areaID)
+					if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+						s.logger.Printf("[WARN] Could not remove snapshot %q for area %q: %v",
+							path, areaID, err)
+					}
+				}
+
+				s.logger.Printf("[DEBUG] Removed area %q from gossip network", areaID)
+			}
+		}
+	}
+
+	// Block for any changes to the state store.
+	ws.Watch(nil)
+	return nil
+}

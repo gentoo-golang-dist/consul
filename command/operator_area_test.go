@@ -1,0 +1,268 @@
+package command
+
+import (
+	"net"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/consul/command/base"
+	"github.com/mitchellh/cli"
+)
+
+func TestOperator_Area_Implements(t *testing.T) {
+	var _ cli.Command = &OperatorAreaCommand{}
+}
+
+var validUUID = regexp.MustCompile(`[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}`)
+
+func TestOperator_Area_CRUD(t *testing.T) {
+	a1 := testAgent(t)
+	defer a1.Shutdown()
+	waitForLeader(t, a1.httpAddr)
+
+	// Create an area.
+	var areaID string
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaCreateCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-peer-datacenter=dc2",
+			"-retry-join=127.0.0.1",
+			"-retry-join=127.0.0.2",
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		areaID = validUUID.FindString(output)
+		if areaID == "" {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+
+	// List all areas.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaListCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		if !strings.Contains(output, areaID) {
+			t.Fatalf("bad: %s", output)
+		}
+		if !strings.Contains(output, "dc2") {
+			t.Fatalf("bad: %s", output)
+		}
+		if !strings.Contains(output, "127.0.0.1,127.0.0.2") {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+
+	// Get members for all areas.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaMembersCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		if !strings.Contains(output, areaID) {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+
+	// Get members by peer DC.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaMembersCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-peer-datacenter=dc2",
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		if !strings.Contains(output, areaID) {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+
+	// Get members by area ID.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaMembersCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-id=" + areaID,
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		if !strings.Contains(output, areaID) {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+
+	// Get the agent's own address so we have a good endpoint to join to.
+	self, _, err := net.SplitHostPort(a1.addr)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Join by peer DC.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaJoinCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-peer-datacenter=dc2",
+			self,
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+	}
+
+	// Join peer by area ID.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaJoinCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-id=" + areaID,
+			self,
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+	}
+
+	// Delete by peer DC.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaDeleteCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-peer-datacenter=dc2",
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+	}
+
+	// Create another area to delete by ID.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaCreateCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-peer-datacenter=dc3",
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		areaID = validUUID.FindString(output)
+		if areaID == "" {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+
+	// Delete by area ID.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaDeleteCommand{
+			Command: base.Command{
+				Ui:    ui,
+				Flags: base.FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.httpAddr,
+			"-id=" + areaID,
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+		output := strings.TrimSpace(ui.OutputWriter.String())
+		if !strings.Contains(output, areaID) {
+			t.Fatalf("bad: %s", output)
+		}
+	}
+}

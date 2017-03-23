@@ -1,0 +1,144 @@
+package area
+
+import (
+	"fmt"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/serf/serf"
+)
+
+type MockPool struct{}
+
+func (p *MockPool) DialTimeout(datacenter string, addr string, timeout time.Duration) (net.Conn, error) {
+	return net.DialTimeout("tcp", addr, timeout)
+}
+
+type MockServer struct {
+	network *Network
+	ln      net.Listener
+}
+
+func NewMockServer(network *Network) *MockServer {
+	return &MockServer{
+		network: network,
+	}
+}
+
+func (s *MockServer) Start() error {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+
+			if err := s.network.Dispatch(conn); err != nil {
+				conn.Close()
+				return
+			}
+		}
+	}()
+
+	s.ln = ln
+	return nil
+}
+
+func (s *MockServer) Close() error {
+	return s.ln.Close()
+}
+
+func (s *MockServer) Addr() net.Addr {
+	return s.ln.Addr()
+}
+
+func (s *MockServer) Port() int {
+	return s.ln.Addr().(*net.TCPAddr).Port
+}
+
+func TestArea_Integration(t *testing.T) {
+	local, err := NewNetwork("dc1", &MockPool{})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	ls := NewMockServer(local)
+	if err := ls.Start(); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer ls.Close()
+
+	config := serf.DefaultConfig()
+	config.NodeName = "local"
+	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
+	config.MemberlistConfig.AdvertisePort = ls.Port()
+	lc, err := local.AddArea(types.AreaID("to-dc2"), "dc2", config)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	remote, err := NewNetwork("dc2", &MockPool{})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	rs := NewMockServer(remote)
+	if err := rs.Start(); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer rs.Close()
+
+	config = serf.DefaultConfig()
+	config.NodeName = "remote"
+	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
+	config.MemberlistConfig.AdvertisePort = rs.Port()
+	rc, err := remote.AddArea(types.AreaID("to-dc1"), "dc1", config)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Join the two areas.
+	if _, err := lc.Join([]string{rs.Addr().String()}, true); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Wait for the join to finish.
+	testutil.WaitForResult(func() (bool, error) {
+		if len(lc.Members()) == 2 && len(rc.Members()) == 2 {
+			return true, nil
+		}
+		return true, fmt.Errorf("join failed")
+	}, func(err error) {
+		t.Fatal(err)
+	})
+
+	// Make sure the list and get methods work.
+	for _, n := range []*Network{local, remote} {
+		for _, areaID := range n.ListAreas() {
+			cluster, ok := n.GetArea(areaID)
+			if !ok {
+				t.Fatalf("bad: %q", areaID)
+			}
+			if n := len(cluster.Members()); n != 2 {
+				t.Fatalf("bad: %d", n)
+			}
+		}
+	}
+
+	// Remove all the areas.
+	for _, n := range []*Network{local, remote} {
+		for _, areaID := range n.ListAreas() {
+			if err := n.RemoveArea(areaID); err != nil {
+				t.Fatalf("err: %v", err)
+			}
+		}
+	}
+}

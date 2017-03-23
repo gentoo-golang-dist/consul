@@ -217,6 +217,60 @@ func init() {
 			}, nil
 		},
 
+		"operator area": func() (cli.Command, error) {
+			return &command.OperatorAreaCommand{
+				Command: base.Command{
+					Flags: base.FlagSetNone,
+					Ui:    ui,
+				},
+			}, nil
+		},
+
+		"operator area create": func() (cli.Command, error) {
+			return &command.OperatorAreaCreateCommand{
+				Command: base.Command{
+					Flags: base.FlagSetHTTP,
+					Ui:    ui,
+				},
+			}, nil
+		},
+
+		"operator area list": func() (cli.Command, error) {
+			return &command.OperatorAreaListCommand{
+				Command: base.Command{
+					Flags: base.FlagSetHTTP,
+					Ui:    ui,
+				},
+			}, nil
+		},
+
+		"operator area delete": func() (cli.Command, error) {
+			return &command.OperatorAreaDeleteCommand{
+				Command: base.Command{
+					Flags: base.FlagSetHTTP,
+					Ui:    ui,
+				},
+			}, nil
+		},
+
+		"operator area members": func() (cli.Command, error) {
+			return &command.OperatorAreaMembersCommand{
+				Command: base.Command{
+					Flags: base.FlagSetHTTP,
+					Ui:    ui,
+				},
+			}, nil
+		},
+
+		"operator area join": func() (cli.Command, error) {
+			return &command.OperatorAreaJoinCommand{
+				Command: base.Command{
+					Flags: base.FlagSetHTTP,
+					Ui:    ui,
+				},
+			}, nil
+		},
+
 		"operator autopilot": func() (cli.Command, error) {
 			return &command.OperatorAutopilotCommand{
 				Command: base.Command{

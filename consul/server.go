@@ -18,6 +18,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/consul/agent"
+	"github.com/hashicorp/consul/consul/area"
 	"github.com/hashicorp/consul/consul/servers"
 	"github.com/hashicorp/consul/consul/state"
 	"github.com/hashicorp/consul/consul/structs"
@@ -156,6 +157,10 @@ type Server struct {
 	// which SHOULD only consist of Consul servers
 	serfWAN *serf.Serf
 
+	// gossipNetwork uses the RPC multiplexer to run virtual tagged gossip
+	// networks in support of areas on Consul Enterprise.
+	gossipNetwork *area.Network
+
 	// floodLock controls access to floodCh.
 	floodLock sync.RWMutex
 	floodCh   []chan struct{}
@@ -272,6 +277,14 @@ func NewServer(config *Config) (*Server, error) {
 	// Initialize the stats fetcher that autopilot will use.
 	s.statsFetcher = NewStatsFetcher(logger, s.connPool, s.config.Datacenter)
 
+	// Add in the gossip network (we keep this out of the above to avoid
+	// merge issues from the OSS side).
+	gn, err := area.NewNetwork(s.config.Datacenter, &GossipDialer{s.connPool})
+	if err != nil {
+		return nil, err
+	}
+	s.gossipNetwork = gn
+
 	// Initialize the authoritative ACL cache.
 	s.aclAuthCache, err = acl.NewCache(aclCacheSize, s.aclLocalFault)
 	if err != nil {
@@ -350,6 +363,9 @@ func NewServer(config *Config) (*Server, error) {
 
 	// Start the metrics handlers.
 	go s.sessionStats()
+
+	// Start gossip area syncing (enterprise only).
+	go s.syncGossip()
 
 	// Start the server health checking.
 	go s.serverHealthLoop()

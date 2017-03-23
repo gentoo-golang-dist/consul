@@ -424,6 +424,14 @@ func TestFSM_SnapshotRestore(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
+	area := structs.Area{
+		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
+		PeerDatacenter: "dc2",
+	}
+	if err := fsm.state.AreaSet(15, &area); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
 	autopilotConf := &structs.AutopilotConfig{
 		CleanupDeadServers:   true,
 		LastContactThreshold: 100 * time.Millisecond,
@@ -574,6 +582,18 @@ func TestFSM_SnapshotRestore(t *testing.T) {
 		t.Fatalf("bad: %#v", queries[0])
 	}
 
+	// Verify areas are restored.
+	_, areas, err := fsm2.state.AreaList(nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if len(areas) != 1 {
+		t.Fatalf("bad: %#v", areas)
+	}
+	if !reflect.DeepEqual(areas[0], &area) {
+		t.Fatalf("bad: %#v", areas[0])
+	}
+
 	// Verify autopilot config is restored.
 	_, restoredConf, err := fsm2.state.AutopilotConfig()
 	if err != nil {
@@ -608,7 +628,6 @@ func TestFSM_SnapshotRestore(t *testing.T) {
 	default:
 		t.Fatalf("bad")
 	}
-
 }
 
 func TestFSM_BadRestore(t *testing.T) {
@@ -646,6 +665,57 @@ func TestFSM_BadRestore(t *testing.T) {
 	case <-abandonCh:
 		t.Fatalf("bad")
 	default:
+	}
+}
+
+func TestFSM_Area_CRUD(t *testing.T) {
+	fsm, err := NewFSM(nil, os.Stderr)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	req := structs.AreaRequest{
+		Datacenter: "dc1",
+		Op:         structs.AreaCreate,
+		Area: &structs.Area{
+			ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
+			PeerDatacenter: "dc2",
+		},
+	}
+	buf, err := structs.Encode(structs.AreaRequestType, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	resp := fsm.Apply(makeLog(buf))
+	if resp != nil {
+		t.Fatalf("resp: %v", resp)
+	}
+
+	_, area, err := fsm.state.AreaGet(nil, "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if area == nil {
+		t.Fatalf("bad")
+	}
+
+	req.Op = structs.AreaDelete
+	req.Area.ID = "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb"
+	buf, err = structs.Encode(structs.AreaRequestType, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	resp = fsm.Apply(makeLog(buf))
+	if resp != nil {
+		t.Fatalf("resp: %v", resp)
+	}
+
+	_, area, err = fsm.state.AreaGet(nil, "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if area != nil {
+		t.Fatalf("bad")
 	}
 }
 

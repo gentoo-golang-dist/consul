@@ -312,6 +312,11 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.handleFuncMetrics("/v1/snapshot", s.wrap(s.Snapshot))
 	s.handleFuncMetrics("/v1/txn", s.wrap(s.Txn))
 
+	// Enterprise-specific endpoints, broken out into a different section to
+	// help ease merge conflicts.
+	s.handleFuncMetrics("/v1/operator/area", s.wrap(s.OperatorAreaGeneral))
+	s.handleFuncMetrics("/v1/operator/area/", s.wrap(s.OperatorAreaSpecific))
+
 	// Debug endpoints.
 	if enableDebug {
 		s.handleFuncMetrics("/debug/pprof/", pprof.Index)

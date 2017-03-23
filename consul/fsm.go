@@ -107,6 +107,8 @@ func (c *consulFSM) Apply(log *raft.Log) interface{} {
 		return c.applyTxn(buf[1:], log.Index)
 	case structs.AutopilotRequestType:
 		return c.applyAutopilotUpdate(buf[1:], log.Index)
+	case structs.AreaRequestType:
+		return c.applyAreaOperation(buf[1:], log.Index)
 	default:
 		if ignoreUnknown {
 			c.logger.Printf("[WARN] consul.fsm: ignoring unknown message type (%d), upgrade to newer version", msgType)
@@ -331,6 +333,23 @@ func (c *consulFSM) applyAutopilotUpdate(buf []byte, index uint64) interface{} {
 	}
 }
 
+func (c *consulFSM) applyAreaOperation(buf []byte, index uint64) interface{} {
+	var req structs.AreaRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+	defer metrics.MeasureSince([]string{"consul", "fsm", "area"}, time.Now())
+	switch req.Op {
+	case structs.AreaCreate:
+		return c.state.AreaSet(index, req.Area)
+	case structs.AreaDelete:
+		return c.state.AreaDelete(index, req.Area.ID)
+	default:
+		c.logger.Printf("[WARN] consul.fsm: Invalid Area operation '%s'", req.Op)
+		return fmt.Errorf("Invalid Area operation '%s'", req.Op)
+	}
+}
+
 func (c *consulFSM) Snapshot() (raft.FSMSnapshot, error) {
 	defer func(start time.Time) {
 		c.logger.Printf("[INFO] consul.fsm: snapshot created in %v", time.Now().Sub(start))
@@ -448,6 +467,15 @@ func (c *consulFSM) Restore(old io.ReadCloser) error {
 				return err
 			}
 
+		case structs.AreaRequestType:
+			var req structs.Area
+			if err := dec.Decode(&req); err != nil {
+				return err
+			}
+			if err := restore.Area(&req); err != nil {
+				return err
+			}
+
 		case structs.AutopilotRequestType:
 			var req structs.AutopilotConfig
 			if err := dec.Decode(&req); err != nil {
@@ -519,6 +547,11 @@ func (s *consulSnapshot) Persist(sink raft.SnapshotSink) error {
 	}
 
 	if err := s.persistPreparedQueries(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+
+	if err := s.persistAreas(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -688,6 +721,22 @@ func (s *consulSnapshot) persistPreparedQueries(sink raft.SnapshotSink,
 			return err
 		}
 	}
+	return nil
+}
+
+func (s *consulSnapshot) persistAreas(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	areas, err := s.state.Areas()
+	if err != nil {
+		return err
+	}
+
+	for area := areas.Next(); area != nil; area = areas.Next() {
+		sink.Write([]byte{byte(structs.AreaRequestType)})
+		if err := encoder.Encode(area); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 

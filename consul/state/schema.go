@@ -32,6 +32,7 @@ func stateStoreSchema() *memdb.DBSchema {
 		coordinatesTableSchema,
 		preparedQueriesTableSchema,
 		autopilotConfigTableSchema,
+		areasTableSchema,
 	}
 
 	// Add the tables to the root schema
