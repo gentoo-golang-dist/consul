@@ -726,22 +726,32 @@ func (s *consulSnapshot) persistPreparedQueries(sink raft.SnapshotSink,
 
 func (s *consulSnapshot) persistAreas(sink raft.SnapshotSink, encoder *codec.Encoder) error {
 	areas, err := s.state.Areas()
+	if err != nil {
+		return err
+	}
+
 	for area := areas.Next(); area != nil; area = areas.Next() {
 		sink.Write([]byte{byte(structs.AreaRequestType)})
 		if err := encoder.Encode(area); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 func (s *consulSnapshot) persistAutopilot(sink raft.SnapshotSink,
 	encoder *codec.Encoder) error {
 	autopilot, err := s.state.Autopilot()
+	if err != nil {
+		return err
+	}
+
 	sink.Write([]byte{byte(structs.AutopilotRequestType)})
 	if err := encoder.Encode(autopilot); err != nil {
 		return err
 	}
+
 	return nil
 }
 
