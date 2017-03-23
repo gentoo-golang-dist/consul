@@ -20,7 +20,7 @@ Usage: consul operator area <subcommand> [options]
 The area operator command is used to interact with Consul's network area
 subsystem. Network areas are used to link together Consul servers in different
 Consul datacenters. With network areas, Consul datacenters can be linked
- together in ways other than a fully-connected mesh, as is required for Consul's
+together in ways other than a fully-connected mesh, as is required for Consul's
 WAN.
 
 `
