@@ -56,7 +56,10 @@ func TestCommand_Validation(t *testing.T) {
 }
 
 func run(t *testing.T, args []string) {
-	srv := testutil.NewTestServer(t)
+	srv, err := testutil.NewTestServer()
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
 	defer srv.Stop()
 
 	ui := new(cli.MockUi)

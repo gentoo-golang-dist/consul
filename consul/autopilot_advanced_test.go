@@ -52,12 +52,12 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC, "dc1")
 
 	for _, s := range servers {
-		testutil.WaitForResult(func() (bool, error) {
+		if err := testutil.WaitForResult(func() (bool, error) {
 			peers, _ := s.numPeers()
 			return peers == 3, nil
-		}, func(err error) {
+		}); err != nil {
 			t.Fatalf("should have 3 peers")
-		})
+		}
 	}
 
 	// Wait twice the server stabilization threshold to give the server
@@ -133,12 +133,12 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	}
 
 	for _, s := range []*Server{s1, s2, s3} {
-		testutil.WaitForResult(func() (bool, error) {
+		if err := testutil.WaitForResult(func() (bool, error) {
 			peers, _ := s.numPeers()
 			return peers == 3, nil
-		}, func(err error) {
+		}); err != nil {
 			t.Fatalf("should have 3 peers")
-		})
+		}
 	}
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
@@ -168,12 +168,12 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	}
 
 	for _, s := range []*Server{s1, s2, s3, s4} {
-		testutil.WaitForResult(func() (bool, error) {
+		if err := testutil.WaitForResult(func() (bool, error) {
 			peers, _ := s.numPeers()
 			return peers == 4, nil
-		}, func(err error) {
+		}); err != nil {
 			t.Fatalf("should have 3 peers")
-		})
+		}
 	}
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
@@ -369,7 +369,7 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC, "dc1")
 
 	// Wait for the migration to complete
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			return false, err
@@ -382,9 +382,9 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 			}
 		}
 		return s2.IsLeader(), nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 }
 
 func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
@@ -431,7 +431,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	}
 
 	// Wait for both servers to be added as voters
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			return false, err
@@ -443,7 +443,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 		}
 		// Leader should not have changed
 		return s1.IsLeader(), nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 }

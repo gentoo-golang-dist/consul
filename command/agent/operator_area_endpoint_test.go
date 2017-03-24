@@ -232,7 +232,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 		ids := populateAreas(t, srv, 3)
 		for areaID, _ := range ids {
 			// We need to wait for the gossip network to get setup.
-			testutil.WaitForResult(func() (bool, error) {
+			if err := testutil.WaitForResult(func() (bool, error) {
 				req, err := http.NewRequest("GET", "/v1/operator/area/"+string(areaID)+"/members", nil)
 				if err != nil {
 					return false, fmt.Errorf("err: %v", err)
@@ -255,9 +255,9 @@ func TestOperator_AreaMembers(t *testing.T) {
 					return false, fmt.Errorf("bad: %#v", r)
 				}
 				return true, nil
-			}, func(err error) {
+			}); err != nil {
 				t.Fatal(err)
-			})
+			}
 		}
 	})
 }
@@ -320,7 +320,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 		ids := populateAreas(t, srv, 3)
 		for areaID, _ := range ids {
 			// We need to wait for the gossip network to get setup.
-			testutil.WaitForResult(func() (bool, error) {
+			if err := testutil.WaitForResult(func() (bool, error) {
 				args := structs.AreaSpecificRequest{
 					Datacenter: "dc1",
 					ID:         areaID,
@@ -357,9 +357,9 @@ func TestOperator_AreaJoin(t *testing.T) {
 				}
 
 				return true, nil
-			}, func(err error) {
+			}); err != nil {
 				t.Fatal(err)
-			})
+			}
 		}
 	})
 }
