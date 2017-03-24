@@ -4,9 +4,8 @@ GOTOOLS = \
 	github.com/mitchellh/gox \
 	golang.org/x/tools/cmd/cover \
 	golang.org/x/tools/cmd/stringer
-BUILD_TAGS ?= consul ent
 TEST ?= ./...
-GOTAGS ?= consul
+GOTAGS ?= consul ent
 GOFILES ?= $(shell go list $(TEST) | grep -v /vendor/)
 
 # all builds binaries for all targets
