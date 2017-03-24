@@ -416,7 +416,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -429,9 +429,9 @@ func TestOperator_AreaMembers(t *testing.T) {
 		}
 
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 }
 
 func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
@@ -490,7 +490,7 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 
 	// We need to wait for the gossip network to get setup.
 	req.Token = token
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -503,9 +503,9 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 		}
 
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 }
 
 func TestOperator_AreaJoin(t *testing.T) {
@@ -547,7 +547,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -560,9 +560,9 @@ func TestOperator_AreaJoin(t *testing.T) {
 		}
 
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 }
 
 func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
@@ -622,7 +622,7 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 
 	// We need to wait for the gossip network to get setup.
 	req.Token = token
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -635,7 +635,7 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 		}
 
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 }

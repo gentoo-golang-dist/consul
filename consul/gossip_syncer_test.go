@@ -36,7 +36,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer adds it to the gossip network and the
 	// router.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); !ok {
 			return false, fmt.Errorf("no cluster")
 		}
@@ -51,9 +51,9 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 			}
 		}
 		return false, fmt.Errorf("area not in router")
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 
 	// Fire up a second local server and make sure it flood joins.
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
@@ -68,7 +68,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 	}
 
 	// Wait to see two members in the area.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		cluster, ok := s1.gossipNetwork.GetArea(areaID)
 		if !ok {
 			return false, fmt.Errorf("no cluster")
@@ -77,9 +77,9 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 			return false, fmt.Errorf("too few members %d", n)
 		}
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 
 	// Delete the area.
 	req.Op = structs.AreaDelete
@@ -91,7 +91,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer removes it from the gossip network and
 	// the router.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); ok {
 			return false, fmt.Errorf("still has a cluster")
 		}
@@ -106,9 +106,9 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 			}
 		}
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 
 	// Make sure there's no snapshot left behind.
 	path := s1.serfSnapshotPath(areaID)
@@ -159,7 +159,7 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 	}
 
 	// Wait to see two members in the area.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		cluster, ok := s1.gossipNetwork.GetArea(areaID)
 		if !ok {
 			return false, fmt.Errorf("no cluster")
@@ -168,9 +168,9 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 			return false, fmt.Errorf("too few members %d", n)
 		}
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 
 	// Run an RPC in both directions to make sure things are working.
 	for _, dc := range []string{"dc1", "dc2"} {

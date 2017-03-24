@@ -13,7 +13,10 @@ import (
 )
 
 func TestAgent(t *testing.T) {
-	s := testutil.NewTestServer(t)
+	s, err := testutil.NewTestServer()
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
 	defer s.Stop()
 
 	clientConfig := api.DefaultConfig()
@@ -47,15 +50,15 @@ func TestAgent(t *testing.T) {
 	}()
 
 	// Wait for snapshots to fill up the buffer.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		ids, err := librarian.List()
 		if err != nil {
 			return false, err
 		}
 		return len(ids) == 5, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatalf("err: %v", err)
-	})
+	}
 
 	// Stop the agent and make sure it doesn't exit with any errors.
 	close(shutdownCh)
@@ -65,7 +68,10 @@ func TestAgent(t *testing.T) {
 }
 
 func TestAgent_Leader_Election(t *testing.T) {
-	s := testutil.NewTestServer(t)
+	s, err := testutil.NewTestServer()
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
 	defer s.Stop()
 
 	clientConfig := api.DefaultConfig()
@@ -108,7 +114,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 
 	// Make sure one of the agents is operational and fills up the buffer
 	// and the other is standing by.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		ids1, err := l1.List()
 		if err != nil {
 			return false, err
@@ -121,9 +127,9 @@ func TestAgent_Leader_Election(t *testing.T) {
 
 		return (len(ids1) == 0 && len(ids2) == 5) ||
 			(len(ids1) == 5 && len(ids2) == 0), nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatalf("err: %v", err)
-	})
+	}
 
 	// Look for registered services and checks.
 	services, err := client.Agent().Services()

@@ -43,7 +43,7 @@ func TestOperator_Area(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		members, _, err := operator.AreaMembers(areaID, nil)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -62,9 +62,9 @@ func TestOperator_Area(t *testing.T) {
 		}
 
 		return true, nil
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 
 	if _, err := operator.AreaDelete(areaID, nil); err != nil {
 		t.Fatalf("err: %v", err)

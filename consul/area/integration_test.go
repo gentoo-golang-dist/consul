@@ -111,14 +111,14 @@ func TestArea_Integration(t *testing.T) {
 	}
 
 	// Wait for the join to finish.
-	testutil.WaitForResult(func() (bool, error) {
+	if err := testutil.WaitForResult(func() (bool, error) {
 		if len(lc.Members()) == 2 && len(rc.Members()) == 2 {
 			return true, nil
 		}
 		return true, fmt.Errorf("join failed")
-	}, func(err error) {
+	}); err != nil {
 		t.Fatal(err)
-	})
+	}
 
 	// Make sure the list and get methods work.
 	for _, n := range []*Network{local, remote} {
