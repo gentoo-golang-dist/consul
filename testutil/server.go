@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-cleanhttp"
+	"github.com/hashicorp/go-uuid"
 	"github.com/pkg/errors"
 )
 
@@ -54,25 +55,27 @@ type TestAddressConfig struct {
 
 // TestServerConfig is the main server configuration struct.
 type TestServerConfig struct {
-	NodeName          string                 `json:"node_name"`
-	NodeMeta          map[string]string      `json:"node_meta,omitempty"`
-	Performance       *TestPerformanceConfig `json:"performance,omitempty"`
-	Bootstrap         bool                   `json:"bootstrap,omitempty"`
-	Server            bool                   `json:"server,omitempty"`
-	DataDir           string                 `json:"data_dir,omitempty"`
-	Datacenter        string                 `json:"datacenter,omitempty"`
-	DisableCheckpoint bool                   `json:"disable_update_check"`
-	LogLevel          string                 `json:"log_level,omitempty"`
-	Bind              string                 `json:"bind_addr,omitempty"`
-	Addresses         *TestAddressConfig     `json:"addresses,omitempty"`
-	Ports             *TestPortConfig        `json:"ports,omitempty"`
-	RaftProtocol      int                    `json:"raft_protocol,omitempty"`
-	ACLMasterToken    string                 `json:"acl_master_token,omitempty"`
-	ACLDatacenter     string                 `json:"acl_datacenter,omitempty"`
-	ACLDefaultPolicy  string                 `json:"acl_default_policy,omitempty"`
-	Encrypt           string                 `json:"encrypt,omitempty"`
-	Stdout, Stderr    io.Writer              `json:"-"`
-	Args              []string               `json:"-"`
+	NodeName           string                 `json:"node_name"`
+	NodeID             string                 `json:"node_id"`
+	NodeMeta           map[string]string      `json:"node_meta,omitempty"`
+	Performance        *TestPerformanceConfig `json:"performance,omitempty"`
+	Bootstrap          bool                   `json:"bootstrap,omitempty"`
+	Server             bool                   `json:"server,omitempty"`
+	DataDir            string                 `json:"data_dir,omitempty"`
+	Datacenter         string                 `json:"datacenter,omitempty"`
+	DisableCheckpoint  bool                   `json:"disable_update_check"`
+	LogLevel           string                 `json:"log_level,omitempty"`
+	Bind               string                 `json:"bind_addr,omitempty"`
+	Addresses          *TestAddressConfig     `json:"addresses,omitempty"`
+	Ports              *TestPortConfig        `json:"ports,omitempty"`
+	RaftProtocol       int                    `json:"raft_protocol,omitempty"`
+	ACLMasterToken     string                 `json:"acl_master_token,omitempty"`
+	ACLDatacenter      string                 `json:"acl_datacenter,omitempty"`
+	ACLDefaultPolicy   string                 `json:"acl_default_policy,omitempty"`
+	ACLEnforceVersion8 bool                   `json:"acl_enforce_version_8"`
+	Encrypt            string                 `json:"encrypt,omitempty"`
+	Stdout, Stderr     io.Writer              `json:"-"`
+	Args               []string               `json:"-"`
 }
 
 // ServerConfigCallback is a function interface which can be
@@ -82,8 +85,14 @@ type ServerConfigCallback func(c *TestServerConfig)
 // defaultServerConfig returns a new TestServerConfig struct
 // with all of the listen ports incremented by one.
 func defaultServerConfig() *TestServerConfig {
+	nodeID, err := uuid.GenerateUUID()
+	if err != nil {
+		panic(err)
+	}
+
 	return &TestServerConfig{
 		NodeName:          fmt.Sprintf("node%d", randomPort()),
+		NodeID:            nodeID,
 		DisableCheckpoint: true,
 		Performance: &TestPerformanceConfig{
 			RaftMultiplier: 1,
@@ -250,7 +259,7 @@ func NewTestServerConfig(cb ServerConfigCallback) (*TestServer, error) {
 	}
 	if startErr != nil {
 		defer server.Stop()
-		return nil, errors.Wrap(err, "failed waiting for server to start")
+		return nil, errors.Wrap(startErr, "failed waiting for server to start")
 	}
 
 	return server, nil

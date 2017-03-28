@@ -558,9 +558,6 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
 * <a name="atlas_endpoint"></a><a href="#atlas_endpoint">`atlas_endpoint`</a> Equivalent to the
   [`-atlas-endpoint` command-line flag](#_atlas_endpoint).
 
-* <a name="atlas_endpoint"></a><a href="#atlas_endpoint">`atlas_endpoint`</a> Equivalent to the
-  [`-atlas-endpoint` command-line flag](#_atlas_endpoint).
-
 * <a name="autopilot"></a><a href="#autopilot">`autopilot`</a> Added in Consul 0.8, this object
   allows a number of sub-keys to be set which can configure operator-friendly settings for Consul servers.
   For more information about Autopilot, see the [Autopilot Guide](/docs/guides/autopilot.html).
@@ -792,6 +789,8 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
     * <a name="dns_port"></a><a href="#dns_port">`dns`</a> - The DNS server, -1 to disable. Default 8600.
     * <a name="http_port"></a><a href="#http_port">`http`</a> - The HTTP API, -1 to disable. Default 8500.
     * <a name="https_port"></a><a href="#https_port">`https`</a> - The HTTPS API, -1 to disable. Default -1 (disabled).
+    * <a name="rpc_port"></a><a href="#rpc_port">`rpc`</a> - The CLI RPC endpoint. Default 8400. This is deprecated
+      in Consul 0.8 and later.
     * <a name="serf_lan_port"></a><a href="#serf_lan_port">`serf_lan`</a> - The Serf LAN port. Default 8301.
     * <a name="serf_wan_port"></a><a href="#serf_wan_port">`serf_wan`</a> - The Serf WAN port. Default 8302.
     * <a name="server_rpc_port"></a><a href="#server_rpc_port">`server`</a> - Server RPC address. Default 8300.
@@ -1102,6 +1101,11 @@ port.
 * Serf WAN (Default 8302). This is used by servers to gossip over the
   WAN to other servers. TCP and UDP.
 
+* CLI RPC (Default 8400). This is used by all agents to handle RPC
+  from the CLI, but is deprecated in Consul 0.8 and later. TCP only.
+  In Consul 0.8 all CLI commands were changed to use the HTTP API and
+  the RPC interface was completely removed.
+
 * HTTP API (Default 8500). This is used by clients to talk to the HTTP
   API. TCP only.
 
@@ -1121,6 +1125,7 @@ items which are reloaded include:
 * Services
 * Watches
 * HTTP Client Address
+* <a href="#node_meta">Node Metadata</a>
 * Atlas Token
 * Atlas Infrastructure
 * Atlas Endpoint
