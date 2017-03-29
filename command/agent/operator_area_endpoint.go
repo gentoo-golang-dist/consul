@@ -37,6 +37,10 @@ func (s *HTTPServer) operatorAreaCreate(resp http.ResponseWriter, req *http.Requ
 		return nil, nil
 	}
 
+	if args.Area.RetryJoin == nil {
+		args.Area.RetryJoin = make([]string, 0)
+	}
+
 	var reply types.AreaID
 	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
 		return nil, err
