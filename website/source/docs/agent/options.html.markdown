@@ -13,6 +13,12 @@ the command-line or via configuration files. All of the configuration
 options are completely optional. Defaults are specified with their
 descriptions.
 
+Configuration precedence is evaluated in the following order:
+
+1. Command line arguments
+2. Environment Variables
+3. Configuration files
+
 When loading configuration, Consul loads the configuration from files
 and directories in lexical order. For example, configuration file `basic_config.json`
 will be processed before `extra_config.json`. Configuration specified later
@@ -290,9 +296,9 @@ will exit with an error at startup.
   `adf4238a-882b-9ddc-4a9d-5b6758e4159e`. If this isn't supplied, which is the most common case, then
   the agent will generate an identifier at startup and persist it in the <a href="#_data_dir">data directory</a>
   so that it will remain the same across agent restarts. This is currently only exposed via
-  <a href="/docs/agent/http/agent.html#agent_self">/v1/agent/self</a>,
-  <a href="/docs/agent/http/catalog.html">/v1/catalog</a>, and
-  <a href="/docs/agent/http/health.html">/v1/health</a> endpoints, but future versions of
+  <a href="/api/agent.html#agent_self">/v1/agent/self</a>,
+  <a href="/api/catalog.html">/v1/catalog</a>, and
+  <a href="/api/health.html">/v1/health</a> endpoints, but future versions of
   Consul will use this to better manage cluster changes, especially for Consul servers.
 
 * <a name="_node_meta"></a><a href="#_node_meta">`-node-meta`</a> - Available in Consul 0.7.3 and later,
@@ -422,19 +428,19 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
 
 #### Configuration Key Reference
 
-* <a name="acl_datacenter"></a><a href="#acl_datacenter">`acl_datacenter`</a> - Only
-  used by servers. This designates the datacenter which
-  is authoritative for ACL information. It must be provided to enable ACLs.
-  All servers and datacenters must agree on the ACL datacenter. Setting it on
-  the servers is all you need for enforcement, but for the APIs to forward properly
-  from the clients, it must be set on them too. Future changes may move
-  enforcement to the edges, so it's best to just set `acl_datacenter` on all nodes.
+* <a name="acl_datacenter"></a><a href="#acl_datacenter">`acl_datacenter`</a> - This designates
+  the datacenter which is authoritative for ACL information. It must be provided to enable ACLs.
+  All servers and datacenters must agree on the ACL datacenter. Setting it on the servers is all
+  you need for cluster-level enforcement, but for the APIs to forward properly from the clients,
+  it must be set on them too. In Consul 0.8 and later, this also enables agent-level enforcement
+  of ACLs. Please see the [ACL internals guide](/docs/internals/acl.html) for more details.
 
 * <a name="acl_default_policy"></a><a href="#acl_default_policy">`acl_default_policy`</a> - Either
   "allow" or "deny"; defaults to "allow". The default policy controls the behavior of a token when
   there is no matching rule. In "allow" mode, ACLs are a blacklist: any operation not specifically
   prohibited is allowed. In "deny" mode, ACLs are a whitelist: any operation not
-  specifically allowed is blocked.
+  specifically allowed is blocked. *Note*: this will not take effect until you've set `acl_datacenter` 
+  to enable ACL support.
 
 * <a name="acl_down_policy"></a><a href="#acl_down_policy">`acl_down_policy`</a> - Either
   "allow", "deny" or "extend-cache"; "extend-cache" is the default. In the case that the
@@ -444,7 +450,7 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
   values. If a non-cached ACL is used, "extend-cache" acts like "deny".
 
 * <a name="acl_agent_master_token"></a><a href="#acl_agent_master_token">`acl_agent_master_token`</a> -
-  Used to access <a href="/docs/agent/http/agent.html">agent endpoints</a> that require agent read
+  Used to access <a href="/api/agent.html">agent endpoints</a> that require agent read
   or write privileges even if Consul servers aren't present to validate any tokens. This should only
   be used by operators during outages, regular ACL tokens should normally be used by applications.
   This was added in Consul 0.7.2 and is only used when <a href="#acl_enforce_version_8">`acl_enforce_version_8`</a>
@@ -633,7 +639,8 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
 
 * <a name="disable_remote_exec"></a><a href="#disable_remote_exec">`disable_remote_exec`</a>
   Disables support for remote execution. When set to true, the agent will ignore any incoming
-  remote exec requests.
+  remote exec requests. In versions of Consul prior to 0.8, this defaulted to false. In Consul
+  0.8 the default was changed to true, to make remote exec opt-in instead of opt-out.
 
 * <a name="disable_update_check"></a><a href="#disable_update_check">`disable_update_check`</a>
   Disables automatic checking for security bulletins and new version releases.
@@ -885,6 +892,9 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
 * <a name="server"></a><a href="#server">`server`</a> Equivalent to the
   [`-server` command-line flag](#_server).
 
+* <a name="non_voting_server"></a><a href="#non_voting_server">`non_voting_server`</a> - Equivalent to the
+  [`-non-voting-server` command-line flag](#_non_voting_server).
+
 * <a name="server_name"></a><a href="#server_name">`server_name`</a> When provided, this overrides
   the [`node_name`](#_node) for the TLS certificate. It can be used to ensure that the certificate
   name matches the hostname we declare.
@@ -1016,18 +1026,18 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
   <br>
   Starting in Consul 0.7 and later, node addresses in responses to HTTP requests will also prefer a
   node's configured <a href="#_advertise-wan">WAN address</a> when querying for a node in a remote
-  datacenter. An [`X-Consul-Translate-Addresses`](/docs/agent/http.html#translate_header) header
+  datacenter. An [`X-Consul-Translate-Addresses`](/api/index.html#translate_header) header
   will be present on all responses when translation is enabled to help clients know that the addresses
   may be translated. The `TaggedAddresses` field in responses also have a `lan` address for clients that
   need knowledge of that address, regardless of translation.
   <br>
   <br>The following endpoints translate addresses:
   <br>
-  * [`/v1/catalog/nodes`](/docs/agent/http/catalog.html#catalog_nodes)
-  * [`/v1/catalog/node/<node>`](/docs/agent/http/catalog.html#catalog_node)
-  * [`/v1/catalog/service/<service>`](/docs/agent/http/catalog.html#catalog_service)
-  * [`/v1/health/service/<service>`](/docs/agent/http/health.html#health_service)
-  * [`/v1/query/<query or name>/execute`](/docs/agent/http/query.html#execute)
+  * [`/v1/catalog/nodes`](/api/catalog.html#catalog_nodes)
+  * [`/v1/catalog/node/<node>`](/api/catalog.html#catalog_node)
+  * [`/v1/catalog/service/<service>`](/api/catalog.html#catalog_service)
+  * [`/v1/health/service/<service>`](/api/health.html#health_service)
+  * [`/v1/query/<query or name>/execute`](/api/query.html#execute)
 
 * <a name="ui"></a><a href="#ui">`ui`</a> - Equivalent to the [`-ui`](#_ui)
   command-line flag.
