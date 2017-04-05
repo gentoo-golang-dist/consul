@@ -65,7 +65,7 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 
 		zone, err := policy.zoneFn(s.ID, autopilotConf.RedundancyZoneTag)
 		if err != nil {
-			policy.server.logger.Printf("[ERR] consul: error getting zone tag for server id %q: %s", s.ID, err)
+			policy.server.logger.Printf("[ERR] autopilot: error getting zone tag for server id %q: %s", s.ID, err)
 		}
 		if zone != "" {
 			if isVoter(s.Suffrage) {
