@@ -5,7 +5,7 @@ set -e
 # We process the files in the same order Go does to find the last matching tag.
 if [ -z $VERSION ]; then
     for file in $(ls version/version_*.go | sort); do
-        for tag in "$GOTAGS"; do
+        for tag in $(echo $GOTAGS); do
             if grep -q "// +build $tag" $file; then
                 VERSION=$(awk -F\" '/Version =/ { print $2; exit }' <$file)
             fi
@@ -44,15 +44,15 @@ rm -rf ./pkg/dist
 mkdir -p ./pkg/dist
 for FILENAME in $(find ./pkg -mindepth 1 -maxdepth 1 -type f); do
   FILENAME=$(basename $FILENAME)
-  cp ./pkg/${FILENAME} ./pkg/dist/consul_${VERSION}_${FILENAME}
+  cp ./pkg/${FILENAME} ./pkg/dist/consul-enterprise_${VERSION}_${FILENAME}
 done
 
 # Make the checksums.
 pushd ./pkg/dist
-shasum -a256 * > ./consul_${VERSION}_SHA256SUMS
+shasum -a256 * > ./consul-enterprise_${VERSION}_SHA256SUMS
 if [ -z $NOSIGN ]; then
   echo "==> Signing..."
-  gpg --default-key 348FFC4C --detach-sig ./consul_${VERSION}_SHA256SUMS
+  gpg --default-key 348FFC4C --detach-sig ./consul-enterprise_${VERSION}_SHA256SUMS
 fi
 popd
 
