@@ -90,8 +90,7 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 			server.designatedNonVoter = s.NonVoter
 		}
 	}
-	
-	
+
 	// Remove servers with a missing version so it's easier to reason about min/max versions
 	// in the cluster
 	for id, server := range servers {
