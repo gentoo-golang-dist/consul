@@ -343,7 +343,7 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
 		c.RaftConfig.ProtocolVersion = 3
-		c.Build = "0.7.4"
+		c.Build = "0.8.0"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -354,7 +354,7 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
 		c.RaftConfig.ProtocolVersion = 3
-		c.Build = "0.8.0"
+		c.Build = "0.8.1"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -393,7 +393,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 		c.Bootstrap = true
 		c.RaftConfig.ProtocolVersion = 3
 		c.AutopilotConfig.DisableUpgradeMigration = true
-		c.Build = "0.7.4"
+		c.Build = "0.8.0"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -406,7 +406,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
 		c.RaftConfig.ProtocolVersion = 3
-		c.Build = "0.7.4"
+		c.Build = "0.8.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -415,7 +415,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
 		c.RaftConfig.ProtocolVersion = 3
-		c.Build = "0.8.0"
+		c.Build = "0.8.1"
 	})
 	defer os.RemoveAll(dir3)
 	defer s3.Shutdown()
