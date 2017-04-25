@@ -6,8 +6,9 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/consul/structs"
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
 )
@@ -18,7 +19,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 	defer s1.Shutdown()
 	codec := rpcClient(t, s1)
 	defer codec.Close()
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	// Inject a new area.
 	req := structs.AreaRequest{
@@ -36,7 +37,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer adds it to the gossip network and the
 	// router.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); !ok {
 			return false, fmt.Errorf("no cluster")
 		}
@@ -68,7 +69,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 	}
 
 	// Wait to see two members in the area.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		cluster, ok := s1.gossipNetwork.GetArea(areaID)
 		if !ok {
 			return false, fmt.Errorf("no cluster")
@@ -91,7 +92,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer removes it from the gossip network and
 	// the router.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); ok {
 			return false, fmt.Errorf("still has a cluster")
 		}
@@ -123,7 +124,7 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 	defer s1.Shutdown()
 	codec1 := rpcClient(t, s1)
 	defer codec1.Close()
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
@@ -132,7 +133,7 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 	defer s2.Shutdown()
 	codec2 := rpcClient(t, s2)
 	defer codec2.Close()
-	testutil.WaitForLeader(t, s2.RPC, "dc2")
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
 
 	// Set up the area in dc1.
 	req := structs.AreaRequest{
@@ -159,7 +160,7 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 	}
 
 	// Wait to see two members in the area.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		cluster, ok := s1.gossipNetwork.GetArea(areaID)
 		if !ok {
 			return false, fmt.Errorf("no cluster")
@@ -177,7 +178,7 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 		for _, codec := range []rpc.ClientCodec{codec1, codec2} {
 			kvreq := structs.KVSRequest{
 				Datacenter: dc,
-				Op:         structs.KVSSet,
+				Op:         api.KVSet,
 				DirEnt: structs.DirEntry{
 					Key:   "hello",
 					Value: []byte(dc),

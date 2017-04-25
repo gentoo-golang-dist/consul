@@ -36,20 +36,20 @@ func (c *OperatorAreaListCommand) Run(args []string) int {
 		if err == flag.ErrHelp {
 			return 0
 		}
-		c.Ui.Error(fmt.Sprintf("Failed to parse args: %v", err))
+		c.UI.Error(fmt.Sprintf("Failed to parse args: %v", err))
 		return 1
 	}
 
 	client, err := c.Command.HTTPClient()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %v", err))
+		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
 	}
 
 	operator := client.Operator()
 	areas, _, err := operator.AreaList(nil)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error listing areas: %v", err))
+		c.UI.Error(fmt.Sprintf("Error listing areas: %v", err))
 		return 1
 	}
 
@@ -65,6 +65,6 @@ func (c *OperatorAreaListCommand) Run(args []string) int {
 
 	sort.Strings(table)
 	table = append([]string{"Area|PeerDC|RetryJoin"}, table...)
-	c.Ui.Output(columnize.SimpleFormat(table))
+	c.UI.Output(columnize.SimpleFormat(table))
 	return 0
 }

@@ -49,18 +49,18 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 		if err == flag.ErrHelp {
 			return 0
 		}
-		c.Ui.Error(fmt.Sprintf("Failed to parse args: %v", err))
+		c.UI.Error(fmt.Sprintf("Failed to parse args: %v", err))
 		return 1
 	}
 
 	client, err := c.Command.HTTPClient()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %v", err))
+		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
 	}
 
 	if peerDatacenter.String() == "" {
-		c.Ui.Error("A peer-datacenter is required to create an area.")
+		c.UI.Error("A peer-datacenter is required to create an area.")
 		return 1
 	}
 
@@ -72,11 +72,11 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 	operator := client.Operator()
 	areaID, _, err := operator.AreaCreate(area, nil)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error creating area: %v", err))
+		c.UI.Error(fmt.Sprintf("Error creating area: %v", err))
 		return 1
 	}
 
-	c.Ui.Output(fmt.Sprintf("Created area %q with peer datacenter %q!",
+	c.UI.Output(fmt.Sprintf("Created area %q with peer datacenter %q!",
 		areaID, area.PeerDatacenter))
 	return 0
 }

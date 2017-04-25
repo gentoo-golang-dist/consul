@@ -87,7 +87,7 @@ func areasTableSchema() *memdb.TableSchema {
 }
 
 // Areas is used to pull all the Areas from the snapshot.
-func (s *StateSnapshot) Areas() (memdb.ResultIterator, error) {
+func (s *Snapshot) Areas() (memdb.ResultIterator, error) {
 	iter, err := s.tx.Get("areas", "id")
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (s *StateSnapshot) Areas() (memdb.ResultIterator, error) {
 }
 
 // Area is used when restoring from a snapshot. For general inserts, use AreaSet.
-func (s *StateRestore) Area(area *structs.Area) error {
+func (s *Restore) Area(area *structs.Area) error {
 	if err := s.tx.Insert("areas", area); err != nil {
 		return fmt.Errorf("failed restoring area: %s", err)
 	}
@@ -109,7 +109,7 @@ func (s *StateRestore) Area(area *structs.Area) error {
 }
 
 // AreaSet is used to insert an area into the state store.
-func (s *StateStore) AreaSet(idx uint64, area *structs.Area) error {
+func (s *Store) AreaSet(idx uint64, area *structs.Area) error {
 	tx := s.db.Txn(true)
 	defer tx.Abort()
 
@@ -123,7 +123,7 @@ func (s *StateStore) AreaSet(idx uint64, area *structs.Area) error {
 
 // areaSetTxn is the inner method used to insert an area with the proper indexes
 // into the state store.
-func (s *StateStore) areaSetTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
+func (s *Store) areaSetTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
 	}
@@ -165,7 +165,7 @@ func (s *StateStore) areaSetTxn(tx *memdb.Txn, idx uint64, area *structs.Area) e
 }
 
 // AreaGet is used to look up an existing area by ID.
-func (s *StateStore) AreaGet(ws memdb.WatchSet, areaID types.AreaID) (uint64, *structs.Area, error) {
+func (s *Store) AreaGet(ws memdb.WatchSet, areaID types.AreaID) (uint64, *structs.Area, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -186,7 +186,7 @@ func (s *StateStore) AreaGet(ws memdb.WatchSet, areaID types.AreaID) (uint64, *s
 }
 
 // AreaList is used to list out all of the areas in the state store.
-func (s *StateStore) AreaList(ws memdb.WatchSet) (uint64, structs.Areas, error) {
+func (s *Store) AreaList(ws memdb.WatchSet) (uint64, structs.Areas, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -202,7 +202,7 @@ func (s *StateStore) AreaList(ws memdb.WatchSet) (uint64, structs.Areas, error) 
 }
 
 // areaListTxn is used to list out all of the areas in the state store.
-func (s *StateStore) areaListTxn(tx *memdb.Txn, ws memdb.WatchSet) (structs.Areas, error) {
+func (s *Store) areaListTxn(tx *memdb.Txn, ws memdb.WatchSet) (structs.Areas, error) {
 	// Query all of the areas in the state store.
 	iter, err := tx.Get("areas", "id")
 	if err != nil {
@@ -221,7 +221,7 @@ func (s *StateStore) areaListTxn(tx *memdb.Txn, ws memdb.WatchSet) (structs.Area
 
 // AreaDelete is used to remove an existing areas from the state store. If
 // the area does not exist this is a no-op and no error is returned.
-func (s *StateStore) AreaDelete(idx uint64, areaID types.AreaID) error {
+func (s *Store) AreaDelete(idx uint64, areaID types.AreaID) error {
 	tx := s.db.Txn(true)
 	defer tx.Abort()
 
@@ -235,7 +235,7 @@ func (s *StateStore) AreaDelete(idx uint64, areaID types.AreaID) error {
 
 // areaDeleteTxn is used to delete an area from the state store within
 // an existing transaction.
-func (s *StateStore) areaDeleteTxn(tx *memdb.Txn, idx uint64, areaID types.AreaID) error {
+func (s *Store) areaDeleteTxn(tx *memdb.Txn, idx uint64, areaID types.AreaID) error {
 	// Look up the existing area.
 	area, err := tx.First("areas", "id", areaID)
 	if err != nil {

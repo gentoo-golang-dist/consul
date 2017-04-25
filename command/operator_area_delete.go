@@ -43,28 +43,28 @@ func (c *OperatorAreaDeleteCommand) Run(args []string) int {
 		if err == flag.ErrHelp {
 			return 0
 		}
-		c.Ui.Error(fmt.Sprintf("Failed to parse args: %v", err))
+		c.UI.Error(fmt.Sprintf("Failed to parse args: %v", err))
 		return 1
 	}
 
 	client, err := c.Command.HTTPClient()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %v", err))
+		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
 	}
 
 	operator := client.Operator()
 	id, err := resolveAreaID(operator, areaID, peerDatacenter)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error deleting area: %v", err))
+		c.UI.Error(fmt.Sprintf("Error deleting area: %v", err))
 		return 1
 	}
 
 	if _, err := operator.AreaDelete(id, nil); err != nil {
-		c.Ui.Error(fmt.Sprintf("Error deleting area: %v", err))
+		c.UI.Error(fmt.Sprintf("Error deleting area: %v", err))
 		return 1
 	}
 
-	c.Ui.Output(fmt.Sprintf("Deleted area %q!", id))
+	c.UI.Output(fmt.Sprintf("Deleted area %q!", id))
 	return 0
 }

@@ -45,32 +45,32 @@ func (c *OperatorAreaJoinCommand) Run(args []string) int {
 		if err == flag.ErrHelp {
 			return 0
 		}
-		c.Ui.Error(fmt.Sprintf("Failed to parse args: %v", err))
+		c.UI.Error(fmt.Sprintf("Failed to parse args: %v", err))
 		return 1
 	}
 
 	addresses := f.Args()
 	if len(addresses) == 0 {
-		c.Ui.Error("At least one address is required to join")
+		c.UI.Error("At least one address is required to join")
 		return 1
 	}
 
 	client, err := c.Command.HTTPClient()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %v", err))
+		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
 	}
 
 	operator := client.Operator()
 	id, err := resolveAreaID(operator, areaID, peerDatacenter)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error joining area: %v", err))
+		c.UI.Error(fmt.Sprintf("Error joining area: %v", err))
 		return 1
 	}
 
 	resp, _, err := operator.AreaJoin(id, []string(addresses), nil)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error joining area: %v", err))
+		c.UI.Error(fmt.Sprintf("Error joining area: %v", err))
 		return 1
 	}
 
@@ -86,7 +86,7 @@ func (c *OperatorAreaJoinCommand) Run(args []string) int {
 		}
 		table = append(table, fmt.Sprintf("%s|%v|%s", entry.Address, entry.Joined, what))
 	}
-	c.Ui.Output(columnize.SimpleFormat(table))
+	c.UI.Output(columnize.SimpleFormat(table))
 
 	if joined == 0 {
 		return 1

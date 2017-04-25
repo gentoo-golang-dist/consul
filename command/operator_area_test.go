@@ -27,7 +27,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaCreateCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -54,7 +54,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaListCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -83,7 +83,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaMembersCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -106,7 +106,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaMembersCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -130,7 +130,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaMembersCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -160,7 +160,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaJoinCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -181,7 +181,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaJoinCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -202,7 +202,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaDeleteCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -222,7 +222,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaCreateCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
@@ -247,7 +247,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		ui := new(cli.MockUi)
 		c := OperatorAreaDeleteCommand{
 			Command: base.Command{
-				Ui:    ui,
+				UI:    ui,
 				Flags: base.FlagSetHTTP,
 			},
 		}
