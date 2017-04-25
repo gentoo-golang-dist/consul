@@ -536,13 +536,13 @@ type Config struct {
 	ReconnectTimeoutWan    time.Duration `mapstructure:"-"`
 	ReconnectTimeoutWanRaw string        `mapstructure:"reconnect_timeout_wan"`
 
-	// EnableUi enables the statically-compiled assets for the Consul web UI and
+	// EnableUI enables the statically-compiled assets for the Consul web UI and
 	// serves them at the default /ui/ endpoint automatically.
-	EnableUi bool `mapstructure:"ui"`
+	EnableUI bool `mapstructure:"ui"`
 
-	// UiDir is the directory containing the Web UI resources.
+	// UIDir is the directory containing the Web UI resources.
 	// If provided, the UI endpoints will be enabled.
-	UiDir string `mapstructure:"ui_dir"`
+	UIDir string `mapstructure:"ui_dir"`
 
 	// PidFile is the file to store our PID in
 	PidFile string `mapstructure:"pid_file"`
@@ -718,7 +718,7 @@ type Config struct {
 	VersionPrerelease string `mapstructure:"-"`
 
 	// WatchPlans contains the compiled watches
-	WatchPlans []*watch.WatchPlan `mapstructure:"-" json:"-"`
+	WatchPlans []*watch.Plan `mapstructure:"-" json:"-"`
 
 	// UnixSockets is a map of socket configuration data
 	UnixSockets UnixSocketConfig `mapstructure:"unix_sockets"`
@@ -849,7 +849,7 @@ func DevConfig() *Config {
 	conf.Server = true
 	conf.EnableDebug = true
 	conf.DisableAnonymousSignature = true
-	conf.EnableUi = true
+	conf.EnableUI = true
 	conf.BindAddr = "127.0.0.1"
 	return conf
 }
@@ -1273,44 +1273,44 @@ func FixupCheckType(raw interface{}) error {
 	if ttl, ok := rawMap[ttlKey]; ok {
 		ttlS, ok := ttl.(string)
 		if ok {
-			if dur, err := time.ParseDuration(ttlS); err != nil {
+			dur, err := time.ParseDuration(ttlS)
+			if err != nil {
 				return err
-			} else {
-				rawMap[ttlKey] = dur
 			}
+			rawMap[ttlKey] = dur
 		}
 	}
 
 	if interval, ok := rawMap[intervalKey]; ok {
 		intervalS, ok := interval.(string)
 		if ok {
-			if dur, err := time.ParseDuration(intervalS); err != nil {
+			dur, err := time.ParseDuration(intervalS)
+			if err != nil {
 				return err
-			} else {
-				rawMap[intervalKey] = dur
 			}
+			rawMap[intervalKey] = dur
 		}
 	}
 
 	if timeout, ok := rawMap[timeoutKey]; ok {
 		timeoutS, ok := timeout.(string)
 		if ok {
-			if dur, err := time.ParseDuration(timeoutS); err != nil {
+			dur, err := time.ParseDuration(timeoutS)
+			if err != nil {
 				return err
-			} else {
-				rawMap[timeoutKey] = dur
 			}
+			rawMap[timeoutKey] = dur
 		}
 	}
 
 	if deregister, ok := rawMap[deregisterKey]; ok {
 		timeoutS, ok := deregister.(string)
 		if ok {
-			if dur, err := time.ParseDuration(timeoutS); err != nil {
+			dur, err := time.ParseDuration(timeoutS)
+			if err != nil {
 				return err
-			} else {
-				rawMap[deregisterKey] = dur
 			}
+			rawMap[deregisterKey] = dur
 		}
 	}
 
@@ -1576,11 +1576,11 @@ func MergeConfig(a, b *Config) *Config {
 	if b.Addresses.RPC != "" {
 		result.Addresses.RPC = b.Addresses.RPC
 	}
-	if b.EnableUi {
-		result.EnableUi = true
+	if b.EnableUI {
+		result.EnableUI = true
 	}
-	if b.UiDir != "" {
-		result.UiDir = b.UiDir
+	if b.UIDir != "" {
+		result.UIDir = b.UIDir
 	}
 	if b.PidFile != "" {
 		result.PidFile = b.PidFile
