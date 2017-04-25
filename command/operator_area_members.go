@@ -48,13 +48,13 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 		if err == flag.ErrHelp {
 			return 0
 		}
-		c.Ui.Error(fmt.Sprintf("Failed to parse args: %v", err))
+		c.UI.Error(fmt.Sprintf("Failed to parse args: %v", err))
 		return 1
 	}
 
 	client, err := c.Command.HTTPClient()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %v", err))
+		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
 	}
 
@@ -68,13 +68,13 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 	if areaID.String() != "" || peerDatacenter.String() != "" {
 		id, err := resolveAreaID(operator, areaID, peerDatacenter)
 		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error listing area: %v", err))
+			c.UI.Error(fmt.Sprintf("Error listing area: %v", err))
 			return 1
 		}
 
 		members, _, err := operator.AreaMembers(id, nil)
 		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error listing area %q: %v", id, err))
+			c.UI.Error(fmt.Sprintf("Error listing area %q: %v", id, err))
 			return 1
 		}
 		for _, member := range members {
@@ -83,14 +83,14 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 	} else {
 		areas, _, err := operator.AreaList(nil)
 		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error listing areas: %v", err))
+			c.UI.Error(fmt.Sprintf("Error listing areas: %v", err))
 			return 1
 		}
 
 		for _, area := range areas {
 			members, _, err := operator.AreaMembers(area.ID, nil)
 			if err != nil {
-				c.Ui.Error(fmt.Sprintf("Error listing area %q: %v", area.ID, err))
+				c.UI.Error(fmt.Sprintf("Error listing area %q: %v", area.ID, err))
 				return 1
 			}
 			for _, member := range members {
@@ -124,6 +124,6 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 			r.areaID, r.member.Name, addr.String(), r.member.Status,
 			r.member.Build, r.member.Protocol, r.member.Datacenter, rtt))
 	}
-	c.Ui.Output(columnize.SimpleFormat(table))
+	c.UI.Output(columnize.SimpleFormat(table))
 	return 0
 }

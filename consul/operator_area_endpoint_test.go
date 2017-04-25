@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/consul/structs"
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
 )
@@ -20,7 +20,7 @@ func TestOperator_AreaApply(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	req := structs.AreaRequest{
 		Datacenter: "dc1",
@@ -97,7 +97,7 @@ func TestOperator_AreaApply_ACLDeny(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	req := structs.AreaRequest{
 		Datacenter: "dc1",
@@ -162,7 +162,7 @@ func TestOperator_AreaList(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	req := structs.DCSpecificRequest{
 		Datacenter: "dc1",
@@ -211,7 +211,7 @@ func TestOperator_AreaList_ACLDeny(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	area := &structs.Area{
 		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
@@ -275,7 +275,7 @@ func TestOperator_AreaGet(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	req := structs.AreaSpecificRequest{
 		Datacenter: "dc1",
@@ -325,7 +325,7 @@ func TestOperator_AreaGet_ACLDeny(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	area := &structs.Area{
 		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
@@ -390,7 +390,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	req := structs.AreaSpecificRequest{
 		Datacenter: "dc1",
@@ -416,7 +416,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -445,7 +445,7 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	area := &structs.Area{
 		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
@@ -490,7 +490,7 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 
 	// We need to wait for the gossip network to get setup.
 	req.Token = token
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -515,7 +515,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	req := structs.AreaSpecificRequest{
 		Datacenter: "dc1",
@@ -547,7 +547,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)
@@ -576,7 +576,7 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	area := &structs.Area{
 		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
@@ -622,7 +622,7 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 
 	// We need to wait for the gossip network to get setup.
 	req.Token = token
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {
 			return false, fmt.Errorf("err: %v", err)

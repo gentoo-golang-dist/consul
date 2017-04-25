@@ -19,7 +19,7 @@ import (
 // and optionally pushes them to offsite storage, with rotation.
 type Command struct {
 	ShutdownCh   <-chan struct{}
-	Ui           cli.Ui
+	UI           cli.Ui
 	HumanVersion string
 }
 
@@ -220,15 +220,15 @@ type SnapshotAgentConfig struct {
 // code for the process. If you are not configured for one-shot mode this will
 // block until interrupted.
 func (c *Command) Run(args []string) int {
-	c.Ui = &cli.PrefixedUi{
+	c.UI = &cli.PrefixedUi{
 		OutputPrefix: "==> ",
 		InfoPrefix:   "    ",
 		ErrorPrefix:  "==> ",
-		Ui:           c.Ui,
+		Ui:           c.UI,
 	}
 
 	cmdFlags := flag.NewFlagSet("agent", flag.ContinueOnError)
-	cmdFlags.Usage = func() { c.Ui.Output(c.Help()) }
+	cmdFlags.Usage = func() { c.UI.Output(c.Help()) }
 
 	// Config meta flags.
 	var configFiles agent.AppendSliceValue
@@ -273,7 +273,7 @@ func (c *Command) Run(args []string) int {
 	// Config precedence is default -> config file(s) -> CLI flags.
 	config := DefaultConfig()
 	if err := MergeConfigPaths(config, []string(configFiles)); err != nil {
-		c.Ui.Error(fmt.Sprintf("Error reading config files: %v", err))
+		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
 		return 1
 	}
 	MergeConfig(config, &cmdConfig)
@@ -281,13 +281,13 @@ func (c *Command) Run(args []string) int {
 	// Make sure they specify both required S3 args, otherwise there will be
 	// a confusing low-level error from the AWS client.
 	if (config.S3.Region == "") != (config.S3.Bucket == "") {
-		c.Ui.Error("S3 requires region and bucket to both be set")
+		c.UI.Error("S3 requires region and bucket to both be set")
 		return 1
 	}
 
 	// Create the logger. This is shared with the Consul agent so logging
 	// will be similar.
-	_, gatedWriter, _, logOutput, ok := logger.Setup(&config.Logger, c.Ui)
+	_, gatedWriter, _, logOutput, ok := logger.Setup(&config.Logger, c.UI)
 	if !ok {
 		return 1
 	}
@@ -313,7 +313,7 @@ func (c *Command) Run(args []string) int {
 	apiConfig.Datacenter = config.Datacenter
 	client, err := api.NewClient(apiConfig)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
+		c.UI.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
 		return 1
 	}
 
@@ -324,7 +324,7 @@ func (c *Command) Run(args []string) int {
 	if config.S3.Bucket != "" {
 		librarian, err = snapshot.NewS3Librarian(&config.S3)
 		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
+			c.UI.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
 			return 1
 		}
 		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q",
@@ -332,12 +332,12 @@ func (c *Command) Run(args []string) int {
 	} else {
 		config.Local.Path, err = filepath.Abs(config.Local.Path)
 		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
+			c.UI.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
 			return 1
 		}
 		librarian, err = snapshot.NewLocalLibrarian(&config.Local)
 		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error creating local librarian: %v", err))
+			c.UI.Error(fmt.Sprintf("Error creating local librarian: %v", err))
 			return 1
 		}
 		librarianInfo = fmt.Sprintf("Local -> Path: %q", config.Local.Path)
@@ -346,36 +346,36 @@ func (c *Command) Run(args []string) int {
 	// Initialize the snapshot agent.
 	agent, err := snapshot.NewAgent(&config.Agent, logger, client, librarian)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
+		c.UI.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
 		return 1
 	}
 
 	// Give a welcome message along with a aynopsis of the config.
-	c.Ui.Output("Consul snapshot agent running!")
-	c.Ui.Info(fmt.Sprintf("         Version: %s", c.HumanVersion))
+	c.UI.Output("Consul snapshot agent running!")
+	c.UI.Info(fmt.Sprintf("         Version: %s", c.HumanVersion))
 	if config.Datacenter == "" {
-		c.Ui.Info(fmt.Sprintf("      Datacenter: (default)"))
+		c.UI.Info(fmt.Sprintf("      Datacenter: (default)"))
 	} else {
-		c.Ui.Info(fmt.Sprintf("      Datacenter: %q", config.Datacenter))
+		c.UI.Info(fmt.Sprintf("      Datacenter: %q", config.Datacenter))
 	}
-	c.Ui.Info(fmt.Sprintf("        Interval: %q", config.Agent.Interval))
-	c.Ui.Info(fmt.Sprintf("          Retain: %d", config.Agent.Retain))
-	c.Ui.Info(fmt.Sprintf("           Stale: %v", config.Agent.AllowStale))
+	c.UI.Info(fmt.Sprintf("        Interval: %q", config.Agent.Interval))
+	c.UI.Info(fmt.Sprintf("          Retain: %d", config.Agent.Retain))
+	c.UI.Info(fmt.Sprintf("           Stale: %v", config.Agent.AllowStale))
 	if config.Agent.Interval > 0 {
-		c.Ui.Info(fmt.Sprintf("            Mode: daemon"))
-		c.Ui.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
-		c.Ui.Info(fmt.Sprintf("Deregister After: %q", config.Agent.DeregisterAfter))
-		c.Ui.Info(fmt.Sprintf("        Lock Key: %q", config.Agent.LockKey))
-		c.Ui.Info(fmt.Sprintf("    Max Failures: %d", config.Agent.MaxFailures))
+		c.UI.Info(fmt.Sprintf("            Mode: daemon"))
+		c.UI.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
+		c.UI.Info(fmt.Sprintf("Deregister After: %q", config.Agent.DeregisterAfter))
+		c.UI.Info(fmt.Sprintf("        Lock Key: %q", config.Agent.LockKey))
+		c.UI.Info(fmt.Sprintf("    Max Failures: %d", config.Agent.MaxFailures))
 	} else {
-		c.Ui.Info(fmt.Sprintf("            Mode: one-shot"))
+		c.UI.Info(fmt.Sprintf("            Mode: one-shot"))
 	}
-	c.Ui.Info(fmt.Sprintf("Snapshot Storage: %s", librarianInfo))
+	c.UI.Info(fmt.Sprintf("Snapshot Storage: %s", librarianInfo))
 
 	// Start flushing live logs since we are about to start the agent. All
 	// output after this point should go to the logger, not the UI.
-	c.Ui.Info("")
-	c.Ui.Output("Log data will now stream in as it occurs:\n")
+	c.UI.Info("")
+	c.UI.Output("Log data will now stream in as it occurs:\n")
 	gatedWriter.Flush()
 
 	// Wait for the shutdown signal, then notify the snapshotter and wait

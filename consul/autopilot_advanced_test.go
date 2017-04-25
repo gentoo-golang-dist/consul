@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
 )
@@ -49,10 +49,10 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	for _, s := range servers {
-		if err := testutil.WaitForResult(func() (bool, error) {
+		if err := testrpc.WaitForResult(func() (bool, error) {
 			peers, _ := s.numPeers()
 			return peers == 3, nil
 		}); err != nil {
@@ -120,7 +120,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 		return nodeZones[id], nil
 	}
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	// Join the 2nd/3rd servers
 	addr := fmt.Sprintf("127.0.0.1:%d",
@@ -133,7 +133,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	}
 
 	for _, s := range []*Server{s1, s2, s3} {
-		if err := testutil.WaitForResult(func() (bool, error) {
+		if err := testrpc.WaitForResult(func() (bool, error) {
 			peers, _ := s.numPeers()
 			return peers == 3, nil
 		}); err != nil {
@@ -168,7 +168,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	}
 
 	for _, s := range []*Server{s1, s2, s3, s4} {
-		if err := testutil.WaitForResult(func() (bool, error) {
+		if err := testrpc.WaitForResult(func() (bool, error) {
 			peers, _ := s.numPeers()
 			return peers == 4, nil
 		}); err != nil {
@@ -366,10 +366,10 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	// Wait for the migration to complete
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			return false, err
@@ -400,7 +400,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testutil.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
@@ -431,7 +431,7 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	}
 
 	// Wait for both servers to be added as voters
-	if err := testutil.WaitForResult(func() (bool, error) {
+	if err := testrpc.WaitForResult(func() (bool, error) {
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			return false, err

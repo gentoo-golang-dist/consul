@@ -18,7 +18,7 @@ func TestCommand_implements(t *testing.T) {
 
 func TestCommand_Validation(t *testing.T) {
 	ui := new(cli.MockUi)
-	c := &Command{Ui: ui}
+	c := &Command{UI: ui}
 
 	cases := map[string]struct {
 		args   []string
@@ -63,7 +63,7 @@ func run(t *testing.T, args []string) {
 	defer srv.Stop()
 
 	ui := new(cli.MockUi)
-	c := &Command{Ui: ui}
+	c := &Command{UI: ui}
 
 	dir, err := ioutil.TempDir("", "snapshot")
 	if err != nil {

@@ -21,7 +21,7 @@ func TestAgent(t *testing.T) {
 
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
-	clientConfig.HttpClient = s.HttpClient
+	clientConfig.HttpClient = s.HTTPClient
 	client, err := api.NewClient(clientConfig)
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -76,7 +76,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
-	clientConfig.HttpClient = s.HttpClient
+	clientConfig.HttpClient = s.HTTPClient
 	client, err := api.NewClient(clientConfig)
 	if err != nil {
 		t.Fatalf("err: %v", err)

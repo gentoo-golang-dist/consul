@@ -221,7 +221,7 @@ func init() {
 			return &command.OperatorAreaCommand{
 				Command: base.Command{
 					Flags: base.FlagSetNone,
-					Ui:    ui,
+					UI:    ui,
 				},
 			}, nil
 		},
@@ -230,7 +230,7 @@ func init() {
 			return &command.OperatorAreaCreateCommand{
 				Command: base.Command{
 					Flags: base.FlagSetHTTP,
-					Ui:    ui,
+					UI:    ui,
 				},
 			}, nil
 		},
@@ -239,7 +239,7 @@ func init() {
 			return &command.OperatorAreaListCommand{
 				Command: base.Command{
 					Flags: base.FlagSetHTTP,
-					Ui:    ui,
+					UI:    ui,
 				},
 			}, nil
 		},
@@ -248,7 +248,7 @@ func init() {
 			return &command.OperatorAreaDeleteCommand{
 				Command: base.Command{
 					Flags: base.FlagSetHTTP,
-					Ui:    ui,
+					UI:    ui,
 				},
 			}, nil
 		},
@@ -257,7 +257,7 @@ func init() {
 			return &command.OperatorAreaMembersCommand{
 				Command: base.Command{
 					Flags: base.FlagSetHTTP,
-					Ui:    ui,
+					UI:    ui,
 				},
 			}, nil
 		},
@@ -266,7 +266,7 @@ func init() {
 			return &command.OperatorAreaJoinCommand{
 				Command: base.Command{
 					Flags: base.FlagSetHTTP,
-					Ui:    ui,
+					UI:    ui,
 				},
 			}, nil
 		},
@@ -352,7 +352,7 @@ func init() {
 		"snapshot agent": func() (cli.Command, error) {
 			return &snapshot_agent.Command{
 				ShutdownCh:   makeShutdownCh(),
-				Ui:           ui,
+				UI:           ui,
 				HumanVersion: version.GetHumanVersion(),
 			}, nil
 		},

@@ -27,7 +27,7 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 		return err
 	}
 	if acl != nil && !acl.OperatorWrite() {
-		return permissionDeniedErr
+		return errPermissionDenied
 	}
 
 	switch args.Op {
@@ -105,13 +105,13 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 		return err
 	}
 	if acl != nil && !acl.OperatorRead() {
-		return permissionDeniedErr
+		return errPermissionDenied
 	}
 
 	return op.srv.blockingQuery(
 		&args.QueryOptions,
 		&reply.QueryMeta,
-		func(ws memdb.WatchSet, state *state.StateStore) error {
+		func(ws memdb.WatchSet, state *state.Store) error {
 			index, areas, err := state.AreaList(ws)
 			if err != nil {
 				return err
@@ -136,13 +136,13 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 		return err
 	}
 	if acl != nil && !acl.OperatorRead() {
-		return permissionDeniedErr
+		return errPermissionDenied
 	}
 
 	return op.srv.blockingQuery(
 		&args.QueryOptions,
 		&reply.QueryMeta,
-		func(ws memdb.WatchSet, state *state.StateStore) error {
+		func(ws memdb.WatchSet, state *state.Store) error {
 			index, area, err := state.AreaGet(ws, args.ID)
 			if err != nil {
 				return err
@@ -168,7 +168,7 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 		return err
 	}
 	if acl != nil && !acl.OperatorRead() {
-		return permissionDeniedErr
+		return errPermissionDenied
 	}
 
 	// Pull the area record from the state store.
@@ -217,7 +217,7 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 		return err
 	}
 	if acl != nil && !acl.OperatorWrite() {
-		return permissionDeniedErr
+		return errPermissionDenied
 	}
 
 	// Pull the area record from the state store.
