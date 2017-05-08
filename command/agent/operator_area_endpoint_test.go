@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/consul/structs"
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
 )
 
@@ -231,33 +231,29 @@ func TestOperator_AreaMembers(t *testing.T) {
 	httpTest(t, func(srv *HTTPServer) {
 		ids := populateAreas(t, srv, 3)
 		for areaID, _ := range ids {
-			// We need to wait for the gossip network to get setup.
-			if err := testutil.WaitForResult(func() (bool, error) {
+			retry.Run(t, func(r *retry.R) {
 				req, err := http.NewRequest("GET", "/v1/operator/area/"+string(areaID)+"/members", nil)
 				if err != nil {
-					return false, fmt.Errorf("err: %v", err)
+					r.Fatalf("err: %v", err)
 				}
 
 				resp := httptest.NewRecorder()
 				obj, err := srv.OperatorAreaSpecific(resp, req)
 				if err != nil {
-					return false, fmt.Errorf("err: %v", err)
+					r.Fatalf("err: %v", err)
 
 				}
 				if resp.Code != http.StatusOK {
-					return false, fmt.Errorf("bad code: %d", resp.Code)
+					r.Fatalf("bad code: %d", resp.Code)
 				}
-				r, ok := obj.(structs.SerfMembers)
+				members, ok := obj.(structs.SerfMembers)
 				if !ok {
-					return false, fmt.Errorf("unexpected: %T", obj)
+					r.Fatalf("unexpected: %T", obj)
 				}
-				if len(r) != 1 {
-					return false, fmt.Errorf("bad: %#v", r)
+				if got, want := len(members), 1; got != want {
+					r.Fatalf("got %d members want %d", got, want)
 				}
-				return true, nil
-			}); err != nil {
-				t.Fatal(err)
-			}
+			})
 		}
 	})
 }
@@ -320,46 +316,42 @@ func TestOperator_AreaJoin(t *testing.T) {
 		ids := populateAreas(t, srv, 3)
 		for areaID, _ := range ids {
 			// We need to wait for the gossip network to get setup.
-			if err := testutil.WaitForResult(func() (bool, error) {
+			retry.Run(t, func(r *retry.R) {
 				args := structs.AreaSpecificRequest{
 					Datacenter: "dc1",
 					ID:         areaID,
 				}
 				var reply structs.AreaMembersResponse
 				if err := srv.agent.RPC("Operator.AreaMembers", &args, &reply); err != nil {
-					return false, fmt.Errorf("err: %v", err)
+					r.Fatalf("err: %v", err)
 				}
 				if len(reply.Members) == 0 {
-					return false, fmt.Errorf("no members")
+					r.Fatal("no members")
 				}
 
 				body := bytes.NewBufferString(fmt.Sprintf("[%q]", reply.Members[0].Addr))
 				req, err := http.NewRequest("PUT", "/v1/operator/area/"+string(areaID)+"/join", body)
 				if err != nil {
-					return false, fmt.Errorf("err: %v", err)
+					r.Fatalf("err: %v", err)
 				}
 
 				resp := httptest.NewRecorder()
 				obj, err := srv.OperatorAreaSpecific(resp, req)
 				if err != nil {
-					return false, fmt.Errorf("err: %v", err)
+					r.Fatalf("err: %v", err)
 
 				}
-				if resp.Code != http.StatusOK {
-					return false, fmt.Errorf("bad code: %d", resp.Code)
+				if got, want := resp.Code, http.StatusOK; got != want {
+					r.Fatalf("got code %d want %d", got, want)
 				}
-				r, ok := obj.([]*structs.AreaJoinResult)
+				join, ok := obj.([]*structs.AreaJoinResult)
 				if !ok {
-					return false, fmt.Errorf("unexpected: %T", obj)
+					r.Fatalf("unexpected: %T", obj)
 				}
-				if len(r) != 1 || r[0].Joined == false {
-					return false, fmt.Errorf("bad join: %#v", r)
+				if len(join) != 1 || join[0].Joined == false {
+					r.Fatalf("didn't join: %#v", r)
 				}
-
-				return true, nil
-			}); err != nil {
-				t.Fatal(err)
-			}
+			})
 		}
 	})
 }

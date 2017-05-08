@@ -1,7 +1,6 @@
 package consul
 
 import (
-	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/hashicorp/consul/consul/structs"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
 )
@@ -416,22 +416,18 @@ func TestOperator_AreaMembers(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
-			return false, fmt.Errorf("err: %v", err)
+			r.Fatal(err)
 		}
 		if reply.Area == nil {
-			return false, fmt.Errorf("bad, nil area")
+			r.Fatal("nil area")
 		}
-		if len(reply.Members) != 1 {
-			return false, fmt.Errorf("bad, missing member")
+		if got, want := len(reply.Members), 1; got != want {
+			r.Fatalf("got %d want %d", got, want)
 		}
-
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 }
 
 func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
@@ -490,22 +486,18 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 
 	// We need to wait for the gossip network to get setup.
 	req.Token = token
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
-			return false, fmt.Errorf("err: %v", err)
+			r.Fatal(err)
 		}
 		if reply.Area == nil {
-			return false, fmt.Errorf("bad, nil area")
+			r.Fatal("nil area")
 		}
-		if len(reply.Members) != 1 {
-			return false, fmt.Errorf("bad, missing member")
+		if got, want := len(reply.Members), 1; got != want {
+			r.Fatalf("got %d want %d", got, want)
 		}
-
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 }
 
 func TestOperator_AreaJoin(t *testing.T) {
@@ -547,22 +539,18 @@ func TestOperator_AreaJoin(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {
-			return false, fmt.Errorf("err: %v", err)
+			r.Fatal(err)
 		}
 		if reply.Area == nil {
-			return false, fmt.Errorf("bad, nil area")
+			r.Fatal("nil area")
 		}
-		if len(reply.Results) != 1 {
-			return false, fmt.Errorf("bad, missing result")
+		if got, want := len(reply.Results), 1; got != want {
+			r.Fatalf("got %d want %d", got, want)
 		}
-
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 }
 
 func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
@@ -622,20 +610,16 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 
 	// We need to wait for the gossip network to get setup.
 	req.Token = token
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {
-			return false, fmt.Errorf("err: %v", err)
+			r.Fatal(err)
 		}
 		if reply.Area == nil {
-			return false, fmt.Errorf("bad, nil area")
+			r.Fatal("nil area")
 		}
-		if len(reply.Results) != 1 {
-			return false, fmt.Errorf("bad, missing result")
+		if got, want := len(reply.Results), 1; got != want {
+			r.Fatalf("got %d want %d", got, want)
 		}
-
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 }

@@ -1,12 +1,12 @@
 package consul
 
 import (
-	"fmt"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
 )
@@ -37,31 +37,15 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 	defer os.RemoveAll(dir3)
 	defer s3.Shutdown()
 
-	servers := []*Server{s1, s2, s3}
-
-	// Join the 2nd and 3rd servers
-	addr := fmt.Sprintf("127.0.0.1:%d",
-		s1.config.SerfLANConfig.MemberlistConfig.BindPort)
-	if _, err := s2.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if _, err := s3.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-
-	for _, s := range servers {
-		if err := testrpc.WaitForResult(func() (bool, error) {
-			peers, _ := s.numPeers()
-			return peers == 3, nil
-		}); err != nil {
-			t.Fatalf("should have 3 peers")
-		}
+	joinLAN(t, s2, s1)
+	joinLAN(t, s3, s1)
+	for _, s := range []*Server{s1, s2, s3} {
+		retry.Run(t, func(r *retry.R) { r.Check(wantPeers(s, 3)) })
 	}
 
 	// Wait twice the server stabilization threshold to give the server
 	// time to be promoted
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
 
 	future := s1.raft.GetConfiguration()
@@ -120,28 +104,14 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 		return nodeZones[id], nil
 	}
 
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-
-	// Join the 2nd/3rd servers
-	addr := fmt.Sprintf("127.0.0.1:%d",
-		s1.config.SerfLANConfig.MemberlistConfig.BindPort)
-	if _, err := s2.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if _, err := s3.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
+	joinLAN(t, s2, s1)
+	joinLAN(t, s3, s1)
 	for _, s := range []*Server{s1, s2, s3} {
-		if err := testrpc.WaitForResult(func() (bool, error) {
-			peers, _ := s.numPeers()
-			return peers == 3, nil
-		}); err != nil {
-			t.Fatalf("should have 3 peers")
-		}
+		retry.Run(t, func(r *retry.R) { r.Check(wantPeers(s, 3)) })
 	}
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
 
 	// Neither server should be promoted yet
@@ -163,17 +133,9 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	}
 
 	// Join the 4th server
-	if _, err := s4.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
+	joinLAN(t, s4, s1)
 	for _, s := range []*Server{s1, s2, s3, s4} {
-		if err := testrpc.WaitForResult(func() (bool, error) {
-			peers, _ := s.numPeers()
-			return peers == 4, nil
-		}); err != nil {
-			t.Fatalf("should have 3 peers")
-		}
+		retry.Run(t, func(r *retry.R) { r.Check(wantPeers(s, 4)) })
 	}
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
@@ -359,32 +321,36 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
 
-	// Join the 2nd server
-	addr := fmt.Sprintf("127.0.0.1:%d",
-		s1.config.SerfLANConfig.MemberlistConfig.BindPort)
-	if _, err := s2.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
+	joinLAN(t, s2, s1)
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	// Wait for the migration to complete
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
-			return false, err
+			r.Fatal(err)
 		}
 		for _, s := range future.Configuration().Servers {
-			if s.ID == raft.ServerID(s1.config.NodeID) && s.Suffrage != raft.Nonvoter {
-				return false, nil
-			} else if s.ID == raft.ServerID(s2.config.NodeID) && s.Suffrage != raft.Voter {
-				return false, nil
+			switch s.ID {
+			case raft.ServerID(s1.config.NodeID):
+				if got, want := s.Suffrage, raft.Nonvoter; got != want {
+					r.Fatalf("got %v want %v", got, want)
+				}
+
+			case raft.ServerID(s2.config.NodeID):
+				if got, want := s.Suffrage, raft.Voter; got != want {
+					r.Fatalf("got %v want %v", got, want)
+				}
+
+			default:
+				r.Fatalf("unexpected server %s", s.ID)
 			}
 		}
-		return s2.IsLeader(), nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+
+		if !s2.IsLeader() {
+			r.Fatal("server 2 should be the leader")
+		}
+	})
 }
 
 func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
@@ -420,30 +386,24 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	defer os.RemoveAll(dir3)
 	defer s3.Shutdown()
 
-	// Join the 2nd/3rd servers
-	addr := fmt.Sprintf("127.0.0.1:%d",
-		s1.config.SerfLANConfig.MemberlistConfig.BindPort)
-	if _, err := s2.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if _, err := s3.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	joinLAN(t, s2, s1)
+	joinLAN(t, s3, s1)
 
 	// Wait for both servers to be added as voters
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
-			return false, err
+			r.Fatal(err)
 		}
+
 		for _, s := range future.Configuration().Servers {
-			if s.Suffrage != raft.Voter {
-				return false, nil
+			if got, want := s.Suffrage, raft.Voter; got != want {
+				r.Fatalf("got %v want %v", got, want)
 			}
 		}
-		// Leader should not have changed
-		return s1.IsLeader(), nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+
+		if !s1.IsLeader() {
+			r.Fatal("server 1 should be leader")
+		}
+	})
 }
