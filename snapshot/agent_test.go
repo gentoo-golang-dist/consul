@@ -126,11 +126,13 @@ func TestAgent_Leader_Election(t *testing.T) {
 			r.Fatal(err)
 		}
 
-		agentOne := len(ids1) == 5 && len(ids2) == 0
-		agentTwo := len(ids1) == 0 && len(ids2) == 5
-		if !agentOne && !agentTwo {
-			r.Fatal("agents aren't in correct configuration")
+		// The leader agent should have a full set of IDs, and the
+		// standby agent should have none.
+		n1, n2 := len(ids1), len(ids2)
+		if n1 == 5 && n2 == 0 || n1 == 0 && n2 == 5 {
+			return
 		}
+		r.Fatal("agents are not in correct configuration")
 	})
 
 	// Look for registered services and checks.

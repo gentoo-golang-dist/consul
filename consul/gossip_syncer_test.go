@@ -48,16 +48,12 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 			r.Fatal(err)
 		}
 
-		found := false
 		for _, entry := range maps {
 			if entry.AreaID == areaID {
-				found = true
-				break
+				return
 			}
 		}
-		if !found {
-			r.Fatal("area not in router")
-		}
+		r.Fatal("area not in router")
 	})
 
 	// Fire up a second local server and make sure it flood joins.
@@ -99,15 +95,10 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 		if err != nil {
 			r.Fatal(err)
 		}
-		found := false
 		for _, entry := range maps {
 			if entry.AreaID == areaID {
-				found = true
-				break
+				r.Fatal("area still in router")
 			}
-		}
-		if found {
-			r.Fatal("area still in router")
 		}
 	})
 
