@@ -1,10 +1,9 @@
 package api
 
 import (
-	"fmt"
 	"testing"
 
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testutil/retry"
 )
 
 func TestOperator_Area(t *testing.T) {
@@ -43,28 +42,24 @@ func TestOperator_Area(t *testing.T) {
 	}
 
 	// We need to wait for the gossip network to get setup.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		members, _, err := operator.AreaMembers(areaID, nil)
 		if err != nil {
-			return false, fmt.Errorf("err: %v", err)
+			r.Fatalf("err: %v", err)
 		}
-		if len(members) != 1 {
-			return false, fmt.Errorf("bad: %#v", members)
+		if got, want := len(members), 1; got != want {
+			r.Fatalf("got %d members want %d", got, want)
 		}
 
 		addresses := []string{members[0].Addr.String()}
 		joins, _, err := operator.AreaJoin(areaID, addresses, nil)
 		if err != nil {
-			return false, fmt.Errorf("err: %v", err)
+			r.Fatalf("err: %v", err)
 		}
 		if len(joins) != 1 || !joins[0].Joined {
-			return false, fmt.Errorf("bad: %#v", joins)
+			r.Fatalf("didn't join: %#v", joins)
 		}
-
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 
 	if _, err := operator.AreaDelete(areaID, nil); err != nil {
 		t.Fatalf("err: %v", err)

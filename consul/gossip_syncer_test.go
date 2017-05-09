@@ -1,14 +1,15 @@
 package consul
 
 import (
-	"fmt"
 	"net/rpc"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/consul/structs"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
 )
@@ -37,24 +38,27 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer adds it to the gossip network and the
 	// router.
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); !ok {
-			return false, fmt.Errorf("no cluster")
+			r.Fatalf("no cluster")
 		}
 
 		maps, err := s1.router.GetDatacenterMaps()
 		if err != nil {
-			return false, err
+			r.Fatal(err)
 		}
+
+		found := false
 		for _, entry := range maps {
 			if entry.AreaID == areaID {
-				return true, nil
+				found = true
+				break
 			}
 		}
-		return false, fmt.Errorf("area not in router")
-	}); err != nil {
-		t.Fatal(err)
-	}
+		if !found {
+			r.Fatal("area not in router")
+		}
+	})
 
 	// Fire up a second local server and make sure it flood joins.
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
@@ -62,25 +66,18 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
-	addr := fmt.Sprintf("127.0.0.1:%d",
-		s1.config.SerfLANConfig.MemberlistConfig.BindPort)
-	if _, err := s2.JoinLAN([]string{addr}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	joinLAN(t, s2, s1)
 
 	// Wait to see two members in the area.
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		cluster, ok := s1.gossipNetwork.GetArea(areaID)
 		if !ok {
-			return false, fmt.Errorf("no cluster")
+			r.Fatal("no cluster")
 		}
-		if n := len(cluster.Members()); n != 2 {
-			return false, fmt.Errorf("too few members %d", n)
+		if got, want := len(cluster.Members()), 2; got != want {
+			r.Fatalf("got %d want %d", got, want)
 		}
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 
 	// Delete the area.
 	req.Op = structs.AreaDelete
@@ -92,24 +89,27 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer removes it from the gossip network and
 	// the router.
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	timer := &retry.Timer{Timeout: 5 * time.Second, Wait: 250 * time.Millisecond}
+	retry.RunWith(timer, t, func(r *retry.R) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); ok {
-			return false, fmt.Errorf("still has a cluster")
+			r.Fatal("still has a cluster")
 		}
 
 		maps, err := s1.router.GetDatacenterMaps()
 		if err != nil {
-			return false, err
+			r.Fatal(err)
 		}
+		found := false
 		for _, entry := range maps {
 			if entry.AreaID == areaID {
-				return false, fmt.Errorf("area still in router")
+				found = true
+				break
 			}
 		}
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+		if found {
+			r.Fatal("area still in router")
+		}
+	})
 
 	// Make sure there's no snapshot left behind.
 	path := s1.serfSnapshotPath(areaID)
@@ -160,18 +160,15 @@ func TestGossipSyncer_retryJoinArea(t *testing.T) {
 	}
 
 	// Wait to see two members in the area.
-	if err := testrpc.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		cluster, ok := s1.gossipNetwork.GetArea(areaID)
 		if !ok {
-			return false, fmt.Errorf("no cluster")
+			r.Fatal("no cluster")
 		}
-		if n := len(cluster.Members()); n != 2 {
-			return false, fmt.Errorf("too few members %d", n)
+		if got, want := len(cluster.Members()), 2; got != want {
+			r.Fatalf("got %d want %d", got, want)
 		}
-		return true, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 
 	// Run an RPC in both directions to make sure things are working.
 	for _, dc := range []string{"dc1", "dc2"} {

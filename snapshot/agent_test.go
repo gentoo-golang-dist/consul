@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testutil/retry"
 )
 
 func TestAgent(t *testing.T) {
@@ -50,15 +51,15 @@ func TestAgent(t *testing.T) {
 	}()
 
 	// Wait for snapshots to fill up the buffer.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		ids, err := librarian.List()
 		if err != nil {
-			return false, err
+			r.Fatal(err)
 		}
-		return len(ids) == 5, nil
-	}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+		if got, want := len(ids), 5; got != want {
+			r.Fatalf("got %d want %d", got, want)
+		}
+	})
 
 	// Stop the agent and make sure it doesn't exit with any errors.
 	close(shutdownCh)
@@ -114,22 +115,23 @@ func TestAgent_Leader_Election(t *testing.T) {
 
 	// Make sure one of the agents is operational and fills up the buffer
 	// and the other is standing by.
-	if err := testutil.WaitForResult(func() (bool, error) {
+	retry.Run(t, func(r *retry.R) {
 		ids1, err := l1.List()
 		if err != nil {
-			return false, err
+			r.Fatal(err)
 		}
 
 		ids2, err := l2.List()
 		if err != nil {
-			return false, err
+			r.Fatal(err)
 		}
 
-		return (len(ids1) == 0 && len(ids2) == 5) ||
-			(len(ids1) == 5 && len(ids2) == 0), nil
-	}); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+		agentOne := len(ids1) == 5 && len(ids2) == 0
+		agentTwo := len(ids1) == 0 && len(ids2) == 5
+		if !agentOne && !agentTwo {
+			r.Fatal("agents aren't in correct configuration")
+		}
+	})
 
 	// Look for registered services and checks.
 	services, err := client.Agent().Services()

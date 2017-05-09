@@ -1,12 +1,11 @@
 package area
 
 import (
-	"fmt"
 	"net"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/serf/serf"
 )
@@ -111,14 +110,14 @@ func TestArea_Integration(t *testing.T) {
 	}
 
 	// Wait for the join to finish.
-	if err := testutil.WaitForResult(func() (bool, error) {
-		if len(lc.Members()) == 2 && len(rc.Members()) == 2 {
-			return true, nil
+	retry.Run(t, func(r *retry.R) {
+		if got, want := len(lc.Members()), 2; got != want {
+			r.Fatalf("got %s local members want %d", got, want)
 		}
-		return true, fmt.Errorf("join failed")
-	}); err != nil {
-		t.Fatal(err)
-	}
+		if got, want := len(rc.Members()), 2; got != want {
+			r.Fatalf("got %s remote members want %d", got, want)
+		}
+	})
 
 	// Make sure the list and get methods work.
 	for _, n := range []*Network{local, remote} {
