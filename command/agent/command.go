@@ -16,7 +16,9 @@ import (
 	"github.com/armon/go-metrics/circonus"
 	"github.com/armon/go-metrics/datadog"
 	"github.com/hashicorp/consul/command/base"
+	"github.com/hashicorp/consul/consul"
 	"github.com/hashicorp/consul/consul/structs"
+	"github.com/hashicorp/consul/ipaddr"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/watch"
@@ -146,6 +148,10 @@ func (c *Command) readConfig() *Config {
 		"Google Compute Engine tag value to filter on for server discovery.")
 	f.StringVar(&cmdConfig.RetryJoinGCE.CredentialsFile, "retry-join-gce-credentials-file", "",
 		"Path to credentials JSON file to use with Google Compute Engine.")
+	f.StringVar(&cmdConfig.RetryJoinAzure.TagName, "retry-join-azure-tag-name", "",
+		"Azure tag name to filter on for server discovery.")
+	f.StringVar(&cmdConfig.RetryJoinAzure.TagValue, "retry-join-azure-tag-value", "",
+		"Azure tag value to filter on for server discovery.")
 	f.Var((*AppendSliceValue)(&cmdConfig.RetryJoinWan), "retry-join-wan",
 		"Address of an agent to join -wan at start time with retries enabled. "+
 			"Can be specified multiple times.")
@@ -371,12 +377,12 @@ func (c *Command) readConfig() *Config {
 		return nil
 	}
 
-	if isAddrANY(config.AdvertiseAddr) {
+	if ipaddr.IsAny(config.AdvertiseAddr) {
 		c.UI.Error("Advertise address cannot be " + config.AdvertiseAddr)
 		return nil
 	}
 
-	if isAddrANY(config.AdvertiseAddrWan) {
+	if ipaddr.IsAny(config.AdvertiseAddrWan) {
 		c.UI.Error("Advertise WAN address cannot be " + config.AdvertiseAddrWan)
 		return nil
 	}
@@ -568,8 +574,10 @@ func (c *Command) startupJoinWan(config *Config) error {
 // retries are exhausted.
 func (c *Command) retryJoin(config *Config, errCh chan<- struct{}) {
 	ec2Enabled := config.RetryJoinEC2.TagKey != "" && config.RetryJoinEC2.TagValue != ""
+	gceEnabled := config.RetryJoinGCE.TagValue != ""
+	azureEnabled := config.RetryJoinAzure.TagName != "" && config.RetryJoinAzure.TagValue != ""
 
-	if len(config.RetryJoin) == 0 && !ec2Enabled && config.RetryJoinGCE.TagValue == "" {
+	if len(config.RetryJoin) == 0 && !ec2Enabled && !gceEnabled && !azureEnabled {
 		return
 	}
 
@@ -587,12 +595,18 @@ func (c *Command) retryJoin(config *Config, errCh chan<- struct{}) {
 				logger.Printf("[ERROR] agent: Unable to query EC2 instances: %s", err)
 			}
 			logger.Printf("[INFO] agent: Discovered %d servers from EC2", len(servers))
-		case config.RetryJoinGCE.TagValue != "":
+		case gceEnabled:
 			servers, err = config.discoverGCEHosts(logger)
 			if err != nil {
-				logger.Printf("[ERROR] agent: Unable to query GCE insances: %s", err)
+				logger.Printf("[ERROR] agent: Unable to query GCE instances: %s", err)
 			}
 			logger.Printf("[INFO] agent: Discovered %d servers from GCE", len(servers))
+		case azureEnabled:
+			servers, err = config.discoverAzureHosts(logger)
+			if err != nil {
+				logger.Printf("[ERROR] agent: Unable to query Azure instances: %s", err)
+			}
+			logger.Printf("[INFO] agent: Discovered %d servers from Azure", len(servers))
 		}
 
 		servers = append(servers, config.RetryJoin...)
@@ -657,13 +671,15 @@ func (c *Command) gossipEncrypted() bool {
 		return true
 	}
 
-	server := c.agent.server
-	if server != nil {
+	server, ok := c.agent.delegate.(*consul.Server)
+	if ok {
 		return server.KeyManagerLAN() != nil || server.KeyManagerWAN() != nil
 	}
-
-	client := c.agent.client
-	return client != nil && client.KeyManagerLAN() != nil
+	client, ok := c.agent.delegate.(*consul.Client)
+	if ok {
+		return client != nil && client.KeyManagerLAN() != nil
+	}
+	panic(fmt.Sprintf("delegate is neither server nor client: %T", c.agent.delegate))
 }
 
 func (c *Command) Run(args []string) int {
@@ -846,12 +862,7 @@ func (c *Command) Run(args []string) int {
 	}
 
 	// Figure out if gossip is encrypted
-	var gossipEncrypted bool
-	if config.Server {
-		gossipEncrypted = c.agent.server.Encrypted()
-	} else {
-		gossipEncrypted = c.agent.client.Encrypted()
-	}
+	gossipEncrypted := c.agent.delegate.Encrypted()
 
 	// Let the agent know we've finished registration
 	c.agent.StartSync()

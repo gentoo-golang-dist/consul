@@ -165,6 +165,19 @@ type RetryJoinGCE struct {
 	CredentialsFile string `mapstructure:"credentials_file"`
 }
 
+// RetryJoinAzure is used to configure discovery of instances via AzureRM API
+type RetryJoinAzure struct {
+	// The tag name and value to use when filtering instances
+	TagName  string `mapstructure:"tag_name"`
+	TagValue string `mapstructure:"tag_value"`
+
+	// The Azure credentials to use for making requests to AzureRM
+	SubscriptionID  string `mapstructure:"subscription_id" json:"-"`
+	TenantID        string `mapstructure:"tenant_id" json:"-"`
+	ClientID        string `mapstructure:"client_id" json:"-"`
+	SecretAccessKey string `mapstructure:"secret_access_key" json:"-"`
+}
+
 // Performance is used to tune the performance of Consul's subsystems.
 type Performance struct {
 	// RaftMultiplier is an integer multiplier used to scale Raft timing
@@ -531,11 +544,14 @@ type Config struct {
 	RetryInterval    time.Duration `mapstructure:"-" json:"-"`
 	RetryIntervalRaw string        `mapstructure:"retry_interval"`
 
-	// RetryJoinEC2 configuration
+	// RetryJoinEC2 specifies the configuration for auto-join on EC2.
 	RetryJoinEC2 RetryJoinEC2 `mapstructure:"retry_join_ec2"`
 
-	// The config struct for the GCE tag server discovery feature.
+	// RetryJoinGCE specifies the configuration for auto-join on GCE.
 	RetryJoinGCE RetryJoinGCE `mapstructure:"retry_join_gce"`
+
+	// RetryJoinAzure specifies the configuration for auto-join on Azure.
+	RetryJoinAzure RetryJoinAzure `mapstructure:"retry_join_azure"`
 
 	// RetryJoinWan is a list of addresses to join -wan with retry enabled.
 	RetryJoinWan []string `mapstructure:"retry_join_wan"`
@@ -1736,6 +1752,24 @@ func MergeConfig(a, b *Config) *Config {
 	if b.RetryJoinGCE.CredentialsFile != "" {
 		result.RetryJoinGCE.CredentialsFile = b.RetryJoinGCE.CredentialsFile
 	}
+	if b.RetryJoinAzure.TagName != "" {
+		result.RetryJoinAzure.TagName = b.RetryJoinAzure.TagName
+	}
+	if b.RetryJoinAzure.TagValue != "" {
+		result.RetryJoinAzure.TagValue = b.RetryJoinAzure.TagValue
+	}
+	if b.RetryJoinAzure.SubscriptionID != "" {
+		result.RetryJoinAzure.SubscriptionID = b.RetryJoinAzure.SubscriptionID
+	}
+	if b.RetryJoinAzure.TenantID != "" {
+		result.RetryJoinAzure.TenantID = b.RetryJoinAzure.TenantID
+	}
+	if b.RetryJoinAzure.ClientID != "" {
+		result.RetryJoinAzure.ClientID = b.RetryJoinAzure.ClientID
+	}
+	if b.RetryJoinAzure.SecretAccessKey != "" {
+		result.RetryJoinAzure.SecretAccessKey = b.RetryJoinAzure.SecretAccessKey
+	}
 	if b.RetryMaxAttemptsWan != 0 {
 		result.RetryMaxAttemptsWan = b.RetryMaxAttemptsWan
 	}
@@ -1975,24 +2009,4 @@ func (d dirEnts) Less(i, j int) bool {
 
 func (d dirEnts) Swap(i, j int) {
 	d[i], d[j] = d[j], d[i]
-}
-
-// isAddrANY checks if the given ip address is an IPv4 or IPv6 ANY address. ip
-// can be either a *net.IP or a string. It panics on another type.
-func isAddrANY(ip interface{}) bool {
-	if ip == nil {
-		return false
-	}
-	var ips string
-	switch x := ip.(type) {
-	case net.IP:
-		ips = x.String()
-	case *net.IP:
-		ips = x.String()
-	case string:
-		ips = x
-	default:
-		panic(fmt.Sprintf("invalid type: %T", ip))
-	}
-	return ips == "0.0.0.0" || ips == "::" || ips == "[::]"
 }
