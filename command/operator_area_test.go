@@ -150,7 +150,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	}
 
 	// Get the agent's own address so we have a good endpoint to join to.
-	self, _, err := net.SplitHostPort(a1.addr)
+	self, _, err := net.SplitHostPort(a1.httpAddr)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
