@@ -25,7 +25,11 @@ func (g *GossipDialer) DialTimeout(datacenter string, addr string, timeout time.
 		return nil, fmt.Errorf("failed to resolve %q: %v", addr, err)
 	}
 
-	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout)
+	// TODO (slackpad) - Set this to false when merging, but we should
+	// improve the TLS support for network areas to make sure that we can
+	// transition these without a down time as well.
+	const useTLS = false
+	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout, useTLS)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to %q: %v", addr, err)
 	}
