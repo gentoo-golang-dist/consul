@@ -144,8 +144,8 @@ func (s *HTTPServer) handler(enableDebug bool) http.Handler {
 
 	// Enterprise-specific endpoints, broken out into a different section to
 	// help ease merge conflicts.
-	s.handleFuncMetrics("/v1/operator/area", s.wrap(s.OperatorAreaGeneral))
-	s.handleFuncMetrics("/v1/operator/area/", s.wrap(s.OperatorAreaSpecific))
+	handleFuncMetrics("/v1/operator/area", s.wrap(s.OperatorAreaGeneral))
+	handleFuncMetrics("/v1/operator/area/", s.wrap(s.OperatorAreaSpecific))
 
 	// Debug endpoints.
 	if enableDebug {
