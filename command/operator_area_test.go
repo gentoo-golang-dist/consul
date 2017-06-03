@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/consul/command/agent"
 	"github.com/hashicorp/consul/command/base"
 	"github.com/mitchellh/cli"
 )
@@ -17,9 +18,8 @@ func TestOperator_Area_Implements(t *testing.T) {
 var validUUID = regexp.MustCompile(`[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}`)
 
 func TestOperator_Area_CRUD(t *testing.T) {
-	a1 := testAgent(t)
+	a1 := agent.NewTestAgent(t.Name(), nil)
 	defer a1.Shutdown()
-	waitForLeader(t, a1.httpAddr)
 
 	// Create an area.
 	var areaID string
@@ -32,7 +32,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
 			"-retry-join=127.0.0.1",
 			"-retry-join=127.0.0.2",
@@ -59,7 +59,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 		}
 
 		code := c.Run(args)
@@ -88,7 +88,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 		}
 
 		code := c.Run(args)
@@ -111,7 +111,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
 		}
 
@@ -135,7 +135,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-id=" + areaID,
 		}
 
@@ -150,7 +150,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	}
 
 	// Get the agent's own address so we have a good endpoint to join to.
-	self, _, err := net.SplitHostPort(a1.httpAddr)
+	self, _, err := net.SplitHostPort(a1.HTTPAddr())
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
 			self,
 		}
@@ -186,7 +186,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-id=" + areaID,
 			self,
 		}
@@ -207,7 +207,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
 		}
 
@@ -227,7 +227,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc3",
 		}
 
@@ -252,7 +252,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 			},
 		}
 		args := []string{
-			"-http-addr=" + a1.httpAddr,
+			"-http-addr=" + a1.HTTPAddr(),
 			"-id=" + areaID,
 		}
 
