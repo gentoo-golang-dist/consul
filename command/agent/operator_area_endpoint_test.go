@@ -14,7 +14,11 @@ import (
 )
 
 func TestOperator_AreaCreate(t *testing.T) {
-	httpTest(t, func(srv *HTTPServer) {
+	t.Parallel()
+	t.Run("create area", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
 		body := bytes.NewBuffer([]byte(`
 {
   "PeerDatacenter": "nope",
@@ -26,7 +30,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaGeneral(resp, req)
+		obj, err := a.srv.OperatorAreaGeneral(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -43,7 +47,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 			ID:         r.ID,
 		}
 		var reply structs.IndexedAreas
-		if err := srv.agent.RPC("Operator.AreaGet", &args, &reply); err != nil {
+		if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(reply.Areas) != 1 ||
@@ -54,7 +58,10 @@ func TestOperator_AreaCreate(t *testing.T) {
 		}
 	})
 
-	httpTest(t, func(srv *HTTPServer) {
+	t.Run("ID not allowed", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
 		body := bytes.NewBuffer([]byte(`
 {
   "ID": "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
@@ -67,7 +74,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaGeneral(resp, req)
+		obj, err := a.srv.OperatorAreaGeneral(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -104,14 +111,18 @@ func populateAreas(t *testing.T, srv *HTTPServer, n int) map[types.AreaID]struct
 }
 
 func TestOperator_AreaList(t *testing.T) {
-	httpTest(t, func(srv *HTTPServer) {
+	t.Parallel()
+	t.Run("empty list", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
 		req, err := http.NewRequest("GET", "/v1/operator/area", nil)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaGeneral(resp, req)
+		obj, err := a.srv.OperatorAreaGeneral(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -127,8 +138,11 @@ func TestOperator_AreaList(t *testing.T) {
 		}
 	})
 
-	httpTest(t, func(srv *HTTPServer) {
-		ids := populateAreas(t, srv, 3)
+	t.Run("several areas", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
+		ids := populateAreas(t, a.srv, 3)
 
 		req, err := http.NewRequest("GET", "/v1/operator/area", nil)
 		if err != nil {
@@ -136,7 +150,7 @@ func TestOperator_AreaList(t *testing.T) {
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaGeneral(resp, req)
+		obj, err := a.srv.OperatorAreaGeneral(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -159,14 +173,18 @@ func TestOperator_AreaList(t *testing.T) {
 }
 
 func TestOperator_AreaGet(t *testing.T) {
-	httpTest(t, func(srv *HTTPServer) {
+	t.Parallel()
+	t.Run("unknown area", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
 		req, err := http.NewRequest("GET", "/v1/operator/area/49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb", nil)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaSpecific(resp, req)
+		obj, err := a.srv.OperatorAreaSpecific(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -178,8 +196,11 @@ func TestOperator_AreaGet(t *testing.T) {
 		}
 	})
 
-	httpTest(t, func(srv *HTTPServer) {
-		ids := populateAreas(t, srv, 3)
+	t.Run("valid areas", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
+		ids := populateAreas(t, a.srv, 3)
 		for areaID, _ := range ids {
 			req, err := http.NewRequest("GET", "/v1/operator/area/"+string(areaID), nil)
 			if err != nil {
@@ -187,7 +208,7 @@ func TestOperator_AreaGet(t *testing.T) {
 			}
 
 			resp := httptest.NewRecorder()
-			obj, err := srv.OperatorAreaSpecific(resp, req)
+			obj, err := a.srv.OperatorAreaSpecific(resp, req)
 			if err != nil {
 				t.Fatalf("err: %v", err)
 			}
@@ -209,14 +230,18 @@ func TestOperator_AreaGet(t *testing.T) {
 }
 
 func TestOperator_AreaMembers(t *testing.T) {
-	httpTest(t, func(srv *HTTPServer) {
+	t.Parallel()
+	t.Run("unknown area", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
 		req, err := http.NewRequest("GET", "/v1/operator/area/49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb/members", nil)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaSpecific(resp, req)
+		obj, err := a.srv.OperatorAreaSpecific(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -228,8 +253,11 @@ func TestOperator_AreaMembers(t *testing.T) {
 		}
 	})
 
-	httpTest(t, func(srv *HTTPServer) {
-		ids := populateAreas(t, srv, 3)
+	t.Run("valid areas", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
+		ids := populateAreas(t, a.srv, 3)
 		for areaID, _ := range ids {
 			retry.Run(t, func(r *retry.R) {
 				req, err := http.NewRequest("GET", "/v1/operator/area/"+string(areaID)+"/members", nil)
@@ -238,7 +266,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 				}
 
 				resp := httptest.NewRecorder()
-				obj, err := srv.OperatorAreaSpecific(resp, req)
+				obj, err := a.srv.OperatorAreaSpecific(resp, req)
 				if err != nil {
 					r.Fatalf("err: %v", err)
 
@@ -259,8 +287,12 @@ func TestOperator_AreaMembers(t *testing.T) {
 }
 
 func TestOperator_AreaDelete(t *testing.T) {
-	httpTest(t, func(srv *HTTPServer) {
-		ids := populateAreas(t, srv, 3)
+	t.Parallel()
+	t.Run("valid areas", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
+		ids := populateAreas(t, a.srv, 3)
 		for areaID, _ := range ids {
 			req, err := http.NewRequest("DELETE", "/v1/operator/area/"+string(areaID), nil)
 			if err != nil {
@@ -268,7 +300,7 @@ func TestOperator_AreaDelete(t *testing.T) {
 			}
 
 			resp := httptest.NewRecorder()
-			_, err = srv.OperatorAreaSpecific(resp, req)
+			_, err = a.srv.OperatorAreaSpecific(resp, req)
 			if err != nil {
 				t.Fatalf("err: %v", err)
 			}
@@ -281,7 +313,7 @@ func TestOperator_AreaDelete(t *testing.T) {
 				ID:         areaID,
 			}
 			var reply structs.IndexedAreas
-			if err := srv.agent.RPC("Operator.AreaGet", &args, &reply); err != nil {
+			if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
 				t.Fatalf("err: %v", err)
 			}
 			if len(reply.Areas) != 0 {
@@ -292,7 +324,11 @@ func TestOperator_AreaDelete(t *testing.T) {
 }
 
 func TestOperator_AreaJoin(t *testing.T) {
-	httpTest(t, func(srv *HTTPServer) {
+	t.Parallel()
+	t.Run("unknown area", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
 		body := bytes.NewBuffer([]byte(`["127.0.0.1"]`))
 		req, err := http.NewRequest("PUT", "/v1/operator/area/49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb/join", body)
 		if err != nil {
@@ -300,7 +336,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 		}
 
 		resp := httptest.NewRecorder()
-		obj, err := srv.OperatorAreaSpecific(resp, req)
+		obj, err := a.srv.OperatorAreaSpecific(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -312,8 +348,11 @@ func TestOperator_AreaJoin(t *testing.T) {
 		}
 	})
 
-	httpTest(t, func(srv *HTTPServer) {
-		ids := populateAreas(t, srv, 3)
+	t.Run("valid areas", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
+		ids := populateAreas(t, a.srv, 3)
 		for areaID, _ := range ids {
 			// We need to wait for the gossip network to get setup.
 			retry.Run(t, func(r *retry.R) {
@@ -322,7 +361,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 					ID:         areaID,
 				}
 				var reply structs.AreaMembersResponse
-				if err := srv.agent.RPC("Operator.AreaMembers", &args, &reply); err != nil {
+				if err := a.RPC("Operator.AreaMembers", &args, &reply); err != nil {
 					r.Fatalf("err: %v", err)
 				}
 				if len(reply.Members) == 0 {
@@ -336,7 +375,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 				}
 
 				resp := httptest.NewRecorder()
-				obj, err := srv.OperatorAreaSpecific(resp, req)
+				obj, err := a.srv.OperatorAreaSpecific(resp, req)
 				if err != nil {
 					r.Fatalf("err: %v", err)
 

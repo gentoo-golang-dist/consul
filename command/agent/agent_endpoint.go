@@ -74,14 +74,14 @@ func (s *HTTPServer) AgentReload(resp http.ResponseWriter, req *http.Request) (i
 	// Trigger the reload
 	errCh := make(chan error, 0)
 	select {
-	case <-s.agent.ShutdownCh():
+	case <-s.agent.shutdownCh:
 		return nil, fmt.Errorf("Agent was shutdown before reload could be completed")
 	case s.agent.reloadCh <- errCh:
 	}
 
 	// Wait for the result of the reload, or for the agent to shutdown
 	select {
-	case <-s.agent.ShutdownCh():
+	case <-s.agent.shutdownCh:
 		return nil, fmt.Errorf("Agent was shutdown before reload could be completed")
 	case err := <-errCh:
 		return nil, err
@@ -223,7 +223,7 @@ func (s *HTTPServer) AgentForceLeave(resp http.ResponseWriter, req *http.Request
 // only warn because the write did succeed and anti-entropy will sync later.
 func (s *HTTPServer) syncChanges() {
 	if err := s.agent.state.syncChanges(); err != nil {
-		s.logger.Printf("[ERR] agent: failed to sync changes: %v", err)
+		s.agent.logger.Printf("[ERR] agent: failed to sync changes: %v", err)
 	}
 }
 
@@ -654,17 +654,17 @@ func (s *HTTPServer) AgentMonitor(resp http.ResponseWriter, req *http.Request) (
 	handler := &httpLogHandler{
 		filter: filter,
 		logCh:  make(chan string, 512),
-		logger: s.logger,
+		logger: s.agent.logger,
 	}
-	s.agent.logWriter.RegisterHandler(handler)
-	defer s.agent.logWriter.DeregisterHandler(handler)
+	s.agent.LogWriter.RegisterHandler(handler)
+	defer s.agent.LogWriter.DeregisterHandler(handler)
 	notify := resp.(http.CloseNotifier).CloseNotify()
 
 	// Stream logs until the connection is closed.
 	for {
 		select {
 		case <-notify:
-			s.agent.logWriter.DeregisterHandler(handler)
+			s.agent.LogWriter.DeregisterHandler(handler)
 			if handler.droppedCount > 0 {
 				s.agent.logger.Printf("[WARN] agent: Dropped %d logs during monitor request", handler.droppedCount)
 			}

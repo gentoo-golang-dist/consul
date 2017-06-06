@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -45,31 +46,28 @@ type Command struct {
 	VersionPrerelease string
 	HumanVersion      string
 	ShutdownCh        <-chan struct{}
-	configReloadCh    chan chan error
 	args              []string
 	logFilter         *logutils.LevelFilter
 	logOutput         io.Writer
 	agent             *Agent
-	httpServers       []*HTTPServer
-	dnsServer         *DNSServer
 }
 
 // readConfig is responsible for setup of our configuration using
 // the command line and any file configs
-func (c *Command) readConfig() *Config {
-	var cmdConfig Config
-	var configFiles []string
+func (cmd *Command) readConfig() *Config {
+	var cmdCfg Config
+	var cfgFiles []string
 	var retryInterval string
 	var retryIntervalWan string
 	var dnsRecursors []string
 	var dev bool
 	var nodeMeta []string
 
-	f := c.Command.NewFlagSet(c)
+	f := cmd.Command.NewFlagSet(cmd)
 
-	f.Var((*AppendSliceValue)(&configFiles), "config-file",
+	f.Var((*AppendSliceValue)(&cfgFiles), "config-file",
 		"Path to a JSON file to read configuration from. This can be specified multiple times.")
-	f.Var((*AppendSliceValue)(&configFiles), "config-dir",
+	f.Var((*AppendSliceValue)(&cfgFiles), "config-dir",
 		"Path to a directory to read configuration files from. This will read every file ending "+
 			"in '.json' as configuration in this directory in alphabetical order. This can be "+
 			"specified multiple times.")
@@ -79,83 +77,83 @@ func (c *Command) readConfig() *Config {
 		"An arbitrary metadata key/value pair for this node, of the format `key:value`. Can be specified multiple times.")
 	f.BoolVar(&dev, "dev", false, "Starts the agent in development mode.")
 
-	f.StringVar(&cmdConfig.LogLevel, "log-level", "", "Log level of the agent.")
-	f.StringVar(&cmdConfig.NodeName, "node", "", "Name of this node. Must be unique in the cluster.")
-	f.StringVar((*string)(&cmdConfig.NodeID), "node-id", "",
+	f.StringVar(&cmdCfg.LogLevel, "log-level", "", "Log level of the agent.")
+	f.StringVar(&cmdCfg.NodeName, "node", "", "Name of this node. Must be unique in the cluster.")
+	f.StringVar((*string)(&cmdCfg.NodeID), "node-id", "",
 		"A unique ID for this node across space and time. Defaults to a randomly-generated ID"+
 			" that persists in the data-dir.")
-	f.BoolVar(&cmdConfig.DisableHostNodeID, "disable-host-node-id", false,
+	f.BoolVar(&cmdCfg.DisableHostNodeID, "disable-host-node-id", false,
 		"Setting this to true will prevent Consul from using information from the"+
 			" host to generate a node ID, and will cause Consul to generate a"+
 			" random node ID instead.")
-	f.StringVar(&cmdConfig.Datacenter, "datacenter", "", "Datacenter of the agent.")
-	f.StringVar(&cmdConfig.DataDir, "data-dir", "", "Path to a data directory to store agent state.")
-	f.BoolVar(&cmdConfig.EnableUI, "ui", false, "Enables the built-in static web UI server.")
-	f.StringVar(&cmdConfig.UIDir, "ui-dir", "", "Path to directory containing the web UI resources.")
-	f.StringVar(&cmdConfig.PidFile, "pid-file", "", "Path to file to store agent PID.")
-	f.StringVar(&cmdConfig.EncryptKey, "encrypt", "", "Provides the gossip encryption key.")
+	f.StringVar(&cmdCfg.Datacenter, "datacenter", "", "Datacenter of the agent.")
+	f.StringVar(&cmdCfg.DataDir, "data-dir", "", "Path to a data directory to store agent state.")
+	f.BoolVar(&cmdCfg.EnableUI, "ui", false, "Enables the built-in static web UI server.")
+	f.StringVar(&cmdCfg.UIDir, "ui-dir", "", "Path to directory containing the web UI resources.")
+	f.StringVar(&cmdCfg.PidFile, "pid-file", "", "Path to file to store agent PID.")
+	f.StringVar(&cmdCfg.EncryptKey, "encrypt", "", "Provides the gossip encryption key.")
 
-	f.BoolVar(&cmdConfig.Server, "server", false, "Switches agent to server mode.")
-	f.BoolVar(&cmdConfig.NonVotingServer, "non-voting-server", false,
+	f.BoolVar(&cmdCfg.Server, "server", false, "Switches agent to server mode.")
+	f.BoolVar(&cmdCfg.NonVotingServer, "non-voting-server", false,
 		"(Enterprise-only) This flag is used to make the server not participate in the Raft quorum, "+
 			"and have it only receive the data replication stream. This can be used to add read scalability "+
 			"to a cluster in cases where a high volume of reads to servers are needed.")
-	f.BoolVar(&cmdConfig.Bootstrap, "bootstrap", false, "Sets server to bootstrap mode.")
-	f.IntVar(&cmdConfig.BootstrapExpect, "bootstrap-expect", 0, "Sets server to expect bootstrap mode.")
-	f.StringVar(&cmdConfig.Domain, "domain", "", "Domain to use for DNS interface.")
+	f.BoolVar(&cmdCfg.Bootstrap, "bootstrap", false, "Sets server to bootstrap mode.")
+	f.IntVar(&cmdCfg.BootstrapExpect, "bootstrap-expect", 0, "Sets server to expect bootstrap mode.")
+	f.StringVar(&cmdCfg.Domain, "domain", "", "Domain to use for DNS interface.")
 
-	f.StringVar(&cmdConfig.ClientAddr, "client", "",
+	f.StringVar(&cmdCfg.ClientAddr, "client", "",
 		"Sets the address to bind for client access. This includes RPC, DNS, HTTP and HTTPS (if configured).")
-	f.StringVar(&cmdConfig.BindAddr, "bind", "", "Sets the bind address for cluster communication.")
-	f.StringVar(&cmdConfig.SerfWanBindAddr, "serf-wan-bind", "", "Address to bind Serf WAN listeners to.")
-	f.StringVar(&cmdConfig.SerfLanBindAddr, "serf-lan-bind", "", "Address to bind Serf LAN listeners to.")
-	f.IntVar(&cmdConfig.Ports.HTTP, "http-port", 0, "Sets the HTTP API port to listen on.")
-	f.IntVar(&cmdConfig.Ports.DNS, "dns-port", 0, "DNS port to use.")
-	f.StringVar(&cmdConfig.AdvertiseAddr, "advertise", "", "Sets the advertise address to use.")
-	f.StringVar(&cmdConfig.AdvertiseAddrWan, "advertise-wan", "",
+	f.StringVar(&cmdCfg.BindAddr, "bind", "", "Sets the bind address for cluster communication.")
+	f.StringVar(&cmdCfg.SerfWanBindAddr, "serf-wan-bind", "", "Address to bind Serf WAN listeners to.")
+	f.StringVar(&cmdCfg.SerfLanBindAddr, "serf-lan-bind", "", "Address to bind Serf LAN listeners to.")
+	f.IntVar(&cmdCfg.Ports.HTTP, "http-port", 0, "Sets the HTTP API port to listen on.")
+	f.IntVar(&cmdCfg.Ports.DNS, "dns-port", 0, "DNS port to use.")
+	f.StringVar(&cmdCfg.AdvertiseAddr, "advertise", "", "Sets the advertise address to use.")
+	f.StringVar(&cmdCfg.AdvertiseAddrWan, "advertise-wan", "",
 		"Sets address to advertise on WAN instead of -advertise address.")
 
-	f.IntVar(&cmdConfig.Protocol, "protocol", -1,
+	f.IntVar(&cmdCfg.Protocol, "protocol", -1,
 		"Sets the protocol version. Defaults to latest.")
-	f.IntVar(&cmdConfig.RaftProtocol, "raft-protocol", -1,
+	f.IntVar(&cmdCfg.RaftProtocol, "raft-protocol", -1,
 		"Sets the Raft protocol version. Defaults to latest.")
 
-	f.BoolVar(&cmdConfig.EnableSyslog, "syslog", false,
+	f.BoolVar(&cmdCfg.EnableSyslog, "syslog", false,
 		"Enables logging to syslog.")
-	f.BoolVar(&cmdConfig.RejoinAfterLeave, "rejoin", false,
+	f.BoolVar(&cmdCfg.RejoinAfterLeave, "rejoin", false,
 		"Ignores a previous leave and attempts to rejoin the cluster.")
-	f.Var((*AppendSliceValue)(&cmdConfig.StartJoin), "join",
+	f.Var((*AppendSliceValue)(&cmdCfg.StartJoin), "join",
 		"Address of an agent to join at start time. Can be specified multiple times.")
-	f.Var((*AppendSliceValue)(&cmdConfig.StartJoinWan), "join-wan",
+	f.Var((*AppendSliceValue)(&cmdCfg.StartJoinWan), "join-wan",
 		"Address of an agent to join -wan at start time. Can be specified multiple times.")
-	f.Var((*AppendSliceValue)(&cmdConfig.RetryJoin), "retry-join",
+	f.Var((*AppendSliceValue)(&cmdCfg.RetryJoin), "retry-join",
 		"Address of an agent to join at start time with retries enabled. Can be specified multiple times.")
-	f.IntVar(&cmdConfig.RetryMaxAttempts, "retry-max", 0,
+	f.IntVar(&cmdCfg.RetryMaxAttempts, "retry-max", 0,
 		"Maximum number of join attempts. Defaults to 0, which will retry indefinitely.")
 	f.StringVar(&retryInterval, "retry-interval", "",
 		"Time to wait between join attempts.")
-	f.StringVar(&cmdConfig.RetryJoinEC2.Region, "retry-join-ec2-region", "",
+	f.StringVar(&cmdCfg.RetryJoinEC2.Region, "retry-join-ec2-region", "",
 		"EC2 Region to discover servers in.")
-	f.StringVar(&cmdConfig.RetryJoinEC2.TagKey, "retry-join-ec2-tag-key", "",
+	f.StringVar(&cmdCfg.RetryJoinEC2.TagKey, "retry-join-ec2-tag-key", "",
 		"EC2 tag key to filter on for server discovery.")
-	f.StringVar(&cmdConfig.RetryJoinEC2.TagValue, "retry-join-ec2-tag-value", "",
+	f.StringVar(&cmdCfg.RetryJoinEC2.TagValue, "retry-join-ec2-tag-value", "",
 		"EC2 tag value to filter on for server discovery.")
-	f.StringVar(&cmdConfig.RetryJoinGCE.ProjectName, "retry-join-gce-project-name", "",
+	f.StringVar(&cmdCfg.RetryJoinGCE.ProjectName, "retry-join-gce-project-name", "",
 		"Google Compute Engine project to discover servers in.")
-	f.StringVar(&cmdConfig.RetryJoinGCE.ZonePattern, "retry-join-gce-zone-pattern", "",
+	f.StringVar(&cmdCfg.RetryJoinGCE.ZonePattern, "retry-join-gce-zone-pattern", "",
 		"Google Compute Engine region or zone to discover servers in (regex pattern).")
-	f.StringVar(&cmdConfig.RetryJoinGCE.TagValue, "retry-join-gce-tag-value", "",
+	f.StringVar(&cmdCfg.RetryJoinGCE.TagValue, "retry-join-gce-tag-value", "",
 		"Google Compute Engine tag value to filter on for server discovery.")
-	f.StringVar(&cmdConfig.RetryJoinGCE.CredentialsFile, "retry-join-gce-credentials-file", "",
+	f.StringVar(&cmdCfg.RetryJoinGCE.CredentialsFile, "retry-join-gce-credentials-file", "",
 		"Path to credentials JSON file to use with Google Compute Engine.")
-	f.StringVar(&cmdConfig.RetryJoinAzure.TagName, "retry-join-azure-tag-name", "",
+	f.StringVar(&cmdCfg.RetryJoinAzure.TagName, "retry-join-azure-tag-name", "",
 		"Azure tag name to filter on for server discovery.")
-	f.StringVar(&cmdConfig.RetryJoinAzure.TagValue, "retry-join-azure-tag-value", "",
+	f.StringVar(&cmdCfg.RetryJoinAzure.TagValue, "retry-join-azure-tag-value", "",
 		"Azure tag value to filter on for server discovery.")
-	f.Var((*AppendSliceValue)(&cmdConfig.RetryJoinWan), "retry-join-wan",
+	f.Var((*AppendSliceValue)(&cmdCfg.RetryJoinWan), "retry-join-wan",
 		"Address of an agent to join -wan at start time with retries enabled. "+
 			"Can be specified multiple times.")
-	f.IntVar(&cmdConfig.RetryMaxAttemptsWan, "retry-max-wan", 0,
+	f.IntVar(&cmdCfg.RetryMaxAttemptsWan, "retry-max-wan", 0,
 		"Maximum number of join -wan attempts. Defaults to 0, which will retry indefinitely.")
 	f.StringVar(&retryIntervalWan, "retry-interval-wan", "",
 		"Time to wait between join -wan attempts.")
@@ -175,413 +173,347 @@ func (c *Command) readConfig() *Config {
 	f.StringVar(&atlasEndpoint, "atlas-endpoint", "",
 		"(deprecated) The address of the endpoint for Atlas integration.")
 
-	if err := c.Command.Parse(c.args); err != nil {
+	if err := cmd.Command.Parse(cmd.args); err != nil {
 		return nil
 	}
 
 	// check deprecated flags
 	if atlasInfrastructure != "" {
-		c.UI.Warn("WARNING: 'atlas' is deprecated")
+		cmd.UI.Warn("WARNING: 'atlas' is deprecated")
 	}
 	if atlasToken != "" {
-		c.UI.Warn("WARNING: 'atlas-token' is deprecated")
+		cmd.UI.Warn("WARNING: 'atlas-token' is deprecated")
 	}
 	if atlasJoin {
-		c.UI.Warn("WARNING: 'atlas-join' is deprecated")
+		cmd.UI.Warn("WARNING: 'atlas-join' is deprecated")
 	}
 	if atlasEndpoint != "" {
-		c.UI.Warn("WARNING: 'atlas-endpoint' is deprecated")
+		cmd.UI.Warn("WARNING: 'atlas-endpoint' is deprecated")
 	}
-	if dcDeprecated != "" && cmdConfig.Datacenter == "" {
-		c.UI.Warn("WARNING: 'dc' is deprecated. Use 'datacenter' instead")
-		cmdConfig.Datacenter = dcDeprecated
+	if dcDeprecated != "" && cmdCfg.Datacenter == "" {
+		cmd.UI.Warn("WARNING: 'dc' is deprecated. Use 'datacenter' instead")
+		cmdCfg.Datacenter = dcDeprecated
 	}
 
 	if retryInterval != "" {
 		dur, err := time.ParseDuration(retryInterval)
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Error: %s", err))
 			return nil
 		}
-		cmdConfig.RetryInterval = dur
+		cmdCfg.RetryInterval = dur
 	}
 
 	if retryIntervalWan != "" {
 		dur, err := time.ParseDuration(retryIntervalWan)
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Error: %s", err))
 			return nil
 		}
-		cmdConfig.RetryIntervalWan = dur
+		cmdCfg.RetryIntervalWan = dur
 	}
 
 	if len(nodeMeta) > 0 {
-		cmdConfig.Meta = make(map[string]string)
+		cmdCfg.Meta = make(map[string]string)
 		for _, entry := range nodeMeta {
 			key, value := parseMetaPair(entry)
-			cmdConfig.Meta[key] = value
+			cmdCfg.Meta[key] = value
 		}
 	}
 
-	var config *Config
+	cfg := DefaultConfig()
 	if dev {
-		config = DevConfig()
-	} else {
-		config = DefaultConfig()
+		cfg = DevConfig()
 	}
 
-	if len(configFiles) > 0 {
-		fileConfig, err := ReadConfigPaths(configFiles)
+	if len(cfgFiles) > 0 {
+		fileConfig, err := ReadConfigPaths(cfgFiles)
 		if err != nil {
-			c.UI.Error(err.Error())
+			cmd.UI.Error(err.Error())
 			return nil
 		}
 
-		config = MergeConfig(config, fileConfig)
+		cfg = MergeConfig(cfg, fileConfig)
 	}
 
-	cmdConfig.DNSRecursors = append(cmdConfig.DNSRecursors, dnsRecursors...)
+	cmdCfg.DNSRecursors = append(cmdCfg.DNSRecursors, dnsRecursors...)
 
-	config = MergeConfig(config, &cmdConfig)
+	cfg = MergeConfig(cfg, &cmdCfg)
 
-	if config.NodeName == "" {
+	if cfg.NodeName == "" {
 		hostname, err := os.Hostname()
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error determining node name: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Error determining node name: %s", err))
 			return nil
 		}
-		config.NodeName = hostname
+		cfg.NodeName = hostname
 	}
-	config.NodeName = strings.TrimSpace(config.NodeName)
-	if config.NodeName == "" {
-		c.UI.Error("Node name can not be empty")
+	cfg.NodeName = strings.TrimSpace(cfg.NodeName)
+	if cfg.NodeName == "" {
+		cmd.UI.Error("Node name can not be empty")
 		return nil
 	}
 
 	// Make sure LeaveOnTerm and SkipLeaveOnInt are set to the right
 	// defaults based on the agent's mode (client or server).
-	if config.LeaveOnTerm == nil {
-		config.LeaveOnTerm = Bool(!config.Server)
+	if cfg.LeaveOnTerm == nil {
+		cfg.LeaveOnTerm = Bool(!cfg.Server)
 	}
-	if config.SkipLeaveOnInt == nil {
-		config.SkipLeaveOnInt = Bool(config.Server)
+	if cfg.SkipLeaveOnInt == nil {
+		cfg.SkipLeaveOnInt = Bool(cfg.Server)
 	}
 
 	// Ensure we have a data directory if we are not in dev mode.
 	if !dev {
-		if config.DataDir == "" {
-			c.UI.Error("Must specify data directory using -data-dir")
+		if cfg.DataDir == "" {
+			cmd.UI.Error("Must specify data directory using -data-dir")
 			return nil
 		}
 
-		if finfo, err := os.Stat(config.DataDir); err != nil {
+		if finfo, err := os.Stat(cfg.DataDir); err != nil {
 			if !os.IsNotExist(err) {
-				c.UI.Error(fmt.Sprintf("Error getting data-dir: %s", err))
+				cmd.UI.Error(fmt.Sprintf("Error getting data-dir: %s", err))
 				return nil
 			}
 		} else if !finfo.IsDir() {
-			c.UI.Error(fmt.Sprintf("The data-dir specified at %q is not a directory", config.DataDir))
+			cmd.UI.Error(fmt.Sprintf("The data-dir specified at %q is not a directory", cfg.DataDir))
 			return nil
 		}
 	}
 
 	// Ensure all endpoints are unique
-	if err := config.verifyUniqueListeners(); err != nil {
-		c.UI.Error(fmt.Sprintf("All listening endpoints must be unique: %s", err))
+	if err := cfg.verifyUniqueListeners(); err != nil {
+		cmd.UI.Error(fmt.Sprintf("All listening endpoints must be unique: %s", err))
 		return nil
 	}
 
 	// Check the data dir for signs of an un-migrated Consul 0.5.x or older
 	// server. Consul refuses to start if this is present to protect a server
 	// with existing data from starting on a fresh data set.
-	if config.Server {
-		mdbPath := filepath.Join(config.DataDir, "mdb")
+	if cfg.Server {
+		mdbPath := filepath.Join(cfg.DataDir, "mdb")
 		if _, err := os.Stat(mdbPath); !os.IsNotExist(err) {
 			if os.IsPermission(err) {
-				c.UI.Error(fmt.Sprintf("CRITICAL: Permission denied for data folder at %q!", mdbPath))
-				c.UI.Error("Consul will refuse to boot without access to this directory.")
-				c.UI.Error("Please correct permissions and try starting again.")
+				cmd.UI.Error(fmt.Sprintf("CRITICAL: Permission denied for data folder at %q!", mdbPath))
+				cmd.UI.Error("Consul will refuse to boot without access to this directory.")
+				cmd.UI.Error("Please correct permissions and try starting again.")
 				return nil
 			}
-			c.UI.Error(fmt.Sprintf("CRITICAL: Deprecated data folder found at %q!", mdbPath))
-			c.UI.Error("Consul will refuse to boot with this directory present.")
-			c.UI.Error("See https://www.consul.io/docs/upgrade-specific.html for more information.")
+			cmd.UI.Error(fmt.Sprintf("CRITICAL: Deprecated data folder found at %q!", mdbPath))
+			cmd.UI.Error("Consul will refuse to boot with this directory present.")
+			cmd.UI.Error("See https://www.consul.io/docs/upgrade-specific.html for more information.")
 			return nil
 		}
 	}
 
 	// Verify DNS settings
-	if config.DNSConfig.UDPAnswerLimit < 1 {
-		c.UI.Error(fmt.Sprintf("dns_config.udp_answer_limit %d too low, must always be greater than zero", config.DNSConfig.UDPAnswerLimit))
+	if cfg.DNSConfig.UDPAnswerLimit < 1 {
+		cmd.UI.Error(fmt.Sprintf("dns_config.udp_answer_limit %d too low, must always be greater than zero", cfg.DNSConfig.UDPAnswerLimit))
 	}
 
-	if config.EncryptKey != "" {
-		if _, err := config.EncryptBytes(); err != nil {
-			c.UI.Error(fmt.Sprintf("Invalid encryption key: %s", err))
+	if cfg.EncryptKey != "" {
+		if _, err := cfg.EncryptBytes(); err != nil {
+			cmd.UI.Error(fmt.Sprintf("Invalid encryption key: %s", err))
 			return nil
 		}
-		keyfileLAN := filepath.Join(config.DataDir, serfLANKeyring)
+		keyfileLAN := filepath.Join(cfg.DataDir, serfLANKeyring)
 		if _, err := os.Stat(keyfileLAN); err == nil {
-			c.UI.Error("WARNING: LAN keyring exists but -encrypt given, using keyring")
+			cmd.UI.Error("WARNING: LAN keyring exists but -encrypt given, using keyring")
 		}
-		if config.Server {
-			keyfileWAN := filepath.Join(config.DataDir, serfWANKeyring)
+		if cfg.Server {
+			keyfileWAN := filepath.Join(cfg.DataDir, serfWANKeyring)
 			if _, err := os.Stat(keyfileWAN); err == nil {
-				c.UI.Error("WARNING: WAN keyring exists but -encrypt given, using keyring")
+				cmd.UI.Error("WARNING: WAN keyring exists but -encrypt given, using keyring")
 			}
 		}
 	}
 
 	// Ensure the datacenter is always lowercased. The DNS endpoints automatically
 	// lowercase all queries, and internally we expect DC1 and dc1 to be the same.
-	config.Datacenter = strings.ToLower(config.Datacenter)
+	cfg.Datacenter = strings.ToLower(cfg.Datacenter)
 
 	// Verify datacenter is valid
-	if !validDatacenter.MatchString(config.Datacenter) {
-		c.UI.Error("Datacenter must be alpha-numeric with underscores and hypens only")
+	if !validDatacenter.MatchString(cfg.Datacenter) {
+		cmd.UI.Error("Datacenter must be alpha-numeric with underscores and hypens only")
 		return nil
 	}
 
 	// If 'acl_datacenter' is set, ensure it is lowercased.
-	if config.ACLDatacenter != "" {
-		config.ACLDatacenter = strings.ToLower(config.ACLDatacenter)
+	if cfg.ACLDatacenter != "" {
+		cfg.ACLDatacenter = strings.ToLower(cfg.ACLDatacenter)
 
 		// Verify 'acl_datacenter' is valid
-		if !validDatacenter.MatchString(config.ACLDatacenter) {
-			c.UI.Error("ACL datacenter must be alpha-numeric with underscores and hypens only")
+		if !validDatacenter.MatchString(cfg.ACLDatacenter) {
+			cmd.UI.Error("ACL datacenter must be alpha-numeric with underscores and hypens only")
 			return nil
 		}
 	}
 
 	// Only allow bootstrap mode when acting as a server
-	if config.Bootstrap && !config.Server {
-		c.UI.Error("Bootstrap mode cannot be enabled when server mode is not enabled")
+	if cfg.Bootstrap && !cfg.Server {
+		cmd.UI.Error("Bootstrap mode cannot be enabled when server mode is not enabled")
 		return nil
 	}
 
 	// Expect can only work when acting as a server
-	if config.BootstrapExpect != 0 && !config.Server {
-		c.UI.Error("Expect mode cannot be enabled when server mode is not enabled")
+	if cfg.BootstrapExpect != 0 && !cfg.Server {
+		cmd.UI.Error("Expect mode cannot be enabled when server mode is not enabled")
 		return nil
 	}
 
 	// Expect can only work when dev mode is off
-	if config.BootstrapExpect > 0 && config.DevMode {
-		c.UI.Error("Expect mode cannot be enabled when dev mode is enabled")
+	if cfg.BootstrapExpect > 0 && cfg.DevMode {
+		cmd.UI.Error("Expect mode cannot be enabled when dev mode is enabled")
 		return nil
 	}
 
 	// Expect & Bootstrap are mutually exclusive
-	if config.BootstrapExpect != 0 && config.Bootstrap {
-		c.UI.Error("Bootstrap cannot be provided with an expected server count")
+	if cfg.BootstrapExpect != 0 && cfg.Bootstrap {
+		cmd.UI.Error("Bootstrap cannot be provided with an expected server count")
 		return nil
 	}
 
-	if ipaddr.IsAny(config.AdvertiseAddr) {
-		c.UI.Error("Advertise address cannot be " + config.AdvertiseAddr)
+	if ipaddr.IsAny(cfg.AdvertiseAddr) {
+		cmd.UI.Error("Advertise address cannot be " + cfg.AdvertiseAddr)
 		return nil
 	}
 
-	if ipaddr.IsAny(config.AdvertiseAddrWan) {
-		c.UI.Error("Advertise WAN address cannot be " + config.AdvertiseAddrWan)
+	if ipaddr.IsAny(cfg.AdvertiseAddrWan) {
+		cmd.UI.Error("Advertise WAN address cannot be " + cfg.AdvertiseAddrWan)
 		return nil
 	}
 
 	// Compile all the watches
-	for _, params := range config.Watches {
+	for _, params := range cfg.Watches {
 		// Parse the watches, excluding the handler
 		wp, err := watch.ParseExempt(params, []string{"handler"})
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Failed to parse watch (%#v): %v", params, err))
+			cmd.UI.Error(fmt.Sprintf("Failed to parse watch (%#v): %v", params, err))
 			return nil
 		}
 
 		// Get the handler
 		if err := verifyWatchHandler(wp.Exempt["handler"]); err != nil {
-			c.UI.Error(fmt.Sprintf("Failed to setup watch handler (%#v): %v", params, err))
+			cmd.UI.Error(fmt.Sprintf("Failed to setup watch handler (%#v): %v", params, err))
 			return nil
 		}
 
 		// Store the watch plan
-		config.WatchPlans = append(config.WatchPlans, wp)
+		cfg.WatchPlans = append(cfg.WatchPlans, wp)
 	}
 
 	// Warn if we are in expect mode
-	if config.BootstrapExpect == 1 {
-		c.UI.Error("WARNING: BootstrapExpect Mode is specified as 1; this is the same as Bootstrap mode.")
-		config.BootstrapExpect = 0
-		config.Bootstrap = true
-	} else if config.BootstrapExpect > 0 {
-		c.UI.Error(fmt.Sprintf("WARNING: Expect Mode enabled, expecting %d servers", config.BootstrapExpect))
+	if cfg.BootstrapExpect == 1 {
+		cmd.UI.Error("WARNING: BootstrapExpect Mode is specified as 1; this is the same as Bootstrap mode.")
+		cfg.BootstrapExpect = 0
+		cfg.Bootstrap = true
+	} else if cfg.BootstrapExpect > 0 {
+		cmd.UI.Error(fmt.Sprintf("WARNING: Expect Mode enabled, expecting %d servers", cfg.BootstrapExpect))
 	}
 
 	// Warn if we are in bootstrap mode
-	if config.Bootstrap {
-		c.UI.Error("WARNING: Bootstrap mode enabled! Do not enable unless necessary")
+	if cfg.Bootstrap {
+		cmd.UI.Error("WARNING: Bootstrap mode enabled! Do not enable unless necessary")
 	}
 
 	// Need both tag key and value for EC2 discovery
-	if config.RetryJoinEC2.TagKey != "" || config.RetryJoinEC2.TagValue != "" {
-		if config.RetryJoinEC2.TagKey == "" || config.RetryJoinEC2.TagValue == "" {
-			c.UI.Error("tag key and value are both required for EC2 retry-join")
+	if cfg.RetryJoinEC2.TagKey != "" || cfg.RetryJoinEC2.TagValue != "" {
+		if cfg.RetryJoinEC2.TagKey == "" || cfg.RetryJoinEC2.TagValue == "" {
+			cmd.UI.Error("tag key and value are both required for EC2 retry-join")
 			return nil
 		}
 	}
 
 	// EC2 and GCE discovery are mutually exclusive
-	if config.RetryJoinEC2.TagKey != "" && config.RetryJoinEC2.TagValue != "" && config.RetryJoinGCE.TagValue != "" {
-		c.UI.Error("EC2 and GCE discovery are mutually exclusive. Please provide one or the other.")
+	if cfg.RetryJoinEC2.TagKey != "" && cfg.RetryJoinEC2.TagValue != "" && cfg.RetryJoinGCE.TagValue != "" {
+		cmd.UI.Error("EC2 and GCE discovery are mutually exclusive. Please provide one or the other.")
 		return nil
 	}
 
 	// Verify the node metadata entries are valid
-	if err := structs.ValidateMetadata(config.Meta); err != nil {
-		c.UI.Error(fmt.Sprintf("Failed to parse node metadata: %v", err))
+	if err := structs.ValidateMetadata(cfg.Meta); err != nil {
+		cmd.UI.Error(fmt.Sprintf("Failed to parse node metadata: %v", err))
 	}
 
 	// It doesn't make sense to include both UI options.
-	if config.EnableUI == true && config.UIDir != "" {
-		c.UI.Error("Both the ui and ui-dir flags were specified, please provide only one")
-		c.UI.Error("If trying to use your own web UI resources, use the ui-dir flag")
-		c.UI.Error("If using Consul version 0.7.0 or later, the web UI is included in the binary so use ui to enable it")
+	if cfg.EnableUI == true && cfg.UIDir != "" {
+		cmd.UI.Error("Both the ui and ui-dir flags were specified, please provide only one")
+		cmd.UI.Error("If trying to use your own web UI resources, use the ui-dir flag")
+		cmd.UI.Error("If using Consul version 0.7.0 or later, the web UI is included in the binary so use ui to enable it")
 		return nil
 	}
 
 	// Set the version info
-	config.Revision = c.Revision
-	config.Version = c.Version
-	config.VersionPrerelease = c.VersionPrerelease
+	cfg.Revision = cmd.Revision
+	cfg.Version = cmd.Version
+	cfg.VersionPrerelease = cmd.VersionPrerelease
 
-	return config
-}
-
-// setupAgent is used to start the agent and various interfaces
-func (c *Command) setupAgent(config *Config, logOutput io.Writer, logWriter *logger.LogWriter) error {
-	c.UI.Output("Starting Consul agent...")
-	agent, err := Create(config, logOutput, logWriter, c.configReloadCh)
-	if err != nil {
-		c.UI.Error(fmt.Sprintf("Error starting agent: %s", err))
-		return err
-	}
-	c.agent = agent
-
-	if config.Ports.HTTP > 0 || config.Ports.HTTPS > 0 {
-		servers, err := NewHTTPServers(agent, config, logOutput)
-		if err != nil {
-			agent.Shutdown()
-			c.UI.Error(fmt.Sprintf("Error starting http servers: %s", err))
-			return err
-		}
-		c.httpServers = servers
-	}
-
-	if config.Ports.DNS > 0 {
-		dnsAddr, err := config.ClientListener(config.Addresses.DNS, config.Ports.DNS)
-		if err != nil {
-			agent.Shutdown()
-			c.UI.Error(fmt.Sprintf("Invalid DNS bind address: %s", err))
-			return err
-		}
-
-		server, err := NewDNSServer(agent, &config.DNSConfig, logOutput,
-			config.Domain, dnsAddr.String(), config.DNSRecursors)
-		if err != nil {
-			agent.Shutdown()
-			c.UI.Error(fmt.Sprintf("Error starting dns server: %s", err))
-			return err
-		}
-		c.dnsServer = server
-	}
-
-	// Setup update checking
-	if !config.DisableUpdateCheck {
-		version := config.Version
-		if config.VersionPrerelease != "" {
-			version += fmt.Sprintf("-%s", config.VersionPrerelease)
-		}
-		updateParams := &checkpoint.CheckParams{
-			Product: "consul",
-			Version: version,
-		}
-		if !config.DisableAnonymousSignature {
-			updateParams.SignatureFile = filepath.Join(config.DataDir, "checkpoint-signature")
-		}
-
-		// Schedule a periodic check with expected interval of 24 hours
-		checkpoint.CheckInterval(updateParams, 24*time.Hour, c.checkpointResults)
-
-		// Do an immediate check within the next 30 seconds
-		go func() {
-			time.Sleep(lib.RandomStagger(30 * time.Second))
-			c.checkpointResults(checkpoint.Check(updateParams))
-		}()
-	}
-	return nil
+	return cfg
 }
 
 // checkpointResults is used to handler periodic results from our update checker
-func (c *Command) checkpointResults(results *checkpoint.CheckResponse, err error) {
+func (cmd *Command) checkpointResults(results *checkpoint.CheckResponse, err error) {
 	if err != nil {
-		c.UI.Error(fmt.Sprintf("Failed to check for updates: %v", err))
+		cmd.UI.Error(fmt.Sprintf("Failed to check for updates: %v", err))
 		return
 	}
 	if results.Outdated {
-		c.UI.Error(fmt.Sprintf("Newer Consul version available: %s (currently running: %s)", results.CurrentVersion, c.Version))
+		cmd.UI.Error(fmt.Sprintf("Newer Consul version available: %s (currently running: %s)", results.CurrentVersion, cmd.Version))
 	}
 	for _, alert := range results.Alerts {
 		switch alert.Level {
 		case "info":
-			c.UI.Info(fmt.Sprintf("Bulletin [%s]: %s (%s)", alert.Level, alert.Message, alert.URL))
+			cmd.UI.Info(fmt.Sprintf("Bulletin [%s]: %s (%s)", alert.Level, alert.Message, alert.URL))
 		default:
-			c.UI.Error(fmt.Sprintf("Bulletin [%s]: %s (%s)", alert.Level, alert.Message, alert.URL))
+			cmd.UI.Error(fmt.Sprintf("Bulletin [%s]: %s (%s)", alert.Level, alert.Message, alert.URL))
 		}
 	}
 }
 
 // startupJoin is invoked to handle any joins specified to take place at start time
-func (c *Command) startupJoin(config *Config) error {
-	if len(config.StartJoin) == 0 {
+func (cmd *Command) startupJoin(cfg *Config) error {
+	if len(cfg.StartJoin) == 0 {
 		return nil
 	}
 
-	c.UI.Output("Joining cluster...")
-	n, err := c.agent.JoinLAN(config.StartJoin)
+	cmd.UI.Output("Joining cluster...")
+	n, err := cmd.agent.JoinLAN(cfg.StartJoin)
 	if err != nil {
 		return err
 	}
 
-	c.UI.Info(fmt.Sprintf("Join completed. Synced with %d initial agents", n))
+	cmd.UI.Info(fmt.Sprintf("Join completed. Synced with %d initial agents", n))
 	return nil
 }
 
 // startupJoinWan is invoked to handle any joins -wan specified to take place at start time
-func (c *Command) startupJoinWan(config *Config) error {
-	if len(config.StartJoinWan) == 0 {
+func (cmd *Command) startupJoinWan(cfg *Config) error {
+	if len(cfg.StartJoinWan) == 0 {
 		return nil
 	}
 
-	c.UI.Output("Joining -wan cluster...")
-	n, err := c.agent.JoinWAN(config.StartJoinWan)
+	cmd.UI.Output("Joining -wan cluster...")
+	n, err := cmd.agent.JoinWAN(cfg.StartJoinWan)
 	if err != nil {
 		return err
 	}
 
-	c.UI.Info(fmt.Sprintf("Join -wan completed. Synced with %d initial agents", n))
+	cmd.UI.Info(fmt.Sprintf("Join -wan completed. Synced with %d initial agents", n))
 	return nil
 }
 
 // retryJoin is used to handle retrying a join until it succeeds or all
 // retries are exhausted.
-func (c *Command) retryJoin(config *Config, errCh chan<- struct{}) {
-	ec2Enabled := config.RetryJoinEC2.TagKey != "" && config.RetryJoinEC2.TagValue != ""
-	gceEnabled := config.RetryJoinGCE.TagValue != ""
-	azureEnabled := config.RetryJoinAzure.TagName != "" && config.RetryJoinAzure.TagValue != ""
+func (cmd *Command) retryJoin(cfg *Config, errCh chan<- struct{}) {
+	ec2Enabled := cfg.RetryJoinEC2.TagKey != "" && cfg.RetryJoinEC2.TagValue != ""
+	gceEnabled := cfg.RetryJoinGCE.TagValue != ""
+	azureEnabled := cfg.RetryJoinAzure.TagName != "" && cfg.RetryJoinAzure.TagValue != ""
 
-	if len(config.RetryJoin) == 0 && !ec2Enabled && !gceEnabled && !azureEnabled {
+	if len(cfg.RetryJoin) == 0 && !ec2Enabled && !gceEnabled && !azureEnabled {
 		return
 	}
 
-	logger := c.agent.logger
+	logger := cmd.agent.logger
 	logger.Printf("[INFO] agent: Joining cluster...")
 
 	attempt := 0
@@ -590,30 +522,30 @@ func (c *Command) retryJoin(config *Config, errCh chan<- struct{}) {
 		var err error
 		switch {
 		case ec2Enabled:
-			servers, err = config.discoverEc2Hosts(logger)
+			servers, err = cfg.discoverEc2Hosts(logger)
 			if err != nil {
 				logger.Printf("[ERROR] agent: Unable to query EC2 instances: %s", err)
 			}
 			logger.Printf("[INFO] agent: Discovered %d servers from EC2", len(servers))
 		case gceEnabled:
-			servers, err = config.discoverGCEHosts(logger)
+			servers, err = cfg.discoverGCEHosts(logger)
 			if err != nil {
 				logger.Printf("[ERROR] agent: Unable to query GCE instances: %s", err)
 			}
 			logger.Printf("[INFO] agent: Discovered %d servers from GCE", len(servers))
 		case azureEnabled:
-			servers, err = config.discoverAzureHosts(logger)
+			servers, err = cfg.discoverAzureHosts(logger)
 			if err != nil {
 				logger.Printf("[ERROR] agent: Unable to query Azure instances: %s", err)
 			}
 			logger.Printf("[INFO] agent: Discovered %d servers from Azure", len(servers))
 		}
 
-		servers = append(servers, config.RetryJoin...)
+		servers = append(servers, cfg.RetryJoin...)
 		if len(servers) == 0 {
 			err = fmt.Errorf("No servers to join")
 		} else {
-			n, err := c.agent.JoinLAN(servers)
+			n, err := cmd.agent.JoinLAN(servers)
 			if err == nil {
 				logger.Printf("[INFO] agent: Join completed. Synced with %d initial agents", n)
 				return
@@ -621,78 +553,78 @@ func (c *Command) retryJoin(config *Config, errCh chan<- struct{}) {
 		}
 
 		attempt++
-		if config.RetryMaxAttempts > 0 && attempt > config.RetryMaxAttempts {
+		if cfg.RetryMaxAttempts > 0 && attempt > cfg.RetryMaxAttempts {
 			logger.Printf("[ERROR] agent: max join retry exhausted, exiting")
 			close(errCh)
 			return
 		}
 
 		logger.Printf("[WARN] agent: Join failed: %v, retrying in %v", err,
-			config.RetryInterval)
-		time.Sleep(config.RetryInterval)
+			cfg.RetryInterval)
+		time.Sleep(cfg.RetryInterval)
 	}
 }
 
 // retryJoinWan is used to handle retrying a join -wan until it succeeds or all
 // retries are exhausted.
-func (c *Command) retryJoinWan(config *Config, errCh chan<- struct{}) {
-	if len(config.RetryJoinWan) == 0 {
+func (cmd *Command) retryJoinWan(cfg *Config, errCh chan<- struct{}) {
+	if len(cfg.RetryJoinWan) == 0 {
 		return
 	}
 
-	logger := c.agent.logger
+	logger := cmd.agent.logger
 	logger.Printf("[INFO] agent: Joining WAN cluster...")
 
 	attempt := 0
 	for {
-		n, err := c.agent.JoinWAN(config.RetryJoinWan)
+		n, err := cmd.agent.JoinWAN(cfg.RetryJoinWan)
 		if err == nil {
 			logger.Printf("[INFO] agent: Join -wan completed. Synced with %d initial agents", n)
 			return
 		}
 
 		attempt++
-		if config.RetryMaxAttemptsWan > 0 && attempt > config.RetryMaxAttemptsWan {
+		if cfg.RetryMaxAttemptsWan > 0 && attempt > cfg.RetryMaxAttemptsWan {
 			logger.Printf("[ERROR] agent: max join -wan retry exhausted, exiting")
 			close(errCh)
 			return
 		}
 
 		logger.Printf("[WARN] agent: Join -wan failed: %v, retrying in %v", err,
-			config.RetryIntervalWan)
-		time.Sleep(config.RetryIntervalWan)
+			cfg.RetryIntervalWan)
+		time.Sleep(cfg.RetryIntervalWan)
 	}
 }
 
 // gossipEncrypted determines if the consul instance is using symmetric
 // encryption keys to protect gossip protocol messages.
-func (c *Command) gossipEncrypted() bool {
-	if c.agent.config.EncryptKey != "" {
+func (cmd *Command) gossipEncrypted() bool {
+	if cmd.agent.config.EncryptKey != "" {
 		return true
 	}
 
-	server, ok := c.agent.delegate.(*consul.Server)
+	server, ok := cmd.agent.delegate.(*consul.Server)
 	if ok {
 		return server.KeyManagerLAN() != nil || server.KeyManagerWAN() != nil
 	}
-	client, ok := c.agent.delegate.(*consul.Client)
+	client, ok := cmd.agent.delegate.(*consul.Client)
 	if ok {
 		return client != nil && client.KeyManagerLAN() != nil
 	}
-	panic(fmt.Sprintf("delegate is neither server nor client: %T", c.agent.delegate))
+	panic(fmt.Sprintf("delegate is neither server nor client: %T", cmd.agent.delegate))
 }
 
-func (c *Command) Run(args []string) int {
-	c.UI = &cli.PrefixedUi{
+func (cmd *Command) Run(args []string) int {
+	cmd.UI = &cli.PrefixedUi{
 		OutputPrefix: "==> ",
 		InfoPrefix:   "    ",
 		ErrorPrefix:  "==> ",
-		Ui:           c.UI,
+		Ui:           cmd.UI,
 	}
 
 	// Parse our configs
-	c.args = args
-	config := c.readConfig()
+	cmd.args = args
+	config := cmd.readConfig()
 	if config == nil {
 		return 1
 	}
@@ -703,20 +635,16 @@ func (c *Command) Run(args []string) int {
 		EnableSyslog:   config.EnableSyslog,
 		SyslogFacility: config.SyslogFacility,
 	}
-	logFilter, logGate, logWriter, logOutput, ok := logger.Setup(logConfig, c.UI)
+	logFilter, logGate, logWriter, logOutput, ok := logger.Setup(logConfig, cmd.UI)
 	if !ok {
 		return 1
 	}
-	c.logFilter = logFilter
-	c.logOutput = logOutput
+	cmd.logFilter = logFilter
+	cmd.logOutput = logOutput
 
-	// Setup the channel for triggering config reloads
-	c.configReloadCh = make(chan chan error)
-
-	/* Setup telemetry
-	Aggregate on 10 second intervals for 1 minute. Expose the
-	metrics over stderr when there is a SIGUSR1 received.
-	*/
+	// Setup telemetry
+	// Aggregate on 10 second intervals for 1 minute. Expose the
+	// metrics over stderr when there is a SIGUSR1 received.
 	inm := metrics.NewInmemSink(10*time.Second, time.Minute)
 	metrics.DefaultInmemSignal(inm)
 	metricsConf := metrics.DefaultConfig(config.Telemetry.StatsitePrefix)
@@ -727,7 +655,7 @@ func (c *Command) Run(args []string) int {
 	if config.Telemetry.StatsiteAddr != "" {
 		sink, err := metrics.NewStatsiteSink(config.Telemetry.StatsiteAddr)
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Failed to start statsite sink. Got: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Failed to start statsite sink. Got: %s", err))
 			return 1
 		}
 		fanout = append(fanout, sink)
@@ -737,7 +665,7 @@ func (c *Command) Run(args []string) int {
 	if config.Telemetry.StatsdAddr != "" {
 		sink, err := metrics.NewStatsdSink(config.Telemetry.StatsdAddr)
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Failed to start statsd sink. Got: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Failed to start statsd sink. Got: %s", err))
 			return 1
 		}
 		fanout = append(fanout, sink)
@@ -753,7 +681,7 @@ func (c *Command) Run(args []string) int {
 
 		sink, err := datadog.NewDogStatsdSink(config.Telemetry.DogStatsdAddr, metricsConf.HostName)
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Failed to start DogStatsd sink. Got: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Failed to start DogStatsd sink. Got: %s", err))
 			return 1
 		}
 		sink.SetTags(tags)
@@ -790,7 +718,7 @@ func (c *Command) Run(args []string) int {
 
 		sink, err := circonus.NewCirconusSink(cfg)
 		if err != nil {
-			c.UI.Error(fmt.Sprintf("Failed to start Circonus sink. Got: %s", err))
+			cmd.UI.Error(fmt.Sprintf("Failed to start Circonus sink. Got: %s", err))
 			return 1
 		}
 		sink.Start()
@@ -807,98 +735,126 @@ func (c *Command) Run(args []string) int {
 	}
 
 	// Create the agent
-	if err := c.setupAgent(config, logOutput, logWriter); err != nil {
+	cmd.UI.Output("Starting Consul agent...")
+	agent, err := NewAgent(config)
+	if err != nil {
+		cmd.UI.Error(fmt.Sprintf("Error creating agent: %s", err))
 		return 1
 	}
-	defer c.agent.Shutdown()
-	if c.dnsServer != nil {
-		defer c.dnsServer.Shutdown()
+	agent.LogOutput = logOutput
+	agent.LogWriter = logWriter
+	if err := agent.Start(); err != nil {
+		cmd.UI.Error(fmt.Sprintf("Error starting agent: %s", err))
+		return 1
 	}
-	for _, server := range c.httpServers {
-		defer server.Shutdown()
+	cmd.agent = agent
+
+	// Setup update checking
+	if !config.DisableUpdateCheck {
+		version := config.Version
+		if config.VersionPrerelease != "" {
+			version += fmt.Sprintf("-%s", config.VersionPrerelease)
+		}
+		updateParams := &checkpoint.CheckParams{
+			Product: "consul",
+			Version: version,
+		}
+		if !config.DisableAnonymousSignature {
+			updateParams.SignatureFile = filepath.Join(config.DataDir, "checkpoint-signature")
+		}
+
+		// Schedule a periodic check with expected interval of 24 hours
+		checkpoint.CheckInterval(updateParams, 24*time.Hour, cmd.checkpointResults)
+
+		// Do an immediate check within the next 30 seconds
+		go func() {
+			time.Sleep(lib.RandomStagger(30 * time.Second))
+			cmd.checkpointResults(checkpoint.Check(updateParams))
+		}()
+	}
+
+	defer cmd.agent.Shutdown()
+
+	// Join startup nodes if specified
+	if err := cmd.startupJoin(config); err != nil {
+		cmd.UI.Error(err.Error())
+		return 1
 	}
 
 	// Join startup nodes if specified
-	if err := c.startupJoin(config); err != nil {
-		c.UI.Error(err.Error())
-		return 1
-	}
-
-	// Join startup nodes if specified
-	if err := c.startupJoinWan(config); err != nil {
-		c.UI.Error(err.Error())
+	if err := cmd.startupJoinWan(config); err != nil {
+		cmd.UI.Error(err.Error())
 		return 1
 	}
 
 	// Get the new client http listener addr
 	var httpAddr net.Addr
-	var err error
 	if config.Ports.HTTP != -1 {
 		httpAddr, err = config.ClientListener(config.Addresses.HTTP, config.Ports.HTTP)
 	} else if config.Ports.HTTPS != -1 {
 		httpAddr, err = config.ClientListener(config.Addresses.HTTPS, config.Ports.HTTPS)
 	} else if len(config.WatchPlans) > 0 {
-		c.UI.Error("Error: cannot use watches if both HTTP and HTTPS are disabled")
+		cmd.UI.Error("Error: cannot use watches if both HTTP and HTTPS are disabled")
 		return 1
 	}
 	if err != nil {
-		c.UI.Error(fmt.Sprintf("Failed to determine HTTP address: %v", err))
+		cmd.UI.Error(fmt.Sprintf("Failed to determine HTTP address: %v", err))
 	}
 
 	// Register the watches
 	for _, wp := range config.WatchPlans {
 		go func(wp *watch.Plan) {
 			wp.Handler = makeWatchHandler(logOutput, wp.Exempt["handler"])
-			wp.LogOutput = c.logOutput
+			wp.LogOutput = cmd.logOutput
 			addr := httpAddr.String()
 			// If it's a unix socket, prefix with unix:// so the client initializes correctly
 			if httpAddr.Network() == "unix" {
 				addr = "unix://" + addr
 			}
 			if err := wp.Run(addr); err != nil {
-				c.UI.Error(fmt.Sprintf("Error running watch: %v", err))
+				cmd.UI.Error(fmt.Sprintf("Error running watch: %v", err))
 			}
 		}(wp)
 	}
 
 	// Figure out if gossip is encrypted
-	gossipEncrypted := c.agent.delegate.Encrypted()
+	gossipEncrypted := cmd.agent.delegate.Encrypted()
 
 	// Let the agent know we've finished registration
-	c.agent.StartSync()
+	cmd.agent.StartSync()
 
-	c.UI.Output("Consul agent running!")
-	c.UI.Info(fmt.Sprintf("       Version: '%s'", c.HumanVersion))
-	c.UI.Info(fmt.Sprintf("       Node ID: '%s'", config.NodeID))
-	c.UI.Info(fmt.Sprintf("     Node name: '%s'", config.NodeName))
-	c.UI.Info(fmt.Sprintf("    Datacenter: '%s'", config.Datacenter))
-	c.UI.Info(fmt.Sprintf("        Server: %v (bootstrap: %v)", config.Server, config.Bootstrap))
-	c.UI.Info(fmt.Sprintf("   Client Addr: %v (HTTP: %d, HTTPS: %d, DNS: %d)", config.ClientAddr,
+	cmd.UI.Output("Consul agent running!")
+	cmd.UI.Info(fmt.Sprintf("       Version: '%s'", cmd.HumanVersion))
+	cmd.UI.Info(fmt.Sprintf("       Node ID: '%s'", config.NodeID))
+	cmd.UI.Info(fmt.Sprintf("     Node name: '%s'", config.NodeName))
+	cmd.UI.Info(fmt.Sprintf("    Datacenter: '%s'", config.Datacenter))
+	cmd.UI.Info(fmt.Sprintf("        Server: %v (bootstrap: %v)", config.Server, config.Bootstrap))
+	cmd.UI.Info(fmt.Sprintf("   Client Addr: %v (HTTP: %d, HTTPS: %d, DNS: %d)", config.ClientAddr,
 		config.Ports.HTTP, config.Ports.HTTPS, config.Ports.DNS))
-	c.UI.Info(fmt.Sprintf("  Cluster Addr: %v (LAN: %d, WAN: %d)", config.AdvertiseAddr,
+	cmd.UI.Info(fmt.Sprintf("  Cluster Addr: %v (LAN: %d, WAN: %d)", config.AdvertiseAddr,
 		config.Ports.SerfLan, config.Ports.SerfWan))
-	c.UI.Info(fmt.Sprintf("Gossip encrypt: %v, RPC-TLS: %v, TLS-Incoming: %v",
+	cmd.UI.Info(fmt.Sprintf("Gossip encrypt: %v, RPC-TLS: %v, TLS-Incoming: %v",
 		gossipEncrypted, config.VerifyOutgoing, config.VerifyIncoming))
 
 	// Enable log streaming
-	c.UI.Info("")
-	c.UI.Output("Log data will now stream in as it occurs:\n")
+	cmd.UI.Info("")
+	cmd.UI.Output("Log data will now stream in as it occurs:\n")
 	logGate.Flush()
 
 	// Start retry join process
 	errCh := make(chan struct{})
-	go c.retryJoin(config, errCh)
+	go cmd.retryJoin(config, errCh)
 
 	// Start retry -wan join process
 	errWanCh := make(chan struct{})
-	go c.retryJoinWan(config, errWanCh)
+	go cmd.retryJoinWan(config, errWanCh)
 
 	// Wait for exit
-	return c.handleSignals(config, errCh, errWanCh)
+	return cmd.handleSignals(config, errCh, errWanCh)
 }
 
 // handleSignals blocks until we get an exit-causing signal
-func (c *Command) handleSignals(config *Config, retryJoin <-chan struct{}, retryJoinWan <-chan struct{}) int {
+func (cmd *Command) handleSignals(cfg *Config, retryJoin <-chan struct{}, retryJoinWan <-chan struct{}) int {
 	signalCh := make(chan os.Signal, 4)
 	signal.Notify(signalCh, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	signal.Notify(signalCh, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
@@ -910,16 +866,16 @@ WAIT:
 	select {
 	case s := <-signalCh:
 		sig = s
-	case ch := <-c.configReloadCh:
+	case ch := <-cmd.agent.reloadCh:
 		sig = syscall.SIGHUP
 		reloadErrCh = ch
-	case <-c.ShutdownCh:
+	case <-cmd.ShutdownCh:
 		sig = os.Interrupt
 	case <-retryJoin:
 		return 1
 	case <-retryJoinWan:
 		return 1
-	case <-c.agent.ShutdownCh():
+	case <-cmd.agent.ShutdownCh():
 		// Agent is already shutdown!
 		return 0
 	}
@@ -929,16 +885,16 @@ WAIT:
 		goto WAIT
 	}
 
-	c.UI.Output(fmt.Sprintf("Caught signal: %v", sig))
+	cmd.UI.Output(fmt.Sprintf("Caught signal: %v", sig))
 
 	// Check if this is a SIGHUP
 	if sig == syscall.SIGHUP {
-		conf, err := c.handleReload(config)
+		conf, err := cmd.handleReload(cfg)
 		if conf != nil {
-			config = conf
+			cfg = conf
 		}
 		if err != nil {
-			c.UI.Error(err.Error())
+			cmd.UI.Error(err.Error())
 		}
 		// Send result back if reload was called via HTTP
 		if reloadErrCh != nil {
@@ -949,9 +905,9 @@ WAIT:
 
 	// Check if we should do a graceful leave
 	graceful := false
-	if sig == os.Interrupt && !(*config.SkipLeaveOnInt) {
+	if sig == os.Interrupt && !(*cfg.SkipLeaveOnInt) {
 		graceful = true
-	} else if sig == syscall.SIGTERM && (*config.LeaveOnTerm) {
+	} else if sig == syscall.SIGTERM && (*cfg.LeaveOnTerm) {
 		graceful = true
 	}
 
@@ -962,10 +918,10 @@ WAIT:
 
 	// Attempt a graceful leave
 	gracefulCh := make(chan struct{})
-	c.UI.Output("Gracefully shutting down agent...")
+	cmd.UI.Output("Gracefully shutting down agent...")
 	go func() {
-		if err := c.agent.Leave(); err != nil {
-			c.UI.Error(fmt.Sprintf("Error: %s", err))
+		if err := cmd.agent.Leave(); err != nil {
+			cmd.UI.Error(fmt.Sprintf("Error: %s", err))
 			return
 		}
 		close(gracefulCh)
@@ -983,78 +939,78 @@ WAIT:
 }
 
 // handleReload is invoked when we should reload our configs, e.g. SIGHUP
-func (c *Command) handleReload(config *Config) (*Config, error) {
-	c.UI.Output("Reloading configuration...")
+func (cmd *Command) handleReload(cfg *Config) (*Config, error) {
+	cmd.UI.Output("Reloading configuration...")
 	var errs error
-	newConf := c.readConfig()
+	newConf := cmd.readConfig()
 	if newConf == nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed to reload configs"))
-		return config, errs
+		return cfg, errs
 	}
 
 	// Change the log level
 	minLevel := logutils.LogLevel(strings.ToUpper(newConf.LogLevel))
-	if logger.ValidateLevelFilter(minLevel, c.logFilter) {
-		c.logFilter.SetMinLevel(minLevel)
+	if logger.ValidateLevelFilter(minLevel, cmd.logFilter) {
+		cmd.logFilter.SetMinLevel(minLevel)
 	} else {
 		errs = multierror.Append(fmt.Errorf(
 			"Invalid log level: %s. Valid log levels are: %v",
-			minLevel, c.logFilter.Levels))
+			minLevel, cmd.logFilter.Levels))
 
 		// Keep the current log level
-		newConf.LogLevel = config.LogLevel
+		newConf.LogLevel = cfg.LogLevel
 	}
 
 	// Bulk update the services and checks
-	c.agent.PauseSync()
-	defer c.agent.ResumeSync()
+	cmd.agent.PauseSync()
+	defer cmd.agent.ResumeSync()
 
 	// Snapshot the current state, and restore it afterwards
-	snap := c.agent.snapshotCheckState()
-	defer c.agent.restoreCheckState(snap)
+	snap := cmd.agent.snapshotCheckState()
+	defer cmd.agent.restoreCheckState(snap)
 
 	// First unload all checks, services, and metadata. This lets us begin the reload
 	// with a clean slate.
-	if err := c.agent.unloadServices(); err != nil {
+	if err := cmd.agent.unloadServices(); err != nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed unloading services: %s", err))
 		return nil, errs
 	}
-	if err := c.agent.unloadChecks(); err != nil {
+	if err := cmd.agent.unloadChecks(); err != nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed unloading checks: %s", err))
 		return nil, errs
 	}
-	c.agent.unloadMetadata()
+	cmd.agent.unloadMetadata()
 
 	// Reload service/check definitions and metadata.
-	if err := c.agent.loadServices(newConf); err != nil {
+	if err := cmd.agent.loadServices(newConf); err != nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed reloading services: %s", err))
 		return nil, errs
 	}
-	if err := c.agent.loadChecks(newConf); err != nil {
+	if err := cmd.agent.loadChecks(newConf); err != nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed reloading checks: %s", err))
 		return nil, errs
 	}
-	if err := c.agent.loadMetadata(newConf); err != nil {
+	if err := cmd.agent.loadMetadata(newConf); err != nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed reloading metadata: %s", err))
 		return nil, errs
 	}
 
 	// Get the new client listener addr
-	httpAddr, err := newConf.ClientListener(config.Addresses.HTTP, config.Ports.HTTP)
+	httpAddr, err := newConf.ClientListener(cfg.Addresses.HTTP, cfg.Ports.HTTP)
 	if err != nil {
 		errs = multierror.Append(errs, fmt.Errorf("Failed to determine HTTP address: %v", err))
 	}
 
 	// Deregister the old watches
-	for _, wp := range config.WatchPlans {
+	for _, wp := range cfg.WatchPlans {
 		wp.Stop()
 	}
 
 	// Register the new watches
 	for _, wp := range newConf.WatchPlans {
 		go func(wp *watch.Plan) {
-			wp.Handler = makeWatchHandler(c.logOutput, wp.Exempt["handler"])
-			wp.LogOutput = c.logOutput
+			wp.Handler = makeWatchHandler(cmd.logOutput, wp.Exempt["handler"])
+			wp.LogOutput = cmd.logOutput
 			if err := wp.Run(httpAddr.String()); err != nil {
 				errs = multierror.Append(errs, fmt.Errorf("Error running watch: %v", err))
 			}
@@ -1064,18 +1020,28 @@ func (c *Command) handleReload(config *Config) (*Config, error) {
 	return newConf, errs
 }
 
-func (c *Command) Synopsis() string {
+func (cmd *Command) Synopsis() string {
 	return "Runs a Consul agent"
 }
 
-func (c *Command) Help() string {
+func (cmd *Command) Help() string {
 	helpText := `
 Usage: consul agent [options]
 
   Starts the Consul agent and runs until an interrupt is received. The
   agent represents a single node in a cluster.
 
- ` + c.Command.Help()
+ ` + cmd.Command.Help()
 
 	return strings.TrimSpace(helpText)
+}
+
+func printJSON(name string, v interface{}) {
+	fmt.Println(name)
+	b, err := json.MarshalIndent(v, "", "   ")
+	if err != nil {
+		fmt.Printf("%#v\n", v)
+		return
+	}
+	fmt.Println(string(b))
 }
