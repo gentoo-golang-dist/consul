@@ -15,7 +15,7 @@ import (
 
 func TestOperator_AreaCreate(t *testing.T) {
 	t.Parallel()
-	t.Run("", func(t *testing.T) {
+	t.Run("create area", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -58,7 +58,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 		}
 	})
 
-	t.Run("", func(t *testing.T) {
+	t.Run("ID not allowed", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -112,7 +112,7 @@ func populateAreas(t *testing.T, srv *HTTPServer, n int) map[types.AreaID]struct
 
 func TestOperator_AreaList(t *testing.T) {
 	t.Parallel()
-	t.Run("", func(t *testing.T) {
+	t.Run("empty list", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -138,7 +138,7 @@ func TestOperator_AreaList(t *testing.T) {
 		}
 	})
 
-	t.Run("", func(t *testing.T) {
+	t.Run("several areas", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -174,7 +174,7 @@ func TestOperator_AreaList(t *testing.T) {
 
 func TestOperator_AreaGet(t *testing.T) {
 	t.Parallel()
-	t.Run("", func(t *testing.T) {
+	t.Run("unknown area", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -196,7 +196,7 @@ func TestOperator_AreaGet(t *testing.T) {
 		}
 	})
 
-	t.Run("", func(t *testing.T) {
+	t.Run("valid areas", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -231,7 +231,7 @@ func TestOperator_AreaGet(t *testing.T) {
 
 func TestOperator_AreaMembers(t *testing.T) {
 	t.Parallel()
-	t.Run("", func(t *testing.T) {
+	t.Run("unknown area", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -253,7 +253,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 		}
 	})
 
-	t.Run("", func(t *testing.T) {
+	t.Run("valid areas", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -288,7 +288,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 
 func TestOperator_AreaDelete(t *testing.T) {
 	t.Parallel()
-	t.Run("", func(t *testing.T) {
+	t.Run("valid areas", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -325,7 +325,7 @@ func TestOperator_AreaDelete(t *testing.T) {
 
 func TestOperator_AreaJoin(t *testing.T) {
 	t.Parallel()
-	t.Run("", func(t *testing.T) {
+	t.Run("unknown area", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -348,7 +348,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 		}
 	})
 
-	t.Run("", func(t *testing.T) {
+	t.Run("valid areas", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
