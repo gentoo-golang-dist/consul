@@ -14,8 +14,9 @@ import (
 )
 
 type testS3 struct {
-	bucket string
-	store  map[string]*bytes.Buffer
+	bucket               string
+	store                map[string]*bytes.Buffer
+	serverSideEncryption string
 }
 
 // See s3manager.Uploader.
@@ -29,6 +30,9 @@ func (s *testS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, 
 		return nil, err
 	}
 	s.store[*input.Key] = &value
+	if input.ServerSideEncryption != nil {
+		s.serverSideEncryption = *input.ServerSideEncryption
+	}
 	return nil, nil
 }
 
@@ -129,5 +133,58 @@ func TestS3Librarian(t *testing.T) {
 	}
 	if len(ids) != 0 {
 		t.Fatalf("bad: %v", ids)
+	}
+}
+
+func TestS3LibrarianWithEncryption(t *testing.T) {
+	config := &S3LibrarianConfig{
+		Bucket:               "test-bucket",
+		KeyPrefix:            "test-prefix",
+		ServerSideEncryption: true,
+	}
+
+	proxy := &testS3{
+		bucket: "test-bucket",
+		store:  make(map[string]*bytes.Buffer),
+	}
+
+	l := &S3Librarian{
+		config: config,
+		proxy:  proxy,
+	}
+
+	// Create one snapshot, and  verify that the id is correct, and that the server side encryption header has the right value
+	var id SnapshotID = 1111
+	var expected SnapshotID = 1111
+
+	contents := []byte(fmt.Sprintf("[ snap %d ]", id))
+	if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	buf, ok := proxy.store[*l.makeKey(id)]
+	if !ok {
+		t.Fatalf("bad: %d", id)
+	}
+	if !bytes.Equal(contents, buf.Bytes()) {
+		t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
+	}
+
+	// Make sure the ID read back correctly.
+	ids, err := l.List()
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if len(ids) != 1 {
+		t.Fatalf("Expected exactly one id, got %v", ids)
+	}
+
+	if ids[0] != expected {
+		t.Fatalf("Expected id to be %v but got %v", expected, ids[0])
+	}
+
+	// Make sure that the encryption header had the right value
+	if proxy.serverSideEncryption != "AES256" {
+		t.Fatalf("Expected server side encyrption header to be set")
 	}
 }

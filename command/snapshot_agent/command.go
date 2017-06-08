@@ -199,6 +199,9 @@ Amazon S3 Storage Options:
                           "consul-snapshot".
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
+
+  -aws-s3-server-side-encryption  Enables server side encryption with AES-256, when storing snapshots to S3. Defaults to false
+
 `
 
 	return strings.TrimSpace(helpText)
@@ -264,6 +267,7 @@ func (c *Command) Run(args []string) int {
 	cmdFlags.Var(&cmdConfig.S3.Region, "aws-s3-region", "")
 	cmdFlags.Var(&cmdConfig.S3.Bucket, "aws-s3-bucket", "")
 	cmdFlags.Var(&cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
+	cmdFlags.Var(&cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
 
 	// Parse and validate the flags.
 	if err := cmdFlags.Parse(args); err != nil {
