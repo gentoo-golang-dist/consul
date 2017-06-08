@@ -60,6 +60,7 @@ type humanConfig struct {
 		Region          base.StringValue `mapstructure:"s3_region"`
 		Bucket          base.StringValue `mapstructure:"s3_bucket"`
 		KeyPrefix       base.StringValue `mapstructure:"s3_key_prefix"`
+		ServerSideEncryption base.BoolValue `mapstructure:"s3_server_side_encryption"`
 	} `mapstructure:"aws_storage"`
 }
 
@@ -203,4 +204,5 @@ func MergeConfig(dst *Config, src *humanConfig) {
 	src.S3.Region.Merge(&dst.S3.Region)
 	src.S3.Bucket.Merge(&dst.S3.Bucket)
 	src.S3.KeyPrefix.Merge(&dst.S3.KeyPrefix)
+	src.S3.ServerSideEncryption.Merge(&dst.S3.ServerSideEncryption)
 }

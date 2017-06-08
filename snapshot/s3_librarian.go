@@ -37,6 +37,9 @@ type S3LibrarianConfig struct {
 
 	// KeyPrefix is the path in the bucket to use for snapshots.
 	KeyPrefix string
+
+	// When ServerSideEncryption is set, snapshots are saved to S3 with AES-256 encryption
+	ServerSideEncryption bool
 }
 
 // S3Librarian stores snapshots in Amazon's S3.
@@ -128,13 +131,22 @@ func (l *S3Librarian) makeKey(id SnapshotID) *string {
 	return &key
 }
 
+var encodingType = "AES256"
+
 // See Librarian.
 func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
-	req := &s3manager.UploadInput{
-		Bucket: &l.config.Bucket,
-		Key:    l.makeKey(id),
-		Body:   snap,
+	var encryption *string
+	if l.config.ServerSideEncryption {
+		aes256 := "AES256"
+		encryption = &aes256
 	}
+	req := &s3manager.UploadInput{
+		Bucket:               &l.config.Bucket,
+		Key:                  l.makeKey(id),
+		Body:                 snap,
+		ServerSideEncryption: encryption,
+	}
+
 	if _, err := l.proxy.Upload(req); err != nil {
 		return err
 	}
