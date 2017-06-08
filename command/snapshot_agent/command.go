@@ -200,7 +200,7 @@ Amazon S3 Storage Options:
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
 
-  -aws-s3-server-side-encryption  Enables server side encryption with AES-256, when storing snapshots to S3. Defaults to false
+  -aws-s3-server-side-encryption  Enables server side encryption with AES-256, when storing snapshots to S3. Defaults to false.
 
 `
 

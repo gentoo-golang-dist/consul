@@ -135,21 +135,18 @@ var encodingType = "AES256"
 
 // See Librarian.
 func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
-	var req *s3manager.UploadInput
+	var encryption *string
 	if l.config.ServerSideEncryption {
-		req = &s3manager.UploadInput{
-			Bucket:               &l.config.Bucket,
-			Key:                  l.makeKey(id),
-			Body:                 snap,
-			ServerSideEncryption: &encodingType,
-		}
-	} else {
-		req = &s3manager.UploadInput{
-			Bucket: &l.config.Bucket,
-			Key:    l.makeKey(id),
-			Body:   snap,
-		}
+		aes256 := "AES256"
+		encryption = &aes256
 	}
+	req := &s3manager.UploadInput{
+		Bucket:               &l.config.Bucket,
+		Key:                  l.makeKey(id),
+		Body:                 snap,
+		ServerSideEncryption: encryption,
+	}
+
 	if _, err := l.proxy.Upload(req); err != nil {
 		return err
 	}
