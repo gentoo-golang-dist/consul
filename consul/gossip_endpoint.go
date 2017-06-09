@@ -14,7 +14,8 @@ import (
 // GossipDialer adapts the area's pool interface onto our connection pool, and
 // keeps the details of the RPC byte out of that layer.
 type GossipDialer struct {
-	pool *ConnPool
+	pool     *ConnPool
+	forceTLS bool
 }
 
 // DialTimeout connects to the remote server's RPC endpoint and sends the gossip
@@ -25,11 +26,9 @@ func (g *GossipDialer) DialTimeout(datacenter string, addr string, timeout time.
 		return nil, fmt.Errorf("failed to resolve %q: %v", addr, err)
 	}
 
-	// TODO (slackpad) - Set this to false when merging, but we should
-	// improve the TLS support for network areas to make sure that we can
-	// transition these without a down time as well.
-	const useTLS = false
-	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout, useTLS)
+	// TODO (kyhavlov) - Use the forceTLS setting for now, add in the TLS transition logic
+	// for the next release
+	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout, g.forceTLS)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to %q: %v", addr, err)
 	}

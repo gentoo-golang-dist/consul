@@ -299,7 +299,7 @@ func NewServerLogger(config *Config, logger *log.Logger) (*Server, error) {
 
 	// Add in the gossip network (we keep this out of the above to avoid
 	// merge issues from the OSS side).
-	gn, err := area.NewNetwork(s.config.Datacenter, &GossipDialer{s.connPool})
+	gn, err := area.NewNetwork(s.config.Datacenter, &GossipDialer{pool: s.connPool, forceTLS: s.config.VerifyOutgoing})
 	if err != nil {
 		return nil, err
 	}
