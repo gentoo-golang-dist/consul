@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/agent"
+	"github.com/hashicorp/consul/configutil"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/cli"
@@ -234,7 +234,7 @@ func (c *Command) Run(args []string) int {
 	cmdFlags.Usage = func() { c.UI.Output(c.Help()) }
 
 	// Config meta flags.
-	var configFiles agent.AppendSliceValue
+	var configFiles configutil.AppendSliceValue
 	cmdFlags.Var(&configFiles, "config-file", "")
 	cmdFlags.Var(&configFiles, "config-dir", "")
 
