@@ -6,12 +6,11 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/agent"
-	"github.com/hashicorp/consul/command/base"
+	"github.com/hashicorp/consul/configutil"
 )
 
 type OperatorAreaCreateCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaCreateCommand) Help() string {
@@ -20,7 +19,7 @@ Usage: consul operator area create [options]
 
 Create a new network area.
 
-` + c.Command.Help()
+` + c.BaseCommand.Help()
 
 	return strings.TrimSpace(helpText)
 }
@@ -30,10 +29,10 @@ func (c *OperatorAreaCreateCommand) Synopsis() string {
 }
 
 func (c *OperatorAreaCreateCommand) Run(args []string) int {
-	f := c.Command.NewFlagSet(c)
+	f := c.BaseCommand.NewFlagSet(c)
 
-	var peerDatacenter base.StringValue
-	var retryJoins agent.AppendSliceValue
+	var peerDatacenter configutil.StringValue
+	var retryJoins configutil.AppendSliceValue
 	f.Var(&peerDatacenter, "peer-datacenter",
 		"Declares the peer Consul datacenter that will make up the other "+
 			"side of this network area. Network areas always involve "+
@@ -45,7 +44,7 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 			"number. This is optional and can be specified multiple "+
 			"times.")
 
-	if err := c.Command.Parse(args); err != nil {
+	if err := c.BaseCommand.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
@@ -53,7 +52,7 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 		return 1
 	}
 
-	client, err := c.Command.HTTPClient()
+	client, err := c.BaseCommand.HTTPClient()
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1

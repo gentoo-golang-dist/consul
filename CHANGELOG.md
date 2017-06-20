@@ -1,3 +1,19 @@
+## 0.9.0 (UNRELEASED)
+
+BREAKING CHANGES:
+
+FEATURES:
+
+IMPROVEMENTS:
+
+* agent: Added a `-disable-keyring-file` option to prevent writing keyring data to disk. [GH-3145]
+* dns: Added support for EDNS(0) size adjustments if set in the request frame. This allows DNS responses via UDP which are larger than the standard 512 bytes max if the requesting client can support it. [GH-1980, GH-3131]
+
+BUG FIXES:
+
+* agent: Parse values given to `?passing` for health endpoints. Previously Consul only checked for the existence of the querystring, not the value. That means using `?passing=false` would actually still include passing values. Consul 0.9 now parses the value given to passing as a boolean. If no value is provided, the old behavior remains. **This may be a breaking change for some users**, but the old experience was incorrect and caused enough confusion to warrant changing it. [GH-2212, GH-3136]
+* agent: Fixed a regression where configuring -1 for the port was no longer disabling the DNS server. [GH-3135]
+
 ## 0.8.4 (June 9, 2017)
 
 FEATURES:
@@ -15,7 +31,7 @@ IMPROVEMENTS:
 * agent: Added support for custom check id and name when registering checks along with a service. [GH-3047]
 * agent: Updated [go-sockaddr](https://github.com/hashicorp/go-sockaddr) library to add support for new helper functions in bind address templates (`GetPrivateIPs`, `GetPublicIPs`), new math functions, and to pick up fixes for issues with detecting addresses on multi-homed hosts. [GH-3068]
 * agent: Watches now reset their index back to zero after an error, or if the index goes backwards, which allows watches to recover after a server restart with fresh state. [GH-2621]
-* agent: HTTP health checks now upport custom method and headers. [GH-1184, GH-2474, GH-2657, GH-3106]
+* agent: HTTP health checks now support custom method and headers. [GH-1184, GH-2474, GH-2657, GH-3106]
 * agent: Increased the graceful leave timeout from 5 to 15 seconds. [GH-3121]
 * agent: Added additional logging when the agent handles signals and when it exits. [GH-3124]
 * build: Added support for linux/arm64 binaries. [GH-3042]

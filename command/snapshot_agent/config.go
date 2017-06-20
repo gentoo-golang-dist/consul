@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/base"
+	"github.com/hashicorp/consul/configutil"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/mapstructure"
@@ -34,33 +34,33 @@ type Config struct {
 // by having this be pointer-based for merging, but not having to deal with the
 // pointers outside of this set of functions.
 type humanConfig struct {
-	HTTPAddr   base.StringValue `mapstructure:"http_addr"`
-	Token      base.StringValue `mapstructure:"token"`
-	Datacenter base.StringValue `mapstructure:"datacenter"`
+	HTTPAddr   configutil.StringValue `mapstructure:"http_addr"`
+	Token      configutil.StringValue `mapstructure:"token"`
+	Datacenter configutil.StringValue `mapstructure:"datacenter"`
 	Log        struct {
-		Level          base.StringValue `mapstructure:"level"`
-		EnableSyslog   base.BoolValue   `mapstructure:"enable_syslog"`
-		SyslogFacility base.StringValue `mapstructure:"syslog_facility"`
+		Level          configutil.StringValue `mapstructure:"level"`
+		EnableSyslog   configutil.BoolValue   `mapstructure:"enable_syslog"`
+		SyslogFacility configutil.StringValue `mapstructure:"syslog_facility"`
 	} `mapstructure:"log"`
 	Snapshot struct {
-		Interval        base.DurationValue `mapstructure:"interval"`
-		Retain          base.UintValue     `mapstructure:"retain"`
-		AllowStale      base.BoolValue     `mapstructure:"stale"`
-		Service         base.StringValue   `mapstructure:"service"`
-		DeregisterAfter base.DurationValue `mapstructure:"deregister_after"`
-		LockKey         base.StringValue   `mapstructure:"lock_key"`
-		MaxFailures     base.UintValue     `mapstructure:"max_failures"`
+		Interval        configutil.DurationValue `mapstructure:"interval"`
+		Retain          configutil.UintValue     `mapstructure:"retain"`
+		AllowStale      configutil.BoolValue     `mapstructure:"stale"`
+		Service         configutil.StringValue   `mapstructure:"service"`
+		DeregisterAfter configutil.DurationValue `mapstructure:"deregister_after"`
+		LockKey         configutil.StringValue   `mapstructure:"lock_key"`
+		MaxFailures     configutil.UintValue     `mapstructure:"max_failures"`
 	} `mapstructure:"snapshot"`
 	Local struct {
-		Path base.StringValue `mapstructure:"path"`
+		Path configutil.StringValue `mapstructure:"path"`
 	} `mapstructure:"local_storage"`
 	S3 struct {
-		AccessKeyID     base.StringValue `mapstructure:"access_key_id"`
-		SecretAccessKey base.StringValue `mapstructure:"secret_access_key"`
-		Region          base.StringValue `mapstructure:"s3_region"`
-		Bucket          base.StringValue `mapstructure:"s3_bucket"`
-		KeyPrefix       base.StringValue `mapstructure:"s3_key_prefix"`
-		ServerSideEncryption base.BoolValue `mapstructure:"s3_server_side_encryption"`
+		AccessKeyID          configutil.StringValue `mapstructure:"access_key_id"`
+		SecretAccessKey      configutil.StringValue `mapstructure:"secret_access_key"`
+		Region               configutil.StringValue `mapstructure:"s3_region"`
+		Bucket               configutil.StringValue `mapstructure:"s3_bucket"`
+		KeyPrefix            configutil.StringValue `mapstructure:"s3_key_prefix"`
+		ServerSideEncryption configutil.BoolValue   `mapstructure:"s3_server_side_encryption"`
 	} `mapstructure:"aws_storage"`
 }
 
@@ -120,7 +120,7 @@ func DecodeConfig(r io.Reader) (bool, *humanConfig, error) {
 	// Load the structure into
 	var result humanConfig
 	msdec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
-		DecodeHook:  base.ConfigDecodeHook,
+		DecodeHook:  configutil.ConfigDecodeHook,
 		Result:      &result,
 		ErrorUnused: true,
 	})
@@ -172,7 +172,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 	}
 
 	for _, path := range paths {
-		if err := base.Visit(path, visitor); err != nil {
+		if err := configutil.Visit(path, visitor); err != nil {
 			return err
 		}
 	}

@@ -5,12 +5,12 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/base"
+	"github.com/hashicorp/consul/configutil"
 	"github.com/mitchellh/cli"
 )
 
 type OperatorAreaCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaCommand) Help() string {
@@ -36,8 +36,8 @@ func (c *OperatorAreaCommand) Run(args []string) int {
 	return cli.RunResultHelp
 }
 
-func resolveAreaID(operator *api.Operator, areaID base.StringValue,
-	peerDatacenter base.StringValue) (string, error) {
+func resolveAreaID(operator *api.Operator, areaID configutil.StringValue,
+	peerDatacenter configutil.StringValue) (string, error) {
 
 	id, dc := areaID.String(), peerDatacenter.String()
 	if id != "" && dc != "" {
