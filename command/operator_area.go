@@ -5,12 +5,11 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/base"
 	"github.com/mitchellh/cli"
 )
 
 type OperatorAreaCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaCommand) Help() string {

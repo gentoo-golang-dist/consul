@@ -7,11 +7,10 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/agent"
-	"github.com/hashicorp/consul/command/base"
 )
 
 type OperatorAreaCreateCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaCreateCommand) Help() string {

@@ -4,12 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"strings"
-
-	"github.com/hashicorp/consul/command/base"
 )
 
 type OperatorAreaDeleteCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaDeleteCommand) Help() string {

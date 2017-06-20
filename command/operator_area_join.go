@@ -5,12 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/command/base"
 	"github.com/ryanuber/columnize"
 )
 
 type OperatorAreaJoinCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaJoinCommand) Help() string {

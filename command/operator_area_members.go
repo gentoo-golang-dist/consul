@@ -8,12 +8,11 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/base"
 	"github.com/ryanuber/columnize"
 )
 
 type OperatorAreaMembersCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaMembersCommand) Help() string {

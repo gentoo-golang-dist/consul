@@ -6,12 +6,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hashicorp/consul/command/base"
 	"github.com/ryanuber/columnize"
 )
 
 type OperatorAreaListCommand struct {
-	base.Command
+	BaseCommand
 }
 
 func (c *OperatorAreaListCommand) Help() string {
