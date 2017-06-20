@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hashicorp/consul/consul/agent"
-	"github.com/hashicorp/consul/consul/servers"
+	"github.com/hashicorp/consul/agent/consul/agent"
+	"github.com/hashicorp/consul/agent/consul/servers"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-memdb"

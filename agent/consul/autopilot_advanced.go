@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/consul/consul/agent"
-	"github.com/hashicorp/consul/consul/structs"
+	"github.com/hashicorp/consul/agent/consul/agent"
+	"github.com/hashicorp/consul/agent/consul/structs"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
