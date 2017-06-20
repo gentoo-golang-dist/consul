@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/consul/configutil"
 	"github.com/ryanuber/columnize"
 )
 
@@ -19,7 +20,7 @@ Usage: consul operator area join [options] ADDRESSES
 Join Consul servers into an existing network area by address, such as
 an IP or hostname with an optional port. Multiple addresses may be given.
 
-` + c.Command.Help()
+` + c.BaseCommand.Help()
 
 	return strings.TrimSpace(helpText)
 }
@@ -29,10 +30,10 @@ func (c *OperatorAreaJoinCommand) Synopsis() string {
 }
 
 func (c *OperatorAreaJoinCommand) Run(args []string) int {
-	f := c.Command.NewFlagSet(c)
+	f := c.BaseCommand.NewFlagSet(c)
 
-	var areaID base.StringValue
-	var peerDatacenter base.StringValue
+	var areaID configutil.StringValue
+	var peerDatacenter configutil.StringValue
 	f.Var(&areaID, "id",
 		"Looks up the area to operate on by its ID. This "+
 			"can be given instead of a peer datacenter.")
@@ -40,7 +41,7 @@ func (c *OperatorAreaJoinCommand) Run(args []string) int {
 		"Looks up the area to operate on by its peer datacenter. This "+
 			"can be given instead of an ID.")
 
-	if err := c.Command.Parse(args); err != nil {
+	if err := c.BaseCommand.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
@@ -54,7 +55,7 @@ func (c *OperatorAreaJoinCommand) Run(args []string) int {
 		return 1
 	}
 
-	client, err := c.Command.HTTPClient()
+	client, err := c.BaseCommand.HTTPClient()
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1

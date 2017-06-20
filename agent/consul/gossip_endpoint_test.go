@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/consul/structs"
+	"github.com/hashicorp/consul/agent/consul/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
@@ -179,9 +179,9 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 	// Set up a server with TLS configured
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.CAFile = "../test/client_certs/rootca.crt"
-		c.CertFile = "../test/client_certs/server.crt"
-		c.KeyFile = "../test/client_certs/server.key"
+		c.CAFile = "../../test/client_certs/rootca.crt"
+		c.CertFile = "../../test/client_certs/server.crt"
+		c.KeyFile = "../../test/client_certs/server.key"
 		c.VerifyOutgoing = true
 		c.VerifyIncoming = true
 	})
@@ -191,9 +191,9 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 	// Add a second server with TLS configured
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.CAFile = "../test/client_certs/rootca.crt"
-		c.CertFile = "../test/client_certs/server.crt"
-		c.KeyFile = "../test/client_certs/server.key"
+		c.CAFile = "../../test/client_certs/rootca.crt"
+		c.CertFile = "../../test/client_certs/server.crt"
+		c.KeyFile = "../../test/client_certs/server.key"
 		c.VerifyOutgoing = true
 		c.VerifyIncoming = true
 	})

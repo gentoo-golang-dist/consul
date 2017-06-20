@@ -215,54 +215,54 @@ func init() {
 		},
 
 		"operator area": func() (cli.Command, error) {
-			return &command.OperatorAreaCommand{
-				Command: base.Command{
-					Flags: base.FlagSetNone,
+			return &OperatorAreaCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetNone,
 					UI:    ui,
 				},
 			}, nil
 		},
 
 		"operator area create": func() (cli.Command, error) {
-			return &command.OperatorAreaCreateCommand{
-				Command: base.Command{
-					Flags: base.FlagSetHTTP,
+			return &OperatorAreaCreateCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetHTTP,
 					UI:    ui,
 				},
 			}, nil
 		},
 
 		"operator area list": func() (cli.Command, error) {
-			return &command.OperatorAreaListCommand{
-				Command: base.Command{
-					Flags: base.FlagSetHTTP,
+			return &OperatorAreaListCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetHTTP,
 					UI:    ui,
 				},
 			}, nil
 		},
 
 		"operator area delete": func() (cli.Command, error) {
-			return &command.OperatorAreaDeleteCommand{
-				Command: base.Command{
-					Flags: base.FlagSetHTTP,
+			return &OperatorAreaDeleteCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetHTTP,
 					UI:    ui,
 				},
 			}, nil
 		},
 
 		"operator area members": func() (cli.Command, error) {
-			return &command.OperatorAreaMembersCommand{
-				Command: base.Command{
-					Flags: base.FlagSetHTTP,
+			return &OperatorAreaMembersCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetHTTP,
 					UI:    ui,
 				},
 			}, nil
 		},
 
 		"operator area join": func() (cli.Command, error) {
-			return &command.OperatorAreaJoinCommand{
-				Command: base.Command{
-					Flags: base.FlagSetHTTP,
+			return &OperatorAreaJoinCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetHTTP,
 					UI:    ui,
 				},
 			}, nil
