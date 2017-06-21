@@ -202,6 +202,7 @@ Amazon S3 Storage Options:
 
   -aws-s3-server-side-encryption  Enables server side encryption with AES-256, when storing snapshots to S3. Defaults to false.
 
+  -aws-s3-static-snapshot-name      Static file name to use for snapshot files. If this is set, snapshots are always saved with the same name.
 `
 
 	return strings.TrimSpace(helpText)
@@ -268,6 +269,7 @@ func (c *Command) Run(args []string) int {
 	cmdFlags.Var(&cmdConfig.S3.Bucket, "aws-s3-bucket", "")
 	cmdFlags.Var(&cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
 	cmdFlags.Var(&cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
+	cmdFlags.Var(&cmdConfig.S3.StaticSnapshotName, "aws-s3-static-snapshot-name", "")
 
 	// Parse and validate the flags.
 	if err := cmdFlags.Parse(args); err != nil {
@@ -331,8 +333,8 @@ func (c *Command) Run(args []string) int {
 			c.UI.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
 			return 1
 		}
-		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q",
-			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix)
+		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
+			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix, config.S3.StaticSnapshotName)
 	} else {
 		config.Local.Path, err = filepath.Abs(config.Local.Path)
 		if err != nil {

@@ -12,7 +12,9 @@ import (
 
 type testLibrarian struct {
 	sync.RWMutex
-	snaps SnapshotIDs
+	snaps           SnapshotIDs
+	rotationEnabled bool
+	listCalled      bool
 }
 
 func (l *testLibrarian) Create(id SnapshotID, snap io.Reader) error {
@@ -42,10 +44,14 @@ func (l *testLibrarian) Delete(id SnapshotID) error {
 func (l *testLibrarian) List() (SnapshotIDs, error) {
 	l.RLock()
 	defer l.RUnlock()
-
+	l.listCalled = true
 	snaps := make(SnapshotIDs, len(l.snaps))
 	copy(snaps, l.snaps)
 	return snaps, nil
+}
+
+func (l *testLibrarian) RotationEnabled() bool {
+	return l.rotationEnabled
 }
 
 func TestLibrarian_Rotate(t *testing.T) {
@@ -156,7 +162,7 @@ func TestLibrarian_Rotate(t *testing.T) {
 		},
 	}
 	for i, c := range cases {
-		l := &testLibrarian{}
+		l := &testLibrarian{rotationEnabled: true}
 		l.snaps = c.input
 
 		n, err := Rotate(l, c.retain, c.limit)

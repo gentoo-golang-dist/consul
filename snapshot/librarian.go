@@ -35,6 +35,9 @@ type Librarian interface {
 
 	// List returns a list of available snapshot IDs.
 	List() (SnapshotIDs, error)
+
+	// Enable snapshot rotation
+	RotationEnabled() bool
 }
 
 // Rotate is a generic algorithm for rotating snapshots. It'll sort available

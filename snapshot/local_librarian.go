@@ -121,3 +121,8 @@ func (l *LocalLibrarian) List() (SnapshotIDs, error) {
 
 	return ids, nil
 }
+
+// See Librarian.
+func (l *LocalLibrarian) RotationEnabled() bool {
+	return true
+}

@@ -188,3 +188,47 @@ func TestS3LibrarianWithEncryption(t *testing.T) {
 		t.Fatalf("Expected server side encyrption header to be set")
 	}
 }
+
+func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
+	config := &S3LibrarianConfig{
+		Bucket:             "test-bucket",
+		StaticSnapshotName: "test-snapshot.snap",
+	}
+
+	proxy := &testS3{
+		bucket: "test-bucket",
+		store:  make(map[string]*bytes.Buffer),
+	}
+
+	l := &S3Librarian{
+		config: config,
+		proxy:  proxy,
+	}
+
+	// Create one snapshot, and verify that the s3 snapshot is named according to what StaticSnapshotName is set to
+	var id SnapshotID = 1111
+	expectedName := "test-snapshot.snap"
+
+	contents := []byte(fmt.Sprintf("[ snap %d ]", id))
+	if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	buf, ok := proxy.store[expectedName]
+	if !ok {
+		t.Fatalf("expected s3 key to be : %v", expectedName)
+	}
+	if !bytes.Equal(contents, buf.Bytes()) {
+		t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
+	}
+
+	// id.List should return an error message
+	ids, err := l.List()
+	if err == nil || err.Error() != "No versions to list, all snapshots are saved with the name \"test-snapshot.snap\"" {
+		t.Fatalf("List method should return an error but was %v", err)
+	}
+	if len(ids) != 0 {
+		t.Fatalf("Expected list to return nil when StaticSnapshotName is set, but was %v", ids)
+	}
+
+}
