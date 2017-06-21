@@ -202,7 +202,7 @@ Amazon S3 Storage Options:
 
   -aws-s3-server-side-encryption  Enables server side encryption with AES-256, when storing snapshots to S3. Defaults to false.
 
-  -aws-s3-static-snapshot-name      Static file name to use for snapshot files. If this is set, snapshots are always saved with the same name.
+  -aws-s3-static-snapshot-name      Static file name to use for snapshot files. If this is set, snapshots are always saved with the same name, and not versionized or rotated.
 `
 
 	return strings.TrimSpace(helpText)
