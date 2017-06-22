@@ -161,13 +161,11 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 	return nil
 }
 func getS3Key(l *S3Librarian, id SnapshotID) *string {
-	var keyToSave *string
 	if l.config.StaticSnapshotName != "" {
-		keyToSave = &l.config.StaticSnapshotName
+		return &l.config.StaticSnapshotName
 	} else {
-		keyToSave = l.makeKey(id)
+		return l.makeKey(id)
 	}
-	return keyToSave
 }
 
 // See Librarian.
@@ -187,7 +185,7 @@ func (l *S3Librarian) Delete(id SnapshotID) error {
 func (l *S3Librarian) List() (SnapshotIDs, error) {
 	if l.config.StaticSnapshotName != "" {
 		//if static snapshots are enabled, we don't versionize them
-		return nil, fmt.Errorf("No versions to list, all snapshots are saved with the name %q", l.config.StaticSnapshotName)
+		panic("List method not supported when static snapshots are enabled")
 	}
 	req := &s3.ListObjectVersionsInput{
 		Bucket: &l.config.Bucket,

@@ -222,13 +222,11 @@ func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
 		t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
 	}
 
-	// id.List should return an error message
-	ids, err := l.List()
-	if err == nil || err.Error() != "No versions to list, all snapshots are saved with the name \"test-snapshot.snap\"" {
-		t.Fatalf("List method should return an error but was %v", err)
-	}
-	if len(ids) != 0 {
-		t.Fatalf("Expected list to return nil when StaticSnapshotName is set, but was %v", ids)
-	}
-
+	// id.List should panic
+	defer func() {
+		if r := recover(); r == nil {
+			t.Errorf("Expect list method to panic when static snapshots are enabled")
+		}
+	}()
+	l.List()
 }
