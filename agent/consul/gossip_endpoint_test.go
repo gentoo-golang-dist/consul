@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent/consul/structs"
+	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
@@ -37,7 +38,7 @@ func TestGossipEndpoint_GossipDialer(t *testing.T) {
 		}
 
 		// Make sure this sent the mode byte when it did the dial.
-		if n != 1 || buf[0] != byte(rpcGossip) {
+		if n != 1 || buf[0] != byte(pool.RPCGossip) {
 			errCh <- fmt.Errorf("bad: %#v", buf)
 		}
 		errCh <- nil

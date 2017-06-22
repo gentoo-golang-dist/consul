@@ -114,7 +114,7 @@ func (s *Server) handleConn(conn net.Conn, isTLS bool) {
 	case pool.RPCSnapshot:
 		s.handleSnapshotConn(conn)
 
-	case rpcGossip:
+	case pool.RPCGossip:
 		s.handleGossipConn(conn)
 
 	default:

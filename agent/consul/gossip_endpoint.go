@@ -9,12 +9,14 @@ import (
 	"net"
 	"strings"
 	"time"
+
+	"github.com/hashicorp/consul/agent/pool"
 )
 
 // GossipDialer adapts the area's pool interface onto our connection pool, and
 // keeps the details of the RPC byte out of that layer.
 type GossipDialer struct {
-	pool     *ConnPool
+	pool     *pool.ConnPool
 	forceTLS bool
 }
 
@@ -33,7 +35,7 @@ func (g *GossipDialer) DialTimeout(datacenter string, addr string, timeout time.
 		return nil, fmt.Errorf("failed to connect to %q: %v", addr, err)
 	}
 
-	if _, err := conn.Write([]byte{byte(rpcGossip)}); err != nil {
+	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("failed to write stream type: %v", err)
 	}
