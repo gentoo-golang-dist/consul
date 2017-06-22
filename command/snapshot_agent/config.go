@@ -61,6 +61,7 @@ type humanConfig struct {
 		Bucket               configutil.StringValue `mapstructure:"s3_bucket"`
 		KeyPrefix            configutil.StringValue `mapstructure:"s3_key_prefix"`
 		ServerSideEncryption configutil.BoolValue   `mapstructure:"s3_server_side_encryption"`
+		StaticSnapshotName   configutil.StringValue `mapstructure:"s3_static_snapshot_name"`
 	} `mapstructure:"aws_storage"`
 }
 
@@ -204,5 +205,6 @@ func MergeConfig(dst *Config, src *humanConfig) {
 	src.S3.Region.Merge(&dst.S3.Region)
 	src.S3.Bucket.Merge(&dst.S3.Bucket)
 	src.S3.KeyPrefix.Merge(&dst.S3.KeyPrefix)
+	src.S3.StaticSnapshotName.Merge(&dst.S3.StaticSnapshotName)
 	src.S3.ServerSideEncryption.Merge(&dst.S3.ServerSideEncryption)
 }

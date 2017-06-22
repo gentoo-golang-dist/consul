@@ -362,9 +362,13 @@ func (a *Agent) snapshotAndRotate() error {
 	if err := a.librarian.Create(id, snap); err != nil {
 		return err
 	}
-	a.logger.Printf("[INFO] Saved snapshot %d", id)
+	if a.librarian.RotationEnabled() {
+		a.logger.Printf("[INFO] Saved snapshot with id %d", id)
+	} else {
+		a.logger.Printf("[INFO] Saved snapshot")
+	}
 
-	if a.config.Retain > 0 {
+	if a.config.Retain > 0 && a.librarian.RotationEnabled() {
 		retain := int(a.config.Retain)
 		n, err := Rotate(a.librarian, retain, 2*retain)
 		if err != nil {

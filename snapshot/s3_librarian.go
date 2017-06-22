@@ -38,6 +38,12 @@ type S3LibrarianConfig struct {
 	// KeyPrefix is the path in the bucket to use for snapshots.
 	KeyPrefix string
 
+	// StaticSnapshotName is the name of the snapshot. Set this instead of KeyPrefix
+	// if you don't want the snapshot agent to version snapshots by timestamp when saving them to s3
+	// Note that this will overwrite the filename in s3, to get access to older versions
+	// enable bucket versioning http://docs.aws.amazon.com/AmazonS3/latest/dev/UsingBucket.html#bucket-config-options-intro
+	StaticSnapshotName string
+
 	// When ServerSideEncryption is set, snapshots are saved to S3 with AES-256 encryption
 	ServerSideEncryption bool
 }
@@ -140,9 +146,10 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 		aes256 := "AES256"
 		encryption = &aes256
 	}
+	keyToSave := getS3Key(l, id)
 	req := &s3manager.UploadInput{
 		Bucket:               &l.config.Bucket,
-		Key:                  l.makeKey(id),
+		Key:                  keyToSave,
 		Body:                 snap,
 		ServerSideEncryption: encryption,
 	}
@@ -153,12 +160,19 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 
 	return nil
 }
+func getS3Key(l *S3Librarian, id SnapshotID) *string {
+	if l.config.StaticSnapshotName != "" {
+		return &l.config.StaticSnapshotName
+	} else {
+		return l.makeKey(id)
+	}
+}
 
 // See Librarian.
 func (l *S3Librarian) Delete(id SnapshotID) error {
 	req := &s3.DeleteObjectInput{
 		Bucket: &l.config.Bucket,
-		Key:    l.makeKey(id),
+		Key:    getS3Key(l, id),
 	}
 	if _, err := l.proxy.DeleteObject(req); err != nil {
 		return err
@@ -169,6 +183,10 @@ func (l *S3Librarian) Delete(id SnapshotID) error {
 
 // See Librarian.
 func (l *S3Librarian) List() (SnapshotIDs, error) {
+	if l.config.StaticSnapshotName != "" {
+		//if static snapshots are enabled, we don't versionize them
+		panic("List method not supported when static snapshots are enabled")
+	}
 	req := &s3.ListObjectVersionsInput{
 		Bucket: &l.config.Bucket,
 		Prefix: &l.config.KeyPrefix,
@@ -201,4 +219,9 @@ func (l *S3Librarian) List() (SnapshotIDs, error) {
 	}
 
 	return ids, nil
+}
+
+// See Librarian.
+func (l *S3Librarian) RotationEnabled() bool {
+	return l.config.StaticSnapshotName == ""
 }
