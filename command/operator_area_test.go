@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/command"
 	"github.com/mitchellh/cli"
 )
 
@@ -26,9 +25,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaCreateCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -53,9 +52,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaListCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -82,9 +81,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaMembersCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -105,9 +104,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaMembersCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -129,9 +128,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaMembersCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -159,9 +158,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaJoinCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -180,9 +179,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaJoinCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -201,9 +200,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaDeleteCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -221,9 +220,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaCreateCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
@@ -246,9 +245,9 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	{
 		ui := new(cli.MockUi)
 		c := OperatorAreaDeleteCommand{
-			Command: command.BaseCommand{
+			BaseCommand: BaseCommand{
 				UI:    ui,
-				Flags: command.FlagSetHTTP,
+				Flags: FlagSetHTTP,
 			},
 		}
 		args := []string{
