@@ -141,7 +141,11 @@ will exit with an error at startup.
 * <a name="_disable_host_node_id"></a><a href="#_disable_host_node_id">`-disable-host-node-id`</a> - Setting
   this to true will prevent Consul from using information from the host to generate a deterministic node ID,
   and will instead generate a random node ID which will be persisted in the data directory. This is useful
-  when running multiple Consul agents on the same host for testing. This defaults to false.
+  when running multiple Consul agents on the same host for testing. This defaults to false in Consul prior
+  to version 0.8.5 and in 0.8.5 and later defaults to true, so you must opt-in for host-based IDs. Host-based
+  IDs are generated using https://github.com/shirou/gopsutil/tree/master/host, which is shared with HashiCorp's
+  [Nomad](https://www.nomadproject.io/), so if you opt-in to host-based IDs then Consul and Nomad will use
+  information on the host to automatically assign the same ID in both systems.
 
 * <a name="_dns_port"></a><a href="#_dns_port">`-dns-port`</a> - the DNS port to listen on.
   This overrides the default port 8600. This is available in Consul 0.7 and later.
@@ -745,7 +749,7 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
       }
     ```
 
-  This has been deprecated in Consul 0.9.0. Setting this value will set `http_config.response_headers`
+  This has been deprecated in Consul 0.8.5. Setting this value will set `http_config.response_headers`
   instead for backwards compatibility.
 
 * <a name="http_config"></a><a href="#http_config">`http_config`</a>
@@ -753,12 +757,11 @@ Consul will not enable TLS for the HTTP API unless the `https` port has been ass
   <br><br>
   The following sub-keys are available:
 
-  * <a name="allow_stale"></a><a href="#allow_stale">`allow_stale`</a> - Enables a stale query
-  for DNS information. This allows any Consul server, rather than only the leader, to service
-  the request. The advantage of this is you get linear read scalability with Consul servers.
-  In versions of Consul prior to 0.7, this defaulted to false, meaning all requests are serviced
-  by the leader, providing stronger consistency but less throughput and higher latency. In Consul
-  0.7 and later, this defaults to true for better utilization of available servers.
+  * <a name="allow_stale"></a><a href="#allow_stale">`allow_stale`</a> -  Enables a stale query
+    by default for HTTP queries. This allows any Consul server, rather than only the leader, to service
+    the request. The advantage of this is you get linear read scalability with Consul servers.
+    This defaults to false. Use this with extreme caution as this will apply to *all* read queries such
+    as for the catalog and the key/value store, so clients will see potentially inconsistent results.
 
   * <a name="response_headers"></a><a href="#response_headers">`response_headers`</a>
     This object allows adding headers to the HTTP API responses.
