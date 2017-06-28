@@ -271,9 +271,16 @@ LEADER_WAIT:
 	}
 	leaderCh, err := lock.Lock(shutdownCh)
 	if err != nil {
-		a.logger.Printf("[ERR] Error trying to get leader lock (will retry): %v", err)
-		time.Sleep(retryTime)
-		goto LEADER_WAIT
+		if err == api.ErrLockHeld { //if we already hold the lock, call unlock to give up leadership and try again
+			a.logger.Printf("[ERR] Unable to obtain leader lock because we already have it, giving up the lock and retrying %v", err)
+			lock.Unlock()
+			time.Sleep(retryTime)
+			goto LEADER_WAIT
+		} else {
+			a.logger.Printf("[ERR] Error trying to get leader lock (will retry): %v", err)
+			time.Sleep(retryTime)
+			goto LEADER_WAIT
+		}
 	}
 	if leaderCh == nil {
 		// This is how the Lock() call lets us know that it quit because
