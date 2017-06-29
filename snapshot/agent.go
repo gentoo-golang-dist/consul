@@ -275,8 +275,8 @@ LEADER_WAIT:
 
 	leaderCh, err := lock.Lock(shutdownCh)
 	if err != nil {
-		if err == api.ErrLockHeld { //if we already hold the lock, call unlock to give up leadership and try again
-			a.logger.Printf("[ERR] Unable to obtain leader lock because we already have it, giving up the lock and retrying %v", err)
+		if err == api.ErrLockHeld {
+			a.logger.Printf("[ERR] Unable to use leader lock that was held previously and presumed lost, giving up the lock (will retry): %v", err)
 			lock.Unlock()
 			time.Sleep(retryTime)
 			goto LEADER_WAIT
@@ -323,7 +323,7 @@ LEADER_WAIT:
 	var failures uint
 	for {
 		// Try to take a snapshot.
-		a.logger.Printf("[DEBUG] Taking a snapshot..")
+		a.logger.Printf("[DEBUG] Taking a snapshot...")
 		if err := a.snapshotAndRotate(); err != nil {
 			a.logger.Printf("[ERR] Snapshot failed (will retry at next interval): %v", err)
 			failures++
