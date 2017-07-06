@@ -241,6 +241,15 @@ func init() {
 			}, nil
 		},
 
+		"operator area update": func() (cli.Command, error) {
+			return &OperatorAreaUpdateCommand{
+				BaseCommand: BaseCommand{
+					Flags: FlagSetHTTP,
+					UI:    ui,
+				},
+			}, nil
+		},
+
 		"operator area delete": func() (cli.Command, error) {
 			return &OperatorAreaDeleteCommand{
 				BaseCommand: BaseCommand{

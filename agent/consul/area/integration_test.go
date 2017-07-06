@@ -79,7 +79,7 @@ func TestArea_Integration(t *testing.T) {
 	config.NodeName = "local"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = ls.Port()
-	lc, err := local.AddArea(types.AreaID("to-dc2"), "dc2", config)
+	lc, err := local.AddArea(types.AreaID("to-dc2"), "dc2", false, config)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestArea_Integration(t *testing.T) {
 	config.NodeName = "remote"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = rs.Port()
-	rc, err := remote.AddArea(types.AreaID("to-dc1"), "dc1", config)
+	rc, err := remote.AddArea(types.AreaID("to-dc1"), "dc1", false, config)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

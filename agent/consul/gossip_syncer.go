@@ -191,7 +191,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// Register the area with the gossip network, which will
 			// plumb gossip messages directed to this area over the
 			// RPC socket into the Serf instance.
-			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, config)
+			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, area.UseTLS, config)
 			if err != nil {
 				return err
 			}
@@ -200,7 +200,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// available for RPC forwarding. We also arrange to plumb
 			// Serf events into the router to keep the active servers
 			// manager up to date.
-			if err := s.router.AddArea(areaID, cluster, s.connPool); err != nil {
+			if err := s.router.AddArea(areaID, cluster, s.connPool, area.UseTLS); err != nil {
 				return err
 			}
 			go servers.HandleSerfEvents(s.logger, s.router, areaID,

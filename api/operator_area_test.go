@@ -61,6 +61,22 @@ func TestOperator_Area(t *testing.T) {
 		}
 	})
 
+	area.UseTLS = true
+	if _, _, err := operator.AreaUpdate(areaID, area, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	areas, _, err = operator.AreaGet(areaID, nil)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if len(areas) != 1 ||
+		areas[0].ID != areaID ||
+		areas[0].PeerDatacenter != "nope" ||
+		!areas[0].UseTLS {
+		t.Fatalf("bad: %#v", areas)
+	}
+
 	if _, err := operator.AreaDelete(areaID, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}

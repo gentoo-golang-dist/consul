@@ -69,6 +69,24 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 			}
 		}
 
+	case structs.AreaUpdate:
+		// Need an ID to look up
+		if args.Area.ID == "" {
+			return fmt.Errorf("ID must be given when updating an area")
+		}
+
+		state := op.srv.fsm.State()
+		_, area, err := state.AreaGet(nil, args.Area.ID)
+		if err != nil {
+			return fmt.Errorf("area lookup failed: %v", err)
+		}
+		if area == nil {
+			return fmt.Errorf("area does not exist")
+		}
+		if area.PeerDatacenter != args.Area.PeerDatacenter {
+			return fmt.Errorf("peer datacenter cannot be modified")
+		}
+
 	case structs.AreaDelete:
 		// Nothing else to verify here, just do the delete (we only look
 		// at the ID field for this op).

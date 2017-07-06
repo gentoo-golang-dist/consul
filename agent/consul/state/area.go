@@ -113,7 +113,7 @@ func (s *Store) AreaSet(idx uint64, area *structs.Area) error {
 	tx := s.db.Txn(true)
 	defer tx.Abort()
 
-	if err := s.areaSetTxn(tx, idx, area); err != nil {
+	if err := s.areaCreateTxn(tx, idx, area); err != nil {
 		return err
 	}
 
@@ -121,9 +121,9 @@ func (s *Store) AreaSet(idx uint64, area *structs.Area) error {
 	return nil
 }
 
-// areaSetTxn is the inner method used to insert an area with the proper indexes
-// into the state store.
-func (s *Store) areaSetTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
+// areaCreateTxn is the inner method used to create an area with the proper indexes
+// in the state store.
+func (s *Store) areaCreateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
 	}
@@ -132,9 +132,6 @@ func (s *Store) areaSetTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error 
 	existing, err := tx.First("areas", "id", area.ID)
 	if err != nil {
 		return fmt.Errorf("failed area lookup: %s", err)
-	}
-	if existing != nil {
-		return fmt.Errorf("area %q already exists", area.ID)
 	}
 
 	// Also make sure we don't have an existing area with this peer
@@ -156,6 +153,40 @@ func (s *Store) areaSetTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error 
 	// Insert the area.
 	if err := tx.Insert("areas", area); err != nil {
 		return fmt.Errorf("failed inserting area: %s", err)
+	}
+	if err := tx.Insert("index", &IndexEntry{"areas", idx}); err != nil {
+		return fmt.Errorf("failed updating index: %s", err)
+	}
+
+	return nil
+}
+
+// AreaUpdate is used to update an existing area in the state store.
+func (s *Store) AreaUpdate(idx uint64, area *structs.Area) error {
+	tx := s.db.Txn(true)
+	defer tx.Abort()
+
+	if err := s.areaUpdateTxn(tx, idx, area); err != nil {
+		return err
+	}
+
+	tx.Commit()
+	return nil
+}
+
+// areaUpdateTxn is the inner method used to update an area with the proper indexes
+// in the state store.
+func (s *Store) areaUpdateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
+	if area.ID == "" {
+		return fmt.Errorf("missing area ID")
+	}
+
+	// Set the indexes.
+	area.ModifyIndex = idx
+
+	// Update the area.
+	if err := tx.Insert("areas", area); err != nil {
+		return fmt.Errorf("failed updating area: %s", err)
 	}
 	if err := tx.Insert("index", &IndexEntry{"areas", idx}); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)

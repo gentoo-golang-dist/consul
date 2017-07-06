@@ -48,6 +48,38 @@ func TestOperator_Area_CRUD(t *testing.T) {
 		}
 	}
 
+	// Update the area.
+	{
+		ui := new(cli.MockUi)
+		c := OperatorAreaUpdateCommand{
+			BaseCommand: BaseCommand{
+				UI:    ui,
+				Flags: FlagSetHTTP,
+			},
+		}
+		args := []string{
+			"-http-addr=" + a1.HTTPAddr(),
+			"-peer-datacenter=dc2",
+			"-use-tls=true",
+		}
+
+		code := c.Run(args)
+		if code != 0 {
+			t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
+		}
+
+		areas, _, err := a1.Client().Operator().AreaGet(areaID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(areas) != 1 {
+			t.Fatalf("bad: %v", areas)
+		}
+		if !areas[0].UseTLS {
+			t.Fatalf("bad: %v", areas[0])
+		}
+	}
+
 	// List all areas.
 	{
 		ui := new(cli.MockUi)

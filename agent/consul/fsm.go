@@ -336,6 +336,8 @@ func (c *consulFSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 	switch req.Op {
 	case structs.AreaCreate:
 		return c.state.AreaSet(index, req.Area)
+	case structs.AreaUpdate:
+		return c.state.AreaUpdate(index, req.Area)
 	case structs.AreaDelete:
 		return c.state.AreaDelete(index, req.Area.ID)
 	default:

@@ -48,6 +48,36 @@ func (s *HTTPServer) operatorAreaCreate(resp http.ResponseWriter, req *http.Requ
 	return areaCreateResponse{reply}, nil
 }
 
+// operatorAreaUpdate updates a network area.
+func (s *HTTPServer) operatorAreaUpdate(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	if areaID == "" {
+		resp.WriteHeader(http.StatusBadRequest)
+		resp.Write([]byte("ID must be provided when updating an area"))
+		return nil, nil
+	}
+
+	var args structs.AreaRequest
+	args.Op = structs.AreaUpdate
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+	if err := decodeBody(req, &args.Area, nil); err != nil {
+		resp.WriteHeader(http.StatusBadRequest)
+		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		return nil, nil
+	}
+
+	args.Area.ID = areaID
+	if args.Area.RetryJoin == nil {
+		args.Area.RetryJoin = make([]string, 0)
+	}
+
+	var reply types.AreaID
+	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+		return nil, err
+	}
+	return areaCreateResponse{reply}, nil
+}
+
 // operatorAreaList lists all available network areas.
 func (s *HTTPServer) operatorAreaList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.DCSpecificRequest
@@ -197,8 +227,7 @@ func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Re
 		if join {
 			return s.operatorAreaJoin(areaID, resp, req)
 		} else {
-			resp.WriteHeader(http.StatusMethodNotAllowed)
-			return nil, nil
+			return s.operatorAreaUpdate(areaID, resp, req)
 		}
 
 	default:

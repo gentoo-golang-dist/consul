@@ -23,7 +23,7 @@ func (n *Network) makeTag(peerDatacenter string) NetworkTag {
 }
 
 // AddArea registers a new network area.
-func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
+func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, useTLS bool, config *serf.Config) (*serf.Serf, error) {
 	n.Lock()
 	defer n.Unlock()
 
@@ -62,7 +62,7 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *se
 	}
 
 	// Register the network. It is indexed in two ways.
-	ga := &gossipArea{transport, cluster}
+	ga := &gossipArea{transport, useTLS, cluster}
 	n.areas[areaID] = ga
 	n.tags[tag] = ga
 	return cluster, nil

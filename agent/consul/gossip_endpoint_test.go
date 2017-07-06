@@ -48,7 +48,7 @@ func TestGossipEndpoint_GossipDialer(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
-	dialer := &GossipDialer{pool: s1.connPool}
+	dialer := &GossipDialer{pool: s1.connPool, tlsFunc: func(string) bool { return false }}
 	conn, err := dialer.DialTimeout("dc1", ln.Addr().String(), 1*time.Second)
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -61,6 +61,8 @@ func TestGossipEndpoint_GossipDialer(t *testing.T) {
 }
 
 func testAreaPair(s1, s2 *Server, t *testing.T) {
+	useTLS := s1.config.UseTLS && s2.config.UseTLS
+
 	// Set up an area for dc1
 	var s1Area types.AreaID
 	{
@@ -68,6 +70,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 			Datacenter: "dc1",
 			Area: &structs.Area{
 				PeerDatacenter: "dc2",
+				UseTLS:         useTLS,
 			},
 			Op: structs.AreaCreate,
 		}
@@ -85,6 +88,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 			Datacenter: "dc2",
 			Area: &structs.Area{
 				PeerDatacenter: "dc1",
+				UseTLS:         useTLS,
 			},
 			Op: structs.AreaCreate,
 		}
@@ -197,6 +201,56 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 		c.KeyFile = "../../test/client_certs/server.key"
 		c.VerifyOutgoing = true
 		c.VerifyIncoming = true
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
+
+	testAreaPair(s1, s2, t)
+}
+
+func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
+	// Set up a server with no TLS configured
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	// Add a second server with TLS configured
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc2"
+		c.CAFile = "../../test/client_certs/rootca.crt"
+		c.CertFile = "../../test/client_certs/server.crt"
+		c.KeyFile = "../../test/client_certs/server.key"
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
+
+	testAreaPair(s1, s2, t)
+}
+
+func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
+	// Set up a server with TLS and VerifyIncoming set
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.CAFile = "../../test/client_certs/rootca.crt"
+		c.CertFile = "../../test/client_certs/server.crt"
+		c.KeyFile = "../../test/client_certs/server.key"
+		c.VerifyIncoming = true
+		c.VerifyOutgoing = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	// Add a second server with TLS configured but no verify
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc2"
+		c.CAFile = "../../test/client_certs/rootca.crt"
+		c.CertFile = "../../test/client_certs/server.crt"
+		c.KeyFile = "../../test/client_certs/server.key"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
