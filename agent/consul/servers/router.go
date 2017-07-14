@@ -123,10 +123,6 @@ func (r *Router) AddArea(areaID types.AreaID, cluster RouterSerfCluster, pinger 
 		return fmt.Errorf("cannot add area, router is shut down")
 	}
 
-	if _, ok := r.areas[areaID]; ok {
-		return fmt.Errorf("area ID %q already exists", areaID)
-	}
-
 	area := &areaInfo{
 		cluster:  cluster,
 		pinger:   pinger,
@@ -152,6 +148,19 @@ func (r *Router) AddArea(areaID types.AreaID, cluster RouterSerfCluster, pinger 
 		}
 	}
 
+	return nil
+}
+
+func (r *Router) UpdateArea(areaID types.AreaID, area *structs.Area) error {
+	r.Lock()
+	defer r.Unlock()
+
+	existing, ok := r.areas[areaID]
+	if !ok {
+		return fmt.Errorf("area ID %q does not exist", areaID)
+	}
+
+	existing.useTLS = area.UseTLS
 	return nil
 }
 

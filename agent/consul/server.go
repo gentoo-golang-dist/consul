@@ -319,7 +319,7 @@ func NewServerLogger(config *Config, logger *log.Logger) (*Server, error) {
 		return nil, err
 	}
 	s.gossipNetwork = gn
-	dialer.tlsFunc = gn.AreaHasTLS
+	dialer.tlsFunc = gn.TLSEnabled
 
 	// Initialize the authoritative ACL cache.
 	s.aclAuthCache, err = acl.NewCache(aclCacheSize, s.aclLocalFault)

@@ -133,6 +133,9 @@ func (s *Store) areaCreateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) err
 	if err != nil {
 		return fmt.Errorf("failed area lookup: %s", err)
 	}
+	if existing != nil {
+		return fmt.Errorf("area %q already exists", area.ID)
+	}
 
 	// Also make sure we don't have an existing area with this peer
 	// datacenter; there can only be one.
@@ -179,6 +182,15 @@ func (s *Store) AreaUpdate(idx uint64, area *structs.Area) error {
 func (s *Store) areaUpdateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
+	}
+
+	// Make sure there's existing area (we don't allow creates).
+	existing, err := tx.First("areas", "id", area.ID)
+	if err != nil {
+		return fmt.Errorf("failed area lookup: %s", err)
+	}
+	if existing == nil {
+		return fmt.Errorf("area %q does not exist", area.ID)
 	}
 
 	// Set the indexes.

@@ -219,6 +219,17 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			}
 
 			s.logger.Printf("[DEBUG] Added area %q to gossip network", areaID)
+		} else {
+			// Area already exists, so update its config in the gossip network and router
+			if err := s.gossipNetwork.UpdateArea(areaID, area); err != nil {
+				return err
+			}
+
+			if err := s.router.UpdateArea(areaID, area); err != nil {
+				return err
+			}
+
+			s.logger.Printf("[DEBUG] Updated area %q in gossip network", areaID)
 		}
 	}
 

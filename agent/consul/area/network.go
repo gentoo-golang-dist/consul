@@ -122,7 +122,7 @@ func (n *Network) Dispatch(conn net.Conn) error {
 }
 
 // Returns whether TLS is enabled for the area associated with the given datacenter
-func (n *Network) AreaHasTLS(datacenter string) bool {
+func (n *Network) TLSEnabled(datacenter string) bool {
 	tag := n.makeTag(datacenter)
 
 	n.RLock()
