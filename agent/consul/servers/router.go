@@ -123,6 +123,10 @@ func (r *Router) AddArea(areaID types.AreaID, cluster RouterSerfCluster, pinger 
 		return fmt.Errorf("cannot add area, router is shut down")
 	}
 
+	if _, ok := r.areas[areaID]; ok {
+		return fmt.Errorf("area ID %q already exists", areaID)
+	}
+
 	area := &areaInfo{
 		cluster:  cluster,
 		pinger:   pinger,
@@ -187,8 +191,8 @@ func (r *Router) removeManagerFromIndex(datacenter string, manager *Manager) {
 
 // Returns whether TLS is enabled for the given area ID
 func (r *Router) TLSEnabled(areaID types.AreaID) (bool, error) {
-	r.Lock()
-	defer r.Unlock()
+	r.RLock()
+	defer r.RUnlock()
 
 	area, ok := r.areas[areaID]
 	if !ok {

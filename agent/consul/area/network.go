@@ -126,8 +126,8 @@ func (n *Network) TLSEnabled(datacenter string) bool {
 	tag := n.makeTag(datacenter)
 
 	n.RLock()
+	defer n.RUnlock()
 	area, ok := n.tags[tag]
-	n.RUnlock()
 
 	if !ok {
 		return false
