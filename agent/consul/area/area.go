@@ -28,6 +28,15 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, useTLS boo
 	n.Lock()
 	defer n.Unlock()
 
+	// Ensure this doesn't step on an existing area.
+	if _, ok := n.areas[areaID]; ok {
+		return nil, fmt.Errorf("area with ID %q already exists", areaID)
+	}
+	tag := n.makeTag(peerDatacenter)
+	if _, ok := n.tags[tag]; ok {
+		return nil, fmt.Errorf("area with tag %q already exists", tag)
+	}
+
 	// Extract the address from the given config so it's easy to pass along
 	// to the transport.
 	joined := net.JoinHostPort(config.MemberlistConfig.AdvertiseAddr,
@@ -39,7 +48,6 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, useTLS boo
 	}
 
 	// Create the transport and attach it to the given config.
-	tag := n.makeTag(peerDatacenter)
 	transport := &Transport{
 		tag:            tag,
 		peerDatacenter: peerDatacenter,

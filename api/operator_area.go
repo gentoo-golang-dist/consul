@@ -104,8 +104,7 @@ func (op *Operator) AreaCreate(area *Area, q *WriteOptions) (string, *WriteMeta,
 	return out.ID, wm, nil
 }
 
-// AreaUpdate will create a new network area. The ID in the given structure must
-// be empty and a generated ID will be returned on success.
+// AreaUpdate will update the configuration of the network area with the given ID.
 func (op *Operator) AreaUpdate(areaID string, area *Area, q *WriteOptions) (string, *WriteMeta, error) {
 	r := op.c.newRequest("PUT", "/v1/operator/area/"+areaID)
 	r.setWriteOptions(q)

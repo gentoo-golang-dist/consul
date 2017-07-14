@@ -162,11 +162,19 @@ func TestGossipSyncer_updateArea(t *testing.T) {
 
 	// Wait to make sure the syncer updates the area in the gossip network
 	retry.Run(t, func(r *retry.R) {
-		if s1.gossipNetwork.TLSEnabled("dc2") {
-			return
+		if !s1.gossipNetwork.TLSEnabled("dc2") {
+			r.Fatal("tls not enabled for gossip network")
 		}
 
-		r.Fatal("area not updated")
+		tlsEnabled, err := s1.router.TLSEnabled(areaID)
+		if err != nil {
+			r.Fatal(err)
+		}
+		if !tlsEnabled {
+			r.Fatal("tls not enabled for router")
+		}
+
+		return
 	})
 }
 

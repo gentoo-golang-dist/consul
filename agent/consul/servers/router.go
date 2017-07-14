@@ -155,12 +155,16 @@ func (r *Router) UpdateArea(areaID types.AreaID, area *structs.Area) error {
 	r.Lock()
 	defer r.Unlock()
 
-	existing, ok := r.areas[areaID]
+	// Update the TLS setting in the area info and manager
+	info, ok := r.areas[areaID]
 	if !ok {
 		return fmt.Errorf("area ID %q does not exist", areaID)
 	}
 
-	existing.useTLS = area.UseTLS
+	info.useTLS = area.UseTLS
+	for _, m := range info.managers {
+		m.manager.UpdateTLS(area.UseTLS)
+	}
 	return nil
 }
 
@@ -179,6 +183,19 @@ func (r *Router) removeManagerFromIndex(datacenter string, manager *Manager) {
 		}
 	}
 	panic("managers index out of sync")
+}
+
+// Returns whether TLS is enabled for the given area ID
+func (r *Router) TLSEnabled(areaID types.AreaID) (bool, error) {
+	r.Lock()
+	defer r.Unlock()
+
+	area, ok := r.areas[areaID]
+	if !ok {
+		return false, fmt.Errorf("area ID %q does not exist", areaID)
+	}
+
+	return area.useTLS, nil
 }
 
 // RemoveArea removes an existing network area from the router.
