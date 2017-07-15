@@ -155,23 +155,6 @@ func (r *Router) AddArea(areaID types.AreaID, cluster RouterSerfCluster, pinger 
 	return nil
 }
 
-func (r *Router) UpdateArea(areaID types.AreaID, area *structs.Area) error {
-	r.Lock()
-	defer r.Unlock()
-
-	// Update the TLS setting in the area info and manager
-	info, ok := r.areas[areaID]
-	if !ok {
-		return fmt.Errorf("area ID %q does not exist", areaID)
-	}
-
-	info.useTLS = area.UseTLS
-	for _, m := range info.managers {
-		m.manager.UpdateTLS(area.UseTLS)
-	}
-	return nil
-}
-
 // removeManagerFromIndex does cleanup to take a manager out of the index of
 // datacenters. This assumes the lock is already held for writing, and will
 // panic if the given manager isn't found.
