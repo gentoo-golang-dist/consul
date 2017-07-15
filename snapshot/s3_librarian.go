@@ -63,7 +63,7 @@ type S3Librarian struct {
 type liteS3 interface {
 	Upload(*s3manager.UploadInput) (*s3manager.UploadOutput, error)
 	DeleteObject(*s3.DeleteObjectInput) (*s3.DeleteObjectOutput, error)
-	ListObjectVersions(*s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error)
+	ListObjectVersionsPaginated(*s3.ListObjectVersionsInput) ([]*s3.ListObjectVersionsOutput, error)
 }
 
 // realS3 adds the s3Lite interface to the real AWS client and uploader.
@@ -86,8 +86,14 @@ func (s *realS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutp
 }
 
 // See s3iface.S3API.
-func (s *realS3) ListObjectVersions(input *s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
-	return s.client.ListObjectVersions(input)
+func (s *realS3) ListObjectVersionsPaginated(input *s3.ListObjectVersionsInput) ([]*s3.ListObjectVersionsOutput, error) {
+	var paginatedResponses []*s3.ListObjectVersionsOutput
+	err := s.client.ListObjectVersionsPages(input,
+		func(page *s3.ListObjectVersionsOutput, lastPage bool) bool {
+			paginatedResponses = append(paginatedResponses, page)
+			return !lastPage
+		})
+	return paginatedResponses, err
 }
 
 // NewS3Librarian returns an S3 librarian with the given configuration. See
@@ -191,31 +197,25 @@ func (l *S3Librarian) List() (SnapshotIDs, error) {
 		Bucket: &l.config.Bucket,
 		Prefix: &l.config.KeyPrefix,
 	}
-	resp, err := l.proxy.ListObjectVersions(req)
+	paginatedResponse, err := l.proxy.ListObjectVersionsPaginated(req)
 	if err != nil {
 		return nil, err
 	}
 
-	// We don't expect to have a huge number of objects, especially with our
-	// prefix filter, so we don't deal with the complexity of pagination.
-	// This will at least let us know if we need it without getting confused
-	// and eating snapshots.
-	if *resp.IsTruncated {
-		return nil, fmt.Errorf("truncated S3 responses not supported")
-	}
-
 	var ids SnapshotIDs
-	for _, obj := range resp.Versions {
-		m := keyRegExp.FindStringSubmatch(path.Base(*obj.Key))
-		if m == nil {
-			continue
-		}
+	for _, resp := range paginatedResponse {
+		for _, obj := range resp.Versions {
+			m := keyRegExp.FindStringSubmatch(path.Base(*obj.Key))
+			if m == nil {
+				continue
+			}
 
-		var id int64
-		if _, err := fmt.Sscanf(m[1], "%d", &id); err != nil {
-			return nil, fmt.Errorf("bad snapshot key %q: %v", *obj.Key, err)
+			var id int64
+			if _, err := fmt.Sscanf(m[1], "%d", &id); err != nil {
+				return nil, fmt.Errorf("bad snapshot key %q: %v", *obj.Key, err)
+			}
+			ids = append(ids, SnapshotID(id))
 		}
-		ids = append(ids, SnapshotID(id))
 	}
 
 	return ids, nil

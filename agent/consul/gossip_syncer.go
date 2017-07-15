@@ -129,7 +129,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 
 	// Advertise the RPC port, and also set it to the bind port, which is
 	// what we will default to for joins when no port is supplied.
-	addr := s.rpcListener.Addr().(*net.TCPAddr)
+	addr := s.Listener.Addr().(*net.TCPAddr)
 	config.Tags["port"] = fmt.Sprintf("%d", addr.Port)
 	config.MemberlistConfig.BindPort = addr.Port
 	config.MemberlistConfig.AdvertisePort = addr.Port

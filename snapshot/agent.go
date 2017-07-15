@@ -263,17 +263,28 @@ LEADER_WAIT:
 
 	// Wait to get the leader lock before running snapshots.
 	a.logger.Printf("[INFO] Waiting to obtain leadership...")
-	lock, err := a.client.LockKey(a.config.LockKey)
-	if err != nil {
-		a.logger.Printf("[ERR] Error trying to create leader lock (will retry): %v", err)
-		time.Sleep(retryTime)
-		goto LEADER_WAIT
+	if lock == nil {
+		var err error
+		lock, err = a.client.LockKey(a.config.LockKey)
+		if err != nil {
+			a.logger.Printf("[ERR] Error trying to create leader lock (will retry): %v", err)
+			time.Sleep(retryTime)
+			goto LEADER_WAIT
+		}
 	}
+
 	leaderCh, err := lock.Lock(shutdownCh)
 	if err != nil {
-		a.logger.Printf("[ERR] Error trying to get leader lock (will retry): %v", err)
-		time.Sleep(retryTime)
-		goto LEADER_WAIT
+		if err == api.ErrLockHeld {
+			a.logger.Printf("[ERR] Unable to use leader lock that was held previously and presumed lost, giving up the lock (will retry): %v", err)
+			lock.Unlock()
+			time.Sleep(retryTime)
+			goto LEADER_WAIT
+		} else {
+			a.logger.Printf("[ERR] Error trying to get leader lock (will retry): %v", err)
+			time.Sleep(retryTime)
+			goto LEADER_WAIT
+		}
 	}
 	if leaderCh == nil {
 		// This is how the Lock() call lets us know that it quit because
@@ -312,6 +323,7 @@ LEADER_WAIT:
 	var failures uint
 	for {
 		// Try to take a snapshot.
+		a.logger.Printf("[DEBUG] Taking a snapshot...")
 		if err := a.snapshotAndRotate(); err != nil {
 			a.logger.Printf("[ERR] Snapshot failed (will retry at next interval): %v", err)
 			failures++

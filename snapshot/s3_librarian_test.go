@@ -51,11 +51,11 @@ func (s *testS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutp
 }
 
 // See s3iface.S3API.
-func (s *testS3) ListObjectVersions(input *s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
+func (s *testS3) ListObjectVersionsPaginated(input *s3.ListObjectVersionsInput) ([]*s3.ListObjectVersionsOutput, error) {
 	if *input.Bucket != s.bucket {
 		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
 	}
-
+	var paginatedResponse []*s3.ListObjectVersionsOutput
 	var ret s3.ListObjectVersionsOutput
 	ret.IsTruncated = new(bool)
 	for key, _ := range s.store {
@@ -66,7 +66,8 @@ func (s *testS3) ListObjectVersions(input *s3.ListObjectVersionsInput) (*s3.List
 			ret.Versions = append(ret.Versions, &version)
 		}
 	}
-	return &ret, nil
+	paginatedResponse = append(paginatedResponse, &ret)
+	return paginatedResponse, nil
 }
 
 func TestS3Librarian(t *testing.T) {

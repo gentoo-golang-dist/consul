@@ -229,6 +229,7 @@ func (r *Router) addServer(area *areaInfo, s *agent.Server) error {
 	if area.useTLS {
 		s.UseTLS = true
 	}
+
 	info.manager.AddServer(s)
 	return nil
 }
