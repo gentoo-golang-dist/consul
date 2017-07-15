@@ -73,6 +73,7 @@ type Network struct {
 // areas.
 type gossipArea struct {
 	transport *Transport
+	useTLS    bool
 	cluster   *serf.Serf
 }
 
@@ -118,4 +119,19 @@ func (n *Network) Dispatch(conn net.Conn) error {
 	default:
 		return fmt.Errorf("unknown gossip type %q", header.Type)
 	}
+}
+
+// Returns whether TLS is enabled for the area associated with the given datacenter
+func (n *Network) TLSEnabled(datacenter string) bool {
+	tag := n.makeTag(datacenter)
+
+	n.RLock()
+	defer n.RUnlock()
+	area, ok := n.tags[tag]
+
+	if !ok {
+		return false
+	}
+
+	return area.useTLS
 }

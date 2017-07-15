@@ -109,6 +109,75 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 	}
 }
 
+func TestGossipSyncer_updateArea(t *testing.T) {
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// Inject a new area.
+	req := structs.AreaRequest{
+		Datacenter: "dc1",
+		Op:         structs.AreaCreate,
+		Area: &structs.Area{
+			PeerDatacenter: "dc2",
+		},
+	}
+	var areaID types.AreaID
+	err := msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &areaID)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Wait to make sure the syncer adds it to the gossip network and the
+	// router.
+	retry.Run(t, func(r *retry.R) {
+		if _, ok := s1.gossipNetwork.GetArea(areaID); !ok {
+			r.Fatalf("no cluster")
+		}
+
+		maps, err := s1.router.GetDatacenterMaps()
+		if err != nil {
+			r.Fatal(err)
+		}
+
+		for _, entry := range maps {
+			if entry.AreaID == areaID {
+				return
+			}
+		}
+		r.Fatal("area not in router")
+	})
+
+	// Update the area's settings
+	req.Op = structs.AreaUpdate
+	req.Area.UseTLS = true
+	req.Area.ID = areaID
+	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &areaID)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Wait to make sure the syncer updates the area in the gossip network
+	retry.Run(t, func(r *retry.R) {
+		if !s1.gossipNetwork.TLSEnabled("dc2") {
+			r.Fatal("tls not enabled for gossip network")
+		}
+
+		tlsEnabled, err := s1.router.TLSEnabled(areaID)
+		if err != nil {
+			r.Fatal(err)
+		}
+		if !tlsEnabled {
+			r.Fatal("tls not enabled for router")
+		}
+
+		return
+	})
+}
+
 func TestGossipSyncer_retryJoinArea(t *testing.T) {
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)

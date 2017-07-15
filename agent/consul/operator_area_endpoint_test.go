@@ -71,6 +71,23 @@ func TestOperator_AreaApply(t *testing.T) {
 		t.Fatalf("bad: %#v", area)
 	}
 
+	req.Op = structs.AreaUpdate
+	req.Area.UseTLS = true
+	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &reply)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	_, area, err = s1.fsm.State().AreaGet(nil, reply)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	req.Area.ID = reply
+	req.Area.CreateIndex = area.CreateIndex
+	req.Area.ModifyIndex = area.ModifyIndex
+	if !reflect.DeepEqual(area, req.Area) {
+		t.Fatalf("bad: %#v", area)
+	}
+
 	req.Op = structs.AreaDelete
 	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &reply)
 	if err != nil {

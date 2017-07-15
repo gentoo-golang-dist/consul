@@ -91,6 +91,83 @@ func TestOperator_AreaCreate(t *testing.T) {
 	})
 }
 
+func TestOperator_AreaUpdate(t *testing.T) {
+	t.Parallel()
+	t.Run("update area", func(t *testing.T) {
+		a := NewTestAgent(t.Name(), nil)
+		defer a.Shutdown()
+
+		body := bytes.NewBuffer([]byte(`
+{
+  "PeerDatacenter": "nope",
+  "RetryJoin": ["127.0.0.1"]
+}`))
+		req, err := http.NewRequest("POST", "/v1/operator/area", body)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.OperatorAreaGeneral(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if resp.Code != http.StatusOK {
+			t.Fatalf("bad code: %d", resp.Code)
+		}
+		r, ok := obj.(areaCreateResponse)
+		if !ok {
+			t.Fatalf("unexpected: %T", obj)
+		}
+
+		args := structs.AreaSpecificRequest{
+			Datacenter: "dc1",
+			ID:         r.ID,
+		}
+		var reply structs.IndexedAreas
+		if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(reply.Areas) != 1 ||
+			reply.Areas[0].ID != r.ID ||
+			reply.Areas[0].PeerDatacenter != "nope" ||
+			strings.Join(reply.Areas[0].RetryJoin, "|") != "127.0.0.1" {
+			t.Fatalf("bad: %#v", reply)
+		}
+
+		body = bytes.NewBuffer([]byte(`
+{
+  "PeerDatacenter": "nope",
+  "RetryJoin": ["127.0.0.1"],
+  "UseTLS": true
+}`))
+		req, err = http.NewRequest("PUT", "/v1/operator/area/"+string(r.ID), body)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		resp = httptest.NewRecorder()
+		obj, err = a.srv.OperatorAreaSpecific(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if resp.Code != http.StatusOK {
+			t.Fatalf("bad code: %d, %v", resp.Code, resp.Body.String())
+		}
+
+		if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(reply.Areas) != 1 ||
+			reply.Areas[0].ID != r.ID ||
+			reply.Areas[0].PeerDatacenter != "nope" ||
+			!reply.Areas[0].UseTLS ||
+			strings.Join(reply.Areas[0].RetryJoin, "|") != "127.0.0.1" {
+			t.Fatalf("bad: %#v", reply)
+		}
+	})
+}
+
 func populateAreas(t *testing.T, srv *HTTPServer, n int) map[types.AreaID]struct{} {
 	ids := make(map[types.AreaID]struct{})
 	for i := 0; i < n; i++ {

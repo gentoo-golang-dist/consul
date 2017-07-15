@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/go-memdb"
 )
 
-func TestStateStore_AreaSet_AreaGet(t *testing.T) {
+func TestStateStore_AreaSetUpdateGet(t *testing.T) {
 	s := testStateStore(t)
 
 	// Query with no areas.
@@ -74,16 +74,32 @@ func TestStateStore_AreaSet_AreaGet(t *testing.T) {
 		t.Fatalf("bad: %#v", result)
 	}
 
-	// Area updates should be rejected.
-	err = s.AreaSet(2, area)
-	if err == nil || !strings.Contains(err.Error(), "already exists") {
+	// Update a field on the area.
+	area.UseTLS = true
+	err = s.AreaUpdate(2, area)
+	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if watchFired(ws) {
+	if !watchFired(ws) {
 		t.Fatalf("bad")
 	}
-	if idx := s.maxIndex("areas"); idx != 1 {
+	if idx := s.maxIndex("areas"); idx != 2 {
 		t.Fatalf("bad index: %d", idx)
+	}
+
+	idx, result, err = s.AreaGet(ws, "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb")
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 2 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Check that the area has been updated.
+	expect.RaftIndex.ModifyIndex = 2
+	expect.UseTLS = true
+	if !reflect.DeepEqual(result, expect) {
+		t.Fatalf("bad: %#v", result)
 	}
 }
 

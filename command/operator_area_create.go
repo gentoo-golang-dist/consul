@@ -33,6 +33,7 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 
 	var peerDatacenter configutil.StringValue
 	var retryJoins configutil.AppendSliceValue
+	var useTLS configutil.BoolValue
 	f.Var(&peerDatacenter, "peer-datacenter",
 		"Declares the peer Consul datacenter that will make up the other "+
 			"side of this network area. Network areas always involve "+
@@ -43,6 +44,9 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 			"such as an IP or hostname with an optional port "+
 			"number. This is optional and can be specified multiple "+
 			"times.")
+	f.Var(&useTLS, "use-tls",
+		"Specifies whether gossip over this area should be encrypted with "+
+			"TLS if possible.")
 
 	if err := c.BaseCommand.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -67,6 +71,7 @@ func (c *OperatorAreaCreateCommand) Run(args []string) int {
 		PeerDatacenter: peerDatacenter.String(),
 		RetryJoin:      []string(retryJoins),
 	}
+	useTLS.Merge(&area.UseTLS)
 
 	operator := client.Operator()
 	areaID, _, err := operator.AreaCreate(area, nil)

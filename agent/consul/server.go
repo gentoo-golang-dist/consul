@@ -313,11 +313,13 @@ func NewServerLogger(config *Config, logger *log.Logger) (*Server, error) {
 
 	// Add in the gossip network (we keep this out of the above to avoid
 	// merge issues from the OSS side).
-	gn, err := area.NewNetwork(s.config.Datacenter, &GossipDialer{pool: s.connPool, forceTLS: s.config.VerifyOutgoing})
+	dialer := &GossipDialer{pool: s.connPool}
+	gn, err := area.NewNetwork(s.config.Datacenter, dialer)
 	if err != nil {
 		return nil, err
 	}
 	s.gossipNetwork = gn
+	dialer.tlsFunc = gn.TLSEnabled
 
 	// Initialize the authoritative ACL cache.
 	s.aclAuthCache, err = acl.NewCache(aclCacheSize, s.aclLocalFault)

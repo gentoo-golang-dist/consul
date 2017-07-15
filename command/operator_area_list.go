@@ -58,12 +58,16 @@ func (c *OperatorAreaListCommand) Run(args []string) int {
 		if len(area.RetryJoin) > 0 {
 			joins = strings.Join(area.RetryJoin, ",")
 		}
-		table = append(table, fmt.Sprintf("%s|%s|%s",
-			area.ID, area.PeerDatacenter, joins))
+		tlsStatus := "disabled"
+		if area.UseTLS {
+			tlsStatus = "enabled"
+		}
+		table = append(table, fmt.Sprintf("%s|%s|%s|%s",
+			area.ID, area.PeerDatacenter, joins, tlsStatus))
 	}
 
 	sort.Strings(table)
-	table = append([]string{"Area|PeerDC|RetryJoin"}, table...)
+	table = append([]string{"Area|PeerDC|RetryJoin|TLS"}, table...)
 	c.UI.Output(columnize.SimpleFormat(table))
 	return 0
 }

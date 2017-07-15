@@ -8,6 +8,7 @@ type Area struct {
 	ID             types.AreaID
 	PeerDatacenter string
 	RetryJoin      []string
+	UseTLS         bool
 	RaftIndex
 }
 
@@ -22,6 +23,7 @@ type AreaOp string
 
 const (
 	AreaCreate AreaOp = "create"
+	AreaUpdate AreaOp = "update"
 	AreaDelete AreaOp = "delete"
 )
 
