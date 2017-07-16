@@ -112,10 +112,10 @@ func TestArea_Integration(t *testing.T) {
 	// Wait for the join to finish.
 	retry.Run(t, func(r *retry.R) {
 		if got, want := len(lc.Members()), 2; got != want {
-			r.Fatalf("got %s local members want %d", got, want)
+			r.Fatalf("got %d local members want %d", got, want)
 		}
 		if got, want := len(rc.Members()), 2; got != want {
-			r.Fatalf("got %s remote members want %d", got, want)
+			r.Fatalf("got %d remote members want %d", got, want)
 		}
 	})
 

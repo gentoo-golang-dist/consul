@@ -33,7 +33,6 @@ func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresse
 	defer s.logger.Printf("[DEBUG] consul: Retry join for area %q complete", areaID)
 
 	for {
-	JOIN:
 		for _, member := range cluster.Members() {
 			if ok, server := agent.IsConsulServer(member); ok {
 				if server.Datacenter != s.config.Datacenter {
@@ -50,15 +49,13 @@ func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresse
 			return
 		}
 
-	WAIT:
 		select {
 		case <-cluster.ShutdownCh():
 			return
 
 		case <-ticker.C:
-			goto JOIN
+			continue
 		}
-		goto WAIT
 	}
 }
 
