@@ -11,6 +11,8 @@ import (
 	"github.com/hashicorp/raft"
 )
 
+const UpgradeWarnInterval = 30 * time.Second
+
 // autopilotServer is a structure for consolidating autopilot-relevant server information
 // for making decisions about promoting non-voters.
 type autopilotServer struct {
@@ -27,9 +29,7 @@ type autopilotServer struct {
 type AdvancedAutopilot struct {
 	server *Server
 
-	// zoneFn takes a server ID and returns its redundancy zone, to make this
-	// easier to unit test.
-	zoneFn func(raft.ServerID, string) (string, error)
+	lastUpgradeTagWarning time.Time
 }
 
 func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.AutopilotConfig) error {
@@ -63,15 +63,29 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 			voterCount++
 		}
 
-		zone, err := policy.zoneFn(s.ID, autopilotConf.RedundancyZoneTag)
+		meta, err := policy.server.getNodeMeta(s.ID)
 		if err != nil {
-			policy.server.logger.Printf("[ERR] autopilot: error getting zone tag for server id %q: %s", s.ID, err)
-		}
-		if zone != "" {
-			if isVoter(s.Suffrage) {
-				zoneVoters[zone] = struct{}{}
+			policy.server.logger.Printf("[ERR] autopilot: error getting node metadata for server id %q: %s", s.ID, err)
+		} else {
+			if autopilotConf.RedundancyZoneTag != "" {
+				zone := meta[autopilotConf.RedundancyZoneTag]
+				if zone != "" {
+					if isVoter(s.Suffrage) {
+						zoneVoters[zone] = struct{}{}
+					}
+					server.redundancyZone = zone
+				}
 			}
-			server.redundancyZone = zone
+
+			if autopilotConf.UpgradeVersionTag != "" {
+				raw := meta[autopilotConf.UpgradeVersionTag]
+				version, err := version.NewVersion(raw)
+				if err != nil {
+					policy.server.logger.Printf("[ERR] autopilot: error parsing version for server id %q: %s", s.ID, err)
+				} else {
+					server.version = version
+				}
+			}
 		}
 
 		servers[s.ID] = server
@@ -86,8 +100,11 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 				continue
 			}
 
-			server.version = &s.Build
 			server.designatedNonVoter = s.NonVoter
+
+			if autopilotConf.UpgradeVersionTag == "" {
+				server.version = &s.Build
+			}
 		}
 	}
 
@@ -100,10 +117,20 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 	}
 
 	// If we have some newer-versioned servers, check to see whether we have enough of
-	// them to begin promoting them and demoting old servers.
+	// them to begin promoting them and demoting old servers. If we don't have enough servers
+	// with version info, skip this step.
 	var migrationInfo migrationInfo
 	if !autopilotConf.DisableUpgradeMigration {
-		migrationInfo = computeMigrationInfo(servers)
+		if len(servers) == len(raftServers) {
+			migrationInfo = computeMigrationInfo(servers)
+		} else if autopilotConf.UpgradeVersionTag != "" {
+			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
+			if now := time.Now(); now.Sub(policy.lastUpgradeTagWarning) > UpgradeWarnInterval {
+				policy.lastUpgradeTagWarning = now
+				policy.server.logger.Println("[WARN] autopilot: UpgradeVersionTag %q defined but not set for all "+
+					"servers, skipping migration check", autopilotConf.UpgradeVersionTag)
+			}
+		}
 	}
 
 	// Find any non-voters eligible for promotion
@@ -164,22 +191,18 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 	return nil
 }
 
-// getServerZone tries to fetch the node's redundancy zone out of the given
-// meta field
-func (s *Server) getServerZone(id raft.ServerID, metaKey string) (string, error) {
+// getNodeMeta tries to fetch a node's metadata
+func (s *Server) getNodeMeta(id raft.ServerID) (map[string]string, error) {
 	state := s.fsm.State()
 	_, node, err := state.GetNodeID(types.NodeID(id))
 	if err != nil {
-		return "", fmt.Errorf("error retrieving node from state store: %s", err)
+		return nil, fmt.Errorf("error retrieving node from state store: %s", err)
 	}
 	if node == nil {
-		return "", fmt.Errorf("no catalog entry for server ID %q", id)
-	}
-	if zone, ok := node.Meta[metaKey]; ok {
-		return zone, nil
+		return nil, fmt.Errorf("no catalog entry for server ID %q", id)
 	}
 
-	return "", nil
+	return node.Meta, nil
 }
 
 // migrationInfo contains info about the versions of the current server cluster
@@ -205,34 +228,30 @@ type migrationInfo struct {
 // version voter counts, the desired version, and any voter demotions
 func computeMigrationInfo(servers map[raft.ServerID]*autopilotServer) migrationInfo {
 	// Compute the minimum and maximum present versions in the cluster
-	minVersion, _ := version.NewVersion("9.9.9")
 	maxVersion, _ := version.NewVersion("0.0.0")
+	versionCounts := make(map[string]int)
 	for _, server := range servers {
-		if server.version.LessThan(minVersion) {
-			minVersion = server.version
-		}
 		if server.version.GreaterThan(maxVersion) {
 			maxVersion = server.version
+		}
+		versionCounts[server.version.String()]++
+	}
+
+	// Compute the desired version based on the version with the most servers,
+	// preferring the higher version in a tie
+	desiredVersion := maxVersion
+	desiredVersionCount := versionCounts[maxVersion.String()]
+	for ver, count := range versionCounts {
+		if count > desiredVersionCount {
+			desiredVersion, _ = version.NewVersion(ver)
+			desiredVersionCount = count
 		}
 	}
 
 	// Get any demotions and version voter counts
 	var demotions []raft.Server
-	desiredVersion := minVersion
 	oldVoters := 0
 	desiredVersionVoters := 0
-	maxVersionCount := 0
-	for _, server := range servers {
-		if server.version.Equal(maxVersion) {
-			maxVersionCount++
-		}
-	}
-
-	// If at least half the servers are on the new version, switch the desired version to the new one
-	if maxVersionCount >= len(servers)-maxVersionCount {
-		desiredVersion = maxVersion
-	}
-
 	for _, server := range servers {
 		if server.version != nil && isVoter(server.Suffrage) {
 			if !server.version.Equal(desiredVersion) {
@@ -249,7 +268,7 @@ func computeMigrationInfo(servers map[raft.ServerID]*autopilotServer) migrationI
 		desiredVersion:       desiredVersion,
 		oldVoters:            oldVoters,
 		desiredVersionVoters: desiredVersionVoters,
-		multipleVersions:     !maxVersion.Equal(minVersion),
+		multipleVersions:     desiredVersionCount != len(servers),
 		demotions:            demotions,
 	}
 }
