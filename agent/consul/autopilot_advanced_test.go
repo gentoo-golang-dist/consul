@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/agent/consul/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/go-version"
@@ -94,16 +95,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	defer os.RemoveAll(dir4)
 	defer s3.Shutdown()
 
-	nodeZones := make(map[raft.ServerID]string)
-	nodeZones[raft.ServerID(s1.config.NodeID)] = "east"
-	nodeZones[raft.ServerID(s2.config.NodeID)] = "west"
-	nodeZones[raft.ServerID(s3.config.NodeID)] = "west"
-	nodeZones[raft.ServerID(s4.config.NodeID)] = "west-2"
-
-	s1.autopilotPolicy.(*AdvancedAutopilot).metaFn = func(id raft.ServerID) (map[string]string, error) {
-		return map[string]string{"az": nodeZones[id]}, nil
-	}
-
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
 	for _, s := range []*Server{s1, s2, s3} {
@@ -112,6 +103,25 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	setAZ := func(az string, server *Server) {
+		state := s1.fsm.State()
+		node := &structs.Node{
+			ID:   server.config.NodeID,
+			Node: server.config.NodeName,
+			Meta: map[string]string{
+				"az": az,
+			},
+		}
+		if err := state.EnsureNode(0, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setAZ("east", s1)
+	setAZ("west", s2)
+	setAZ("west", s3)
+	setAZ("west-2", s4)
+
 	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
 
 	// Neither server should be promoted yet
@@ -398,16 +408,24 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
 
-	nodeVersions := make(map[raft.ServerID]string)
-	nodeVersions[raft.ServerID(s1.config.NodeID)] = "0.0.1"
-	nodeVersions[raft.ServerID(s2.config.NodeID)] = "0.0.2"
-
-	s1.autopilotPolicy.(*AdvancedAutopilot).metaFn = func(id raft.ServerID) (map[string]string, error) {
-		return map[string]string{"build": nodeVersions[id]}, nil
-	}
-
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	joinLAN(t, s2, s1)
+
+	setVersion := func(version string, server *Server) {
+		state := s1.fsm.State()
+		node := &structs.Node{
+			ID:   server.config.NodeID,
+			Node: server.config.NodeName,
+			Meta: map[string]string{
+				"build": version,
+			},
+		}
+		if err := state.EnsureNode(0, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setVersion("0.0.1", s1)
+	setVersion("0.0.2", s2)
 
 	// Wait for the migration to complete
 	retry.Run(t, func(r *retry.R) {

@@ -306,7 +306,7 @@ func NewServerLogger(config *Config, logger *log.Logger) (*Server, error) {
 	}
 
 	// Set up the autopilot policy
-	s.autopilotPolicy = &AdvancedAutopilot{server: s, metaFn: s.getNodeMeta}
+	s.autopilotPolicy = &AdvancedAutopilot{server: s}
 
 	// Initialize the stats fetcher that autopilot will use.
 	s.statsFetcher = NewStatsFetcher(logger, s.connPool, s.config.Datacenter)

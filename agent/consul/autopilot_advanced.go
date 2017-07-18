@@ -29,10 +29,6 @@ type autopilotServer struct {
 type AdvancedAutopilot struct {
 	server *Server
 
-	// metaFn takes a server ID and returns its node metadata, to make this
-	// easier to unit test.
-	metaFn func(raft.ServerID) (map[string]string, error)
-
 	lastUpgradeTagWarning time.Time
 }
 
@@ -67,7 +63,7 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 			voterCount++
 		}
 
-		meta, err := policy.metaFn(s.ID)
+		meta, err := policy.server.getNodeMeta(s.ID)
 		if err != nil {
 			policy.server.logger.Printf("[ERR] autopilot: error getting node metadata for server id %q: %s", s.ID, err)
 		} else {
@@ -121,17 +117,19 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 	}
 
 	// If we have some newer-versioned servers, check to see whether we have enough of
-	// them to begin promoting them and demoting old servers. If we don't have any servers
+	// them to begin promoting them and demoting old servers. If we don't have enough servers
 	// with version info, skip this step.
 	var migrationInfo migrationInfo
-	if !autopilotConf.DisableUpgradeMigration && len(servers) > 0 {
-		migrationInfo = computeMigrationInfo(servers)
-	} else if len(servers) == 0 && autopilotConf.UpgradeVersionTag != "" {
-		// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
-		if time.Now().Sub(policy.lastUpgradeTagWarning) > UpgradeWarnInterval {
-			policy.lastUpgradeTagWarning = time.Now()
-			policy.server.logger.Println("[WARN] autopilot: UpgradeVersionTag defined but not set for any servers, " +
-				"skipping migration check")
+	if !autopilotConf.DisableUpgradeMigration {
+		if len(servers) == len(raftServers) {
+			migrationInfo = computeMigrationInfo(servers)
+		} else if autopilotConf.UpgradeVersionTag != "" {
+			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
+			if now := time.Now(); now.Sub(policy.lastUpgradeTagWarning) > UpgradeWarnInterval {
+				policy.lastUpgradeTagWarning = now
+				policy.server.logger.Println("[WARN] autopilot: UpgradeVersionTag %q defined but not set for all "+
+					"servers, skipping migration check", autopilotConf.UpgradeVersionTag)
+			}
 		}
 	}
 
@@ -193,7 +191,7 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 	return nil
 }
 
-// getNodeMeta tries to fetch the node's metadata
+// getNodeMeta tries to fetch a node's metadata
 func (s *Server) getNodeMeta(id raft.ServerID) (map[string]string, error) {
 	state := s.fsm.State()
 	_, node, err := state.GetNodeID(types.NodeID(id))
@@ -236,11 +234,7 @@ func computeMigrationInfo(servers map[raft.ServerID]*autopilotServer) migrationI
 		if server.version.GreaterThan(maxVersion) {
 			maxVersion = server.version
 		}
-		if _, ok := versionCounts[server.version.String()]; ok {
-			versionCounts[server.version.String()]++
-		} else {
-			versionCounts[server.version.String()] = 1
-		}
+		versionCounts[server.version.String()]++
 	}
 
 	// Compute the desired version based on the version with the most servers,
