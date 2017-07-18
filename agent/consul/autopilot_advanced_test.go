@@ -100,8 +100,8 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	nodeZones[raft.ServerID(s3.config.NodeID)] = "west"
 	nodeZones[raft.ServerID(s4.config.NodeID)] = "west-2"
 
-	s1.autopilotPolicy.(*AdvancedAutopilot).zoneFn = func(id raft.ServerID, tag string) (string, error) {
-		return nodeZones[id], nil
+	s1.autopilotPolicy.(*AdvancedAutopilot).metaFn = func(id raft.ServerID) (map[string]string, error) {
+		return map[string]string{"az": nodeZones[id]}, nil
 	}
 
 	joinLAN(t, s2, s1)
@@ -168,6 +168,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 func TestAdvancedAutopilot_computeMigrationInfo(t *testing.T) {
 	oldVersion, _ := version.NewVersion("0.7.5")
 	newVersion, _ := version.NewVersion("0.8.0")
+	newerVersion, _ := version.NewVersion("0.8.1")
 	cases := []struct {
 		servers  map[raft.ServerID]*autopilotServer
 		expected migrationInfo
@@ -270,6 +271,30 @@ func TestAdvancedAutopilot_computeMigrationInfo(t *testing.T) {
 				demotions:            []raft.Server{{ID: "server3"}},
 			},
 		},
+		// Three servers, all different versions
+		{
+			servers: map[raft.ServerID]*autopilotServer{
+				"server1": {
+					Server:  raft.Server{Suffrage: raft.Nonvoter},
+					version: oldVersion,
+				},
+				"server2": {
+					Server:  raft.Server{Suffrage: raft.Voter},
+					version: newVersion,
+				},
+				"server3": {
+					Server:  raft.Server{Suffrage: raft.Nonvoter},
+					version: newerVersion,
+				},
+			},
+			expected: migrationInfo{
+				desiredVersion:       newerVersion,
+				oldVoters:            1,
+				desiredVersionVoters: 0,
+				multipleVersions:     true,
+				demotions:            []raft.Server{{ID: "server2"}},
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -277,7 +302,7 @@ func TestAdvancedAutopilot_computeMigrationInfo(t *testing.T) {
 			server.ID = raft.ServerID(id)
 		}
 		info := computeMigrationInfo(tc.servers)
-		if info.desiredVersion != tc.expected.desiredVersion {
+		if !info.desiredVersion.Equal(tc.expected.desiredVersion) {
 			t.Fatalf("bad: %v, %v", info, tc.expected)
 		}
 		if info.oldVoters != tc.expected.oldVoters {
@@ -321,8 +346,68 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
 
-	joinLAN(t, s2, s1)
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	joinLAN(t, s2, s1)
+
+	// Wait for the migration to complete
+	retry.Run(t, func(r *retry.R) {
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		for _, s := range future.Configuration().Servers {
+			switch s.ID {
+			case raft.ServerID(s1.config.NodeID):
+				if got, want := s.Suffrage, raft.Nonvoter; got != want {
+					r.Fatalf("got %v want %v", got, want)
+				}
+
+			case raft.ServerID(s2.config.NodeID):
+				if got, want := s.Suffrage, raft.Voter; got != want {
+					r.Fatalf("got %v want %v", got, want)
+				}
+
+			default:
+				r.Fatalf("unexpected server %s", s.ID)
+			}
+		}
+
+		if !s2.IsLeader() {
+			r.Fatal("server 2 should be the leader")
+		}
+	})
+}
+
+func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc1"
+		c.Bootstrap = true
+		c.RaftConfig.ProtocolVersion = 3
+		c.AutopilotConfig.UpgradeVersionTag = "build"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc1"
+		c.Bootstrap = false
+		c.RaftConfig.ProtocolVersion = 3
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	nodeVersions := make(map[raft.ServerID]string)
+	nodeVersions[raft.ServerID(s1.config.NodeID)] = "0.0.1"
+	nodeVersions[raft.ServerID(s2.config.NodeID)] = "0.0.2"
+
+	s1.autopilotPolicy.(*AdvancedAutopilot).metaFn = func(id raft.ServerID) (map[string]string, error) {
+		return map[string]string{"build": nodeVersions[id]}, nil
+	}
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	joinLAN(t, s2, s1)
 
 	// Wait for the migration to complete
 	retry.Run(t, func(r *retry.R) {
