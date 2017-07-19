@@ -173,12 +173,45 @@ func (s *Server) syncGossipAreasAndBlock() error {
 		return err
 	}
 
-	// Index all the areas to make it easier to find areas to delete. Add
-	// any areas that are in the state store but not the gossip network.
+	// Index all the areas to make it easier to find areas to delete.
 	index := make(map[types.AreaID]struct{})
 	for _, area := range areas {
 		areaID := area.ID
 		index[areaID] = struct{}{}
+	}
+
+	// Remove any areas that are no longer present in the state store.
+	for _, areaID := range s.gossipNetwork.ListAreas() {
+		if _, ok := index[areaID]; !ok {
+			if cluster, ok := s.gossipNetwork.GetArea(areaID); ok {
+				if err := cluster.Leave(); err != nil {
+					s.logger.Printf("[WARN] Could not leave area %q: %v", areaID, err)
+				}
+
+				if err := s.gossipNetwork.RemoveArea(areaID); err != nil {
+					return err
+				}
+
+				if err := s.router.RemoveArea(areaID); err != nil {
+					return err
+				}
+
+				if !s.config.DevMode {
+					path := s.serfSnapshotPath(areaID)
+					if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+						s.logger.Printf("[WARN] Could not remove snapshot %q for area %q: %v",
+							path, areaID, err)
+					}
+				}
+
+				s.logger.Printf("[DEBUG] Removed area %q from gossip network", areaID)
+			}
+		}
+	}
+
+	// Add any areas that are in the state store but not the gossip network.
+	for _, area := range areas {
+		areaID := area.ID
 		if _, ok := s.gossipNetwork.GetArea(areaID); !ok {
 			config, eventCh, err := s.gossipSerfConfig(areaID)
 			if err != nil {
@@ -227,35 +260,6 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			}
 
 			s.logger.Printf("[DEBUG] Updated area %q in gossip network", areaID)
-		}
-	}
-
-	// Remove any areas that are no longer present in the state store.
-	for _, areaID := range s.gossipNetwork.ListAreas() {
-		if _, ok := index[areaID]; !ok {
-			if cluster, ok := s.gossipNetwork.GetArea(areaID); ok {
-				if err := cluster.Leave(); err != nil {
-					s.logger.Printf("[WARN] Could not leave area %q: %v", areaID, err)
-				}
-
-				if err := s.gossipNetwork.RemoveArea(areaID); err != nil {
-					return err
-				}
-
-				if err := s.router.RemoveArea(areaID); err != nil {
-					return err
-				}
-
-				if !s.config.DevMode {
-					path := s.serfSnapshotPath(areaID)
-					if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-						s.logger.Printf("[WARN] Could not remove snapshot %q for area %q: %v",
-							path, areaID, err)
-					}
-				}
-
-				s.logger.Printf("[DEBUG] Removed area %q from gossip network", areaID)
-			}
 		}
 	}
 
