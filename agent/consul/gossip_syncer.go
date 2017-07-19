@@ -209,7 +209,8 @@ func (s *Server) syncGossipAreasAndBlock() error {
 		}
 	}
 
-	// Add any areas that are in the state store but not the gossip network.
+	// Add any areas that are in the state store but not the gossip network,
+	// or update existing areas.
 	for _, area := range areas {
 		areaID := area.ID
 		if _, ok := s.gossipNetwork.GetArea(areaID); !ok {
