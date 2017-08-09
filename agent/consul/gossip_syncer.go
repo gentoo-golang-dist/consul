@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hashicorp/consul/agent/consul/agent"
-	"github.com/hashicorp/consul/agent/consul/servers"
+	"github.com/hashicorp/consul/agent/metadata"
+	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-memdb"
@@ -34,7 +34,7 @@ func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresse
 
 	for {
 		for _, member := range cluster.Members() {
-			if ok, server := agent.IsConsulServer(member); ok {
+			if ok, server := metadata.IsConsulServer(member); ok {
 				if server.Datacenter != s.config.Datacenter {
 					s.logger.Printf("[DEBUG] consul: Retry join for area %q found existing peer %q",
 						areaID, server.Name)
@@ -152,7 +152,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 
 // rpcPort is used for the flood joiner. In this case we want to try to join to
 // the advertised RPC port since that's where gossip goes.
-func rpcPort(s *agent.Server) (int, bool) {
+func rpcPort(s *metadata.Server) (int, bool) {
 	if s.Port > 0 {
 		return s.Port, true
 	} else {
@@ -234,12 +234,12 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			if err := s.router.AddArea(areaID, cluster, s.connPool, area.UseTLS); err != nil {
 				return err
 			}
-			go servers.HandleSerfEvents(s.logger, s.router, areaID,
+			go router.HandleSerfEvents(s.logger, s.router, areaID,
 				cluster.ShutdownCh(), eventCh)
 
 			// Do a one-off join to any other LAN servers, and then
 			// fire up a join goroutine for maintenance.
-			servers.FloodJoins(s.logger, rpcPort, s.config.Datacenter, s.serfLAN, cluster)
+			router.FloodJoins(s.logger, rpcPort, s.config.Datacenter, s.serfLAN, cluster)
 			go s.Flood(rpcPort, cluster)
 
 			// Fire off a retry join routine if the user configured
