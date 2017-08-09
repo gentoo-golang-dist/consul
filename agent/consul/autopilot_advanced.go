@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/consul/agent/consul/agent"
-	"github.com/hashicorp/consul/agent/consul/structs"
+	"github.com/hashicorp/consul/agent/metadata"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
@@ -93,7 +93,7 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 
 	// Construct a view of the servers in the cluster
 	for _, member := range policy.server.LANMembers() {
-		valid, s := agent.IsConsulServer(member)
+		valid, s := metadata.IsConsulServer(member)
 		if valid {
 			server, ok := servers[raft.ServerID(s.ID)]
 			if !ok {
