@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
@@ -22,12 +23,12 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 
 	// Operator write access is required in order to create or delete an
 	// area.
-	acl, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.resolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if acl != nil && !acl.OperatorWrite() {
-		return errPermissionDenied
+	if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
 	}
 
 	switch args.Op {
@@ -118,12 +119,12 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 	}
 
 	// Operator read access is required in order to list areas.
-	acl, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.resolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if acl != nil && !acl.OperatorRead() {
-		return errPermissionDenied
+	if rule != nil && !rule.OperatorRead() {
+		return acl.ErrPermissionDenied
 	}
 
 	return op.srv.blockingQuery(
@@ -149,12 +150,12 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 	}
 
 	// Operator read access is required in order to get areas.
-	acl, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.resolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if acl != nil && !acl.OperatorRead() {
-		return errPermissionDenied
+	if rule != nil && !rule.OperatorRead() {
+		return acl.ErrPermissionDenied
 	}
 
 	return op.srv.blockingQuery(
@@ -181,12 +182,12 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	}
 
 	// Operator read access is required in order to fetch an area.
-	acl, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.resolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if acl != nil && !acl.OperatorRead() {
-		return errPermissionDenied
+	if rule != nil && !rule.OperatorRead() {
+		return acl.ErrPermissionDenied
 	}
 
 	// Pull the area record from the state store.
@@ -230,12 +231,12 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 	}
 
 	// Operator write access is required in order to join an area.
-	acl, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.resolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if acl != nil && !acl.OperatorWrite() {
-		return errPermissionDenied
+	if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
 	}
 
 	// Pull the area record from the state store.

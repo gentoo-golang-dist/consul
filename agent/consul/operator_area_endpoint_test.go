@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
@@ -126,13 +127,13 @@ func TestOperator_AreaApply_ACLDeny(t *testing.T) {
 
 	var reply types.AreaID
 	err := msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &reply)
-	if err == nil || !strings.Contains(err.Error(), permissionDenied) {
+	if !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
 	}
 
 	req.Op = structs.AreaDelete
 	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &reply)
-	if err == nil || !strings.Contains(err.Error(), permissionDenied) {
+	if !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -245,7 +246,7 @@ func TestOperator_AreaList_ACLDeny(t *testing.T) {
 
 	var reply structs.IndexedAreas
 	err := msgpackrpc.CallWithCodec(codec, "Operator.AreaList", &req, &reply)
-	if err == nil || !strings.Contains(err.Error(), permissionDenied) {
+	if !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -360,7 +361,7 @@ func TestOperator_AreaGet_ACLDeny(t *testing.T) {
 
 	var reply structs.IndexedAreas
 	err := msgpackrpc.CallWithCodec(codec, "Operator.AreaGet", &req, &reply)
-	if err == nil || !strings.Contains(err.Error(), permissionDenied) {
+	if !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -476,7 +477,7 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 
 	var reply structs.AreaMembersResponse
 	err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
-	if err == nil || !strings.Contains(err.Error(), permissionDenied) {
+	if !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -600,7 +601,7 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 
 	var reply structs.AreaJoinResponse
 	err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
-	if err == nil || !strings.Contains(err.Error(), permissionDenied) {
+	if !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
 	}
 
