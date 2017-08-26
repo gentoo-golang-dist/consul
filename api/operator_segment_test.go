@@ -1,0 +1,30 @@
+package api
+
+import (
+	"testing"
+
+	"github.com/hashicorp/consul/testutil"
+	"github.com/pascaldekloe/goe/verify"
+)
+
+func TestOperator_SegmentList(t *testing.T) {
+	t.Parallel()
+	c, s := makeClientWithConfig(t, nil, func(conf *testutil.TestServerConfig) {
+		conf.Segments = []testutil.TestNetworkSegment{
+			{
+				Name:      "alpha",
+				Bind:      "127.0.0.1",
+				Advertise: "127.0.0.1",
+			},
+		}
+	})
+	defer s.Stop()
+
+	operator := c.Operator()
+	segments, _, err := operator.SegmentList(nil)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	verify.Values(t, "segments", segments, []string{"alpha"})
+}
