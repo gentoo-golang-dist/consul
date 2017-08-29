@@ -37,7 +37,9 @@ func (s *Server) LANSegmentAddr(name string) string {
 // setupSegments makes a new Serf instance for each defined network segment.
 func (s *Server) setupSegments(config *Config, port int) error {
 	for i, segment := range config.Segments {
-		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, serfLANSnapshot, false, port, segment.Name)
+		snapshotPath := fmt.Sprintf(serfLANSegmentSnapshot, segment.Name)
+		wanPort := s.config.SerfWANConfig.MemberlistConfig.BindPort
+		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, snapshotPath, false, wanPort, segment.Name)
 		if err != nil {
 			return fmt.Errorf("failed to start LAN Serf segment %q: %v", segment.Name, err)
 		}
