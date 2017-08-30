@@ -62,12 +62,18 @@ func (s *Server) setupSegments(config *Config, port int) error {
 // floodSegments starts a flood joiner for each network segment.
 func (s *Server) floodSegments(config *Config) {
 	for _, segment := range config.Segments {
+		addrFn := func(s *metadata.Server) (string, bool) {
+			if addr, ok := s.SegmentAddrs[segment.Name]; ok && addr != "" {
+				return addr, true
+			}
+			return "", false
+		}
 		portFn := func(s *metadata.Server) (int, bool) {
 			if port, ok := s.SegmentPorts[segment.Name]; ok && port > 0 {
 				return port, true
 			}
 			return 0, false
 		}
-		go s.Flood(portFn, s.segmentLAN[segment.Name])
+		go s.Flood(addrFn, portFn, s.segmentLAN[segment.Name])
 	}
 }

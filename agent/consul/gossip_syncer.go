@@ -239,8 +239,8 @@ func (s *Server) syncGossipAreasAndBlock() error {
 
 			// Do a one-off join to any other LAN servers, and then
 			// fire up a join goroutine for maintenance.
-			router.FloodJoins(s.logger, rpcPort, s.config.Datacenter, s.serfLAN, cluster)
-			go s.Flood(rpcPort, cluster)
+			router.FloodJoins(s.logger, nil, rpcPort, s.config.Datacenter, s.serfLAN, cluster)
+			go s.Flood(nil, rpcPort, cluster)
 
 			// Fire off a retry join routine if the user configured
 			// some addresses.
