@@ -228,7 +228,9 @@ will exit with an error at startup.
     [go-discover](https://github.com/hashicorp/go-discover) library for doing
     automatic cluster joining using cloud metadata. To use retry-join with a
     supported cloud provider, specify the configuration on the command line or
-    configuration file.
+    configuration file as a `key=value key=value ...` string. The values need to
+	be URL encoded but for most practical purposes you need to replace spaces
+	with `+` signs.
 
     ```sh
     $ consul agent -retry-join "provider=my-cloud config=val ..."
@@ -271,7 +273,7 @@ will exit with an error at startup.
     - `tag_value` (required) - the value of the tag to auto-join on.
     - `region` (optional) - the AWS region to authenticate in.
     - `access_key_id` (optional) - the AWS access key for authentication (see below for more information about authenticating).
-    - `secret_access_id` (optional) - the AWS secret access key for authentication (see below for more information about authenticating).
+    - `secret_access_key` (optional) - the AWS secret access key for authentication (see below for more information about authenticating).
 
     #### Authentication &amp; Precedence
 
@@ -316,7 +318,7 @@ will exit with an error at startup.
     project which have the given `tag_value`.
 
     ```sh
-    $ consul agent -retry-join provider=gce project_name=xxx tag_value=xxx
+    $ consul agent -retry-join "provider=gce project_name=xxx tag_value=xxx"
     ```
 
     ```json
