@@ -18,7 +18,7 @@ func getSegmentMembers(client *consulapi.Client) ([]*consulapi.AgentMember, erro
 	}
 
 	for _, segment := range segments {
-		segmentMembers, err := client.Agent().MembersOpts(false, segment)
+		segmentMembers, err := client.Agent().MembersOpts(consulapi.MembersOpts{Segment: segment})
 		if err != nil {
 			return nil, fmt.Errorf("Error retrieving segment list: %s", err)
 		}

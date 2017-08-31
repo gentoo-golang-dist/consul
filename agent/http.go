@@ -161,6 +161,7 @@ func (s *HTTPServer) handler(enableDebug bool) http.Handler {
 	// help ease merge conflicts.
 	handleFuncMetrics("/v1/operator/area", s.wrap(s.OperatorAreaGeneral))
 	handleFuncMetrics("/v1/operator/area/", s.wrap(s.OperatorAreaSpecific))
+	handleFuncMetrics("/v1/operator/segment/list", s.wrap(s.OperatorSegmentList))
 
 	// Debug endpoints.
 	if enableDebug {
