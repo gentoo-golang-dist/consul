@@ -21,7 +21,7 @@ func ValidateSegments(conf *Config) error {
 		}
 
 		if _, ok := names[segment.Name]; ok {
-			return fmt.Errorf("Segment name %q given twice. Segment names must be unique.", segment.Name)
+			return fmt.Errorf("Segment name %q given multiple times. Segment names must be unique.", segment.Name)
 		}
 		names[segment.Name] = struct{}{}
 

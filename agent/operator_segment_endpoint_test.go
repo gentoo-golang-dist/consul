@@ -14,7 +14,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
-		req, err := http.NewRequest("GET", "/v1/operator/segment/list", nil)
+		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -51,7 +51,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		a := NewTestAgent(t.Name(), cfg)
 		defer a.Shutdown()
 
-		req, err := http.NewRequest("GET", "/v1/operator/segment/list", nil)
+		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}

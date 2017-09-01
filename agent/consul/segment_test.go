@@ -107,7 +107,7 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 	defer s2.Shutdown()
 
 	// Do just a LAN join for the new server and make sure it
-	// shows up in the WAN.
+	// gets flood joined to the alpha segment.
 	joinLAN(t, s2, s1)
 	waitForLeader(s1, s2)
 

@@ -87,4 +87,15 @@ func TestDecodeConfig_ValidateSegments(t *testing.T) {
 	if err := ValidateSegments(duplicatePorts); !strings.Contains(err.Error(), "port 1234 overlaps with segment \"asdf\"") {
 		t.Fatalf("bad: %v", err)
 	}
+
+	duplicateNames := &Config{
+		Segments: []NetworkSegment{
+			{Name: "asdf", Port: 1234},
+			{Name: "asdf", Port: 2345},
+		},
+		Server: true,
+	}
+	if err := ValidateSegments(duplicateNames); !strings.Contains(err.Error(), "name \"asdf\" given multiple times") {
+		t.Fatalf("bad: %v", err)
+	}
 }

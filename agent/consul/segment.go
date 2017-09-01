@@ -34,7 +34,8 @@ func (s *Server) LANSegmentAddr(name string) string {
 		}
 	}
 
-	return ""
+	return fmt.Sprintf("%s:%d", s.config.SerfLANConfig.MemberlistConfig.BindAddr,
+		s.config.SerfLANConfig.MemberlistConfig.BindPort)
 }
 
 // setupSegmentRPC sets up the RPC listeners for any segments that require them.
@@ -46,12 +47,12 @@ func (s *Server) setupSegmentRPC() (map[string]net.Listener, error) {
 			continue
 		}
 
-		segmentListener, err := net.ListenTCP("tcp", segment.RPCAddr)
+		ln, err := net.ListenTCP("tcp", segment.RPCAddr)
 		if err != nil {
 			return nil, err
 		}
 
-		listeners[segment.Name] = segmentListener
+		listeners[segment.Name] = ln
 	}
 
 	return listeners, nil
@@ -61,13 +62,12 @@ func (s *Server) setupSegmentRPC() (map[string]net.Listener, error) {
 func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string]net.Listener) error {
 	for i, segment := range config.Segments {
 		snapshotPath := fmt.Sprintf(serfLANSegmentSnapshot, segment.Name)
-		wanPort := s.config.SerfWANConfig.MemberlistConfig.BindPort
 		listener := s.Listener
 		if l, ok := rpcListeners[segment.Name]; ok {
 			listener = l
 		}
 
-		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, snapshotPath, false, wanPort, segment.Name, listener)
+		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, snapshotPath, false, port, segment.Name, listener)
 		if err != nil {
 			return fmt.Errorf("failed to start LAN Serf segment %q: %v", segment.Name, err)
 		}

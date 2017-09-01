@@ -47,9 +47,6 @@ func TestOperator_SegmentList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if len(reply) != 2 {
-		t.Fatalf("bad: %v", reply)
-	}
 	verify.Values(t, "", reply, []string{"", "alpha"})
 }
 
@@ -116,9 +113,6 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 	err = msgpackrpc.CallWithCodec(codec, "Operator.SegmentList", &req, &reply)
 	if err != nil {
 		t.Fatalf("err: %v", err)
-	}
-	if len(reply) != 2 {
-		t.Fatalf("bad: %v", reply)
 	}
 	verify.Values(t, "", reply, []string{"", "alpha"})
 }
