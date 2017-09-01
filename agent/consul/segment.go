@@ -4,10 +4,13 @@ package consul
 
 import (
 	"fmt"
+	"net"
 
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/serf/serf"
 )
+
+const serfLANSegmentSnapshot = "serf/local-segment-%s.snapshot"
 
 // LANSegmentMembers is used to return the members of the given LAN segment.
 func (s *Server) LANSegmentMembers(name string) ([]serf.Member, error) {
@@ -34,12 +37,37 @@ func (s *Server) LANSegmentAddr(name string) string {
 	return ""
 }
 
+// setupSegmentRPC sets up the RPC listeners for any segments that require them.
+func (s *Server) setupSegmentRPC() (map[string]net.Listener, error) {
+	listeners := make(map[string]net.Listener)
+
+	for _, segment := range s.config.Segments {
+		if segment.RPCAddr == nil {
+			continue
+		}
+
+		segmentListener, err := net.ListenTCP("tcp", segment.RPCAddr)
+		if err != nil {
+			return nil, err
+		}
+
+		listeners[segment.Name] = segmentListener
+	}
+
+	return listeners, nil
+}
+
 // setupSegments makes a new Serf instance for each defined network segment.
-func (s *Server) setupSegments(config *Config, port int) error {
+func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string]net.Listener) error {
 	for i, segment := range config.Segments {
 		snapshotPath := fmt.Sprintf(serfLANSegmentSnapshot, segment.Name)
 		wanPort := s.config.SerfWANConfig.MemberlistConfig.BindPort
-		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, snapshotPath, false, wanPort, segment.Name)
+		listener := s.Listener
+		if l, ok := rpcListeners[segment.Name]; ok {
+			listener = l
+		}
+
+		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, snapshotPath, false, wanPort, segment.Name, listener)
 		if err != nil {
 			return fmt.Errorf("failed to start LAN Serf segment %q: %v", segment.Name, err)
 		}

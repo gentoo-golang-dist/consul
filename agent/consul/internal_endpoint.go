@@ -152,7 +152,6 @@ func (m *Internal) executeKeyringOp(
 		m.executeKeyringOpMgr(mgr, args, reply, wan)
 	} else {
 		segments := m.srv.LANSegments()
-		m.executeKeyringOpMgr(m.srv.KeyManagerLAN(), args, reply, wan)
 		for _, segment := range segments {
 			mgr := segment.KeyManager()
 			m.executeKeyringOpMgr(mgr, args, reply, wan)
