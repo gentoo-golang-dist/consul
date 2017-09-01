@@ -30,7 +30,6 @@ func TestSegment_Members(t *testing.T) {
 		ui, c := testMembersCommand(t)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
-			"-status=a.*e",
 		}
 
 		code := c.Run(args)
@@ -54,7 +53,6 @@ func TestSegment_Members(t *testing.T) {
 		ui, c := testMembersCommand(t)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
-			"-status=a.*e",
 			"-segment=alpha",
 		}
 

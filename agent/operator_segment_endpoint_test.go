@@ -10,7 +10,7 @@ import (
 
 func TestOperator_SegmentList(t *testing.T) {
 	t.Parallel()
-	t.Run("empty list", func(t *testing.T) {
+	t.Run("only default segment", func(t *testing.T) {
 		a := NewTestAgent(t.Name(), nil)
 		defer a.Shutdown()
 
@@ -31,9 +31,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		if !ok {
 			t.Fatalf("unexpected: %T", obj)
 		}
-		if len(r) != 0 {
-			t.Fatalf("bad: %#v", r)
-		}
+		verify.Values(t, "", r, []string{""})
 	})
 
 	t.Run("several areas", func(t *testing.T) {
@@ -70,6 +68,6 @@ func TestOperator_SegmentList(t *testing.T) {
 		if !ok {
 			t.Fatalf("unexpected: %T", obj)
 		}
-		verify.Values(t, "segments", r, []string{"alpha", "beta"})
+		verify.Values(t, "segments", r, []string{"", "alpha", "beta"})
 	})
 }

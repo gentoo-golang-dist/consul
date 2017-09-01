@@ -23,7 +23,10 @@ func getSegmentMembers(client *consulapi.Client) ([]*consulapi.AgentMember, erro
 			return nil, fmt.Errorf("Error retrieving segment list: %s", err)
 		}
 		for _, m := range segmentMembers {
-			if m.Tags["role"] == "node" {
+			// Only add servers from the default segment to avoid duplicates
+			if m.Tags["role"] == "consul" && segment == "" {
+				members = append(members, m)
+			} else if m.Tags["role"] == "node" {
 				members = append(members, m)
 			}
 		}

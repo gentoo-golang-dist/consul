@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/serf/serf"
+	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
@@ -46,12 +47,10 @@ func TestOperator_SegmentList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if len(reply) != 1 {
+	if len(reply) != 2 {
 		t.Fatalf("bad: %v", reply)
 	}
-	if reply[0] != "alpha" {
-		t.Fatalf("bad: %v", reply)
-	}
+	verify.Values(t, "", reply, []string{"", "alpha"})
 }
 
 func TestOperator_SegmentList_ACLDeny(t *testing.T) {
@@ -118,10 +117,8 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if len(reply) != 1 {
+	if len(reply) != 2 {
 		t.Fatalf("bad: %v", reply)
 	}
-	if reply[0] != "alpha" {
-		t.Fatalf("bad: %v", reply)
-	}
+	verify.Values(t, "", reply, []string{"", "alpha"})
 }

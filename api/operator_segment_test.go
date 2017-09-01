@@ -26,5 +26,5 @@ func TestOperator_SegmentList(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	verify.Values(t, "segments", segments, []string{"alpha"})
+	verify.Values(t, "segments", segments, []string{"", "alpha"})
 }
