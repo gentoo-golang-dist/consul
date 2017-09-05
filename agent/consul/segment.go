@@ -12,6 +12,22 @@ import (
 
 const serfLANSegmentSnapshot = "serf/local-segment-%s.snapshot"
 
+// LANMembersAllSegments returns members from all segments.
+func (s *Server) LANMembersAllSegments() ([]serf.Member, error) {
+	members := s.LANMembers()
+	for _, segment := range s.segmentLAN {
+		for _, member := range segment.Members() {
+			// Only add servers from the default segment so they
+			// don't show up multiple times.
+			if ok, _ := metadata.IsConsulServer(member); ok {
+				continue
+			}
+			members = append(members, member)
+		}
+	}
+	return members, nil
+}
+
 // LANSegmentMembers is used to return the members of the given LAN segment.
 func (s *Server) LANSegmentMembers(name string) ([]serf.Member, error) {
 	if name == "" {
