@@ -15,6 +15,7 @@ import (
 
 func TestSegment_KeyringOperation(t *testing.T) {
 	t.Parallel()
+
 	key1 := "H1dfkSZOVnP/JUnaBfTzXg=="
 	keyBytes1, err := base64.StdEncoding.DecodeString(key1)
 	if err != nil {
@@ -78,8 +79,9 @@ func TestSegment_KeyringOperation(t *testing.T) {
 
 func TestSegment_JoinSegment_Flood(t *testing.T) {
 	t.Parallel()
+
 	// Set up two servers with segments.
-	configFunc := func(conf *Config) {
+	configFn := func(conf *Config) {
 		segment := NetworkSegment{
 			Name:      "alpha",
 			Bind:      "127.0.0.1",
@@ -95,12 +97,12 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 
 		conf.Segments = []NetworkSegment{segment}
 	}
-	dir1, s1 := testServerWithConfig(t, configFunc)
+	dir1, s1 := testServerWithConfig(t, configFn)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
 	dir2, s2 := testServerWithConfig(t, func(conf *Config) {
-		configFunc(conf)
+		configFn(conf)
 		conf.Bootstrap = false
 	})
 	defer os.RemoveAll(dir2)
@@ -119,4 +121,117 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSegment_Reconcile(t *testing.T) {
+	t.Parallel()
+
+	configFn := func(conf *Config) {
+		segment := NetworkSegment{
+			Name:      "alpha",
+			Bind:      "127.0.0.1",
+			Advertise: "127.0.0.1",
+		}
+		segment.SerfConfig = serf.DefaultConfig()
+		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
+		segment.SerfConfig.MemberlistConfig.BindPort = 0
+		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
+		segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
+		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
+		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
+
+		conf.Bootstrap = false
+		conf.BootstrapExpect = 3
+		conf.Segments = []NetworkSegment{segment}
+	}
+
+	dir1, s1 := testServerWithConfig(t, configFn)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	dir2, s2 := testServerWithConfig(t, configFn)
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	dir3, s3 := testServerWithConfig(t, configFn)
+	defer os.RemoveAll(dir3)
+	defer s3.Shutdown()
+
+	// Join a client before we join the servers, which will force a
+	// reconcile once the leader steps up.
+	dir4, c1 := testClientWithConfig(t, func(conf *Config) {
+		conf.Segment = "alpha"
+	})
+	defer os.RemoveAll(dir4)
+	defer c1.Shutdown()
+	if _, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Now join the servers so we get an election.
+	joinLAN(t, s1, s2)
+	joinLAN(t, s1, s3)
+	waitForLeader(s1, s2)
+
+	// Make sure the client gets registered.
+	retry.Run(t, func(r *retry.R) {
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if node == nil {
+			r.Fatal("client not registered")
+		}
+	})
+
+	// Make the client leave then make sure it gets pulled out of the catalog.
+	if err := c1.Leave(); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	retry.Run(t, func(r *retry.R) {
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if node != nil {
+			r.Fatal("client still registered")
+		}
+	})
+
+	// Now join it with the same name in another segment.
+	dir5, c2 := testClientWithConfig(t, func(conf *Config) {
+		conf.NodeName = c1.config.NodeName
+		conf.Segment = ""
+	})
+	defer os.RemoveAll(dir5)
+	defer c2.Shutdown()
+	if _, err := c2.JoinLAN([]string{s1.LANSegmentAddr("")}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// There's no way to kick a reconcile and wait for it, so we have to
+	// call it manually on the leader.
+	var kicked bool
+	for _, s := range []*Server{s1, s2, s3} {
+		if s.IsLeader() {
+			if err := s.reconcile(); err != nil {
+				t.Fatalf("err: %v", err)
+			}
+			kicked = true
+		}
+	}
+	if !kicked {
+		t.Fatalf("can't reconcile again")
+	}
+
+	// Make sure the client gets registered again.
+	retry.Run(t, func(r *retry.R) {
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if node == nil {
+			r.Fatal("client not registered")
+		}
+	})
 }
