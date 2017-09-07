@@ -5,7 +5,9 @@ package consul
 import (
 	"fmt"
 	"net"
+	"time"
 
+	"github.com/armon/go-metrics"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/serf/serf"
 )
@@ -120,4 +122,49 @@ func (s *Server) floodSegments(config *Config) {
 		}
 		go s.Flood(addrFn, portFn, s.segmentLAN[segment.Name])
 	}
+}
+
+// reconcile is used to reconcile the differences between Serf membership and
+// what is reflected in our strongly consistent store. Mainly we need to ensure
+// all live nodes are registered, all failed nodes are marked as such, and all
+// left nodes are de-registered.
+func (s *Server) reconcile() (err error) {
+	defer metrics.MeasureSince([]string{"consul", "leader", "reconcile"}, time.Now())
+
+	// This version reconciles across all the segments, unlike the OSS
+	// version. Note that LANMembersAllSegments *won't* return the
+	// servers multiple times (only for the default segment), so this should
+	// be robust to spurious server events in other segments.
+	members, err := s.LANMembersAllSegments()
+	if err != nil {
+		return err
+	}
+
+	// For multiple segments it's possible to have a member that has left
+	// one segment and is alive in another. We give priority to alive ones
+	// so that we don't flap for that case.
+	knownMembers := make(map[string]struct{}, len(members))
+	aliveMembers := make(map[string]struct{}, len(members))
+	for _, member := range members {
+		knownMembers[member.Name] = struct{}{}
+		if member.Status == serf.StatusAlive {
+			aliveMembers[member.Name] = struct{}{}
+		}
+	}
+
+	// Now we can reconcile, skipping non-alive statuses if that member is
+	// alive in some segment.
+	for _, member := range members {
+		_, knownAlive := aliveMembers[member.Name]
+		if knownAlive && (member.Status != serf.StatusAlive) {
+			continue
+		}
+		if err := s.reconcileMember(member); err != nil {
+			return err
+		}
+	}
+
+	// Reconcile any members that have been reaped while we were not the
+	// leader.
+	return s.reconcileReaped(knownMembers)
 }
