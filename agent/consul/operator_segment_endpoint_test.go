@@ -16,7 +16,7 @@ import (
 
 func TestOperator_SegmentList(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(conf *Config) {
-		segment := &NetworkSegment{
+		segment := NetworkSegment{
 			Name:      "alpha",
 			Bind:      "127.0.0.1",
 			Advertise: "127.0.0.1",
@@ -29,7 +29,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
 		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
 
-		conf.Segments = []*NetworkSegment{segment}
+		conf.Segments = []NetworkSegment{segment}
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -56,7 +56,7 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "deny"
 
-		segment := &NetworkSegment{
+		segment := NetworkSegment{
 			Name:      "alpha",
 			Bind:      "127.0.0.1",
 			Advertise: "127.0.0.1",
@@ -69,7 +69,7 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
 		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
 
-		c.Segments = []*NetworkSegment{segment}
+		c.Segments = []NetworkSegment{segment}
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
