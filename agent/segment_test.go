@@ -8,7 +8,7 @@ import (
 	"github.com/pascaldekloe/goe/verify"
 )
 
-func TestDecodeConfig_Segments(t *testing.T) {
+func TestSegment_DecodeConfig(t *testing.T) {
 	tests := []struct {
 		desc             string
 		in               string
@@ -52,7 +52,7 @@ func TestDecodeConfig_Segments(t *testing.T) {
 	}
 }
 
-func TestDecodeConfig_ValidateSegments(t *testing.T) {
+func TestSegment_Validate(t *testing.T) {
 	t.Parallel()
 	tooManySegments := &Config{Server: true}
 	for i := 0; i < SegmentLimit+1; i++ {
@@ -98,4 +98,83 @@ func TestDecodeConfig_ValidateSegments(t *testing.T) {
 	if err := ValidateSegments(duplicateNames); !strings.Contains(err.Error(), "name \"asdf\" given multiple times") {
 		t.Fatalf("bad: %v", err)
 	}
+}
+
+func TestSegment_Keyring(t *testing.T) {
+	t.Parallel()
+
+	key := "tbLJg26ZJyJ9pK3qhc9jig=="
+	makeConfig := func() *Config {
+		config := TestConfig()
+		config.Segments = []NetworkSegment{
+			NetworkSegment{
+				Name: "alpha",
+			},
+		}
+		return config
+	}
+
+	// Should be no configured keyring file by default.
+	t.Run("no keys", func(t *testing.T) {
+		a1 := &TestAgent{Name: t.Name(), Config: makeConfig()}
+		a1.Start()
+		defer a1.Shutdown()
+
+		c1 := a1.consulConfig()
+		if c1.SerfLANConfig.KeyringFile != "" {
+			t.Fatalf("bad: %#v", c1.SerfLANConfig.KeyringFile)
+		}
+		if c1.SerfLANConfig.MemberlistConfig.Keyring != nil {
+			t.Fatalf("keyring should not be loaded")
+		}
+		if c1.SerfWANConfig.KeyringFile != "" {
+			t.Fatalf("bad: %#v", c1.SerfLANConfig.KeyringFile)
+		}
+		if c1.SerfWANConfig.MemberlistConfig.Keyring != nil {
+			t.Fatalf("keyring should not be loaded")
+		}
+		if c1.Segments[0].SerfConfig.KeyringFile != "" {
+			t.Fatalf("should never have a keyring file")
+		}
+		if c1.Segments[0].SerfConfig.MemberlistConfig.Keyring != nil {
+			t.Fatalf("should not have a keyring")
+		}
+	})
+
+	// Server should auto-load LAN and WAN keyring files, and apply the LAN
+	// key to the segment.
+	t.Run("server with keys", func(t *testing.T) {
+		a2 := &TestAgent{Name: t.Name(), Config: makeConfig(), Key: key}
+		a2.Start()
+		defer a2.Shutdown()
+
+		c2 := a2.consulConfig()
+		if c2.SerfLANConfig.KeyringFile == "" {
+			t.Fatalf("should have keyring file")
+		}
+		if c2.SerfLANConfig.MemberlistConfig.Keyring == nil {
+			t.Fatalf("keyring should be loaded")
+		}
+		if err := checkForKey(key, c2.SerfLANConfig.MemberlistConfig.Keyring); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if c2.SerfWANConfig.KeyringFile == "" {
+			t.Fatalf("should have keyring file")
+		}
+		if c2.SerfWANConfig.MemberlistConfig.Keyring == nil {
+			t.Fatalf("keyring should be loaded")
+		}
+		if err := checkForKey(key, c2.SerfWANConfig.MemberlistConfig.Keyring); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if c2.Segments[0].SerfConfig.KeyringFile != "" {
+			t.Fatalf("should never have a keyring file")
+		}
+		if c2.Segments[0].SerfConfig.MemberlistConfig.Keyring == nil {
+			t.Fatalf("keyring should be loaded")
+		}
+		if err := checkForKey(key, c2.Segments[0].SerfConfig.MemberlistConfig.Keyring); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	})
 }
