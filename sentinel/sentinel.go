@@ -65,8 +65,8 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 		// Policy is not ready, meaning we need to parse and set this up.
 		f, fset, err := se.sentinel.Compile("policy", policy)
 		if err != nil {
-			// We validate policies on write, so this shouldn't happen . We
-			// log this too since this is a definite error.S
+			// We validate policies on write, so this shouldn't happen.
+			// We log this too since this is a definite error.
 			se.logger.Printf(
 				"[ERR] consul.sentinel: failed to parse policy %q after write: %s",
 				policy, err)
@@ -80,6 +80,9 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 		// If we have a level, set the enforcement level
 		if isValidEnforcementLevel(enforcementLevel) {
 			p.SetLevel(sentinel.EnforcementLevel(enforcementLevel))
+		} else {
+			se.logger.Printf("[ERR] consul.sentinel: unknown enforcement level :%v", enforcementLevel)
+			return false
 		}
 
 		// Set ready, check for errors since this will validate the policy

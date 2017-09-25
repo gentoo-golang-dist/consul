@@ -5,11 +5,11 @@ package sentinel
 import (
 	"log"
 	"os"
-	"reflect"
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/sentinel"
+	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestACLPolicy_Sentinel_HCL(t *testing.T) {
@@ -35,9 +35,7 @@ func TestACLPolicy_Sentinel_HCL(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if !reflect.DeepEqual(out, exp) {
-		t.Fatalf("bad: %#v %#v", out, exp)
-	}
+	verify.Values(t, "", out, exp)
 }
 
 func TestACLPolicy_Sentinel_JSON(t *testing.T) {
@@ -70,7 +68,5 @@ func TestACLPolicy_Sentinel_JSON(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if !reflect.DeepEqual(out, exp) {
-		t.Fatalf("bad: %#v %#v", out, exp)
-	}
+	verify.Values(t, "", out, exp)
 }

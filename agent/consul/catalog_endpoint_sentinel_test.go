@@ -97,7 +97,7 @@ func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
 		var out struct{}
 
 		err := msgpackrpc.CallWithCodec(codec, "Catalog.Register", &arg, &out)
-		if err == nil || err.Error() != acl.ErrPermissionDenied.Error() {
+		if err == nil || !acl.IsErrPermissionDenied(err) {
 			t.Fatalf("Test case %+v failed, got err: %v, expected: %v", tc, err, acl.ErrPermissionDenied)
 		}
 	}
