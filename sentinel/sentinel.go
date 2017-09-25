@@ -70,6 +70,7 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 			se.logger.Printf(
 				"[ERR] consul.sentinel: failed to parse policy %q after write: %s",
 				policy, err)
+			p.Unlock()
 			return false
 		}
 
