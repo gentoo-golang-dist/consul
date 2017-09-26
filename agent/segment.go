@@ -23,6 +23,10 @@ func ValidateSegments(conf *Config) error {
 		if _, ok := names[segment.Name]; ok {
 			return fmt.Errorf("Segment name %q given multiple times. Segment names must be unique.", segment.Name)
 		}
+
+		if segment.Port <= 0 {
+			return fmt.Errorf("Invalid port number %v, must be > 0 ", segment.Port)
+		}
 		names[segment.Name] = struct{}{}
 
 		previous, ok := takenPorts[segment.Port]

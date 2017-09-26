@@ -96,6 +96,17 @@ func TestSegment_Validate(t *testing.T) {
 	if err := ValidateSegments(duplicateNames); !strings.Contains(err.Error(), "name \"asdf\" given multiple times") {
 		t.Fatalf("bad: %v", err)
 	}
+
+	missingPort := &Config{
+		Segments: []NetworkSegment{
+			{Name: "asdf", Port: 1234},
+			{Name: "qwer"},
+		},
+		Server: true,
+	}
+	if err := ValidateSegments(missingPort); !strings.Contains(err.Error(), "Invalid port number 0, must be > 0") {
+		t.Fatalf("bad: %v", err)
+	}
 }
 
 func TestSegment_Keyring(t *testing.T) {
