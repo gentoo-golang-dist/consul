@@ -40,9 +40,7 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
-	for _, s := range []*Server{s1, s2, s3} {
-		retry.Run(t, func(r *retry.R) { r.Check(wantPeers(s, 3)) })
-	}
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3})) })
 
 	// Wait twice the server stabilization threshold to give the server
 	// time to be promoted
@@ -95,13 +93,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	defer os.RemoveAll(dir4)
 	defer s3.Shutdown()
 
-	joinLAN(t, s2, s1)
-	joinLAN(t, s3, s1)
-	for _, s := range []*Server{s1, s2, s3} {
-		retry.Run(t, func(r *retry.R) { r.Check(wantPeers(s, 3)) })
-	}
-
-	// Wait past the stabilization time to give the servers a chance to be promoted
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	setAZ := func(az string, server *Server) {
@@ -122,6 +113,11 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	setAZ("west", s3)
 	setAZ("west-2", s4)
 
+	joinLAN(t, s2, s1)
+	joinLAN(t, s3, s1)
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3})) })
+
+	// Wait past the stabilization time to give the servers a chance to be promoted
 	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
 
 	// Neither server should be promoted yet
@@ -144,12 +140,10 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 
 	// Join the 4th server
 	joinLAN(t, s4, s1)
-	for _, s := range []*Server{s1, s2, s3, s4} {
-		retry.Run(t, func(r *retry.R) { r.Check(wantPeers(s, 4)) })
-	}
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3, s4})) })
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
-	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
+	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
 
 	// Now s4 and one of s2/s3 should be a voter
 	{
