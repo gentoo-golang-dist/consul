@@ -5,16 +5,18 @@ import (
 	"strings"
 	"testing"
 
+	"fmt"
+
+	"github.com/hashicorp/consul/test/porter"
 	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestSegment_DecodeConfig(t *testing.T) {
 	tests := []struct {
-		desc             string
-		in               string
-		c                *Config
-		err              error
-		parseTemplateErr error
+		desc string
+		in   string
+		c    *Config
+		err  error
 	}{
 		{
 			in: `{"segment":"thing"}`,
@@ -41,10 +43,6 @@ func TestSegment_DecodeConfig(t *testing.T) {
 			c, err := DecodeConfig(strings.NewReader(tt.in))
 			if got, want := err, tt.err; !reflect.DeepEqual(got, want) {
 				t.Fatalf("got error %v want %v", got, want)
-			}
-			err = c.ResolveTmplAddrs()
-			if got, want := err, tt.parseTemplateErr; !reflect.DeepEqual(got, want) {
-				t.Fatalf("got error %v on ResolveTmplAddrs, expected %v", err, want)
 			}
 			got, want := c, tt.c
 			verify.Values(t, "", got, want)
@@ -104,19 +102,26 @@ func TestSegment_Keyring(t *testing.T) {
 	t.Parallel()
 
 	key := "tbLJg26ZJyJ9pK3qhc9jig=="
-	makeConfig := func() *Config {
-		config := TestConfig()
-		config.Segments = []NetworkSegment{
-			NetworkSegment{
-				Name: "alpha",
-			},
-		}
-		return config
-	}
 
 	// Should be no configured keyring file by default.
 	t.Run("no keys", func(t *testing.T) {
-		a1 := &TestAgent{Name: t.Name(), Config: makeConfig()}
+		ports, err := porter.RandomPorts(1)
+		if err != nil {
+			panic(err)
+		}
+		hclConfig := `
+			bind_addr = "127.0.0.1"
+			advertise_addr = "127.0.0.1"
+			datacenter = "dc1"
+			bootstrap = true
+			server = true
+			performance {
+				raft_multiplier = 1
+			}
+			segments = [{ name = "alpha"
+	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
+
+		a1 := &TestAgent{Name: t.Name(), HCL: hclConfig}
 		a1.Start()
 		defer a1.Shutdown()
 
@@ -144,7 +149,22 @@ func TestSegment_Keyring(t *testing.T) {
 	// Server should auto-load LAN and WAN keyring files, and apply the LAN
 	// key to the segment.
 	t.Run("server with keys", func(t *testing.T) {
-		a2 := &TestAgent{Name: t.Name(), Config: makeConfig(), Key: key}
+		ports, err := porter.RandomPorts(1)
+		if err != nil {
+			panic(err)
+		}
+		hclConfig := `
+			bind_addr = "127.0.0.1"
+			advertise_addr = "127.0.0.1"
+			datacenter = "dc1"
+			bootstrap = true
+			server = true
+			performance {
+				raft_multiplier = 1
+			}
+			segments = [{ name = "alpha"
+	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
+		a2 := &TestAgent{Name: t.Name(), HCL: hclConfig, Key: key}
 		a2.Start()
 		defer a2.Shutdown()
 

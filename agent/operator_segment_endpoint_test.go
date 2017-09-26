@@ -5,13 +5,16 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"fmt"
+
+	"github.com/hashicorp/consul/test/porter"
 	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
 	t.Parallel()
 	t.Run("only default segment", func(t *testing.T) {
-		a := NewTestAgent(t.Name(), nil)
+		a := NewTestAgent(t.Name(), "")
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
@@ -33,22 +36,30 @@ func TestOperator_SegmentList(t *testing.T) {
 		}
 		verify.Values(t, "", r, []string{""})
 	})
+	ports, err := porter.RandomPorts(2)
+	if err != nil {
+		panic(err)
+	}
+	hclConfig := `
+			bind_addr = "127.0.0.1"
+			advertise_addr = "127.0.0.1"
+			datacenter = "dc1"
+			bootstrap = true
+			server = true
+			performance {
+				raft_multiplier = 1
+			}
+			segments = [{ name = "alpha"
+		                              bind = "127.0.0.1"
+		                              advertise = "127.0.0.1"
+	                                  port = ` + fmt.Sprintf("%d", ports[0]) + ` },
+		                             { name = "beta"
+		                              bind = "127.0.0.1"
+		                              advertise ="127.0.0.1"
+	                                  port = ` + fmt.Sprintf("%d", ports[1]) + `} ]`
 
 	t.Run("several areas", func(t *testing.T) {
-		cfg := TestConfig()
-		cfg.Segments = []NetworkSegment{
-			{
-				Name:      "alpha",
-				Bind:      "127.0.0.1",
-				Advertise: "127.0.0.1",
-			},
-			{
-				Name:      "beta",
-				Bind:      "127.0.0.1",
-				Advertise: "127.0.0.1",
-			},
-		}
-		a := NewTestAgent(t.Name(), cfg)
+		a := NewTestAgent(t.Name(), hclConfig)
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
