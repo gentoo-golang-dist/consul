@@ -174,6 +174,9 @@ func (b *Builder) ReadPath(path string) error {
 // ReadFile parses a JSON or HCL config file and appends it to the list of
 // config sources.
 func (b *Builder) ReadFile(path string) error {
+	if !strings.HasSuffix(path, ".json") && !strings.HasSuffix(path, ".hcl") {
+		return fmt.Errorf(`Missing or invalid file extension for %q. Please use ".json" or ".hcl".`, path)
+	}
 	data, err := ioutil.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("config: ReadFile failed on %s: %s", path, err)
@@ -229,6 +232,19 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 		if err != nil {
 			return RuntimeConfig{}, fmt.Errorf("Error parsing %s: %s", s.Name, err)
 		}
+
+		// if we have a single 'check' or 'service' we need to add them to the
+		// list of checks and services first since we cannot merge them
+		// generically and later values would clobber earlier ones.
+		if c2.Check != nil {
+			c2.Checks = append(c2.Checks, *c2.Check)
+			c2.Check = nil
+		}
+		if c2.Service != nil {
+			c2.Services = append(c2.Services, *c2.Service)
+			c2.Service = nil
+		}
+
 		c = Merge(c, c2)
 	}
 
@@ -551,7 +567,7 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 		EnableDebug:                 b.boolVal(c.EnableDebug),
 		EnableScriptChecks:          b.boolVal(c.EnableScriptChecks),
 		EnableSyslog:                b.boolVal(c.EnableSyslog),
-		EnableUI:                    b.boolVal(c.EnableUI),
+		EnableUI:                    b.boolVal(c.UI),
 		EncryptKey:                  b.stringVal(c.EncryptKey),
 		EncryptVerifyIncoming:       b.boolVal(c.EncryptVerifyIncoming),
 		EncryptVerifyOutgoing:       b.boolVal(c.EncryptVerifyOutgoing),
