@@ -15,6 +15,7 @@ func TestOperator_SegmentList(t *testing.T) {
 				Name:      "alpha",
 				Bind:      "127.0.0.1",
 				Advertise: "127.0.0.1",
+				Port:      1234,
 			},
 		}
 	})
