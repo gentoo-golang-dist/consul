@@ -9,8 +9,7 @@ import (
 // OperatorSegmentList lists the available network segments
 func (s *HTTPServer) OperatorSegmentList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	if req.Method != http.MethodGet {
-		resp.WriteHeader(http.StatusMethodNotAllowed)
-		return nil, nil
+		return nil, MethodNotAllowedError{req.Method, []string{"GET"}}
 	}
 
 	var args structs.DCSpecificRequest

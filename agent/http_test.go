@@ -381,9 +381,9 @@ func TestHTTPAPI_MethodNotAllowed(t *testing.T) {
 		{"PUT", "/v1/txn"},
 
 		// enterprise only
-		// {"GET POST", "/v1/operator/area"},
-		// {"GET PUT DELETE", "/v1/operator/area/"},
-		// {"GET", "/v1/operator/area/xxx/members"},
+		{"GET POST", "/v1/operator/area"},
+		{"GET PUT DELETE", "/v1/operator/area/"},
+		{"GET", "/v1/operator/area/xxx/members"},
 	}
 
 	a := NewTestAgent(t.Name(), `acl_datacenter = "dc1"`)

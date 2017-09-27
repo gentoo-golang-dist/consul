@@ -107,8 +107,7 @@ func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Req
 		return s.operatorAreaList(resp, req)
 
 	default:
-		resp.WriteHeader(http.StatusMethodNotAllowed)
-		return nil, nil
+		return nil, MethodNotAllowedError{req.Method, []string{"POST", "GET"}}
 	}
 }
 
@@ -212,6 +211,13 @@ func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Re
 	}
 	areaID := types.AreaID(rawID)
 
+	if members && req.Method != "GET" {
+		return nil, MethodNotAllowedError{req.Method, []string{"GET"}}
+	}
+	if join && req.Method != "PUT" {
+		return nil, MethodNotAllowedError{req.Method, []string{"PUT"}}
+	}
+
 	switch req.Method {
 	case "GET":
 		if members {
@@ -231,7 +237,6 @@ func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Re
 		}
 
 	default:
-		resp.WriteHeader(http.StatusMethodNotAllowed)
-		return nil, nil
+		return nil, MethodNotAllowedError{req.Method, []string{"PUT", "DELETE", "GET"}}
 	}
 }
