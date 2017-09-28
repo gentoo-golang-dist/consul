@@ -3,13 +3,12 @@
 package sentinel
 
 import (
-	"fmt"
-	"log"
-	"time"
-
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"log"
+	"time"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/sentinel/sentinel"
