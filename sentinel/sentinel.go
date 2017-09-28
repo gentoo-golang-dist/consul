@@ -85,7 +85,7 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 
 		// Set ready, check for errors since this will validate the policy
 		if err := p.SetReady(); err != nil {
-			se.logger.Printf("Error when preparing sentinel policy :%v", err)
+			se.logger.Printf("[ERR] consul.sentinel: Error when preparing sentinel policy :%v", err)
 			return false
 		}
 
