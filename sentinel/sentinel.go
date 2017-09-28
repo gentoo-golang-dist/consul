@@ -54,9 +54,9 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 
 	policyId := md5Hash(policy, enforcementLevel)
 	p := se.sentinel.Policy(policyId)
-	var result []*sentinel.Policy
+	var ps []*sentinel.Policy
 	if p.Ready() {
-		result = append(result, p)
+		ps = append(ps, p)
 	} else {
 		// Policy is not ready, meaning we need to parse and set this up.
 		f, fset, err := se.sentinel.Compile("policy", policy)
@@ -87,9 +87,17 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 			return false
 		}
 
-		result = append(result, p)
+		ps = append(ps, p)
 	}
-	err := se.evalInternal(result, injectedData, enforcementLevel)
+	// Defer unlocking
+	if len(ps) > 0 {
+		defer func() {
+			for _, p := range ps {
+				p.Unlock()
+			}
+		}()
+	}
+	err := se.evalInternal(ps, injectedData, enforcementLevel)
 	if err != nil {
 		se.logger.Printf("Sentinel policy evaluation error:%v", err)
 		return false
@@ -98,7 +106,13 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 }
 
 func isValidEnforcementLevel(enforcementLevel string) bool {
-	return enforcementLevel == string(sentinel.Advisory) || enforcementLevel == string(sentinel.HardMandatory) || enforcementLevel == string(sentinel.SoftMandatory)
+	switch sentinel.EnforcementLevel(enforcementLevel) {
+	case sentinel.Advisory, sentinel.HardMandatory, sentinel.SoftMandatory:
+		return true
+	default:
+		return false
+	}
+
 }
 
 // Evaluate runs the Sentinel policies, returning a non-nil error
@@ -109,15 +123,6 @@ func (se *SentinelEvaluator) evalInternal(ps []*sentinel.Policy, injectedData ma
 	// No policies? Do nothing.
 	if len(ps) == 0 {
 		return nil
-	}
-
-	// Defer unlocking all policies
-	if len(ps) > 0 {
-		defer func() {
-			for _, p := range ps {
-				p.Unlock()
-			}
-		}()
 	}
 
 	// Evaluate the policies

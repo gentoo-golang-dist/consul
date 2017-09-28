@@ -15,6 +15,7 @@ import (
 )
 
 func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
+	t.Skip()
 	t.Parallel()
 	testCases := []struct {
 		aclPolicy   string
@@ -104,6 +105,7 @@ func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
 }
 
 func TestCatalog_Register_SentinelServiceAllow(t *testing.T) {
+	t.Skip()
 	t.Parallel()
 	testCases := []struct {
 		aclPolicy   string
