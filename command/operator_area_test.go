@@ -17,7 +17,7 @@ func TestOperator_Area_Implements(t *testing.T) {
 var validUUID = regexp.MustCompile(`[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}`)
 
 func TestOperator_Area_CRUD(t *testing.T) {
-	a1 := agent.NewTestAgent(t.Name(), nil)
+	a1 := agent.NewTestAgent(t.Name(), "")
 	defer a1.Shutdown()
 
 	// Create an area.

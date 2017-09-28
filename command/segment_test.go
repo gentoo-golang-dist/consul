@@ -4,25 +4,36 @@ import (
 	"strings"
 	"testing"
 
+	"fmt"
+
 	"github.com/hashicorp/consul/agent"
+	"github.com/hashicorp/consul/test/porter"
 )
 
 func TestSegment_Members(t *testing.T) {
 	t.Parallel()
-	cfg := agent.TestConfig()
-	cfg.Segments = []agent.NetworkSegment{
-		{
-			Name:      "alpha",
-			Bind:      "127.0.0.1",
-			Advertise: "127.0.0.1",
-		},
-		{
-			Name:      "beta",
-			Bind:      "127.0.0.1",
-			Advertise: "127.0.0.1",
-		},
+	ports, err := porter.RandomPorts(2)
+	if err != nil {
+		panic(err)
 	}
-	a1 := agent.NewTestAgent(t.Name(), cfg)
+	hclConfig := `
+			bind_addr = "127.0.0.1"
+			advertise_addr = "127.0.0.1"
+			datacenter = "dc1"
+			bootstrap = true
+			server = true
+			performance {
+				raft_multiplier = 1
+			}
+			segments = [{ name = "alpha"
+		                              bind = "127.0.0.1"
+		                              advertise = "127.0.0.1"
+	                                  port = ` + fmt.Sprintf("%d", ports[0]) + ` },
+		                             { name = "beta"
+		                              bind = "127.0.0.1"
+		                              advertise ="127.0.0.1"
+	                                  port = ` + fmt.Sprintf("%d", ports[1]) + `} ]`
+	a1 := agent.NewTestAgent(t.Name(), hclConfig)
 	defer a1.Shutdown()
 
 	// Not specifying a segment
@@ -88,13 +99,17 @@ func TestSegment_Members(t *testing.T) {
 	}
 
 	// Start a second agent joining as a client on a segment
-	cfg2 := agent.TestConfig()
-	cfg2.Segment = "alpha"
-	cfg2.Server = false
-	a2 := agent.NewTestAgent(t.Name(), cfg2)
+	clientHclConfig := `
+			bind_addr = "127.0.0.1"
+			advertise_addr = "127.0.0.1"
+			datacenter = "dc1"
+			server = false
+	        bootstrap = false
+			segment = "alpha"`
+	a2 := agent.NewTestAgent(t.Name(), clientHclConfig)
 	defer a2.Shutdown()
 
-	_, err := a2.JoinLAN([]string{a1.SegmentAddr("alpha")})
+	_, err = a2.JoinLAN([]string{a1.SegmentAddr("alpha")})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
