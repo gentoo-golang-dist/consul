@@ -28,7 +28,7 @@ func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = " import \"strings\"
-				main = rule { strings.has_suffix(service,\"svc\") } "
+				main = rule { strings.has_suffix(service.service,\"svc\") } "
 			}
 			}`,
 			serviceName: "foo",
@@ -39,7 +39,7 @@ func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = "
-						main = rule { node_meta[\"team\"] == \"Blue Team\" } "
+						main = rule { node.meta[\"team\"] == \"Blue Team\" } "
 			}
 			}`,
 			serviceName: "foosvc",
@@ -51,7 +51,7 @@ func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = " import \"strings\"
-				main = rule { strings.has_suffix(node,\"awesome\") } "
+				main = rule { strings.has_suffix(node.node,\"awesome\") } "
 			}
 			}`,
 			serviceName: "foo",
@@ -62,7 +62,7 @@ func TestCatalog_Register_SentinelServiceDeny(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = "
-						main = rule { tags contains \"Shard A\" } "
+						main = rule { service.tags contains \"Shard A\" } "
 			}
 			}`,
 			serviceName: "foosvc",
@@ -117,7 +117,7 @@ func TestCatalog_Register_SentinelServiceAllow(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = " import \"strings\"
-				main = rule { strings.has_suffix(service,\"svc\") } "
+				main = rule { strings.has_suffix(service.service,\"svc\") } "
 			}
 			}`,
 			serviceName: "foosvc",
@@ -128,7 +128,7 @@ func TestCatalog_Register_SentinelServiceAllow(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = "
-						main = rule { node_meta[\"team\"] == \"Blue Team\" } "
+						main = rule { node.meta[\"team\"] == \"Blue Team\" } "
 			}
 			}`,
 			serviceName: "foo",
@@ -140,7 +140,7 @@ func TestCatalog_Register_SentinelServiceAllow(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = " import \"strings\"
-				main = rule { strings.has_suffix(node,\"awesome\") } "
+				main = rule { strings.has_suffix(node.node,\"awesome\") } "
 			}
 			}`,
 			serviceName: "foo",
@@ -151,7 +151,7 @@ func TestCatalog_Register_SentinelServiceAllow(t *testing.T) {
 			policy = "write"
 			sentinel {
 				code = "
-						main = rule { tags contains \"Shard A\" } "
+						main = rule { service.tags contains \"Shard A\" } "
 			}
 			}`,
 			serviceName: "foosvc",

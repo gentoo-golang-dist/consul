@@ -5,12 +5,10 @@ package sentinel
 import (
 	"crypto/md5"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log"
 	"time"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/sentinel/sentinel"
 )
 
@@ -91,34 +89,12 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 
 		result = append(result, p)
 	}
-	sentinelData := unpackInjectedVars(injectedData)
-	err := se.evalInternal(result, sentinelData, enforcementLevel)
+	err := se.evalInternal(result, injectedData, enforcementLevel)
 	if err != nil {
 		se.logger.Printf("Sentinel policy evaluation error:%v", err)
 		return false
 	}
 	return true
-}
-
-func unpackInjectedVars(injectedData map[string]interface{}) map[string]interface{} {
-	ret := make(map[string]interface{})
-	for key, value := range injectedData {
-		switch data := value.(type) {
-		case int, string, bool, uint64:
-			ret[key] = value
-		case *api.Node:
-			ret["node_id"] = data.ID
-			ret["node"] = data.Node
-			ret["node_meta"] = data.Meta
-		case *api.AgentService:
-			ret["service"] = data.Service
-			ret["tags"] = data.Tags
-			ret["service_id"] = data.ID
-			ret["port"] = data.Port
-			ret["address"] = data.Address
-		}
-	}
-	return ret
 }
 
 func isValidEnforcementLevel(enforcementLevel string) bool {
@@ -151,7 +127,7 @@ func (se *SentinelEvaluator) evalInternal(ps []*sentinel.Policy, injectedData ma
 	if !result.Result {
 		// We check the result first because if it failed and contains
 		// an error then our result trace below will show the error message.
-		return fmt.Errorf("%s\n\n%s", errors.New(errPermissionDenied), result.String())
+		return fmt.Errorf("%s\n\n%s", "Sentinel Policy Evaluation Failed", result.String())
 	}
 	if result.Error != nil {
 		return result.Error
