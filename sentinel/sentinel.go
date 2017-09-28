@@ -19,7 +19,6 @@ type SentinelEvaluator struct {
 	logger   *log.Logger
 }
 
-const errPermissionDenied = "Permission denied"
 const evalTimeout = 1 * time.Minute
 
 func New(logger *log.Logger) Evaluator {
