@@ -321,29 +321,35 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 	if !isIPAddr(bindAddrs[0]) {
 		return RuntimeConfig{}, fmt.Errorf("bind_addr must be an ip address")
 	}
-
-	bindAddr := bindAddrs[0].(*net.IPAddr)
-
-	var addrtyp string
-	var detect func() ([]*net.IPAddr, error)
-	switch {
-	case ipaddr.IsAnyV4(c.BindAddr) || ipaddr.IsAnyV4(bindAddr):
-		addrtyp = "private IPv4"
-		detect = b.GetPrivateIPv4
-		if detect == nil {
-			detect = ipaddr.GetPrivateIPv4
-		}
-
-	case ipaddr.IsAnyV6(c.BindAddr) || ipaddr.IsAnyV6(bindAddr):
-		addrtyp = "public IPv6"
-		detect = b.GetPublicIPv6
-		if detect == nil {
-			detect = ipaddr.GetPublicIPv6
-		}
+	if ipaddr.IsAny(b.stringVal(c.AdvertiseAddrLAN)) {
+		return RuntimeConfig{}, fmt.Errorf("Advertise address cannot be 0.0.0.0, :: or [::]")
+	}
+	if ipaddr.IsAny(b.stringVal(c.AdvertiseAddrWAN)) {
+		return RuntimeConfig{}, fmt.Errorf("Advertise WAN address cannot be 0.0.0.0, :: or [::]")
 	}
 
-	advertiseAddr := bindAddr
-	if detect != nil {
+	bindAddr := bindAddrs[0].(*net.IPAddr)
+	advertiseAddr := b.makeIPAddr(b.expandFirstIP("advertise_addr", c.AdvertiseAddrLAN), bindAddr)
+	if ipaddr.IsAny(advertiseAddr) {
+
+		var addrtyp string
+		var detect func() ([]*net.IPAddr, error)
+		switch {
+		case ipaddr.IsAnyV4(advertiseAddr):
+			addrtyp = "private IPv4"
+			detect = b.GetPrivateIPv4
+			if detect == nil {
+				detect = ipaddr.GetPrivateIPv4
+			}
+
+		case ipaddr.IsAnyV6(advertiseAddr):
+			addrtyp = "public IPv6"
+			detect = b.GetPublicIPv6
+			if detect == nil {
+				detect = ipaddr.GetPublicIPv6
+			}
+		}
+
 		advertiseAddrs, err := detect()
 		if err != nil {
 			return RuntimeConfig{}, fmt.Errorf("Error detecting %s address: %s", addrtyp, err)
