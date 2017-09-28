@@ -208,13 +208,13 @@ func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Re
 	areaID := types.AreaID(rawID)
 
 	switch {
-	case strings.HasSuffix(path, "/members"):
+	case strings.HasSuffix(path, operatorAreaMembersSuffix):
 		if req.Method != "GET" {
 			return nil, MethodNotAllowedError{req.Method, []string{"GET"}}
 		}
 		return s.operatorAreaMembers(areaID, resp, req)
 
-	case strings.HasSuffix(path, "/join"):
+	case strings.HasSuffix(path, operatorAreaJoinSuffix):
 		if req.Method != "PUT" {
 			return nil, MethodNotAllowedError{req.Method, []string{"PUT"}}
 		}
