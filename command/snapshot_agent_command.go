@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/configutil"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
@@ -61,6 +62,11 @@ Config File Options:
       "http_addr": "127.0.0.1:8500",
       "token": "",
       "datacenter": "",
+      "ca_file": "",
+      "ca_path": "",
+      "cert_file": "",
+      "key_file": "",
+      "tls_server_name": "",
       "log": {
         "level": "INFO",
         "enable_syslog": false,
@@ -273,17 +279,10 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	}
 	logger := log.New(logOutput, "", log.LstdFlags)
 
-	// TODO (slackpad) - When we got command/base from OSS, we removed the
-	// config util duplication, but we can't use the base command itself
-	// because we also load configuration from files, and we can't poke in
-	// to the HTTP client variables in base.Command. For now we've fixed the
-	// token bug by checking for a non-empty string, so this gets close to
-	// base.Command behavior, but we should either extend base.Command to
-	// maybe have support for parsing config files, or we should have a way
-	// to hook in to the API settings.
-
 	// Create the HTTP client.
-	client, err := c.BaseCommand.HTTPClient()
+	clientConf := config.ClientConfig()
+	c.BaseCommand.MergeHTTPConfig(clientConf)
+	client, err := api.NewClient(clientConf)
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
 		return 1
