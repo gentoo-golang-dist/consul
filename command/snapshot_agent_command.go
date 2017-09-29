@@ -1,30 +1,28 @@
-package snapshot_agent
+package command
 
 import (
-	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
 	"strings"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/configutil"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/cli"
 )
 
-// Command is a cli.Command implementation that is used to run a long-running
+// SnapshotAgentCommand is a cli.Command implementation that is used to run a long-running
 // process or one-shot batch process that takes periodic snapshots of a cluster
 // and optionally pushes them to offsite storage, with rotation.
-type Command struct {
+type SnapshotAgentCommand struct {
+	BaseCommand
 	ShutdownCh   <-chan struct{}
-	UI           cli.Ui
 	HumanVersion string
 }
 
 // Help returns information about this command's configuration and usage.
-func (c *Command) Help() string {
+func (c *SnapshotAgentCommand) Help() string {
 	helpText := `
 Usage: consul snapshot agent [options]
 
@@ -42,29 +40,6 @@ Usage: consul snapshot agent [options]
   snapshot operations.
 
   For a full list of options and examples, please see the Consul documentation.
-
-API Options:
-
-  -http-addr=<addr>       Address of the Consul agent with the port. This can
-                          be an IP address or DNS address, but it must include
-                          the port. This can also be specified via the
-                          CONSUL_HTTP_ADDR environment variable. The default
-                          value is 127.0.0.1:8500.
-
-  -datacenter=<name>      Name of the datacenter to query. If unspecified, the
-                          query will default to the datacenter of the Consul
-                          agent at the HTTP address.
-
-  -token=<value>          ACL token to use in the request. This can also be
-                          specified via the CONSUL_HTTP_TOKEN environment
-                          variable. If unspecified, the query will default to
-                          the token of the Consul agent at the HTTP address.
-
-  -stale                  Permit any Consul server (non-leader) to respond to
-                          this request. This allows for lower latency and higher
-                          throughput, but can result in stale data. This option
-                          has no effect on non-read operations. The default
-                          value is false.
 
 Config File Options:
 
@@ -200,17 +175,21 @@ Amazon S3 Storage Options:
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
 
-  -aws-s3-server-side-encryption  Enables server side encryption with AES-256, when storing snapshots to S3. Defaults to false.
+  -aws-s3-server-side-encryption  Enables server side encryption with AES-256,
+                                  when storing snapshots to S3. Defaults to false.
 
-  -aws-s3-static-snapshot-name    Static file name to use for snapshot files. If this is set, snapshots are always saved with the same name, and are not versioned or rotated.
-`
+  -aws-s3-static-snapshot-name    Static file name to use for snapshot files. If
+	                              this is set, snapshots are always saved with the
+	                              same name, and are not versioned or rotated.
+
+` + c.BaseCommand.Help()
 
 	return strings.TrimSpace(helpText)
 }
 
 // Synopsis returns a one line description of the command for higher-level
 // summaries of available commands.
-func (c *Command) Synopsis() string {
+func (c *SnapshotAgentCommand) Synopsis() string {
 	return "Periodically saves snapshots of Consul server state"
 }
 
@@ -223,7 +202,7 @@ type SnapshotAgentConfig struct {
 // code with the results of running the agent, which will be plumbed to the exit
 // code for the process. If you are not configured for one-shot mode this will
 // block until interrupted.
-func (c *Command) Run(args []string) int {
+func (c *SnapshotAgentCommand) Run(args []string) int {
 	c.UI = &cli.PrefixedUi{
 		OutputPrefix: "==> ",
 		InfoPrefix:   "    ",
@@ -231,8 +210,7 @@ func (c *Command) Run(args []string) int {
 		Ui:           c.UI,
 	}
 
-	cmdFlags := flag.NewFlagSet("agent", flag.ContinueOnError)
-	cmdFlags.Usage = func() { c.UI.Output(c.Help()) }
+	cmdFlags := c.BaseCommand.NewFlagSet(c)
 
 	// Config meta flags.
 	var configFiles configutil.AppendSliceValue
@@ -240,10 +218,7 @@ func (c *Command) Run(args []string) int {
 	cmdFlags.Var(&configFiles, "config-dir", "")
 
 	// Consul client flags.
-	var cmdConfig humanConfig
-	cmdFlags.Var(&cmdConfig.HTTPAddr, "http-addr", "")
-	cmdFlags.Var(&cmdConfig.Token, "token", "")
-	cmdFlags.Var(&cmdConfig.Datacenter, "datacenter", "")
+	var cmdConfig snapshot.HumanConfig
 
 	// Logging flags.
 	cmdFlags.Var(&cmdConfig.Log.Level, "log-level", "")
@@ -253,7 +228,6 @@ func (c *Command) Run(args []string) int {
 	// Snapshot agent flags.
 	cmdFlags.Var(&cmdConfig.Snapshot.Interval, "interval", "")
 	cmdFlags.Var(&cmdConfig.Snapshot.Retain, "retain", "")
-	cmdFlags.Var(&cmdConfig.Snapshot.AllowStale, "stale", "")
 	cmdFlags.Var(&cmdConfig.Snapshot.Service, "service", "")
 	cmdFlags.Var(&cmdConfig.Snapshot.DeregisterAfter, "deregister-after", "")
 	cmdFlags.Var(&cmdConfig.Snapshot.LockKey, "lock-key", "")
@@ -272,17 +246,17 @@ func (c *Command) Run(args []string) int {
 	cmdFlags.Var(&cmdConfig.S3.StaticSnapshotName, "aws-s3-static-snapshot-name", "")
 
 	// Parse and validate the flags.
-	if err := cmdFlags.Parse(args); err != nil {
+	if err := c.BaseCommand.Parse(args); err != nil {
 		return 1
 	}
 
 	// Config precedence is default -> config file(s) -> CLI flags.
-	config := DefaultConfig()
-	if err := MergeConfigPaths(config, []string(configFiles)); err != nil {
+	config := snapshot.DefaultConfig()
+	if err := snapshot.MergeConfigPaths(config, []string(configFiles)); err != nil {
 		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
 		return 1
 	}
-	MergeConfig(config, &cmdConfig)
+	snapshot.MergeConfig(config, &cmdConfig)
 
 	// Make sure they specify both required S3 args, otherwise there will be
 	// a confusing low-level error from the AWS client.
@@ -309,15 +283,7 @@ func (c *Command) Run(args []string) int {
 	// to hook in to the API settings.
 
 	// Create the HTTP client.
-	apiConfig := api.DefaultConfig()
-	if config.HTTPAddr != "" {
-		apiConfig.Address = config.HTTPAddr
-	}
-	if config.Token != "" {
-		apiConfig.Token = config.Token
-	}
-	apiConfig.Datacenter = config.Datacenter
-	client, err := api.NewClient(apiConfig)
+	client, err := c.BaseCommand.HTTPClient()
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
 		return 1

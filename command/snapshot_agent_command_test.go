@@ -1,4 +1,4 @@
-package snapshot_agent
+package command
 
 import (
 	"io/ioutil"
@@ -12,13 +12,22 @@ import (
 	"github.com/mitchellh/cli"
 )
 
-func TestCommand_implements(t *testing.T) {
-	var _ cli.Command = &Command{}
+func testSnapshotAgentCommand(t *testing.T) (*cli.MockUi, *SnapshotAgentCommand) {
+	ui := cli.NewMockUi()
+	return ui, &SnapshotAgentCommand{
+		BaseCommand: BaseCommand{
+			UI:    ui,
+			Flags: FlagSetHTTP,
+		},
+	}
 }
 
-func TestCommand_Validation(t *testing.T) {
-	ui := new(cli.MockUi)
-	c := &Command{UI: ui}
+func TestSnapshotAgentCommand_implements(t *testing.T) {
+	var _ cli.Command = &SnapshotAgentCommand{}
+}
+
+func TestSnapshotAgentCommand_Validation(t *testing.T) {
+	ui, c := testSnapshotAgentCommand(t)
 
 	cases := map[string]struct {
 		args   []string
@@ -62,8 +71,7 @@ func run(t *testing.T, args []string) {
 	}
 	defer srv.Stop()
 
-	ui := new(cli.MockUi)
-	c := &Command{UI: ui}
+	ui, c := testSnapshotAgentCommand(t)
 
 	dir, err := ioutil.TempDir("", "snapshot")
 	if err != nil {
@@ -109,7 +117,7 @@ func run(t *testing.T, args []string) {
 	}
 }
 
-func TestCommand_Run(t *testing.T) {
+func TestSnapshotAgentCommand_Run(t *testing.T) {
 	run(t, []string{
 		"-interval=0",
 	})

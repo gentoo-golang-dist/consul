@@ -1,4 +1,4 @@
-package snapshot_agent
+package snapshot
 
 import (
 	"bytes"
@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/logger"
-	"github.com/hashicorp/consul/snapshot"
 )
 
 func TestConfig(t *testing.T) {
@@ -61,7 +60,7 @@ func TestConfig(t *testing.T) {
 			EnableSyslog:   true,
 			SyslogFacility: "my-syslog-facility",
 		},
-		Agent: snapshot.AgentConfig{
+		Agent: AgentConfig{
 			Interval:        23 * time.Hour,
 			Retain:          5,
 			AllowStale:      true,
@@ -70,10 +69,10 @@ func TestConfig(t *testing.T) {
 			LockKey:         "my-lock-key",
 			MaxFailures:     11,
 		},
-		Local: snapshot.LocalLibrarianConfig{
+		Local: LocalLibrarianConfig{
 			Path: "my-path",
 		},
-		S3: snapshot.S3LibrarianConfig{
+		S3: S3LibrarianConfig{
 			AccessKeyID:     "my-access-key",
 			SecretAccessKey: "my-secret-key",
 			Region:          "my-region",

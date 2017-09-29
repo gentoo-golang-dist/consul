@@ -1,4 +1,4 @@
-package snapshot_agent
+package snapshot
 
 import (
 	"encoding/json"
@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/configutil"
 	"github.com/hashicorp/consul/logger"
-	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/mapstructure"
 )
 
@@ -21,19 +20,19 @@ type Config struct {
 	Token      string
 	Datacenter string
 	Logger     logger.Config
-	Agent      snapshot.AgentConfig
-	Local      snapshot.LocalLibrarianConfig
-	S3         snapshot.S3LibrarianConfig
+	Agent      AgentConfig
+	Local      LocalLibrarianConfig
+	S3         S3LibrarianConfig
 }
 
-// humanConfig is the config file representation of the snapshot agent config.
+// HumanConfig is the config file representation of the snapshot agent config.
 // This is a little tedious to keep in sync, but we compose the agent from
 // several pieces, so this means we don't need to export the details of this
 // format back onto those different pieces (such as mapstructure annotations).
 // It also lets us keep the configurations for those pieces more friendly to use
 // by having this be pointer-based for merging, but not having to deal with the
 // pointers outside of this set of functions.
-type humanConfig struct {
+type HumanConfig struct {
 	HTTPAddr   configutil.StringValue `mapstructure:"http_addr"`
 	Token      configutil.StringValue `mapstructure:"token"`
 	Datacenter configutil.StringValue `mapstructure:"datacenter"`
@@ -78,7 +77,7 @@ func DefaultConfig() *Config {
 			LogLevel:       "INFO",
 			SyslogFacility: "LOCAL0",
 		},
-		Agent: snapshot.AgentConfig{
+		Agent: AgentConfig{
 			Interval:        time.Hour,
 			Retain:          30,
 			Service:         "consul-snapshot",
@@ -86,10 +85,10 @@ func DefaultConfig() *Config {
 			LockKey:         "consul-snapshot/lock",
 			MaxFailures:     3,
 		},
-		Local: snapshot.LocalLibrarianConfig{
+		Local: LocalLibrarianConfig{
 			Path: ".",
 		},
-		S3: snapshot.S3LibrarianConfig{
+		S3: S3LibrarianConfig{
 			KeyPrefix: "consul-snapshot",
 		},
 	}
@@ -99,7 +98,7 @@ func DefaultConfig() *Config {
 // structure, along with a bool that indicates if any snapshot_agent objects
 // were found (it's not an error not to find one, but the returned structure
 // will be nil).
-func DecodeConfig(r io.Reader) (bool, *humanConfig, error) {
+func DecodeConfig(r io.Reader) (bool, *HumanConfig, error) {
 	// Decode JSON into a raw interface.
 	var raw interface{}
 	dec := json.NewDecoder(r)
@@ -119,7 +118,7 @@ func DecodeConfig(r io.Reader) (bool, *humanConfig, error) {
 	}
 
 	// Load the structure into
-	var result humanConfig
+	var result HumanConfig
 	msdec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		DecodeHook:  configutil.ConfigDecodeHook,
 		Result:      &result,
@@ -185,7 +184,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 }
 
 // MergeConfig merges a human config structure onto a config structure.
-func MergeConfig(dst *Config, src *humanConfig) {
+func MergeConfig(dst *Config, src *HumanConfig) {
 	src.HTTPAddr.Merge(&dst.HTTPAddr)
 	src.Token.Merge(&dst.Token)
 	src.Datacenter.Merge(&dst.Datacenter)
