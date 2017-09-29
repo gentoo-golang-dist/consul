@@ -17,6 +17,11 @@ func TestConfig(t *testing.T) {
     "http_addr": "1.2.3.4:8500",
     "token": "my-token",
     "datacenter": "my-datacenter",
+    "ca_file": "ca.pem",
+    "ca_path": "ca/",
+    "cert_file": "cert.pem",
+    "key_file": "key.pem",
+    "tls_server_name": "server.consul",
     "log": {
         "level": "my-log-level",
         "enable_syslog": true,
@@ -52,9 +57,14 @@ func TestConfig(t *testing.T) {
 	MergeConfig(config, human)
 
 	expected := &Config{
-		HTTPAddr:   "1.2.3.4:8500",
-		Token:      "my-token",
-		Datacenter: "my-datacenter",
+		HTTPAddr:      "1.2.3.4:8500",
+		Token:         "my-token",
+		Datacenter:    "my-datacenter",
+		CAFile:        "ca.pem",
+		CAPath:        "ca/",
+		CertFile:      "cert.pem",
+		KeyFile:       "key.pem",
+		TLSServerName: "server.consul",
 		Logger: logger.Config{
 			LogLevel:       "my-log-level",
 			EnableSyslog:   true,
@@ -85,7 +95,7 @@ func TestConfig(t *testing.T) {
 	}
 
 	paths := []string{
-		"../../test/snapshot_agent/merge",
+		"../test/snapshot_agent/merge",
 	}
 	if err := MergeConfigPaths(config, paths); err != nil {
 		t.Fatalf("err: %v", err)
@@ -96,7 +106,7 @@ func TestConfig(t *testing.T) {
 		t.Fatalf("bad: %#v", *config)
 	}
 
-	paths = append(paths, "../../test/snapshot_agent/merge/subdir/c.json")
+	paths = append(paths, "../test/snapshot_agent/merge/subdir/c.json")
 	if err := MergeConfigPaths(config, paths); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -109,7 +119,7 @@ func TestConfig(t *testing.T) {
 
 func TestConfig_MergeNotFound(t *testing.T) {
 	paths := []string{
-		"../../test/snapshot_agent/merge/empty",
+		"../test/snapshot_agent/merge/empty",
 	}
 
 	config := DefaultConfig()

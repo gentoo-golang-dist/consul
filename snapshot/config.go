@@ -16,13 +16,49 @@ import (
 
 // Config specifies the complete configuration for a snapshot agent.
 type Config struct {
-	HTTPAddr   string
-	Token      string
-	Datacenter string
-	Logger     logger.Config
-	Agent      AgentConfig
-	Local      LocalLibrarianConfig
-	S3         S3LibrarianConfig
+	HTTPAddr      string
+	Token         string
+	Datacenter    string
+	CAFile        string
+	CAPath        string
+	CertFile      string
+	KeyFile       string
+	TLSServerName string
+	Logger        logger.Config
+	Agent         AgentConfig
+	Local         LocalLibrarianConfig
+	S3            S3LibrarianConfig
+}
+
+func (c *Config) ClientConfig() *api.Config {
+	conf := api.DefaultConfig()
+
+	if c.HTTPAddr != "" {
+		conf.Address = c.HTTPAddr
+	}
+	if c.Token != "" {
+		conf.Token = c.Token
+	}
+	if c.Datacenter != "" {
+		conf.Datacenter = c.Datacenter
+	}
+	if c.CAFile != "" {
+		conf.TLSConfig.CAFile = c.CAFile
+	}
+	if c.CAPath != "" {
+		conf.TLSConfig.CAPath = c.CAPath
+	}
+	if c.CertFile != "" {
+		conf.TLSConfig.CertFile = c.CertFile
+	}
+	if c.KeyFile != "" {
+		conf.TLSConfig.KeyFile = c.KeyFile
+	}
+	if c.TLSServerName != "" {
+		conf.TLSConfig.Address = c.TLSServerName
+	}
+
+	return conf
 }
 
 // HumanConfig is the config file representation of the snapshot agent config.
@@ -33,10 +69,15 @@ type Config struct {
 // by having this be pointer-based for merging, but not having to deal with the
 // pointers outside of this set of functions.
 type HumanConfig struct {
-	HTTPAddr   configutil.StringValue `mapstructure:"http_addr"`
-	Token      configutil.StringValue `mapstructure:"token"`
-	Datacenter configutil.StringValue `mapstructure:"datacenter"`
-	Log        struct {
+	HTTPAddr      configutil.StringValue `mapstructure:"http_addr"`
+	Token         configutil.StringValue `mapstructure:"token"`
+	Datacenter    configutil.StringValue `mapstructure:"datacenter"`
+	CAFile        configutil.StringValue `mapstructure:"ca_file"`
+	CAPath        configutil.StringValue `mapstructure:"ca_path"`
+	CertFile      configutil.StringValue `mapstructure:"cert_file"`
+	KeyFile       configutil.StringValue `mapstructure:"key_file"`
+	TLSServerName configutil.StringValue `mapstructure:"tls_server_name"`
+	Log           struct {
 		Level          configutil.StringValue `mapstructure:"level"`
 		EnableSyslog   configutil.BoolValue   `mapstructure:"enable_syslog"`
 		SyslogFacility configutil.StringValue `mapstructure:"syslog_facility"`
@@ -188,6 +229,11 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.HTTPAddr.Merge(&dst.HTTPAddr)
 	src.Token.Merge(&dst.Token)
 	src.Datacenter.Merge(&dst.Datacenter)
+	src.CAFile.Merge(&dst.CAFile)
+	src.CAPath.Merge(&dst.CAPath)
+	src.CertFile.Merge(&dst.CertFile)
+	src.KeyFile.Merge(&dst.KeyFile)
+	src.TLSServerName.Merge(&dst.TLSServerName)
 	src.Log.Level.Merge(&dst.Logger.LogLevel)
 	src.Log.EnableSyslog.Merge(&dst.Logger.EnableSyslog)
 	src.Log.SyslogFacility.Merge(&dst.Logger.SyslogFacility)
