@@ -44,10 +44,10 @@ func TestSentinelRules(t *testing.T) {
 			injectedData:   map[string]interface{}{"key": "coreKey", "stale": false},
 		},
 		{
-			policy:         "\nmain = rule { tags contains \"core\" } \n",
+			policy:         "\nmain = rule { tags contains \"primary\" } \n",
 			desc:           "Tags must contain primary",
 			expectedResult: true,
-			injectedData:   map[string]interface{}{"tags": []string{"core"}},
+			injectedData:   map[string]interface{}{"tags": []string{"primary"}},
 		},
 		{
 			policy:         "\nmain = rule { tags[\"foo\"] == \"bar\" } \n",
