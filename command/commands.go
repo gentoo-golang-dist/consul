@@ -8,7 +8,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/hashicorp/consul/command/snapshot_agent"
 	"github.com/hashicorp/consul/version"
 	"github.com/mitchellh/cli"
 )
@@ -395,9 +394,13 @@ func init() {
 		},
 
 		"snapshot agent": func() (cli.Command, error) {
-			return &snapshot_agent.Command{
-				ShutdownCh:   makeShutdownCh(),
-				UI:           ui,
+			return &SnapshotAgentCommand{
+				ShutdownCh: makeShutdownCh(),
+				BaseCommand: BaseCommand{
+					Flags:               FlagSetHTTP,
+					HideNormalFlagsHelp: true,
+					UI:                  ui,
+				},
 				HumanVersion: version.GetHumanVersion(),
 			}, nil
 		},
