@@ -107,8 +107,7 @@ func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Req
 		return s.operatorAreaList(resp, req)
 
 	default:
-		resp.WriteHeader(http.StatusMethodNotAllowed)
-		return nil, nil
+		return nil, MethodNotAllowedError{req.Method, []string{"POST", "GET"}}
 	}
 }
 
@@ -201,37 +200,37 @@ func (s *HTTPServer) operatorAreaJoin(areaID types.AreaID, resp http.ResponseWri
 // OperatorAreaSpecific handles all the specific /area/<id> operations like
 // querying or deleting network areas.
 func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	path := req.URL.Path
 	rawID := strings.TrimPrefix(req.URL.Path, "/v1/operator/area/")
-	members, join := false, false
-	if strings.HasSuffix(rawID, operatorAreaJoinSuffix) {
-		join = true
-		rawID = strings.TrimSuffix(rawID, operatorAreaJoinSuffix)
-	} else if strings.HasSuffix(rawID, operatorAreaMembersSuffix) {
-		members = true
-		rawID = strings.TrimSuffix(rawID, operatorAreaMembersSuffix)
-	}
+	rawID = strings.TrimSuffix(rawID, operatorAreaJoinSuffix)
+	rawID = strings.TrimSuffix(rawID, operatorAreaMembersSuffix)
+
 	areaID := types.AreaID(rawID)
 
-	switch req.Method {
-	case "GET":
-		if members {
-			return s.operatorAreaMembers(areaID, resp, req)
-		} else {
-			return s.operatorAreaGet(areaID, resp, req)
+	switch {
+	case strings.HasSuffix(path, operatorAreaMembersSuffix):
+		if req.Method != "GET" {
+			return nil, MethodNotAllowedError{req.Method, []string{"GET"}}
 		}
+		return s.operatorAreaMembers(areaID, resp, req)
 
-	case "DELETE":
+	case strings.HasSuffix(path, operatorAreaJoinSuffix):
+		if req.Method != "PUT" {
+			return nil, MethodNotAllowedError{req.Method, []string{"PUT"}}
+		}
+		return s.operatorAreaJoin(areaID, resp, req)
+
+	case req.Method == "GET":
+
+		return s.operatorAreaGet(areaID, resp, req)
+
+	case req.Method == "DELETE":
 		return s.operatorAreaDelete(areaID, resp, req)
 
-	case "PUT":
-		if join {
-			return s.operatorAreaJoin(areaID, resp, req)
-		} else {
-			return s.operatorAreaUpdate(areaID, resp, req)
-		}
+	case req.Method == "PUT":
+		return s.operatorAreaUpdate(areaID, resp, req)
 
 	default:
-		resp.WriteHeader(http.StatusMethodNotAllowed)
-		return nil, nil
+		return nil, MethodNotAllowedError{req.Method, []string{"PUT", "DELETE", "GET"}}
 	}
 }
