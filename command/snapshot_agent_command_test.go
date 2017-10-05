@@ -123,10 +123,10 @@ func TestSnapshotAgentCommand_Run(t *testing.T) {
 	})
 
 	run(t, []string{
-		"-config-file=../../test/snapshot_agent/one_shot.json",
+		"-config-file=../test/snapshot_agent/one_shot.json",
 	})
 
 	run(t, []string{
-		"-config-dir=../../test/snapshot_agent",
+		"-config-dir=../test/snapshot_agent",
 	})
 }
