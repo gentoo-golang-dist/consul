@@ -371,6 +371,7 @@ func (c *consulFSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSince([]string{"consul", "fsm", "area"}, time.Now())
+	defer metrics.MeasureSince([]string{"fsm", "area"}, time.Now())
 	switch req.Op {
 	case structs.AreaCreate:
 		return c.state.AreaSet(index, req.Area)
