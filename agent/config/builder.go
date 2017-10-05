@@ -371,9 +371,9 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 	// derive other advertise addresses from the advertise address
 	advertiseAddrLAN := b.makeIPAddr(b.expandFirstIP("advertise_addr", c.AdvertiseAddrLAN), advertiseAddr)
 	advertiseAddrWAN := b.makeIPAddr(b.expandFirstIP("advertise_addr_wan", c.AdvertiseAddrWAN), advertiseAddrLAN)
-	rpcAdvertiseAddr := b.makeTCPAddr(b.expandFirstIP("advertise_addresses.rpc", c.AdvertiseAddrs.RPC), advertiseAddrLAN, serverPort)
-	serfAdvertiseAddrLAN := b.makeTCPAddr(b.expandFirstIP("advertise_addresses.serf_lan", c.AdvertiseAddrs.SerfLAN), advertiseAddrLAN, serfPortLAN)
-	serfAdvertiseAddrWAN := b.makeTCPAddr(b.expandFirstIP("advertise_addresses.serf_wan", c.AdvertiseAddrs.SerfWAN), advertiseAddrWAN, serfPortWAN)
+	rpcAdvertiseAddr := &net.TCPAddr{IP: advertiseAddrLAN.IP, Port: serverPort}
+	serfAdvertiseAddrLAN := &net.TCPAddr{IP: advertiseAddrLAN.IP, Port: serfPortLAN}
+	serfAdvertiseAddrWAN := &net.TCPAddr{IP: advertiseAddrWAN.IP, Port: serfPortWAN}
 
 	// determine client addresses
 	clientAddrs := b.expandIPs("client_addr", c.ClientAddr)
@@ -437,6 +437,14 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 		}
 	}
 
+	// Add a filter rule if needed for enabling the deprecated metric names
+	enableDeprecatedNames := b.boolVal(c.Telemetry.EnableDeprecatedNames)
+	if enableDeprecatedNames {
+		telemetryAllowedPrefixes = append(telemetryAllowedPrefixes, "consul.consul")
+	} else {
+		telemetryBlockedPrefixes = append(telemetryBlockedPrefixes, "consul.consul")
+	}
+
 	// raft performance scaling
 	performanceRaftMultiplier := b.intVal(c.Performance.RaftMultiplier)
 	if performanceRaftMultiplier < 1 || uint(performanceRaftMultiplier) > consul.MaxRaftMultiplier {
@@ -481,17 +489,18 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 		ConsulServerHealthInterval:       b.durationVal("consul.server.health_interval", c.Consul.Server.HealthInterval),
 
 		// ACL
-		ACLAgentMasterToken:  b.stringVal(c.ACLAgentMasterToken),
-		ACLAgentToken:        b.stringVal(c.ACLAgentToken),
-		ACLDatacenter:        strings.ToLower(b.stringVal(c.ACLDatacenter)),
-		ACLDefaultPolicy:     b.stringVal(c.ACLDefaultPolicy),
-		ACLDownPolicy:        b.stringVal(c.ACLDownPolicy),
-		ACLEnforceVersion8:   b.boolVal(c.ACLEnforceVersion8),
-		ACLMasterToken:       b.stringVal(c.ACLMasterToken),
-		ACLReplicationToken:  b.stringVal(c.ACLReplicationToken),
-		ACLTTL:               b.durationVal("acl_ttl", c.ACLTTL),
-		ACLToken:             b.stringVal(c.ACLToken),
-		EnableACLReplication: b.boolVal(c.EnableACLReplication),
+		ACLAgentMasterToken:    b.stringVal(c.ACLAgentMasterToken),
+		ACLAgentToken:          b.stringVal(c.ACLAgentToken),
+		ACLDatacenter:          strings.ToLower(b.stringVal(c.ACLDatacenter)),
+		ACLDefaultPolicy:       b.stringVal(c.ACLDefaultPolicy),
+		ACLDownPolicy:          b.stringVal(c.ACLDownPolicy),
+		ACLEnforceVersion8:     b.boolVal(c.ACLEnforceVersion8),
+		ACLEnableKeyListPolicy: b.boolVal(c.ACLEnableKeyListPolicy),
+		ACLMasterToken:         b.stringVal(c.ACLMasterToken),
+		ACLReplicationToken:    b.stringVal(c.ACLReplicationToken),
+		ACLTTL:                 b.durationVal("acl_ttl", c.ACLTTL),
+		ACLToken:               b.stringVal(c.ACLToken),
+		EnableACLReplication:   b.boolVal(c.EnableACLReplication),
 
 		// Autopilot
 		AutopilotCleanupDeadServers:      b.boolVal(c.Autopilot.CleanupDeadServers),
@@ -683,15 +692,6 @@ func (b *Builder) Validate(rt RuntimeConfig) error {
 	if ipaddr.IsAny(rt.AdvertiseAddrWAN.IP) {
 		return fmt.Errorf("Advertise WAN address cannot be 0.0.0.0, :: or [::]")
 	}
-	if ipaddr.IsAny(rt.RPCAdvertiseAddr) {
-		return fmt.Errorf("advertise_addrs.rpc cannot be 0.0.0.0, :: or [::]")
-	}
-	if ipaddr.IsAny(rt.SerfAdvertiseAddrLAN) {
-		return fmt.Errorf("advertise_addrs.serf_lan cannot be 0.0.0.0, :: or [::]")
-	}
-	if ipaddr.IsAny(rt.SerfAdvertiseAddrWAN) {
-		return fmt.Errorf("advertise_addrs.serf_wan cannot be 0.0.0.0, :: or [::]")
-	}
 	if err := b.validateSegments(rt); err != nil {
 		return err
 	}
@@ -879,6 +879,7 @@ func (b *Builder) checkVal(v *CheckDefinition) *structs.CheckDefinition {
 		Token:             b.stringVal(v.Token),
 		Status:            b.stringVal(v.Status),
 		Script:            b.stringVal(v.Script),
+		ScriptArgs:        v.ScriptArgs,
 		HTTP:              b.stringVal(v.HTTP),
 		Header:            v.Header,
 		Method:            b.stringVal(v.Method),

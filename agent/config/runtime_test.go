@@ -893,22 +893,78 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 			},
 		},
 		{
-			desc:  "serf advertise address lan template",
+			desc:  "advertise address lan with ports",
 			flags: []string{`-data-dir=` + dataDir},
-			json:  []string{`{ "advertise_addrs": { "serf_lan": "{{ printf \"1.2.3.4\" }}" } }`},
-			hcl:   []string{`advertise_addrs = { serf_lan = "{{ printf \"1.2.3.4\" }}" }`},
+			json: []string{`{
+				"ports": {
+					"server": 1000,
+					"serf_lan": 2000,
+					"serf_wan": 3000
+				},
+				"advertise_addr": "1.2.3.4"
+			}`},
+			hcl: []string{`
+				ports {
+					server = 1000
+					serf_lan = 2000
+					serf_wan = 3000
+				}
+				advertise_addr = "1.2.3.4"
+			`},
 			patch: func(rt *RuntimeConfig) {
-				rt.SerfAdvertiseAddrLAN = tcpAddr("1.2.3.4:8301")
+				rt.AdvertiseAddrLAN = ipAddr("1.2.3.4")
+				rt.AdvertiseAddrWAN = ipAddr("1.2.3.4")
+				rt.RPCAdvertiseAddr = tcpAddr("1.2.3.4:1000")
+				rt.RPCBindAddr = tcpAddr("0.0.0.0:1000")
+				rt.SerfAdvertiseAddrLAN = tcpAddr("1.2.3.4:2000")
+				rt.SerfAdvertiseAddrWAN = tcpAddr("1.2.3.4:3000")
+				rt.SerfBindAddrLAN = tcpAddr("0.0.0.0:2000")
+				rt.SerfBindAddrWAN = tcpAddr("0.0.0.0:3000")
+				rt.SerfPortLAN = 2000
+				rt.SerfPortWAN = 3000
+				rt.ServerPort = 1000
+				rt.TaggedAddresses = map[string]string{
+					"lan": "1.2.3.4",
+					"wan": "1.2.3.4",
+				}
 				rt.DataDir = dataDir
 			},
 		},
 		{
-			desc:  "serf advertise address wan template",
+			desc:  "advertise address wan with ports",
 			flags: []string{`-data-dir=` + dataDir},
-			json:  []string{`{ "advertise_addrs": { "serf_wan": "{{ printf \"1.2.3.4\" }}" } }`},
-			hcl:   []string{`advertise_addrs = { serf_wan = "{{ printf \"1.2.3.4\" }}" }`},
+			json: []string{`{
+				"ports": {
+					"server": 1000,
+					"serf_lan": 2000,
+					"serf_wan": 3000
+				},
+				"advertise_addr_wan": "1.2.3.4"
+			}`},
+			hcl: []string{`
+				ports {
+					server = 1000
+					serf_lan = 2000
+					serf_wan = 3000
+				}
+				advertise_addr_wan = "1.2.3.4"
+			`},
 			patch: func(rt *RuntimeConfig) {
-				rt.SerfAdvertiseAddrWAN = tcpAddr("1.2.3.4:8302")
+				rt.AdvertiseAddrLAN = ipAddr("10.0.0.1")
+				rt.AdvertiseAddrWAN = ipAddr("1.2.3.4")
+				rt.RPCAdvertiseAddr = tcpAddr("10.0.0.1:1000")
+				rt.RPCBindAddr = tcpAddr("0.0.0.0:1000")
+				rt.SerfAdvertiseAddrLAN = tcpAddr("10.0.0.1:2000")
+				rt.SerfAdvertiseAddrWAN = tcpAddr("1.2.3.4:3000")
+				rt.SerfBindAddrLAN = tcpAddr("0.0.0.0:2000")
+				rt.SerfBindAddrWAN = tcpAddr("0.0.0.0:3000")
+				rt.SerfPortLAN = 2000
+				rt.SerfPortWAN = 3000
+				rt.ServerPort = 1000
+				rt.TaggedAddresses = map[string]string{
+					"lan": "10.0.0.1",
+					"wan": "1.2.3.4",
+				}
 				rt.DataDir = dataDir
 			},
 		},
@@ -1398,33 +1454,6 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 			err:  "Advertise WAN address cannot be 0.0.0.0, :: or [::]",
 		},
 		{
-			desc: "advertise_addrs.rpc any",
-			flags: []string{
-				`-data-dir=` + dataDir,
-			},
-			json: []string{`{ "advertise_addrs":{ "rpc": "[::]" } }`},
-			hcl:  []string{`advertise_addrs = { rpc = "[::]" }`},
-			err:  "advertise_addrs.rpc cannot be 0.0.0.0, :: or [::]",
-		},
-		{
-			desc: "advertise_addrs.serf_lan any",
-			flags: []string{
-				`-data-dir=` + dataDir,
-			},
-			json: []string{`{ "advertise_addrs":{ "serf_lan": "[::]" } }`},
-			hcl:  []string{`advertise_addrs = { serf_lan = "[::]" }`},
-			err:  "advertise_addrs.serf_lan cannot be 0.0.0.0, :: or [::]",
-		},
-		{
-			desc: "advertise_addrs.serf_wan any",
-			flags: []string{
-				`-data-dir=` + dataDir,
-			},
-			json: []string{`{ "advertise_addrs":{ "serf_wan": "0.0.0.0" } }`},
-			hcl:  []string{`advertise_addrs = { serf_wan = "0.0.0.0" }`},
-			err:  "advertise_addrs.serf_wan cannot be 0.0.0.0, :: or [::]",
-		},
-		{
 			desc: "dns_config.udp_answer_limit invalid",
 			flags: []string{
 				`-data-dir=` + dataDir,
@@ -1630,9 +1659,27 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 			patch: func(rt *RuntimeConfig) {
 				rt.DataDir = dataDir
 				rt.TelemetryAllowedPrefixes = []string{"foo"}
-				rt.TelemetryBlockedPrefixes = []string{"bar"}
+				rt.TelemetryBlockedPrefixes = []string{"bar", "consul.consul"}
 			},
 			warns: []string{`Filter rule must begin with either '+' or '-': "nix"`},
+		},
+		{
+			desc: "telemetry.enable_deprecated_names adds allow rule for whitelist",
+			flags: []string{
+				`-data-dir=` + dataDir,
+			},
+			json: []string{`{
+					"telemetry": { "enable_deprecated_names": true, "filter_default": false }
+				}`},
+			hcl: []string{`
+					telemetry = { enable_deprecated_names = true filter_default = false }
+				`},
+			patch: func(rt *RuntimeConfig) {
+				rt.DataDir = dataDir
+				rt.TelemetryFilterDefault = false
+				rt.TelemetryAllowedPrefixes = []string{"consul.consul"}
+				rt.TelemetryBlockedPrefixes = []string{}
+			},
 		},
 		{
 			desc: "encrypt has invalid key",
@@ -1903,6 +1950,7 @@ func TestFullConfig(t *testing.T) {
 			"acl_default_policy": "ArK3WIfE",
 			"acl_down_policy": "vZXMfMP0",
 			"acl_enforce_version_8": true,
+		        "acl_enable_key_list_policy": true,
 			"acl_master_token": "C1Q1oIwh",
 			"acl_replication_token": "LMmgy5dO",
 			"acl_token": "O1El0wan",
@@ -1914,11 +1962,6 @@ func TestFullConfig(t *testing.T) {
 			},
 			"advertise_addr": "17.99.29.16",
 			"advertise_addr_wan": "78.63.37.19",
-			"advertise_addrs": {
-				"rpc": "28.27.94.38",
-				"serf_lan": "49.38.36.95",
-				"serf_wan": "63.38.52.13"
-			},
 			"autopilot": {
 				"cleanup_dead_servers": true,
 				"disable_upgrade_migration": true,
@@ -1942,6 +1985,7 @@ func TestFullConfig(t *testing.T) {
 				"token": "oo4BCTgJ",
 				"status": "qLykAl5u",
 				"script": "dhGfIF8n",
+				"args": ["f3BemRjy", "e5zgpef7"],
 				"http": "29B93haH",
 				"header": {
 					"hBq0zn1q": [ "2a9o9ZKP", "vKwA5lR6" ],
@@ -1966,6 +2010,7 @@ func TestFullConfig(t *testing.T) {
 					"token": "toO59sh8",
 					"status": "9RlWsXMV",
 					"script": "8qbd8tWw",
+					"args": ["4BAJttck", "4D2NPtTQ"],
 					"http": "dohLcyQ2",
 					"header": {
 						"ZBfTin3L": [ "1sDbEqYG", "lJGASsWK" ],
@@ -1989,6 +2034,7 @@ func TestFullConfig(t *testing.T) {
 					"token": "a3nQzHuy",
 					"status": "irj26nf3",
 					"script": "FJsI1oXt",
+					"args": ["9s526ogY", "gSlOHj1w"],
 					"http": "yzhgsQ7Y",
 					"header": {
 						"zcqwA8dO": [ "qb1zx0DL", "sXCxPFsD" ],
@@ -2114,6 +2160,7 @@ func TestFullConfig(t *testing.T) {
 					"status": "rCvn53TH",
 					"notes": "fti5lfF3",
 					"script": "rtj34nfd",
+					"args": ["16WRUmwS", "QWk7j7ae"],
 					"http": "dl3Fgme3",
 					"header": {
 						"rjm4DEd3": ["2m3m2Fls"],
@@ -2136,6 +2183,7 @@ func TestFullConfig(t *testing.T) {
 						"notes": "yP5nKbW0",
 						"status": "7oLMEyfu",
 						"script": "NlUQ3nTE",
+						"args": ["5wEZtZpv", "0Ihyk8cS"],
 						"http": "KyDjGY9H",
 						"header": {
 							"gv5qefTz": [ "5Olo2pMG", "PvvKWQU5" ],
@@ -2157,6 +2205,7 @@ func TestFullConfig(t *testing.T) {
 						"notes": "SVqApqeM",
 						"status": "XXkVoZXt",
 						"script": "IXLZTM6E",
+						"args": ["wD05Bvao", "rLYB7kQC"],
 						"http": "kyICZsn8",
 						"header": {
 							"4ebP5vL4": [ "G20SrL5Q", "DwPKlMbo" ],
@@ -2189,6 +2238,7 @@ func TestFullConfig(t *testing.T) {
 						"status": "pDQKEhWL",
 						"notes": "Yt8EDLev",
 						"script": "MDu7wjlD",
+						"args": ["81EDZLPa", "bPY5X8xd"],
 						"http": "qzHYvmJO",
 						"header": {
 							"UkpmZ3a3": ["2dfzXuxZ"],
@@ -2220,6 +2270,7 @@ func TestFullConfig(t *testing.T) {
 							"notes": "CQy86DH0",
 							"status": "P0SWDvrk",
 							"script": "6BhLJ7R9",
+							"args": ["EXvkYIuG", "BATOyt6h"],
 							"http": "u97ByEiW",
 							"header": {
 								"MUlReo8L": [ "AUZG7wHG", "gsN0Dc2N" ],
@@ -2241,6 +2292,7 @@ func TestFullConfig(t *testing.T) {
 							"notes": "jKChDOdl",
 							"status": "5qFz6OZn",
 							"script": "PbdxFZ3K",
+							"args": ["NMtYWlT9", "vj74JXsm"],
 							"http": "1LBDJhw4",
 							"header": {
 								"cXPmnv1M": [ "imDqfaBx", "NFxZ1bQe" ],
@@ -2287,6 +2339,7 @@ func TestFullConfig(t *testing.T) {
 				"dogstatsd_tags": [ "3N81zSUB","Xtj8AnXZ" ],
 				"filter_default": true,
 				"prefix_filter": [ "+oJotS8XJ","-cazlEhGn" ],
+				"enable_deprecated_names": true,
 				"metrics_prefix": "ftO6DySn",
 				"statsd_address": "drce87cy",
 				"statsite_address": "HpFwKB8R"
@@ -2313,6 +2366,11 @@ func TestFullConfig(t *testing.T) {
 					"datacenter": "GyE6jpeW",
 					"key": "j9lF1Tve",
 					"handler": "90N7S4LN"
+				}, {
+					"type": "keyprefix",
+					"datacenter": "fYrl3F5d",
+					"key": "sl3Dffu7",
+					"args": ["dltjDJ2a", "flEa7C2d"]
 				}
 			]
 		}`,
@@ -2323,6 +2381,7 @@ func TestFullConfig(t *testing.T) {
 			acl_default_policy = "ArK3WIfE"
 			acl_down_policy = "vZXMfMP0"
 			acl_enforce_version_8 = true
+		        acl_enable_key_list_policy = true
 			acl_master_token = "C1Q1oIwh"
 			acl_replication_token = "LMmgy5dO"
 			acl_token = "O1El0wan"
@@ -2334,11 +2393,6 @@ func TestFullConfig(t *testing.T) {
 			}
 			advertise_addr = "17.99.29.16"
 			advertise_addr_wan = "78.63.37.19"
-			advertise_addrs = {
-				rpc = "28.27.94.38"
-				serf_lan = "49.38.36.95"
-				serf_wan = "63.38.52.13"
-			}
 			autopilot = {
 				cleanup_dead_servers = true
 				disable_upgrade_migration = true
@@ -2362,6 +2416,7 @@ func TestFullConfig(t *testing.T) {
 				token = "oo4BCTgJ"
 				status = "qLykAl5u"
 				script = "dhGfIF8n"
+				args = ["f3BemRjy", "e5zgpef7"]
 				http = "29B93haH"
 				header = {
 					hBq0zn1q = [ "2a9o9ZKP", "vKwA5lR6" ]
@@ -2386,6 +2441,7 @@ func TestFullConfig(t *testing.T) {
 					token = "toO59sh8"
 					status = "9RlWsXMV"
 					script = "8qbd8tWw"
+					args = ["4BAJttck", "4D2NPtTQ"]
 					http = "dohLcyQ2"
 					header = {
 						"ZBfTin3L" = [ "1sDbEqYG", "lJGASsWK" ]
@@ -2409,6 +2465,7 @@ func TestFullConfig(t *testing.T) {
 					token = "a3nQzHuy"
 					status = "irj26nf3"
 					script = "FJsI1oXt"
+					args = ["9s526ogY", "gSlOHj1w"]
 					http = "yzhgsQ7Y"
 					header = {
 						"zcqwA8dO" = [ "qb1zx0DL", "sXCxPFsD" ]
@@ -2534,6 +2591,7 @@ func TestFullConfig(t *testing.T) {
 					status = "rCvn53TH"
 					notes = "fti5lfF3"
 					script = "rtj34nfd"
+					args = ["16WRUmwS", "QWk7j7ae"]
 					http = "dl3Fgme3"
 					header = {
 						rjm4DEd3 = [ "2m3m2Fls" ]
@@ -2556,6 +2614,7 @@ func TestFullConfig(t *testing.T) {
 						notes = "yP5nKbW0"
 						status = "7oLMEyfu"
 						script = "NlUQ3nTE"
+						args = ["5wEZtZpv", "0Ihyk8cS"]
 						http = "KyDjGY9H"
 						header = {
 							"gv5qefTz" = [ "5Olo2pMG", "PvvKWQU5" ]
@@ -2577,6 +2636,7 @@ func TestFullConfig(t *testing.T) {
 						notes = "SVqApqeM"
 						status = "XXkVoZXt"
 						script = "IXLZTM6E"
+						args = ["wD05Bvao", "rLYB7kQC"]
 						http = "kyICZsn8"
 						header = {
 							"4ebP5vL4" = [ "G20SrL5Q", "DwPKlMbo" ]
@@ -2609,6 +2669,7 @@ func TestFullConfig(t *testing.T) {
 						status = "pDQKEhWL"
 						notes = "Yt8EDLev"
 						script = "MDu7wjlD"
+						args = ["81EDZLPa", "bPY5X8xd"]
 						http = "qzHYvmJO"
 						header = {
 							UkpmZ3a3 = [ "2dfzXuxZ" ]
@@ -2640,6 +2701,7 @@ func TestFullConfig(t *testing.T) {
 							notes = "CQy86DH0"
 							status = "P0SWDvrk"
 							script = "6BhLJ7R9"
+							args = ["EXvkYIuG", "BATOyt6h"]
 							http = "u97ByEiW"
 							header = {
 								"MUlReo8L" = [ "AUZG7wHG", "gsN0Dc2N" ]
@@ -2661,6 +2723,7 @@ func TestFullConfig(t *testing.T) {
 							notes = "jKChDOdl"
 							status = "5qFz6OZn"
 							script = "PbdxFZ3K"
+							args = ["NMtYWlT9", "vj74JXsm"]
 							http = "1LBDJhw4"
 							header = {
 								"cXPmnv1M" = [ "imDqfaBx", "NFxZ1bQe" ],
@@ -2707,6 +2770,7 @@ func TestFullConfig(t *testing.T) {
 				dogstatsd_tags = [ "3N81zSUB","Xtj8AnXZ" ]
 				filter_default = true
 				prefix_filter = [ "+oJotS8XJ","-cazlEhGn" ]
+				enable_deprecated_names = true
 				metrics_prefix = "ftO6DySn"
 				statsd_address = "drce87cy"
 				statsite_address = "HpFwKB8R"
@@ -2732,6 +2796,11 @@ func TestFullConfig(t *testing.T) {
 				datacenter = "GyE6jpeW"
 				key = "j9lF1Tve"
 				handler = "90N7S4LN"
+			}, {
+				type = "keyprefix"
+				datacenter = "fYrl3F5d"
+				key = "sl3Dffu7"
+				args = ["dltjDJ2a", "flEa7C2d"]
 			}]
 		`}
 
@@ -2886,6 +2955,7 @@ func TestFullConfig(t *testing.T) {
 		ACLDefaultPolicy:                 "ArK3WIfE",
 		ACLDownPolicy:                    "vZXMfMP0",
 		ACLEnforceVersion8:               true,
+		ACLEnableKeyListPolicy:           true,
 		ACLMasterToken:                   "C1Q1oIwh",
 		ACLReplicationToken:              "LMmgy5dO",
 		ACLTTL:                           18060 * time.Second,
@@ -2907,14 +2977,15 @@ func TestFullConfig(t *testing.T) {
 		CertFile:                         "7s4QAzDk",
 		Checks: []*structs.CheckDefinition{
 			&structs.CheckDefinition{
-				ID:        "uAjE6m9Z",
-				Name:      "QsZRGpYr",
-				Notes:     "VJ7Sk4BY",
-				ServiceID: "lSulPcyz",
-				Token:     "toO59sh8",
-				Status:    "9RlWsXMV",
-				Script:    "8qbd8tWw",
-				HTTP:      "dohLcyQ2",
+				ID:         "uAjE6m9Z",
+				Name:       "QsZRGpYr",
+				Notes:      "VJ7Sk4BY",
+				ServiceID:  "lSulPcyz",
+				Token:      "toO59sh8",
+				Status:     "9RlWsXMV",
+				Script:     "8qbd8tWw",
+				ScriptArgs: []string{"4BAJttck", "4D2NPtTQ"},
+				HTTP:       "dohLcyQ2",
 				Header: map[string][]string{
 					"ZBfTin3L": []string{"1sDbEqYG", "lJGASsWK"},
 					"Ui0nU99X": []string{"LMccm3Qe", "k5H5RggQ"},
@@ -2930,14 +3001,15 @@ func TestFullConfig(t *testing.T) {
 				DeregisterCriticalServiceAfter: 14232 * time.Second,
 			},
 			&structs.CheckDefinition{
-				ID:        "Cqq95BhP",
-				Name:      "3qXpkS0i",
-				Notes:     "sb5qLTex",
-				ServiceID: "CmUUcRna",
-				Token:     "a3nQzHuy",
-				Status:    "irj26nf3",
-				Script:    "FJsI1oXt",
-				HTTP:      "yzhgsQ7Y",
+				ID:         "Cqq95BhP",
+				Name:       "3qXpkS0i",
+				Notes:      "sb5qLTex",
+				ServiceID:  "CmUUcRna",
+				Token:      "a3nQzHuy",
+				Status:     "irj26nf3",
+				Script:     "FJsI1oXt",
+				ScriptArgs: []string{"9s526ogY", "gSlOHj1w"},
+				HTTP:       "yzhgsQ7Y",
 				Header: map[string][]string{
 					"zcqwA8dO": []string{"qb1zx0DL", "sXCxPFsD"},
 					"qxvdnSE9": []string{"6wBPUYdF", "YYh8wtSZ"},
@@ -2953,14 +3025,15 @@ func TestFullConfig(t *testing.T) {
 				DeregisterCriticalServiceAfter: 2366 * time.Second,
 			},
 			&structs.CheckDefinition{
-				ID:        "fZaCAXww",
-				Name:      "OOM2eo0f",
-				Notes:     "zXzXI9Gt",
-				ServiceID: "L8G0QNmR",
-				Token:     "oo4BCTgJ",
-				Status:    "qLykAl5u",
-				Script:    "dhGfIF8n",
-				HTTP:      "29B93haH",
+				ID:         "fZaCAXww",
+				Name:       "OOM2eo0f",
+				Notes:      "zXzXI9Gt",
+				ServiceID:  "L8G0QNmR",
+				Token:      "oo4BCTgJ",
+				Status:     "qLykAl5u",
+				Script:     "dhGfIF8n",
+				ScriptArgs: []string{"f3BemRjy", "e5zgpef7"},
+				HTTP:       "29B93haH",
 				Header: map[string][]string{
 					"hBq0zn1q": {"2a9o9ZKP", "vKwA5lR6"},
 					"f3r6xFtM": {"RyuIdDWv", "QbxEcIUM"},
@@ -3022,7 +3095,7 @@ func TestFullConfig(t *testing.T) {
 		NodeName:                  "otlLxGaI",
 		NonVotingServer:           true,
 		PidFile:                   "43xN80Km",
-		RPCAdvertiseAddr:          tcpAddr("28.27.94.38:3757"),
+		RPCAdvertiseAddr:          tcpAddr("17.99.29.16:3757"),
 		RPCBindAddr:               tcpAddr("16.99.34.17:3757"),
 		RPCProtocol:               30793,
 		RPCRateLimit:              12029.43,
@@ -3068,12 +3141,13 @@ func TestFullConfig(t *testing.T) {
 				EnableTagOverride: true,
 				Checks: []*structs.CheckType{
 					&structs.CheckType{
-						CheckID: "qmfeO5if",
-						Name:    "atDGP7n5",
-						Status:  "pDQKEhWL",
-						Notes:   "Yt8EDLev",
-						Script:  "MDu7wjlD",
-						HTTP:    "qzHYvmJO",
+						CheckID:    "qmfeO5if",
+						Name:       "atDGP7n5",
+						Status:     "pDQKEhWL",
+						Notes:      "Yt8EDLev",
+						Script:     "MDu7wjlD",
+						ScriptArgs: []string{"81EDZLPa", "bPY5X8xd"},
+						HTTP:       "qzHYvmJO",
 						Header: map[string][]string{
 							"UkpmZ3a3": {"2dfzXuxZ"},
 							"cVFpko4u": {"gGqdEB6k", "9LsRo22u"},
@@ -3100,12 +3174,13 @@ func TestFullConfig(t *testing.T) {
 				EnableTagOverride: true,
 				Checks: structs.CheckTypes{
 					&structs.CheckType{
-						CheckID: "GTti9hCo",
-						Name:    "9OOS93ne",
-						Notes:   "CQy86DH0",
-						Status:  "P0SWDvrk",
-						Script:  "6BhLJ7R9",
-						HTTP:    "u97ByEiW",
+						CheckID:    "GTti9hCo",
+						Name:       "9OOS93ne",
+						Notes:      "CQy86DH0",
+						Status:     "P0SWDvrk",
+						Script:     "6BhLJ7R9",
+						ScriptArgs: []string{"EXvkYIuG", "BATOyt6h"},
+						HTTP:       "u97ByEiW",
 						Header: map[string][]string{
 							"MUlReo8L": {"AUZG7wHG", "gsN0Dc2N"},
 							"1UJXjVrT": {"OJgxzTfk", "xZZrFsq7"},
@@ -3121,12 +3196,13 @@ func TestFullConfig(t *testing.T) {
 						DeregisterCriticalServiceAfter: 84282 * time.Second,
 					},
 					&structs.CheckType{
-						CheckID: "UHsDeLxG",
-						Name:    "PQSaPWlT",
-						Notes:   "jKChDOdl",
-						Status:  "5qFz6OZn",
-						Script:  "PbdxFZ3K",
-						HTTP:    "1LBDJhw4",
+						CheckID:    "UHsDeLxG",
+						Name:       "PQSaPWlT",
+						Notes:      "jKChDOdl",
+						Status:     "5qFz6OZn",
+						Script:     "PbdxFZ3K",
+						ScriptArgs: []string{"NMtYWlT9", "vj74JXsm"},
+						HTTP:       "1LBDJhw4",
 						Header: map[string][]string{
 							"cXPmnv1M": {"imDqfaBx", "NFxZ1bQe"},
 							"vr7wY7CS": {"EtCoNPPL", "9vAarJ5s"},
@@ -3153,12 +3229,13 @@ func TestFullConfig(t *testing.T) {
 				EnableTagOverride: true,
 				Checks: structs.CheckTypes{
 					&structs.CheckType{
-						CheckID: "Zv99e9Ka",
-						Name:    "sgV4F7Pk",
-						Notes:   "yP5nKbW0",
-						Status:  "7oLMEyfu",
-						Script:  "NlUQ3nTE",
-						HTTP:    "KyDjGY9H",
+						CheckID:    "Zv99e9Ka",
+						Name:       "sgV4F7Pk",
+						Notes:      "yP5nKbW0",
+						Status:     "7oLMEyfu",
+						Script:     "NlUQ3nTE",
+						ScriptArgs: []string{"5wEZtZpv", "0Ihyk8cS"},
+						HTTP:       "KyDjGY9H",
 						Header: map[string][]string{
 							"gv5qefTz": {"5Olo2pMG", "PvvKWQU5"},
 							"SHOVq1Vv": {"jntFhyym", "GYJh32pp"},
@@ -3174,12 +3251,13 @@ func TestFullConfig(t *testing.T) {
 						DeregisterCriticalServiceAfter: 8482 * time.Second,
 					},
 					&structs.CheckType{
-						CheckID: "G79O6Mpr",
-						Name:    "IEqrzrsd",
-						Notes:   "SVqApqeM",
-						Status:  "XXkVoZXt",
-						Script:  "IXLZTM6E",
-						HTTP:    "kyICZsn8",
+						CheckID:    "G79O6Mpr",
+						Name:       "IEqrzrsd",
+						Notes:      "SVqApqeM",
+						Status:     "XXkVoZXt",
+						Script:     "IXLZTM6E",
+						ScriptArgs: []string{"wD05Bvao", "rLYB7kQC"},
+						HTTP:       "kyICZsn8",
 						Header: map[string][]string{
 							"4ebP5vL4": {"G20SrL5Q", "DwPKlMbo"},
 							"p2UI34Qz": {"UsG1D0Qh", "NHhRiB6s"},
@@ -3195,12 +3273,13 @@ func TestFullConfig(t *testing.T) {
 						DeregisterCriticalServiceAfter: 4992 * time.Second,
 					},
 					&structs.CheckType{
-						CheckID: "RMi85Dv8",
-						Name:    "iehanzuq",
-						Status:  "rCvn53TH",
-						Notes:   "fti5lfF3",
-						Script:  "rtj34nfd",
-						HTTP:    "dl3Fgme3",
+						CheckID:    "RMi85Dv8",
+						Name:       "iehanzuq",
+						Status:     "rCvn53TH",
+						Notes:      "fti5lfF3",
+						Script:     "rtj34nfd",
+						ScriptArgs: []string{"16WRUmwS", "QWk7j7ae"},
+						HTTP:       "dl3Fgme3",
 						Header: map[string][]string{
 							"rjm4DEd3": {"2m3m2Fls"},
 							"l4HwQ112": {"fk56MNlo", "dhLK56aZ"},
@@ -3218,8 +3297,8 @@ func TestFullConfig(t *testing.T) {
 				},
 			},
 		},
-		SerfAdvertiseAddrLAN:                        tcpAddr("49.38.36.95:8301"),
-		SerfAdvertiseAddrWAN:                        tcpAddr("63.38.52.13:8302"),
+		SerfAdvertiseAddrLAN:                        tcpAddr("17.99.29.16:8301"),
+		SerfAdvertiseAddrWAN:                        tcpAddr("78.63.37.19:8302"),
 		SerfBindAddrLAN:                             tcpAddr("99.43.63.15:8301"),
 		SerfBindAddrWAN:                             tcpAddr("67.88.33.19:8302"),
 		SessionTTLMin:                               26627 * time.Second,
@@ -3244,7 +3323,7 @@ func TestFullConfig(t *testing.T) {
 		TelemetryDogstatsdAddr:                      "0wSndumK",
 		TelemetryDogstatsdTags:                      []string{"3N81zSUB", "Xtj8AnXZ"},
 		TelemetryFilterDefault:                      true,
-		TelemetryAllowedPrefixes:                    []string{"oJotS8XJ"},
+		TelemetryAllowedPrefixes:                    []string{"oJotS8XJ", "consul.consul"},
 		TelemetryBlockedPrefixes:                    []string{"cazlEhGn"},
 		TelemetryMetricsPrefix:                      "ftO6DySn",
 		TelemetryStatsdAddr:                         "drce87cy",
@@ -3274,6 +3353,12 @@ func TestFullConfig(t *testing.T) {
 				"datacenter": "GyE6jpeW",
 				"key":        "j9lF1Tve",
 				"handler":    "90N7S4LN",
+			},
+			map[string]interface{}{
+				"type":       "keyprefix",
+				"datacenter": "fYrl3F5d",
+				"key":        "sl3Dffu7",
+				"args":       []interface{}{"dltjDJ2a", "flEa7C2d"},
 			},
 		},
 	}
@@ -3573,6 +3658,7 @@ func TestSanitize(t *testing.T) {
     "ACLDefaultPolicy": "",
     "ACLDisabledTTL": "0s",
     "ACLDownPolicy": "",
+    "ACLEnableKeyListPolicy": false,
     "ACLEnforceVersion8": false,
     "ACLMasterToken": "hidden",
     "ACLReplicationToken": "hidden",
@@ -3609,6 +3695,7 @@ func TestSanitize(t *testing.T) {
             "Name": "zoo",
             "Notes": "",
             "Script": "",
+            "ScriptArgs": [],
             "ServiceID": "",
             "Shell": "",
             "Status": "",
@@ -3732,6 +3819,7 @@ func TestSanitize(t *testing.T) {
                 "Name": "blurb",
                 "Notes": "",
                 "Script": "",
+                "ScriptArgs": [],
                 "Shell": "",
                 "Status": "",
                 "TCP": "",

@@ -48,16 +48,17 @@ type RuntimeConfig struct {
 	ConsulSerfWANSuspicionMult       int
 	ConsulServerHealthInterval       time.Duration
 
-	ACLAgentMasterToken string
-	ACLAgentToken       string
-	ACLDatacenter       string
-	ACLDefaultPolicy    string
-	ACLDownPolicy       string
-	ACLEnforceVersion8  bool
-	ACLMasterToken      string
-	ACLReplicationToken string
-	ACLTTL              time.Duration
-	ACLToken            string
+	ACLAgentMasterToken    string
+	ACLAgentToken          string
+	ACLDatacenter          string
+	ACLDefaultPolicy       string
+	ACLDownPolicy          string
+	ACLEnforceVersion8     bool
+	ACLEnableKeyListPolicy bool
+	ACLMasterToken         string
+	ACLReplicationToken    string
+	ACLTTL                 time.Duration
+	ACLToken               string
 
 	AutopilotCleanupDeadServers      bool
 	AutopilotDisableUpgradeMigration bool
