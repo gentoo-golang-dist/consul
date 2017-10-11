@@ -3,7 +3,9 @@
 package config
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/consul/testutil"
@@ -13,18 +15,58 @@ func TestSegments(t *testing.T) {
 	dataDir := testutil.TempDir(t, "consul")
 	defer os.RemoveAll(dataDir)
 
+	longName := strings.Repeat("a", 256)
+
 	tests := []configTest{
+		{
+			desc: "segments.name empty",
+			flags: []string{
+				`-data-dir=` + dataDir,
+				`-server=true`,
+			},
+			json: []string{`{ "segments":[{ "name":"", "port": 123 }] }`},
+			hcl:  []string{`segments = [{ name = "" port = 123 }]`},
+			err:  `segment name cannot be empty`,
+		},
+		{
+			desc: "segments.name too long",
+			flags: []string{
+				`-data-dir=` + dataDir,
+				`-server=true`,
+			},
+			json: []string{fmt.Sprintf(`{ "segments":[{ "name":"%s", "port": 123 }] }`, longName)},
+			hcl:  []string{fmt.Sprintf(`segments = [{ name = "%s" port = 123 }]`, longName)},
+			err:  `name is too long`,
+		},
+		{
+			desc: "segments.name duplicate",
+			flags: []string{
+				`-data-dir=` + dataDir,
+				`-server=true`,
+			},
+			json: []string{`{ "segments":[{ "name":"dup", "port": 123 }, { "name":"dup", "port": 456 }] }`},
+			hcl:  []string{`segments = [{ name = "dup" port = 123 }, { name = "dup" port = 456 }]`},
+			err:  `name is already in use`,
+		},
+		{
+			desc: "segments.port duplicate",
+			flags: []string{
+				`-data-dir=` + dataDir,
+				`-server=true`,
+			},
+			json: []string{`{ "segments":[{ "name":"a", "port":123 }, { "name":"b", "port": 123 }] }`},
+			hcl:  []string{`segments = [{ name = "a" port = 123 }, { name = "b" port = 123 }]`},
+			err:  `port 123 overlaps with segment`,
+		},
 		{
 			desc: "segments.advertise any",
 			flags: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"x",
-"advertise": "::", "port": 123 }] }`},
-			hcl: []string{`segments = [{ name = "x"
-advertise = "::" port = 123 }]`},
-			err: `segments[x].advertise cannot be 0.0.0.0, :: or [::]`,
+			json: []string{`{ "segments":[{ "name":"x", "advertise": "::", "port": 123 }] }`},
+			hcl:  []string{`segments = [{ name = "x" advertise = "::" port = 123 }]`},
+			err:  `segments[x].advertise cannot be 0.0.0.0, :: or [::]`,
 		},
 		{
 			desc: "segments.advertise socket",
@@ -32,11 +74,9 @@ advertise = "::" port = 123 }]`},
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"x",
-"advertise": "unix:///foo" }] }`},
-			hcl: []string{`segments = [{ name = "x"
-advertise = "unix:///foo" }]`},
-			err: `segments[x].advertise cannot be a unix socket`,
+			json: []string{`{ "segments":[{ "name":"x", "advertise": "unix:///foo", "port": 123 }] }`},
+			hcl:  []string{`segments = [{ name = "x" advertise = "unix:///foo" port = 123 }]`},
+			err:  `segments[x].advertise cannot be a unix socket`,
 		},
 		{
 			desc: "segment name only on agents",
@@ -52,12 +92,10 @@ advertise = "unix:///foo" }]`},
 			flags: []string{
 				`-data-dir=` + dataDir,
 			},
-			json: []string{`{ "segments":[{ "name":"a",
-            "port": 123 }], "server": false }`},
+			json: []string{`{ "segments":[{ "name":"a", "port": 123 }], "server": false }`},
 			hcl: []string{`
                                 server = false
-                                segments = [ { name = "a"
-			port = 123 } ]`},
+                                segments = [ { name = "a" port = 123 } ]`},
 			err: "Segments can only be configured on servers (server = true)",
 		},
 	}

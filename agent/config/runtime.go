@@ -133,6 +133,7 @@ type RuntimeConfig struct {
 	DisableKeyringFile          bool
 	DisableRemoteExec           bool
 	DisableUpdateCheck          bool
+	DiscardCheckOutput          bool
 	EnableACLReplication        bool
 	EnableDebug                 bool
 	EnableScriptChecks          bool
@@ -146,6 +147,7 @@ type RuntimeConfig struct {
 	HTTPSAddrs                  []net.Addr
 	HTTPSPort                   int
 	KeyFile                     string
+	LeaveDrainTime              time.Duration
 	LeaveOnTerm                 bool
 	LogLevel                    string
 	NodeID                      types.NodeID
@@ -154,6 +156,7 @@ type RuntimeConfig struct {
 	PidFile                     string
 	RPCAdvertiseAddr            *net.TCPAddr
 	RPCBindAddr                 *net.TCPAddr
+	RPCHoldTimeout              time.Duration
 	RPCMaxBurst                 int
 	RPCProtocol                 int
 	RPCRateLimit                rate.Limit

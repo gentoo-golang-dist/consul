@@ -1773,6 +1773,61 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 				rt.DataDir = dataDir
 			},
 		},
+		{
+			desc: "translated keys",
+			flags: []string{
+				`-data-dir=` + dataDir,
+			},
+			json: []string{
+				`{
+					"service": {
+						"name": "a",
+						"port": 80,
+						"EnableTagOverride": true,
+						"check": {
+							"CheckID": "x",
+							"name": "y",
+							"DockerContainerID": "z",
+							"DeregisterCriticalServiceAfter": "10s",
+							"ScriptArgs": ["a", "b"]
+						}
+					}
+				}`,
+			},
+			hcl: []string{
+				`service = {
+					name = "a"
+					port = 80
+					EnableTagOverride = true
+					check = {
+						CheckID = "x"
+						name = "y"
+						DockerContainerID = "z"
+						DeregisterCriticalServiceAfter = "10s"
+						ScriptArgs = ["a", "b"]
+					}
+				}`,
+			},
+			patch: func(rt *RuntimeConfig) {
+				rt.Services = []*structs.ServiceDefinition{
+					&structs.ServiceDefinition{
+						Name:              "a",
+						Port:              80,
+						EnableTagOverride: true,
+						Checks: []*structs.CheckType{
+							&structs.CheckType{
+								CheckID:                        types.CheckID("x"),
+								Name:                           "y",
+								DockerContainerID:              "z",
+								DeregisterCriticalServiceAfter: 10 * time.Second,
+								ScriptArgs:                     []string{"a", "b"},
+							},
+						},
+					},
+				}
+				rt.DataDir = dataDir
+			},
+		},
 	}
 
 	testConfig(t, tests, dataDir)
@@ -2061,6 +2116,7 @@ func TestFullConfig(t *testing.T) {
 			"disable_keyring_file": true,
 			"disable_remote_exec": true,
 			"disable_update_check": true,
+			"discard_check_output": true,
 			"domain": "7W1xXSqd",
 			"dns_config": {
 				"allow_stale": true,
@@ -2104,7 +2160,9 @@ func TestFullConfig(t *testing.T) {
 			"node_name": "otlLxGaI",
 			"non_voting_server": true,
 			"performance": {
-				"raft_multiplier": 5
+				"leave_drain_time": "8265s",
+				"raft_multiplier": 5,
+				"rpc_hold_timeout": "15707s"
 			},
 			"pid_file": "43xN80Km",
 			"ports": {
@@ -2492,6 +2550,7 @@ func TestFullConfig(t *testing.T) {
 			disable_keyring_file = true
 			disable_remote_exec = true
 			disable_update_check = true
+			discard_check_output = true
 			domain = "7W1xXSqd"
 			dns_config {
 				allow_stale = true
@@ -2535,7 +2594,9 @@ func TestFullConfig(t *testing.T) {
 			node_name = "otlLxGaI"
 			non_voting_server = true
 			performance {
+				leave_drain_time = "8265s"
 				raft_multiplier = 5
+				rpc_hold_timeout = "15707s"
 			}
 			pid_file = "43xN80Km"
 			ports {
@@ -3073,6 +3134,7 @@ func TestFullConfig(t *testing.T) {
 		DisableKeyringFile:        true,
 		DisableRemoteExec:         true,
 		DisableUpdateCheck:        true,
+		DiscardCheckOutput:        true,
 		EnableACLReplication:      true,
 		EnableDebug:               true,
 		EnableScriptChecks:        true,
@@ -3088,6 +3150,7 @@ func TestFullConfig(t *testing.T) {
 		HTTPSAddrs:                []net.Addr{tcpAddr("95.17.17.19:15127")},
 		HTTPSPort:                 15127,
 		KeyFile:                   "IEkkwgIA",
+		LeaveDrainTime:            8265 * time.Second,
 		LeaveOnTerm:               true,
 		LogLevel:                  "k1zo9Spt",
 		NodeID:                    types.NodeID("AsUIlw99"),
@@ -3097,6 +3160,7 @@ func TestFullConfig(t *testing.T) {
 		PidFile:                   "43xN80Km",
 		RPCAdvertiseAddr:          tcpAddr("17.99.29.16:3757"),
 		RPCBindAddr:               tcpAddr("16.99.34.17:3757"),
+		RPCHoldTimeout:            15707 * time.Second,
 		RPCProtocol:               30793,
 		RPCRateLimit:              12029.43,
 		RPCMaxBurst:               44848,
@@ -3747,6 +3811,7 @@ func TestSanitize(t *testing.T) {
     "DisableKeyringFile": false,
     "DisableRemoteExec": false,
     "DisableUpdateCheck": false,
+    "DiscardCheckOutput": false,
     "EnableACLReplication": false,
     "EnableDebug": false,
     "EnableScriptChecks": false,
@@ -3765,6 +3830,7 @@ func TestSanitize(t *testing.T) {
     "HTTPSAddrs": [],
     "HTTPSPort": 0,
     "KeyFile": "hidden",
+    "LeaveDrainTime": "0s",
     "LeaveOnTerm": false,
     "LogLevel": "",
     "NodeID": "",
@@ -3774,6 +3840,7 @@ func TestSanitize(t *testing.T) {
     "PidFile": "",
     "RPCAdvertiseAddr": "",
     "RPCBindAddr": "",
+    "RPCHoldTimeout": "0s",
     "RPCMaxBurst": 0,
     "RPCProtocol": 0,
     "RPCRateLimit": 0,
