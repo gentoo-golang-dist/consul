@@ -39,7 +39,6 @@ func (b *Builder) validateSegments(rt RuntimeConfig) error {
 		if previous, ok := takenPorts[s.Bind.Port]; ok {
 			return fmt.Errorf("Segment %q port %d overlaps with segment %q", s.Name, s.Bind.Port, previous)
 		}
-		fmt.Printf("XXX %s %d\n", s.Name, s.Bind.Port)
 		takenPorts[s.Bind.Port] = s.Name
 
 		if ipaddr.IsAny(s.Advertise) {
