@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/configutil"
+	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logger"
 	"github.com/mitchellh/mapstructure"
 )
@@ -69,39 +69,39 @@ func (c *Config) ClientConfig() *api.Config {
 // by having this be pointer-based for merging, but not having to deal with the
 // pointers outside of this set of functions.
 type HumanConfig struct {
-	HTTPAddr      configutil.StringValue `mapstructure:"http_addr"`
-	Token         configutil.StringValue `mapstructure:"token"`
-	Datacenter    configutil.StringValue `mapstructure:"datacenter"`
-	CAFile        configutil.StringValue `mapstructure:"ca_file"`
-	CAPath        configutil.StringValue `mapstructure:"ca_path"`
-	CertFile      configutil.StringValue `mapstructure:"cert_file"`
-	KeyFile       configutil.StringValue `mapstructure:"key_file"`
-	TLSServerName configutil.StringValue `mapstructure:"tls_server_name"`
+	HTTPAddr      flags.StringValue `mapstructure:"http_addr"`
+	Token         flags.StringValue `mapstructure:"token"`
+	Datacenter    flags.StringValue `mapstructure:"datacenter"`
+	CAFile        flags.StringValue `mapstructure:"ca_file"`
+	CAPath        flags.StringValue `mapstructure:"ca_path"`
+	CertFile      flags.StringValue `mapstructure:"cert_file"`
+	KeyFile       flags.StringValue `mapstructure:"key_file"`
+	TLSServerName flags.StringValue `mapstructure:"tls_server_name"`
 	Log           struct {
-		Level          configutil.StringValue `mapstructure:"level"`
-		EnableSyslog   configutil.BoolValue   `mapstructure:"enable_syslog"`
-		SyslogFacility configutil.StringValue `mapstructure:"syslog_facility"`
+		Level          flags.StringValue `mapstructure:"level"`
+		EnableSyslog   flags.BoolValue   `mapstructure:"enable_syslog"`
+		SyslogFacility flags.StringValue `mapstructure:"syslog_facility"`
 	} `mapstructure:"log"`
 	Snapshot struct {
-		Interval        configutil.DurationValue `mapstructure:"interval"`
-		Retain          configutil.UintValue     `mapstructure:"retain"`
-		AllowStale      configutil.BoolValue     `mapstructure:"stale"`
-		Service         configutil.StringValue   `mapstructure:"service"`
-		DeregisterAfter configutil.DurationValue `mapstructure:"deregister_after"`
-		LockKey         configutil.StringValue   `mapstructure:"lock_key"`
-		MaxFailures     configutil.UintValue     `mapstructure:"max_failures"`
+		Interval        flags.DurationValue `mapstructure:"interval"`
+		Retain          flags.UintValue     `mapstructure:"retain"`
+		AllowStale      flags.BoolValue     `mapstructure:"stale"`
+		Service         flags.StringValue   `mapstructure:"service"`
+		DeregisterAfter flags.DurationValue `mapstructure:"deregister_after"`
+		LockKey         flags.StringValue   `mapstructure:"lock_key"`
+		MaxFailures     flags.UintValue     `mapstructure:"max_failures"`
 	} `mapstructure:"snapshot"`
 	Local struct {
-		Path configutil.StringValue `mapstructure:"path"`
+		Path flags.StringValue `mapstructure:"path"`
 	} `mapstructure:"local_storage"`
 	S3 struct {
-		AccessKeyID          configutil.StringValue `mapstructure:"access_key_id"`
-		SecretAccessKey      configutil.StringValue `mapstructure:"secret_access_key"`
-		Region               configutil.StringValue `mapstructure:"s3_region"`
-		Bucket               configutil.StringValue `mapstructure:"s3_bucket"`
-		KeyPrefix            configutil.StringValue `mapstructure:"s3_key_prefix"`
-		ServerSideEncryption configutil.BoolValue   `mapstructure:"s3_server_side_encryption"`
-		StaticSnapshotName   configutil.StringValue `mapstructure:"s3_static_snapshot_name"`
+		AccessKeyID          flags.StringValue `mapstructure:"access_key_id"`
+		SecretAccessKey      flags.StringValue `mapstructure:"secret_access_key"`
+		Region               flags.StringValue `mapstructure:"s3_region"`
+		Bucket               flags.StringValue `mapstructure:"s3_bucket"`
+		KeyPrefix            flags.StringValue `mapstructure:"s3_key_prefix"`
+		ServerSideEncryption flags.BoolValue   `mapstructure:"s3_server_side_encryption"`
+		StaticSnapshotName   flags.StringValue `mapstructure:"s3_static_snapshot_name"`
 	} `mapstructure:"aws_storage"`
 }
 
@@ -161,7 +161,7 @@ func DecodeConfig(r io.Reader) (bool, *HumanConfig, error) {
 	// Load the structure into
 	var result HumanConfig
 	msdec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
-		DecodeHook:  configutil.ConfigDecodeHook,
+		DecodeHook:  flags.ConfigDecodeHook,
 		Result:      &result,
 		ErrorUnused: true,
 	})
@@ -213,7 +213,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 	}
 
 	for _, path := range paths {
-		if err := configutil.Visit(path, visitor); err != nil {
+		if err := flags.Visit(path, visitor); err != nil {
 			return err
 		}
 	}

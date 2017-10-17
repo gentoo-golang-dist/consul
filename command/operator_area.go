@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/configutil"
+	"github.com/hashicorp/consul/command/flags"
 	"github.com/mitchellh/cli"
 )
 
@@ -36,8 +36,8 @@ func (c *OperatorAreaCommand) Run(args []string) int {
 	return cli.RunResultHelp
 }
 
-func resolveAreaID(operator *api.Operator, areaID configutil.StringValue,
-	peerDatacenter configutil.StringValue) (string, error) {
+func resolveAreaID(operator *api.Operator, areaID flags.StringValue,
+	peerDatacenter flags.StringValue) (string, error) {
 
 	id, dc := areaID.String(), peerDatacenter.String()
 	if id != "" && dc != "" {

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/configutil"
+	"github.com/hashicorp/consul/command/flags"
 	"github.com/ryanuber/columnize"
 )
 
@@ -35,8 +35,8 @@ func (c *OperatorAreaMembersCommand) Synopsis() string {
 func (c *OperatorAreaMembersCommand) Run(args []string) int {
 	f := c.BaseCommand.NewFlagSet(c)
 
-	var areaID configutil.StringValue
-	var peerDatacenter configutil.StringValue
+	var areaID flags.StringValue
+	var peerDatacenter flags.StringValue
 	f.Var(&areaID, "id",
 		"Looks up the area to operate on by its ID. This "+
 			"can be given instead of a peer datacenter.")

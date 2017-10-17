@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/configutil"
+	"github.com/hashicorp/consul/command/flags"
 )
 
 type OperatorAreaCreateCommand struct {
@@ -31,9 +31,9 @@ func (c *OperatorAreaCreateCommand) Synopsis() string {
 func (c *OperatorAreaCreateCommand) Run(args []string) int {
 	f := c.BaseCommand.NewFlagSet(c)
 
-	var peerDatacenter configutil.StringValue
-	var retryJoins configutil.AppendSliceValue
-	var useTLS configutil.BoolValue
+	var peerDatacenter flags.StringValue
+	var retryJoins flags.AppendSliceValue
+	var useTLS flags.BoolValue
 	f.Var(&peerDatacenter, "peer-datacenter",
 		"Declares the peer Consul datacenter that will make up the other "+
 			"side of this network area. Network areas always involve "+

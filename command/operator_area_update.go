@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/configutil"
+	"github.com/hashicorp/consul/command/flags"
 )
 
 type OperatorAreaUpdateCommand struct {
@@ -30,9 +30,9 @@ func (c *OperatorAreaUpdateCommand) Synopsis() string {
 func (c *OperatorAreaUpdateCommand) Run(args []string) int {
 	f := c.BaseCommand.NewFlagSet(c)
 
-	var areaID configutil.StringValue
-	var peerDatacenter configutil.StringValue
-	var useTLS configutil.BoolValue
+	var areaID flags.StringValue
+	var peerDatacenter flags.StringValue
+	var useTLS flags.BoolValue
 	f.Var(&areaID, "id",
 		"Looks up the area to operate on by its ID. This "+
 			"can be given instead of a peer datacenter.")

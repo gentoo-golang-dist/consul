@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/configutil"
+	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/cli"
@@ -219,7 +219,7 @@ func (c *SnapshotAgentCommand) Run(args []string) int {
 	cmdFlags := c.BaseCommand.NewFlagSet(c)
 
 	// Config meta flags.
-	var configFiles configutil.AppendSliceValue
+	var configFiles flags.AppendSliceValue
 	cmdFlags.Var(&configFiles, "config-file", "")
 	cmdFlags.Var(&configFiles, "config-dir", "")
 
