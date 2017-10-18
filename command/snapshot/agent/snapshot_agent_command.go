@@ -1,30 +1,213 @@
-package command
+package agent
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
-	"strings"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/cli"
 )
 
-// SnapshotAgentCommand is a cli.Command implementation that is used to run a long-running
-// process or one-shot batch process that takes periodic snapshots of a cluster
-// and optionally pushes them to offsite storage, with rotation.
-type SnapshotAgentCommand struct {
-	BaseCommand
-	ShutdownCh   <-chan struct{}
-	HumanVersion string
+func New(ui cli.Ui, humanVersion string, shutdownCh <-chan struct{}) *cmd {
+	ui = &cli.PrefixedUi{
+		OutputPrefix: "==> ",
+		InfoPrefix:   "    ",
+		ErrorPrefix:  "==> ",
+		Ui:           ui,
+	}
+
+	c := &cmd{UI: ui, humanVersion: humanVersion, shutdownCh: shutdownCh}
+	c.init()
+	return c
 }
 
-// Help returns information about this command's configuration and usage.
-func (c *SnapshotAgentCommand) Help() string {
-	helpText := `
+// cmd is a cli.Command implementation that is used to run a long-running
+// process or one-shot batch process that takes periodic snapshots of a cluster
+// and optionally pushes them to offsite storage, with rotation.
+type cmd struct {
+	UI           cli.Ui
+	flags        *flag.FlagSet
+	http         *flags.HTTPFlags
+	help         string
+	shutdownCh   <-chan struct{}
+	humanVersion string
+
+	// flags
+	configFiles flags.AppendSliceValue
+	cmdConfig   snapshot.HumanConfig
+}
+
+func (c *cmd) init() {
+	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
+
+	// Config meta flags.
+	c.flags.Var(&c.configFiles, "config-file", "")
+	c.flags.Var(&c.configFiles, "config-dir", "")
+
+	// Logging flags.
+	c.flags.Var(&c.cmdConfig.Log.Level, "log-level", "")
+	c.flags.Var(&c.cmdConfig.Log.EnableSyslog, "syslog", "")
+	c.flags.Var(&c.cmdConfig.Log.SyslogFacility, "syslog-facility", "")
+
+	// Snapshot agent flags.
+	c.flags.Var(&c.cmdConfig.Snapshot.Interval, "interval", "")
+	c.flags.Var(&c.cmdConfig.Snapshot.Retain, "retain", "")
+	c.flags.Var(&c.cmdConfig.Snapshot.Service, "service", "")
+	c.flags.Var(&c.cmdConfig.Snapshot.DeregisterAfter, "deregister-after", "")
+	c.flags.Var(&c.cmdConfig.Snapshot.LockKey, "lock-key", "")
+	c.flags.Var(&c.cmdConfig.Snapshot.MaxFailures, "max-failures", "")
+
+	// Local librarian flags.
+	c.flags.Var(&c.cmdConfig.Local.Path, "local-path", "")
+
+	// S3 librarian flags.
+	c.flags.Var(&c.cmdConfig.S3.AccessKeyID, "aws-access-key-id", "")
+	c.flags.Var(&c.cmdConfig.S3.SecretAccessKey, "aws-secret-access-key", "")
+	c.flags.Var(&c.cmdConfig.S3.Region, "aws-s3-region", "")
+	c.flags.Var(&c.cmdConfig.S3.Bucket, "aws-s3-bucket", "")
+	c.flags.Var(&c.cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
+	c.flags.Var(&c.cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
+	c.flags.Var(&c.cmdConfig.S3.StaticSnapshotName, "aws-s3-static-snapshot-name", "")
+
+	c.http = &flags.HTTPFlags{}
+	flags.Merge(c.flags, c.http.ClientFlags())
+	flags.Merge(c.flags, c.http.ServerFlags())
+	c.help = flags.Usage(help, c.flags)
+}
+
+// Run is the main work routine for the snapshot agent. This returns an error
+// code with the results of running the agent, which will be plumbed to the exit
+// code for the process. If you are not configured for one-shot mode this will
+// block until interrupted.
+func (c *cmd) Run(args []string) int {
+	// Parse and validate the flags.
+	if err := c.flags.Parse(args); err != nil {
+		return 1
+	}
+
+	// Config precedence is default -> config file(s) -> CLI flags.
+	config := snapshot.DefaultConfig()
+	if err := snapshot.MergeConfigPaths(config, []string(c.configFiles)); err != nil {
+		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
+		return 1
+	}
+	snapshot.MergeConfig(config, &c.cmdConfig)
+
+	// Make sure they specify both required S3 args, otherwise there will be
+	// a confusing low-level error from the AWS client.
+	if (config.S3.Region == "") != (config.S3.Bucket == "") {
+		c.UI.Error("S3 requires region and bucket to both be set")
+		return 1
+	}
+
+	// Create the logger. This is shared with the Consul agent so logging
+	// will be similar.
+	_, gatedWriter, _, logOutput, ok := logger.Setup(&config.Logger, c.UI)
+	if !ok {
+		return 1
+	}
+	logger := log.New(logOutput, "", log.LstdFlags)
+
+	// Create the HTTP client.
+	client, err := c.http.APIClient()
+	if err != nil {
+		c.UI.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
+		return 1
+	}
+
+	// If they gave an S3 bucket make the S3 librarian, otherwise fall back
+	// to the local librarian.
+	var librarian snapshot.Librarian
+	var librarianInfo string
+	if config.S3.Bucket != "" {
+		librarian, err = snapshot.NewS3Librarian(&config.S3)
+		if err != nil {
+			c.UI.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
+			return 1
+		}
+		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
+			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix, config.S3.StaticSnapshotName)
+	} else {
+		config.Local.Path, err = filepath.Abs(config.Local.Path)
+		if err != nil {
+			c.UI.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
+			return 1
+		}
+		librarian, err = snapshot.NewLocalLibrarian(&config.Local)
+		if err != nil {
+			c.UI.Error(fmt.Sprintf("Error creating local librarian: %v", err))
+			return 1
+		}
+		librarianInfo = fmt.Sprintf("Local -> Path: %q", config.Local.Path)
+	}
+
+	// Initialize the snapshot agent.
+	agent, err := snapshot.NewAgent(&config.Agent, logger, client, librarian)
+	if err != nil {
+		c.UI.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
+		return 1
+	}
+
+	// Give a welcome message along with a aynopsis of the config.
+	c.UI.Output("Consul snapshot agent running!")
+	c.UI.Info(fmt.Sprintf("         Version: %s", c.humanVersion))
+	if config.Datacenter == "" {
+		c.UI.Info(fmt.Sprintf("      Datacenter: (default)"))
+	} else {
+		c.UI.Info(fmt.Sprintf("      Datacenter: %q", config.Datacenter))
+	}
+	c.UI.Info(fmt.Sprintf("        Interval: %q", config.Agent.Interval))
+	c.UI.Info(fmt.Sprintf("          Retain: %d", config.Agent.Retain))
+	c.UI.Info(fmt.Sprintf("           Stale: %v", config.Agent.AllowStale))
+	if config.Agent.Interval > 0 {
+		c.UI.Info(fmt.Sprintf("            Mode: daemon"))
+		c.UI.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
+		c.UI.Info(fmt.Sprintf("Deregister After: %q", config.Agent.DeregisterAfter))
+		c.UI.Info(fmt.Sprintf("        Lock Key: %q", config.Agent.LockKey))
+		c.UI.Info(fmt.Sprintf("    Max Failures: %d", config.Agent.MaxFailures))
+	} else {
+		c.UI.Info(fmt.Sprintf("            Mode: one-shot"))
+	}
+	c.UI.Info(fmt.Sprintf("Snapshot Storage: %s", librarianInfo))
+
+	// Start flushing live logs since we are about to start the agent. All
+	// output after this point should go to the logger, not the UI.
+	c.UI.Info("")
+	c.UI.Output("Log data will now stream in as it occurs:\n")
+	gatedWriter.Flush()
+
+	// Wait for the shutdown signal, then notify the snapshotter and wait
+	// for it to clean up.
+	shutdownCh := make(chan struct{})
+	go func() {
+		<-c.shutdownCh
+		logger.Printf("[INFO] Shutdown triggered, waiting for agent to clean up...")
+		close(shutdownCh)
+	}()
+
+	// Run the agent!
+	if err := agent.Run(shutdownCh); err != nil {
+		logger.Printf("[ERR] Snapshot agent error: %v", err)
+		return 1
+	}
+
+	return 0
+}
+
+func (c *cmd) Synopsis() string {
+	return synopsis
+}
+
+func (c *cmd) Help() string {
+	return flags.Usage(help, nil)
+}
+
+const synopsis = "Periodically saves snapshots of Consul server state"
+const help = `
 Usage: consul snapshot agent [options]
 
   The snapshot agent takes snapshots of the state of the Consul servers and
@@ -185,184 +368,11 @@ Amazon S3 Storage Options:
                                   when storing snapshots to S3. Defaults to false.
 
   -aws-s3-static-snapshot-name    Static file name to use for snapshot files. If
-	                              this is set, snapshots are always saved with the
-	                              same name, and are not versioned or rotated.
-
-` + c.BaseCommand.Help()
-
-	return strings.TrimSpace(helpText)
-}
-
-// Synopsis returns a one line description of the command for higher-level
-// summaries of available commands.
-func (c *SnapshotAgentCommand) Synopsis() string {
-	return "Periodically saves snapshots of Consul server state"
-}
+                                  this is set, snapshots are always saved with the
+                                  same name, and are not versioned or rotated.
+`
 
 // SnapshotAgentConfig allows configuring the agent via config files.
 type SnapshotAgentConfig struct {
 	log logger.Config
-}
-
-// Run is the main work routine for the snapshot agent. This returns an error
-// code with the results of running the agent, which will be plumbed to the exit
-// code for the process. If you are not configured for one-shot mode this will
-// block until interrupted.
-func (c *SnapshotAgentCommand) Run(args []string) int {
-	c.UI = &cli.PrefixedUi{
-		OutputPrefix: "==> ",
-		InfoPrefix:   "    ",
-		ErrorPrefix:  "==> ",
-		Ui:           c.UI,
-	}
-
-	cmdFlags := c.BaseCommand.NewFlagSet(c)
-
-	// Config meta flags.
-	var configFiles flags.AppendSliceValue
-	cmdFlags.Var(&configFiles, "config-file", "")
-	cmdFlags.Var(&configFiles, "config-dir", "")
-
-	// Consul client flags.
-	var cmdConfig snapshot.HumanConfig
-
-	// Logging flags.
-	cmdFlags.Var(&cmdConfig.Log.Level, "log-level", "")
-	cmdFlags.Var(&cmdConfig.Log.EnableSyslog, "syslog", "")
-	cmdFlags.Var(&cmdConfig.Log.SyslogFacility, "syslog-facility", "")
-
-	// Snapshot agent flags.
-	cmdFlags.Var(&cmdConfig.Snapshot.Interval, "interval", "")
-	cmdFlags.Var(&cmdConfig.Snapshot.Retain, "retain", "")
-	cmdFlags.Var(&cmdConfig.Snapshot.Service, "service", "")
-	cmdFlags.Var(&cmdConfig.Snapshot.DeregisterAfter, "deregister-after", "")
-	cmdFlags.Var(&cmdConfig.Snapshot.LockKey, "lock-key", "")
-	cmdFlags.Var(&cmdConfig.Snapshot.MaxFailures, "max-failures", "")
-
-	// Local librarian flags.
-	cmdFlags.Var(&cmdConfig.Local.Path, "local-path", "")
-
-	// S3 librarian flags.
-	cmdFlags.Var(&cmdConfig.S3.AccessKeyID, "aws-access-key-id", "")
-	cmdFlags.Var(&cmdConfig.S3.SecretAccessKey, "aws-secret-access-key", "")
-	cmdFlags.Var(&cmdConfig.S3.Region, "aws-s3-region", "")
-	cmdFlags.Var(&cmdConfig.S3.Bucket, "aws-s3-bucket", "")
-	cmdFlags.Var(&cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
-	cmdFlags.Var(&cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
-	cmdFlags.Var(&cmdConfig.S3.StaticSnapshotName, "aws-s3-static-snapshot-name", "")
-
-	// Parse and validate the flags.
-	if err := c.BaseCommand.Parse(args); err != nil {
-		return 1
-	}
-
-	// Config precedence is default -> config file(s) -> CLI flags.
-	config := snapshot.DefaultConfig()
-	if err := snapshot.MergeConfigPaths(config, []string(configFiles)); err != nil {
-		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
-		return 1
-	}
-	snapshot.MergeConfig(config, &cmdConfig)
-
-	// Make sure they specify both required S3 args, otherwise there will be
-	// a confusing low-level error from the AWS client.
-	if (config.S3.Region == "") != (config.S3.Bucket == "") {
-		c.UI.Error("S3 requires region and bucket to both be set")
-		return 1
-	}
-
-	// Create the logger. This is shared with the Consul agent so logging
-	// will be similar.
-	_, gatedWriter, _, logOutput, ok := logger.Setup(&config.Logger, c.UI)
-	if !ok {
-		return 1
-	}
-	logger := log.New(logOutput, "", log.LstdFlags)
-
-	// Create the HTTP client.
-	clientConf := config.ClientConfig()
-	c.BaseCommand.MergeHTTPConfig(clientConf)
-	client, err := api.NewClient(clientConf)
-	if err != nil {
-		c.UI.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
-		return 1
-	}
-
-	// If they gave an S3 bucket make the S3 librarian, otherwise fall back
-	// to the local librarian.
-	var librarian snapshot.Librarian
-	var librarianInfo string
-	if config.S3.Bucket != "" {
-		librarian, err = snapshot.NewS3Librarian(&config.S3)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
-			return 1
-		}
-		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
-			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix, config.S3.StaticSnapshotName)
-	} else {
-		config.Local.Path, err = filepath.Abs(config.Local.Path)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
-			return 1
-		}
-		librarian, err = snapshot.NewLocalLibrarian(&config.Local)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error creating local librarian: %v", err))
-			return 1
-		}
-		librarianInfo = fmt.Sprintf("Local -> Path: %q", config.Local.Path)
-	}
-
-	// Initialize the snapshot agent.
-	agent, err := snapshot.NewAgent(&config.Agent, logger, client, librarian)
-	if err != nil {
-		c.UI.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
-		return 1
-	}
-
-	// Give a welcome message along with a aynopsis of the config.
-	c.UI.Output("Consul snapshot agent running!")
-	c.UI.Info(fmt.Sprintf("         Version: %s", c.HumanVersion))
-	if config.Datacenter == "" {
-		c.UI.Info(fmt.Sprintf("      Datacenter: (default)"))
-	} else {
-		c.UI.Info(fmt.Sprintf("      Datacenter: %q", config.Datacenter))
-	}
-	c.UI.Info(fmt.Sprintf("        Interval: %q", config.Agent.Interval))
-	c.UI.Info(fmt.Sprintf("          Retain: %d", config.Agent.Retain))
-	c.UI.Info(fmt.Sprintf("           Stale: %v", config.Agent.AllowStale))
-	if config.Agent.Interval > 0 {
-		c.UI.Info(fmt.Sprintf("            Mode: daemon"))
-		c.UI.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
-		c.UI.Info(fmt.Sprintf("Deregister After: %q", config.Agent.DeregisterAfter))
-		c.UI.Info(fmt.Sprintf("        Lock Key: %q", config.Agent.LockKey))
-		c.UI.Info(fmt.Sprintf("    Max Failures: %d", config.Agent.MaxFailures))
-	} else {
-		c.UI.Info(fmt.Sprintf("            Mode: one-shot"))
-	}
-	c.UI.Info(fmt.Sprintf("Snapshot Storage: %s", librarianInfo))
-
-	// Start flushing live logs since we are about to start the agent. All
-	// output after this point should go to the logger, not the UI.
-	c.UI.Info("")
-	c.UI.Output("Log data will now stream in as it occurs:\n")
-	gatedWriter.Flush()
-
-	// Wait for the shutdown signal, then notify the snapshotter and wait
-	// for it to clean up.
-	shutdownCh := make(chan struct{})
-	go func() {
-		<-c.ShutdownCh
-		logger.Printf("[INFO] Shutdown triggered, waiting for agent to clean up...")
-		close(shutdownCh)
-	}()
-
-	// Run the agent!
-	if err := agent.Run(shutdownCh); err != nil {
-		logger.Printf("[ERR] Snapshot agent error: %v", err)
-		return 1
-	}
-
-	return 0
 }
