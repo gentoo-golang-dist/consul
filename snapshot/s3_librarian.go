@@ -46,6 +46,13 @@ type S3LibrarianConfig struct {
 
 	// When ServerSideEncryption is set, snapshots are saved to S3 with AES-256 encryption
 	ServerSideEncryption bool
+
+	// EnableKMS turns on using Amazon KMS for server side encryption instead of the default
+	EnableKMS bool
+
+	// When KMSKey is specified, it used as the encryption key. If this is empty and EnableKMS is set, the default KMS key is used.
+	// http://docs.aws.amazon.com/AmazonS3/latest/dev/UsingKMSEncryption.html has more information on KMS encryption for S3.
+	KMSKey string
 }
 
 // S3Librarian stores snapshots in Amazon's S3.
@@ -148,7 +155,15 @@ var encodingType = "AES256"
 // See Librarian.
 func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 	var encryption *string
-	if l.config.ServerSideEncryption {
+	var kmsKey *string
+
+	if l.config.EnableKMS {
+		kms := "aws:kms"
+		encryption = &kms
+		if l.config.KMSKey != "" {
+			kmsKey = &l.config.KMSKey
+		}
+	} else if l.config.ServerSideEncryption {
 		aes256 := "AES256"
 		encryption = &aes256
 	}
@@ -158,6 +173,10 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 		Key:                  keyToSave,
 		Body:                 snap,
 		ServerSideEncryption: encryption,
+	}
+
+	if kmsKey != nil {
+		req.SSEKMSKeyId = kmsKey
 	}
 
 	if _, err := l.proxy.Upload(req); err != nil {

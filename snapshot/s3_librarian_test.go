@@ -17,6 +17,7 @@ type testS3 struct {
 	bucket               string
 	store                map[string]*bytes.Buffer
 	serverSideEncryption string
+	encKey               string
 }
 
 // See s3manager.Uploader.
@@ -32,6 +33,9 @@ func (s *testS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, 
 	s.store[*input.Key] = &value
 	if input.ServerSideEncryption != nil {
 		s.serverSideEncryption = *input.ServerSideEncryption
+	}
+	if input.SSEKMSKeyId != nil {
+		s.encKey = *input.SSEKMSKeyId
 	}
 	return nil, nil
 }
@@ -138,56 +142,94 @@ func TestS3Librarian(t *testing.T) {
 }
 
 func TestS3LibrarianWithEncryption(t *testing.T) {
-	config := &S3LibrarianConfig{
-		Bucket:               "test-bucket",
-		KeyPrefix:            "test-prefix",
-		ServerSideEncryption: true,
+
+	cases := []struct {
+		config         S3LibrarianConfig
+		expectedEnc    string
+		expectedEncKey string
+	}{
+		{
+			S3LibrarianConfig{
+				Bucket:               "test-bucket",
+				KeyPrefix:            "test-prefix",
+				ServerSideEncryption: true,
+			},
+			"AES256",
+			"",
+		},
+		{
+			S3LibrarianConfig{
+				Bucket:    "test-bucket",
+				KeyPrefix: "test-prefix",
+				EnableKMS: true,
+			},
+			"aws:kms",
+			"",
+		},
+		{
+			S3LibrarianConfig{
+				Bucket:    "test-bucket",
+				KeyPrefix: "test-prefix",
+				EnableKMS: true,
+				KMSKey:    "mytestkey",
+			},
+			"aws:kms",
+			"mytestkey",
+		},
 	}
 
-	proxy := &testS3{
-		bucket: "test-bucket",
-		store:  make(map[string]*bytes.Buffer),
+	for _, tc := range cases {
+		proxy := &testS3{
+			bucket: "test-bucket",
+			store:  make(map[string]*bytes.Buffer),
+		}
+
+		l := &S3Librarian{
+			config: &tc.config,
+			proxy:  proxy,
+		}
+
+		// Create one snapshot, and  verify that the id is correct, and that the server side encryption header has the right value
+		var id SnapshotID = 1111
+		var expected SnapshotID = 1111
+
+		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
+		if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		buf, ok := proxy.store[*l.makeKey(id)]
+		if !ok {
+			t.Fatalf("bad: %d", id)
+		}
+		if !bytes.Equal(contents, buf.Bytes()) {
+			t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
+		}
+
+		// Make sure the ID read back correctly.
+		ids, err := l.List()
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(ids) != 1 {
+			t.Fatalf("Expected exactly one id, got %v", ids)
+		}
+
+		if ids[0] != expected {
+			t.Fatalf("Expected id to be %v but got %v", expected, ids[0])
+		}
+
+		// Make sure that the encryption header had the right value
+		if proxy.serverSideEncryption != tc.expectedEnc {
+			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
+		}
+
+		// Make sure that the encryption key had the right value
+		if proxy.encKey != tc.expectedEncKey {
+			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
+		}
 	}
 
-	l := &S3Librarian{
-		config: config,
-		proxy:  proxy,
-	}
-
-	// Create one snapshot, and  verify that the id is correct, and that the server side encryption header has the right value
-	var id SnapshotID = 1111
-	var expected SnapshotID = 1111
-
-	contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-	if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
-	buf, ok := proxy.store[*l.makeKey(id)]
-	if !ok {
-		t.Fatalf("bad: %d", id)
-	}
-	if !bytes.Equal(contents, buf.Bytes()) {
-		t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
-	}
-
-	// Make sure the ID read back correctly.
-	ids, err := l.List()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if len(ids) != 1 {
-		t.Fatalf("Expected exactly one id, got %v", ids)
-	}
-
-	if ids[0] != expected {
-		t.Fatalf("Expected id to be %v but got %v", expected, ids[0])
-	}
-
-	// Make sure that the encryption header had the right value
-	if proxy.serverSideEncryption != "AES256" {
-		t.Fatalf("Expected server side encyrption header to be set")
-	}
 }
 
 func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
