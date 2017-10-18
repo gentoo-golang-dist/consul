@@ -1,50 +1,52 @@
-package command
+package members
 
 import (
 	"flag"
 	"fmt"
 	"net"
 	"sort"
-	"strings"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
+	"github.com/hashicorp/consul/command/operator/area/resolve"
+	"github.com/mitchellh/cli"
 	"github.com/ryanuber/columnize"
 )
 
-type OperatorAreaMembersCommand struct {
-	BaseCommand
+func New(ui cli.Ui) *cmd {
+	c := &cmd{UI: ui}
+	c.init()
+	return c
 }
 
-func (c *OperatorAreaMembersCommand) Help() string {
-	helpText := `
-Usage: consul operator area members [options]
+type cmd struct {
+	UI    cli.Ui
+	flags *flag.FlagSet
+	http  *flags.HTTPFlags
+	help  string
 
-Display Consul server members present in a network area, or all areas if
-no area is specified.
-
-` + c.BaseCommand.Help()
-
-	return strings.TrimSpace(helpText)
+	// flags
+	areaID         flags.StringValue
+	peerDatacenter flags.StringValue
 }
 
-func (c *OperatorAreaMembersCommand) Synopsis() string {
-	return "Display Consul server members present in network areas"
-}
-
-func (c *OperatorAreaMembersCommand) Run(args []string) int {
-	f := c.BaseCommand.NewFlagSet(c)
-
-	var areaID flags.StringValue
-	var peerDatacenter flags.StringValue
-	f.Var(&areaID, "id",
+func (c *cmd) init() {
+	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
+	c.flags.Var(&c.areaID, "id",
 		"Looks up the area to operate on by its ID. This "+
 			"can be given instead of a peer datacenter.")
-	f.Var(&peerDatacenter, "peer-datacenter",
+	c.flags.Var(&c.peerDatacenter, "peer-datacenter",
 		"Looks up the area to operate on by its peer datacenter. This "+
 			"can be given instead of an ID.")
 
-	if err := c.BaseCommand.Parse(args); err != nil {
+	c.http = &flags.HTTPFlags{}
+	flags.Merge(c.flags, c.http.ClientFlags())
+	flags.Merge(c.flags, c.http.ServerFlags())
+	c.help = flags.Usage(help, c.flags)
+}
+
+func (c *cmd) Run(args []string) int {
+	if err := c.flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
@@ -52,7 +54,7 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 		return 1
 	}
 
-	client, err := c.BaseCommand.HTTPClient()
+	client, err := c.http.APIClient()
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
@@ -65,8 +67,8 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 
 	var results []result
 	operator := client.Operator()
-	if areaID.String() != "" || peerDatacenter.String() != "" {
-		id, err := resolveAreaID(operator, areaID, peerDatacenter)
+	if c.areaID.String() != "" || c.peerDatacenter.String() != "" {
+		id, err := resolve.AreaID(operator, c.areaID.String(), c.peerDatacenter.String())
 		if err != nil {
 			c.UI.Error(fmt.Sprintf("Error listing area: %v", err))
 			return 1
@@ -127,3 +129,19 @@ func (c *OperatorAreaMembersCommand) Run(args []string) int {
 	c.UI.Output(columnize.SimpleFormat(table))
 	return 0
 }
+
+func (c *cmd) Synopsis() string {
+	return synopsis
+}
+
+func (c *cmd) Help() string {
+	return flags.Usage(help, c.flags)
+}
+
+const synopsis = "Display Consul server members present in network areas"
+const help = `
+Usage: consul operator area members [options]
+
+Display Consul server members present in a network area, or all areas if
+no area is specified.
+`

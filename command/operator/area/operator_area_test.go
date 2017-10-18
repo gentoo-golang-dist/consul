@@ -1,4 +1,4 @@
-package command
+package area
 
 import (
 	"net"
@@ -7,14 +7,23 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent"
+	areacreate "github.com/hashicorp/consul/command/operator/area/create"
+	areadel "github.com/hashicorp/consul/command/operator/area/del"
+	areajoin "github.com/hashicorp/consul/command/operator/area/join"
+	arealist "github.com/hashicorp/consul/command/operator/area/list"
+	areamembers "github.com/hashicorp/consul/command/operator/area/members"
+	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
 	"github.com/mitchellh/cli"
 )
 
-func TestOperator_Area_Implements(t *testing.T) {
-	var _ cli.Command = &OperatorAreaCommand{}
-}
-
 var validUUID = regexp.MustCompile(`[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}`)
+
+func TestOperatorAreaCommand_noTabs(t *testing.T) {
+	t.Parallel()
+	if strings.ContainsRune(New().Help(), '\t') {
+		t.Fatal("help has tabs")
+	}
+}
 
 func TestOperator_Area_CRUD(t *testing.T) {
 	a1 := agent.NewTestAgent(t.Name(), "")
@@ -24,12 +33,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	var areaID string
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaCreateCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areacreate.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
@@ -51,12 +55,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Update the area.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaUpdateCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areaupdate.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
@@ -83,12 +82,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// List all areas.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaListCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := arealist.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 		}
@@ -112,12 +106,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Get members for all areas.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaMembersCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areamembers.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 		}
@@ -135,12 +124,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Get members by peer DC.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaMembersCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areamembers.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
@@ -159,12 +143,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Get members by area ID.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaMembersCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areamembers.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-id=" + areaID,
@@ -189,12 +168,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Join by peer DC.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaJoinCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areajoin.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
@@ -210,12 +184,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Join peer by area ID.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaJoinCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areajoin.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-id=" + areaID,
@@ -231,12 +200,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Delete by peer DC.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaDeleteCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areadel.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc2",
@@ -251,12 +215,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Create another area to delete by ID.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaCreateCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areacreate.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-peer-datacenter=dc3",
@@ -276,12 +235,7 @@ func TestOperator_Area_CRUD(t *testing.T) {
 	// Delete by area ID.
 	{
 		ui := new(cli.MockUi)
-		c := OperatorAreaDeleteCommand{
-			BaseCommand: BaseCommand{
-				UI:    ui,
-				Flags: FlagSetHTTP,
-			},
-		}
+		c := areadel.New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-id=" + areaID,

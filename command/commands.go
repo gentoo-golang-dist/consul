@@ -29,6 +29,13 @@ import (
 	"github.com/hashicorp/consul/command/members"
 	"github.com/hashicorp/consul/command/monitor"
 	"github.com/hashicorp/consul/command/operator"
+	area "github.com/hashicorp/consul/command/operator/area"
+	areacreate "github.com/hashicorp/consul/command/operator/area/create"
+	areadel "github.com/hashicorp/consul/command/operator/area/del"
+	areajoin "github.com/hashicorp/consul/command/operator/area/join"
+	arealist "github.com/hashicorp/consul/command/operator/area/list"
+	areamembers "github.com/hashicorp/consul/command/operator/area/members"
+	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
 	operauto "github.com/hashicorp/consul/command/operator/autopilot"
 	operautoget "github.com/hashicorp/consul/command/operator/autopilot/get"
 	operautoset "github.com/hashicorp/consul/command/operator/autopilot/set"
@@ -38,6 +45,7 @@ import (
 	"github.com/hashicorp/consul/command/reload"
 	"github.com/hashicorp/consul/command/rtt"
 	"github.com/hashicorp/consul/command/snapshot"
+	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
 	snapinspect "github.com/hashicorp/consul/command/snapshot/inspect"
 	snaprestore "github.com/hashicorp/consul/command/snapshot/restore"
 	snapsave "github.com/hashicorp/consul/command/snapshot/save"
@@ -88,6 +96,13 @@ func init() {
 		"members":                       func() (cli.Command, error) { return members.New(ui), nil },
 		"monitor":                       func() (cli.Command, error) { return monitor.New(ui, makeShutdownCh()), nil },
 		"operator":                      func() (cli.Command, error) { return operator.New(), nil },
+		"operator area":                 func() (cli.Command, error) { return area.New(), nil },
+		"operator area create":          func() (cli.Command, error) { return areacreate.New(ui), nil },
+		"operator area list":            func() (cli.Command, error) { return arealist.New(ui), nil },
+		"operator area update":          func() (cli.Command, error) { return areaupdate.New(ui), nil },
+		"operator area delete":          func() (cli.Command, error) { return areadel.New(ui), nil },
+		"operator area members":         func() (cli.Command, error) { return areamembers.New(ui), nil },
+		"operator area join":            func() (cli.Command, error) { return areajoin.New(ui), nil },
 		"operator autopilot":            func() (cli.Command, error) { return operauto.New(), nil },
 		"operator autopilot get-config": func() (cli.Command, error) { return operautoget.New(ui), nil },
 		"operator autopilot set-config": func() (cli.Command, error) { return operautoset.New(ui), nil },
@@ -97,86 +112,13 @@ func init() {
 		"reload":                        func() (cli.Command, error) { return reload.New(ui), nil },
 		"rtt":                           func() (cli.Command, error) { return rtt.New(ui), nil },
 		"snapshot":                      func() (cli.Command, error) { return snapshot.New(), nil },
+		"snapshot agent":                func() (cli.Command, error) { return snapagent.New(ui, verHuman, makeShutdownCh()), nil },
 		"snapshot inspect":              func() (cli.Command, error) { return snapinspect.New(ui), nil },
 		"snapshot restore":              func() (cli.Command, error) { return snaprestore.New(ui), nil },
 		"snapshot save":                 func() (cli.Command, error) { return snapsave.New(ui), nil },
 		"validate":                      func() (cli.Command, error) { return validate.New(ui), nil },
 		"version":                       func() (cli.Command, error) { return version.New(ui, verHuman), nil },
 		"watch":                         func() (cli.Command, error) { return watch.New(ui, makeShutdownCh()), nil },
-
-		"snapshot agent": func() (cli.Command, error) {
-			return &SnapshotAgentCommand{
-				ShutdownCh: makeShutdownCh(),
-				BaseCommand: BaseCommand{
-					Flags:               FlagSetHTTP,
-					HideNormalFlagsHelp: true,
-					UI:                  ui,
-				},
-				HumanVersion: version.GetHumanVersion(),
-			}, nil
-		},
-		"operator area": func() (cli.Command, error) {
-			return &OperatorAreaCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetNone,
-					UI:    ui,
-				},
-			}, nil
-		},
-
-		"operator area create": func() (cli.Command, error) {
-			return &OperatorAreaCreateCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetHTTP,
-					UI:    ui,
-				},
-			}, nil
-		},
-
-		"operator area list": func() (cli.Command, error) {
-			return &OperatorAreaListCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetHTTP,
-					UI:    ui,
-				},
-			}, nil
-		},
-
-		"operator area update": func() (cli.Command, error) {
-			return &OperatorAreaUpdateCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetHTTP,
-					UI:    ui,
-				},
-			}, nil
-		},
-
-		"operator area delete": func() (cli.Command, error) {
-			return &OperatorAreaDeleteCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetHTTP,
-					UI:    ui,
-				},
-			}, nil
-		},
-
-		"operator area members": func() (cli.Command, error) {
-			return &OperatorAreaMembersCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetHTTP,
-					UI:    ui,
-				},
-			}, nil
-		},
-
-		"operator area join": func() (cli.Command, error) {
-			return &OperatorAreaJoinCommand{
-				BaseCommand: BaseCommand{
-					Flags: FlagSetHTTP,
-					UI:    ui,
-				},
-			}, nil
-		},
 	}
 }
 

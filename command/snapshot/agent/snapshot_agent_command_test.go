@@ -1,4 +1,4 @@
-package command
+package agent
 
 import (
 	"io/ioutil"
@@ -12,23 +12,14 @@ import (
 	"github.com/mitchellh/cli"
 )
 
-func testSnapshotAgentCommand(t *testing.T) (*cli.MockUi, *SnapshotAgentCommand) {
-	ui := cli.NewMockUi()
-	return ui, &SnapshotAgentCommand{
-		BaseCommand: BaseCommand{
-			UI:    ui,
-			Flags: FlagSetHTTP,
-		},
+func TestSnapshotAgentCommand_noTabs(t *testing.T) {
+	t.Parallel()
+	if strings.ContainsRune(New(cli.NewMockUi(), "", nil).Help(), '\t') {
+		t.Fatal("help has tabs")
 	}
 }
 
-func TestSnapshotAgentCommand_implements(t *testing.T) {
-	var _ cli.Command = &SnapshotAgentCommand{}
-}
-
 func TestSnapshotAgentCommand_Validation(t *testing.T) {
-	ui, c := testSnapshotAgentCommand(t)
-
 	cases := map[string]struct {
 		args   []string
 		output string
@@ -44,13 +35,8 @@ func TestSnapshotAgentCommand_Validation(t *testing.T) {
 	}
 
 	for name, tc := range cases {
-		// Ensure our buffer is always clear
-		if ui.ErrorWriter != nil {
-			ui.ErrorWriter.Reset()
-		}
-		if ui.OutputWriter != nil {
-			ui.OutputWriter.Reset()
-		}
+		ui := cli.NewMockUi()
+		c := New(ui, "", nil)
 
 		code := c.Run(tc.args)
 		if code == 0 {
@@ -71,7 +57,8 @@ func run(t *testing.T, args []string) {
 	}
 	defer srv.Stop()
 
-	ui, c := testSnapshotAgentCommand(t)
+	ui := cli.NewMockUi()
+	c := New(ui, "", nil)
 
 	dir, err := ioutil.TempDir("", "snapshot")
 	if err != nil {
@@ -123,10 +110,10 @@ func TestSnapshotAgentCommand_Run(t *testing.T) {
 	})
 
 	run(t, []string{
-		"-config-file=../test/snapshot_agent/one_shot.json",
+		"-config-file=../../../test/snapshot_agent/one_shot.json",
 	})
 
 	run(t, []string{
-		"-config-dir=../test/snapshot_agent",
+		"-config-dir=../../../test/snapshot_agent",
 	})
 }

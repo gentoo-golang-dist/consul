@@ -1,15 +1,15 @@
 // +build ent
 
-package command
+package members
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
-	"fmt"
-
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/test/porter"
+	"github.com/mitchellh/cli"
 )
 
 func TestSegment_Members(t *testing.T) {
@@ -19,28 +19,35 @@ func TestSegment_Members(t *testing.T) {
 		panic(err)
 	}
 	hclConfig := `
-			bind_addr = "127.0.0.1"
-			advertise_addr = "127.0.0.1"
-			datacenter = "dc1"
-			bootstrap = true
-			server = true
-			performance {
-				raft_multiplier = 1
-			}
-			segments = [{ name = "alpha"
-		                              bind = "127.0.0.1"
-		                              advertise = "127.0.0.1"
-	                                  port = ` + fmt.Sprintf("%d", ports[0]) + ` },
-		                             { name = "beta"
-		                              bind = "127.0.0.1"
-		                              advertise ="127.0.0.1"
-	                                  port = ` + fmt.Sprintf("%d", ports[1]) + `} ]`
+	bind_addr = "127.0.0.1"
+	advertise_addr = "127.0.0.1"
+	datacenter = "dc1"
+	bootstrap = true
+	server = true
+	performance {
+		raft_multiplier = 1
+	}
+	segments = [
+		{
+			name = "alpha"
+			bind = "127.0.0.1"
+			advertise = "127.0.0.1"
+			port = ` + strconv.Itoa(ports[0]) + `
+		},
+		{
+			name = "beta"
+			bind = "127.0.0.1"
+			advertise ="127.0.0.1"
+			port = ` + strconv.Itoa(ports[1]) + `
+		}
+	]`
 	a1 := agent.NewTestAgent(t.Name(), hclConfig)
 	defer a1.Shutdown()
 
 	// Not specifying a segment
 	{
-		ui, c := testMembersCommand(t)
+		ui := cli.NewMockUi()
+		c := New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 		}
@@ -63,7 +70,8 @@ func TestSegment_Members(t *testing.T) {
 
 	// Specify a segment that exists
 	{
-		ui, c := testMembersCommand(t)
+		ui := cli.NewMockUi()
+		c := New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-segment=alpha",
@@ -87,7 +95,8 @@ func TestSegment_Members(t *testing.T) {
 
 	// Segment that doesn't exist
 	{
-		ui, c := testMembersCommand(t)
+		ui := cli.NewMockUi()
+		c := New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-status=a.*e",
@@ -102,12 +111,12 @@ func TestSegment_Members(t *testing.T) {
 
 	// Start a second agent joining as a client on a segment
 	clientHclConfig := `
-			bind_addr = "127.0.0.1"
-			advertise_addr = "127.0.0.1"
-			datacenter = "dc1"
-			server = false
-	        bootstrap = false
-			segment = "alpha"`
+		bind_addr = "127.0.0.1"
+		advertise_addr = "127.0.0.1"
+		datacenter = "dc1"
+		server = false
+		bootstrap = false
+		segment = "alpha"`
 	a2 := agent.NewTestAgent(t.Name(), clientHclConfig)
 	defer a2.Shutdown()
 
@@ -118,7 +127,8 @@ func TestSegment_Members(t *testing.T) {
 
 	// Should see the client agent when passing the segment
 	{
-		ui, c := testMembersCommand(t)
+		ui := cli.NewMockUi()
+		c := New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-status=a.*e",
@@ -143,7 +153,8 @@ func TestSegment_Members(t *testing.T) {
 
 	// Should not see the client agent when passing different segment
 	{
-		ui, c := testMembersCommand(t)
+		ui := cli.NewMockUi()
+		c := New(ui)
 		args := []string{
 			"-http-addr=" + a1.HTTPAddr(),
 			"-status=a.*e",

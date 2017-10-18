@@ -1,4 +1,4 @@
-package command
+package list
 
 import (
 	"flag"
@@ -6,32 +6,34 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hashicorp/consul/command/flags"
+	"github.com/mitchellh/cli"
 	"github.com/ryanuber/columnize"
 )
 
-type OperatorAreaListCommand struct {
-	BaseCommand
+func New(ui cli.Ui) *cmd {
+	c := &cmd{UI: ui}
+	c.init()
+	return c
 }
 
-func (c *OperatorAreaListCommand) Help() string {
-	helpText := `
-Usage: consul operator area list [options]
-
-List network areas.
-
-` + c.BaseCommand.Help()
-
-	return strings.TrimSpace(helpText)
+type cmd struct {
+	UI    cli.Ui
+	flags *flag.FlagSet
+	http  *flags.HTTPFlags
+	help  string
 }
 
-func (c *OperatorAreaListCommand) Synopsis() string {
-	return "List network areas"
+func (c *cmd) init() {
+	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
+	c.http = &flags.HTTPFlags{}
+	flags.Merge(c.flags, c.http.ClientFlags())
+	flags.Merge(c.flags, c.http.ServerFlags())
+	c.help = flags.Usage(help, c.flags)
 }
 
-func (c *OperatorAreaListCommand) Run(args []string) int {
-	c.BaseCommand.NewFlagSet(c)
-
-	if err := c.BaseCommand.Parse(args); err != nil {
+func (c *cmd) Run(args []string) int {
+	if err := c.flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
@@ -39,7 +41,7 @@ func (c *OperatorAreaListCommand) Run(args []string) int {
 		return 1
 	}
 
-	client, err := c.BaseCommand.HTTPClient()
+	client, err := c.http.APIClient()
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
@@ -71,3 +73,18 @@ func (c *OperatorAreaListCommand) Run(args []string) int {
 	c.UI.Output(columnize.SimpleFormat(table))
 	return 0
 }
+
+func (c *cmd) Synopsis() string {
+	return synopsis
+}
+
+func (c *cmd) Help() string {
+	return flags.Usage(help, c.flags)
+}
+
+const synopsis = "List network areas"
+const help = `
+Usage: consul operator area list [options]
+
+List network areas.
+`
