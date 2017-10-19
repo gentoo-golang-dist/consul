@@ -72,6 +72,8 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
 	c.flags.Var(&c.cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
 	c.flags.Var(&c.cmdConfig.S3.StaticSnapshotName, "aws-s3-static-snapshot-name", "")
+	c.flags.Var(&c.cmdConfig.S3.EnableKMS, "aws-s3-enable-kms", "")
+	c.flags.Var(&c.cmdConfig.S3.KMSKey, "aws-s3-kms-key", "")
 
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
@@ -370,6 +372,11 @@ Amazon S3 Storage Options:
   -aws-s3-static-snapshot-name    Static file name to use for snapshot files. If
                                   this is set, snapshots are always saved with the
                                   same name, and are not versioned or rotated.
+
+  -aws-s3-enable-kms              Enables using Amazon KMS for encrypting snapshots
+
+  -aws-s3-kms-key                 Optional KMS key to use, if this is not set the default KMS key will be used.
+
 `
 
 // SnapshotAgentConfig allows configuring the agent via config files.
