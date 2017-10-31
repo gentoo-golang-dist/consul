@@ -51,17 +51,12 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 
 	servers := make(map[raft.ServerID]*autopilotServer)
 	zoneVoters := make(map[string]struct{})
-	voterCount := 0
 	for _, s := range raftServers {
 		server := &autopilotServer{}
 		server.ID = s.ID
 		server.Address = s.Address
 		server.Suffrage = s.Suffrage
 		server.health = policy.server.getServerHealth(string(s.ID))
-
-		if isVoter(s.Suffrage) {
-			voterCount++
-		}
 
 		meta, err := policy.server.getNodeMeta(s.ID)
 		if err != nil {
@@ -101,7 +96,6 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 			}
 
 			server.designatedNonVoter = s.NonVoter
-
 			if autopilotConf.UpgradeVersionTag == "" {
 				server.version = &s.Build
 			}
@@ -165,13 +159,8 @@ func (policy *AdvancedAutopilot) PromoteNonVoters(autopilotConf *structs.Autopil
 		}
 	}
 
-	// If we're doing an upgrade, only consider the voter count of servers with desiredVersion when promoting
-	if migrationInfo.multipleVersions {
-		voterCount = migrationInfo.desiredVersionVoters
-	}
-
-	newServers, err := policy.server.handlePromotions(voterCount, promotions)
-	if err != nil {
+	newServers := len(promotions) > 0
+	if err := policy.server.handlePromotions(promotions); err != nil {
 		return err
 	}
 

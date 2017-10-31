@@ -115,30 +115,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
-	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3})) })
-
-	// Wait past the stabilization time to give the servers a chance to be promoted
-	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
-
-	// Neither server should be promoted yet
-	{
-		future := s1.raft.GetConfiguration()
-		if err := future.Error(); err != nil {
-			t.Fatal(err)
-		}
-		servers := future.Configuration().Servers
-		if len(servers) != 3 {
-			t.Fatalf("bad: %v", servers)
-		}
-		if servers[1].Suffrage != raft.Nonvoter {
-			t.Fatalf("bad: %v", servers)
-		}
-		if servers[2].Suffrage != raft.Nonvoter {
-			t.Fatalf("bad: %v", servers)
-		}
-	}
-
-	// Join the 4th server
 	joinLAN(t, s4, s1)
 	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3, s4})) })
 
