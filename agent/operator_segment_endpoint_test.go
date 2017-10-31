@@ -7,7 +7,7 @@ import (
 
 	"fmt"
 
-	"github.com/hashicorp/consul/test/porter"
+	"github.com/hashicorp/consul/lib/freeport"
 	"github.com/pascaldekloe/goe/verify"
 )
 
@@ -36,10 +36,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		}
 		verify.Values(t, "", r, []string{""})
 	})
-	ports, err := porter.RandomPorts(2)
-	if err != nil {
-		panic(err)
-	}
+	ports := freeport.GetT(t, 2)
 	hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"

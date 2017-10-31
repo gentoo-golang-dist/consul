@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/consul/test/porter"
+	"github.com/hashicorp/consul/lib/freeport"
 )
 
 func TestSegment_Keyring(t *testing.T) {
@@ -16,10 +16,7 @@ func TestSegment_Keyring(t *testing.T) {
 
 	// Should be no configured keyring file by default.
 	t.Run("no keys", func(t *testing.T) {
-		ports, err := porter.RandomPorts(1)
-		if err != nil {
-			panic(err)
-		}
+		ports := freeport.GetT(t, 1)
 		hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"
@@ -60,10 +57,7 @@ func TestSegment_Keyring(t *testing.T) {
 	// Server should auto-load LAN and WAN keyring files, and apply the LAN
 	// key to the segment.
 	t.Run("server with keys", func(t *testing.T) {
-		ports, err := porter.RandomPorts(1)
-		if err != nil {
-			panic(err)
-		}
+		ports := freeport.GetT(t, 1)
 		hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"

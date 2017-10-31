@@ -8,16 +8,13 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/test/porter"
+	"github.com/hashicorp/consul/lib/freeport"
 	"github.com/mitchellh/cli"
 )
 
 func TestSegment_Members(t *testing.T) {
 	t.Parallel()
-	ports, err := porter.RandomPorts(2)
-	if err != nil {
-		panic(err)
-	}
+	ports := freeport.GetT(t, 2)
 	hclConfig := `
 	bind_addr = "127.0.0.1"
 	advertise_addr = "127.0.0.1"
@@ -120,7 +117,7 @@ func TestSegment_Members(t *testing.T) {
 	a2 := agent.NewTestAgent(t.Name(), clientHclConfig)
 	defer a2.Shutdown()
 
-	_, err = a2.JoinLAN([]string{a1.SegmentAddr("alpha")})
+	_, err := a2.JoinLAN([]string{a1.SegmentAddr("alpha")})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
