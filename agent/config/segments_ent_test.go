@@ -20,7 +20,7 @@ func TestSegments(t *testing.T) {
 	tests := []configTest{
 		{
 			desc: "segments.name empty",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
@@ -30,7 +30,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segments.name too long",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
@@ -40,7 +40,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segments.name duplicate",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
@@ -50,7 +50,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segments.port duplicate",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
@@ -60,7 +60,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segments.advertise any",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
@@ -70,7 +70,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segments.advertise socket",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
@@ -80,7 +80,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segment name only on agents",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 			},
 			json: []string{`{ "server": true, "segment": "a" }`},
@@ -89,7 +89,7 @@ func TestSegments(t *testing.T) {
 		},
 		{
 			desc: "segments only on servers",
-			flags: []string{
+			args: []string{
 				`-data-dir=` + dataDir,
 			},
 			json: []string{`{ "segments":[{ "name":"a", "port": 123 }], "server": false }`},
