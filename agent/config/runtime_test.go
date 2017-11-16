@@ -362,6 +362,21 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 			},
 		},
 		{
+			desc: "-config-format disabled, skip unknown files",
+			args: []string{
+				`-data-dir=` + dataDir,
+				`-config-dir`, filepath.Join(dataDir, "conf"),
+			},
+			patch: func(rt *RuntimeConfig) {
+				rt.Datacenter = "a"
+				rt.DataDir = dataDir
+			},
+			pre: func() {
+				writeFile(filepath.Join(dataDir, "conf", "valid.json"), []byte(`{"datacenter":"a"}`))
+				writeFile(filepath.Join(dataDir, "conf", "invalid.skip"), []byte(`NOPE`))
+			},
+		},
+		{
 			desc: "-config-format=json",
 			args: []string{
 				`-data-dir=` + dataDir,
@@ -1194,6 +1209,7 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 		// ------------------------------------------------------------
 		// transformations
 		//
+
 		{
 			desc: "raft performance scaling",
 			args: []string{`-data-dir=` + dataDir},
@@ -1919,6 +1935,21 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 						},
 					},
 				}
+				rt.DataDir = dataDir
+			},
+		},
+		{
+			desc: "ignore snapshot_agent sub-object",
+			args: []string{
+				`-data-dir=` + dataDir,
+			},
+			json: []string{
+				`{ "snapshot_agent": { "dont": "care" } }`,
+			},
+			hcl: []string{
+				`snapshot_agent = { dont = "care" }`,
+			},
+			patch: func(rt *RuntimeConfig) {
 				rt.DataDir = dataDir
 			},
 		},
