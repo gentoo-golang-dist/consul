@@ -8,6 +8,34 @@ import (
 	"github.com/hashicorp/go-memdb"
 )
 
+// areasTableSchema returns a new table schema used for storing areas.
+func areasTableSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: "areas",
+		Indexes: map[string]*memdb.IndexSchema{
+			"id": &memdb.IndexSchema{
+				Name:         "id",
+				AllowMissing: false,
+				Unique:       true,
+				Indexer:      newAreaIndex(),
+			},
+			"datacenter": &memdb.IndexSchema{
+				Name:         "datacenter",
+				AllowMissing: false,
+				Unique:       true,
+				Indexer: &memdb.StringFieldIndex{
+					Field:     "PeerDatacenter",
+					Lowercase: true,
+				},
+			},
+		},
+	}
+}
+
+func init() {
+	registerSchema(areasTableSchema)
+}
+
 // areaIndex wraps a UUID indexer to make it compatible with our strong
 // types.AreaID.
 type areaIndex struct {
@@ -60,30 +88,6 @@ func (a *areaIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
 	}
 
 	return a.uuidIndex.PrefixFromArgs(string(areaID))
-}
-
-// areasTableSchema returns a new table schema used for storing areas.
-func areasTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "areas",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer:      newAreaIndex(),
-			},
-			"datacenter": &memdb.IndexSchema{
-				Name:         "datacenter",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "PeerDatacenter",
-					Lowercase: true,
-				},
-			},
-		},
-	}
 }
 
 // Areas is used to pull all the Areas from the snapshot.
