@@ -8,11 +8,15 @@ import (
 	arealist "github.com/hashicorp/consul/command/operator/area/list"
 	areamembers "github.com/hashicorp/consul/command/operator/area/members"
 	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
+	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
+	consulversion "github.com/hashicorp/consul/version"
 
 	"github.com/mitchellh/cli"
 )
 
 func init() {
+	verHuman := consulversion.GetHumanVersion()
+
 	Register("operator area", func(ui cli.Ui) (cli.Command, error) { return area.New(), nil })
 	Register("operator area create", func(ui cli.Ui) (cli.Command, error) { return areacreate.New(ui), nil })
 	Register("operator area list", func(ui cli.Ui) (cli.Command, error) { return arealist.New(ui), nil })
@@ -20,4 +24,5 @@ func init() {
 	Register("operator area delete", func(ui cli.Ui) (cli.Command, error) { return areadel.New(ui), nil })
 	Register("operator area members", func(ui cli.Ui) (cli.Command, error) { return areamembers.New(ui), nil })
 	Register("operator area join", func(ui cli.Ui) (cli.Command, error) { return areajoin.New(ui), nil })
+	Register("snapshot agent", func(ui cli.Ui) (cli.Command, error) { return snapagent.New(ui, verHuman, MakeShutdownCh()), nil })
 }
