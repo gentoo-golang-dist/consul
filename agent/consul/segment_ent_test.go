@@ -90,6 +90,8 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 	configFn := func(c *Config) {
 		c.Segments = []NetworkSegment{
 			makeSegment("alpha"),
+			makeSegment("beta"),
+			makeSegment("gamma"),
 		}
 	}
 	dir1, s1 := testServerWithConfig(t, configFn)
@@ -110,9 +112,11 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 
 	for _, s := range []*Server{s1, s2} {
 		retry.Run(t, func(r *retry.R) {
-			segment := s.LANSegments()["alpha"]
-			if got, want := len(segment.Members()), 2; got != want {
-				r.Fatalf("got %d LAN members for %s want %d", got, s.config.NodeName, want)
+			for _, name := range []string{"alpha", "beta", "gamma"} {
+				segment := s.LANSegments()[name]
+				if got, want := len(segment.Members()), 2; got != want {
+					r.Fatalf("got %d LAN members for %s segment %q want %d", got, s.config.NodeName, name, want)
+				}
 			}
 		})
 	}
