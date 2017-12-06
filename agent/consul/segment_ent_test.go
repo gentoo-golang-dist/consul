@@ -15,6 +15,22 @@ import (
 	"github.com/hashicorp/serf/serf"
 )
 
+func makeSegment(name string) NetworkSegment {
+	segment := NetworkSegment{
+		Name:      name,
+		Bind:      "127.0.0.1",
+		Advertise: "127.0.0.1",
+	}
+	segment.SerfConfig = serf.DefaultConfig()
+	segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
+	segment.SerfConfig.MemberlistConfig.BindPort = 0
+	segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
+	segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
+	segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
+	segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
+	return segment
+}
+
 func TestSegment_KeyringOperation(t *testing.T) {
 	t.Parallel()
 
@@ -26,21 +42,9 @@ func TestSegment_KeyringOperation(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.SerfWANConfig.MemberlistConfig.SecretKey = keyBytes1
-
-		segment := NetworkSegment{
-			Name:      "alpha",
-			Bind:      "127.0.0.1",
-			Advertise: "127.0.0.1",
+		c.Segments = []NetworkSegment{
+			makeSegment("alpha"),
 		}
-		segment.SerfConfig = serf.DefaultConfig()
-		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
-		segment.SerfConfig.MemberlistConfig.BindPort = 0
-		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
-		segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
-		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
-		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
-
-		c.Segments = []NetworkSegment{segment}
 
 	})
 	defer os.RemoveAll(dir1)
@@ -83,21 +87,10 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 	t.Parallel()
 
 	// Set up two servers with segments.
-	configFn := func(conf *Config) {
-		segment := NetworkSegment{
-			Name:      "alpha",
-			Bind:      "127.0.0.1",
-			Advertise: "127.0.0.1",
+	configFn := func(c *Config) {
+		c.Segments = []NetworkSegment{
+			makeSegment("alpha"),
 		}
-		segment.SerfConfig = serf.DefaultConfig()
-		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
-		segment.SerfConfig.MemberlistConfig.BindPort = 0
-		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
-		segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
-		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
-		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
-
-		conf.Segments = []NetworkSegment{segment}
 	}
 	dir1, s1 := testServerWithConfig(t, configFn)
 	defer os.RemoveAll(dir1)
@@ -128,23 +121,12 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 func TestSegment_Reconcile(t *testing.T) {
 	t.Parallel()
 
-	configFn := func(conf *Config) {
-		segment := NetworkSegment{
-			Name:      "alpha",
-			Bind:      "127.0.0.1",
-			Advertise: "127.0.0.1",
+	configFn := func(c *Config) {
+		c.Bootstrap = false
+		c.BootstrapExpect = 3
+		c.Segments = []NetworkSegment{
+			makeSegment("alpha"),
 		}
-		segment.SerfConfig = serf.DefaultConfig()
-		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
-		segment.SerfConfig.MemberlistConfig.BindPort = 0
-		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
-		segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
-		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
-		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
-
-		conf.Bootstrap = false
-		conf.BootstrapExpect = 3
-		conf.Segments = []NetworkSegment{segment}
 	}
 
 	dir1, s1 := testServerWithConfig(t, configFn)
