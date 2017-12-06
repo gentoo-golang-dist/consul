@@ -108,19 +108,20 @@ func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string
 // floodSegments starts a flood joiner for each network segment.
 func (s *Server) floodSegments(config *Config) {
 	for _, segment := range config.Segments {
+		name := segment.Name
 		addrFn := func(s *metadata.Server) (string, bool) {
-			if addr, ok := s.SegmentAddrs[segment.Name]; ok && addr != "" {
+			if addr, ok := s.SegmentAddrs[name]; ok && addr != "" {
 				return addr, true
 			}
 			return "", false
 		}
 		portFn := func(s *metadata.Server) (int, bool) {
-			if port, ok := s.SegmentPorts[segment.Name]; ok && port > 0 {
+			if port, ok := s.SegmentPorts[name]; ok && port > 0 {
 				return port, true
 			}
 			return 0, false
 		}
-		go s.Flood(addrFn, portFn, s.segmentLAN[segment.Name])
+		go s.Flood(addrFn, portFn, s.segmentLAN[name])
 	}
 }
 
