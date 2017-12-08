@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/serf/serf"
 )
 
 type MockPool struct{}
@@ -75,7 +75,7 @@ func TestArea_Integration(t *testing.T) {
 	}
 	defer ls.Close()
 
-	config := serf.DefaultConfig()
+	config := lib.SerfDefaultConfig()
 	config.NodeName = "local"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = ls.Port()
@@ -95,7 +95,7 @@ func TestArea_Integration(t *testing.T) {
 	}
 	defer rs.Close()
 
-	config = serf.DefaultConfig()
+	config = lib.SerfDefaultConfig()
 	config.NodeName = "remote"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = rs.Port()

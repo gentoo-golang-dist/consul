@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/hashicorp/serf/serf"
 )
 
 func makeSegment(name string) NetworkSegment {
@@ -21,7 +21,7 @@ func makeSegment(name string) NetworkSegment {
 		Bind:      "127.0.0.1",
 		Advertise: "127.0.0.1",
 	}
-	segment.SerfConfig = serf.DefaultConfig()
+	segment.SerfConfig = lib.SerfDefaultConfig()
 	segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
 	segment.SerfConfig.MemberlistConfig.BindPort = 0
 	segment.SerfConfig.MemberlistConfig.SuspicionMult = 2

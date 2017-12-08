@@ -92,7 +92,7 @@ func (s *Server) serfSnapshotPath(areaID types.AreaID) string {
 // gossipSerfConfig returns a base Serf configuration for a gossip network.
 func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.Event, error) {
 	// Create a base configuration, similar to the WAN Serf.
-	config := serf.DefaultConfig()
+	config := lib.SerfDefaultConfig()
 	config.Init()
 	config.EnableNameConflictResolution = false
 	config.LogOutput = s.config.LogOutput

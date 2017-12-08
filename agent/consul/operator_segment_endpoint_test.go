@@ -10,9 +10,9 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/hashicorp/serf/serf"
 	"github.com/pascaldekloe/goe/verify"
 )
 
@@ -23,7 +23,7 @@ func TestOperator_SegmentList(t *testing.T) {
 			Bind:      "127.0.0.1",
 			Advertise: "127.0.0.1",
 		}
-		segment.SerfConfig = serf.DefaultConfig()
+		segment.SerfConfig = lib.SerfDefaultConfig()
 		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
 		segment.SerfConfig.MemberlistConfig.BindPort = 0
 		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
@@ -63,7 +63,7 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 			Bind:      "127.0.0.1",
 			Advertise: "127.0.0.1",
 		}
-		segment.SerfConfig = serf.DefaultConfig()
+		segment.SerfConfig = lib.SerfDefaultConfig()
 		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
 		segment.SerfConfig.MemberlistConfig.BindPort = 0
 		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
