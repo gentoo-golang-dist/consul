@@ -2,9 +2,8 @@ package autopilot
 
 import (
 	"fmt"
-	"time"
-
 	"log"
+	"time"
 
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/go-version"
@@ -31,8 +30,11 @@ type AdvancedPromoter struct {
 	raft   *raft.Raft
 	serf   *serf.Serf
 
+	// nodeMetaFunc is a function that returns the node meta tag/values for
+	// a given raft server ID.
 	nodeMetaFunc func(raft.ServerID) (map[string]string, error)
 
+	// lastUpgradeTagWarning is the time since the last tag warning.
 	lastUpgradeTagWarning time.Time
 }
 
@@ -45,6 +47,8 @@ func NewAdvancedPromoter(logger *log.Logger, raft *raft.Raft, serf *serf.Serf, n
 	}
 }
 
+// PromoteNonVoters returns promotion info, taking into account redundancy and
+// non-voter tags, and carries out any demotions required for upgrade migrations.
 func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthReply) ([]raft.Server, error) {
 	future := a.raft.GetConfiguration()
 	if err := future.Error(); err != nil {
