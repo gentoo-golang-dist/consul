@@ -2,6 +2,7 @@ package autopilot
 
 import (
 	"testing"
+
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
 )
