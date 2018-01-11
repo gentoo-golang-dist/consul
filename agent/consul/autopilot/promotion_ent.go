@@ -72,7 +72,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 			if conf.RedundancyZoneTag != "" {
 				zone := meta[conf.RedundancyZoneTag]
 				if zone != "" {
-					if IsPotentialVoter(s.Suffrage) {
+					if IsPotentialVoter(s.Suffrage) && server.health.IsStable(time.Now(), conf) {
 						zoneVoters[zone] = struct{}{}
 					}
 					server.redundancyZone = zone
