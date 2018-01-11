@@ -58,6 +58,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 
 	servers := make(map[raft.ServerID]*autopilotServer)
 	zoneVoters := make(map[string]struct{})
+	now := time.Now()
 	for _, s := range raftServers {
 		server := &autopilotServer{}
 		server.ID = s.ID
@@ -72,7 +73,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 			if conf.RedundancyZoneTag != "" {
 				zone := meta[conf.RedundancyZoneTag]
 				if zone != "" {
-					if IsPotentialVoter(s.Suffrage) {
+					if IsPotentialVoter(s.Suffrage) && server.health.IsStable(now, conf) {
 						zoneVoters[zone] = struct{}{}
 					}
 					server.redundancyZone = zone
@@ -126,7 +127,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 			migrationInfo = computeMigrationInfo(servers)
 		} else if conf.UpgradeVersionTag != "" {
 			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
-			if now := time.Now(); now.Sub(a.lastUpgradeTagWarning) > UpgradeWarnInterval {
+			if now.Sub(a.lastUpgradeTagWarning) > UpgradeWarnInterval {
 				a.lastUpgradeTagWarning = now
 				a.logger.Println("[WARN] autopilot: UpgradeVersionTag %q defined but not set for all "+
 					"servers, skipping migration check", conf.UpgradeVersionTag)
@@ -155,7 +156,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 			}
 
 			// If stable and not a designated non-voter, add it to the eligible list
-			if server.health.IsStable(time.Now(), conf) {
+			if server.health.IsStable(now, conf) {
 				promotions = append(promotions, server.Server)
 				// Mark the zone as having a voter so we don't promote more than one
 				// server in this zone.

@@ -91,7 +91,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 
 	dir4, s4 := testServerWithConfig(t, conf)
 	defer os.RemoveAll(dir4)
-	defer s3.Shutdown()
+	defer s4.Shutdown()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
@@ -110,39 +110,64 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	}
 	setAZ("east", s1)
 	setAZ("west", s2)
-	setAZ("west", s3)
+	setAZ("west-2", s3)
 	setAZ("west-2", s4)
 
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
-	joinLAN(t, s4, s1)
-	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3, s4})) })
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3})) })
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
 	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
 
-	// Now s4 and one of s2/s3 should be a voter
+	// Now s2 and s3 should be voters
 	{
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			t.Fatal(err)
 		}
 		servers := future.Configuration().Servers
-		if len(servers) != 4 {
+		if len(servers) != 3 {
 			t.Fatalf("bad: %v", servers)
 		}
-		// One of s2/s3 should be a voter now
+		// s2 and s3 should be voters now
 		if servers[1].Suffrage != raft.Voter && servers[2].Suffrage != raft.Voter {
 			t.Fatalf("bad: %v", servers)
 		}
-		if servers[1].Suffrage == raft.Voter && servers[2].Suffrage == raft.Voter {
-			t.Fatalf("bad: %v", servers)
+	}
+
+	// Join s4
+	joinLAN(t, s4, s1)
+	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
+
+	// s4 should not be a voter yet
+	{
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			t.Fatal(err)
 		}
-		// s4 should be a voter now too
-		if servers[3].Suffrage != raft.Voter {
+		servers := future.Configuration().Servers
+		if servers[3].Suffrage == raft.Voter {
 			t.Fatalf("bad: %v", servers)
 		}
 	}
+
+	s3.Shutdown()
+
+	// s4 should be a voter now, s3 should be removed
+	retry.Run(t, func(r *retry.R) {
+		r.Check(wantRaft([]*Server{s1, s2, s4}))
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		servers := future.Configuration().Servers
+		for _, s := range servers {
+			if s.Suffrage != raft.Voter {
+				r.Fatalf("bad: %v", servers)
+			}
+		}
+	})
 }
 
 func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
