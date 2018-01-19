@@ -1,10 +1,11 @@
-package autopilot
+package autopilot_ent
 
 import (
 	"fmt"
 	"log"
 	"time"
 
+	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
@@ -17,7 +18,7 @@ const UpgradeWarnInterval = 30 * time.Second
 // for making decisions about promoting non-voters.
 type autopilotServer struct {
 	raft.Server
-	health             *ServerHealth
+	health             *autopilot.ServerHealth
 	version            *version.Version
 	designatedNonVoter bool
 	redundancyZone     string
@@ -49,7 +50,7 @@ func NewAdvancedPromoter(logger *log.Logger, raft *raft.Raft, serf *serf.Serf, n
 
 // PromoteNonVoters returns promotion info, taking into account redundancy and
 // non-voter tags, and carries out any demotions required for upgrade migrations.
-func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthReply) ([]raft.Server, error) {
+func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autopilot.OperatorHealthReply) ([]raft.Server, error) {
 	future := a.raft.GetConfiguration()
 	if err := future.Error(); err != nil {
 		return nil, fmt.Errorf("failed to get raft configuration: %v", err)
@@ -73,7 +74,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 			if conf.RedundancyZoneTag != "" {
 				zone := meta[conf.RedundancyZoneTag]
 				if zone != "" {
-					if IsPotentialVoter(s.Suffrage) && server.health.IsStable(now, conf) {
+					if autopilot.IsPotentialVoter(s.Suffrage) && server.health.IsStable(now, conf) {
 						zoneVoters[zone] = struct{}{}
 					}
 					server.redundancyZone = zone
@@ -144,7 +145,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *Config, health OperatorHealthR
 		}
 
 		// If this server has been stable and passing for long enough, promote it to a voter
-		if !IsPotentialVoter(server.Suffrage) {
+		if !autopilot.IsPotentialVoter(server.Suffrage) {
 			// If there's already a voter in this node's zone, don't promote it
 			if _, hasVoter := zoneVoters[server.redundancyZone]; hasVoter && server.redundancyZone != "" {
 				continue
@@ -236,7 +237,7 @@ func computeMigrationInfo(servers map[raft.ServerID]*autopilotServer) migrationI
 	oldVoters := 0
 	desiredVersionVoters := 0
 	for _, server := range servers {
-		if server.version != nil && IsPotentialVoter(server.Suffrage) {
+		if server.version != nil && autopilot.IsPotentialVoter(server.Suffrage) {
 			if !server.version.Equal(desiredVersion) {
 				// Add old voters to demotions for when we finish promoting new servers
 				oldVoters++
