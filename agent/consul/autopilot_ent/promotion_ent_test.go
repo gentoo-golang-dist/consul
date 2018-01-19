@@ -1,4 +1,4 @@
-package autopilot
+package autopilot_ent
 
 import (
 	"testing"

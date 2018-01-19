@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/agent/consul/autopilot"
+	"github.com/hashicorp/consul/agent/consul/autopilot_ent"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/raft"
 )
@@ -13,7 +14,7 @@ import (
 func (s *Server) initAutopilot(config *Config) {
 	apDelegate := &AdvancedAutopilotDelegate{
 		AutopilotDelegate: AutopilotDelegate{server: s},
-		promoter:          autopilot.NewAdvancedPromoter(s.logger, s.raft, s.serfLAN, s.getNodeMeta),
+		promoter:          autopilot_ent.NewAdvancedPromoter(s.logger, s.raft, s.serfLAN, s.getNodeMeta),
 	}
 	s.autopilot = autopilot.NewAutopilot(s.logger, apDelegate, config.AutopilotInterval, config.ServerHealthInterval)
 }
@@ -24,7 +25,7 @@ func (s *Server) initAutopilot(config *Config) {
 type AdvancedAutopilotDelegate struct {
 	AutopilotDelegate
 
-	promoter *autopilot.AdvancedPromoter
+	promoter *autopilot_ent.AdvancedPromoter
 }
 
 func (d *AdvancedAutopilotDelegate) PromoteNonVoters(conf *autopilot.Config, health autopilot.OperatorHealthReply) ([]raft.Server, error) {
