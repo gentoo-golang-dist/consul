@@ -6,10 +6,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent/consul/autopilot"
-	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
-	"github.com/hashicorp/serf/serf"
 )
 
 const UpgradeWarnInterval = 30 * time.Second
@@ -27,9 +25,8 @@ type autopilotServer struct {
 // AdvancedPromoter handles the advanced promotion logic for supporting enterprise
 // features like redundancy zones and upgrade migrations.
 type AdvancedPromoter struct {
-	logger *log.Logger
-	raft   *raft.Raft
-	serf   *serf.Serf
+	logger   *log.Logger
+	delegate autopilot.Delegate
 
 	// nodeMetaFunc is a function that returns the node meta tag/values for
 	// a given raft server ID.
@@ -39,11 +36,10 @@ type AdvancedPromoter struct {
 	lastUpgradeTagWarning time.Time
 }
 
-func NewAdvancedPromoter(logger *log.Logger, raft *raft.Raft, serf *serf.Serf, nodeMetaFunc func(raft.ServerID) (map[string]string, error)) *AdvancedPromoter {
+func NewAdvancedPromoter(logger *log.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error)) *AdvancedPromoter {
 	return &AdvancedPromoter{
 		logger:       logger,
-		raft:         raft,
-		serf:         serf,
+		delegate:     delegate,
 		nodeMetaFunc: nodeMetaFunc,
 	}
 }
@@ -51,7 +47,7 @@ func NewAdvancedPromoter(logger *log.Logger, raft *raft.Raft, serf *serf.Serf, n
 // PromoteNonVoters returns promotion info, taking into account redundancy and
 // non-voter tags, and carries out any demotions required for upgrade migrations.
 func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autopilot.OperatorHealthReply) ([]raft.Server, error) {
-	future := a.raft.GetConfiguration()
+	future := a.delegate.Raft().GetConfiguration()
 	if err := future.Error(); err != nil {
 		return nil, fmt.Errorf("failed to get raft configuration: %v", err)
 	}
@@ -96,18 +92,20 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	}
 
 	// Construct a view of the servers in the cluster
-	for _, member := range a.serf.Members() {
-		valid, s := metadata.IsConsulServer(member)
-		if valid {
-			server, ok := servers[raft.ServerID(s.ID)]
-			if !ok {
-				continue
-			}
+	for _, member := range a.delegate.Serf().Members() {
+		serverInfo, err := a.delegate.IsServer(member)
+		if err != nil || serverInfo == nil {
+			continue
+		}
 
-			server.designatedNonVoter = s.NonVoter
-			if conf.UpgradeVersionTag == "" {
-				server.version = &s.Build
-			}
+		server, ok := servers[raft.ServerID(serverInfo.ID)]
+		if !ok {
+			continue
+		}
+
+		_, server.designatedNonVoter = member.Tags["nonvoter"]
+		if conf.UpgradeVersionTag == "" {
+			server.version = &serverInfo.Build
 		}
 	}
 
@@ -179,7 +177,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 		// losing leadership too soon), and don't demote anything until enough servers of the
 		// desired version have been promoted.
 		if len(migrationInfo.demotions) > 0 && migrationInfo.desiredVersionVoters >= migrationInfo.oldVoters {
-			future := a.raft.DemoteVoter(migrationInfo.demotions[0].ID, 0, 0)
+			future := a.delegate.Raft().DemoteVoter(migrationInfo.demotions[0].ID, 0, 0)
 			if err := future.Error(); err != nil {
 				return nil, fmt.Errorf("failed to demote raft peer: %v", err)
 			}
