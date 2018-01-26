@@ -12,11 +12,11 @@ import (
 )
 
 func (s *Server) initAutopilot(config *Config) {
-	apDelegate := &AdvancedAutopilotDelegate{
+	delegate := &AdvancedAutopilotDelegate{
 		AutopilotDelegate: AutopilotDelegate{server: s},
-		promoter:          autopilot_ent.NewAdvancedPromoter(s.logger, s.raft, s.serfLAN, s.getNodeMeta),
 	}
-	s.autopilot = autopilot.NewAutopilot(s.logger, apDelegate, config.AutopilotInterval, config.ServerHealthInterval)
+	delegate.promoter = autopilot_ent.NewAdvancedPromoter(s.logger, delegate, s.getNodeMeta)
+	s.autopilot = autopilot.NewAutopilot(s.logger, delegate, config.AutopilotInterval, config.ServerHealthInterval)
 }
 
 // AdvancedAutopilotDelegate defines a policy for promoting non-voting servers in a way
