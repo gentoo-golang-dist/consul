@@ -6,6 +6,7 @@ import (
 	"log"
 	"path/filepath"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logger"
 	"github.com/hashicorp/consul/snapshot"
@@ -115,7 +116,9 @@ func (c *cmd) Run(args []string) int {
 	logger := log.New(logOutput, "", log.LstdFlags)
 
 	// Create the HTTP client.
-	client, err := c.http.APIClient()
+	clientConf := config.ClientConfig()
+	c.http.MergeOntoConfig(clientConf)
+	client, err := api.NewClient(clientConf)
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error connecting to Consul agent: %v", err))
 		return 1
