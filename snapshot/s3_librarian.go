@@ -32,6 +32,9 @@ type S3LibrarianConfig struct {
 	// Region is the AWS region where the bucket resides.
 	Region string
 
+	// Endpoint is the AWS endpoint to connect to.
+	Endpoint string
+
 	// Bucket is the S3 bucket to use for snapshots.
 	Bucket string
 
@@ -108,7 +111,8 @@ func (s *realS3) ListObjectVersionsPaginated(input *s3.ListObjectVersionsInput) 
 // come from.
 func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 	awsConfig := &aws.Config{
-		Region: &config.Region,
+		Region:   &config.Region,
+		Endpoint: &config.Endpoint,
 		Credentials: credentials.NewChainCredentials(
 			[]credentials.Provider{
 				&credentials.StaticProvider{

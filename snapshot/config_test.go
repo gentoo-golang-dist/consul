@@ -43,6 +43,7 @@ func TestConfig(t *testing.T) {
       "access_key_id": "my-access-key",
       "secret_access_key": "my-secret-key",
       "s3_region": "my-region",
+      "s3_endpoint": "my-endpoint",
       "s3_bucket": "my-bucket",
       "s3_key_prefix": "my-key-prefix"
     }
@@ -86,6 +87,7 @@ func TestConfig(t *testing.T) {
 			AccessKeyID:     "my-access-key",
 			SecretAccessKey: "my-secret-key",
 			Region:          "my-region",
+			Endpoint:        "my-endpoint",
 			Bucket:          "my-bucket",
 			KeyPrefix:       "my-key-prefix",
 		},
