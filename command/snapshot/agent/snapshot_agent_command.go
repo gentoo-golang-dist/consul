@@ -69,6 +69,7 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.S3.AccessKeyID, "aws-access-key-id", "")
 	c.flags.Var(&c.cmdConfig.S3.SecretAccessKey, "aws-secret-access-key", "")
 	c.flags.Var(&c.cmdConfig.S3.Region, "aws-s3-region", "")
+	c.flags.Var(&c.cmdConfig.S3.Endpoint, "aws-s3-endpoint", "")
 	c.flags.Var(&c.cmdConfig.S3.Bucket, "aws-s3-bucket", "")
 	c.flags.Var(&c.cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
 	c.flags.Var(&c.cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
@@ -276,6 +277,7 @@ Config File Options:
         "access_key_id": "",
         "secret_access_key": "",
         "s3_region": "",
+        "s3_endpoint": "",
         "s3_bucket": "",
         "s3_key_prefix": "consul-snapshot"
       }
@@ -368,6 +370,9 @@ Amazon S3 Storage Options:
                           "consul-snapshot".
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
+
+  -aws-s3-endpoint        Optional S3 endpoint to use. Can also be specified using the 
+                          AWS_S3_ENDPOINT environment variable.
 
   -aws-s3-server-side-encryption  Enables server side encryption with AES-256,
                                   when storing snapshots to S3. Defaults to false.

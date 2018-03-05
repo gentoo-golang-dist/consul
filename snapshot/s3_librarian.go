@@ -32,6 +32,9 @@ type S3LibrarianConfig struct {
 	// Region is the AWS region where the bucket resides.
 	Region string
 
+	// Endpoint is the AWS endpoint to connect to.
+	Endpoint string
+
 	// Bucket is the S3 bucket to use for snapshots.
 	Bucket string
 
@@ -107,21 +110,7 @@ func (s *realS3) ListObjectVersionsPaginated(input *s3.ListObjectVersionsInput) 
 // S3LibrarianConfig for details on where the AWS authentication information can
 // come from.
 func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
-	awsConfig := &aws.Config{
-		Region: &config.Region,
-		Credentials: credentials.NewChainCredentials(
-			[]credentials.Provider{
-				&credentials.StaticProvider{
-					Value: credentials.Value{
-						AccessKeyID:     config.AccessKeyID,
-						SecretAccessKey: config.SecretAccessKey,
-					},
-				},
-				&credentials.EnvProvider{},
-				&credentials.SharedCredentialsProvider{},
-				defaults.RemoteCredProvider(*(defaults.Config()), defaults.Handlers()),
-			}),
-	}
+	awsConfig := generateAWSConfig(config)
 
 	s, err := session.NewSession(awsConfig)
 	if err != nil {
@@ -138,6 +127,26 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 		config: config,
 		proxy:  proxy,
 	}, nil
+}
+
+// generateAWSConfig returns an aws.Config for the given S3LibrarianConfig
+func generateAWSConfig(config *S3LibrarianConfig) *aws.Config {
+	return &aws.Config{
+		Region:   &config.Region,
+		Endpoint: &config.Endpoint,
+		Credentials: credentials.NewChainCredentials(
+			[]credentials.Provider{
+				&credentials.StaticProvider{
+					Value: credentials.Value{
+						AccessKeyID:     config.AccessKeyID,
+						SecretAccessKey: config.SecretAccessKey,
+					},
+				},
+				&credentials.EnvProvider{},
+				&credentials.SharedCredentialsProvider{},
+				defaults.RemoteCredProvider(*(defaults.Config()), defaults.Handlers()),
+			}),
+	}
 }
 
 // keyRegExp lets us filter S3's contents for snapshots.

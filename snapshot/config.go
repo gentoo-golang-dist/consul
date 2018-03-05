@@ -98,6 +98,7 @@ type HumanConfig struct {
 		AccessKeyID          flags.StringValue `mapstructure:"access_key_id"`
 		SecretAccessKey      flags.StringValue `mapstructure:"secret_access_key"`
 		Region               flags.StringValue `mapstructure:"s3_region"`
+		Endpoint             flags.StringValue `mapstructure:"s3_endpoint"`
 		Bucket               flags.StringValue `mapstructure:"s3_bucket"`
 		KeyPrefix            flags.StringValue `mapstructure:"s3_key_prefix"`
 		ServerSideEncryption flags.BoolValue   `mapstructure:"s3_server_side_encryption"`
@@ -133,6 +134,7 @@ func DefaultConfig() *Config {
 		},
 		S3: S3LibrarianConfig{
 			KeyPrefix: "consul-snapshot",
+			Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
 		},
 	}
 }
@@ -250,6 +252,7 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.S3.AccessKeyID.Merge(&dst.S3.AccessKeyID)
 	src.S3.SecretAccessKey.Merge(&dst.S3.SecretAccessKey)
 	src.S3.Region.Merge(&dst.S3.Region)
+	src.S3.Endpoint.Merge(&dst.S3.Endpoint)
 	src.S3.Bucket.Merge(&dst.S3.Bucket)
 	src.S3.KeyPrefix.Merge(&dst.S3.KeyPrefix)
 	src.S3.StaticSnapshotName.Merge(&dst.S3.StaticSnapshotName)

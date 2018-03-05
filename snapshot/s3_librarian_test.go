@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pascaldekloe/goe/verify"
+
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
 )
@@ -272,4 +274,24 @@ func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
 		}
 	}()
 	l.List()
+}
+
+func TestAWSConfig(t *testing.T) {
+	config := &S3LibrarianConfig{
+		Region:          "test-region",
+		Endpoint:        "test-endpoint",
+		AccessKeyID:     "test-access-key-id",
+		SecretAccessKey: "test-secret-key",
+	}
+
+	awsConfig := generateAWSConfig(config)
+	verify.Values(t, "", &config.Region, awsConfig.Region)
+	verify.Values(t, "", &config.Endpoint, awsConfig.Endpoint)
+
+	creds, err := awsConfig.Credentials.Get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify.Values(t, "", config.AccessKeyID, creds.AccessKeyID)
+	verify.Values(t, "", config.SecretAccessKey, creds.SecretAccessKey)
 }
