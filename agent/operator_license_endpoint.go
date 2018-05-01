@@ -1,16 +1,52 @@
 package agent
 
 import (
-   "fmt"
+   "bytes"
+   "io"
    "net/http"
+   
+   "github.com/hashicorp/consul/agent/structs"
 )
 
 func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-   return nil, fmt.Errorf("PUT /operator/license unimplemented")
+   var args structs.LicenseRequest
+   args.Op = structs.LicensePut
+   s.parseDC(req, &args.Datacenter)
+   s.parseToken(req, &args.Token)
+   
+   buf := bytes.NewBuffer(nil)
+   if _, err := io.Copy(buf, req.Body); err != nil {
+      return nil, err
+   }
+   
+   args.License = buf.Bytes()
+
+   var reply = structs.LicenseReply{Valid: false, License: nil, Warnings: []string{}}
+   
+   if err := s.agent.RPC("Operator.LicensePut", &args, &reply); err != nil {
+      return nil, err
+   }
+   
+   // return a 500 when the new license isn't valid
+   if !reply.Valid {
+      resp.WriteHeader(http.StatusInternalServerError)
+   }
+   return reply, nil
 }
 
 func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-   return nil, fmt.Errorf("GET /operator/license unimplemented")
+   var args structs.LicenseRequest
+   args.Op = structs.LicensePut
+   s.parseDC(req, &args.Datacenter)
+   s.parseToken(req, &args.Token)
+   
+   var reply = structs.LicenseReply{Valid: false, License: nil, Warnings: []string{}}
+   
+   if err := s.agent.RPC("Operator.LicenseGet", &args, &reply); err != nil {
+      return nil, err
+   }
+   
+   return reply, nil
 }
 
 func (s *HTTPServer) OperatorLicenseGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
