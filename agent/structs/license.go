@@ -9,11 +9,19 @@ type LicenseGetRequest struct {
    WriteRequest
 }
 
+func (req *LicenseGetRequest) RequestDatacenter() string {
+   return req.Datacenter
+}
+
 type LicensePutRequest struct {
    Datacenter string
    License    []byte
    
    WriteRequest
+}
+
+func (req *LicensePutRequest) RequestDatacenter() string {
+   return req.Datacenter
 }
 
 type LicenseReply struct {

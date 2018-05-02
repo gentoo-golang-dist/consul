@@ -26,9 +26,13 @@ func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Requ
       return nil, err
    }
    
-   // return a 500 when the new license isn't valid
+   // return a 400 when the new license isn't valid
    if !reply.Valid {
-      resp.WriteHeader(http.StatusInternalServerError)
+      if len(reply.Warnings) > 0 {
+         return nil, BadRequestError{reply.Warnings[0]}
+      } else {
+         return nil, BadRequestError{"Failed to validate the license"}
+      }
    }
    return reply, nil
 }
