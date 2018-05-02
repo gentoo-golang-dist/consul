@@ -4,16 +4,13 @@ import (
    "github.com/hashicorp/consul/agent/license"
 )
 
-type LicenseOp uint
-
-const (
-   LicenseGet LicenseOp = iota
-   LicensePut   
-)
-
-type LicenseRequest struct {
+type LicenseGetRequest struct {
    Datacenter string
-   Op         LicenseOp
+   WriteRequest
+}
+
+type LicensePutRequest struct {
+   Datacenter string
    License    []byte
    
    WriteRequest

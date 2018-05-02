@@ -9,8 +9,7 @@ import (
 )
 
 func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-   var args structs.LicenseRequest
-   args.Op = structs.LicensePut
+   var args structs.LicensePutRequest
    s.parseDC(req, &args.Datacenter)
    s.parseToken(req, &args.Token)
    
@@ -35,8 +34,7 @@ func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Requ
 }
 
 func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-   var args structs.LicenseRequest
-   args.Op = structs.LicensePut
+   var args structs.LicenseGetRequest
    s.parseDC(req, &args.Datacenter)
    s.parseToken(req, &args.Token)
    
