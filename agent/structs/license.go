@@ -15,7 +15,7 @@ func (req *LicenseGetRequest) RequestDatacenter() string {
 
 type LicensePutRequest struct {
    Datacenter string
-   License    []byte
+   License    string
    
    WriteRequest
 }

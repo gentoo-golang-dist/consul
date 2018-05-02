@@ -8,6 +8,9 @@ import (
 	arealist "github.com/hashicorp/consul/command/operator/area/list"
 	areamembers "github.com/hashicorp/consul/command/operator/area/members"
 	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
+	license "github.com/hashicorp/consul/command/license"
+	licenseget "github.com/hashicorp/consul/command/license/get"
+	licenseput "github.com/hashicorp/consul/command/license/put"
 	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
 	consulversion "github.com/hashicorp/consul/version"
 
@@ -25,4 +28,7 @@ func init() {
 	Register("operator area members", func(ui cli.Ui) (cli.Command, error) { return areamembers.New(ui), nil })
 	Register("operator area join", func(ui cli.Ui) (cli.Command, error) { return areajoin.New(ui), nil })
 	Register("snapshot agent", func(ui cli.Ui) (cli.Command, error) { return snapagent.New(ui, verHuman, MakeShutdownCh()), nil })
+	Register("license", func(ui cli.Ui) (cli.Command, error) { return license.New(), nil })
+	Register("license get", func(ui cli.Ui) (cli.Command, error) { return licenseget.New(ui), nil })
+	Register("license put", func(ui cli.Ui) (cli.Command, error) { return licenseput.New(ui), nil })
 }

@@ -18,7 +18,7 @@ func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Requ
       return nil, err
    }
    
-   args.License = buf.Bytes()
+   args.License = buf.String()
 
    var reply = structs.LicenseReply{Valid: false, License: nil, Warnings: []string{}}
    
