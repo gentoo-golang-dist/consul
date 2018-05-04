@@ -27,9 +27,9 @@ type WatcherOptions struct {
 	// InitLicense is the license to initialize the watcher with
 	InitLicense string
 
-	// ValidationFunc is used to provide additional validation on the license
-	// before installing it in the manager
-	ValidationFunc func(*License) error
+	// CallbackFunc is called between validating the license and registering it.
+	// If the callback returns an error then the license will not be registered.
+	CallbackFunc func(*License, string) error
 
 	// AdditionalPublicKeys are used to
 	AdditionalPublicKeys []string
@@ -50,7 +50,7 @@ type Watcher struct {
 
 	productName    string
 	installationID string
-	validationFunc func(*License) error
+	callbackFunc   func(*License, string) error
 
 	warningTimer      *time.Timer
 	warningThresholds WarningThresholds
@@ -91,7 +91,7 @@ func NewWatcher(options *WatcherOptions) (*Watcher, *License, error) {
 		manager:           licenseManager,
 		productName:       options.ProductName,
 		installationID:    options.InstallationID,
-		validationFunc:    options.ValidationFunc,
+		callbackFunc:      options.CallbackFunc,
 		warningThresholds: warningThresholds,
 		errorCh:           make(chan error),
 		warningCh:         make(chan *License),
@@ -271,8 +271,8 @@ func (w *Watcher) SetLicense(licenseStr string) (*License, error) {
 	}
 
 	// If provided, run the validation function
-	if w.validationFunc != nil {
-		if err := w.validationFunc(license); err != nil {
+	if w.callbackFunc != nil {
+		if err := w.callbackFunc(license, licenseStr); err != nil {
 			return nil, err
 		}
 	}
