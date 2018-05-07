@@ -16,12 +16,6 @@ import (
 const (
    // product information
    productName = "consul"
-   
-   // temporary license information
-   temporaryLicenseStartOffset = -5 * time.Minute
-   temporaryLicenseDuration    = 30 * time.Minute
-   temporaryLicensePackage     = "premium"
-   temporaryLicenseID          = "temporary"
 )
 
 var (
@@ -64,13 +58,12 @@ type LicenseManager struct {
 type LicensingConfig struct {
    AdditionalPublicKeys    ed25519.PublicKey
    ExpirationCheckInterval time.Duration
-   TempExpiration          time.Duration
    Ctx                     context.Context
    InvalidateFn            func(context.Context, *License, string) error
    PropagateFn             func(context.Context, *License, string) error
 }
 
-func tempLicense(tempExpiration time.Duration) (ed25519.PublicKey, string, error) {
+func tempLicense() (ed25519.PublicKey, string, error) {
    now := time.Now()
    lic := &licensing.License{
       LicenseID:      temporaryLicenseID,
@@ -83,10 +76,6 @@ func tempLicense(tempExpiration time.Duration) (ed25519.PublicKey, string, error
       Flags: map[string]interface{}{
          "package": temporaryLicensePackage,
       },
-   }
-   
-   if tempExpiration != 0 {
-      lic.ExpirationTime = now.Add(tempExpiration)
    }
    
    publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
@@ -103,7 +92,7 @@ func tempLicense(tempExpiration time.Duration) (ed25519.PublicKey, string, error
 }
 
 func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManager, error) {
-   publicKey, signedTemp, err := tempLicense(conf.TempExpiration)
+   publicKey, signedTemp, err := tempLicense()
 
    manager := &LicenseManager{
       logger: logger,

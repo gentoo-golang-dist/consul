@@ -692,7 +692,6 @@ func (s *Server) setupRPC(tlsWrap tlsutil.DCWrapper) error {
 func (s *Server) setupLicensing() error {
 	licenseConfig := license.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30, 
-		TempExpiration: time.Minute * 5, 
 		Ctx: context.WithValue(context.Background(), "srv", s),
 		InvalidateFn: func(ctx context.Context, current *license.License, signedBlob string) error {
 			if srv, ok := ctx.Value("srv").(*Server); ok {
