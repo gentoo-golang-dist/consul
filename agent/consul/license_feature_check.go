@@ -6,7 +6,9 @@ import (
 )
 
 func (s *Server) FeatureCheck(feature license.Features) error {
-   if s.licenseManager.HasFeature(feature) {
+   if s.licenseManager == nil {
+      return nil
+   } else if s.licenseManager.HasFeature(feature) {
       return nil
    } else {
       return fmt.Errorf("Feature: %s is not licensed", feature.String())

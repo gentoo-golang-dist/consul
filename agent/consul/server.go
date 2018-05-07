@@ -351,17 +351,17 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 		s.Shutdown()
 		return nil, fmt.Errorf("Failed to start segment RPC layer: %v", err)
 	}
-	
-	// Initialize the Licensing
-	if err := s.setupLicensing(); err != nil {
-		s.Shutdown()
-		return nil, fmt.Errorf("Failed to initialize the license manager: %v", err)
-	}
 
 	// Initialize the Raft server.
 	if err := s.setupRaft(); err != nil {
 		s.Shutdown()
 		return nil, fmt.Errorf("Failed to start Raft: %v", err)
+	}
+	
+	// Initialize the Licensing
+	if err := s.setupLicensing(); err != nil {
+		s.Shutdown()
+		return nil, fmt.Errorf("Failed to initialize the license manager: %v", err)
 	}
 
 	// Serf and dynamic bind ports
@@ -694,11 +694,25 @@ func (s *Server) setupLicensing() error {
 		ExpirationCheckInterval: time.Second * 30, 
 		TempExpiration: time.Minute * 5, 
 		Ctx: context.WithValue(context.Background(), "srv", s),
-		InvalidateFn: func(ctx context.Context, signedBlob string) error {
+		InvalidateFn: func(ctx context.Context, current *license.License, signedBlob string) error {
 			if srv, ok := ctx.Value("srv").(*Server); ok {
 				// TODO replace with raftApply to update license to be invalid
 				srv.logger.Printf("[TRACE] Invalidating License")
-				return nil
+				_, lic, err := srv.fsm.State().License(nil)
+				if err != nil {
+					return err
+				}
+				
+				if lic.License.LicenseID != current.LicenseID {
+					srv.logger.Printf("[TRACE] Wont invalidate non-matching license: %s, %s\n", lic.License.LicenseID, current.LicenseID)
+					// the particular license is no longer in the store
+					return nil
+				}
+				
+				lic.Valid = false
+				newReq := structs.LicenseSetRequest{License: lic, CAS: true}
+				_, err = srv.raftApply(structs.LicenseRequestType, newReq)
+				return err
 			} else {
 				return fmt.Errorf("Failed to get Server from context")
 			}
@@ -707,7 +721,10 @@ func (s *Server) setupLicensing() error {
 			if srv, ok := ctx.Value("srv").(*Server); ok {
 				// update to raftApply and then send serf user events
 				srv.logger.Printf("[TRACE] Propagate License: %s", lic.LicenseID)
-				return nil
+				newLicense := structs.StoredLicense{Valid: true, License: lic, Signed: signedBlob}
+				newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
+				_, err := srv.raftApply(structs.LicenseRequestType, newReq)
+				return err
 			} else {
 				return fmt.Errorf("Failed to get Server from context")
 			}

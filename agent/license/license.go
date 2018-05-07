@@ -2,7 +2,6 @@ package license
 
 import (
   "encoding/json"
-  "fmt"
 
   licensing "github.com/hashicorp/go-licensing"
   "github.com/mitchellh/copystructure"

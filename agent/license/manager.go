@@ -46,7 +46,7 @@ type LicenseManager struct {
    
    // context to pass to the callbacks
    ctx          context.Context 
-   invalidateFn func(context.Context, string) error
+   invalidateFn func(context.Context, *License, string) error
    propagateFn  func(context.Context, *License, string) error
    
    // internal log watcher that will monitor the expiration of the license
@@ -56,6 +56,9 @@ type LicenseManager struct {
    licenseCh    chan *License
 
    logger       *log.Logger
+   
+   // flag to denote whether this is a temporary license
+   temporary    bool
 }
 
 type LicensingConfig struct {
@@ -63,7 +66,7 @@ type LicensingConfig struct {
    ExpirationCheckInterval time.Duration
    TempExpiration          time.Duration
    Ctx                     context.Context
-   InvalidateFn            func(context.Context, string) error
+   InvalidateFn            func(context.Context, *License, string) error
    PropagateFn             func(context.Context, *License, string) error
 }
 
@@ -110,13 +113,14 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
       invalidateFn: conf.InvalidateFn,
       propagateFn: conf.PropagateFn,
       licenseCh: make(chan *License),
+      temporary: true,
    }
    
    keys := []ed25519.PublicKey{publicKey}
    if len(conf.AdditionalPublicKeys) > 0 {
       keys = append(keys, conf.AdditionalPublicKeys)
    }
-
+   
    err = manager.setupWatcher(signedTemp, keys, conf.ExpirationCheckInterval)
    if err != nil {
       return nil, err
@@ -152,8 +156,11 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
             // blow away our current features
             atomic.StoreUint32(&mgr.features, 0)
             
-            if mgr.invalidateFn != nil {
-               mgr.invalidateFn(mgr.ctx, mgr.signed)
+            if !mgr.temporary && mgr.invalidateFn != nil {
+               invalidateErr := mgr.invalidateFn(mgr.ctx, mgr.license, mgr.signed)
+               if invalidateErr != nil {
+                  mgr.logger.Printf("[ERR] license: Failed to invalidate license: %v", err)
+               }
             }
             
             mgr.signed = ""
@@ -182,8 +189,12 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 
 
 func (mgr *LicenseManager) SetLicense(signed string) error {
-   mgr.logger.Printf("[TRACE] Request to set a new license: %#v", mgr.watcher)
+   old := mgr.temporary
+   mgr.temporary = false
    _, err := mgr.watcher.SetLicense(signed)
+   if err != nil {
+      mgr.temporary = old
+   }
    return err
 }
 
@@ -240,9 +251,8 @@ func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string
    }
    
    var ret error = nil
-   if mgr.propagateFn != nil {
+   if !mgr.temporary && mgr.propagateFn != nil {
       ret = mgr.propagateFn(mgr.ctx, consulLicense, signed)
-   } else {
    }
    
    if ret != nil {

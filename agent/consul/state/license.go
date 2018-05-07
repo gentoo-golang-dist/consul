@@ -4,7 +4,7 @@ import (
    "fmt"
 
    "github.com/hashicorp/go-memdb"
-   "github.com/hashicorp/consul/agent/consul/license"
+   "github.com/hashicorp/consul/agent/structs"
 )
 
 func licenseTableSchema() *memdb.TableSchema {
@@ -23,29 +23,28 @@ func licenseTableSchema() *memdb.TableSchema {
    }
 }
 
-
 func init() {
    registerSchema(licenseTableSchema)
 }
 
 // License is used to pull the license blob from the snapshot
-func (s *Snapshot) License() (*license.SignedLicense, error) {
+func (s *Snapshot) License() (*structs.StoredLicense, error) {
    c, err := s.tx.First("license", "id")
    if err != nil {
       return nil, err
    }
 
-   signed, ok := c.(*license.SignedLicense)
+   lic, ok := c.(*structs.StoredLicense)
    if !ok {
       return nil, nil
    }
 
-   return signed, nil
+   return lic, nil
 }
 
 // License is used when restoring from a snapshot.
-func (s *Restore) License(signed *license.SignedLicense) error {
-   if err := s.tx.Insert("license", signed); err != nil {
+func (s *Restore) License(lic *structs.StoredLicense) error {
+   if err := s.tx.Insert("license", lic); err != nil {
       return fmt.Errorf("failed restoring license: %s", err)
    }
    
@@ -53,40 +52,37 @@ func (s *Restore) License(signed *license.SignedLicense) error {
 }
 
 // License is used to get the current License Blob.
-func (s *Store) License() (uint64, *license.SignedLicense, error) {
+func (s *Store) License(ws memdb.WatchSet) (uint64, *structs.StoredLicense, error) {
    tx := s.db.Txn(false)
    defer tx.Abort()
 
    // Get the license blob
-   c, err := tx.First("license", "id")
+   watchCh, c, err := tx.FirstWatch("license", "id")
    if err != nil {
       return 0, nil, fmt.Errorf("failed license lookup: %s", err)
    }
+   ws.Add(watchCh)
 
-   signed, ok := c.(*license.SignedLicense)
+   lic, ok := c.(*structs.StoredLicense)
    if !ok {
       return 0, nil, nil
    }
 
-   return signed.ModifyIndex, signed, nil
+   return lic.ModifyIndex, lic, nil
 }
 
 // LicenseSet is used to set the current License Blob.
-func (s *Store) LicenseSet(idx uint64, signed *license.SignedLicense) error {
+func (s *Store) LicenseSet(idx uint64, lic *structs.StoredLicense) error {
    tx := s.db.Txn(true)
    defer tx.Abort()
 
-   
-   s.licenseSetTxn(idx, tx, signed)
+   s.licenseSetTxn(idx, tx, lic)
 
    tx.Commit()
    return nil
 }
 
-// LicenseCAS is used to try updating the License with a given Raft index. If the CAS
-// index specified is not equal to the last observed index for the license, then the
-// call is a noop
-func (s *Store) LicenseCAS(idx, cidx uint64, signed *license.SignedLicense) (bool, error) {
+func (s *Store) LicenseCAS(idx, cidx uint64, lic *structs.StoredLicense) (bool, error) {
    tx := s.db.Txn(true)
    defer tx.Abort()
 
@@ -99,18 +95,18 @@ func (s *Store) LicenseCAS(idx, cidx uint64, signed *license.SignedLicense) (boo
    // If the existing index does not match the provided CAS
    // index arg, then we shouldn't update anything and can safely
    // return early here.
-   e, ok := existing.(*license.SignedLicense)
+   e, ok := existing.(*structs.StoredLicense)
    if !ok || e.ModifyIndex != cidx {
       return false, nil
    }
 
-   s.licenseSetTxn(idx, tx, signed)
+   s.licenseSetTxn(idx, tx, lic)
 
    tx.Commit()
    return true, nil
 }
 
-func (s *Store) licenseSetTxn(idx uint64, tx *memdb.Txn, signed *license.SignedLicense) error {
+func (s *Store) licenseSetTxn(idx uint64, tx *memdb.Txn, lic *structs.StoredLicense) error {
    // Check for an existing license
    existing, err := tx.First("license", "id")
    if err != nil {
@@ -119,13 +115,13 @@ func (s *Store) licenseSetTxn(idx uint64, tx *memdb.Txn, signed *license.SignedL
 
    // Set the indexes.
    if existing != nil {
-      signed.CreateIndex = existing.(*license.SignedLicense).CreateIndex
+      lic.CreateIndex = existing.(*structs.StoredLicense).CreateIndex
    } else {
-      signed.CreateIndex = idx
+      lic.CreateIndex = idx
    }
-   signed.ModifyIndex = idx
+   lic.ModifyIndex = idx
 
-   if err := tx.Insert("license", signed); err != nil {
+   if err := tx.Insert("license", lic); err != nil {
       return fmt.Errorf("failed updating license: %s", err)
    }
    return nil

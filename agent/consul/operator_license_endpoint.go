@@ -6,17 +6,13 @@ import (
 )
 
 func (op * Operator) getStoredLicense(reply * structs.StoredLicense) error {
-   lic, err := op.srv.licenseManager.License()
+   _, lic, err := op.srv.fsm.State().License(nil)
    if err != nil {
       return err
    }
-   reply.License = lic
-   reply.Valid = true
-   if reply.License == nil {
-      reply.Valid = false
-   }
-   reply.Signed = ""
-   return err
+      
+   *reply = *lic
+   return nil
 }
 
 func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *structs.StoredLicense) error {

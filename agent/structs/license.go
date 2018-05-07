@@ -13,6 +13,11 @@ type StoredLicense struct {
    RaftIndex
 }
 
+type LicenseSetRequest struct {
+   License    *StoredLicense
+   CAS        bool   
+}
+
 type LicenseGetRequest struct {
    Datacenter string
    QueryOptions

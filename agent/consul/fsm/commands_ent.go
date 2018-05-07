@@ -10,7 +10,7 @@ import (
 
 func init() {
 	registerCommand(structs.AreaRequestType, (*FSM).applyAreaOperation)
-	// registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
+	registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -33,15 +33,21 @@ func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 	}
 }
 
-// func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
-// 	var req structs.LicensePutRequest
-// 	if err := structs.Decode(buf, &req); err != nil {
-// 		panic(fmt.Errorf("failed to decode request: %v", err))
-// 	}
+func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
+	var req structs.LicenseSetRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
 	
-// 	defer metrics.MeasureSince([]string{"consul", "fsm", "license"}, time.Now())
-// 	defer metrics.MeasureSince([]string{"fsm", "license"}, time.Now())
-	
-	
-// 	act, err := c.state.LicenseSet(index, req.)
-// }
+	defer metrics.MeasureSince([]string{"consul", "fsm", "license"}, time.Now())
+	defer metrics.MeasureSince([]string{"fsm", "license"}, time.Now())
+
+	if req.CAS {
+		act, err := c.state.LicenseCAS(index, req.License.ModifyIndex, req.License)
+		if err != nil {
+			return err
+		}
+		return act
+	}
+	return c.state.LicenseSet(index, req.License)
+}

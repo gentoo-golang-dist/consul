@@ -39,6 +39,7 @@ const (
 	AutopilotRequestType                  = 9
 	AreaRequestType                       = 10
 	ACLBootstrapRequestType               = 11 // FSM snapshots only.
+	LicenseRequestType                    = 12
 )
 
 const (
