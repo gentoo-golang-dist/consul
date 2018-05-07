@@ -31,16 +31,20 @@ type AdvancedPromoter struct {
 	// nodeMetaFunc is a function that returns the node meta tag/values for
 	// a given raft server ID.
 	nodeMetaFunc func(raft.ServerID) (map[string]string, error)
+	
+	// Determines whether upgrade migrations are disabled
+	disableUpgradeMigration func(*autopilot.Config) (bool)
 
 	// lastUpgradeTagWarning is the time since the last tag warning.
 	lastUpgradeTagWarning time.Time
 }
 
-func NewAdvancedPromoter(logger *log.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error)) *AdvancedPromoter {
+func NewAdvancedPromoter(logger *log.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error), disableUpgradeMigration func(*autopilot.Config) (bool)) *AdvancedPromoter {
 	return &AdvancedPromoter{
 		logger:       logger,
 		delegate:     delegate,
 		nodeMetaFunc: nodeMetaFunc,
+		disableUpgradeMigration: disableUpgradeMigration,
 	}
 }
 
@@ -121,7 +125,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	// them to begin promoting them and demoting old servers. If we don't have enough servers
 	// with version info, skip this step.
 	var migrationInfo migrationInfo
-	if !conf.DisableUpgradeMigration {
+	if !a.disableUpgradeMigration(conf) {
 		if len(servers) == len(raftServers) {
 			migrationInfo = computeMigrationInfo(servers)
 		} else if conf.UpgradeVersionTag != "" {

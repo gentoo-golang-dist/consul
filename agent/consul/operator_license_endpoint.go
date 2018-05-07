@@ -5,7 +5,21 @@ import (
    "github.com/hashicorp/consul/agent/structs"
 )
 
-func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *structs.LicenseReply) error {
+func (op * Operator) getStoredLicense(reply * structs.StoredLicense) error {
+   lic, err := op.srv.licenseManager.License()
+   if err != nil {
+      return err
+   }
+   reply.License = lic
+   reply.Valid = true
+   if reply.License == nil {
+      reply.Valid = false
+   }
+   reply.Signed = ""
+   return err
+}
+
+func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *structs.StoredLicense) error {
    if done, err := op.srv.forward("Operator.LicensePut", args, args, reply); done {
       return err
    }
@@ -19,14 +33,20 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *structs.L
    if rule != nil && !rule.OperatorWrite() {
       return acl.ErrPermissionDenied
    }
-   
-   reply.Valid = false
-   reply.License = nil
-   reply.Warnings = append(reply.Warnings, "LicensePut RPC unimplemented")
-   return nil
+      
+   err = op.srv.licenseManager.SetLicense(args.License)
+   if err != nil {
+      reply.Valid = false
+      reply.License = nil
+      reply.Warnings = append(reply.Warnings, err.Error())
+      // TODO - should we error here instead of putting the error into the Warnings array
+      return nil
+   } else {
+      return op.getStoredLicense(reply)
+   }
 }
 
-func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *structs.LicenseReply) error {
+func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *structs.StoredLicense) error {
     if done, err := op.srv.forward("Operator.LicenseGet", args, args, reply); done {
       return err
    }
@@ -37,12 +57,9 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *structs.L
       return err
    }
    
-   if rule != nil && !rule.OperatorWrite() {
+   if rule != nil && !rule.OperatorRead() {
       return acl.ErrPermissionDenied
    }
    
-   reply.Valid = false
-   reply.License = nil
-   reply.Warnings = append(reply.Warnings, "LicenseGet RPC unimplemented")
-   return nil
+   return op.getStoredLicense(reply)
 }

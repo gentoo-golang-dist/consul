@@ -6,6 +6,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-memdb"
@@ -17,6 +18,10 @@ import (
 // operation. The gossip syncer will pick up these changes and configure the
 // gossip network and router to match.
 func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) error {
+	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+		return err
+	}
+	
 	if done, err := op.srv.forward("Operator.AreaApply", args, args, reply); done {
 		return err
 	}
@@ -114,6 +119,9 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 // be set up in the gossip network or router, depending on if the gossip syncer
 // has run yet.
 func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.IndexedAreas) error {
+	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+		return err
+	}
 	if done, err := op.srv.forward("Operator.AreaList", args, args, reply); done {
 		return err
 	}
@@ -145,7 +153,10 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 // up in the gossip network or router, depending on if the gossip syncer has run
 // yet.
 func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.IndexedAreas) error {
-	if done, err := op.srv.forward("Operator.AreaGet", args, args, reply); done {
+	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+		return err
+	}
+		if done, err := op.srv.forward("Operator.AreaGet", args, args, reply); done {
 		return err
 	}
 
@@ -177,6 +188,10 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 
 // AreaMembers returns the Serf information about the servers in a network area.
 func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *structs.AreaMembersResponse) error {
+	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+		return err
+	}
+	
 	if done, err := op.srv.forward("Operator.AreaMembers", args, args, reply); done {
 		return err
 	}
@@ -220,7 +235,10 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 // area exists in the state store but not the gossip network, then we do not
 // return an error, but give a response where none of the joins worked.
 func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.AreaJoinResponse) error {
-	if done, err := op.srv.forward("Operator.AreaJoin", args, args, reply); done {
+	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+		return err
+	}
+		if done, err := op.srv.forward("Operator.AreaJoin", args, args, reply); done {
 		return err
 	}
 

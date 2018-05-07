@@ -1,6 +1,7 @@
 package consul
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/consul/fsm"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/router"
@@ -213,6 +215,9 @@ type Server struct {
 	shutdown     bool
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
+	
+	// Manages the Consul License
+	licenseManager *license.LicenseManager
 }
 
 func NewServer(config *Config) (*Server, error) {
@@ -280,7 +285,7 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 		TLSWrapper: tlsWrap,
 		ForceTLS:   config.VerifyOutgoing,
 	}
-
+	
 	// Create server.
 	s := &Server{
 		config:           config,
@@ -345,6 +350,12 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 	if err != nil {
 		s.Shutdown()
 		return nil, fmt.Errorf("Failed to start segment RPC layer: %v", err)
+	}
+	
+	// Initialize the Licensing
+	if err := s.setupLicensing(); err != nil {
+		s.Shutdown()
+		return nil, fmt.Errorf("Failed to initialize the license manager: %v", err)
 	}
 
 	// Initialize the Raft server.
@@ -675,6 +686,39 @@ func (s *Server) setupRPC(tlsWrap tlsutil.DCWrapper) error {
 	}
 	s.raftLayer = NewRaftLayer(s.config.RPCSrcAddr, s.config.RPCAdvertise, wrapper, tlsFunc)
 	return nil
+}
+
+// setupLicensing is used to setup the LicenseManager
+func (s *Server) setupLicensing() error {
+	licenseConfig := license.LicensingConfig{
+		ExpirationCheckInterval: time.Second * 30, 
+		TempExpiration: time.Minute * 5, 
+		Ctx: context.WithValue(context.Background(), "srv", s),
+		InvalidateFn: func(ctx context.Context, signedBlob string) error {
+			if srv, ok := ctx.Value("srv").(*Server); ok {
+				// TODO replace with raftApply to update license to be invalid
+				srv.logger.Printf("[TRACE] Invalidating License")
+				return nil
+			} else {
+				return fmt.Errorf("Failed to get Server from context")
+			}
+		},
+		PropagateFn: func(ctx context.Context, lic *license.License, signedBlob string) error {
+			if srv, ok := ctx.Value("srv").(*Server); ok {
+				// update to raftApply and then send serf user events
+				srv.logger.Printf("[TRACE] Propagate License: %s", lic.LicenseID)
+				return nil
+			} else {
+				return fmt.Errorf("Failed to get Server from context")
+			}
+		}}
+	
+	mgr, err := license.NewLicenseManager(s.logger, &licenseConfig)
+	if err == nil {
+		s.licenseManager = mgr
+		go s.licenseManager.Start(s.shutdownCh)
+	}
+	return err
 }
 
 // Shutdown is used to shutdown the server

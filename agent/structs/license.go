@@ -4,9 +4,18 @@ import (
    "github.com/hashicorp/consul/agent/license"
 )
 
+
+type StoredLicense struct {
+   Valid   bool
+   Signed  string
+   License *license.License
+   Warnings []string
+   RaftIndex
+}
+
 type LicenseGetRequest struct {
    Datacenter string
-   WriteRequest
+   QueryOptions
 }
 
 func (req *LicenseGetRequest) RequestDatacenter() string {
@@ -22,10 +31,4 @@ type LicensePutRequest struct {
 
 func (req *LicensePutRequest) RequestDatacenter() string {
    return req.Datacenter
-}
-
-type LicenseReply struct {
-   Valid bool
-   License *license.License
-   Warnings []string   
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+   "strings"
    "github.com/hashicorp/consul/agent/license"
 )
 
@@ -19,11 +20,20 @@ func (op *Operator) LicenseGet(q * QueryOptions) (*LicenseReply, error) {
    }
 }
 
-func (op *Operator) LicensePut(license string, opts * WriteOptions, ) (*LicenseReply, error) {
+func (op *Operator) LicensePut(license string, opts * WriteOptions) (*LicenseReply, error) {
    var reply LicenseReply
-   if _, err := op.c.write("/v1/operator/license", license, &reply, opts); err != nil {
+   r := op.c.newRequest("PUT", "/v1/operator/license")
+   r.setWriteOptions(opts)
+   r.body = strings.NewReader(license)
+   _, resp, err := requireOK(op.c.doRequest(r))
+   if err != nil {
       return nil, err
-   } else {
-      return &reply, nil
    }
+   defer resp.Body.Close()
+   
+   if err := decodeBody(resp, &reply); err != nil {
+      return nil, err
+   }
+   
+   return &reply, nil
 }

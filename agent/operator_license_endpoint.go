@@ -6,6 +6,7 @@ import (
    "net/http"
    
    "github.com/hashicorp/consul/agent/structs"
+   "github.com/hashicorp/consul/api"
 )
 
 func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
@@ -19,12 +20,14 @@ func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Requ
    }
    
    args.License = buf.String()
-
-   var reply = structs.LicenseReply{Valid: false, License: nil, Warnings: []string{}}
    
-   if err := s.agent.RPC("Operator.LicensePut", &args, &reply); err != nil {
+   var rpcReply structs.StoredLicense
+   
+   if err := s.agent.RPC("Operator.LicensePut", &args, &rpcReply); err != nil {
       return nil, err
    }
+   
+   reply := api.LicenseReply{Valid: rpcReply.Valid, License: rpcReply.License, Warnings: rpcReply.Warnings}
    
    // return a 400 when the new license isn't valid
    if !reply.Valid {
@@ -42,11 +45,13 @@ func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Requ
    s.parseDC(req, &args.Datacenter)
    s.parseToken(req, &args.Token)
    
-   var reply = structs.LicenseReply{Valid: false, License: nil, Warnings: []string{}}
+   var rpcReply structs.StoredLicense
    
-   if err := s.agent.RPC("Operator.LicenseGet", &args, &reply); err != nil {
+   if err := s.agent.RPC("Operator.LicenseGet", &args, &rpcReply); err != nil {
       return nil, err
    }
+   
+   reply := api.LicenseReply{Valid: rpcReply. Valid, License: rpcReply.License, Warnings: rpcReply.Warnings}
    
    return reply, nil
 }

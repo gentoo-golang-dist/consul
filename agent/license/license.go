@@ -2,6 +2,7 @@ package license
 
 import (
   "encoding/json"
+  "fmt"
 
   licensing "github.com/hashicorp/go-licensing"
   "github.com/mitchellh/copystructure"
@@ -13,7 +14,7 @@ type License struct {
   features Features
 }
 
-// NewVaultLicense wraps a general license with vault specific features
+// NewLicense wraps a general license with vault specific features
 func NewLicense(license *licensing.License) (*License, error) {
   // Marshal to JSON to use the custom Unmarshallers to populate
   // the Features
