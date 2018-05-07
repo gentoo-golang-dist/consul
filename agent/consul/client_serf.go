@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/serf/serf"
@@ -134,6 +135,8 @@ func (c *Client) localEvent(event serf.UserEvent) {
 		if c.config.UserEventHandler != nil {
 			c.config.UserEventHandler(event)
 		}
+	case name == license.LicenseUpdateEvent:
+		c.logger.Printf("[INFO] agent: ignoring license update event")
 	default:
 		c.logger.Printf("[WARN] consul: Unhandled local event: %v", event)
 	}

@@ -11,4 +11,6 @@ const (
    temporaryLicenseDuration    = 30 * time.Minute
    temporaryLicensePackage     = "premium"
    temporaryLicenseID          = "temporary"
+
+   LicenseUpdateEvent = "consul:license-update"
 )

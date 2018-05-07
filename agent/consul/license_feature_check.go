@@ -16,7 +16,11 @@ func (s *Server) FeatureCheck(feature license.Features) error {
 }
 
 func (c *Client) FeatureCheck(feature license.Features) error {
-   return fmt.Errorf("FeatureCheck not implemented for Client")
-   // return c.LicenseManager.FeatureCheck(feature)
+   if c.licenseManager == nil {
+      return nil
+   } else if c.licenseManager.HasFeature(feature) {
+      return nil
+   } else {
+      return fmt.Errorf("Feature: %s is not licensed", feature.String())
+   }
 }
-
