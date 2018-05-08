@@ -8,10 +8,16 @@ import (
 func (op * Operator) getStoredLicense(reply * structs.StoredLicense) error {
    _, lic, err := op.srv.fsm.State().License(nil)
    if err != nil {
+      op.srv.logger.Printf("[ERR] license: failed to retrieve license from the state store")
       return err
+   } else if lic != nil {
+      *reply = *lic
+   } else {
+      reply.Valid = false
+      reply.License = nil
+      reply.Signed = ""
+      reply.Warnings = append(reply.Warnings, "No license has been set")
    }
-      
-   *reply = *lic
    return nil
 }
 
