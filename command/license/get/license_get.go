@@ -3,7 +3,9 @@ package get
 import (
    "flag"
    "fmt"
+   "time"
 
+   "github.com/hashicorp/consul/agent/license"
    "github.com/hashicorp/consul/command/flags"
    "github.com/mitchellh/cli"
 )
@@ -51,9 +53,51 @@ func (c *cmd) Run(args []string) int {
       c.UI.Error(fmt.Sprintf("Error getting license: %v", err))
       return 1
    }
+   
+   if resp.Valid {
+      c.UI.Output("License is valid")
+      c.OutputLicenseInfo(resp.License, false)
+      return 0
+   } else if resp.License != nil {
+      now := time.Now()
+      if resp.License.ExpirationTime.Before(now) {
+         c.UI.Output("License has expired!")
+         c.OutputLicenseInfo(resp.License, true)
+      } else {
+         c.UI.Output("License is invalid!")
+         for _, warn := range resp.Warnings {
+            c.UI.Output(fmt.Sprintf("   %s", warn))
+         }
+         c.OutputLicenseInfo(resp.License, false)
+      }
+      return 1
+   } else {
+      c.UI.Output("Consul is unlicensed")
+      return 0
+   }
+}
 
-   c.UI.Output(fmt.Sprintf("Response: %v\n", resp))
-   return 0
+func (c *cmd) OutputLicenseInfo(lic *license.License, expired bool) {
+   if expired {
+      c.UI.Output(fmt.Sprintf("Expired At: %s", lic.ExpirationTime.String()))
+   } else {
+      c.UI.Output(fmt.Sprintf("Expires At: %s", lic.ExpirationTime.String()))
+   }
+   c.UI.Output(fmt.Sprintf("Datacenter: %s", lic.InstallationID))
+   if pkg, ok := lic.Flags["package"].(string); ok {
+      c.UI.Output(fmt.Sprintf("Package: %s", pkg))
+   }
+   features := ""
+   first := true
+   for _, f := range lic.Features().List() {
+      if !first {
+         features += ", "
+      } else {
+         first = false
+      }
+      features += f.String()
+   }
+   c.UI.Output(fmt.Sprintf("Licensed Features: %s", features))
 }
 
 func (c *cmd) Synopsis() string {
