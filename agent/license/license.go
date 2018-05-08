@@ -3,7 +3,7 @@ package license
 import (
   "encoding/json"
 
-  licensing "github.com/hashicorp/go-licensing"
+  "github.com/hashicorp/go-licensing"
   "github.com/mitchellh/copystructure"
 )
 

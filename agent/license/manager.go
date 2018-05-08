@@ -9,7 +9,7 @@ import (
    "sync/atomic"
 
    
-   licensing "github.com/hashicorp/go-licensing"
+   "github.com/hashicorp/go-licensing"
    "golang.org/x/crypto/ed25519"
 )
 

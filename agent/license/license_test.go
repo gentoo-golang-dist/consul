@@ -6,7 +6,7 @@ import (
    "time"
    "github.com/stretchr/testify/require"
 
-   licensing "github.com/hashicorp/go-licensing"
+   "github.com/hashicorp/go-licensing"
 )
 
 func TestLicense_FlagsMarshal(t *testing.T) {
