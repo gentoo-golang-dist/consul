@@ -75,7 +75,6 @@ func (s *Server) licenseMonitor() {
             return
          }
       } else if update {
-         s.logger.Printf("[INFO] license: detected license update in Raft - applying locally")
          err := s.licenseManager.SetLicense(lic.Signed)
          if err != nil {
             s.logger.Printf("[ERR] license: failed to set the license: %v", err)
