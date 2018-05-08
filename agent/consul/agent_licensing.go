@@ -3,11 +3,17 @@ package consul
 import (
    "context"
    "fmt"
+   "math"
    "time"
    
    "github.com/hashicorp/consul/agent/license"
    "github.com/hashicorp/consul/agent/structs"
+   "github.com/hashicorp/consul/lib"
    "github.com/hashicorp/go-memdb"
+)
+
+const (
+   scaleThreshold = 64
 )
 
 func licenseMap(lic *license.License) map[string]string {
@@ -179,9 +185,16 @@ func (c *Client) setupLicensing() error {
    mgr, err := license.NewLicenseManager(c.logger, &licenseConfig)
    if err == nil {
       c.licenseManager = mgr
-      go c.licenseManager.Start(c.shutdownCh)
+      c.licenseUpdateCh = make(chan bool, 1)
    }
    return err
+}
+
+func (c *Client) startLicensing() {
+   go c.licenseManager.Start(c.shutdownCh)
+   go c.licenseMonitor()
+   // prime the chan so it will go ahead and poll fairly soon for the initial license
+   c.licenseUpdateCh <- true
 }
 
 func (c *Client) LicenseStats() (map[string]string, error) {
@@ -194,4 +207,73 @@ func (c *Client) LicenseStats() (map[string]string, error) {
    }
    
    return licenseMap(lic), nil
+}
+
+func (c *Client) pollLicense() {
+   var args = structs.LicenseGetRequest{Datacenter: c.config.Datacenter}
+   var rpcReply structs.StoredLicense
+   
+   if err := c.RPC("Operator.LicenseGet", &args, &rpcReply); err != nil {
+      c.logger.Printf("[ERR] license: Failed to retrieve the current license: %v", err)
+      return
+   }
+   
+   if rpcReply.Signed != "" {
+      c.licenseManager.SetLicense(rpcReply.Signed)
+   }
+}
+
+func (c *Client) scaleFactorPoll() int {
+   // scaleFactorPoll increase the scale multiplier by 1 for each doubling of the number
+   // of nodes after we reach the scaleThreshold. It increase more slowly than
+   // scaleFactorImmediate and is suitable for infrequent polling operations where
+   // the base duration is going to be longer to begin with.
+   nodes := len(c.LANMembers())
+   if nodes <= scaleThreshold {
+      return 1
+   }
+   
+   return int(math.Ceil(math.Log2(float64(nodes))-math.Log2(float64(scaleThreshold))) + 1.0)
+}
+
+func (c *Client) scaleFactorImmediate() int {
+   // scaleFactorImmediate starts pretty small but increase faster than scaleFactorPoll
+   // It should be used when we know we have updates and just want to make sure we dont
+   // overload things
+   nodes := len(c.LANMembers())
+   if nodes <= scaleThreshold {
+      return 1
+   }
+   
+   return int(math.Ceil(float64(nodes) / float64(scaleThreshold)))
+}
+
+func (c *Client) calcScaledInterval(base, max time.Duration, scale int) time.Duration {
+   dur := lib.RandomStagger(base * time.Duration(scale))
+   if dur > max {
+      return max
+   }
+   return dur
+}
+
+func (c *Client) licenseMonitor() {
+   
+   // goal each node should check at least every few hours for updates
+   for {
+      select {
+      case <-time.After(c.calcScaledInterval(time.Hour, time.Hour * 12, c.scaleFactorPoll())):
+         c.pollLicense()
+      case <-c.licenseUpdateCh:
+         
+         select {
+         // TODO: base of 15 minutes seems excessive
+         case <-time.After(c.calcScaledInterval(time.Minute, time.Minute * 20, c.scaleFactorImmediate())):
+            c.pollLicense()
+         case <-c.shutdownCh:
+            return
+         }
+      case <-c.shutdownCh:
+         return
+      }
+   }
 }

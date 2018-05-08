@@ -136,7 +136,10 @@ func (c *Client) localEvent(event serf.UserEvent) {
 			c.config.UserEventHandler(event)
 		}
 	case name == license.LicenseUpdateEvent:
-		c.logger.Printf("[INFO] agent: ignoring license update event")
+		// just notify the license updater that it needs to fetch the new one
+		select {
+		case c.licenseUpdateCh <- true:
+		}
 	default:
 		c.logger.Printf("[WARN] consul: Unhandled local event: %v", event)
 	}

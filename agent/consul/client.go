@@ -76,6 +76,7 @@ type Client struct {
 	
 	// Manages the Consul License
 	licenseManager *license.LicenseManager
+	licenseUpdateCh chan bool
 }
 
 // NewClient is used to construct a new Consul client from the
@@ -157,6 +158,9 @@ func NewClientLogger(config *Config, logger *log.Logger) (*Client, error) {
 	// handlers depend on the router and the router depends on Serf.
 	go c.lanEventHandler()
 
+	// starts the go routines to handle updating the license
+	c.startLicensing()
+	
 	return c, nil
 }
 

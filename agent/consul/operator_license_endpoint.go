@@ -53,15 +53,16 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *structs.S
       return err
    }
    
+   // TODO: Not sure getting the license can require an operator token if we want license propagation to work
    // Operator read access is required in order to read the license
-   rule, err := op.srv.resolveToken(args.Token)
-   if err != nil {
-      return err
-   }
+   // rule, err := op.srv.resolveToken(args.Token)
+   // if err != nil {
+   //    return err
+   // }
    
-   if rule != nil && !rule.OperatorRead() {
-      return acl.ErrPermissionDenied
-   }
+   // if rule != nil && !rule.OperatorRead() {
+   //    return acl.ErrPermissionDenied
+   // }
    
    return op.getStoredLicense(reply)
 }
