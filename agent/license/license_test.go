@@ -5,7 +5,6 @@ import (
    "testing"
    "time"
    "github.com/stretchr/testify/require"
-
    "github.com/hashicorp/go-licensing"
 )
 
@@ -20,11 +19,12 @@ func TestLicense_FlagsMarshal(t *testing.T) {
    flagsJSON, err := json.Marshal(licenseFlagsRaw)
    require.NoError(t, err)
 
-   flags := new(flags)
-   require.NoError(t, json.Unmarshal(flagsJSON, flags))
+   raw := new(flagsRaw)
+   require.NoError(t, json.Unmarshal(flagsJSON, raw))
 
-   require.True(t, flags.features.HasFeature(FeatureAutoBackups))
-   require.False(t, flags.features.HasFeature(FeatureAutoUpgrades))
+   require.Equal(t, raw.Package, "none")
+   require.Contains(t, raw.Features.Add, "Automated Backups")
+   require.Empty(t, raw.Features.Remove)
    
    lic, err := NewLicense(&licensing.License{Flags: licenseFlagsRaw})
    require.NoError(t, err)
@@ -36,21 +36,15 @@ func TestLicense_FlagsMarshal(t *testing.T) {
          "add": []string{"not-a-feature"},
       },
    }
-   flagsJSON, err = json.Marshal(licenseFlagsRaw)
-   require.NoError(t, err)
-   require.Error(t, json.Unmarshal(flagsJSON, flags))
-
+   _, err = NewLicense(&licensing.License{Flags: licenseFlagsRaw})
+   require.Error(t, err)
+   
    licenseFlagsRaw = map[string]interface{}{
       "package": "not-a-package",
       "features": map[string]interface{}{
          "add": []string{""},
       },
    }
-   
-   flagsJSON, err = json.Marshal(licenseFlagsRaw)
-   require.NoError(t, err)
-
-   require.Error(t, json.Unmarshal(flagsJSON, flags))
 
    _, err = NewLicense(&licensing.License{Flags: licenseFlagsRaw})
    require.Error(t, err)

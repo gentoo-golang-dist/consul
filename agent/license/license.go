@@ -15,22 +15,15 @@ type License struct {
 
 // NewLicense wraps a general license with vault specific features
 func NewLicense(license *licensing.License) (*License, error) {
-  // Marshal to JSON to use the custom Unmarshallers to populate
-  // the Features
-  flagsRaw, err := json.Marshal(license.Flags)
+  flags, err := parseFlags(license.Flags)
   if err != nil {
     return nil, err
   }
-
-  // Populate the LicenseFlags struct
-  var flags flags
-  if err := json.Unmarshal(flagsRaw, &flags); err != nil {
-    return nil, err
-  }
+  
 
   return &License{
     License:  license,
-    Features: flags.features,
+    Features: flags.features(),
   }, nil
 }
 
@@ -50,68 +43,63 @@ func (l *License) HasFeature(feature Features) bool {
   return l.Features.HasFeature(feature)
 }
 
-type flagsRaw struct {
-  Package  string    `json:"package"`
-  Features *features `json:"features"`
-}
-
-type flags struct {
-  flagsRaw
-  features Features
-}
-
-// UnmarshalJSON is a custom unmarshaller for LicenseFlags
-func (f *flags) UnmarshalJSON(data []byte) error {
-  if err := json.Unmarshal(data, &f.flagsRaw); err != nil {
-    return err
-  }
-
-  pkg, err := PackageFromString(f.Package)
-  if err != nil {
-    return err
-  }
-
-  f.features.AddFeature(pkg.Features())
-  if f.Features != nil {
-    f.features.AddFeature(f.Features.add)
-    f.features.RemoveFeature(f.Features.remove)
-  }
-  return nil
-}
-
-// FeaturesRaw is the feature struct in the license flags
-type featuresRaw struct {
+type featureFlags struct {
   Add    []string `json:"add"`
   Remove []string `json:"remove"`
 }
 
-// Features contains the modifications from the package
-type features struct {
-  featuresRaw
-  add    Features
-  remove Features
+type flagsRaw struct {
+  Package  string `json:"package"`
+  Features featureFlags `json:"features"`
 }
 
-// UnmarshalJSON is a custom unmarshaller for Features
-func (f *features) UnmarshalJSON(data []byte) error {
-  if err := json.Unmarshal(data, &f.featuresRaw); err != nil {
-    return err
-  }
-  for _, a := range f.Add {
-    feature, err := FeatureFromString(a)
-    if err != nil {
-      return err
-    }
+type flags struct {
+  Package Package
+  Add     Features
+  Remove  Features
+}
 
-    f.add.AddFeature(feature)
+func parseFlags(flagMap map[string]interface{}) (*flags, error) {
+  flagsJSON, err := json.Marshal(flagMap)
+  if err != nil {
+    return nil, err
   }
-  for _, r := range f.Remove {
-    feature, err := FeatureFromString(r)
-    if err != nil {
-      return err
-    }
+  
+  var raw flagsRaw
+  
+  if err:= json.Unmarshal(flagsJSON, &raw); err != nil {
+    return nil, err
+  }
 
-    f.remove.AddFeature(feature)
+  addFeatures := Features(0)
+  rmFeatures := Features(0)
+  pkg, err := PackageFromString(raw.Package)
+  if err != nil {
+    return nil, err
   }
-  return nil
+  
+  for _, f := range raw.Features.Add {
+    feature, err := FeatureFromString(f)
+    if err != nil {
+      return nil, err
+    }
+    addFeatures.AddFeature(feature)
+  }
+  
+  for _, f := range raw.Features.Remove {
+    feature, err := FeatureFromString(f)
+    if err != nil {
+      return nil, err
+    }
+    rmFeatures.AddFeature(feature)
+  }
+  
+  return &flags{Package: pkg, Add: addFeatures, Remove: rmFeatures}, nil
+}
+
+func (f *flags) features() Features {
+  resolved := f.Package.Features()
+  resolved.AddFeature(f.Add)
+  resolved.RemoveFeature(f.Remove)
+  return resolved  
 }
