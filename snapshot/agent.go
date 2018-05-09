@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-uuid"
 )
@@ -77,21 +78,32 @@ type Agent struct {
 	// for service registration to disambiguate different instances on the
 	// same host.
 	id string
+	
+	licenseManager *license.LicenseManager
 }
 
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
 func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
+	lcfg := license.LicensingConfig{
+		ExpirationCheckInterval: time.Minute,
+		TemporaryLicensePackage: "none",
+	}
+	
+	lmgr, err := license.NewLicenseManager(logger, &lcfg)
+	if err != nil {
+		return nil, err
+	}	
 	agent := &Agent{
 		config:    config,
 		logger:    logger,
 		client:    client,
 		librarian: librarian,
+		licenseManager: lmgr,
 	}
 
 	// Generate a unique ID for this agent so we can disambiguate different
 	// instances on the same host.
-	var err error
 	agent.id, err = uuid.GenerateUUID()
 	if err != nil {
 		return nil, err
@@ -120,6 +132,12 @@ func (a *Agent) register(serviceID string) error {
 // interval is == 0 this will run once and exit without leader election or
 // service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
+	go a.licenseManager.Start(shutdownCh)
+	go a.licenseUpdater(shutdownCh)
+	if a.waitForLicense(shutdownCh) {
+		return nil
+	}
+	
 	// See if we can shortcut to one-shot mode.
 	if a.config.Interval == 0 {
 		return a.snapshotAndRotate()
@@ -140,6 +158,7 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 			wg.Done()
 		}()
 	}
+	go a.runCheckLicense(shutdownCh)
 	wrapAndGo(a.runRegister)
 	wrapAndGo(a.runTTL)
 	wrapAndGo(a.runSnapshots)
@@ -154,6 +173,89 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 	}
 
 	return nil
+}
+
+func (a *Agent) waitForLicense(shutdownCh chan struct{}) bool {
+	// wait until we have a valid license
+	lastLog := time.Now()
+	a.logger.Printf("[INFO] license: Waiting for Automated Backups feature to become licensed")
+	wait := time.Millisecond
+	for {
+		select {
+		case <-time.After(wait):
+			if a.licenseManager.HasFeature(license.FeatureAutoBackups) {
+				a.logger.Printf("[INFO] license: Automated Backups feature is now licensed")
+				return false
+			}
+			now := time.Now()
+			if now.Sub(lastLog) > time.Minute {
+				a.logger.Printf("[INFO] license: Waiting for Automated Backups feature to become licensed")
+				lastLog = now
+			}
+			wait = time.Second * 7
+		case <-shutdownCh:
+			return true
+		}
+	}
+}
+
+func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
+	lastSigned := ""
+	op := a.client.Operator()
+	waitTime := time.Millisecond
+	for {
+		select {
+		case <-time.After(waitTime):
+			signed, err := op.LicenseGetSigned(nil)
+			if err != nil {
+				a.logger.Printf("[ERR] license: Failed to get the license: %v", err)
+				waitTime = time.Minute
+			} else {
+				if signed != lastSigned {
+					_, err = a.licenseManager.SetLicense(signed)
+					if err != nil {
+						a.logger.Printf("[ERR] license: Failed to set the current license: %v", err)
+					}
+				}
+				
+				if a.licenseManager.HasFeature(license.FeatureAutoBackups) {
+					waitTime = time.Minute * 10
+				} else {
+					waitTime = time.Minute
+				}
+			}
+		case <-shutdownCh:
+			return
+		}
+	}
+}
+
+
+func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
+	lastLog := time.Now()
+	valid := true
+	for {
+		select {
+		case <-time.After(time.Second * 30):
+			if !a.licenseManager.HasFeature(license.FeatureAutoBackups) {
+				if valid {
+					a.logger.Printf("[ERR] license: Automated Backups feature is no longer licensed")
+					valid = false
+				} else {
+					now := time.Now()
+					if now.Sub(lastLog) > time.Minute {
+						a.logger.Printf("[ERR] license: Automated Backups feature is not licensed")
+						lastLog = now
+					}
+				}
+			} else if !valid {
+				a.logger.Printf("[INFO] license: Automated Backups are now licensed")
+				valid = true
+			}
+		case <- shutdownCh:
+			return	
+		}
+	}
 }
 
 // runRegister is a long-running goroutine that ensures this agent is registered
