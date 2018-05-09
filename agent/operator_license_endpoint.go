@@ -21,13 +21,11 @@ func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Requ
    
    args.License = buf.String()
    
-   var rpcReply structs.StoredLicense
+   var reply api.LicenseReply
    
-   if err := s.agent.RPC("Operator.LicensePut", &args, &rpcReply); err != nil {
+   if err := s.agent.RPC("Operator.LicensePut", &args, &reply); err != nil {
       return nil, err
    }
-   
-   reply := api.LicenseReply{Valid: rpcReply.Valid, License: rpcReply.License, Warnings: rpcReply.Warnings}
    
    // return a 400 when the new license isn't valid
    if !reply.Valid {
@@ -45,13 +43,11 @@ func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Requ
    s.parseDC(req, &args.Datacenter)
    s.parseToken(req, &args.Token)
    
-   var rpcReply structs.StoredLicense
+   var reply api.LicenseReply
    
-   if err := s.agent.RPC("Operator.LicenseGet", &args, &rpcReply); err != nil {
+   if err := s.agent.RPC("Operator.LicenseGet", &args, &reply); err != nil {
       return nil, err
    }
-   
-   reply := api.LicenseReply{Valid: rpcReply. Valid, License: rpcReply.License, Warnings: rpcReply.Warnings}
    
    return reply, nil
 }

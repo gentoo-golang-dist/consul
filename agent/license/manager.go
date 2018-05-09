@@ -116,7 +116,7 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
    }
    
    _, dur := manager.IsWarning(manager.license.ExpirationTime)
-   manager.logger.Printf("[WARN] Temporary license will expire in %v", dur.Round(time.Second))
+   manager.logger.Printf("[WARN] license: Temporary license will expire in %v", dur.Round(time.Second))
    return manager, nil
 }
 

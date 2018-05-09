@@ -18,33 +18,35 @@ const (
 
 func licenseMap(lic *license.License) map[string]string {
    m := make(map[string]string)
-   m["id"] = lic.LicenseID
-   m["customer"] = lic.CustomerID
-   m["install_id"] = lic.InstallationID
-   m["issue_time"] = lic.IssueTime.String()
-   m["start_time"] = lic.StartTime.String()
-   m["expiration_time"] = lic.ExpirationTime.String()
-   m["product"] = lic.Product
-   if pkg, ok := lic.Flags["package"].(string); ok {
-      m["package"] = pkg   
-   }
-   features := ""
-   first := true
-   
-   for _, f := range lic.Features().List() {
-      if !first {
-         features += ", "
-      } else {
-         first = false
+   if lic != nil {
+      m["id"] = lic.LicenseID
+      m["customer"] = lic.CustomerID
+      m["install_id"] = lic.InstallationID
+      m["issue_time"] = lic.IssueTime.String()
+      m["start_time"] = lic.StartTime.String()
+      m["expiration_time"] = lic.ExpirationTime.String()
+      m["product"] = lic.Product
+      if pkg, ok := lic.Flags["package"].(string); ok {
+         m["package"] = pkg   
       }
-      features += f.String()
+      features := ""
+      first := true
+      
+      for _, f := range lic.Features().List() {
+         if !first {
+            features += ", "
+         } else {
+            first = false
+         }
+         features += f.String()
+      }
+      m["features"] = features
    }
-   m["features"] = features
     
    return m
 }
 
-func (s *Server) waitForLicenseUpdate(licenseID string) (bool, *structs.StoredLicense, error) {
+func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredLicense, error) {
    state := s.fsm.State()
    ws := memdb.NewWatchSet()
    ws.Add(s.shutdownCh)
@@ -56,14 +58,14 @@ func (s *Server) waitForLicenseUpdate(licenseID string) (bool, *structs.StoredLi
    
    // This handles loading a license from the FSM after 
    // a restart of Consul
-   if lic != nil && lic.License.LicenseID != licenseID {
+   if lic != nil && lic.Signed != lastSigned {
       return true, lic, nil 
    }
    
    ws.Watch(nil)
    
    _, lic2, err := state.License(ws)
-   if lic != nil && lic2 != nil && lic2.License.LicenseID != lic.License.LicenseID {
+   if lic != nil && lic2 != nil && lic2.Signed != lic.Signed {
       return true, lic2, err
    } else {
       return false, nil, err
@@ -71,9 +73,9 @@ func (s *Server) waitForLicenseUpdate(licenseID string) (bool, *structs.StoredLi
 }
 
 func (s *Server) licenseMonitor() {
-   var lastId string = ""
+   var lastLic string = ""
    for {
-      update, lic, err := s.waitForLicenseUpdate(lastId)
+      update, lic, err := s.waitForLicenseUpdate(lastLic)
       if err != nil {
          s.logger.Printf("[WARN] consul: License syncing error (will retry): %v", err)
          select {
@@ -85,7 +87,7 @@ func (s *Server) licenseMonitor() {
          if err != nil {
             s.logger.Printf("[ERR] license: failed to set the license: %v", err)
          } else {
-            lastId = lic.License.LicenseID
+            lastLic = lic.Signed
          }
       }
    }
@@ -104,8 +106,7 @@ func (s *Server) setupLicensing() error {
                return err
             }
             
-            if lic.License.LicenseID != current.LicenseID {
-               srv.logger.Printf("[TRACE] Wont invalidate non-matching license: %s, %s\n", lic.License.LicenseID, current.LicenseID)
+            if lic.Signed != signedBlob {
                // the particular license is no longer in the store
                return nil
             }
@@ -127,10 +128,10 @@ func (s *Server) setupLicensing() error {
             
             // have to check just set license against the fsm state to make sure
             // we dont endlessly loop doing raftApply
-            if licState == nil || licState.License.LicenseID != lic.LicenseID {
+            if licState == nil || signedBlob != licState.Signed {
                // update to raftApply and then send serf user events
-               srv.logger.Printf("[TRACE] Propagate License: %s", lic.LicenseID)
-               newLicense := structs.StoredLicense{Valid: true, License: lic, Signed: signedBlob}
+               srv.logger.Printf("[INFO] Propagate License: %s", lic.LicenseID)
+               newLicense := structs.StoredLicense{Valid: true, Signed: signedBlob}
                newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
                _, err := srv.raftApply(structs.LicenseRequestType, newReq)
                if err != nil {
@@ -145,7 +146,7 @@ func (s *Server) setupLicensing() error {
                   }
                }
             } else {
-               srv.logger.Printf("[TRACE] Not propagating license")
+               srv.logger.Printf("[INFO] Not propagating license")
             }
             return nil
          } else {
@@ -209,18 +210,20 @@ func (c *Client) LicenseStats() (map[string]string, error) {
    return licenseMap(lic), nil
 }
 
-func (c *Client) pollLicense() {
+func (c *Client) pollLicense(lastSigned string) string {
    var args = structs.LicenseGetRequest{Datacenter: c.config.Datacenter}
    var rpcReply structs.StoredLicense
    
-   if err := c.RPC("Operator.LicenseGet", &args, &rpcReply); err != nil {
+   if err := c.RPC("Operator.LicenseGetSigned", &args, &rpcReply); err != nil {
       c.logger.Printf("[ERR] license: Failed to retrieve the current license: %v", err)
-      return
+      return lastSigned
    }
    
-   if rpcReply.Signed != "" {
+   if rpcReply.Signed != "" && rpcReply.Signed != lastSigned {
       c.licenseManager.SetLicense(rpcReply.Signed)
+      return rpcReply.Signed
    }
+   return lastSigned
 }
 
 func (c *Client) scaleFactorPoll() int {
@@ -257,18 +260,18 @@ func (c *Client) calcScaledInterval(base, max time.Duration, scale int) time.Dur
 }
 
 func (c *Client) licenseMonitor() {
-   
+   lastSigned := ""
    // goal each node should check at least every few hours for updates
    for {
       select {
       case <-time.After(c.calcScaledInterval(time.Hour, time.Hour * 12, c.scaleFactorPoll())):
-         c.pollLicense()
+         lastSigned = c.pollLicense(lastSigned)
       case <-c.licenseUpdateCh:
          
          select {
          // TODO: base of 15 minutes seems excessive
          case <-time.After(c.calcScaledInterval(time.Minute, time.Minute * 20, c.scaleFactorImmediate())):
-            c.pollLicense()
+            lastSigned = c.pollLicense(lastSigned)
          case <-c.shutdownCh:
             return
          }

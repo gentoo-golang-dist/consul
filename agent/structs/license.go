@@ -1,15 +1,9 @@
 package structs
 
-import (
-   "github.com/hashicorp/consul/agent/license"
-)
-
 
 type StoredLicense struct {
    Valid   bool
    Signed  string
-   License *license.License
-   Warnings []string
    RaftIndex
 }
 
