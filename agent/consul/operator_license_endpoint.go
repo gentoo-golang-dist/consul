@@ -38,7 +38,6 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
       return acl.ErrPermissionDenied
    }
       
-   op.srv.logger.Printf("[INFO] license: attempting to set a new license")
    lic, err := op.srv.licenseManager.SetLicense(args.License)
    if err != nil {
       reply.Valid = false
