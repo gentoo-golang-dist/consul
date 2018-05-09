@@ -7,6 +7,7 @@ import (
 
    "github.com/hashicorp/consul/command/flags"
    "github.com/hashicorp/consul/command/helpers"
+   "github.com/hashicorp/consul/command/license"
    "github.com/mitchellh/cli"
 )
 
@@ -63,9 +64,7 @@ func (c *cmd) Run(args []string) int {
       return 1
    }
    
-   c.UI.Output(fmt.Sprintf("Response: %v\n", resp))
-
-   return 0
+   return license.OutputLicenseReply(c.UI, resp)
 }
 
 func (c *cmd) dataFromArgs(args []string) (string, error) {

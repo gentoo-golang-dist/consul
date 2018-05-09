@@ -32,7 +32,7 @@ func licenseMap(lic *license.License) map[string]string {
       features := ""
       first := true
       
-      for _, f := range lic.Features().List() {
+      for _, f := range lic.Features.List() {
          if !first {
             features += ", "
          } else {
@@ -83,7 +83,7 @@ func (s *Server) licenseMonitor() {
             return
          }
       } else if update {
-         err := s.licenseManager.SetLicense(lic.Signed)
+         _, err := s.licenseManager.SetLicense(lic.Signed)
          if err != nil {
             s.logger.Printf("[ERR] license: failed to set the license: %v", err)
          } else {
@@ -220,7 +220,11 @@ func (c *Client) pollLicense(lastSigned string) string {
    }
    
    if rpcReply.Signed != "" && rpcReply.Signed != lastSigned {
-      c.licenseManager.SetLicense(rpcReply.Signed)
+      _, err := c.licenseManager.SetLicense(rpcReply.Signed)
+      if err != nil {
+         c.logger.Printf("[ERR] license: Failed to set the current license: %v", err)
+         return lastSigned
+      }
       return rpcReply.Signed
    }
    return lastSigned

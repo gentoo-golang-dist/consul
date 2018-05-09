@@ -1,6 +1,7 @@
 package license
 
 import (
+   "encoding/json"
    "errors"
    "strings"
 )
@@ -135,4 +136,35 @@ func (f *FeatureDiff) Added() Features {
 // Removed is a bitmask of features that were removed
 func (f *FeatureDiff) Removed() Features {
    return f.xor & f.old
+}
+
+func (f *Features) MarshalJSON() ([]byte, error) {
+   flist := f.List()
+   farray := make([]string, 0, len(flist))
+   for _, f := range flist {
+      farray = append(farray, f.String())
+   }
+   return json.Marshal(farray)
+}
+
+func (f *Features) UnmarshalJSON(b []byte) error {
+   farray := make([]string, numOfFeatures)
+   
+   jsonErr := json.Unmarshal(b, &farray)
+   
+   if jsonErr == nil {
+      tempFeatures := Features(0)
+      for _, fstr := range farray {
+         feature, err := FeatureFromString(fstr)
+         if err != nil {
+            return err
+         }
+         
+         tempFeatures.AddFeature(feature)
+      }
+      f.AddFeature(tempFeatures)
+      return nil
+   } else {
+      return jsonErr
+   }
 }

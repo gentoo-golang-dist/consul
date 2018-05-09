@@ -28,7 +28,7 @@ func TestLicense_FlagsMarshal(t *testing.T) {
    
    lic, err := NewLicense(&licensing.License{Flags: licenseFlagsRaw})
    require.NoError(t, err)
-   require.Len(t, lic.Features().List(), 1)
+   require.Len(t, lic.Features.List(), 1)
 
    licenseFlagsRaw = map[string]interface{}{
       "package": "none",

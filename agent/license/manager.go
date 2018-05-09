@@ -130,7 +130,7 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
             consulLicense, err := NewLicense(lic)
             if err == nil {
                mgr.license = consulLicense
-               atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features()))
+               atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features))
                mgr.logger.Printf("[INFO] license: Consul license updated: %s", consulLicense.LicenseID)
             } else {
                // this really shouldn't happen as we will already have validated that the license was
@@ -228,7 +228,7 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
    }
    
    mgr.signed = initLicense
-   mgr.features = uint32(mgr.license.Features())
+   mgr.features = uint32(mgr.license.Features)
    
    return nil
 }

@@ -78,6 +78,8 @@ func (c *cmd) Run(args []string) int {
 }
 
 func (c *cmd) OutputLicenseInfo(lic *license.License, expired bool) {
+   c.UI.Output(fmt.Sprintf("License ID: %s", lic.LicenseID))
+   c.UI.Output(fmt.Sprintf("Customer ID: %s", lic.CustomerID))
    if expired {
       c.UI.Output(fmt.Sprintf("Expired At: %s", lic.ExpirationTime.String()))
    } else {
@@ -87,17 +89,10 @@ func (c *cmd) OutputLicenseInfo(lic *license.License, expired bool) {
    if pkg, ok := lic.Flags["package"].(string); ok {
       c.UI.Output(fmt.Sprintf("Package: %s", pkg))
    }
-   features := ""
-   first := true
-   for _, f := range lic.Features().List() {
-      if !first {
-         features += ", "
-      } else {
-         first = false
-      }
-      features += f.String()
+   c.UI.Output("Licensed Features:")
+   for _, f := range lic.Features.List() {
+      c.UI.Output(fmt.Sprintf("\t%s", f.String()))
    }
-   c.UI.Output(fmt.Sprintf("Licensed Features: %s", features))
 }
 
 func (c *cmd) Synopsis() string {

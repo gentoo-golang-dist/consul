@@ -39,14 +39,17 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
    }
       
    op.srv.logger.Printf("[INFO] license: attempting to set a new license")
-   err = op.srv.licenseManager.SetLicense(args.License)
+   lic, err := op.srv.licenseManager.SetLicense(args.License)
    if err != nil {
       reply.Valid = false
       reply.License = nil
       reply.Warnings = append(reply.Warnings, err.Error())
       return nil
    } else {
-      return op.getLicense(reply)
+      reply.Valid = true
+      reply.License = lic
+      reply.Warnings = []string{}
+      return nil
    }
 }
 

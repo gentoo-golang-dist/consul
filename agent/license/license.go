@@ -10,7 +10,7 @@ import (
 // License contains vault specific extensions to the license
 type License struct {
   *licensing.License
-  features Features
+  Features Features `json:"features"`
 }
 
 // NewLicense wraps a general license with vault specific features
@@ -30,7 +30,7 @@ func NewLicense(license *licensing.License) (*License, error) {
 
   return &License{
     License:  license,
-    features: flags.features,
+    Features: flags.features,
   }, nil
 }
 
@@ -41,18 +41,13 @@ func (l *License) Clone() (*License, error) {
     return nil, err
   }
   licenseCopy := lic.(*License)
-  licenseCopy.features = l.features
+  licenseCopy.Features = l.Features
   return licenseCopy, nil
 }
 
 // HasFeature if the license has a feature
 func (l *License) HasFeature(feature Features) bool {
-  return l.features.HasFeature(feature)
-}
-
-// Features returns the licensing feature bitmask
-func (l *License) Features() Features {
-  return l.features
+  return l.Features.HasFeature(feature)
 }
 
 type flagsRaw struct {
