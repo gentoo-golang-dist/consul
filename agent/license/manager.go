@@ -177,14 +177,20 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 }
 
 
-func (mgr *LicenseManager) SetLicense(signed string) error {
+func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
    old := mgr.temporary
    mgr.temporary = false
-   _, err := mgr.watcher.SetLicense(signed)
+   lic, err := mgr.watcher.SetLicense(signed)
    if err != nil {
       mgr.temporary = old
+      return nil, err
+   } else {
+      consulLicense, err := NewLicense(lic)
+      if err != nil {
+         return nil, err
+      }
+      return consulLicense, nil
    }
-   return err
 }
 
 func (mgr *LicenseManager) Features() Features {
