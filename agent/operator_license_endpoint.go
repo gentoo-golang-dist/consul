@@ -43,13 +43,22 @@ func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Requ
    s.parseDC(req, &args.Datacenter)
    s.parseToken(req, &args.Token)
    
-   var reply api.LicenseReply
-   
-   if err := s.agent.RPC("Operator.LicenseGet", &args, &reply); err != nil {
-      return nil, err
+   query := req.URL.Query()
+   if _, ok := query["signed"]; ok {
+      var reply structs.StoredLicense
+      if err := s.agent.RPC("Operator.LicenseGetSigned", &args, &reply); err != nil {
+         return nil, err
+      }
+      resp.Write([]byte(reply.Signed))
+      return nil, nil
+   } else {
+      var reply api.LicenseReply  
+      if err := s.agent.RPC("Operator.LicenseGet", &args, &reply); err != nil {
+         return nil, err
+      }
+      
+      return reply, nil
    }
-   
-   return reply, nil
 }
 
 func (s *HTTPServer) OperatorLicenseGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {

@@ -6,6 +6,7 @@ import (
    "encoding/base64"
    "log"
    "time"
+   "sync"
    "sync/atomic"
 
    
@@ -53,17 +54,24 @@ type LicenseManager struct {
    
    // flag to denote whether this is a temporary license
    temporary    bool
+   
+   // prevents multiple SetLicense calls from happening concurrently
+   writeLock    sync.Mutex
 }
 
 type LicensingConfig struct {
    AdditionalPublicKeys    ed25519.PublicKey
    ExpirationCheckInterval time.Duration
+   TemporaryLicensePackage string
    Ctx                     context.Context
    InvalidateFn            func(context.Context, *License, string) error
    PropagateFn             func(context.Context, *License, string) error
 }
 
-func tempLicense() (ed25519.PublicKey, string, error) {
+func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
+   if pkg == "" {
+      pkg = temporaryLicensePackage
+   }
    now := time.Now()
    lic := &licensing.License{
       LicenseID:      temporaryLicenseID,
@@ -74,7 +82,7 @@ func tempLicense() (ed25519.PublicKey, string, error) {
       Product:        productName,
       InstallationID: "*",
       Flags: map[string]interface{}{
-         "package": temporaryLicensePackage,
+         "package": pkg,
       },
    }
    
@@ -92,7 +100,7 @@ func tempLicense() (ed25519.PublicKey, string, error) {
 }
 
 func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManager, error) {
-   publicKey, signedTemp, err := tempLicense()
+   publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage)
 
    manager := &LicenseManager{
       logger: logger,
@@ -115,8 +123,6 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
       return nil, err
    }
    
-   _, dur := manager.IsWarning(manager.license.ExpirationTime)
-   manager.logger.Printf("[WARN] license: Temporary license will expire in %v", dur.Round(time.Second))
    return manager, nil
 }
 
@@ -127,15 +133,17 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
          case mgr.licenseCh <- mgr.license:
          // detect updates and override the license
          case lic := <-mgr.watcher.UpdateCh():
-            consulLicense, err := NewLicense(lic)
-            if err == nil {
-               mgr.license = consulLicense
-               atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features))
-               mgr.logger.Printf("[INFO] license: Consul license updated: %s", consulLicense.LicenseID)
-            } else {
-               // this really shouldn't happen as we will already have validated that the license was
-               // a consul license in the watcher callback func
-               mgr.logger.Printf("[ERR] license: error loading Consul license: %v", err)
+            if !mgr.license.Equal(lic) {
+               consulLicense, err := NewLicense(lic)
+               if err == nil {
+                  mgr.license = consulLicense
+                  atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features))
+                  mgr.logger.Printf("[INFO] license: Consul license updated: %s", consulLicense.LicenseID)
+               } else {
+                  // this really shouldn't happen as we will already have validated that the license was
+                  // a consul license in the watcher callback func
+                  mgr.logger.Printf("[ERR] license: error loading Consul license: %v", err)
+               }
             }
          case err := <-mgr.watcher.ErrorCh():
             mgr.logger.Printf("[ERR] license: %s", err.Error())
@@ -178,6 +186,8 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 
 
 func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
+   mgr.writeLock.Lock()
+   defer mgr.writeLock.Unlock()
    old := mgr.temporary
    mgr.temporary = false
    lic, err := mgr.watcher.SetLicense(signed)

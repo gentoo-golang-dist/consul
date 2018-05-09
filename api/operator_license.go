@@ -1,6 +1,7 @@
 package api
 
 import (
+   "io/ioutil"
    "strings"
    "github.com/hashicorp/consul/agent/license"
 )
@@ -18,6 +19,24 @@ func (op *Operator) LicenseGet(q * QueryOptions) (*LicenseReply, error) {
    } else {
       return &reply, nil
    }
+}
+
+func (op *Operator) LicenseGetSigned(q * QueryOptions) (string, error) {
+   r := op.c.newRequest("GET", "/v1/operator/license")
+   r.params.Set("signed", "1")
+   r.setQueryOptions(q)
+   _, resp, err := requireOK(op.c.doRequest(r))
+   if err != nil {
+      return "", err
+   }
+   defer resp.Body.Close()
+   
+   data, err := ioutil.ReadAll(resp.Body)
+   if err != nil {
+      return "", err
+   }
+   
+   return string(data), nil
 }
 
 func (op *Operator) LicensePut(license string, opts * WriteOptions) (*LicenseReply, error) {

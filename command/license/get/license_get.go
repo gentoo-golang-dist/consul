@@ -19,12 +19,14 @@ type cmd struct {
    UI    cli.Ui
    flags *flag.FlagSet
    http  *flags.HTTPFlags
+   signed bool
    help  string
 }
 
 func (c *cmd) init() {
    c.flags = flag.NewFlagSet("", flag.ContinueOnError)
    c.http = &flags.HTTPFlags{}
+   c.flags.BoolVar(&c.signed, "signed", false, "Gets the signed license blob instead of a parsed license")
    flags.Merge(c.flags, c.http.ClientFlags())
    flags.Merge(c.flags, c.http.ServerFlags())
    c.help = flags.Usage(help, c.flags)
@@ -46,6 +48,17 @@ func (c *cmd) Run(args []string) int {
    }
 
    operator := client.Operator()
+   
+   if c.signed {
+      resp, err := operator.LicenseGetSigned(nil)
+      if err != nil {
+         c.UI.Error(fmt.Sprintf("Error getting signed license: %v", err))
+         return 1
+      }   
+      
+      c.UI.Output(resp)
+      return 0
+   }
    
    resp, err := operator.LicenseGet(nil)
    if err != nil {
