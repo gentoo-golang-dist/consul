@@ -4,6 +4,7 @@ import (
    "context"
    "crypto/rand"
    "encoding/base64"
+   "fmt"
    "log"
    "time"
    "sync"
@@ -26,18 +27,24 @@ var (
    }
 )
 
+type licenseLog struct {
+   level       string
+   message     string
+   quietPeriod time.Duration
+}
+
 type LicenseManager struct {
    // Expanded/parsed License
    license      *License
    
    // The signed license blob
-   signed       string
+   signed       atomic.Value
    
    // The current feature set
    features     uint32
    
    // The previous set of features prior to a license changing/expiring
-   featuresLast uint32
+   previousFeatures uint32
    
    // context to pass to the callbacks
    ctx          context.Context 
@@ -52,11 +59,11 @@ type LicenseManager struct {
 
    logger       *log.Logger
    
-   // flag to denote whether this is a temporary license
-   temporary    bool
-   
    // prevents multiple SetLicense calls from happening concurrently
    writeLock    sync.Mutex
+   
+   // channel for synchronizing license manager logging including checking
+   logCh        chan *licenseLog
 }
 
 type LicensingConfig struct {
@@ -83,6 +90,7 @@ func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
       InstallationID: "*",
       Flags: map[string]interface{}{
          "package": pkg,
+         "temporary": true,
       },
    }
    
@@ -105,13 +113,15 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
    manager := &LicenseManager{
       logger: logger,
       features: 0,
-      featuresLast: 0,
+      previousFeatures: 0,
       ctx: conf.Ctx,
       invalidateFn: conf.InvalidateFn,
       propagateFn: conf.PropagateFn,
       licenseCh: make(chan *License),
-      temporary: true,
+      logCh: make(chan *licenseLog),
    }
+   
+   manager.signed.Store("")
    
    keys := []ed25519.PublicKey{publicKey}
    if len(conf.AdditionalPublicKeys) > 0 {
@@ -127,6 +137,7 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
 }
 
 func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
+   logTimes := make(map[string]time.Time)
    for {
       select {
          // send the license to whoever asked for it
@@ -136,9 +147,18 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
             if !mgr.license.Equal(lic) {
                consulLicense, err := NewLicense(lic)
                if err == nil {
+                  prev := Features(mgr.features)
+                  if !mgr.license.Temporary {
+                     // only add previous features for non temp licenses
+                     prev.AddFeature(Features(mgr.previousFeatures))
+                  }
+                  
                   mgr.license = consulLicense
+                  
+                  // still need atomics for the writes though
+                  atomic.StoreUint32(&mgr.previousFeatures, uint32(prev))
                   atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features))
-                  mgr.logger.Printf("[INFO] license: Consul license updated: %s", consulLicense.LicenseID)
+                  mgr.logger.Printf("[INFO] license: Consul license updated")
                } else {
                   // this really shouldn't happen as we will already have validated that the license was
                   // a consul license in the watcher callback func
@@ -148,22 +168,27 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
          case err := <-mgr.watcher.ErrorCh():
             mgr.logger.Printf("[ERR] license: %s", err.Error())
       
-            // move current features to featuresLast
-            atomic.StoreUint32(&mgr.featuresLast, atomic.LoadUint32(&mgr.features))
             // blow away our current features
             atomic.StoreUint32(&mgr.features, 0)
             
-            if !mgr.temporary && mgr.invalidateFn != nil {
-               invalidateErr := mgr.invalidateFn(mgr.ctx, mgr.license, mgr.signed)
+            if !mgr.license.Temporary && mgr.invalidateFn != nil {
+               invalidateErr := mgr.invalidateFn(mgr.ctx, mgr.license, mgr.signed.Load().(string))
                if invalidateErr != nil {
                   mgr.logger.Printf("[ERR] license: Failed to invalidate license: %v", err)
                }
             }
             
-            mgr.signed = ""
+            mgr.signed.Store("")
             mgr.license = nil            
          case license := <-mgr.watcher.WarningCh():
             mgr.logger.Printf("[WARN] license: expiration time: %v, time left: %v", license.ExpirationTime.Round(time.Second), license.ExpirationTime.Sub(time.Now()).Round(time.Second))
+         case logmsg := <-mgr.logCh:
+            lastTime := logTimes[logmsg.message]
+            now := time.Now()
+            if now.Sub(lastTime) > logmsg.quietPeriod {
+               mgr.logger.Printf("[%s] license: %s", logmsg.level, logmsg.message)
+               logTimes[logmsg.message] = now
+            }
          case <-cancelCh:
             mgr.watcher.Stop()
             return
@@ -188,11 +213,8 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
    mgr.writeLock.Lock()
    defer mgr.writeLock.Unlock()
-   old := mgr.temporary
-   mgr.temporary = false
    lic, err := mgr.watcher.SetLicense(signed)
    if err != nil {
-      mgr.temporary = old
       return nil, err
    } else {
       consulLicense, err := NewLicense(lic)
@@ -204,11 +226,11 @@ func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
 }
 
 func (mgr *LicenseManager) Features() Features {
-   return Features(mgr.features)
+   return Features(atomic.LoadUint32(&mgr.features))
 }
 
 func (mgr *LicenseManager) PreviousFeatures() Features {
-   return Features(atomic.LoadUint32(&mgr.featuresLast))
+   return Features(atomic.LoadUint32(&mgr.previousFeatures))
 }
 
 func (mgr *LicenseManager) HasFeature(feature Features) bool {
@@ -217,6 +239,24 @@ func (mgr *LicenseManager) HasFeature(feature Features) bool {
 
 func (mgr *LicenseManager) HadFeature(feature Features) bool {
    return mgr.PreviousFeatures().HasFeature(feature)
+}
+
+func (mgr *LicenseManager) FeatureCheck(feature Features, allowPrevious bool, emitLog bool) error {
+   if mgr.HasFeature(feature) {
+      return nil
+   }
+   
+   err := fmt.Errorf("Feature \"%s\" is unlicensed", feature.String())
+   
+   if emitLog {
+      mgr.logCh <- &licenseLog{message: err.Error(), level: "WARN", quietPeriod: time.Minute}
+   }
+   
+   if allowPrevious && mgr.HadFeature(feature) {
+      return nil
+   }
+   
+   return err
 }
 
 func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys []ed25519.PublicKey, expirationCheckInterval time.Duration) error {
@@ -243,7 +283,7 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
       return err
    }
    
-   mgr.signed = initLicense
+   mgr.signed.Store(initLicense)
    mgr.features = uint32(mgr.license.Features)
    
    return nil
@@ -256,12 +296,12 @@ func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string
    }
    
    var ret error = nil
-   if !mgr.temporary && mgr.propagateFn != nil {
+   if !consulLicense.Temporary && mgr.propagateFn != nil {
       ret = mgr.propagateFn(mgr.ctx, consulLicense, signed)
    }
    
    if ret != nil {
-      mgr.signed = signed
+      mgr.signed.Store(signed)
    }
    
    return ret

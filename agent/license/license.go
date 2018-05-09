@@ -10,7 +10,9 @@ import (
 // License contains vault specific extensions to the license
 type License struct {
   *licensing.License
-  Features Features `json:"features"`
+  Package   Package  `json:-`
+  Features  Features `json:"features"`
+  Temporary bool     `json:"temporary"`
 }
 
 // NewLicense wraps a general license with vault specific features
@@ -19,11 +21,11 @@ func NewLicense(license *licensing.License) (*License, error) {
   if err != nil {
     return nil, err
   }
-  
 
   return &License{
     License:  license,
     Features: flags.features(),
+    Temporary: flags.Temporary,
   }, nil
 }
 
@@ -49,14 +51,16 @@ type featureFlags struct {
 }
 
 type flagsRaw struct {
-  Package  string `json:"package"`
-  Features featureFlags `json:"features"`
+  Package   string `json:"package"`
+  Features  featureFlags `json:"features"`
+  Temporary bool `json:"temporary"`
 }
 
 type flags struct {
-  Package Package
-  Add     Features
-  Remove  Features
+  Package   Package
+  Add       Features
+  Remove    Features
+  Temporary bool
 }
 
 func parseFlags(flagMap map[string]interface{}) (*flags, error) {
@@ -94,7 +98,7 @@ func parseFlags(flagMap map[string]interface{}) (*flags, error) {
     rmFeatures.AddFeature(feature)
   }
   
-  return &flags{Package: pkg, Add: addFeatures, Remove: rmFeatures}, nil
+  return &flags{Package: pkg, Add: addFeatures, Remove: rmFeatures, Temporary: raw.Temporary}, nil
 }
 
 func (f *flags) features() Features {

@@ -100,7 +100,6 @@ func (s *Server) setupLicensing() error {
       Ctx: context.WithValue(context.Background(), "srv", s),
       InvalidateFn: func(ctx context.Context, current *license.License, signedBlob string) error {
          if srv, ok := ctx.Value("srv").(*Server); ok {
-            srv.logger.Printf("[TRACE] Invalidating License")
             _, lic, err := srv.fsm.State().License(nil)
             if err != nil {
                return err
@@ -130,7 +129,6 @@ func (s *Server) setupLicensing() error {
             // we dont endlessly loop doing raftApply
             if licState == nil || signedBlob != licState.Signed {
                // update to raftApply and then send serf user events
-               srv.logger.Printf("[INFO] Propagate License: %s", lic.LicenseID)
                newLicense := structs.StoredLicense{Valid: true, Signed: signedBlob}
                newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
                _, err := srv.raftApply(structs.LicenseRequestType, newReq)
@@ -145,8 +143,6 @@ func (s *Server) setupLicensing() error {
                      srv.logger.Printf("[WARN] license: failed to broadcast new license event on segment %q: %v", name, err)
                   }
                }
-            } else {
-               srv.logger.Printf("[INFO] Not propagating license")
             }
             return nil
          } else {
@@ -173,6 +169,10 @@ func (s *Server) LicenseStats() (map[string]string, error) {
    }
    
    return licenseMap(lic), nil
+}
+
+func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
+   return featureCheck(s.licenseManager, feature, allowPrevious, emitLog)
 }
 
 func (c *Client) setupLicensing() error {
@@ -282,5 +282,18 @@ func (c *Client) licenseMonitor() {
       case <-c.shutdownCh:
          return
       }
+   }
+}
+
+func (c *Client) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
+   return featureCheck(c.licenseManager, feature, allowPrevious, emitLog)
+}
+
+func featureCheck(mgr *license.LicenseManager, feature license.Features, allowPrevious, emitLog bool) error {
+   if mgr == nil {
+      // everything is licensed for the first few seconds
+      return nil
+   } else {
+      return mgr.FeatureCheck(feature, allowPrevious, emitLog)      
    }
 }

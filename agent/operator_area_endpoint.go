@@ -100,7 +100,7 @@ func (s *HTTPServer) operatorAreaList(resp http.ResponseWriter, req *http.Reques
 // OperatorAreaGeneral handles all the general /area operations, like creating
 // and listing areas.
 func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if err := s.agent.delegate.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+	if err := s.agent.delegate.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return nil, err
 	}
 	
@@ -205,7 +205,7 @@ func (s *HTTPServer) operatorAreaJoin(areaID types.AreaID, resp http.ResponseWri
 // OperatorAreaSpecific handles all the specific /area/<id> operations like
 // querying or deleting network areas.
 func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if err := s.agent.delegate.FeatureCheck(license.FeatureAdvancedFederation); err != nil {
+	if err := s.agent.delegate.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return nil, err
 	}
 	

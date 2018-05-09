@@ -5,7 +5,6 @@ package consul
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/consul/autopilot_ent"
 	"github.com/hashicorp/consul/types"
@@ -16,13 +15,8 @@ func (s *Server) initAutopilot(config *Config) {
 	delegate := &AdvancedAutopilotDelegate{
 		AutopilotDelegate: AutopilotDelegate{server: s},
 	}
-	delegate.promoter = autopilot_ent.NewAdvancedPromoter(s.logger, delegate, s.getNodeMeta, func(conf *autopilot.Config) bool {
-		if err := s.FeatureCheck(license.FeatureAutoUpgrades); err == nil {
-			return conf.DisableUpgradeMigration
-		} else {
-			return true
-		}
-	})
+	
+	delegate.promoter = autopilot_ent.NewAdvancedPromoter(s.logger, delegate, s.getNodeMeta, s.FeatureCheck)
 	s.autopilot = autopilot.NewAutopilot(s.logger, delegate, config.AutopilotInterval, config.ServerHealthInterval)
 }
 

@@ -10,7 +10,7 @@ import (
 
 // SegmentList returns a list of all network segments configured on this server.
 func (op *Operator) SegmentList(args *structs.DCSpecificRequest, reply *[]string) error {
-	if err := op.srv.FeatureCheck(license.FeatureNetworkSegments); err != nil {
+	if err := op.srv.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
 		return err
 	}
 	if done, err := op.srv.forward("Operator.SegmentList", args, args, reply); done {

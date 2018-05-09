@@ -74,7 +74,7 @@ type delegate interface {
 	SnapshotRPC(args *structs.SnapshotRequest, in io.Reader, out io.Writer, replyFn structs.SnapshotReplyFn) error
 	Shutdown() error
 	Stats() map[string]map[string]string
-	FeatureCheck(features license.Features) error
+	FeatureCheck(features license.Features, allowPrevious, emitLog bool) error
 	LicenseStats() (map[string]string, error)
 }
 
