@@ -100,7 +100,7 @@ func (s *Server) invalidateLicense(current *license.License, signedBlob string) 
       return err
    }
 
-   if lic.Signed != signedBlob {
+   if lic == nil || lic.Signed != signedBlob {
       // the particular license is no longer in the store
       return nil
    }

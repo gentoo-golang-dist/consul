@@ -21,8 +21,7 @@ const (
 
 var (
    builtinPublicKeys = []string{
-      // TODO (mkeeler) replace with actual public key
-      "2EitE5Si4i74MgWFnJhlkHBc1NxcCMzGFbnc54KdH34=", // mkeeler testing key
+      "mP7CYlXOqUs641EuzMQb2xrnxuaHCZWS0aiTh087T+U=", // Production Key"
    }
 )
 
@@ -66,6 +65,12 @@ type LicenseManager struct {
    
    // channel for synchronizing license manager logging including checking
    logCh        chan *licenseLog
+   
+   // channel to use
+   watcherUpdateCh chan *licensing.Watcher
+   
+   // used for when we need to recreate the watcher
+   expirationCheckInterval time.Duration
 }
 
 type LicensingConfig struct {
@@ -119,6 +124,8 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
       propagateFn: conf.PropagateFn,
       licenseCh: make(chan *License),
       logCh: make(chan *licenseLog),
+      watcherUpdateCh: make(chan *licensing.Watcher),
+      expirationCheckInterval: conf.ExpirationCheckInterval,
    }
    
    manager.signed.Store("")
@@ -128,7 +135,9 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
       keys = append(keys, conf.AdditionalPublicKeys)
    }
    
-   err = manager.setupWatcher(signedTemp, keys, conf.ExpirationCheckInterval)
+   
+   
+   err = manager.setupWatcher(signedTemp, keys)
    if err != nil {
       return nil, err
    }
@@ -138,17 +147,19 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
 
 func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
    logTimes := make(map[string]time.Time)
+   watcher := mgr.watcher
+   
    for {
       select {
          // send the license to whoever asked for it
          case mgr.licenseCh <- mgr.license:
          // detect updates and override the license
-         case lic := <-mgr.watcher.UpdateCh():
-            if !mgr.license.Equal(lic) {
+         case lic := <-watcher.UpdateCh():
+            if mgr.license == nil || !mgr.license.Equal(lic) {
                consulLicense, err := NewLicense(lic)
                if err == nil {
                   prev := Features(mgr.features)
-                  if !mgr.license.Temporary {
+                  if mgr.license == nil || !mgr.license.Temporary {
                      // only add previous features for non temp licenses
                      prev.AddFeature(Features(mgr.previousFeatures))
                   }
@@ -165,13 +176,13 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
                   mgr.logger.Printf("[ERR] license: error loading Consul license: %v", err)
                }
             }
-         case err := <-mgr.watcher.ErrorCh():
+         case err := <-watcher.ErrorCh():
             mgr.logger.Printf("[ERR] license: %s", err.Error())
       
             // blow away our current features
             atomic.StoreUint32(&mgr.features, 0)
             
-            if !mgr.license.Temporary && mgr.invalidateFn != nil {
+            if mgr.license != nil && !mgr.license.Temporary && mgr.invalidateFn != nil {
                invalidateErr := mgr.invalidateFn(mgr.license, mgr.signed.Load().(string))
                if invalidateErr != nil {
                   mgr.logger.Printf("[ERR] license: Failed to invalidate license: %v", err)
@@ -179,8 +190,8 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
             }
             
             mgr.signed.Store("")
-            mgr.license = nil            
-         case license := <-mgr.watcher.WarningCh():
+            mgr.license = nil         
+         case license := <-watcher.WarningCh():
             mgr.logger.Printf("[WARN] license: expiration time: %v, time left: %v", license.ExpirationTime.Round(time.Second), license.ExpirationTime.Sub(time.Now()).Round(time.Second))
          case logmsg := <-mgr.logCh:
             lastTime := logTimes[logmsg.message]
@@ -189,8 +200,10 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
                mgr.logger.Printf("[%s] license: %s", logmsg.level, logmsg.message)
                logTimes[logmsg.message] = now
             }
+         case newWatcher := <-mgr.watcherUpdateCh:
+            watcher = newWatcher
          case <-cancelCh:
-            mgr.watcher.Stop()
+            watcher.Stop()
             return
       }
    }
@@ -209,11 +222,28 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
    return mgr.watcher.IsWarning(expirationTime)
 }
 
-
 func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
    mgr.writeLock.Lock()
    defer mgr.writeLock.Unlock()
    lic, err := mgr.watcher.SetLicense(signed)
+   if err == licensing.ErrLicenseManagerDisabled {
+      watcherOptions := &licensing.WatcherOptions{
+         ProductName: productName,
+         InitLicense: signed,
+         CallbackFunc: mgr.watcherCallback,
+         AdditionalPublicKeys:    builtinPublicKeys,
+         ExpirationCheckInterval: mgr.expirationCheckInterval,
+      }
+      var watcher *licensing.Watcher
+      watcher, lic, err = licensing.NewWatcher(watcherOptions)
+      if err != nil {
+         return nil, err
+      }
+      
+      mgr.watcher = watcher
+      // give the go routine running the license manager the new watcher
+      mgr.watcherUpdateCh <- watcher
+   }
    if err != nil {
       return nil, err
    }
@@ -258,13 +288,13 @@ func (mgr *LicenseManager) FeatureCheck(feature Features, allowPrevious bool, em
    return err
 }
 
-func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys []ed25519.PublicKey, expirationCheckInterval time.Duration) error {
+func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys []ed25519.PublicKey) error {
    watcherOptions := &licensing.WatcherOptions{
       ProductName: productName,
       InitLicense: initLicense,
       CallbackFunc: mgr.watcherCallback,
       AdditionalPublicKeys:    builtinPublicKeys,
-      ExpirationCheckInterval: expirationCheckInterval,
+      ExpirationCheckInterval: mgr.expirationCheckInterval,
    }
    
    // Add public keys
