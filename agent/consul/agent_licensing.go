@@ -1,7 +1,6 @@
 package consul
 
 import (
-   "context"
    "fmt"
    "math"
    "time"
@@ -15,36 +14,6 @@ import (
 const (
    scaleThreshold = 64
 )
-
-func licenseMap(lic *license.License) map[string]string {
-   m := make(map[string]string)
-   if lic != nil {
-      m["id"] = lic.LicenseID
-      m["customer"] = lic.CustomerID
-      m["install_id"] = lic.InstallationID
-      m["issue_time"] = lic.IssueTime.String()
-      m["start_time"] = lic.StartTime.String()
-      m["expiration_time"] = lic.ExpirationTime.String()
-      m["product"] = lic.Product
-      if pkg, ok := lic.Flags["package"].(string); ok {
-         m["package"] = pkg   
-      }
-      features := ""
-      first := true
-      
-      for _, f := range lic.Features.List() {
-         if !first {
-            features += ", "
-         } else {
-            first = false
-         }
-         features += f.String()
-      }
-      m["features"] = features
-   }
-    
-   return m
-}
 
 func featureCheck(mgr *license.LicenseManager, feature license.Features, allowPrevious, emitLog bool) error {
    if mgr == nil {
@@ -110,8 +79,11 @@ func (s *Server) licenseMonitor() {
          select {
          case <-s.shutdownCh:
             return
+         default:
          }
-      } else if update {
+      }
+      
+      if update {
          _, err := s.licenseManager.SetLicense(lic.Signed)
          if err != nil {
             s.logger.Printf("[ERR] license: failed to set the license: %v", err)
@@ -122,61 +94,57 @@ func (s *Server) licenseMonitor() {
    }
 }
 
+func (s *Server) invalidateLicense(current *license.License, signedBlob string) error {
+   _, lic, err := s.fsm.State().License(nil)
+   if err != nil {
+      return err
+   }
+
+   if lic.Signed != signedBlob {
+      // the particular license is no longer in the store
+      return nil
+   }
+
+   lic.Valid = false
+   newReq := structs.LicenseSetRequest{License: lic, CAS: true}
+   _, err = s.raftApply(structs.LicenseRequestType, newReq)
+   return err
+}
+
+func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {
+   _, licState, err := s.fsm.State().License(nil)
+   if err != nil {
+      return err
+   }
+   
+   // have to check just set license against the fsm state to make sure
+   // we dont endlessly loop doing raftApply
+   if licState == nil || signedBlob != licState.Signed {
+      // update to raftApply and then send serf user events
+      newLicense := structs.StoredLicense{Valid: true, Signed: signedBlob}
+      newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
+      _, err := s.raftApply(structs.LicenseRequestType, newReq)
+      if err != nil {
+         return err
+      }
+      for name, segment := range s.LANSegments() {
+         // serf event failure should not prevent the license manager from getting the new license
+         // it was applied to raft and just the user event failed. The other clients/servers should
+         // pick up the new license the next time they poll
+         if err := segment.UserEvent(license.LicenseUpdateEvent, []byte{}, false); err != nil {
+            s.logger.Printf("[WARN] license: failed to broadcast new license event on segment %q: %v", name, err)
+         }
+      }
+   }
+   return nil
+}
+
 func (s *Server) setupLicensing() error {
    licenseConfig := license.LicensingConfig{
       ExpirationCheckInterval: time.Second * 30, 
-      Ctx: context.WithValue(context.Background(), "srv", s),
-      InvalidateFn: func(ctx context.Context, current *license.License, signedBlob string) error {
-         if srv, ok := ctx.Value("srv").(*Server); ok {
-            _, lic, err := srv.fsm.State().License(nil)
-            if err != nil {
-               return err
-            }
-            
-            if lic.Signed != signedBlob {
-               // the particular license is no longer in the store
-               return nil
-            }
-            
-            lic.Valid = false
-            newReq := structs.LicenseSetRequest{License: lic, CAS: true}
-            _, err = srv.raftApply(structs.LicenseRequestType, newReq)
-            return err
-         } else {
-            return fmt.Errorf("Failed to get Server from context")
-         }
-      },
-      PropagateFn: func(ctx context.Context, lic *license.License, signedBlob string) error {
-         if srv, ok := ctx.Value("srv").(*Server); ok {
-            _, licState, err := srv.fsm.State().License(nil)
-            if err != nil {
-               return err
-            }
-            
-            // have to check just set license against the fsm state to make sure
-            // we dont endlessly loop doing raftApply
-            if licState == nil || signedBlob != licState.Signed {
-               // update to raftApply and then send serf user events
-               newLicense := structs.StoredLicense{Valid: true, Signed: signedBlob}
-               newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
-               _, err := srv.raftApply(structs.LicenseRequestType, newReq)
-               if err != nil {
-                  return err
-               }
-               for name, segment := range srv.LANSegments() {
-                  // serf event failure should not prevent the license manager from getting the new license
-                  // it was applied to raft and just the user event failed. The other clients/servers should
-                  // pick up the new license the next time they poll
-                  if err := segment.UserEvent(license.LicenseUpdateEvent, []byte{}, false); err != nil {
-                     srv.logger.Printf("[WARN] license: failed to broadcast new license event on segment %q: %v", name, err)
-                  }
-               }
-            }
-            return nil
-         } else {
-            return fmt.Errorf("Failed to get Server from context")
-         }
-      }}
+      InvalidateFn: s.invalidateLicense,
+      PropagateFn: s.propagateLicense,
+   }
    
    mgr, err := license.NewLicenseManager(s.logger, &licenseConfig)
    if err == nil {
@@ -188,16 +156,11 @@ func (s *Server) setupLicensing() error {
    return err
 }
 
-func (s *Server) LicenseStats() (map[string]string, error) {
+func (s *Server) License() (*license.License, error) {
    if s.licenseManager == nil {
       return nil, fmt.Errorf("The license manager is not yet initialized")
    }
-   lic, err := s.licenseManager.License()
-   if err != nil {
-      return nil, err
-   }
-   
-   return licenseMap(lic), nil
+   return s.licenseManager.License()
 }
 
 func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
@@ -207,7 +170,6 @@ func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog b
 func (c *Client) setupLicensing() error {
    licenseConfig := license.LicensingConfig{
       ExpirationCheckInterval: time.Second * 30,
-      Ctx: nil,
       InvalidateFn: nil,
       PropagateFn: nil,
    }
@@ -228,16 +190,11 @@ func (c *Client) startLicensing() {
    c.licenseUpdateCh <- true
 }
 
-func (c *Client) LicenseStats() (map[string]string, error) {
+func (c *Client) License() (*license.License, error) {
    if c.licenseManager == nil {
       return nil, fmt.Errorf("The license manager is not yet initialized")
    }
-   lic, err := c.licenseManager.License()
-   if err != nil {
-      return nil, err
-   }
-   
-   return licenseMap(lic), nil
+   return c.licenseManager.License()
 }
 
 func (c *Client) pollLicense(lastSigned string) string {
@@ -260,32 +217,13 @@ func (c *Client) pollLicense(lastSigned string) string {
    return lastSigned
 }
 
-func (c *Client) scaleFactorPoll() int {
-   // scaleFactorPoll increase the scale multiplier by 1 for each doubling of the number
-   // of nodes after we reach the scaleThreshold. It increase more slowly than
-   // scaleFactorImmediate and is suitable for infrequent polling operations where
-   // the base duration is going to be longer to begin with.
+func (c *Client) calcScaledInterval(base, max time.Duration) time.Duration {
    nodes := len(c.LANMembers())
-   if nodes <= scaleThreshold {
-      return 1
+   scale := 1
+   if nodes > scaleThreshold {
+      scale = int(math.Ceil(float64(nodes) / float64(scaleThreshold)))
    }
    
-   return int(math.Ceil(math.Log2(float64(nodes))-math.Log2(float64(scaleThreshold))) + 1.0)
-}
-
-func (c *Client) scaleFactorImmediate() int {
-   // scaleFactorImmediate starts pretty small but increase faster than scaleFactorPoll
-   // It should be used when we know we have updates and just want to make sure we dont
-   // overload things
-   nodes := len(c.LANMembers())
-   if nodes <= scaleThreshold {
-      return 1
-   }
-   
-   return int(math.Ceil(float64(nodes) / float64(scaleThreshold)))
-}
-
-func (c *Client) calcScaledInterval(base, max time.Duration, scale int) time.Duration {
    dur := lib.RandomStagger(base * time.Duration(scale))
    if dur > max {
       return max
@@ -293,18 +231,46 @@ func (c *Client) calcScaledInterval(base, max time.Duration, scale int) time.Dur
    return dur
 }
 
+func (c *Client) calcPollTime(min, max time.Duration) time.Duration {
+   pollTime := min + lib.RandomStagger(max - min)
+   
+   // check if our license is going to expire before the random poll time
+   // if so then we need to be a little more aggressive with the polling
+   if lic, _ := c.License(); lic != nil {
+      untilExp := time.Until(lic.ExpirationTime)
+      if untilExp < pollTime {
+         return lib.RandomStagger(untilExp)
+      }
+   }
+   
+   return pollTime
+}
+
 func (c *Client) licenseMonitor() {
    lastSigned := ""
-   // goal each node should check at least every few hours for updates
    for {
       select {
-      case <-time.After(c.calcScaledInterval(time.Hour, time.Hour * 12, c.scaleFactorPoll())):
+      // 6-24h jitter unless the license would expire before that
+      // in that case we get a little more aggressive and choose a 
+      // random interval between 0 - <license expiration>
+      case <-time.After(c.calcPollTime(6 * time.Hour, 24 * time.Hour)):
          lastSigned = c.pollLicense(lastSigned)
       case <-c.licenseUpdateCh:
-         
          select {
-         // TODO: base of 15 minutes seems excessive
-         case <-time.After(c.calcScaledInterval(time.Minute, time.Minute * 20, c.scaleFactorImmediate())):
+         // 0-1m jitter up until we have more nodes than scaleThreshold (64)
+         //
+         // linear increase from 1 min to 20 min on the interval the delay is randomly selected from between 
+         // 64 nodes and 1280 nodes, 20 mins for all larger clusters.
+         //
+         // Up until 1280 nodes this will average around 1 RPC per second. After that each doubling of
+         // the nodes will double the number of RPCs per second.
+         //
+         // For a 5k node cluster this will still try to propagate the license within 20 minutes which
+         // should average a little over 4 RPCs per second.
+         //
+         // 20 minutes was chosen as a max time because our temporary licenses last 30 minutes and the
+         // goal was to ensure that the license propagated everywhere before the license could expire 
+         case <-time.After(c.calcScaledInterval(time.Minute, time.Minute * 20)):
             lastSigned = c.pollLicense(lastSigned)
          case <-c.shutdownCh:
             return

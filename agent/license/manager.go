@@ -1,7 +1,6 @@
 package license
 
 import (
-   "context"
    "crypto/rand"
    "encoding/base64"
    "fmt"
@@ -45,11 +44,14 @@ type LicenseManager struct {
    
    // The previous set of features prior to a license changing/expiring
    previousFeatures uint32
+
+   // callback to use when a license expires and we need to invalidate it   
+   invalidateFn func(*License, string) error
    
-   // context to pass to the callbacks
-   ctx          context.Context 
-   invalidateFn func(context.Context, *License, string) error
-   propagateFn  func(context.Context, *License, string) error
+   // callback to use after validation but prior to setting the license
+   // this can short circuit SetLicense and cause it to error out setting
+   // a valid license
+   propagateFn  func(*License, string) error
    
    // internal log watcher that will monitor the expiration of the license
    watcher      *licensing.Watcher
@@ -70,9 +72,8 @@ type LicensingConfig struct {
    AdditionalPublicKeys    ed25519.PublicKey
    ExpirationCheckInterval time.Duration
    TemporaryLicensePackage string
-   Ctx                     context.Context
-   InvalidateFn            func(context.Context, *License, string) error
-   PropagateFn             func(context.Context, *License, string) error
+   InvalidateFn            func(*License, string) error
+   PropagateFn             func(*License, string) error
 }
 
 func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
@@ -114,7 +115,6 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
       logger: logger,
       features: 0,
       previousFeatures: 0,
-      ctx: conf.Ctx,
       invalidateFn: conf.InvalidateFn,
       propagateFn: conf.PropagateFn,
       licenseCh: make(chan *License),
@@ -172,7 +172,7 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
             atomic.StoreUint32(&mgr.features, 0)
             
             if !mgr.license.Temporary && mgr.invalidateFn != nil {
-               invalidateErr := mgr.invalidateFn(mgr.ctx, mgr.license, mgr.signed.Load().(string))
+               invalidateErr := mgr.invalidateFn(mgr.license, mgr.signed.Load().(string))
                if invalidateErr != nil {
                   mgr.logger.Printf("[ERR] license: Failed to invalidate license: %v", err)
                }
@@ -216,13 +216,12 @@ func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
    lic, err := mgr.watcher.SetLicense(signed)
    if err != nil {
       return nil, err
-   } else {
-      consulLicense, err := NewLicense(lic)
-      if err != nil {
-         return nil, err
-      }
-      return consulLicense, nil
    }
+   consulLicense, err := NewLicense(lic)
+   if err != nil {
+      return nil, err
+   }
+   return consulLicense, nil
 }
 
 func (mgr *LicenseManager) Features() Features {
@@ -297,7 +296,7 @@ func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string
    
    var ret error = nil
    if !consulLicense.Temporary && mgr.propagateFn != nil {
-      ret = mgr.propagateFn(mgr.ctx, consulLicense, signed)
+      ret = mgr.propagateFn(consulLicense, signed)
    }
    
    if ret != nil {

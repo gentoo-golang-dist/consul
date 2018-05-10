@@ -29,6 +29,36 @@ func NewLicense(license *licensing.License) (*License, error) {
   }, nil
 }
 
+func (lic *License) ToMap() map[string]string {
+   m := make(map[string]string)
+   if lic != nil {
+      m["id"] = lic.LicenseID
+      m["customer"] = lic.CustomerID
+      m["install_id"] = lic.InstallationID
+      m["issue_time"] = lic.IssueTime.String()
+      m["start_time"] = lic.StartTime.String()
+      m["expiration_time"] = lic.ExpirationTime.String()
+      m["product"] = lic.Product
+      if pkg, ok := lic.Flags["package"].(string); ok {
+         m["package"] = pkg   
+      }
+      features := ""
+      first := true
+
+      for _, f := range lic.Features.List() {
+         if !first {
+            features += ", "
+         } else {
+            first = false
+         }
+         features += f.String()
+      }
+      m["features"] = features
+   }
+    
+   return m
+}
+
 // Clone creates a copy of the license
 func (l *License) Clone() (*License, error) {
   lic, err := copystructure.Copy(l)

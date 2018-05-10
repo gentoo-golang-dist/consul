@@ -7,7 +7,7 @@ import (
 )
 
 // Features is a bitmask of feature flags
-type Features uint
+type Features uint64
 
 // FeatureNone has no features
 const FeatureNone Features = 0
@@ -32,7 +32,7 @@ const (
    FeatureAdvancedFederation
 
    // Should always be last, add features above
-   numOfFeatures int = iota
+   numOfFeatures uint = iota
 )
 
 // String returns the string for a given flag
@@ -78,11 +78,7 @@ func AllFeatures() Features {
 }
 
 func allFeatures() Features {
-   var features Features
-   for i := 0; i < numOfFeatures; i++ {
-      features |= Features(1 << uint(i))
-   }
-   return features
+   return Features((1 << numOfFeatures) - 1)
 }
 
 // HasFeature checks the features flags for the given flag
@@ -103,39 +99,14 @@ func (f *Features) RemoveFeature(flag Features) {
 // List returns all features installed
 func (f Features) List() []Features {
    var features []Features
-   for i := 0; i < numOfFeatures; i++ {
+   var i uint = 0
+   for ; i < numOfFeatures; i++ {
       feature := Features(1 << uint(i))
       if f.HasFeature(feature) {
          features = append(features, feature)
       }
    }
    return features
-}
-
-// FeatureDiff compares two features
-type FeatureDiff struct {
-   old Features
-   new Features
-   xor Features
-}
-
-// NewFeatureDiff returns the diffs for the feature bitmasks
-func NewFeatureDiff(oldF, newF Features) *FeatureDiff {
-   return &FeatureDiff{
-      old: oldF,
-      new: newF,
-      xor: oldF ^ newF,
-   }
-}
-
-// Added is a bitmask of features that were added
-func (f *FeatureDiff) Added() Features {
-   return f.xor & f.new
-}
-
-// Removed is a bitmask of features that were removed
-func (f *FeatureDiff) Removed() Features {
-   return f.xor & f.old
 }
 
 func (f *Features) MarshalJSON() ([]byte, error) {

@@ -75,7 +75,7 @@ type delegate interface {
 	Shutdown() error
 	Stats() map[string]map[string]string
 	FeatureCheck(features license.Features, allowPrevious, emitLog bool) error
-	LicenseStats() (map[string]string, error)
+	License() (*license.License, error)
 }
 
 // notifier is called after a successful JoinLAN.
@@ -2127,9 +2127,11 @@ func (a *Agent) Stats() map[string]map[string]string {
 		"version":    a.config.Version,
 		"prerelease": a.config.VersionPrerelease,
 	}
-	if lstats, err := a.delegate.LicenseStats(); err == nil {
-		stats["license"] = lstats
+	
+	if lic, err := a.delegate.License(); err == nil && lic != nil {
+		stats["license"] = lic.ToMap()
 	}
+	
 	return stats
 }
 
