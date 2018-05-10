@@ -1,6 +1,7 @@
 package license
 
 import (
+   "encoding/json"
    "testing"
    "github.com/stretchr/testify/require"
 )
@@ -59,11 +60,15 @@ func Test_FeatureString(t *testing.T) {
    require.Equal(t, Features(100).String(), "Unknown")
 }
 
-func TestFeature_Diff(t *testing.T) {
-   feature1 := FeatureNetworkSegments | FeatureAdvancedFederation
-   feature2 := FeatureNetworkSegments | FeatureReadScalability
-   diff := NewFeatureDiff(feature1, feature2)
-   require.Len(t, diff.Added().List(), 1)
-   require.Equal(t, diff.Added(), FeatureReadScalability)
-   require.Len(t, diff.Removed().List(), 1)
+func TestFeature_JsonMarshal(t *testing.T) {
+   features := FeatureNetworkSegments | FeatureAdvancedFederation
+   featuresJSON, err := json.Marshal(&features)
+   require.NoError(t, err)
+   require.Equal(t, "[\"Network Segments\",\"Advanced Network Federation\"]", string(featuresJSON))
+   
+   var decFeatures Features
+   require.NoError(t, json.Unmarshal(featuresJSON, &decFeatures))
+   
+   require.Equal(t, decFeatures, features)
+   
 }

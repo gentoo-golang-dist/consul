@@ -10,7 +10,7 @@ import (
 // License contains vault specific extensions to the license
 type License struct {
   *licensing.License
-  Package   Package  `json:-`
+  Package   Package  `json:"-"`
   Features  Features `json:"features"`
   Temporary bool     `json:"temporary"`
 }
