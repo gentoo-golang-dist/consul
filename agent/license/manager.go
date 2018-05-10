@@ -249,7 +249,7 @@ func (mgr *LicenseManager) FeatureCheck(feature Features, allowPrevious bool, em
    err := fmt.Errorf("Feature \"%s\" is unlicensed", feature.String())
    
    if emitLog {
-      mgr.logCh <- &licenseLog{message: err.Error(), level: "WARN", quietPeriod: time.Minute}
+      mgr.logCh <- &licenseLog{message: err.Error(), level: "WARN", quietPeriod: time.Minute * 5}
    }
    
    if allowPrevious && mgr.HadFeature(feature) {
