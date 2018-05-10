@@ -46,6 +46,35 @@ func licenseMap(lic *license.License) map[string]string {
    return m
 }
 
+func featureCheck(mgr *license.LicenseManager, feature license.Features, allowPrevious, emitLog bool) error {
+   if mgr == nil {
+      // everything is licensed for the first few seconds
+      return nil
+   } else {
+      return mgr.FeatureCheck(feature, allowPrevious, emitLog)      
+   }
+}
+
+
+func (s *Server) licenseCheck() {
+   for {
+      select {
+      case <-time.After(time.Minute * 5):
+         if len(s.config.Segments) > 0 {
+            s.licenseManager.FeatureCheck(license.FeatureNetworkSegments, true, true)
+         }
+         
+         _, areas,_ := s.fsm.State().AreaList(nil)
+         if areas != nil && len(areas) > 0 {
+            s.licenseManager.FeatureCheck(license.FeatureAdvancedFederation, true, true)
+         }
+         
+      case <-s.shutdownCh:
+         return  
+      }
+   }
+}
+
 func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredLicense, error) {
    state := s.fsm.State()
    ws := memdb.NewWatchSet()
@@ -93,7 +122,6 @@ func (s *Server) licenseMonitor() {
    }
 }
 
-// setupLicensing is used to setup the LicenseManager
 func (s *Server) setupLicensing() error {
    licenseConfig := license.LicensingConfig{
       ExpirationCheckInterval: time.Second * 30, 
@@ -155,6 +183,7 @@ func (s *Server) setupLicensing() error {
       s.licenseManager = mgr
       go s.licenseManager.Start(s.shutdownCh)
       go s.licenseMonitor()
+      go s.licenseCheck()
    }
    return err
 }
@@ -194,6 +223,7 @@ func (c *Client) setupLicensing() error {
 func (c *Client) startLicensing() {
    go c.licenseManager.Start(c.shutdownCh)
    go c.licenseMonitor()
+   go c.licenseCheck()
    // prime the chan so it will go ahead and poll fairly soon for the initial license
    c.licenseUpdateCh <- true
 }
@@ -289,11 +319,15 @@ func (c *Client) FeatureCheck(feature license.Features, allowPrevious, emitLog b
    return featureCheck(c.licenseManager, feature, allowPrevious, emitLog)
 }
 
-func featureCheck(mgr *license.LicenseManager, feature license.Features, allowPrevious, emitLog bool) error {
-   if mgr == nil {
-      // everything is licensed for the first few seconds
-      return nil
-   } else {
-      return mgr.FeatureCheck(feature, allowPrevious, emitLog)      
+func (c *Client) licenseCheck() {
+   for {
+      select {
+      case <-time.After(time.Minute):
+         if c.config.Segment != "" {
+            c.licenseManager.FeatureCheck(license.FeatureNetworkSegments, true, true)
+         }
+      case <-c.shutdownCh:
+         return  
+      }
    }
 }
