@@ -262,7 +262,8 @@ func (c *Client) licenseMonitor() {
          // linear increase from 1 min to 20 min on the interval the delay is randomly selected from between 
          // 64 nodes and 1280 nodes, 20 mins for all larger clusters.
          //
-         // Up until 1280 nodes this will average around 1 RPC per second. After that each doubling of
+         // Up until 1280 nodes this will average around 1 RPC per second in response to a license update
+         // broadcast. It will be much lower in a normal steady state. Beyond 1280 nodes each doubling of
          // the nodes will double the number of RPCs per second.
          //
          // For a 5k node cluster this will still try to propagate the license within 20 minutes which
