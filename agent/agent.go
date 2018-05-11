@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/consul/agent/checks"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/local"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/systemd"
@@ -39,7 +40,6 @@ import (
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
 	"github.com/shirou/gopsutil/host"
-	"github.com/hashicorp/consul/agent/license"
 	"golang.org/x/net/http2"
 )
 
@@ -2127,11 +2127,11 @@ func (a *Agent) Stats() map[string]map[string]string {
 		"version":    a.config.Version,
 		"prerelease": a.config.VersionPrerelease,
 	}
-	
+
 	if lic, err := a.delegate.License(); err == nil && lic != nil {
 		stats["license"] = lic.ToMap()
 	}
-	
+
 	return stats
 }
 

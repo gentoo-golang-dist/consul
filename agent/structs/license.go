@@ -1,33 +1,32 @@
 package structs
 
-
 type StoredLicense struct {
-   Valid   bool
-   Signed  string
-   RaftIndex
+	Valid  bool
+	Signed string
+	RaftIndex
 }
 
 type LicenseSetRequest struct {
-   License    *StoredLicense
-   CAS        bool   
+	License *StoredLicense
+	CAS     bool
 }
 
 type LicenseGetRequest struct {
-   Datacenter string
-   QueryOptions
+	Datacenter string
+	QueryOptions
 }
 
 func (req *LicenseGetRequest) RequestDatacenter() string {
-   return req.Datacenter
+	return req.Datacenter
 }
 
 type LicensePutRequest struct {
-   Datacenter string
-   License    string
-   
-   WriteRequest
+	Datacenter string
+	License    string
+
+	WriteRequest
 }
 
 func (req *LicensePutRequest) RequestDatacenter() string {
-   return req.Datacenter
+	return req.Datacenter
 }

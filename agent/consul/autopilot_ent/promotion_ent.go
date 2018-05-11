@@ -23,7 +23,7 @@ type autopilotServer struct {
 	redundancyZone     string
 }
 
-type FeatureChecker func(license.Features, bool, bool) (error)
+type FeatureChecker func(license.Features, bool, bool) error
 
 // AdvancedPromoter handles the advanced promotion logic for supporting enterprise
 // features like redundancy zones and upgrade migrations.
@@ -34,8 +34,8 @@ type AdvancedPromoter struct {
 	// nodeMetaFunc is a function that returns the node meta tag/values for
 	// a given raft server ID.
 	nodeMetaFunc func(raft.ServerID) (map[string]string, error)
-	
-	featureCheck FeatureChecker	
+
+	featureCheck FeatureChecker
 
 	// lastUpgradeTagWarning is the time since the last tag warning.
 	lastUpgradeTagWarning time.Time

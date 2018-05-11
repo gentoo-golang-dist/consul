@@ -1,6 +1,9 @@
 package command
 
 import (
+	license "github.com/hashicorp/consul/command/license"
+	licenseget "github.com/hashicorp/consul/command/license/get"
+	licenseput "github.com/hashicorp/consul/command/license/put"
 	area "github.com/hashicorp/consul/command/operator/area"
 	areacreate "github.com/hashicorp/consul/command/operator/area/create"
 	areadel "github.com/hashicorp/consul/command/operator/area/del"
@@ -8,9 +11,6 @@ import (
 	arealist "github.com/hashicorp/consul/command/operator/area/list"
 	areamembers "github.com/hashicorp/consul/command/operator/area/members"
 	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
-	license "github.com/hashicorp/consul/command/license"
-	licenseget "github.com/hashicorp/consul/command/license/get"
-	licenseput "github.com/hashicorp/consul/command/license/put"
 	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
 	consulversion "github.com/hashicorp/consul/version"
 

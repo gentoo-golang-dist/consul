@@ -224,7 +224,7 @@ func (s *HTTPServer) wrap(handler endpoint, methods []string) http.HandlerFunc {
 			_, ok := err.(MethodNotAllowedError)
 			return ok
 		}
-		
+
 		isBadRequest := func(err error) bool {
 			_, ok := err.(BadRequestError)
 			return ok

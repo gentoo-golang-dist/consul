@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/command/helpers"
@@ -181,7 +181,6 @@ func (c *cmd) dataFromArgs(args []string) (string, string, error) {
 		return "", "", fmt.Errorf("Too many arguments (expected 1 or 2, got %d)", len(args))
 	}
 
-	
 	key := args[0]
 	data, err := helpers.LoadDataSource(args[1], c.testStdin)
 

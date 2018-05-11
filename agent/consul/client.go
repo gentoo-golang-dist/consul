@@ -73,9 +73,9 @@ type Client struct {
 	shutdown     bool
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
-	
+
 	// Manages the Consul License
-	licenseManager *license.LicenseManager
+	licenseManager  *license.LicenseManager
 	licenseUpdateCh chan bool
 }
 
@@ -135,7 +135,7 @@ func NewClientLogger(config *Config, logger *log.Logger) (*Client, error) {
 		logger:     logger,
 		shutdownCh: make(chan struct{}),
 	}
-	
+
 	// Initialize the Licensing
 	if err := c.setupLicensing(); err != nil {
 		c.Shutdown()
@@ -160,7 +160,7 @@ func NewClientLogger(config *Config, logger *log.Logger) (*Client, error) {
 
 	// starts the go routines to handle updating the license
 	c.startLicensing()
-	
+
 	return c, nil
 }
 

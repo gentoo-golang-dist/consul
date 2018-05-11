@@ -1,26 +1,26 @@
 package license
 
 import (
-   "github.com/hashicorp/consul/command/flags"
-   "github.com/mitchellh/cli"
+	"github.com/hashicorp/consul/command/flags"
+	"github.com/mitchellh/cli"
 )
 
 func New() *cmd {
-   return &cmd{}
+	return &cmd{}
 }
 
 type cmd struct{}
 
 func (c *cmd) Run(args []string) int {
-   return cli.RunResultHelp
+	return cli.RunResultHelp
 }
 
 func (c *cmd) Synopsis() string {
-   return synopsis
+	return synopsis
 }
 
 func (c *cmd) Help() string {
-   return flags.Usage(help, nil)
+	return flags.Usage(help, nil)
 }
 
 const synopsis = "Get/Put the Consul Enterprise license"

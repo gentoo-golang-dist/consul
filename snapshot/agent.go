@@ -78,7 +78,7 @@ type Agent struct {
 	// for service registration to disambiguate different instances on the
 	// same host.
 	id string
-	
+
 	licenseManager *license.LicenseManager
 }
 
@@ -89,16 +89,16 @@ func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, libra
 		ExpirationCheckInterval: time.Minute,
 		TemporaryLicensePackage: "none",
 	}
-	
+
 	lmgr, err := license.NewLicenseManager(logger, &lcfg)
 	if err != nil {
 		return nil, err
-	}	
+	}
 	agent := &Agent{
-		config:    config,
-		logger:    logger,
-		client:    client,
-		librarian: librarian,
+		config:         config,
+		logger:         logger,
+		client:         client,
+		librarian:      librarian,
 		licenseManager: lmgr,
 	}
 
@@ -137,7 +137,7 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 	if a.waitForLicense(shutdownCh) {
 		return nil
 	}
-	
+
 	// See if we can shortcut to one-shot mode.
 	if a.config.Interval == 0 {
 		return a.snapshotAndRotate()
@@ -217,7 +217,7 @@ func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
 						a.logger.Printf("[ERR] license: Failed to set the current license: %v", err)
 					}
 				}
-				
+
 				if a.licenseManager.HasFeature(license.FeatureAutoBackups) {
 					waitTime = time.Minute * 10
 				} else {
@@ -229,7 +229,6 @@ func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
 		}
 	}
 }
-
 
 func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
 	lastLog := time.Now()
@@ -252,8 +251,8 @@ func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
 				a.logger.Printf("[INFO] license: Automated Backups are now licensed")
 				valid = true
 			}
-		case <- shutdownCh:
-			return	
+		case <-shutdownCh:
+			return
 		}
 	}
 }

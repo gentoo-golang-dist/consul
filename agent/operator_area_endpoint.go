@@ -103,7 +103,7 @@ func (s *HTTPServer) OperatorAreaGeneral(resp http.ResponseWriter, req *http.Req
 	if err := s.agent.delegate.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return nil, err
 	}
-	
+
 	switch req.Method {
 	case "POST":
 		return s.operatorAreaCreate(resp, req)
@@ -208,7 +208,7 @@ func (s *HTTPServer) OperatorAreaSpecific(resp http.ResponseWriter, req *http.Re
 	if err := s.agent.delegate.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return nil, err
 	}
-	
+
 	path := req.URL.Path
 	rawID := strings.TrimPrefix(req.URL.Path, "/v1/operator/area/")
 	rawID = strings.TrimSuffix(rawID, operatorAreaJoinSuffix)

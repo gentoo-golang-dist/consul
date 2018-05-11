@@ -214,7 +214,7 @@ type Server struct {
 	shutdown     bool
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
-	
+
 	// Manages the Consul License
 	licenseManager *license.LicenseManager
 }
@@ -284,7 +284,7 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 		TLSWrapper: tlsWrap,
 		ForceTLS:   config.VerifyOutgoing,
 	}
-	
+
 	// Create server.
 	s := &Server{
 		config:           config,
@@ -356,7 +356,7 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 		s.Shutdown()
 		return nil, fmt.Errorf("Failed to start Raft: %v", err)
 	}
-	
+
 	// Initialize the Licensing
 	if err := s.setupLicensing(); err != nil {
 		s.Shutdown()

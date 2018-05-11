@@ -38,8 +38,7 @@ func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
-	
-	defer metrics.MeasureSince([]string{"consul", "fsm", "license"}, time.Now())
+
 	defer metrics.MeasureSince([]string{"fsm", "license"}, time.Now())
 
 	if req.CAS {

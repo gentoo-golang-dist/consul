@@ -2,5 +2,5 @@ package structs
 
 // Enterprise-only
 const (
-   LicenseRequestType MessageType = 64
+	LicenseRequestType MessageType = 64
 )
