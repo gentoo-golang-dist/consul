@@ -1,0 +1,88 @@
+package consul
+
+import (
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
+)
+
+func (op *Operator) getLicense(reply *api.LicenseReply) error {
+	lic, err := op.srv.licenseManager.License()
+	if err != nil {
+		op.srv.logger.Printf("[ERR] license: failed to retrieve license from the license manager: %v", err)
+		return err
+	} else if lic != nil {
+		reply.Valid = true
+		reply.License = lic
+		reply.Warnings = []string{}
+	} else {
+		reply.Valid = false
+		reply.License = nil
+		reply.Warnings = append(reply.Warnings, "No license has been set")
+	}
+	return nil
+}
+
+func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.LicenseReply) error {
+	if done, err := op.srv.forward("Operator.LicensePut", args, args, reply); done {
+		return err
+	}
+
+	// Operator write access is required in order to update the license
+	rule, err := op.srv.resolveToken(args.Token)
+	if err != nil {
+		return err
+	}
+
+	if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
+	}
+
+	lic, err := op.srv.licenseManager.SetLicense(args.License)
+	if err != nil {
+		reply.Valid = false
+		reply.License = nil
+		reply.Warnings = append(reply.Warnings, err.Error())
+		return nil
+	} else {
+		reply.Valid = true
+		reply.License = lic
+		reply.Warnings = []string{}
+		return nil
+	}
+}
+
+func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.LicenseReply) error {
+	if done, err := op.srv.forward("Operator.LicenseGet", args, args, reply); done {
+		return err
+	}
+
+	rule, err := op.srv.resolveToken(args.Token)
+	if err != nil {
+		return err
+	}
+
+	if rule != nil && !rule.OperatorRead() {
+		return acl.ErrPermissionDenied
+	}
+
+	return op.getLicense(reply)
+}
+
+func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *structs.StoredLicense) error {
+	if done, err := op.srv.forward("Operator.LicenseGetSigned", args, args, reply); done {
+		return err
+	}
+
+	_, lic, err := op.srv.fsm.State().License(nil)
+	if err != nil {
+		op.srv.logger.Printf("[ERR] license: failed to retrieve the license from the state store: %v", err)
+		return err
+	} else if lic != nil {
+		*reply = *lic
+	} else {
+		reply.Valid = false
+		reply.Signed = ""
+	}
+	return nil
+}

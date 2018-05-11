@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
@@ -72,6 +73,10 @@ type Client struct {
 	shutdown     bool
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
+
+	// Manages the Consul License
+	licenseManager  *license.LicenseManager
+	licenseUpdateCh chan bool
 }
 
 // NewClient is used to construct a new Consul client from the
@@ -131,6 +136,12 @@ func NewClientLogger(config *Config, logger *log.Logger) (*Client, error) {
 		shutdownCh: make(chan struct{}),
 	}
 
+	// Initialize the Licensing
+	if err := c.setupLicensing(); err != nil {
+		c.Shutdown()
+		return nil, fmt.Errorf("Failed to initialize the license manager: %v", err)
+	}
+
 	// Initialize the LAN Serf
 	c.serf, err = c.setupSerf(config.SerfLANConfig,
 		c.eventCh, serfLANSnapshot)
@@ -146,6 +157,9 @@ func NewClientLogger(config *Config, logger *log.Logger) (*Client, error) {
 	// Start LAN event handlers after the router is complete since the event
 	// handlers depend on the router and the router depends on Serf.
 	go c.lanEventHandler()
+
+	// starts the go routines to handle updating the license
+	c.startLicensing()
 
 	return c, nil
 }

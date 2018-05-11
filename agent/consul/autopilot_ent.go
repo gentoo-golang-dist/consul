@@ -15,7 +15,8 @@ func (s *Server) initAutopilot(config *Config) {
 	delegate := &AdvancedAutopilotDelegate{
 		AutopilotDelegate: AutopilotDelegate{server: s},
 	}
-	delegate.promoter = autopilot_ent.NewAdvancedPromoter(s.logger, delegate, s.getNodeMeta)
+
+	delegate.promoter = autopilot_ent.NewAdvancedPromoter(s.logger, delegate, s.getNodeMeta, s.FeatureCheck)
 	s.autopilot = autopilot.NewAutopilot(s.logger, delegate, config.AutopilotInterval, config.ServerHealthInterval)
 }
 

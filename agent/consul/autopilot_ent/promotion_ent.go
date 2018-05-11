@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent/consul/autopilot"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
 )
@@ -22,6 +23,8 @@ type autopilotServer struct {
 	redundancyZone     string
 }
 
+type FeatureChecker func(license.Features, bool, bool) error
+
 // AdvancedPromoter handles the advanced promotion logic for supporting enterprise
 // features like redundancy zones and upgrade migrations.
 type AdvancedPromoter struct {
@@ -32,15 +35,18 @@ type AdvancedPromoter struct {
 	// a given raft server ID.
 	nodeMetaFunc func(raft.ServerID) (map[string]string, error)
 
+	featureCheck FeatureChecker
+
 	// lastUpgradeTagWarning is the time since the last tag warning.
 	lastUpgradeTagWarning time.Time
 }
 
-func NewAdvancedPromoter(logger *log.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error)) *AdvancedPromoter {
+func NewAdvancedPromoter(logger *log.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error), featureCheck FeatureChecker) *AdvancedPromoter {
 	return &AdvancedPromoter{
 		logger:       logger,
 		delegate:     delegate,
 		nodeMetaFunc: nodeMetaFunc,
+		featureCheck: featureCheck,
 	}
 }
 
@@ -68,6 +74,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 			a.logger.Printf("[ERR] autopilot: error getting node metadata for server id %q: %s", s.ID, err)
 		} else {
 			if conf.RedundancyZoneTag != "" {
+				a.featureCheck(license.FeatureRedundancyZone, true, true)
 				zone := meta[conf.RedundancyZoneTag]
 				if zone != "" {
 					if autopilot.IsPotentialVoter(s.Suffrage) && server.health.IsStable(now, conf) {
@@ -121,7 +128,8 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	// them to begin promoting them and demoting old servers. If we don't have enough servers
 	// with version info, skip this step.
 	var migrationInfo migrationInfo
-	if !conf.DisableUpgradeMigration {
+	err := a.featureCheck(license.FeatureAutoUpgrades, true, !conf.DisableUpgradeMigration)
+	if err != nil && !conf.DisableUpgradeMigration {
 		if len(servers) == len(raftServers) {
 			migrationInfo = computeMigrationInfo(servers)
 		} else if conf.UpgradeVersionTag != "" {
@@ -139,6 +147,8 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	for _, server := range servers {
 		// Don't promote nodes marked non-voter
 		if server.designatedNonVoter {
+			// this will do the check and cause a warning to be emitted if using unlicensed
+			a.featureCheck(license.FeatureReadScalability, false, true)
 			continue
 		}
 

@@ -3,11 +3,16 @@ package agent
 import (
 	"net/http"
 
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
 // OperatorSegmentList lists the available network segments
 func (s *HTTPServer) OperatorSegmentList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	if err := s.agent.delegate.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
+		return nil, err
+	}
+
 	if req.Method != http.MethodGet {
 		return nil, MethodNotAllowedError{req.Method, []string{"GET"}}
 	}

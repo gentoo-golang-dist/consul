@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/consul/agent/checks"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/local"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/systemd"
@@ -73,6 +74,8 @@ type delegate interface {
 	SnapshotRPC(args *structs.SnapshotRequest, in io.Reader, out io.Writer, replyFn structs.SnapshotReplyFn) error
 	Shutdown() error
 	Stats() map[string]map[string]string
+	FeatureCheck(features license.Features, allowPrevious, emitLog bool) error
+	License() (*license.License, error)
 }
 
 // notifier is called after a successful JoinLAN.
@@ -2124,6 +2127,11 @@ func (a *Agent) Stats() map[string]map[string]string {
 		"version":    a.config.Version,
 		"prerelease": a.config.VersionPrerelease,
 	}
+
+	if lic, err := a.delegate.License(); err == nil && lic != nil {
+		stats["license"] = lic.ToMap()
+	}
+
 	return stats
 }
 

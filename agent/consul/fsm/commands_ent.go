@@ -10,6 +10,7 @@ import (
 
 func init() {
 	registerCommand(structs.AreaRequestType, (*FSM).applyAreaOperation)
+	registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -30,4 +31,22 @@ func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 		c.logger.Printf("[WARN] consul.fsm: Invalid Area operation '%s'", req.Op)
 		return fmt.Errorf("Invalid Area operation '%s'", req.Op)
 	}
+}
+
+func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
+	var req structs.LicenseSetRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+
+	defer metrics.MeasureSince([]string{"fsm", "license"}, time.Now())
+
+	if req.CAS {
+		act, err := c.state.LicenseCAS(index, req.License.ModifyIndex, req.License)
+		if err != nil {
+			return err
+		}
+		return act
+	}
+	return c.state.LicenseSet(index, req.License)
 }

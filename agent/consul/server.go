@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/consul/fsm"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/router"
@@ -213,6 +214,9 @@ type Server struct {
 	shutdown     bool
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
+
+	// Manages the Consul License
+	licenseManager *license.LicenseManager
 }
 
 func NewServer(config *Config) (*Server, error) {
@@ -351,6 +355,12 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 	if err := s.setupRaft(); err != nil {
 		s.Shutdown()
 		return nil, fmt.Errorf("Failed to start Raft: %v", err)
+	}
+
+	// Initialize the Licensing
+	if err := s.setupLicensing(); err != nil {
+		s.Shutdown()
+		return nil, fmt.Errorf("Failed to initialize the license manager: %v", err)
 	}
 
 	// Serf and dynamic bind ports
