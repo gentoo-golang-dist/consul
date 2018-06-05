@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/raft"
@@ -198,11 +197,10 @@ func (s *Server) localEvent(event serf.UserEvent) {
 		if s.config.UserEventHandler != nil {
 			s.config.UserEventHandler(event)
 		}
-	case name == license.LicenseUpdateEvent:
-		// silently ignore the license update event for servers
-		// license updates will be picked up with raft and watchsets
 	default:
-		s.logger.Printf("[WARN] consul: Unhandled local event: %v", event)
+		if !s.handleEnterpriseUserEvents(event) {
+			s.logger.Printf("[WARN] consul: Unhandled local event: %v", event)
+		}
 	}
 }
 

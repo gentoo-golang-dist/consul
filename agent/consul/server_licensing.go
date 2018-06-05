@@ -1,0 +1,167 @@
+package consul
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-memdb"
+)
+
+func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
+	if s.licenseManager == nil {
+		// everything is licensed for the first few seconds
+		return nil
+	}
+
+	return s.licenseManager.FeatureCheck(feature, allowPrevious, emitLog)
+}
+
+func (s *Server) License() (*license.License, error) {
+	if s.licenseManager == nil {
+		return nil, fmt.Errorf("The license manager is not yet initialized")
+	}
+
+	return s.licenseManager.License()
+}
+
+func (s *Server) initLicensing() error {
+	licenseConfig := license.LicensingConfig{
+		ExpirationCheckInterval: time.Second * 30,
+		InvalidateFn:            s.invalidateLicense,
+		PropagateFn:             s.propagateLicense,
+	}
+
+	mgr, err := license.NewLicenseManager(s.logger, &licenseConfig)
+	s.licenseManager = mgr
+	return err
+}
+
+func (s *Server) startLicensing() error {
+	go s.licenseManager.Start(s.shutdownCh)
+	go s.licenseMonitor()
+	go s.licenseCheck()
+	return nil
+}
+
+func (s *Server) licenseStats() map[string]string {
+	if lic, err := s.License(); err != nil && lic != nil {
+		return lic.ToMap()
+	}
+	return nil
+}
+
+func (s *Server) licenseMonitor() {
+	var lastLic string = ""
+	for {
+		update, lic, err := s.waitForLicenseUpdate(lastLic)
+		if err != nil {
+			s.logger.Printf("[WARN] consul: License syncing error (will retry): %v", err)
+			select {
+			case <-s.shutdownCh:
+				return
+			default:
+			}
+		}
+
+		if update {
+			_, err := s.licenseManager.SetLicense(lic.Signed)
+			if err != nil {
+				s.logger.Printf("[ERR] license: failed to set the license: %v", err)
+			} else {
+				lastLic = lic.Signed
+			}
+		}
+	}
+}
+
+func (s *Server) licenseCheck() {
+	for {
+		select {
+		case <-time.After(time.Minute * 5):
+			if len(s.config.Segments) > 0 {
+				s.licenseManager.FeatureCheck(license.FeatureNetworkSegments, true, true)
+			}
+
+			_, areas, _ := s.fsm.State().AreaList(nil)
+			if areas != nil && len(areas) > 0 {
+				s.licenseManager.FeatureCheck(license.FeatureAdvancedFederation, true, true)
+			}
+
+		case <-s.shutdownCh:
+			return
+		}
+	}
+}
+
+func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredLicense, error) {
+	state := s.fsm.State()
+	ws := memdb.NewWatchSet()
+	ws.Add(s.shutdownCh)
+	ws.Add(state.AbandonCh())
+	_, lic, err := state.License(ws)
+	if err != nil {
+		return false, nil, err
+	}
+
+	// This handles loading a license from the FSM after
+	// a restart of Consul
+	if lic != nil && lic.Signed != lastSigned {
+		return true, lic, nil
+	}
+
+	ws.Watch(nil)
+
+	_, lic2, err := state.License(ws)
+	if lic != nil && lic2 != nil && lic2.Signed != lic.Signed {
+		return true, lic2, err
+	} else {
+		return false, nil, err
+	}
+}
+
+func (s *Server) invalidateLicense(current *license.License, signedBlob string) error {
+	_, lic, err := s.fsm.State().License(nil)
+	if err != nil {
+		return err
+	}
+
+	if lic == nil || lic.Signed != signedBlob {
+		// the particular license is no longer in the store
+		return nil
+	}
+
+	lic.Valid = false
+	newReq := structs.LicenseSetRequest{License: lic, CAS: true}
+	_, err = s.raftApply(structs.LicenseRequestType, newReq)
+	return err
+}
+
+func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {
+	_, licState, err := s.fsm.State().License(nil)
+	if err != nil {
+		return err
+	}
+
+	// have to check just set license against the fsm state to make sure
+	// we dont endlessly loop doing raftApply
+	if licState == nil || signedBlob != licState.Signed {
+		// update to raftApply and then send serf user events
+		newLicense := structs.StoredLicense{Valid: true, Signed: signedBlob}
+		newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
+		_, err := s.raftApply(structs.LicenseRequestType, newReq)
+		if err != nil {
+			return err
+		}
+		for name, segment := range s.LANSegments() {
+			// serf event failure should not prevent the license manager from getting the new license
+			// it was applied to raft and just the user event failed. The other clients/servers should
+			// pick up the new license the next time they poll
+			if err := segment.UserEvent(license.LicenseUpdateEvent, []byte{}, false); err != nil {
+				s.logger.Printf("[WARN] license: failed to broadcast new license event on segment %q: %v", name, err)
+			}
+		}
+	}
+	return nil
+}

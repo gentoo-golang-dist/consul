@@ -18,11 +18,9 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/consul/fsm"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/router"
@@ -174,10 +172,6 @@ type Server struct {
 	// which SHOULD only consist of Consul servers
 	serfWAN *serf.Serf
 
-	// gossipNetwork uses the RPC multiplexer to run virtual tagged gossip
-	// networks in support of areas on Consul Enterprise.
-	gossipNetwork *area.Network
-
 	// serverLookup tracks server consuls in the local datacenter.
 	// Used to do leader forwarding and provide fast lookup by server id and address
 	serverLookup *ServerLookup
@@ -215,8 +209,8 @@ type Server struct {
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
 
-	// Manages the Consul License
-	licenseManager *license.LicenseManager
+	// embedded struct to hold all the enterprise specific data
+	EnterpriseServer
 }
 
 func NewServer(config *Config) (*Server, error) {
@@ -306,18 +300,14 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 		shutdownCh:       shutdownCh,
 	}
 
-	// Initialize the stats fetcher that autopilot will use.
-	s.statsFetcher = NewStatsFetcher(logger, s.connPool, s.config.Datacenter)
-
-	// Add in the gossip network (we keep this out of the above to avoid
-	// merge issues from the OSS side).
-	dialer := &GossipDialer{pool: s.connPool}
-	gn, err := area.NewNetwork(s.config.Datacenter, dialer)
-	if err != nil {
+	// Initialize enterprise specific server functionality
+	if err := s.initEnterprise(); err != nil {
+		s.Shutdown()
 		return nil, err
 	}
-	s.gossipNetwork = gn
-	dialer.tlsFunc = gn.TLSEnabled
+
+	// Initialize the stats fetcher that autopilot will use.
+	s.statsFetcher = NewStatsFetcher(logger, s.connPool, s.config.Datacenter)
 
 	// Initialize the authoritative ACL cache.
 	s.sentinel = sentinel.New(logger)
@@ -357,10 +347,10 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 		return nil, fmt.Errorf("Failed to start Raft: %v", err)
 	}
 
-	// Initialize the Licensing
-	if err := s.setupLicensing(); err != nil {
+	// Start enterprise specific functionality
+	if err := s.startEnterprise(); err != nil {
 		s.Shutdown()
-		return nil, fmt.Errorf("Failed to initialize the license manager: %v", err)
+		return nil, err
 	}
 
 	// Serf and dynamic bind ports
@@ -446,9 +436,6 @@ func NewServerLogger(config *Config, logger *log.Logger, tokens *token.Store) (*
 
 	// Start the metrics handlers.
 	go s.sessionStats()
-
-	// Start gossip area syncing (enterprise only).
-	go s.syncGossip()
 
 	// Initialize Autopilot
 	s.initAutopilot(config)
@@ -1047,6 +1034,17 @@ func (s *Server) Stats() map[string]map[string]string {
 	if s.serfWAN != nil {
 		stats["serf_wan"] = s.serfWAN.Stats()
 	}
+
+	for outerKey, outerValue := range s.enterpriseStats() {
+		if _, ok := stats[outerKey]; ok {
+			for innerKey, innerValue := range outerValue {
+				stats[outerKey][innerKey] = innerValue
+			}
+		} else {
+			stats[outerKey] = outerValue
+		}
+	}
+
 	return stats
 }
 

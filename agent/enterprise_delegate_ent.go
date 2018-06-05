@@ -1,0 +1,12 @@
+// +build ent
+
+package agent
+
+import (
+	"github.com/hashicorp/consul/agent/license"
+)
+
+type enterpriseDelegate interface {
+	FeatureCheck(features license.Features, allowPrevious, emitLog bool) error
+	License() (*license.License, error)
+}
