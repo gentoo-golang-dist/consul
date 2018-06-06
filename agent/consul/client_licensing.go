@@ -56,7 +56,7 @@ func (c *Client) startLicensing() {
 }
 
 func (c *Client) licenseStats() map[string]string {
-	if lic, err := c.License(); err != nil && lic != nil {
+	if lic, err := c.License(); err == nil && lic != nil {
 		return lic.ToMap()
 	}
 	return nil
