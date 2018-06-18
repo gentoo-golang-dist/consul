@@ -33,9 +33,17 @@ function set_release_mode {
    status_stage "==> Updating CHANGELOG.md with release info: ${vers} (${rel_date})"
    set_changelog_version "${sdir}" "${vers}" "${rel_date}" || return 1
    
-   status_stage "==> Updating version/version.go & version/version_ent.go"
-   if ! update_version "${sdir}/version/version.go" "${vers}" && update_version "${sdir}/version/version_ent.go" "${vers}+ent"
+   local ret=0
+   status_stage "==> Updating version/version.go"
+   update_version "${sdir}/version/version.go" "${vers}" || ret=1
+   
+   status_stage "==> Updating version/version_ent.go"
+   update_version "${sdir}/version/version_ent.go" "${vers}+ent" || ret = 1
+   
+   if test ${ret} -ne 0
    then
+      git checkout "${sdir}/version/version.go"
+      git checkout "${sdir}/version/version_ent.go"
       unset_changelog_version "${sdir}"
       return 1
    fi
