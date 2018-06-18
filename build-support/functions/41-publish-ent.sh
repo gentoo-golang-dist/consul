@@ -32,3 +32,8 @@ function hasicorp_release {
    aws s3 cp --recursive "${1}/prem" "${CONSUL_ENT_BINS}/prem/${vers}"
    return 1
 }
+
+function confirm_consul_version {
+   confirm_consul_version_zip "${1}/ent" "$2"
+   return $?
+}
