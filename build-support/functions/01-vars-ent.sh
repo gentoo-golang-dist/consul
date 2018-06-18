@@ -11,3 +11,5 @@ then
 fi
 
 CONSUL_PKG_NAME="consul-enterprise"
+
+CONSUL_BINARY_TYPE="ent"
