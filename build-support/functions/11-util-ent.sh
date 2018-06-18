@@ -1,0 +1,71 @@
+function set_release_mode {
+   # Arguments:
+   #   $1 - Path to top level Consul source
+   #   $2 - The version of the release
+   #   $3 - The release date
+   #   
+   #
+   # Returns:
+   #   0 - success
+   #   * - error
+   
+   if ! test -d "$1"
+   then
+      err "ERROR: '$1' is not a directory. set_release_mode must be called with the path to a git repo as the first argument" 
+      return 1
+   fi
+   
+   if test -z "$2"
+   then
+      err "ERROR: The version specified was empty"
+      return 1
+   fi
+      
+   local sdir="$1"
+   local vers="$2"
+   local rel_date="$(date +"%B %d, %Y")"
+   
+   if test -n "$3"
+   then
+      rel_date="$3"
+   fi
+   
+   status_stage "==> Updating CHANGELOG.md with release info: ${vers} (${rel_date})"
+   set_changelog_version "${sdir}" "${vers}" "${rel_date}" || return 1
+   
+   status_stage "==> Updating version/version.go & version/version_ent.go"
+   if ! update_version "${sdir}/version/version.go" "${vers}" && update_version "${sdir}/version/version_ent.go" "${vers}+ent"
+   then
+      unset_changelog_version "${sdir}"
+      return 1
+   fi
+   
+   return 0     
+}
+
+function set_dev_mode {
+   # Arguments:
+   #   $1 - Path to top level Consul source
+   #
+   # Returns:
+   #   0 - success
+   #   * - error
+   
+   if ! test -d "$1"
+   then
+      err "ERROR: '$1' is not a directory. set_dev_mode must be called with the path to a git repo as the first argument'" 
+      return 1
+   fi
+   
+   local sdir="$1"
+   local vers="$(parse_version "${sdir}" false false)"
+   
+   status_stage "==> Setting VersionPreRelease back to 'dev'"
+   update_version "${sdir}/version/version.go" "${vers}" dev || return 1
+   update_version "${sdir}/version/version_ent.go" "${vers}" dev || return 1
+   
+   status_stage "==> Adding new UNRELEASED label in CHANGELOG.md"
+   add_unreleased_to_changelog "${sdir}" || return 1
+   
+   return 0
+}
