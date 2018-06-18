@@ -1,9 +1,9 @@
 function build_consul_release {
    status_stage "===> Building Consul Enterprise"
    GOTAGS="ent" build_consul "$1" "ent" "$2"
-   status "===> Building Consul Enterprise Pro"
+   status_stage "===> Building Consul Enterprise Pro"
    GOTAGS="ent pro" build_consul "$1" "pro" "$2"
-   status "===> Building Consul Enterprise Premium"
+   status_stage "===> Building Consul Enterprise Premium"
    GOTAGS="ent prem" build_consul "$1" "prem" "$2"
 }
 
@@ -44,11 +44,11 @@ function shasum_release {
    local hfile="${CONSUL_PKG_NAME}_${vers}_SHA256SUMS"
    
    status_stage "===> Generating hashes for Enterprise"
-   shasum_directory "${sdir}/ent" "${sdir}/${hfile}" || return 1
+   shasum_directory "${sdir}/ent" "${sdir}/ent/${hfile}" || return 1
    status_stage "===> Generating hashes for Enterprise Pro"
-   shasum_directory "${sdir}/ent" "${sdir}/${hfile}" || return 1
+   shasum_directory "${sdir}/ent" "${sdir}/pro/${hfile}" || return 1
    status_stage "===> Generating hashes for Enterprise Premium"
-   shasum_directory "${sdir}/ent" "${sdir}/${hfile}" || return 1
+   shasum_directory "${sdir}/ent" "${sdir}/prem/${hfile}" || return 1
    return 0
 }
 
