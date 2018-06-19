@@ -79,7 +79,7 @@
 		{"path":"github.com/hashicorp/go-discover/provider/triton","checksumSHA1":"OmBrnagVa2akyR9nbQjia28lunE=","revision":"b55bdf9045538dc6f39482d97b128959e8f089a6","revisionTime":"2018-05-04T18:26:03Z"},
 		{"path":"github.com/hashicorp/go-hclog","checksumSHA1":"0OUXdKhaE6TzpHevY0VFlAA5YJ8=","revision":"8105cc0a3736cc153a2025f5d0d91b80045fc9ff","revisionTime":"2017-09-03T16:32:58Z"},
 		{"path":"github.com/hashicorp/go-immutable-radix","checksumSHA1":"Cas2nprG6pWzf05A2F/OlnjUu2Y=","revision":"8aac2701530899b64bdea735a1de8da899815220","revisionTime":"2017-07-25T22:12:15Z"},
-		{"path":"github.com/hashicorp/go-licensing","checksumSHA1":"zXF0WZr/ueTB62H7u1CnTUQESjY=","revision":"ebf5ae6bb5cc7cb41816a885864e58e00e943183","revisionTime":"2018-05-04T20:24:48Z"},
+		{"path":"github.com/hashicorp/go-licensing","checksumSHA1":"xOa0m/DlysBl7fkkp10E8o1RZaE=","revision":"9deb23b481e5a2d48026f284626111c1cbad49d4","revisionTime":"2018-06-18T14:48:32Z"},
 		{"path":"github.com/hashicorp/go-memdb","checksumSHA1":"T65qvYBTy4rYks7oN+U0muEqtRw=","revision":"2b2d6c35e14e7557ea1003e707d5e179fa315028","revisionTime":"2017-07-25T22:15:03Z"},
 		{"path":"github.com/hashicorp/go-msgpack/codec","checksumSHA1":"TNlVzNR1OaajcNi3CbQ3bGbaLGU=","revision":"fa3f63826f7c23912c15263591e65d54d080b458","revisionTime":"2015-05-18T23:42:57Z"},
 		{"path":"github.com/hashicorp/go-multierror","checksumSHA1":"lrSl49G23l6NhfilxPM0XFs5rZo=","revision":"d30f09973e19c1dfcd120b2d9c4f168e68d6b5d5","revisionTime":"2015-09-16T20:57:42Z"},

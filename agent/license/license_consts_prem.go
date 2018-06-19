@@ -11,5 +11,6 @@ const (
 	temporaryLicensePackage     = "premium"
 	temporaryLicenseID          = "permanent"
 
-	LicenseUpdateEvent = "consul:license-update"
+	LicenseUpdateEvent   = "consul:license-update"
+	PerpetualTempLicense = true
 )
