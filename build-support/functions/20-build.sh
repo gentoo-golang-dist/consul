@@ -68,7 +68,7 @@ function build_ui {
    then
       status "Copying the source from '${ui_dir}' to /consul-src within the container"
       (
-         docker cp . ${container_id}:/consul-src &&
+         tar -c $(ls | grep -v "^(node_modules\|dist)") | docker cp - ${container_id}:/consul-src &&
          status "Running build in container" && docker start -i ${container_id} &&
          rm -rf ${1}/ui-v2/dist &&
          status "Copying back artifacts" && docker cp ${container_id}:/consul-src/dist ${1}/ui-v2/dist
@@ -218,7 +218,7 @@ function build_consul_post {
    rm -r pkg.bin.new
       
    DEV_PLATFORM="./pkg/bin/${extra_dir}$(go env GOOS)_$(go env GOARCH)"
-   for F in $(find ${DEV_PLATFORM} -type f -mindepth 1 -maxdepth 1 )
+   for F in $(find ${DEV_PLATFORM} -mindepth 1 -maxdepth 1 -type f )
    do
       # recreate the bin dir
       rm -r bin/* 2> /dev/null
