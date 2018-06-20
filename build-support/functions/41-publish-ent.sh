@@ -33,7 +33,7 @@ function hasicorp_release {
    return 1
 }
 
-function confirm_consul_version {
-   confirm_consul_version_zip "${1}/ent" "$2"
+function extract_consul {
+   extract_consul_local "${1}/ent" "$2"
    return $?
 }
