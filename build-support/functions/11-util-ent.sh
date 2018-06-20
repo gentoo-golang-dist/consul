@@ -77,3 +77,36 @@ function set_dev_mode {
    
    return 0
 }
+
+function git_remote_not_blacklisted {
+   # Arguments:
+   #   $1 - path to the repo
+   #   $2 - the remote name
+   #
+   # Returns:
+   #   0 - not blacklisted
+   #   * - blacklisted
+   
+   if ! test -d "$1"
+   then
+      err "ERROR: '$1' is not a directory. git_remote_not_blacklisted must be called with the pat to a git repo as the first argument"
+      return 1
+   fi
+   
+   if test -z "$2"
+   then
+      err "ERROR: git_remote_not_blacklisted requires 2 arguments 'source dir' and 'remote name'"
+      return 1
+   fi
+   
+   local url=$(git_remote_url "$1" "$2")
+   local normalized=$(normalize_git_url "${url}")
+   
+   if test "${normalized}" == "github.com:hashicorp/consul"
+   then
+      err "ERROR: Pushing to consul OSS repo from a consul-enterprise repo is prohibited"
+      return 1
+   fi
+   
+   return 0
+}
