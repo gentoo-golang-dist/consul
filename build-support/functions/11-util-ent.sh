@@ -3,6 +3,7 @@ function set_release_mode {
    #   $1 - Path to top level Consul source
    #   $2 - The version of the release
    #   $3 - The release date
+   #   $4 - The pre-release version
    #   
    #
    # Returns:
@@ -30,15 +31,21 @@ function set_release_mode {
       rel_date="$3"
    fi
    
-   status_stage "==> Updating CHANGELOG.md with release info: ${vers} (${rel_date})"
-   set_changelog_version "${sdir}" "${vers}" "${rel_date}" || return 1
+   local changelog_vers="${vers}"
+   if test -n "$4"
+   then
+      changelog_vers="${vers}-$4"
+   fi
+   
+   status_stage "==> Updating CHANGELOG.md with release info: ${changelog_vers} (${rel_date})"
+   set_changelog_version "${sdir}" "${changelog_vers}" "${rel_date}" || return 1
    
    local ret=0
    status_stage "==> Updating version/version.go"
-   update_version "${sdir}/version/version.go" "${vers}" || ret=1
+   update_version "${sdir}/version/version.go" "${vers}" "$4" || ret=1
    
    status_stage "==> Updating version/version_ent.go"
-   update_version "${sdir}/version/version_ent.go" "${vers}+ent" || ret = 1
+   update_version "${sdir}/version/version_ent.go" "${vers}+ent" "$4" || ret = 1
    
    if test ${ret} -ne 0
    then
