@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -43,8 +42,8 @@ type LicenseManager struct {
 	// The previous set of features prior to a license changing/expiring
 	previousFeatures uint32
 
-	// callback to use when a license expires and we need to invalidate it
-	invalidateFn func(*License, string) error
+	// callback to issue when the license has terminated and Consul should be shut down
+	errorFn func(*License, string)
 
 	// callback to use after validation but prior to setting the license
 	// this can short circuit SetLicense and cause it to error out setting
@@ -59,14 +58,8 @@ type LicenseManager struct {
 
 	logger *log.Logger
 
-	// prevents multiple SetLicense calls from happening concurrently
-	writeLock sync.Mutex
-
 	// channel for synchronizing license manager logging including checking
 	logCh chan *licenseLog
-
-	// channel to use
-	watcherUpdateCh chan *licensing.Watcher
 
 	// used for when we need to recreate the watcher
 	expirationCheckInterval time.Duration
@@ -76,7 +69,7 @@ type LicensingConfig struct {
 	AdditionalPublicKeys    ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
-	InvalidateFn            func(*License, string) error
+	ErrorFn                 func(*License, string)
 	PropagateFn             func(*License, string) error
 }
 
@@ -116,14 +109,13 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
 	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage)
 
 	manager := &LicenseManager{
-		logger:                  logger,
-		features:                0,
-		previousFeatures:        0,
-		invalidateFn:            conf.InvalidateFn,
-		propagateFn:             conf.PropagateFn,
-		licenseCh:               make(chan *License),
-		logCh:                   make(chan *licenseLog),
-		watcherUpdateCh:         make(chan *licensing.Watcher),
+		logger:           logger,
+		features:         0,
+		previousFeatures: 0,
+		errorFn:          conf.ErrorFn,
+		propagateFn:      conf.PropagateFn,
+		licenseCh:        make(chan *License),
+		logCh:            make(chan *licenseLog),
 		expirationCheckInterval: conf.ExpirationCheckInterval,
 	}
 
@@ -144,14 +136,12 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
 
 func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 	logTimes := make(map[string]time.Time)
-	watcher := mgr.watcher
-
 	for {
 		select {
 		// send the license to whoever asked for it
 		case mgr.licenseCh <- mgr.license:
 		// detect updates and override the license
-		case lic := <-watcher.UpdateCh():
+		case lic := <-mgr.watcher.UpdateCh():
 			if mgr.license == nil || !mgr.license.Equal(lic) {
 				consulLicense, err := NewLicense(lic)
 				if err == nil {
@@ -173,23 +163,35 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 					mgr.logger.Printf("[ERR] license: error loading Consul license: %v", err)
 				}
 			}
-		case err := <-watcher.ErrorCh():
+
+		case err := <-mgr.watcher.ErrorCh():
+			// This only happens after the hard termination time has been reached
 			mgr.logger.Printf("[ERR] license: %s", err.Error())
 
 			// blow away our current features
 			atomic.StoreUint32(&mgr.features, 0)
 
-			if mgr.license != nil && !mgr.license.Temporary && mgr.invalidateFn != nil {
-				invalidateErr := mgr.invalidateFn(mgr.license, mgr.signed.Load().(string))
-				if invalidateErr != nil {
-					mgr.logger.Printf("[ERR] license: Failed to invalidate license: %v", err)
+			if mgr.errorFn != nil {
+				if mgr.license.Temporary {
+					mgr.errorFn(nil, "")
+				} else {
+					mgr.errorFn(mgr.license, mgr.signed.Load().(string))
 				}
 			}
 
 			mgr.signed.Store("")
 			mgr.license = nil
-		case license := <-watcher.WarningCh():
-			mgr.logger.Printf("[WARN] license: expiration time: %v, time left: %v", license.ExpirationTime.Round(time.Second), license.ExpirationTime.Sub(time.Now()).Round(time.Second))
+
+			// no more license management - we are going to shutdown
+			return
+		case license := <-mgr.watcher.WarningCh():
+			// the license is emitted over the warning chan when its close to or has expired.
+			if license.ExpirationTime.After(time.Now()) {
+				mgr.logger.Printf("[WARN] license: expiration time: %v, time left: %v", license.ExpirationTime.Round(time.Second), license.ExpirationTime.Sub(time.Now()).Round(time.Second))
+			} else {
+				mgr.logger.Printf("[ERR] license expired at %v", license.ExpirationTime.Round(time.Second))
+			}
+
 		case logmsg := <-mgr.logCh:
 			lastTime := logTimes[logmsg.message]
 			now := time.Now()
@@ -197,10 +199,8 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 				mgr.logger.Printf("[%s] license: %s", logmsg.level, logmsg.message)
 				logTimes[logmsg.message] = now
 			}
-		case newWatcher := <-mgr.watcherUpdateCh:
-			watcher = newWatcher
 		case <-cancelCh:
-			watcher.Stop()
+			mgr.watcher.Stop()
 			return
 		}
 	}
@@ -220,37 +220,14 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 }
 
 func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
-   // lock to make sure we dont somehow call this concurrently
-	mgr.writeLock.Lock()
-	defer mgr.writeLock.Unlock()
-   
-   // validate and set the license
+	// validate and set the license
 	lic, err := mgr.watcher.SetLicense(signed)
-   
-   // TODO: Remove this post 1.1 when go-licensing gets updated
-	if err == licensing.ErrLicenseManagerDisabled {
-		watcherOptions := &licensing.WatcherOptions{
-			ProductName:             productName,
-			InitLicense:             signed,
-			CallbackFunc:            mgr.watcherCallback,
-			AdditionalPublicKeys:    builtinPublicKeys,
-			ExpirationCheckInterval: mgr.expirationCheckInterval,
-		}
-      
-		var watcher *licensing.Watcher
-		watcher, lic, err = licensing.NewWatcher(watcherOptions)
-		if err != nil {
-			return nil, err
-		}
 
-		mgr.watcher = watcher
-		// give the go routine running the license manager the new watcher
-		mgr.watcherUpdateCh <- watcher
-	} else if err != nil {
+	if err != nil {
 		return nil, err
 	}
-   
-   // wrap the go-licensing license with our own
+
+	// wrap the go-licensing license with our own
 	consulLicense, err := NewLicense(lic)
 	if err != nil {
 		return nil, err

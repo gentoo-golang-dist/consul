@@ -35,7 +35,7 @@ func (c *Client) License() (*license.License, error) {
 func (c *Client) initLicensing() error {
 	licenseConfig := license.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
-		InvalidateFn:            nil,
+		ErrorFn:                 c.licenseError,
 		PropagateFn:             nil,
 	}
 
@@ -158,4 +158,12 @@ func (c *Client) licenseCheck() {
 			return
 		}
 	}
+}
+
+func (c *Client) licenseError(lic *license.License, signedBlob string) {
+	if c.config.Shutdown != nil {
+		c.config.Shutdown()
+	}
+
+	c.Shutdown()
 }

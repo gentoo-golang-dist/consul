@@ -29,7 +29,7 @@ func (s *Server) License() (*license.License, error) {
 func (s *Server) initLicensing() error {
 	licenseConfig := license.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
-		InvalidateFn:            s.invalidateLicense,
+		ErrorFn:                 s.licenseError,
 		PropagateFn:             s.propagateLicense,
 	}
 
@@ -121,21 +121,20 @@ func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredL
 	}
 }
 
-func (s *Server) invalidateLicense(current *license.License, signedBlob string) error {
-	_, lic, err := s.fsm.State().License(nil)
-	if err != nil {
-		return err
+func (s *Server) licenseError(current *license.License, signedBlob string) {
+	if signedBlob != "" {
+		_, lic, err := s.fsm.State().License(nil)
+		if err == nil && lic != nil && lic.Signed != signedBlob {
+			lic.Valid = false
+			newReq := structs.LicenseSetRequest{License: lic, CAS: true}
+			_, err = s.raftApply(structs.LicenseRequestType, newReq)
+		}
 	}
 
-	if lic == nil || lic.Signed != signedBlob {
-		// the particular license is no longer in the store
-		return nil
+	if s.config.Shutdown != nil {
+		s.config.Shutdown()
 	}
-
-	lic.Valid = false
-	newReq := structs.LicenseSetRequest{License: lic, CAS: true}
-	_, err = s.raftApply(structs.LicenseRequestType, newReq)
-	return err
+	s.Shutdown()
 }
 
 func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {

@@ -299,6 +299,14 @@ func (a *Agent) Start() error {
 	// waiting to discover a consul server
 	consulCfg.ServerUp = a.sync.SyncFull.Trigger
 
+	// Setup the callback to use if the agent needs to be shutdown
+	consulCfg.Shutdown = func() {
+		if a.config.LeaveOnTerm {
+			a.Leave()
+		}
+		a.ShutdownAgent()
+	}
+
 	// Setup either the client or the server.
 	if c.ServerMode {
 		server, err := consul.NewServerLogger(consulCfg, a.logger, a.tokens)

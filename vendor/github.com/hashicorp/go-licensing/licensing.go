@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/errwrap"
+	multierror "github.com/hashicorp/go-multierror"
 	"github.com/mitchellh/copystructure"
-
 	"golang.org/x/crypto/ed25519"
 )
 
@@ -47,6 +47,10 @@ type License struct {
 
 	// The time after which the license expires
 	ExpirationTime time.Time `json:"expiration_time"`
+
+	// The time at which the license ceases to function and can
+	// no longer be used in any capacity
+	TerminationTime time.Time `json:"termination_time"`
 
 	// The product the license is valid for
 	Product string `json:"product"`
@@ -332,34 +336,54 @@ func (l *LicenseManager) validateSignature(license string) ([]byte, error) {
 // Internal method to parse license bytes and perform any needed validations
 func (l *LicenseManager) validateLicense(licenseBytes []byte) (*License, error) {
 	lic := new(License)
-	err := json.Unmarshal(licenseBytes, lic)
-	if err != nil {
+	if err := json.Unmarshal(licenseBytes, lic); err != nil {
 		return nil, errwrap.Wrapf("error parsing JSON license: {{err}}", err)
+	}
+
+	// If not set, default the value of termination time to expiration time. This behavior
+	// is required for backwards compatibility of licenses issued before termination time
+	// was included in the license
+	if lic.TerminationTime.IsZero() {
+		lic.TerminationTime = lic.ExpirationTime
 	}
 
 	now := time.Now()
 
-	switch {
-	case lic.StartTime.IsZero():
-		return nil, fmt.Errorf("license is missing a start time")
-	case lic.StartTime.After(now):
-		return nil, fmt.Errorf("license is not yet valid")
-	case lic.ExpirationTime.IsZero():
-		return nil, fmt.Errorf("license is missing an expiration time")
-	case lic.ExpirationTime.Before(now):
-		return nil, fmt.Errorf("license is expired")
-	case lic.IssueTime.IsZero():
-		return nil, fmt.Errorf("license is missing an issue time")
-	case lic.IssueTime.After(now):
-		return nil, fmt.Errorf("issue time is in the future")
-	case lic.Product == "":
-		return nil, fmt.Errorf("license is missing a product")
-	case lic.CustomerID == "":
-		return nil, fmt.Errorf("license is missing a customer ID")
-	case lic.LicenseID == "":
-		return nil, fmt.Errorf("license is missing a license ID")
+	var err error
+	if lic.StartTime.IsZero() {
+		err = multierror.Append(err, fmt.Errorf("license is missing a start time"))
+	}
+	if lic.StartTime.After(now) {
+		err = multierror.Append(err, fmt.Errorf("license is not yet valid"))
+	}
+	if lic.ExpirationTime.IsZero() {
+		err = multierror.Append(err, fmt.Errorf("license is missing an expiration time"))
+	}
+	if lic.TerminationTime.Before(lic.ExpirationTime) {
+		err = multierror.Append(err, fmt.Errorf("license termination time is before expiration time"))
+	}
+	if lic.TerminationTime.Before(now) {
+		err = multierror.Append(err, fmt.Errorf("license is no longer valid"))
+	}
+	if lic.IssueTime.IsZero() {
+		err = multierror.Append(err, fmt.Errorf("license is missing an issue time"))
+	}
+	if lic.IssueTime.After(now) {
+		err = multierror.Append(err, fmt.Errorf("issue time is in the future"))
+	}
+	if lic.Product == "" {
+		err = multierror.Append(err, fmt.Errorf("license is missing a product"))
+	}
+	if lic.CustomerID == "" {
+		err = multierror.Append(err, fmt.Errorf("license is missing a customer ID"))
+	}
+	if lic.LicenseID == "" {
+		err = multierror.Append(err, fmt.Errorf("license is missing a license ID"))
 	}
 
+	if err != nil {
+		return nil, err
+	}
 	return lic, nil
 }
 
@@ -389,12 +413,13 @@ func (l *LicenseManager) watchTiming() {
 			// This happens because we've torn down but we hit the expiration
 			// ticker before the stop channel, so return
 			if l.license == nil {
+				l.l.Unlock()
 				return
 			}
 
 			// If we are before or after the valid license period,
 			// immediately clear licensing information
-			if now.Before(l.license.StartTime) || now.After(l.license.ExpirationTime) {
+			if now.Before(l.license.StartTime) || now.After(l.license.TerminationTime) {
 				l.teardown()
 				l.notifyWatchers()
 			}

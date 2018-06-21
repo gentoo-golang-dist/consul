@@ -8,9 +8,6 @@ import (
 )
 
 var (
-	// ErrLicenseManagerDisabled is returned if the license manager is disabled
-	ErrLicenseManagerDisabled = errors.New("license manager disabled")
-
 	// ErrLicenseEmpty is returned when trying to set an empty license
 	ErrLicenseEmpty = errors.New("empty license")
 )
@@ -138,36 +135,18 @@ func (w *Watcher) WarningCh() <-chan *License {
 }
 
 func (w *Watcher) start() (retErr error) {
-	defer func() {
-		// Remove the license manager
-		w.l.Lock()
-		w.manager.Stop()
-		w.manager = nil
-
-		// Stop the warning timer
-		w.warningTimer.Stop()
-		w.l.Unlock()
-
-		if retErr != nil {
-			// If nothing is listening on the error channel, panic
-			select {
-			case w.errorCh <- retErr:
-			default:
-				panic(retErr)
-			}
-		}
-	}()
-
 	w.l.RLock()
-	currTimer := w.warningTimer
+	currWarningTimer := w.warningTimer
 	w.l.RUnlock()
 
+	licenseErrorCh := make(chan error, 1)
 	for {
 		select {
 		case <-w.watchCh:
 			license, err := w.reset()
 			if err != nil {
-				return err
+				licenseErrorCh <- err
+				continue
 			}
 
 			// Send the license to the update channel
@@ -176,18 +155,11 @@ func (w *Watcher) start() (retErr error) {
 			default:
 			}
 
-		case <-currTimer.C:
-			w.l.RLock()
-			if w.manager == nil {
-				w.l.RUnlock()
-				// Happens at shutdown time, we may hit this case before
-				// w.stopCh
-				return nil
-			}
-			license, err := w.manager.License()
-			w.l.RUnlock()
+		case <-currWarningTimer.C:
+			license, err := w.License()
 			if err != nil {
-				return err
+				licenseErrorCh <- err
+				continue
 			}
 			// the license should only be nil while in the process of
 			// shutting down
@@ -203,6 +175,22 @@ func (w *Watcher) start() (retErr error) {
 
 			// Reset the timer
 			w.resetWarningTimer(license.ExpirationTime)
+
+		case err := <-licenseErrorCh:
+			// Teardown the license manager
+			w.l.Lock()
+			w.manager.Stop()
+
+			// Stop the warning timer
+			w.warningTimer.Stop()
+			w.l.Unlock()
+
+			// If nothing is listening on the error channel, panic
+			select {
+			case w.errorCh <- err:
+			default:
+				panic(err)
+			}
 
 		case <-w.stopCh:
 			return nil
@@ -221,7 +209,7 @@ func (w *Watcher) License() (*License, error) {
 	defer w.l.RUnlock()
 
 	if w.manager == nil {
-		return nil, nil
+		return nil, errors.New("license manager is nil")
 	}
 
 	return w.manager.License()
@@ -233,11 +221,8 @@ func (w *Watcher) SetLicense(licenseStr string) (*License, error) {
 	w.l.RLock()
 	defer w.l.RUnlock()
 
-	// Only one license manager is created during the lifetime of a licence
-	// watcher.  The manager is cleared when there is a licensing error, such
-	// as expiration.
 	if w.manager == nil {
-		return nil, ErrLicenseManagerDisabled
+		return nil, errors.New("license manager is nil")
 	}
 
 	// If there is no license, move on with existing license. We still pass it

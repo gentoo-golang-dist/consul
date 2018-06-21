@@ -133,9 +133,11 @@ func (a *Agent) register(serviceID string) error {
 // service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
 	go a.licenseManager.Start(shutdownCh)
-	go a.licenseUpdater(shutdownCh)
-	if a.waitForLicense(shutdownCh) {
-		return nil
+	if !license.PerpetualTempLicense {
+		go a.licenseUpdater(shutdownCh)
+		if a.waitForLicense(shutdownCh) {
+			return nil
+		}
 	}
 
 	// See if we can shortcut to one-shot mode.
