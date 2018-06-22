@@ -129,7 +129,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	// with version info, skip this step.
 	var migrationInfo migrationInfo
 	err := a.featureCheck(license.FeatureAutoUpgrades, true, !conf.DisableUpgradeMigration)
-	if err != nil && !conf.DisableUpgradeMigration {
+	if err == nil && !conf.DisableUpgradeMigration {
 		if len(servers) == len(raftServers) {
 			migrationInfo = computeMigrationInfo(servers)
 		} else if conf.UpgradeVersionTag != "" {
