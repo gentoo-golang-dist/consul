@@ -85,7 +85,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 	// Wait to make sure the syncer removes it from the gossip network and
 	// the router.
-	timer := &retry.Timer{Timeout: 5 * time.Second, Wait: 250 * time.Millisecond}
+	timer := &retry.Timer{Timeout: 10 * time.Second, Wait: 250 * time.Millisecond}
 	retry.RunWith(timer, t, func(r *retry.R) {
 		if _, ok := s1.gossipNetwork.GetArea(areaID); ok {
 			r.Fatal("still has a cluster")
