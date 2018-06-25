@@ -58,6 +58,17 @@ function debug {
    fi
 }
 
+function sed_i {
+   if test "$(uname)" == "Darwin"
+   then
+      sed -i '' "$@"
+      return $?
+   else
+      sed -i "$@"
+      return $?
+   fi
+}
+
 function is_set {
    # Arguments:
    #   $1 - string value to check its truthiness
@@ -623,7 +634,7 @@ function update_version {
    local version="$2"
    local prerelease="$3"
    
-   sed ${SED_EXT} -i "" -e "s/(Version[[:space:]]*=[[:space:]]*)\"[^\"]*\"/\1\"${version}\"/g" -e "s/(VersionPrerelease[[:space:]]*=[[:space:]]*)\"[^\"]*\"/\1\"${prerelease}\"/g" "${vfile}"
+   sed_i ${SED_EXT} -e "s/(Version[[:space:]]*=[[:space:]]*)\"[^\"]*\"/\1\"${version}\"/g" -e "s/(VersionPrerelease[[:space:]]*=[[:space:]]*)\"[^\"]*\"/\1\"${prerelease}\"/g" "${vfile}"
    return $?
 }
 
@@ -658,7 +669,7 @@ function set_changelog_version {
       rel_date=$(date +"%B %d, %Y")
    fi
    
-   sed ${SED_EXT} -i "" -e "s/## UNRELEASED/## ${version} (${rel_date})/" "${changelog}"
+   sed_i ${SED_EXT} -e "s/## UNRELEASED/## ${version} (${rel_date})/" "${changelog}"
    return $?
 }
 
@@ -678,7 +689,7 @@ function unset_changelog_version {
       return 1
    fi
    
-   sed ${SED_EXT} -i "" -e "1 s/^## [0-9]+\.[0-9]+\.[0-9]+ \([^)]*\)/## UNRELEASED/" "${changelog}"
+   sed_i ${SED_EXT} -e "1 s/^## [0-9]+\.[0-9]+\.[0-9]+ \([^)]*\)/## UNRELEASED/" "${changelog}"
    return $?
 }
 
