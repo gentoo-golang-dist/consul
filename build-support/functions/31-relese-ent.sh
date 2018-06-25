@@ -1,10 +1,10 @@
 function build_consul_release {
    status_stage "===> Building Consul Enterprise"
-   GOTAGS="ent" build_consul "$1" "ent" "$2"
+   GOTAGS="ent" build_consul "$1" "ent" "$2" || return 1
    status_stage "===> Building Consul Enterprise Pro"
-   GOTAGS="ent pro" build_consul "$1" "pro" "$2"
+   GOTAGS="ent pro" build_consul "$1" "pro" "$2" || return 1
    status_stage "===> Building Consul Enterprise Premium"
-   GOTAGS="ent prem" build_consul "$1" "prem" "$2"
+   GOTAGS="ent prem" build_consul "$1" "prem" "$2" || return 1
 }
 
 function package_release {
