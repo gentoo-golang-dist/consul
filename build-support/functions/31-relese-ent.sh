@@ -80,11 +80,11 @@ function sign_release {
    local hfile="${CONSUL_PKG_NAME}_${vers}_SHA256SUMS"
    
    status_stage "==> Signing ${hfile} for Enterprise"
-   gpg_detach_sign "${1}/ent/${hfile}" "$2" || return 1
+   gpg_detach_sign "${1}/ent/${hfile}" "$3" || return 1
    status_stage "==> Signing ${hfile} for Enterprise Pro"
-   gpg_detach_sign "${1}/pro/${hfile}" "$2" || return 1
+   gpg_detach_sign "${1}/pro/${hfile}" "$3" || return 1
    status_stage "==> Signing ${hfile} for Enterprise Premium"
-   gpg_detach_sign "${1}/prem/${hfile}" "$2" || return 1
+   gpg_detach_sign "${1}/prem/${hfile}" "$3" || return 1
    return 0
 }
 
