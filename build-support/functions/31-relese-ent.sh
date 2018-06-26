@@ -46,9 +46,9 @@ function shasum_release {
    status_stage "===> Generating hashes for Enterprise"
    shasum_directory "${sdir}/ent" "${sdir}/ent/${hfile}" || return 1
    status_stage "===> Generating hashes for Enterprise Pro"
-   shasum_directory "${sdir}/ent" "${sdir}/pro/${hfile}" || return 1
+   shasum_directory "${sdir}/pro" "${sdir}/pro/${hfile}" || return 1
    status_stage "===> Generating hashes for Enterprise Premium"
-   shasum_directory "${sdir}/ent" "${sdir}/prem/${hfile}" || return 1
+   shasum_directory "${sdir}/prem" "${sdir}/prem/${hfile}" || return 1
    return 0
 }
 
