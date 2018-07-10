@@ -35,11 +35,16 @@ func (s *Server) initLicensing() error {
 
 	mgr, err := license.NewLicenseManager(s.logger, &licenseConfig)
 	s.licenseManager = mgr
+	
+	// Ideally this would go into startLicensing (sounds like the logical place) but we may 
+	// need the manager to respond to License requests earlier before the rest of enterprise
+	// and licensing features are available.
+	go s.licenseManager.Start(s.shutdownCh)
+
 	return err
 }
 
 func (s *Server) startLicensing() error {
-	go s.licenseManager.Start(s.shutdownCh)
 	go s.licenseMonitor()
 	go s.licenseCheck()
 	return nil
