@@ -85,9 +85,15 @@ type Agent struct {
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
 func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
+	// Override the temp license package for non-perpetual licenses to prevent running until the cluster is licensed
+	tmpPkg := ""
+	if !license.PerpetualTempLicense {
+		tmpPkg := "none"
+	}
+
 	lcfg := license.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
-		TemporaryLicensePackage: "none",
+		TemporaryLicensePackage: tmpPkg,
 	}
 
 	lmgr, err := license.NewLicenseManager(logger, &lcfg)
