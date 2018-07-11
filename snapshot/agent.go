@@ -88,7 +88,7 @@ func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, libra
 	// Override the temp license package for non-perpetual licenses to prevent running until the cluster is licensed
 	tmpPkg := ""
 	if !license.PerpetualTempLicense {
-		tmpPkg := "none"
+		tmpPkg = "none"
 	}
 
 	lcfg := license.LicensingConfig{
