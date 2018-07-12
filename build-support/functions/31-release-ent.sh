@@ -11,9 +11,9 @@ function package_release {
    status_stage "===> Packaging release for Enterprise"
    package_release_one "$1" "$2" "ent" || return 1
    status_stage "===> Packaging release for Enterprise Pro"
-   package_release_one "$1" "$2" "pro" || return 1
+   package_release_one "$1" "${2/+ent/+pro}" "pro" || return 1
    status_stage "===> Packaging release for Enterprise Premium"
-   package_release_one "$1" "$2" "prem" || return 1
+   package_release_one "$1" "${2/+ent/+prem}" "prem" || return 1
    return 0
 }
 
@@ -46,9 +46,9 @@ function shasum_release {
    status_stage "===> Generating hashes for Enterprise"
    shasum_directory "${sdir}/ent" "${sdir}/ent/${hfile}" || return 1
    status_stage "===> Generating hashes for Enterprise Pro"
-   shasum_directory "${sdir}/pro" "${sdir}/pro/${hfile}" || return 1
+   shasum_directory "${sdir}/pro" "${sdir}/pro/${hfile/+ent/+pro}" || return 1
    status_stage "===> Generating hashes for Enterprise Premium"
-   shasum_directory "${sdir}/prem" "${sdir}/prem/${hfile}" || return 1
+   shasum_directory "${sdir}/prem" "${sdir}/prem/${hfile/+ent/+prem}" || return 1
    return 0
 }
 
@@ -81,10 +81,10 @@ function sign_release {
    
    status_stage "==> Signing ${hfile} for Enterprise"
    gpg_detach_sign "${1}/ent/${hfile}" "$3" || return 1
-   status_stage "==> Signing ${hfile} for Enterprise Pro"
-   gpg_detach_sign "${1}/pro/${hfile}" "$3" || return 1
-   status_stage "==> Signing ${hfile} for Enterprise Premium"
-   gpg_detach_sign "${1}/prem/${hfile}" "$3" || return 1
+   status_stage "==> Signing ${hfile/+ent/+pro} for Enterprise Pro"
+   gpg_detach_sign "${1}/pro/${hfile/+ent/+pro}" "$3" || return 1
+   status_stage "==> Signing ${hfile/+ent/+prem} for Enterprise Premium"
+   gpg_detach_sign "${1}/prem/${hfile/+ent/+prem}" "$3" || return 1
    return 0
 }
 
@@ -101,6 +101,6 @@ function check_release {
    local ddir="$1"
    
    check_release_one "${ddir}/ent" "$2" "$3" "Enterprise" || return 1
-   check_release_one "${ddir}/pro" "$2" "$3" "Enterprise Pro" || return 1
-   check_release_one "${ddir}/prem" "$2" "$3" "Enterprise Premium" || return 1
+   check_release_one "${ddir}/pro" "${2/+ent/+pro}" "$3" "Enterprise Pro" || return 1
+   check_release_one "${ddir}/prem" "${2/+ent/+prem}" "$3" "Enterprise Premium" || return 1
 }
