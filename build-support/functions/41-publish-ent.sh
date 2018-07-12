@@ -1,6 +1,6 @@
 CONSUL_ENT_BINS="s3://hc-enterprise-binaries/consul"
 
-function hasicorp_release {
+function hashicorp_release {
    # Arguments:
    #   $1 - Path to directory containing all of the release artifacts
    #
@@ -19,10 +19,10 @@ function hasicorp_release {
    fi
    
    # Discover the version being uploaded from the binary names
-   local vers_full=$(basename $(ls "${1}/ent/${CONSUL_PKG_NAME}_*SHA256SUMS"))
+   local vers_full=$(basename $(find "${1}/ent" -name "${CONSUL_PKG_NAME}_*SHA256SUMS"))
    vers_full=${vers_full#${CONSUL_PKG_NAME}_}
    vers_full=${vers_full%_SHA256SUMS}
-   vers=$(awk -F'+' '{print $1}')
+   vers=$(awk -F'+' '{print $1}' <<< "${vers_full}")
    
    status "Uploading files for Enterprise version ${vers}"
    aws s3 cp --recursive "${1}/ent" "${CONSUL_ENT_BINS}/ent/${vers}"
