@@ -25,7 +25,10 @@ function hashicorp_release {
    vers=$(awk -F'+' '{print $1}' <<< "${vers_full}")
    
    status "Uploading files for Enterprise version ${vers}"
-   aws s3 cp --recursive "${1}/ent" "${CONSUL_ENT_BINS}/ent/${vers}"
+   # The ent binaries have a 30 minute temp license and will shut down if not given a regular
+   # license before that. For that reason we can expose these enterprise binaries to the
+   # public. Do not do the same with the other 2 binaries
+   aws s3 cp --acl public-read --recursive "${1}/ent" "${CONSUL_ENT_BINS}/ent/${vers}"
    status "Uploading files for Enterprise Pro version ${vers}"
    aws s3 cp --recursive "${1}/pro" "${CONSUL_ENT_BINS}/pro/${vers}"
    status "Uploading files for Enterprise Premium version ${vers}"
