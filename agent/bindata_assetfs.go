@@ -147,7 +147,7 @@ func web_uiV1IndexHtml() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/index.html", size: 30177, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/index.html", size: 30177, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -167,7 +167,7 @@ func web_uiV1StaticAndroidChrome192x192Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/android-chrome-192x192.png", size: 18250, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/android-chrome-192x192.png", size: 18250, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -187,7 +187,7 @@ func web_uiV1StaticAndroidChrome512x512Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/android-chrome-512x512.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/android-chrome-512x512.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -207,7 +207,7 @@ func web_uiV1StaticAppleTouchIcon114x114Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-114x114.png", size: 15576, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-114x114.png", size: 15576, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -227,7 +227,7 @@ func web_uiV1StaticAppleTouchIcon120x120Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-120x120.png", size: 16251, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-120x120.png", size: 16251, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -247,7 +247,7 @@ func web_uiV1StaticAppleTouchIcon144x144Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-144x144.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-144x144.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -267,7 +267,7 @@ func web_uiV1StaticAppleTouchIcon152x152Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-152x152.png", size: 23769, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-152x152.png", size: 23769, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -287,7 +287,7 @@ func web_uiV1StaticAppleTouchIcon57x57Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-57x57.png", size: 5158, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-57x57.png", size: 5158, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -307,7 +307,7 @@ func web_uiV1StaticAppleTouchIcon60x60Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-60x60.png", size: 5522, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-60x60.png", size: 5522, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -327,7 +327,7 @@ func web_uiV1StaticAppleTouchIcon72x72Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-72x72.png", size: 7289, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-72x72.png", size: 7289, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -347,7 +347,7 @@ func web_uiV1StaticAppleTouchIcon76x76Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-76x76.png", size: 8031, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon-76x76.png", size: 8031, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -367,7 +367,7 @@ func web_uiV1StaticAppleTouchIconPng() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon.png", size: 8285, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/apple-touch-icon.png", size: 8285, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -387,7 +387,7 @@ func web_uiV1StaticApplicationMinJs() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/application.min.js", size: 771162, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/application.min.js", size: 771162, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -407,7 +407,7 @@ func web_uiV1StaticBaseCss() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/base.css", size: 42550, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/base.css", size: 42550, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -427,7 +427,7 @@ func web_uiV1StaticBaseCssMap() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/base.css.map", size: 20314, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/base.css.map", size: 20314, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -447,7 +447,7 @@ func web_uiV1StaticBootstrapMinCss() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/bootstrap.min.css", size: 90287, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/bootstrap.min.css", size: 90287, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -467,7 +467,7 @@ func web_uiV1StaticConsulLogoPng() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/consul-logo.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/consul-logo.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -487,7 +487,7 @@ func web_uiV1StaticFavicon128Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon-128.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon-128.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -507,7 +507,7 @@ func web_uiV1StaticFavicon16x16Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon-16x16.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon-16x16.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -527,7 +527,7 @@ func web_uiV1StaticFavicon196x196Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon-196x196.png", size: 37174, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon-196x196.png", size: 37174, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -547,7 +547,7 @@ func web_uiV1StaticFavicon32x32Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon-32x32.png", size: 2075, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon-32x32.png", size: 2075, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -567,7 +567,7 @@ func web_uiV1StaticFavicon96x96Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon-96x96.png", size: 10171, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon-96x96.png", size: 10171, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -587,7 +587,7 @@ func web_uiV1StaticFaviconIco() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon.ico", size: 34494, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon.ico", size: 34494, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -607,7 +607,7 @@ func web_uiV1StaticFaviconPng() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/favicon.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/favicon.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -627,7 +627,7 @@ func web_uiV1StaticLoadingCylonPinkSvg() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/loading-cylon-pink.svg", size: 983, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/loading-cylon-pink.svg", size: 983, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -647,7 +647,7 @@ func web_uiV1StaticMstile144x144Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/mstile-144x144.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/mstile-144x144.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -667,7 +667,7 @@ func web_uiV1StaticMstile150x150Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/mstile-150x150.png", size: 64646, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/mstile-150x150.png", size: 64646, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -687,7 +687,7 @@ func web_uiV1StaticMstile310x150Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/mstile-310x150.png", size: 112362, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/mstile-310x150.png", size: 112362, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -707,7 +707,7 @@ func web_uiV1StaticMstile310x310Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/mstile-310x310.png", size: 201893, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/mstile-310x310.png", size: 201893, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -727,7 +727,7 @@ func web_uiV1StaticMstile70x70Png() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/mstile-70x70.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/mstile-70x70.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -747,7 +747,7 @@ func web_uiV1StaticSafariPinnedTabSvg() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/safari-pinned-tab.svg", size: 3798, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/safari-pinned-tab.svg", size: 3798, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -767,7 +767,7 @@ func web_uiV1StaticTadaPng() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v1/static/tada.png", size: 1767, mode: os.FileMode(420), modTime: time.Unix(1532966389, 0)}
+	info := bindataFileInfo{name: "web_ui/v1/static/tada.png", size: 1767, mode: os.FileMode(420), modTime: time.Unix(1532966898, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -787,7 +787,7 @@ func web_uiV2AssetsAndroidChrome192x192501b0811835ea92d42937aaf9edfbe08Png() (*a
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/android-chrome-192x192-501b0811835ea92d42937aaf9edfbe08.png", size: 18250, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/android-chrome-192x192-501b0811835ea92d42937aaf9edfbe08.png", size: 18250, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -807,7 +807,7 @@ func web_uiV2AssetsAndroidChrome512x512707625c5eb04f602ade1f89a8868a329Png() (*a
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/android-chrome-512x512-707625c5eb04f602ade1f89a8868a329.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/android-chrome-512x512-707625c5eb04f602ade1f89a8868a329.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -827,7 +827,7 @@ func web_uiV2AssetsAppleTouchIcon114x11449e20f98710f64b0cae7545628a94496Png() (*
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-114x114-49e20f98710f64b0cae7545628a94496.png", size: 15576, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-114x114-49e20f98710f64b0cae7545628a94496.png", size: 15576, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -847,7 +847,7 @@ func web_uiV2AssetsAppleTouchIcon120x120C9cc4fc809a6cbff9b9c261c70309819Png() (*
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-120x120-c9cc4fc809a6cbff9b9c261c70309819.png", size: 16251, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-120x120-c9cc4fc809a6cbff9b9c261c70309819.png", size: 16251, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -867,7 +867,7 @@ func web_uiV2AssetsAppleTouchIcon144x144Ac561ffa84c7e8ce1fe68d70f1c16d1dPng() (*
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-144x144-ac561ffa84c7e8ce1fe68d70f1c16d1d.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-144x144-ac561ffa84c7e8ce1fe68d70f1c16d1d.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -887,7 +887,7 @@ func web_uiV2AssetsAppleTouchIcon152x15208c9aa1c11a83650b824e3549b33a832Png() (*
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-152x152-08c9aa1c11a83650b824e3549b33a832.png", size: 23769, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-152x152-08c9aa1c11a83650b824e3549b33a832.png", size: 23769, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -907,7 +907,7 @@ func web_uiV2AssetsAppleTouchIcon57x57Ae96d6d27e61e25514af459bc8b20960Png() (*as
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-57x57-ae96d6d27e61e25514af459bc8b20960.png", size: 5158, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-57x57-ae96d6d27e61e25514af459bc8b20960.png", size: 5158, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -927,7 +927,7 @@ func web_uiV2AssetsAppleTouchIcon60x60522fca33a44f77c679561313def843b9Png() (*as
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-60x60-522fca33a44f77c679561313def843b9.png", size: 5522, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-60x60-522fca33a44f77c679561313def843b9.png", size: 5522, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -947,7 +947,7 @@ func web_uiV2AssetsAppleTouchIcon72x72Da5dd17cb4f094262b19223464fc9541Png() (*as
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-72x72-da5dd17cb4f094262b19223464fc9541.png", size: 7289, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-72x72-da5dd17cb4f094262b19223464fc9541.png", size: 7289, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -967,7 +967,7 @@ func web_uiV2AssetsAppleTouchIcon76x76C5fff53d5f3e96dbd2fe49c5cc472022Png() (*as
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-76x76-c5fff53d5f3e96dbd2fe49c5cc472022.png", size: 8031, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-76x76-c5fff53d5f3e96dbd2fe49c5cc472022.png", size: 8031, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -987,7 +987,7 @@ func web_uiV2AssetsAppleTouchIconD2b583b1104a1e6810fb3984f8f132aePng() (*asset, 
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-d2b583b1104a1e6810fb3984f8f132ae.png", size: 8285, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/apple-touch-icon-d2b583b1104a1e6810fb3984f8f132ae.png", size: 8285, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1007,7 +1007,7 @@ func web_uiV2AssetsConsulLogo707625c5eb04f602ade1f89a8868a329Png() (*asset, erro
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/consul-logo-707625c5eb04f602ade1f89a8868a329.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/consul-logo-707625c5eb04f602ade1f89a8868a329.png", size: 58433, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1027,7 +1027,7 @@ func web_uiV2AssetsConsulUi5831e84e0533feb57a19bfe0e8ce47b2Css() (*asset, error)
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/consul-ui-5831e84e0533feb57a19bfe0e8ce47b2.css", size: 57270, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/consul-ui-5831e84e0533feb57a19bfe0e8ce47b2.css", size: 57270, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1047,7 +1047,7 @@ func web_uiV2AssetsConsulUi78893a80c2093ff76e71dcadd8d12f62Js() (*asset, error) 
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/consul-ui-78893a80c2093ff76e71dcadd8d12f62.js", size: 241055, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/consul-ui-78893a80c2093ff76e71dcadd8d12f62.js", size: 241055, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1067,7 +1067,7 @@ func web_uiV2AssetsFavicon12808e1368e84f412f6ad30279d849b1df9Png() (*asset, erro
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-128-08e1368e84f412f6ad30279d849b1df9.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-128-08e1368e84f412f6ad30279d849b1df9.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1087,7 +1087,7 @@ func web_uiV2AssetsFavicon16x16672c31374646b24b235b9511857cdadePng() (*asset, er
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-16x16-672c31374646b24b235b9511857cdade.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-16x16-672c31374646b24b235b9511857cdade.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1107,7 +1107,7 @@ func web_uiV2AssetsFavicon196x19657be5a82d3da06c261f9e4eb972a8a3aPng() (*asset, 
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-196x196-57be5a82d3da06c261f9e4eb972a8a3a.png", size: 37174, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-196x196-57be5a82d3da06c261f9e4eb972a8a3a.png", size: 37174, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1127,7 +1127,7 @@ func web_uiV2AssetsFavicon32x32646753a205c6a6db7f93d0d1ba30bd93Png() (*asset, er
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-32x32-646753a205c6a6db7f93d0d1ba30bd93.png", size: 2075, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-32x32-646753a205c6a6db7f93d0d1ba30bd93.png", size: 2075, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1147,7 +1147,7 @@ func web_uiV2AssetsFavicon672c31374646b24b235b9511857cdadePng() (*asset, error) 
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-672c31374646b24b235b9511857cdade.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-672c31374646b24b235b9511857cdade.png", size: 821, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1167,7 +1167,7 @@ func web_uiV2AssetsFavicon96x966f8f8393df02b51582417746da41b274Png() (*asset, er
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-96x96-6f8f8393df02b51582417746da41b274.png", size: 10171, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon-96x96-6f8f8393df02b51582417746da41b274.png", size: 10171, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1187,7 +1187,7 @@ func web_uiV2AssetsFaviconIco() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/favicon.ico", size: 34494, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/favicon.ico", size: 34494, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1207,7 +1207,7 @@ func web_uiV2AssetsLoadingCylonPinkSvg() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/loading-cylon-pink.svg", size: 983, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/loading-cylon-pink.svg", size: 983, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1227,7 +1227,7 @@ func web_uiV2AssetsMstile144x144Ac561ffa84c7e8ce1fe68d70f1c16d1dPng() (*asset, e
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-144x144-ac561ffa84c7e8ce1fe68d70f1c16d1d.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-144x144-ac561ffa84c7e8ce1fe68d70f1c16d1d.png", size: 20027, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1247,7 +1247,7 @@ func web_uiV2AssetsMstile150x1506b13ab220a09a9e72328a3b05d5b9eecPng() (*asset, e
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-150x150-6b13ab220a09a9e72328a3b05d5b9eec.png", size: 64646, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-150x150-6b13ab220a09a9e72328a3b05d5b9eec.png", size: 64646, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1267,7 +1267,7 @@ func web_uiV2AssetsMstile310x150Ccc673174b188a92f1e78bc25aa6f3f8Png() (*asset, e
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-310x150-ccc673174b188a92f1e78bc25aa6f3f8.png", size: 112362, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-310x150-ccc673174b188a92f1e78bc25aa6f3f8.png", size: 112362, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1287,7 +1287,7 @@ func web_uiV2AssetsMstile310x31049242d1935854126c10457d1cdb1762bPng() (*asset, e
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-310x310-49242d1935854126c10457d1cdb1762b.png", size: 201893, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-310x310-49242d1935854126c10457d1cdb1762b.png", size: 201893, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1307,7 +1307,7 @@ func web_uiV2AssetsMstile70x7008e1368e84f412f6ad30279d849b1df9Png() (*asset, err
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-70x70-08e1368e84f412f6ad30279d849b1df9.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/mstile-70x70-08e1368e84f412f6ad30279d849b1df9.png", size: 11154, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1327,7 +1327,7 @@ func web_uiV2AssetsSafariPinnedTabSvg() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/safari-pinned-tab.svg", size: 3798, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/safari-pinned-tab.svg", size: 3798, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1347,7 +1347,7 @@ func web_uiV2AssetsVendorC3a9380433ef2f2efb4ed437d3b54b31Css() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/vendor-c3a9380433ef2f2efb4ed437d3b54b31.css", size: 5357, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/vendor-c3a9380433ef2f2efb4ed437d3b54b31.css", size: 5357, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1367,12 +1367,12 @@ func web_uiV2AssetsVendorFde82111a09b6c6f4c6d2c876b3dc13bJs() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/assets/vendor-fde82111a09b6c6f4c6d2c876b3dc13b.js", size: 1364694, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/assets/vendor-fde82111a09b6c6f4c6d2c876b3dc13b.js", size: 1364694, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
 
-var _web_uiV2IndexHtml = []byte("\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff\xa4\x58\x5f\x73\xdb\xb8\x11\x7f\xcf\xa7\x40\xd9\xf1\x5b\xb1\x02\x16\xff\xaf\x92\x67\x5c\xc7\x77\x97\xce\x39\xce\x24\x4e\xe6\xee\x29\x43\x91\x90\xc5\x2b\x25\xaa\x24\x2d\xc7\xfe\xf4\x9d\x05\x28\x59\xce\xb9\x37\xd3\xe9\x83\xa1\x25\x76\xf1\xdb\xff\x0b\x8c\xe7\x7f\x79\x7b\x73\x79\xfb\xdb\x87\x2b\xb6\x1e\x37\xed\xf9\x9b\x39\xfd\xb0\xaa\x2d\x87\x61\x51\xc4\xcd\x32\xf6\xbc\xed\xca\xba\xd9\xde\x15\xe7\x6f\x18\x9b\xaf\x63\x59\x13\xc1\xd8\x7c\x13\xc7\x92\x55\xeb\xb2\x1f\xe2\xb8\x28\xee\xc7\x15\xf7\xc5\x29\x6b\x3d\x8e\x3b\x1e\xff\x7d\xdf\xec\x17\xc5\xaf\xfc\xf3\x05\xbf\xec\x36\xbb\x72\x6c\x96\x6d\x2c\x58\xd5\x6d\xc7\xb8\x1d\x17\xc5\xbb\xab\x45\xac\xef\xe2\xe1\xe4\xd8\x8c\x6d\x3c\xbf\xec\xb6\xc3\x7d\xcb\x96\x8f\xec\xe7\x72\x58\x37\x97\x5d\xbf\x9b\xcf\x32\xeb\x44\xc1\xb6\xdc\xc4\x45\x51\xc7\xa1\xea\x9b\xdd\xd8\x74\xdb\x13\xd8\xe2\x8f\x82\xfb\x26\x3e\xec\xba\x7e\x3c\x91\x7a\x68\xea\x71\xbd\xa8\xe3\xbe\xa9\x22\x4f\x1f\x7f\x63\xcd\xb6\x19\x9b\xb2\xe5\x43\x55\xb6\x71\x21\x8b\xf3\x37\x09\xe9\xcd\x29\x54\x95\xec\xe3\xf7\xcd\xac\xea\xb6\xab\xe6\x6e\x16\xb7\xfb\xa6\xef\xb6\x9b\xb8\x3d\x85\x3f\x73\xff\x38\x43\xdc\x74\xf5\x7d\x1b\x3f\xf4\x71\xd5\x7c\x3b\x43\x3c\x53\x17\x67\x88\x47\x04\xda\xc1\xcb\x33\xc4\x13\x88\xa3\xd4\xae\xef\xea\xfb\x8a\x5c\x3b\x8a\xf5\x5d\x37\x7e\xfe\xf8\xcb\x51\x64\x76\xdf\xcc\x8e\xcc\xb6\xab\x4a\x92\xbe\x7d\xdc\xc5\xa3\x44\x79\x3f\x76\x47\x89\x2b\x4a\xe9\xd5\xfb\x2f\x13\x37\x19\xf8\xe3\xd5\xc5\xed\xe7\x8f\x57\x9f\x4e\xf7\xea\x81\x37\x9b\x5d\xdf\xed\x63\xcd\xcb\xdf\xcb\xc9\xf0\xb1\xbf\x8f\x67\xee\xed\x04\xf5\xeb\xed\xd5\xfb\xb7\x5f\x3f\x7c\xbc\xb9\xbd\xa1\x0a\x7a\x71\xfe\x6d\x39\x4e\x16\xac\xca\x76\x48\x87\x0e\xe7\x2e\x3e\x7c\x38\x95\xa4\x88\xfe\x49\x58\xf6\xb1\x1f\x26\xff\x93\x04\x02\x82\xa0\xaf\x03\x5c\x1f\x87\xe6\x29\x7e\x8a\x3d\x25\xf1\x6d\x5c\x95\xf7\xed\x38\x9c\x2a\x68\xb6\xbf\xc7\x14\xc3\x1f\xcb\x6a\xec\xfa\x26\x1e\xb8\x86\xb8\x54\x15\x47\x65\x94\xb9\xbe\x6b\xdb\xd8\x9f\x6c\x6d\x76\xdd\x76\x4a\x8a\x79\xf6\xe2\xf2\xe6\xfd\xa7\xcf\xbf\x7c\xfd\xe9\xdd\xed\xd7\x4f\x3f\x5f\x1c\xcd\x93\x66\x55\x2d\x97\x36\xd6\x47\x80\x49\xf0\xcb\xd5\xc7\x4f\xef\x6e\xde\x3f\x0b\x02\x02\x7e\x2f\xf4\xf6\xe6\xf2\xf3\xf5\xd5\xfb\xdb\x8b\xdb\x77\x37\xef\xbf\x9e\xa6\x99\x9a\x69\x38\x53\x17\xb3\xd9\xc3\xc3\x03\xe4\x30\x41\xd3\xcd\xea\xae\x1a\xbe\x47\xb9\xbc\xf9\xf0\xdb\xc7\x77\x3f\xfd\x7c\xfb\x27\x08\x6b\xea\xab\xaa\xeb\x77\x50\x75\x9b\xff\x0e\xf0\xdb\xd5\xc5\xc7\xe7\xd0\x0b\xe9\x8f\xa2\xcb\xbe\x7b\x18\x62\xdf\xac\x1e\x4f\x63\x3d\xc6\xe1\x10\xfc\x17\xb5\x12\xbf\x51\xe7\x5d\xec\x76\x6d\x93\x2b\xf4\xa7\xb6\x5b\x96\xed\xcb\x0a\x29\xd8\x6c\xea\xda\xb6\xd9\xfe\x8b\xf5\xb1\x5d\x14\x4d\x45\x6d\x3d\x3e\xee\xe2\xa2\x68\x36\xe5\x5d\x9c\xed\xb6\x77\x05\x5b\xf7\x71\xb5\x28\xa8\xf6\xcb\x61\x88\xe3\x30\x5b\x95\x7b\x12\xe5\x0a\xbf\x29\xe4\x56\x5b\x67\x54\x89\xc2\x54\xb6\xb4\xf5\xd2\xad\x82\xaa\x45\x2d\x97\xa5\x12\xcb\x3a\x28\x48\x20\x54\x37\xc3\xa2\x48\x47\x8a\xff\x5b\xb3\xb4\xdf\xa4\xe5\xd6\x61\xa5\xa4\x72\xda\x6a\xbb\x44\xbd\x44\x65\x96\xc1\x48\xe9\x8d\xab\xea\xb2\x8e\x2f\x34\xa7\x23\x87\x01\x93\x55\x37\xdb\x31\xde\xf5\xcd\xf8\xb8\x28\x8a\x6c\xc7\x30\x3e\xb6\x71\x58\xc7\x38\xbe\xa2\x7c\x1f\xb7\x75\xd7\xf3\x4a\x95\x41\x79\xa1\x95\x8a\x2b\x5c\x61\x5c\x2d\x75\xac\xb5\x72\xb5\x5a\x1a\xbd\x54\x12\xaa\x61\x78\xe1\xe1\xff\xa8\xe6\xd8\x96\xdc\x78\x25\xa3\xd7\x51\x18\xa5\x56\x71\x69\x5c\x29\xc3\x72\x15\x45\xf4\x55\xd4\x6e\x89\x93\xa6\x3c\x32\x19\x9b\xcf\x0e\x17\xc6\x7c\xd9\xd5\x8f\x93\x09\xdb\x2e\x8f\xec\xfc\x99\xb6\xea\x66\xcf\x92\x09\x8b\x62\x53\xf6\x77\xcd\xf6\x07\x26\x18\x4d\xae\xbf\x17\xcf\x52\x49\x72\x8d\xe7\xff\x2c\xf7\xe5\xa7\x84\xc0\x3e\xd2\x05\xd3\xc7\x7a\x3e\x5b\xe3\x77\x82\xbb\xf3\x0f\x6d\x2c\x87\xc8\xe2\xb6\x5c\xb6\x91\x9d\x9c\x6a\xb6\xec\xb1\xbb\xef\xd9\x43\x5c\xb2\xa9\x90\xd9\xd8\xb1\xfb\x21\xb2\xe9\xea\xf9\xfc\x0e\xe6\xb3\xdd\x89\x81\xb3\xba\xd9\x4f\xe6\xcf\x5e\xda\x3f\x1f\xf6\x77\x2c\xdf\x24\x85\xb4\xbe\x60\xeb\xd8\xdc\xad\xc7\x45\x61\x54\xc1\xbe\x6d\xda\xed\xb0\x28\xa8\xf9\x7e\xc8\x9d\xf7\xa0\xa0\xeb\xef\x66\x28\x84\x98\x0d\xfb\xbb\xe2\x7c\x7e\xc7\x56\x4d\xdb\x2e\x8a\xbf\x06\x19\x7e\xbc\xf0\x45\xfa\xe4\xfd\x3d\x05\x23\xee\xe3\xb6\xab\xeb\xe2\x7c\xbe\x2b\xc7\x35\xab\x17\xc5\x35\x5a\x10\xce\x33\x85\x20\xb1\x34\x60\xbc\x65\x79\x15\x4c\x32\x49\xb4\x73\xdc\x80\x09\x21\xd3\xd3\x2a\x88\xcf\x0f\x3b\xf6\x5a\x39\x10\x22\x30\x0c\xa0\xd0\x97\x08\xc6\xb2\xb4\x64\x14\x22\xf9\x61\xd3\xc8\x69\xcd\x18\x47\xd9\x6b\x6d\x21\x48\xcb\x94\x04\x6b\xc3\x1f\x30\x40\x18\xc9\x01\x65\xc5\x41\xa0\x07\x61\x6d\x26\xa4\xe2\xc4\x02\x94\xd7\x5a\x83\xf1\x9e\xa1\x01\x61\xb3\x11\x86\xe5\xf5\xa0\xca\x3a\xe4\x10\x02\x26\x0b\xfc\xb4\x66\x26\x48\x81\x1c\xc1\xeb\x7c\x46\x4f\x6b\x62\x32\x0d\xd6\x59\x70\x56\x57\x20\x1c\x92\x8f\x20\x3c\xd9\xe9\x40\xa0\x63\xb2\x44\xd0\x56\xb1\xbc\x66\x3c\x09\x01\x09\x4a\x38\x75\x6d\x14\x04\x85\xe4\x99\x16\x48\x86\x69\xc7\xf2\x7a\x30\x2c\x64\xd1\x1c\xa0\x30\xad\x07\xa6\xb0\x9a\x44\xb2\x37\x2f\x8f\x32\x84\xa0\x3d\xc9\xb8\xb4\x3f\x2d\x07\x9e\x44\x72\xd2\x49\x0b\xd6\x6a\xfa\x4b\x1c\x41\x11\x03\x44\x7f\x6d\x24\x78\x3a\x63\x40\x0a\xf5\x4a\xda\xa4\x20\xec\xa0\x4d\x05\x42\x69\x40\xe9\x41\x68\x05\x5a\x05\xf2\x1b\xac\xf1\xaf\x7a\x23\x15\x99\x8a\xde\x5d\xeb\x00\xc1\x68\xa6\x05\x48\xf9\x47\x05\xa0\xa4\xe6\x12\x84\x72\x29\xab\xa0\x28\xa9\x12\x3d\x38\x94\x9c\x98\x2c\x31\xaf\xb5\x87\xe0\x34\x93\x16\x7c\x78\x05\x25\x38\xae\x40\x7b\x57\x01\x5a\x0d\x5a\x5b\x50\xce\x50\xbc\x40\x49\xc7\x24\x68\xf7\xb2\x9c\x72\x7a\xd0\x93\xd9\x42\xf8\x62\xf6\xb2\x1f\x0c\x5a\x66\x10\xac\x50\x15\x97\x1a\x54\x50\x4c\x70\xea\x13\xcb\xa5\x04\x63\xdd\xf4\x81\x06\xbc\xb2\x97\xa0\xad\x65\x12\x41\x07\x4f\x3f\x52\x51\xb2\x25\xcb\x40\x44\x96\x68\x20\x28\xcb\xa6\x9f\x9c\x1b\x99\x0e\x33\x03\x4a\xb8\x96\x2b\x90\xd6\x31\x0d\x52\xba\x0b\x14\x10\x2c\xb2\xe9\x47\x64\x79\x07\x4a\x68\xe6\x01\xd5\xa5\x14\x20\x83\x66\x52\x82\x93\x8a\x19\x70\x4c\x7a\xa0\xee\x74\x52\x93\x56\x67\x15\x45\x53\x6a\xe6\xc0\x5b\x64\x1a\xb4\x27\x75\xc2\xd0\x19\x13\x48\xdc\x28\x5d\xbe\xa6\x07\x25\xf8\x40\x09\x44\xd7\x92\x4d\x9e\x6c\x42\x95\x3c\xf0\x92\x4d\x3f\x53\x04\x8f\x1e\xc8\xa7\x6b\x2b\x99\x12\x20\xcd\x17\xe9\xa8\x20\x2b\xc1\x75\x46\xa7\x86\xe2\x0e\xbc\x61\x01\x74\x98\x48\x04\xed\xa9\x14\x0d\x08\xed\x41\xa1\x65\x0e\xd0\x20\xf8\x60\x5a\x0e\xc6\x52\xc3\x69\xa5\x2a\xb2\xc4\x6a\x0e\x5a\x58\xae\xc1\x7a\xcf\xc1\x06\xc9\x2d\x18\x95\x29\x4a\xbb\x65\xa4\xcc\x0a\xcf\x24\x20\x4e\xa4\xa6\xd2\xdd\x4b\x01\x5a\x62\x25\xc8\x0c\x4f\x7c\x89\x98\x59\xd4\xd1\xc2\x4d\xb4\x04\xaf\xa9\x6d\x35\x28\xeb\x38\xa0\xd7\xec\xa8\xa2\x05\x93\x63\x98\xcd\x41\xa1\xc1\x38\xae\xc1\x59\x4f\xe6\xf2\xa3\xe1\x97\x56\xa5\xe1\xa1\x3c\xa3\x60\x18\x90\x12\xd9\x21\x2c\x4f\x1b\x65\xc1\x0b\xea\x9e\x8a\xf4\x08\xeb\xb9\x04\x2f\x90\x72\x24\xb9\x07\x1d\x54\x26\x2d\xd8\xc0\x44\xda\xd1\x5c\x81\xd3\x38\xd1\xc4\xdd\x73\x03\x42\x60\x8a\xae\xb0\x54\xda\x5e\xa8\xc4\x61\xcf\x42\x2c\x43\xb0\x0c\x4a\x10\x8a\x3d\x2b\xd8\x13\x82\x7a\xda\x70\x0d\xde\xd3\x64\x97\xd6\x54\x82\x3c\x53\x8e\x5a\x51\x20\x05\x55\x5a\xae\xc0\x0a\x9b\xe9\x21\x7f\x50\xfc\xfc\x44\xa6\xfd\xbd\xa1\x49\x98\xc2\x8b\x8a\xac\x11\x02\x13\xc7\xb1\x67\x29\x37\x64\x24\x3a\xcc\x9e\x41\x1d\xf9\xa2\xd0\x3f\x6d\xd0\x80\x0b\xd4\x39\xc6\xfa\x75\x36\xeb\x0b\xaa\x34\x6c\x05\x59\x64\x1c\x07\x4d\x63\xc2\x78\x42\x31\x56\x1d\x69\x14\x92\x09\xae\x40\x11\x86\x42\x8a\x4e\x4a\xb3\xb5\x7e\x2f\xc9\x73\x77\x00\x94\x0e\x9c\x37\x6b\x05\x0e\x6d\x9b\x1a\x82\x84\x2a\x04\x9d\xa0\x11\xe9\x5e\x53\x69\x8e\xa6\xbe\x91\x07\x5a\x01\x6a\x93\x6a\x43\x0b\x9a\x17\x4a\xfa\x89\x36\x34\x3a\xf7\x34\x20\x8c\x7b\xda\x48\x0f\x68\xb9\x01\xe7\x4c\x25\x98\x02\x8f\x64\xa6\xb4\xc8\x2c\x48\x8f\xdc\x81\x30\x07\x1a\x41\x78\x95\xaa\x36\x20\x39\xe7\x3d\xb7\xe0\x92\xbc\x0a\x2d\x58\x0a\xb2\xf3\x58\x49\xb0\x34\x6c\x3d\xc5\xcd\x0b\xea\x1c\x4d\x5a\x65\x22\x52\x6b\x50\xcb\x52\x2f\x25\x90\x89\x94\x10\xd2\xc4\x4a\xdd\x00\x48\x1b\x5e\x51\xcc\x85\xe1\x69\xaa\xe5\xea\x4d\x09\x49\x39\xa0\x86\xd7\x13\x65\x01\x51\xa5\x98\x06\x4f\x09\x77\xa8\xc8\x29\x65\xa8\x43\x03\x4e\x74\xaa\xbb\x14\x14\x69\x2d\xa0\x4e\x66\x99\xd4\x2e\x64\x09\x15\x01\xdd\x19\x5c\xd2\x47\x6a\x28\x4e\xcd\x61\xa9\xb7\x03\x69\xb2\x3e\x93\x34\x69\x34\x4d\x57\xb2\x3c\x05\x22\x8f\x06\x09\x4e\xd0\xc5\x4c\x89\x76\x20\x31\x6d\xd0\xb5\xe8\xd2\xc5\x4c\xfa\xb4\x0e\x34\xda\x2d\xd1\x81\x32\x23\x83\xcd\xa4\xa5\x6b\xe0\x69\x93\x12\x43\x03\x5c\x28\xb5\x4e\x55\x40\x35\xe1\x55\x45\xb0\xc2\x38\xd0\x5a\x26\x05\xe4\xa7\xb1\xea\x48\xa3\xa0\x71\x98\xaa\x8a\x83\x53\x34\x63\x85\xa7\x78\x59\xeb\x0f\x85\x44\x78\x7e\x2f\x03\x35\xf5\x9a\xe7\xb2\x22\xd7\x65\x12\x73\x34\x2a\xb4\xd6\x79\x22\x19\x30\x18\xd2\xf5\x9e\x1b\x14\x27\x9a\x4a\x2b\x0f\x2f\x2d\x1c\x4f\xa5\x35\xd1\xa9\xb4\x26\x55\x4f\xd7\x34\x86\x95\x03\x13\x54\xae\x66\xff\x25\x50\xa8\x7f\xa1\xfd\xb0\x47\x4f\x9c\x27\xba\xc4\x66\x77\xe7\x73\x7a\x05\x1e\x5e\x92\xf9\x79\x3a\xf4\xd5\x6b\xaf\xfc\x55\x1d\x3d\x4a\x29\x4b\x11\x96\xb6\xb2\x2b\x5d\xd9\x1a\x2b\xef\xec\x52\xd5\x95\x54\x4b\xf8\x7d\x28\x08\xee\xc5\xdb\xf4\x75\xc4\xe7\x07\xbd\xf3\x74\x41\x7b\x51\xa1\x08\x6a\xb5\x72\x36\x3a\x59\x57\x65\x5d\xfb\x5a\xe2\xca\xe2\x77\xa0\x6f\x8e\xaf\xf5\xa6\x3e\xfc\x83\x68\x59\x0e\x4d\xc5\xeb\xbe\xdb\xd5\xdd\xc3\x96\x3f\x74\xfd\x66\xdd\xb5\x91\x8e\x4d\x8f\xe6\xf9\x2c\xbf\xfe\xe7\xb3\xfc\x5f\xa6\xff\x04\x00\x00\xff\xff\xe1\x71\x7a\x81\x76\x12\x00\x00")
+var _web_uiV2IndexHtml = []byte("\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff\xa4\x58\x5f\x6f\xe3\x38\x92\x7f\xef\x4f\xc1\xd3\x21\x4f\x77\x2c\x93\xc5\xff\x73\x76\x80\x5c\x3a\x33\xd3\x8b\x49\xa7\x91\x4e\x37\x66\x9e\x1a\xb2\x44\xc7\x9a\x95\x2d\xaf\xa4\x38\x9d\x7c\xfa\x45\x91\xb2\xe3\xcc\x64\x07\x58\xec\x43\xe8\x12\xab\xf8\xab\xff\x45\x22\xf3\xff\x7a\x7f\x73\x79\xf7\xdb\xa7\x2b\xb6\x1e\x37\xed\xf9\xbb\x39\xfd\xb0\xaa\x2d\x87\x61\x51\xc4\xcd\x32\xf6\xbc\xed\xca\xba\xd9\xde\x17\xe7\xef\x18\x9b\xaf\x63\x59\x13\xc1\xd8\x7c\x13\xc7\x92\x55\xeb\xb2\x1f\xe2\xb8\x28\x1e\xc6\x15\xf7\xc5\x29\x6b\x3d\x8e\x3b\x1e\xff\xf1\xd0\xec\x17\xc5\xaf\xfc\xcb\x05\xbf\xec\x36\xbb\x72\x6c\x96\x6d\x2c\x58\xd5\x6d\xc7\xb8\x1d\x17\xc5\x87\xab\x45\xac\xef\xe3\xe1\xe4\xd8\x8c\x6d\x3c\xbf\xec\xb6\xc3\x43\xcb\x96\x4f\xec\xe7\x72\x58\x37\x97\x5d\xbf\x9b\xcf\x32\xeb\x44\xc1\xb6\xdc\xc4\x45\x51\xc7\xa1\xea\x9b\xdd\xd8\x74\xdb\x13\xd8\xe2\xcf\x82\xfb\x26\x3e\xee\xba\x7e\x3c\x91\x7a\x6c\xea\x71\xbd\xa8\xe3\xbe\xa9\x22\x4f\x1f\xff\xcb\x9a\x6d\x33\x36\x65\xcb\x87\xaa\x6c\xe3\x42\x16\xe7\xef\x12\xd2\xbb\x53\xa8\x2a\xd9\xc7\x1f\x9a\x59\xd5\x6d\x57\xcd\xfd\x2c\x6e\xf7\x4d\xdf\x6d\x37\x71\x7b\x0a\x7f\xe6\xfe\xff\x0c\x71\xd3\xd5\x0f\x6d\xfc\xd4\xc7\x55\xf3\xfd\x0c\xf1\x4c\x5d\x9c\x21\x1e\x11\x68\x07\x2f\xcf\x10\x4f\x20\x8e\x52\xbb\xbe\xab\x1f\x2a\x72\xed\x28\xd6\x77\xdd\xf8\xe5\xf6\x97\xa3\xc8\xec\xa1\x99\x1d\x99\x6d\x57\x95\x24\x7d\xf7\xb4\x8b\x47\x89\xf2\x61\xec\x8e\x12\x57\x94\xd2\xab\x8f\x5f\x27\x6e\x32\xf0\xc7\xab\x8b\xbb\x2f\xb7\x57\x9f\x4f\xf7\xea\x81\x37\x9b\x5d\xdf\xed\x63\xcd\xcb\xdf\xcb\xc9\xf0\xb1\x7f\x88\x67\xee\xfd\x04\xf5\xeb\xdd\xd5\xc7\xf7\xdf\x3e\xdd\xde\xdc\xdd\x50\x05\xbd\x3a\xff\xbe\x1c\x27\x0b\x56\x65\x3b\xa4\x43\x87\x73\x17\x9f\x3e\x9d\x4a\x52\x44\xff\x22\x2c\xfb\xd8\x0f\x93\xff\x49\x02\x01\x41\xd0\xd7\x01\xae\x8f\x43\xf3\x1c\x3f\xc7\x9e\x92\xf8\x3e\xae\xca\x87\x76\x1c\x4e\x15\x34\xdb\xdf\x63\x8a\xe1\x8f\x65\x35\x76\x7d\x13\x0f\x5c\x43\x5c\xaa\x8a\xa3\x32\xca\x5c\xdf\xb5\x6d\xec\x4f\xb6\x36\xbb\x6e\x3b\x25\xc5\xbc\x78\x71\x79\xf3\xf1\xf3\x97\x5f\xbe\xfd\xf4\xe1\xee\xdb\xe7\x9f\x2f\x8e\xe6\x85\xa5\x8e\xc1\x97\xcb\xe3\xf9\x49\xee\xeb\xd5\xed\xe7\x0f\x37\x1f\x8f\x72\x12\x10\xf0\x7f\x26\xd8\x53\xc1\xf7\x37\x97\x5f\xae\xaf\x3e\xde\x5d\xdc\x7d\xb8\xf9\xf8\xed\x34\xd3\xd4\x4f\xc3\x99\xba\x98\xcd\x1e\x1f\x1f\x21\x47\x0a\x9a\x6e\x56\x77\xd5\xf0\x47\x94\xcb\x9b\x4f\xbf\xdd\x7e\xf8\xe9\xe7\xbb\xbf\x40\x58\x53\x6b\x55\x5d\xbf\x83\xaa\xdb\xfc\x6b\x80\xdf\xae\x2e\x6e\x5f\xa2\x2f\xa4\x3f\x8a\x2e\xfb\xee\x71\x88\x7d\xb3\x7a\x3a\x0d\xf7\x18\x87\x43\xfc\x5f\x95\x4b\xfc\x4e\xcd\x77\xb1\xdb\xb5\x4d\x2e\xd2\x9f\xda\x6e\x59\xb6\xaf\x8b\xa4\x60\xb3\xa9\x71\xdb\x66\xfb\x77\xd6\xc7\x76\x51\x34\x15\x75\xf6\xf8\xb4\x8b\x8b\xa2\xd9\x94\xf7\x71\xb6\xdb\xde\x17\x6c\xdd\xc7\xd5\xa2\xa0\xf2\x2f\x87\x21\x8e\xc3\x6c\x55\xee\x49\x94\x2b\xfc\xae\x90\x5b\x6d\x9d\x51\x25\x0a\x53\xd9\xd2\xd6\x4b\xb7\x0a\xaa\x16\xb5\x5c\x96\x4a\x2c\xeb\xa0\x20\x81\x50\xe9\x0c\x8b\x22\x1d\x29\xfe\x63\xcd\xd2\x7e\x97\x96\x5b\x87\x95\x92\xca\x69\xab\xed\x12\xf5\x12\x95\x59\x06\x23\xa5\x37\xae\xaa\xcb\x3a\xbe\xd2\x9c\x8e\x1c\x66\x4c\x56\xdd\x6c\xc7\x78\xdf\x37\xe3\xd3\xa2\x28\xb2\x1d\xc3\xf8\xd4\xc6\x61\x1d\xe3\xf8\x86\xf2\x7d\xdc\xd6\x5d\xcf\x2b\x55\x06\xe5\x85\x56\x2a\xae\x70\x85\x71\xb5\xd4\xb1\xd6\xca\xd5\x6a\x69\xf4\x52\x49\xa8\x86\xe1\x95\x87\xff\xa6\x9a\x63\x67\x72\xe3\x95\x8c\x5e\x47\x61\x94\x5a\xc5\xa5\x71\xa5\x0c\xcb\x55\x14\xd1\x57\x51\xbb\x25\x4e\x9a\xf2\xd4\x64\x6c\x3e\x3b\xdc\x19\xf3\x65\x57\x3f\x4d\x26\x6c\xbb\x3c\xb5\xf3\x67\xda\xaa\x9b\x3d\x4b\x26\x2c\x8a\x4d\xd9\xdf\x37\xdb\x1f\x98\x60\x34\xbc\xfe\xaf\x78\x91\x4a\x92\x6b\x3c\xff\x5b\xb9\x2f\x3f\x27\x04\x76\x4b\x77\x4c\x1f\xeb\xf9\x6c\x8d\x7f\x10\xdc\x9d\x7f\x6a\x63\x39\x44\x16\xb7\xe5\xb2\x8d\xec\xe4\x54\xb3\x65\x4f\xdd\x43\xcf\x1e\xe3\x92\x4d\x85\xcc\xc6\x8e\x3d\x0c\x91\x4d\xb7\xcf\x97\x0f\x30\x9f\xed\x4e\x0c\x9c\xd5\xcd\x7e\x32\x7f\xf6\xda\xfe\xf9\xb0\xbf\x67\xf9\x32\x29\xa4\xf5\x05\x5b\xc7\xe6\x7e\x3d\x2e\x0a\xa3\x0a\xf6\x7d\xd3\x6e\x87\x45\x41\xcd\xf7\x43\xee\xbc\x47\x05\x5d\x7f\x3f\x43\x21\xc4\x6c\xd8\xdf\x17\xe7\xf3\x7b\xb6\x6a\xda\x76\x51\xfc\x77\x90\xe1\xc7\x0b\x5f\xa4\x4f\xde\x3f\x50\x30\xe2\x3e\x6e\xbb\xba\x2e\xce\xe7\xbb\x72\x5c\xb3\x7a\x51\x5c\xa3\x05\xe1\x3c\x53\x08\x12\x4b\x03\xc6\x5b\x96\x57\xc1\x24\x93\x44\x3b\xc7\x0d\x98\x10\x32\x3d\xad\x82\xf8\xfc\xb0\x63\xaf\x95\x03\x21\x02\xc3\x00\x0a\x7d\x89\x60\x2c\x4b\x4b\x46\x21\x92\x1f\x36\x8d\x9c\xd6\x8c\x71\x94\xbd\xd6\x16\x82\xb4\x4c\x49\xb0\x36\xfc\x09\x03\x84\x91\x1c\x50\x56\x1c\x04\x7a\x10\xd6\x66\x42\x2a\x4e\x2c\x40\x79\xad\x35\x18\xef\x19\x1a\x10\x36\x1b\x61\x58\x5e\x0f\xaa\xac\x43\x0e\x21\x60\xb2\xc0\x4f\x6b\x66\x82\x14\xc8\x11\xbc\xce\x67\xf4\xb4\x26\x26\xd3\x60\x9d\x05\x67\x75\x05\xc2\x21\xf9\x08\xc2\x93\x9d\x0e\x04\x3a\x26\x4b\x04\x6d\x15\xcb\x6b\xc6\x93\x10\x90\xa0\x84\x53\xd7\x46\x41\x50\x48\x9e\x69\x81\x64\x98\x76\x2c\xaf\x07\xc3\x42\x16\xcd\x01\x0a\xd3\x7a\x60\x0a\xab\x49\x24\x7b\xf3\xfa\x28\x43\x08\xda\x93\x8c\x4b\xfb\xd3\x72\xe0\x49\x24\x27\x9d\xb4\x60\xad\xa6\xbf\xc4\x11\x14\x31\x40\xf4\xd7\x46\x82\xa7\x33\x06\xa4\x50\x6f\xa4\x4d\x0a\xc2\x0e\xda\x54\x20\x94\x06\x94\x1e\x84\x56\xa0\x55\x20\xbf\xc1\x1a\xff\xa6\x37\x52\x91\xa9\xe8\xdd\xb5\x0e\x10\x8c\x66\x5a\x80\x94\x7f\x56\x00\x4a\x6a\x2e\x41\x28\x97\xb2\x0a\x8a\x92\x2a\xd1\x83\x43\xc9\x89\xc9\x12\xf3\x5a\x7b\x08\x4e\x33\x69\xc1\x87\x37\x50\x82\xe3\x0a\xb4\x77\x15\xa0\xd5\xa0\xb5\x05\xe5\x0c\xc5\x0b\x94\x74\x4c\x82\x76\xaf\xcb\x29\xa7\x07\x3d\x99\x2d\x84\x2f\x66\xaf\xfb\xc1\xa0\x65\x06\xc1\x0a\x55\x71\xa9\x41\x05\xc5\x04\xa7\x3e\xb1\x5c\x4a\x30\xd6\x4d\x1f\x68\xc0\x2b\x7b\x09\xda\x5a\x26\x11\x74\xf0\xf4\x23\x15\x25\x5b\xb2\x0c\x44\x64\x89\x06\x82\xb2\x6c\xfa\xc9\xb9\x91\xe9\x30\x33\xa0\x84\x6b\xb9\x02\x69\x1d\xd3\x20\xa5\xbb\x40\x01\xc1\x22\x9b\x7e\x44\x96\x77\xa0\x84\x66\x1e\x50\x5d\x4a\x01\x32\x68\x26\x25\x38\xa9\x98\x01\xc7\xa4\x07\xea\x4e\x27\x35\x69\x75\x56\x51\x34\xa5\x66\x0e\xbc\x45\xa6\x41\x7b\x52\x27\x0c\x9d\x31\x81\xc4\x8d\xd2\xe5\x5b\x7a\x50\x82\x0f\x94\x40\x74\x2d\xd9\xe4\xc9\x26\x54\xc9\x03\x2f\xd9\xf4\x33\x45\xf0\xe8\x81\x7c\xbe\xb6\x92\x29\x01\xd2\x7c\x95\x8e\x0a\xb2\x12\x5c\x67\x74\x6a\x28\xee\xc0\x1b\x16\x40\x87\x89\x44\xd0\x9e\x4a\xd1\x80\xd0\x1e\x14\x5a\xe6\x00\x0d\x82\x0f\xa6\xe5\x60\x2c\x35\x9c\x56\xaa\x22\x4b\xac\xe6\xa0\x85\xe5\x1a\xac\xf7\x1c\x6c\x90\xdc\x82\x51\x99\xa2\xb4\x5b\x46\xca\xac\xf0\x4c\x02\xe2\x44\x6a\x2a\xdd\xbd\x14\xa0\x25\x56\x82\xcc\xf0\xc4\x97\x88\x99\x45\x1d\x2d\xdc\x44\x4b\xf0\x9a\xda\x56\x83\xb2\x8e\x03\x7a\xcd\x8e\x2a\x5a\x30\x39\x86\xd9\x1c\x14\x1a\x8c\xe3\x1a\x9c\xf5\x64\x2e\x3f\x1a\x7e\x69\x55\x1a\x1e\xca\x33\x0a\x86\x01\x29\x91\x1d\xc2\xf2\xbc\x51\x16\xbc\xa0\xee\xa9\x48\x8f\xb0\x9e\x4b\xf0\x02\x29\x47\x92\x7b\xd0\x41\x65\xd2\x82\x0d\x4c\xa4\x1d\xcd\x15\x38\x8d\x13\x4d\xdc\x3d\x37\x20\x04\xa6\xe8\x0a\x4b\xa5\xed\x85\x4a\x1c\xf6\x22\xc4\x32\x04\xcb\xa0\x04\xa1\xd8\x8b\x82\x3d\x21\xa8\xe7\x0d\xd7\xe0\x3d\x4d\x76\x69\x4d\x25\xc8\x33\xe5\xa8\x15\x05\x52\x50\xa5\xe5\x0a\xac\xb0\x99\x1e\xf2\x07\xc5\xcf\x4f\x64\xda\xdf\x1b\x9a\x84\x29\xbc\xa8\xc8\x1a\x21\x30\x71\x1c\x7b\x91\x72\x43\x46\xa2\xc3\xec\x05\xd4\x91\x2f\x0a\xfd\xf3\x06\x0d\xb8\x40\x9d\x63\xac\x5f\x67\xb3\xbe\xa2\x4a\xc3\x56\x90\x45\xc6\x71\xd0\x34\x26\x8c\x27\x14\x63\xd5\x91\x46\x21\x99\xe0\x0a\x14\x61\x28\xa4\xe8\xa4\x34\x5b\xeb\xf7\x92\x3c\x77\x07\x40\xe9\xc0\x79\xb3\x56\xe0\xd0\xb6\xa9\x21\x48\xa8\x42\xd0\x09\x1a\x91\xee\x35\x95\xe6\x68\xea\x1b\x79\xa0\x15\xa0\x36\xa9\x36\xb4\xa0\x79\xa1\xa4\x9f\x68\x43\xa3\x73\x4f\x03\xc2\xb8\xe7\x8d\xf4\x80\x96\x1b\x70\xce\x54\x82\x29\xf0\x48\x66\x4a\x8b\xcc\x82\xf4\xc8\x1d\x08\x73\xa0\x11\x84\x57\xa9\x6a\x03\x92\x73\xde\x73\x0b\x2e\xc9\xab\xd0\x82\xa5\x20\x3b\x8f\x95\x04\x4b\xc3\xd6\x53\xdc\xbc\xa0\xce\xd1\xa4\x55\x26\x22\xb5\x06\xb5\x2c\xf5\x52\x02\x99\x48\x09\x21\x4d\xac\xd4\x0d\x80\xb4\xe1\x15\xc5\x5c\x18\x9e\xa6\x5a\xae\xde\x94\x90\x94\x03\x6a\x78\x3d\x51\x16\x10\x55\x8a\x69\xf0\x94\x70\x87\x8a\x9c\x52\x86\x3a\x34\xe0\x44\xa7\xba\x4b\x41\x91\xd6\x02\xea\x64\x96\x49\xed\x42\x96\x50\x11\xd0\x9d\xc1\x25\x7d\xa4\x86\xe2\xd4\x1c\x96\x7a\x3b\x90\x26\xeb\x33\x49\x93\x46\xd3\x74\x25\xcb\x53\x20\xf2\x68\x90\xe0\x04\x5d\xcc\x94\x68\x07\x12\xd3\x06\x5d\x8b\x2e\x5d\xcc\xa4\x4f\xeb\x40\xa3\xdd\x12\x1d\x28\x33\x32\xd8\x4c\x5a\xba\x06\x9e\x37\x29\x31\x34\xc0\x85\x52\xeb\x54\x05\x54\x13\x5e\x55\x04\x2b\x8c\x03\xad\x65\x52\x40\x7e\x1a\xab\x8e\x34\x0a\x1a\x87\xa9\xaa\x38\x38\x45\x33\x56\x78\x8a\x97\xb5\xfe\x50\x48\x84\xe7\xf7\x32\x50\x53\xaf\x79\x2e\x2b\x72\x5d\x26\x31\x47\xa3\x42\x6b\x9d\x27\x92\x01\x83\x21\x5d\xef\xb9\x41\x71\xa2\xa9\xb4\xf2\xf0\xd2\xc2\xf1\x54\x5a\x13\x9d\x4a\x6b\x52\xf5\x7c\x4d\x63\x58\x39\x30\x41\xe5\x6a\xf6\x5f\x03\x85\xfa\x17\xda\x0f\x7b\xf4\xc4\x79\xa6\x4b\x6c\x76\x7f\x3e\xa7\x57\xe0\xe1\x25\x99\x9f\xa7\x43\x5f\xbd\xf5\xca\x5f\xd5\xd1\xa3\x94\xb2\x14\x61\x69\x2b\xbb\xd2\x95\xad\xb1\xf2\xce\x2e\x55\x5d\x49\xb5\x84\xdf\x87\x82\xe0\x5e\xbd\x4d\xdf\x46\x7c\x79\xd0\x3b\x4f\x17\xb4\x17\x15\x8a\xa0\x56\x2b\x67\xa3\x93\x75\x55\xd6\xb5\xaf\x25\xae\x2c\xfe\x01\xf4\xdd\xf1\xb5\xde\xd4\x87\xff\x11\x2d\xcb\xa1\xa9\x78\xdd\x77\xbb\xba\x7b\xdc\xf2\xc7\xae\xdf\xac\xbb\x36\xd2\xb1\xe9\xd1\x3c\x9f\xe5\xd7\xff\x7c\x96\xff\xd1\xf4\xcf\x00\x00\x00\xff\xff\xb8\x49\xbb\x0a\x79\x12\x00\x00")
 
 func web_uiV2IndexHtmlBytes() ([]byte, error) {
 	return bindataRead(
@@ -1387,7 +1387,7 @@ func web_uiV2IndexHtml() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/index.html", size: 4726, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/index.html", size: 4729, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -1407,7 +1407,7 @@ func web_uiV2RobotsTxt() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "web_ui/v2/robots.txt", size: 51, mode: os.FileMode(420), modTime: time.Unix(1532966471, 0)}
+	info := bindataFileInfo{name: "web_ui/v2/robots.txt", size: 51, mode: os.FileMode(420), modTime: time.Unix(1532966977, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
