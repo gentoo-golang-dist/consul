@@ -60,7 +60,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	raftServers := future.Configuration().Servers
 
 	servers := make(map[raft.ServerID]*autopilotServer)
-	zoneVoters := make(map[string]struct{})
+	zoneVoters := make(map[string]raft.ServerID)
 	now := time.Now()
 	for _, s := range raftServers {
 		server := &autopilotServer{}
@@ -78,7 +78,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 				zone := meta[conf.RedundancyZoneTag]
 				if zone != "" {
 					if autopilot.IsPotentialVoter(s.Suffrage) && server.health.IsStable(now, conf) {
-						zoneVoters[zone] = struct{}{}
+						zoneVoters[zone] = s.ID
 					}
 					server.redundancyZone = zone
 				}
@@ -172,7 +172,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 				// Mark the zone as having a voter so we don't promote more than one
 				// server in this zone.
 				if server.redundancyZone != "" {
-					zoneVoters[server.redundancyZone] = struct{}{}
+					zoneVoters[server.redundancyZone] = server.ID
 				}
 			}
 		}
@@ -192,6 +192,18 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 			future := a.delegate.Raft().DemoteVoter(migrationInfo.demotions[0].ID, 0, 0)
 			if err := future.Error(); err != nil {
 				return nil, fmt.Errorf("failed to demote raft peer: %v", err)
+			}
+		}
+	} else {
+		// If there's nothing to promote and no migration, check for any extra voters in
+		// redundancy zones that can be demoted to maintain one voter per zone.
+		for _, server := range servers {
+			if server.Suffrage == raft.Voter && server.redundancyZone != "" && zoneVoters[server.redundancyZone] != server.ID {
+				a.logger.Printf("[INFO] autopilot: Demoting extra server %q in redundancy zone %q", server.ID, server.redundancyZone)
+				future := a.delegate.Raft().DemoteVoter(server.ID, 0, 0)
+				if err := future.Error(); err != nil {
+					return nil, fmt.Errorf("failed to demote raft peer: %v", err)
+				}
 			}
 		}
 	}

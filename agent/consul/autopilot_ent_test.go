@@ -93,6 +93,10 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	defer os.RemoveAll(dir4)
 	defer s4.Shutdown()
 
+	dir5, s5 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir5)
+	defer s5.Shutdown()
+
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	setAZ := func(az string, server *Server) {
@@ -112,6 +116,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	setAZ("west", s2)
 	setAZ("west-2", s3)
 	setAZ("west-2", s4)
+	setAZ("west", s5)
 
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
@@ -136,35 +141,47 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 		}
 	}
 
-	// Join s4
+	// Join s4 and s5
 	joinLAN(t, s4, s1)
+	joinLAN(t, s5, s1)
 	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
 
-	// s4 should not be a voter yet
+	// s4 and s5 should not be voters yet
 	{
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			t.Fatal(err)
 		}
 		servers := future.Configuration().Servers
-		if servers[3].Suffrage == raft.Voter {
+		if servers[3].Suffrage == raft.Voter || servers[4].Suffrage == raft.Voter {
 			t.Fatalf("bad: %v", servers)
 		}
 	}
 
 	s3.Shutdown()
+	time.Sleep(10 * time.Second)
 
 	// s4 should be a voter now, s3 should be removed
 	retry.Run(t, func(r *retry.R) {
-		r.Check(wantRaft([]*Server{s1, s2, s4}))
+		r.Check(wantRaft([]*Server{s1, s2, s4, s5}))
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			r.Fatal(err)
 		}
 		servers := future.Configuration().Servers
+		if len(servers) != 4 {
+			r.Fatalf("bad: %v", servers)
+		}
 		for _, s := range servers {
-			if s.Suffrage != raft.Voter {
-				r.Fatalf("bad: %v", servers)
+			switch s.ID {
+			case s5.config.RaftConfig.LocalID:
+				if s.Suffrage != raft.Nonvoter {
+					r.Fatalf("s5 should not be voter: %v", servers)
+				}
+			default:
+				if s.Suffrage != raft.Voter {
+					r.Fatalf("s1, s2, s4 should be voters: %v", servers)
+				}
 			}
 		}
 	})
