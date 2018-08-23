@@ -62,6 +62,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	servers := make(map[raft.ServerID]*autopilotServer)
 	zoneVoters := make(map[string]raft.ServerID)
 	now := time.Now()
+	leader := a.delegate.Raft().Leader()
 	for _, s := range raftServers {
 		server := &autopilotServer{}
 		server.ID = s.ID
@@ -78,7 +79,12 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 				zone := meta[conf.RedundancyZoneTag]
 				if zone != "" {
 					if autopilot.IsPotentialVoter(s.Suffrage) && server.health.IsStable(now, conf) {
-						zoneVoters[zone] = s.ID
+						// Mark this server as the voter for the zone, overriding the previous server
+						// if this is the leader so that we don't demote the leader during the redundancy
+						// zone check later.
+						if _, ok := zoneVoters[zone]; !ok || s.Address == leader {
+							zoneVoters[zone] = s.ID
+						}
 					}
 					server.redundancyZone = zone
 				}

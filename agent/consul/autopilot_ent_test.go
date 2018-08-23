@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/raft"
 )
 
@@ -93,10 +94,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	defer os.RemoveAll(dir4)
 	defer s4.Shutdown()
 
-	dir5, s5 := testServerWithConfig(t, conf)
-	defer os.RemoveAll(dir5)
-	defer s5.Shutdown()
-
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	setAZ := func(az string, server *Server) {
@@ -116,7 +113,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	setAZ("west", s2)
 	setAZ("west-2", s3)
 	setAZ("west-2", s4)
-	setAZ("west", s5)
 
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
@@ -141,47 +137,158 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 		}
 	}
 
-	// Join s4 and s5
+	// Join s4
 	joinLAN(t, s4, s1)
-	joinLAN(t, s5, s1)
 	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
 
-	// s4 and s5 should not be voters yet
+	// s4 should not be a voter yet
 	{
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			t.Fatal(err)
 		}
 		servers := future.Configuration().Servers
-		if servers[3].Suffrage == raft.Voter || servers[4].Suffrage == raft.Voter {
+		if servers[3].Suffrage == raft.Voter {
 			t.Fatalf("bad: %v", servers)
 		}
 	}
 
 	s3.Shutdown()
-	time.Sleep(10 * time.Second)
 
 	// s4 should be a voter now, s3 should be removed
 	retry.Run(t, func(r *retry.R) {
-		r.Check(wantRaft([]*Server{s1, s2, s4, s5}))
+		r.Check(wantRaft([]*Server{s1, s2, s4}))
 		future := s1.raft.GetConfiguration()
 		if err := future.Error(); err != nil {
 			r.Fatal(err)
 		}
 		servers := future.Configuration().Servers
-		if len(servers) != 4 {
-			r.Fatalf("bad: %v", servers)
-		}
 		for _, s := range servers {
-			switch s.ID {
-			case s5.config.RaftConfig.LocalID:
-				if s.Suffrage != raft.Nonvoter {
-					r.Fatalf("s5 should not be voter: %v", servers)
-				}
-			default:
+			if s.Suffrage != raft.Voter {
+				r.Fatalf("bad: %v", servers)
+			}
+		}
+	})
+}
+
+func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc1"
+		c.Bootstrap = true
+		c.RaftConfig.ProtocolVersion = 3
+		c.AutopilotConfig.RedundancyZoneTag = ""
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	conf := func(c *Config) {
+		c.Datacenter = "dc1"
+		c.Bootstrap = false
+		c.RaftConfig.ProtocolVersion = 3
+	}
+	dir2, s2 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	dir3, s3 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir3)
+	defer s3.Shutdown()
+
+	dir4, s4 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir4)
+	defer s4.Shutdown()
+
+	dir5, s5 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir5)
+	defer s5.Shutdown()
+
+	dir6, s6 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir6)
+	defer s6.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	setAZ := func(az string, server *Server) {
+		state := s1.fsm.State()
+		node := &structs.Node{
+			ID:   server.config.NodeID,
+			Node: server.config.NodeName,
+			Meta: map[string]string{
+				"az": az,
+			},
+		}
+		if err := state.EnsureNode(0, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setAZ("a1", s1)
+	setAZ("a1", s2)
+	setAZ("a2", s3)
+	setAZ("a2", s4)
+	setAZ("a3", s5)
+	setAZ("a3", s6)
+
+	for _, s := range []*Server{s2, s3, s4, s5, s6} {
+		joinLAN(t, s, s1)
+	}
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3, s4, s5, s6})) })
+
+	// Wait past the stabilization time to give the servers a chance to be promoted
+	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
+
+	// All servers should be voters
+	{
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			t.Fatal(err)
+		}
+		servers := future.Configuration().Servers
+		if len(servers) != 6 {
+			t.Fatalf("bad: %v", servers)
+		}
+		for i, s := range servers {
+			if s.Suffrage != raft.Voter {
+				t.Fatalf("server %d is not voter: %v", i, s)
+			}
+		}
+	}
+
+	// Configure a redundancy zone.
+	var reply *bool
+	newConf := *s1.config.AutopilotConfig
+	newConf.RedundancyZoneTag = "az"
+	args := &structs.AutopilotSetConfigRequest{
+		Datacenter: "dc1",
+		Config:     newConf,
+	}
+	if err := msgpackrpc.CallWithCodec(codec, "Operator.AutopilotSetConfiguration", &args, &reply); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
+
+	// Now we should have one voter per zone.
+	desiredVoters := map[raft.ServerID]bool{
+		s1.config.RaftConfig.LocalID: true,
+		s3.config.RaftConfig.LocalID: true,
+		s5.config.RaftConfig.LocalID: true,
+	}
+	retry.Run(t, func(r *retry.R) {
+		r.Check(wantRaft([]*Server{s1, s2, s3, s4, s5, s6}))
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		servers := future.Configuration().Servers
+		for _, s := range servers {
+			if desiredVoters[s.ID] {
 				if s.Suffrage != raft.Voter {
-					r.Fatalf("s1, s2, s4 should be voters: %v", servers)
+					r.Fatalf("server %q should be voter: %v", s.ID, servers)
 				}
+			} else if s.Suffrage != raft.Nonvoter {
+				r.Fatalf("server %q should be nonvoter: %v", s.ID, servers)
 			}
 		}
 	})
