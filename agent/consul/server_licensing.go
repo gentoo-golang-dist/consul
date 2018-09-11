@@ -35,8 +35,8 @@ func (s *Server) initLicensing() error {
 
 	mgr, err := license.NewLicenseManager(s.logger, &licenseConfig)
 	s.licenseManager = mgr
-	
-	// Ideally this would go into startLicensing (sounds like the logical place) but we may 
+
+	// Ideally this would go into startLicensing (sounds like the logical place) but we may
 	// need the manager to respond to License requests earlier before the rest of enterprise
 	// and licensing features are available.
 	go s.licenseManager.Start(s.shutdownCh)
@@ -118,8 +118,9 @@ func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredL
 
 	ws.Watch(nil)
 
-	_, lic2, err := state.License(ws)
-	if lic != nil && lic2 != nil && lic2.Signed != lic.Signed {
+	// We need to use the new state here
+	_, lic2, err := s.fsm.State().License(ws)
+	if lic2 != nil && lic2.Signed != lastSigned {
 		return true, lic2, err
 	} else {
 		return false, nil, err

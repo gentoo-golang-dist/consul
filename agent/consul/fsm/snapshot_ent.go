@@ -9,12 +9,16 @@ import (
 
 func init() {
 	registerPersister(persistEnt)
-
 	registerRestorer(structs.AreaRequestType, restoreArea)
+	registerRestorer(structs.LicenseRequestType, restoreLicense)
 }
 
 func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) error {
 	if err := s.persistAreas(sink, encoder); err != nil {
+		return err
+	}
+
+	if err := s.persistLicense(sink, encoder); err != nil {
 		return err
 	}
 	return nil
@@ -43,5 +47,36 @@ func restoreArea(header *snapshotHeader, restore *state.Restore, decoder *codec.
 	if err := restore.Area(&req); err != nil {
 		return err
 	}
+	return nil
+}
+
+func (s *snapshot) persistLicense(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	lic, err := s.state.License()
+	if err != nil {
+		return err
+	}
+
+	if lic != nil {
+		if _, err := sink.Write([]byte{byte(structs.LicenseRequestType)}); err != nil {
+			return err
+		}
+		if err := encoder.Encode(lic); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func restoreLicense(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+	var req structs.StoredLicense
+	if err := decoder.Decode(&req); err != nil {
+		return err
+	}
+
+	if err := restore.License(&req); err != nil {
+		return err
+	}
+
 	return nil
 }

@@ -3,88 +3,79 @@ package fsm
 import (
 	"bytes"
 	"os"
-	"reflect"
 	"testing"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	t.Parallel()
+	req := require.New(t)
 	fsm, err := New(nil, os.Stderr)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(err)
 
 	// Add some state
 	area := structs.Area{
 		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
 		PeerDatacenter: "dc2",
 	}
-	if err := fsm.state.AreaSet(15, &area); err != nil {
-		t.Fatalf("err: %v", err)
+	req.NoError(fsm.state.AreaSet(15, &area))
+
+	lic := structs.StoredLicense{
+		Valid:  true,
+		Signed: "this is not the license you are looking for",
 	}
+
+	req.NoError(fsm.state.LicenseSet(20, &lic))
 
 	// Snapshot
 	snap, err := fsm.Snapshot()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(err)
 	defer snap.Release()
 
 	// Persist
 	buf := bytes.NewBuffer(nil)
 	sink := &MockSink{buf, false}
-	if err := snap.Persist(sink); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(snap.Persist(sink))
 
 	// Try to restore on a new FSM
 	fsm2, err := New(nil, os.Stderr)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(err)
 
 	// Do a restore
-	if err := fsm2.Restore(sink); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(fsm2.Restore(sink))
 
 	// Verify areas are restored.
 	_, areas, err := fsm2.state.AreaList(nil)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if len(areas) != 1 {
-		t.Fatalf("bad: %#v", areas)
-	}
-	if !reflect.DeepEqual(areas[0], &area) {
-		t.Fatalf("bad: %#v", areas[0])
-	}
+	req.NoError(err)
+	req.Len(areas, 1)
+	req.Equal(areas[0], &area)
+
+	// Verify license is restored
+	_, licRestored, err := fsm2.state.License(nil)
+	req.NoError(err)
+	req.NotNil(licRestored)
+	req.True(licRestored.Valid)
+	req.Equal(lic.Signed, licRestored.Signed)
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(err)
 	defer snap.Release()
 
 	// Persist
 	buf = bytes.NewBuffer(nil)
 	sink = &MockSink{buf, false}
-	if err := snap.Persist(sink); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(snap.Persist(sink))
 
 	// Try to restore on the old FSM and make sure it abandons the old state
 	// store.
 	abandonCh := fsm.state.AbandonCh()
-	if err := fsm.Restore(sink); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	req.NoError(fsm.Restore(sink))
 	select {
 	case <-abandonCh:
 	default:
-		t.Fatalf("bad")
+		req.Fail("Did not abandon")
 	}
 }
