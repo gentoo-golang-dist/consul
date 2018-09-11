@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"strings"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
@@ -107,6 +108,10 @@ func (c *cmd) Run(args []string) int {
 		c.UI.Error("S3 requires region and bucket to both be set")
 		return 1
 	}
+
+	// Ensure the datacenter is always lowercased. The DNS endpoints automatically
+	// lowercase all queries, and internally we expect DC1 and dc1 to be the same.
+	config.Datacenter = strings.ToLower(config.Datacenter)
 
 	// Create the logger. This is shared with the Consul agent so logging
 	// will be similar.
