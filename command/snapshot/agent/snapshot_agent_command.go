@@ -354,10 +354,11 @@ Local Storage Options:
                           option is configured, then local storage will be
                           disabled and this option will be ignored.
 
-Amazon S3 Storage Options:
+S3 Storage Options:
+Note that despite the AWS references, any S3-compatible endpoint can be specified with '-aws-s3-endpoint'.
 
   -aws-access-key-id      These arguments supply authentication information for
-  -aws-secret-access-key  connecting to AWS. These may also be supplied using
+  -aws-secret-access-key  connecting to S3. These may also be supplied using
                           the following alternative methods:
 
                           - AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment
