@@ -28,12 +28,12 @@ function hashicorp_release {
    # The ent binaries have a 30 minute temp license and will shut down if not given a regular
    # license before that. For that reason we can expose these enterprise binaries to the
    # public. Do not do the same with the other 2 binaries
-   aws s3 cp --acl public-read --recursive "${1}/ent" "${CONSUL_ENT_BINS}/ent/${vers}"
+   aws s3 cp --acl public-read --recursive "${1}/ent" "${CONSUL_ENT_BINS}/ent/${vers}" || return 1
    status "Uploading files for Enterprise Pro version ${vers}"
-   aws s3 cp --recursive "${1}/pro" "${CONSUL_ENT_BINS}/pro/${vers}"
+   aws s3 cp --recursive "${1}/pro" "${CONSUL_ENT_BINS}/pro/${vers}" || return 1
    status "Uploading files for Enterprise Premium version ${vers}"
-   aws s3 cp --recursive "${1}/prem" "${CONSUL_ENT_BINS}/prem/${vers}"
-   return 1
+   aws s3 cp --recursive "${1}/prem" "${CONSUL_ENT_BINS}/prem/${vers}" || return 1
+   return 0
 }
 
 function extract_consul {
