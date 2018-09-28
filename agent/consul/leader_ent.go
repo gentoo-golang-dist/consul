@@ -5,6 +5,7 @@ package consul
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/connect/ca"
@@ -45,9 +46,9 @@ func (s *Server) initializeCA() error {
 		if roots.TrustDomain == "" {
 			return fmt.Errorf("trust domain from primary datacenter is not initialized")
 		}
-		domain := strings.Split(roots.TrustDomain, ".")
+		clusterID := strings.Split(roots.TrustDomain, ".")[0]
 
-		if err := provider.Configure(domain[0], false, conf.Config); err != nil {
+		if err := provider.Configure(clusterID, false, conf.Config); err != nil {
 			return fmt.Errorf("error configuring provider: %v", err)
 		}
 
@@ -116,8 +117,78 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 		if err := provider.SetIntermediate(intermediatePEM, activeRootPEM); err != nil {
 			return err
 		}
+
+		s.logger.Printf("[INFO] connect: received new intermediate certificate from primary datacenter")
 	}
 
 	s.setCAProvider(provider, nil)
 	return nil
+}
+
+// startEnterpriseLeader starts enterprise-specific leader routines.
+func (s *Server) startEnterpriseLeader() {
+	s.enterpriseLeaderLock.Lock()
+	defer s.enterpriseLeaderLock.Unlock()
+
+	if s.enterpriseLeaderEnabled {
+		return
+	}
+
+	s.enterpriseLeaderCh = make(chan struct{})
+
+	go s.secondaryCARootWatch()
+
+	s.enterpriseLeaderEnabled = true
+}
+
+// secondaryCARootWatch maintains a blocking query to the primary datacenter's
+// ConnectCA.Roots endpoint to monitor when it needs to request a new signed
+// intermediate certificate.
+func (s *Server) secondaryCARootWatch() {
+	if s.config.Datacenter == s.config.PrimaryDatacenter {
+		return
+	}
+
+	args := structs.DCSpecificRequest{
+		Datacenter: s.config.PrimaryDatacenter,
+	}
+
+	for {
+		select {
+		case <-s.enterpriseLeaderCh:
+			return
+		default:
+		}
+
+		var roots structs.IndexedCARoots
+		if err := s.forwardDC("ConnectCA.Roots", s.config.PrimaryDatacenter, &args, &roots); err != nil {
+			s.logger.Printf("[ERR] connect: error making RPC to primary datacenter for CA roots: %v", err)
+			time.Sleep(s.config.RPCHoldTimeout)
+			continue
+		}
+
+		// Run the secondary CA init routine to see if we need to request a new
+		// intermediate.
+		provider, _ := s.getCAProvider()
+		if err := s.initializeSecondaryCA(provider, roots); err != nil {
+			s.logger.Printf("[ERR] connect: error running secondary: %v", err)
+			time.Sleep(s.config.RPCHoldTimeout)
+			continue
+		}
+
+		args.QueryOptions.MinQueryIndex = roots.QueryMeta.Index
+	}
+}
+
+// stopEnterpriseLeader stops enterprise-specific leader functions.
+func (s *Server) stopEnterpriseLeader() {
+	s.enterpriseLeaderLock.Lock()
+	defer s.enterpriseLeaderLock.Unlock()
+
+	if !s.enterpriseLeaderEnabled {
+		return
+	}
+
+	close(s.enterpriseLeaderCh)
+	s.enterpriseLeaderEnabled = false
 }
