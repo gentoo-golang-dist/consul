@@ -44,6 +44,19 @@ func TestLeader_InitializeSecondaryCA(t *testing.T) {
 	intermediatePEM, err := secondaryProvider.ActiveIntermediate()
 	require.NoError(err)
 
+	// Verify the root lists are equal in each DC's state store.
+	state1 := s1.fsm.State()
+	_, roots1, err := state1.CARoots(nil)
+	require.NoError(err)
+
+	state2 := s2.fsm.State()
+	_, roots2, err := state2.CARoots(nil)
+	require.NoError(err)
+	require.Equal(roots1[0].ID, roots2[0].ID)
+	require.Equal(roots1[0].RootCert, roots2[0].RootCert)
+	require.Equal(1, len(roots1))
+	require.Equal(len(roots1), len(roots2))
+
 	// Have dc2 sign a leaf cert and make sure the chain is correct.
 	spiffeService := &connect.SpiffeIDService{
 		Host:       "node1",
@@ -145,6 +158,23 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 		}
 	})
 	require.NoError(err)
+
+	// Verify the root lists have been rotated in each DC's state store.
+	state1 := s1.fsm.State()
+	_, roots1, err := state1.CARoots(nil)
+	require.NoError(err)
+
+	state2 := s2.fsm.State()
+	_, roots2, err := state2.CARoots(nil)
+	require.NoError(err)
+	require.Equal(2, len(roots1))
+	require.Equal(len(roots1), len(roots2))
+	require.False(roots2[0].Active)
+	require.True(roots2[1].Active)
+	for i := range roots1 {
+		require.Equal(roots1[i].ID, roots2[i].ID)
+		require.Equal(roots1[i].RootCert, roots2[i].RootCert)
+	}
 
 	// Get the new root from dc1 and validate a chain of:
 	// dc2 leaf -> dc2 intermediate -> dc1 root

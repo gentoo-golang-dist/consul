@@ -89,15 +89,56 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 		}
 	}
 
-	var activeRootPEM string
+	var newActiveRoot *structs.CARoot
 	for _, root := range roots.Roots {
-		if root.ID == roots.ActiveRootID {
-			activeRootPEM = root.RootCert
+		if root.ID == roots.ActiveRootID && root.Active {
+			newActiveRoot = root
 			break
 		}
 	}
-	if activeRootPEM == "" {
+	if newActiveRoot == nil {
 		return fmt.Errorf("primary datacenter does not have an active root CA for Connect")
+	}
+
+	// Update the roots list in the state store if there's a new active root.
+	state := s.fsm.State()
+	_, activeRoot, err := state.CARootActive(nil)
+	if err != nil {
+		return err
+	}
+	if activeRoot == nil || activeRoot.ID != newActiveRoot.ID {
+		idx, oldRoots, err := state.CARoots(nil)
+		if err != nil {
+			return err
+		}
+
+		// Copy the root list and append the new active root, updating the old root
+		// with the time it was rotated out.
+		var newRoots structs.CARoots
+		for _, r := range oldRoots {
+			newRoot := *r
+			if newRoot.Active {
+				newRoot.Active = false
+				newRoot.RotatedOutAt = time.Now()
+			}
+			newRoots = append(newRoots, &newRoot)
+		}
+		newRoots = append(newRoots, newActiveRoot)
+
+		args := &structs.CARequest{
+			Op:    structs.CAOpSetRoots,
+			Index: idx,
+			Roots: newRoots,
+		}
+		resp, err := s.raftApply(structs.ConnectCARequestType, &args)
+		if err != nil {
+			return err
+		}
+		if respErr, ok := resp.(error); ok {
+			return respErr
+		}
+
+		s.logger.Printf("[INFO] connect: updated root certificates from primary datacenter")
 	}
 
 	// Get a signed intermediate from the primary DC if the provider
@@ -119,7 +160,7 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 			return err
 		}
 
-		if err := provider.SetIntermediate(intermediatePEM, activeRootPEM); err != nil {
+		if err := provider.SetIntermediate(intermediatePEM, newActiveRoot.RootCert); err != nil {
 			return err
 		}
 
