@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 )
@@ -26,6 +27,15 @@ func (s *ConnectCA) SignIntermediate(
 	// Verify we are allowed to serve this request
 	if s.srv.config.PrimaryDatacenter != s.srv.config.Datacenter {
 		return ErrNotPrimaryDatacenter
+	}
+
+	// This action requires operator write access.
+	rule, err := s.srv.resolveToken(args.Token)
+	if err != nil {
+		return err
+	}
+	if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
 	}
 
 	provider, _ := s.srv.getCAProvider()

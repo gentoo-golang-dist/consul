@@ -12,6 +12,10 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+// maxRootWatchRetry is the maximum time to wait between failed CA root
+// queries when backing off.
+var maxRootWatchRetry = 256
+
 // initializeCA sets up the CA provider when gaining leadership, either bootstrapping
 // the CA if this is the primary DC or making a remote RPC for intermediate signing
 // if this is a secondary DC.
@@ -48,10 +52,10 @@ func (s *Server) initializeCA() error {
 		}
 		clusterID := strings.Split(roots.TrustDomain, ".")[0]
 
+		// Configure the CA provider and initialize the intermediate certificate if necessary.
 		if err := provider.Configure(clusterID, false, conf.Config); err != nil {
 			return fmt.Errorf("error configuring provider: %v", err)
 		}
-
 		if err := s.initializeSecondaryCA(provider, roots); err != nil {
 			return err
 		}
@@ -106,8 +110,9 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 
 		// Get the signed CSR
 		args := structs.CASignRequest{
-			Datacenter: "dc1",
-			CSR:        csr,
+			Datacenter:   "dc1",
+			CSR:          csr,
+			WriteRequest: structs.WriteRequest{Token: s.config.ConnectReplicationToken},
 		}
 		var intermediatePEM string
 		if err := s.forwardDC("ConnectCA.SignIntermediate", s.config.PrimaryDatacenter, &args, &intermediatePEM); err != nil {
@@ -153,17 +158,22 @@ func (s *Server) secondaryCARootWatch() {
 		Datacenter: s.config.PrimaryDatacenter,
 	}
 
+	var failedAttempts uint
 	for {
 		select {
 		case <-s.enterpriseLeaderCh:
 			return
 		default:
 		}
+		if (1 << failedAttempts) < maxRootWatchRetry {
+			failedAttempts++
+		}
+		retryTime := (1 << failedAttempts) * time.Second
 
 		var roots structs.IndexedCARoots
 		if err := s.forwardDC("ConnectCA.Roots", s.config.PrimaryDatacenter, &args, &roots); err != nil {
 			s.logger.Printf("[ERR] connect: error making RPC to primary datacenter for CA roots: %v", err)
-			time.Sleep(s.config.RPCHoldTimeout)
+			time.Sleep(retryTime)
 			continue
 		}
 
@@ -171,11 +181,13 @@ func (s *Server) secondaryCARootWatch() {
 		// intermediate.
 		provider, _ := s.getCAProvider()
 		if err := s.initializeSecondaryCA(provider, roots); err != nil {
-			s.logger.Printf("[ERR] connect: error running secondary: %v", err)
-			time.Sleep(s.config.RPCHoldTimeout)
+			s.logger.Printf("[ERR] connect: error running secondary CA initialization: %v", err)
+			time.Sleep(retryTime)
 			continue
 		}
 
+		// Reset the failed attempts after a successful run.
+		failedAttempts = 0
 		args.QueryOptions.MinQueryIndex = roots.QueryMeta.Index
 	}
 }
