@@ -4,7 +4,6 @@ package consul
 
 import (
 	"net"
-	"sync"
 
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/license"
@@ -19,11 +18,6 @@ type EnterpriseServer struct {
 
 	// Manages the Consul License
 	licenseManager *license.LicenseManager
-
-	// State for enterprise leader logic
-	enterpriseLeaderLock    sync.RWMutex
-	enterpriseLeaderEnabled bool
-	enterpriseLeaderCh      chan struct{}
 }
 
 func (s *Server) initEnterprise() error {
