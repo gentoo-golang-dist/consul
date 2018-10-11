@@ -133,8 +133,8 @@ func TestLicense_json(t *testing.T) {
 			},
 			`
 {
-	"license_id": "temporary",
-	"customer_id": "temporary",
+	"license_id": "` + temporaryLicenseID + `",
+	"customer_id": "` + temporaryLicenseID + `",
 	"installation_id": "*",
 	"issue_time": "2018-08-14T12:00:00Z",
 	"start_time": "2018-08-14T11:00:00Z",
@@ -187,8 +187,8 @@ func TestLicense_json(t *testing.T) {
 			},
 			`
 {
-	"license_id": "temporary",
-	"customer_id": "temporary",
+	"license_id": "` + temporaryLicenseID + `",
+	"customer_id": "` + temporaryLicenseID + `",
 	"installation_id": "*",
 	"issue_time": "2018-08-14T12:00:00Z",
 	"start_time": "2018-08-14T11:00:00Z",
