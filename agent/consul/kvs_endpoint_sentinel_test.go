@@ -17,6 +17,7 @@ func TestKVS_Apply_Sentinel(t *testing.T) {
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "allow"
 	})
@@ -121,9 +122,10 @@ key "" {
 }
 key "test" {
 	policy = "write"
-    sentinel {
-        code = "\nimport \"strings\"
-        			main = rule { strings.has_prefix(value,\"magic\") }"
-             }
+	sentinel {
+		code = "
+			import \"strings\"
+			main = rule { strings.has_prefix(value,\"magic\") }"
+	}
 }
 `
