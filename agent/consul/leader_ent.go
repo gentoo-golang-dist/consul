@@ -3,18 +3,35 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
+
+	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/connect/ca"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-// maxRootWatchRetry is the maximum time to wait between failed CA root
+const (
+	// loopRateLimit is the maximum rate per second at which we can rerun CA and intention
+	// replication watches.
+	loopRateLimit rate.Limit = 0.2
+
+	// retryBucketSize is the maximum number of stored rate limit attempts for looped
+	// blocking query operations.
+	retryBucketSize = 5
+
+	// maxIntentionTxnSize is the maximum size (in bytes) of a transaction used during
+	// Intention replication.
+	maxIntentionTxnSize = raftWarnSize / 4
+)
+
+// maxRetryBackoff is the maximum number of seconds to wait between failed blocking
 // queries when backing off.
-var maxRootWatchRetry = 256
+var maxRetryBackoff = 256
 
 // initializeCA sets up the CA provider when gaining leadership, either bootstrapping
 // the CA if this is the primary DC or making a remote RPC for intermediate signing
@@ -164,10 +181,13 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 			return err
 		}
 
+		// Append the new intermediate to our local active root entry.
+		newActiveRoot.IntermediateCerts = append(newActiveRoot.IntermediateCerts, intermediatePEM)
+
 		s.logger.Printf("[INFO] connect: received new intermediate certificate from primary datacenter")
 	}
 
-	s.setCAProvider(provider, nil)
+	s.setCAProvider(provider, newActiveRoot)
 	return nil
 }
 
@@ -182,55 +202,13 @@ func (s *Server) startEnterpriseLeader() {
 
 	s.enterpriseLeaderCh = make(chan struct{})
 
-	go s.secondaryCARootWatch()
+	// Start the Connect secondary DC actions if enabled.
+	if s.config.ConnectEnabled && s.config.Datacenter != s.config.PrimaryDatacenter {
+		go s.secondaryCARootWatch(s.enterpriseLeaderCh)
+		go s.replicateIntentions(s.enterpriseLeaderCh)
+	}
 
 	s.enterpriseLeaderEnabled = true
-}
-
-// secondaryCARootWatch maintains a blocking query to the primary datacenter's
-// ConnectCA.Roots endpoint to monitor when it needs to request a new signed
-// intermediate certificate.
-func (s *Server) secondaryCARootWatch() {
-	if s.config.Datacenter == s.config.PrimaryDatacenter {
-		return
-	}
-
-	args := structs.DCSpecificRequest{
-		Datacenter: s.config.PrimaryDatacenter,
-	}
-
-	var failedAttempts uint
-	for {
-		select {
-		case <-s.enterpriseLeaderCh:
-			return
-		default:
-		}
-		if (1 << failedAttempts) < maxRootWatchRetry {
-			failedAttempts++
-		}
-		retryTime := (1 << failedAttempts) * time.Second
-
-		var roots structs.IndexedCARoots
-		if err := s.forwardDC("ConnectCA.Roots", s.config.PrimaryDatacenter, &args, &roots); err != nil {
-			s.logger.Printf("[ERR] connect: error making RPC to primary datacenter for CA roots: %v", err)
-			time.Sleep(retryTime)
-			continue
-		}
-
-		// Run the secondary CA init routine to see if we need to request a new
-		// intermediate.
-		provider, _ := s.getCAProvider()
-		if err := s.initializeSecondaryCA(provider, roots); err != nil {
-			s.logger.Printf("[ERR] connect: error running secondary CA initialization: %v", err)
-			time.Sleep(retryTime)
-			continue
-		}
-
-		// Reset the failed attempts after a successful run.
-		failedAttempts = 0
-		args.QueryOptions.MinQueryIndex = roots.QueryMeta.Index
-	}
 }
 
 // stopEnterpriseLeader stops enterprise-specific leader functions.
@@ -244,4 +222,198 @@ func (s *Server) stopEnterpriseLeader() {
 
 	close(s.enterpriseLeaderCh)
 	s.enterpriseLeaderEnabled = false
+}
+
+// secondaryCARootWatch maintains a blocking query to the primary datacenter's
+// ConnectCA.Roots endpoint to monitor when it needs to request a new signed
+// intermediate certificate.
+func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
+	args := structs.DCSpecificRequest{
+		Datacenter: s.config.PrimaryDatacenter,
+	}
+
+	s.logger.Printf("[DEBUG] connect: starting Connect CA root replication from primary datacenter %q", s.config.PrimaryDatacenter)
+
+	retryLoopBackoff(stopCh, func() error {
+		var roots structs.IndexedCARoots
+		if err := s.forwardDC("ConnectCA.Roots", s.config.PrimaryDatacenter, &args, &roots); err != nil {
+			return err
+		}
+
+		// Run the secondary CA init routine to see if we need to request a new
+		// intermediate.
+		provider, _ := s.getCAProvider()
+		if err := s.initializeSecondaryCA(provider, roots); err != nil {
+			return err
+		}
+
+		args.QueryOptions.MinQueryIndex = nextIndexVal(args.QueryOptions.MinQueryIndex, roots.QueryMeta.Index)
+		return nil
+	}, func(err error) {
+		s.logger.Printf("[ERR] connect: error watching primary datacenter roots: %v", err)
+	})
+}
+
+// replicateIntentions executes a blocking query to the primary datacenter to replicate
+// the intentions there to the local state.
+func (s *Server) replicateIntentions(stopCh <-chan struct{}) {
+	args := structs.DCSpecificRequest{
+		Datacenter:   s.config.PrimaryDatacenter,
+		QueryOptions: structs.QueryOptions{Token: s.config.ConnectReplicationToken},
+	}
+
+	s.logger.Printf("[DEBUG] connect: starting Connect intention replication from primary datacenter %q", s.config.PrimaryDatacenter)
+
+	retryLoopBackoff(stopCh, func() error {
+		var remote structs.IndexedIntentions
+		if err := s.forwardDC("Intention.List", s.config.PrimaryDatacenter, &args, &remote); err != nil {
+			return err
+		}
+
+		_, local, err := s.fsm.State().Intentions(nil)
+		if err != nil {
+			return err
+		}
+
+		// Compute the diff between the remote and local intentions.
+		deletes, updates := diffIntentions(local, remote.Intentions)
+		txnOpSets := batchIntentionUpdates(deletes, updates)
+
+		// Apply batched updates to the state store.
+		for _, ops := range txnOpSets {
+			txnReq := structs.TxnRequest{Ops: ops}
+
+			resp, err := s.raftApply(structs.TxnRequestType, &txnReq)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+
+			if txnResp, ok := resp.(structs.TxnResponse); ok {
+				if len(txnResp.Errors) > 0 {
+					return txnResp.Error()
+				}
+			} else {
+				return fmt.Errorf("unexpected return type %T", resp)
+			}
+		}
+
+		args.QueryOptions.MinQueryIndex = nextIndexVal(args.QueryOptions.MinQueryIndex, remote.QueryMeta.Index)
+		return nil
+	}, func(err error) {
+		s.logger.Printf("[ERR] connect: error replicating intentions: %v", err)
+	})
+}
+
+// retryLoopBackoff loops a given function indefinitely, backing off exponentially
+// upon errors up to a maximum of maxRetryBackoff seconds.
+func retryLoopBackoff(stopCh <-chan struct{}, loopFn func() error, errFn func(error)) {
+	var failedAttempts uint
+	limiter := rate.NewLimiter(loopRateLimit, retryBucketSize)
+	for {
+		// Rate limit how often we run the loop
+		limiter.Wait(context.Background())
+		select {
+		case <-stopCh:
+			return
+		default:
+		}
+		if (1 << failedAttempts) < maxRetryBackoff {
+			failedAttempts++
+		}
+		retryTime := (1 << failedAttempts) * time.Second
+
+		if err := loopFn(); err != nil {
+			errFn(err)
+			time.Sleep(retryTime)
+			continue
+		}
+
+		// Reset the failed attempts after a successful run.
+		failedAttempts = 0
+	}
+}
+
+// diffIntentions computes the difference between the local and remote intentions
+// and returns lists of deletes and updates.
+func diffIntentions(local, remote structs.Intentions) (structs.Intentions, structs.Intentions) {
+	localIdx := make(map[string]uint64, len(local))
+	remoteIdx := make(map[string]struct{}, len(remote))
+
+	var deletes structs.Intentions
+	var updates structs.Intentions
+
+	for _, intention := range local {
+		localIdx[intention.ID] = intention.ModifyIndex
+	}
+	for _, intention := range remote {
+		remoteIdx[intention.ID] = struct{}{}
+	}
+
+	for _, intention := range local {
+		if _, ok := remoteIdx[intention.ID]; !ok {
+			deletes = append(deletes, intention)
+		}
+	}
+
+	for _, intention := range remote {
+		existingIdx, ok := localIdx[intention.ID]
+		if !ok {
+			updates = append(updates, intention)
+		} else if existingIdx < intention.ModifyIndex {
+			updates = append(updates, intention)
+		}
+	}
+
+	return deletes, updates
+}
+
+// batchIntentionUpdates breaks up the given updates into sets of TxnOps based
+// on the estimated size of the operations.
+func batchIntentionUpdates(deletes, updates structs.Intentions) []structs.TxnOps {
+	var txnOps structs.TxnOps
+	for _, delete := range deletes {
+		deleteOp := &structs.TxnIntentionOp{
+			Op:        structs.IntentionOpDelete,
+			Intention: delete,
+		}
+		txnOps = append(txnOps, &structs.TxnOp{Intention: deleteOp})
+	}
+
+	for _, update := range updates {
+		updateOp := &structs.TxnIntentionOp{
+			Op:        structs.IntentionOpUpdate,
+			Intention: update,
+		}
+		txnOps = append(txnOps, &structs.TxnOp{Intention: updateOp})
+	}
+
+	// Divide the operations into chunks according to maxIntentionTxnSize.
+	var batchedOps []structs.TxnOps
+	for batchStart := 0; batchStart < len(txnOps); {
+		// inner loop finds the last element to include in this batch.
+		batchSize := 0
+		batchEnd := batchStart
+		for ; batchEnd < len(txnOps) && batchSize < maxIntentionTxnSize; batchEnd += 1 {
+			batchSize += txnOps[batchEnd].Intention.Intention.EstimateSize()
+		}
+
+		batchedOps = append(batchedOps, txnOps[batchStart:batchEnd])
+
+		// txnOps[batchEnd] wasn't included as the slicing doesn't include the element at the stop index
+		batchStart = batchEnd
+	}
+
+	return batchedOps
+}
+
+// nextIndexVal computes the next index value to query for, resetting to zero
+// if the index went backward.
+func nextIndexVal(prevIdx, idx uint64) uint64 {
+	if prevIdx > idx {
+		return 0
+	}
+	return idx
 }

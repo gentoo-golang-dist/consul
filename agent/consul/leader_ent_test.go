@@ -3,6 +3,7 @@ package consul
 import (
 	"crypto/x509"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -98,7 +100,7 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	// dc2 as a secondary DC
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
@@ -161,20 +163,24 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 
 	// Verify the root lists have been rotated in each DC's state store.
 	state1 := s1.fsm.State()
-	_, roots1, err := state1.CARoots(nil)
+	_, primaryRoot, err := state1.CARootActive(nil)
 	require.NoError(err)
 
 	state2 := s2.fsm.State()
 	_, roots2, err := state2.CARoots(nil)
 	require.NoError(err)
-	require.Equal(2, len(roots1))
-	require.Equal(len(roots1), len(roots2))
-	require.False(roots2[0].Active)
-	require.True(roots2[1].Active)
-	for i := range roots1 {
-		require.Equal(roots1[i].ID, roots2[i].ID)
-		require.Equal(roots1[i].RootCert, roots2[i].RootCert)
+	require.Equal(2, len(roots2))
+
+	newRoot := roots2[0]
+	oldRoot := roots2[1]
+	if roots2[1].Active {
+		newRoot = roots2[1]
+		oldRoot = roots2[0]
 	}
+	require.False(oldRoot.Active)
+	require.True(newRoot.Active)
+	require.Equal(primaryRoot.ID, newRoot.ID)
+	require.Equal(primaryRoot.RootCert, newRoot.RootCert)
 
 	// Get the new root from dc1 and validate a chain of:
 	// dc2 leaf -> dc2 intermediate -> dc1 root
@@ -210,4 +216,262 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 		Roots:         rootPool,
 	})
 	require.NoError(err)
+}
+
+func TestLeader_ReplicateIntentions(t *testing.T) {
+	t.Parallel()
+
+	assert := assert.New(t)
+	require := require.New(t)
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// dc2 as a secondary DC
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc1"
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	// Create the WAN link
+	joinWAN(t, s2, s1)
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
+
+	// Create an intention in dc1
+	ixn := structs.IntentionRequest{
+		Datacenter: "dc1",
+		Op:         structs.IntentionOpCreate,
+		Intention: &structs.Intention{
+			SourceNS:        structs.IntentionDefaultNamespace,
+			SourceName:      "test",
+			DestinationNS:   structs.IntentionDefaultNamespace,
+			DestinationName: "test",
+			Action:          structs.IntentionActionAllow,
+			SourceType:      structs.IntentionSourceConsul,
+			Meta:            map[string]string{},
+		},
+	}
+	var reply string
+	require.NoError(s1.RPC("Intention.Apply", &ixn, &reply))
+	require.NotEmpty(reply)
+
+	// Wait for it to get replicated to dc2
+	var createdAt time.Time
+	ixn.Intention.ID = reply
+	retry.Run(t, func(r *retry.R) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter:  "dc2",
+			IntentionID: ixn.Intention.ID,
+		}
+		var resp structs.IndexedIntentions
+		r.Check(s2.RPC("Intention.Get", req, &resp))
+		if len(resp.Intentions) != 1 {
+			r.Fatalf("bad: %v", resp.Intentions)
+		}
+		actual := resp.Intentions[0]
+		createdAt = actual.CreatedAt
+	})
+
+	// Sleep a bit so that the UpdatedAt field will definitely be different
+	time.Sleep(1 * time.Millisecond)
+
+	// Update the intention in dc1
+	ixn.Op = structs.IntentionOpUpdate
+	ixn.Intention.ID = reply
+	ixn.Intention.SourceName = "*"
+	require.NoError(s1.RPC("Intention.Apply", &ixn, &reply))
+
+	// Wait for dc2 to get the update
+	ixn.Intention.ID = reply
+	var resp structs.IndexedIntentions
+	retry.Run(t, func(r *retry.R) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter:  "dc2",
+			IntentionID: ixn.Intention.ID,
+		}
+		r.Check(s2.RPC("Intention.Get", req, &resp))
+		if len(resp.Intentions) != 1 {
+			r.Fatalf("bad: %v", resp.Intentions)
+		}
+		if resp.Intentions[0].SourceName != "*" {
+			r.Fatalf("bad: %v", resp.Intentions[0])
+		}
+	})
+
+	actual := resp.Intentions[0]
+	assert.Equal(createdAt, actual.CreatedAt)
+	assert.WithinDuration(time.Now(), actual.UpdatedAt, 5*time.Second)
+
+	actual.CreateIndex, actual.ModifyIndex = 0, 0
+	actual.CreatedAt = ixn.Intention.CreatedAt
+	actual.UpdatedAt = ixn.Intention.UpdatedAt
+	ixn.Intention.UpdatePrecedence()
+	assert.Equal(ixn.Intention, actual)
+
+	// Delete
+	ixn.Op = structs.IntentionOpDelete
+	require.NoError(s1.RPC("Intention.Apply", &ixn, &reply))
+
+	// Wait for the delete to be replicated
+	retry.Run(t, func(r *retry.R) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter:  "dc2",
+			IntentionID: ixn.Intention.ID,
+		}
+		var resp structs.IndexedIntentions
+		err := s2.RPC("Intention.Get", req, &resp)
+		if err == nil || !strings.Contains(err.Error(), ErrIntentionNotFound.Error()) {
+			r.Fatalf("expected intention not found")
+		}
+	})
+}
+
+func TestLeader_batchIntentionUpdates(t *testing.T) {
+	t.Parallel()
+
+	assert := assert.New(t)
+	ixn1 := structs.TestIntention(t)
+	ixn1.ID = "ixn1"
+	ixn2 := structs.TestIntention(t)
+	ixn2.ID = "ixn2"
+	ixnLarge := structs.TestIntention(t)
+	ixnLarge.ID = "ixnLarge"
+	ixnLarge.Description = strings.Repeat("x", maxIntentionTxnSize-1)
+
+	cases := []struct {
+		deletes  structs.Intentions
+		updates  structs.Intentions
+		expected []structs.TxnOps
+	}{
+		// 1 deletes, 0 updates
+		{
+			deletes: structs.Intentions{ixn1},
+			expected: []structs.TxnOps{
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpDelete,
+							Intention: ixn1,
+						},
+					},
+				},
+			},
+		},
+		// 0 deletes, 1 updates
+		{
+			updates: structs.Intentions{ixn1},
+			expected: []structs.TxnOps{
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpUpdate,
+							Intention: ixn1,
+						},
+					},
+				},
+			},
+		},
+		// 1 deletes, 1 updates
+		{
+			deletes: structs.Intentions{ixn1},
+			updates: structs.Intentions{ixn2},
+			expected: []structs.TxnOps{
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpDelete,
+							Intention: ixn1,
+						},
+					},
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpUpdate,
+							Intention: ixn2,
+						},
+					},
+				},
+			},
+		},
+		// 1 large intention update
+		{
+			updates: structs.Intentions{ixnLarge},
+			expected: []structs.TxnOps{
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpUpdate,
+							Intention: ixnLarge,
+						},
+					},
+				},
+			},
+		},
+		// 2 deletes (w/ a large intention), 1 updates
+		{
+			deletes: structs.Intentions{ixn1, ixnLarge},
+			updates: structs.Intentions{ixn2},
+			expected: []structs.TxnOps{
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpDelete,
+							Intention: ixn1,
+						},
+					},
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpDelete,
+							Intention: ixnLarge,
+						},
+					},
+				},
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpUpdate,
+							Intention: ixn2,
+						},
+					},
+				},
+			},
+		},
+		// 1 deletes , 2 updates (w/ a large intention)
+		{
+			deletes: structs.Intentions{ixn1},
+			updates: structs.Intentions{ixnLarge, ixn2},
+			expected: []structs.TxnOps{
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpDelete,
+							Intention: ixn1,
+						},
+					},
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpUpdate,
+							Intention: ixnLarge,
+						},
+					},
+				},
+				structs.TxnOps{
+					&structs.TxnOp{
+						Intention: &structs.TxnIntentionOp{
+							Op:        structs.IntentionOpUpdate,
+							Intention: ixn2,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		actual := batchIntentionUpdates(tc.deletes, tc.updates)
+		assert.Equal(tc.expected, actual)
+	}
 }
