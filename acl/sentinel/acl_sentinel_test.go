@@ -15,17 +15,18 @@ import (
 func TestACLPolicy_Sentinel_HCL(t *testing.T) {
 	inp := `key "foo/" {
 	policy = "write"
-	sentinel { code = "
-		import \"time\"
-		main = rule { has_suffix(key,\"svc\") }"
+	sentinel { code = <<EOF
+		import "time"
+		main = rule { has_suffix(key,"svc") }
+EOF
 	}
 	}`
 
-	exp := &acl.Policy{Keys: []*acl.KeyPolicy{
+	exp := &acl.Policy{KeyPrefixes: []*acl.KeyPolicy{
 		&acl.KeyPolicy{
 			Prefix:   "foo/",
 			Policy:   acl.PolicyWrite,
-			Sentinel: acl.Sentinel{Code: "\n\t\timport \"time\"\n\t\tmain = rule { has_suffix(key,\"svc\") }"},
+			Sentinel: acl.Sentinel{Code: "\t\timport \"time\"\n\t\tmain = rule { has_suffix(key,\"svc\") }\n"},
 		}}}
 
 	logger := log.New(os.Stderr, "", log.LstdFlags)

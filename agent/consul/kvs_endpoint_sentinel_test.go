@@ -123,9 +123,10 @@ key "" {
 key "test" {
 	policy = "write"
 	sentinel {
-		code = "
-			import \"strings\"
-			main = rule { strings.has_prefix(value,\"magic\") }"
+		code = <<EOF
+			import "strings"
+			main = rule { strings.has_prefix(value,"magic") }
+EOF
 	}
 }
 `
