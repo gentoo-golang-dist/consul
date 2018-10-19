@@ -53,7 +53,7 @@ func TestACLPolicy_Sentinel_JSON(t *testing.T) {
 	},
     }`
 
-	exp := &acl.Policy{Keys: []*acl.KeyPolicy{
+	exp := &acl.Policy{KeyPrefixes: []*acl.KeyPolicy{
 		&acl.KeyPolicy{
 			Prefix: "",
 			Policy: acl.PolicyRead,
