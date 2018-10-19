@@ -55,6 +55,7 @@ func TestOperator_SegmentList(t *testing.T) {
 func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "deny"
 

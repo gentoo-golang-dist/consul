@@ -30,7 +30,7 @@ func TestACLPolicy_Sentinel_HCL(t *testing.T) {
 
 	logger := log.New(os.Stderr, "", log.LstdFlags)
 	validator := sentinel.New(logger)
-	out, err := acl.Parse(inp, validator)
+	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, validator)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestACLPolicy_Sentinel_JSON(t *testing.T) {
 			Policy:   acl.PolicyWrite,
 			Sentinel: acl.Sentinel{Code: "import \"time\"\n\t\tmain = rule { time.hour > 8 }"},
 		}}}
-	out, err := acl.Parse(inp, nil)
+	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
