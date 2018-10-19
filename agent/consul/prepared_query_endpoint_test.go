@@ -1455,6 +1455,7 @@ func TestPreparedQuery_Execute(t *testing.T) {
 		c.Datacenter = "dc2"
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true
+		c.ConnectReplicationToken = "root"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -1462,15 +1463,14 @@ func TestPreparedQuery_Execute(t *testing.T) {
 	defer codec2.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	testrpc.WaitForLeader(t, s2.RPC, "dc2")
-
-	// Try to WAN join.
 	joinWAN(t, s2, s1)
+	// Try to WAN join.
 	retry.Run(t, func(r *retry.R) {
 		if got, want := len(s1.WANMembers()), 2; got != want {
 			r.Fatalf("got %d WAN members want %d", got, want)
 		}
 	})
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
 
 	// Create an ACL with read permission to the service.
 	var execToken string
@@ -2887,15 +2887,15 @@ func TestPreparedQuery_Wrapper(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "deny"
+		c.ConnectReplicationToken = "root"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	testrpc.WaitForLeader(t, s2.RPC, "dc2")
-
 	// Try to WAN join.
 	joinWAN(t, s2, s1)
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
 
 	// Try all the operations on a real server via the wrapper.
 	wrapper := &queryServerWrapper{s1}
