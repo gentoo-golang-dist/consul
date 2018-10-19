@@ -29,7 +29,7 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 	}
 
 	// Operator write access is required in order to update the license
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}

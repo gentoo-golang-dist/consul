@@ -33,7 +33,7 @@ func TestKVS_Apply_Sentinel(t *testing.T) {
 		Op:         structs.ACLSet,
 		ACL: structs.ACL{
 			Name:  "User token",
-			Type:  structs.ACLTypeClient,
+			Type:  structs.ACLTokenTypeClient,
 			Rules: aclWithSentinelRules,
 		},
 		WriteRequest: structs.WriteRequest{Token: "root"},

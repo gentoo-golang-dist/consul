@@ -18,7 +18,7 @@ func (op *Operator) SegmentList(args *structs.DCSpecificRequest, reply *[]string
 	}
 
 	// Operator read access is required in order to list areas.
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}

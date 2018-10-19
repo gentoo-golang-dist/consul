@@ -28,7 +28,7 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 
 	// Operator write access is required in order to create or delete an
 	// area.
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 	}
 
 	// Operator read access is required in order to list areas.
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 	}
 
 	// Operator read access is required in order to get areas.
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
@@ -197,7 +197,7 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	}
 
 	// Operator read access is required in order to fetch an area.
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
@@ -249,7 +249,7 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 	}
 
 	// Operator write access is required in order to join an area.
-	rule, err := op.srv.resolveToken(args.Token)
+	rule, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
