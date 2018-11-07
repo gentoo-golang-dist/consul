@@ -129,6 +129,16 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 			return err
 		}
 
+		_, config, err := state.CAConfig()
+		if err != nil {
+			return err
+		}
+		if config == nil {
+			return fmt.Errorf("local CA not initialized yet")
+		}
+		newConf := *config
+		newConf.ClusterID = newActiveRoot.ExternalTrustDomain
+
 		// Copy the root list and append the new active root, updating the old root
 		// with the time it was rotated out.
 		var newRoots structs.CARoots
@@ -143,9 +153,10 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 		newRoots = append(newRoots, newActiveRoot)
 
 		args := &structs.CARequest{
-			Op:    structs.CAOpSetRoots,
-			Index: idx,
-			Roots: newRoots,
+			Op:     structs.CAOpSetRootsAndConfig,
+			Index:  idx,
+			Roots:  newRoots,
+			Config: &newConf,
 		}
 		resp, err := s.raftApply(structs.ConnectCARequestType, &args)
 		if err != nil {
@@ -153,6 +164,9 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 		}
 		if respErr, ok := resp.(error); ok {
 			return respErr
+		}
+		if respOk, ok := resp.(bool); ok && !respOk {
+			return fmt.Errorf("could not atomically update roots and config")
 		}
 
 		s.logger.Printf("[INFO] connect: updated root certificates from primary datacenter")
