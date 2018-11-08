@@ -148,6 +148,9 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 				newRoot.Active = false
 				newRoot.RotatedOutAt = time.Now()
 			}
+			if newRoot.ExternalTrustDomain == "" {
+				newRoot.ExternalTrustDomain = config.ClusterID
+			}
 			newRoots = append(newRoots, &newRoot)
 		}
 		newRoots = append(newRoots, newActiveRoot)

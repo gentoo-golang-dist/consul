@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
+	uuid "github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -216,6 +217,108 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 		Roots:         rootPool,
 	})
 	require.NoError(err)
+}
+
+func TestLeader_TransitionToSecondaryCA(t *testing.T) {
+	t.Parallel()
+
+	require := require.New(t)
+
+	// Initialize dc1 as the primary DC
+	id1, err := uuid.GenerateUUID()
+	require.NoError(err)
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.CAConfig.ClusterID = id1
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// dc2 as a primary DC initially
+	id2, err := uuid.GenerateUUID()
+	require.NoError(err)
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc2"
+		c.CAConfig.ClusterID = id2
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	// Get the initial (primary) roots state for the secondary
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
+	args := structs.DCSpecificRequest{Datacenter: "dc2"}
+	var dc2PrimaryRoots structs.IndexedCARoots
+	require.NoError(s2.RPC("ConnectCA.Roots", &args, &dc2PrimaryRoots))
+	require.Len(dc2PrimaryRoots.Roots, 1)
+
+	// Set the ExternalTrustDomain to a blank string to simulate an old version (pre-1.4.0)
+	// it's fine to change the roots struct directly here because the RPC endpoint already
+	// makes a copy to return.
+	dc2PrimaryRoots.Roots[0].ExternalTrustDomain = ""
+	rootSetArgs := structs.CARequest{
+		Op:         structs.CAOpSetRoots,
+		Datacenter: "dc2",
+		Index:      dc2PrimaryRoots.Index,
+		Roots:      dc2PrimaryRoots.Roots,
+	}
+	resp, err := s2.raftApply(structs.ConnectCARequestType, rootSetArgs)
+	require.NoError(err)
+	if respErr, ok := resp.(error); ok {
+		t.Fatal(respErr)
+	}
+
+	// Shutdown s2 and restart it with the dc1 as the primary
+	s2.Shutdown()
+	dir3, s3 := testServerWithConfig(t, func(c *Config) {
+		c.DataDir = s2.config.DataDir
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc1"
+		c.NodeName = s2.config.NodeName
+		c.NodeID = s2.config.NodeID
+	})
+	defer os.RemoveAll(dir3)
+	defer s3.Shutdown()
+
+	// Create the WAN link
+	joinWAN(t, s3, s1)
+	testrpc.WaitForLeader(t, s3.RPC, "dc2")
+
+	// Verify the secondary has migrated its TrustDomain and added the new primary's root.
+	args = structs.DCSpecificRequest{Datacenter: "dc1"}
+	var dc1Roots structs.IndexedCARoots
+	require.NoError(s1.RPC("ConnectCA.Roots", &args, &dc1Roots))
+	require.Len(dc1Roots.Roots, 1)
+
+	args = structs.DCSpecificRequest{Datacenter: "dc2"}
+	var dc2SecondaryRoots structs.IndexedCARoots
+	require.NoError(s3.RPC("ConnectCA.Roots", &args, &dc2SecondaryRoots))
+
+	// dc2's TrustDomain should have changed to the primary's
+	require.Equal(dc2SecondaryRoots.TrustDomain, dc1Roots.TrustDomain)
+	require.NotEqual(dc2SecondaryRoots.TrustDomain, dc2PrimaryRoots.TrustDomain)
+
+	// Both roots should be present and correct
+	require.Len(dc2SecondaryRoots.Roots, 2)
+	var oldSecondaryRoot *structs.CARoot
+	var newSecondaryRoot *structs.CARoot
+	if dc2SecondaryRoots.Roots[0].ID == dc2PrimaryRoots.Roots[0].ID {
+		oldSecondaryRoot = dc2SecondaryRoots.Roots[0]
+		newSecondaryRoot = dc2SecondaryRoots.Roots[1]
+	} else {
+		oldSecondaryRoot = dc2SecondaryRoots.Roots[1]
+		newSecondaryRoot = dc2SecondaryRoots.Roots[0]
+	}
+
+	// The old root should have its TrustDomain filled in as the old domain.
+	require.Equal(oldSecondaryRoot.ExternalTrustDomain, strings.TrimSuffix(dc2PrimaryRoots.TrustDomain, ".consul"))
+
+	require.Equal(oldSecondaryRoot.ID, dc2PrimaryRoots.Roots[0].ID)
+	require.Equal(oldSecondaryRoot.RootCert, dc2PrimaryRoots.Roots[0].RootCert)
+	require.Equal(newSecondaryRoot.ID, dc1Roots.Roots[0].ID)
+	require.Equal(newSecondaryRoot.RootCert, dc1Roots.Roots[0].RootCert)
 }
 
 func TestLeader_ReplicateIntentions(t *testing.T) {
