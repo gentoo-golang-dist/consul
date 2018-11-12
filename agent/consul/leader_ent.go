@@ -72,7 +72,7 @@ func (s *Server) initializeCA() error {
 	// been upgraded.
 	var primaryHasVersion bool
 	if s.config.PrimaryDatacenter != s.config.Datacenter {
-		primaryHasVersion, err = s.primaryMeetsMinVersion(minMultiDCConnectVersion)
+		primaryHasVersion, err = s.datacentersMeetMinVersion(minMultiDCConnectVersion)
 		if err == structs.ErrNoDCPath {
 			s.logger.Printf("[ERR] connect: error initializing CA: could not reach primary datacenter")
 			return nil
@@ -293,7 +293,7 @@ func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 		// secondary mode.
 		provider, _ := s.getCAProvider()
 		if !s.initializedSecondaryCA() {
-			primaryHasVersion, err := s.primaryMeetsMinVersion(minMultiDCConnectVersion)
+			primaryHasVersion, err := s.datacentersMeetMinVersion(minMultiDCConnectVersion)
 			if err != nil {
 				return err
 			}
@@ -484,9 +484,9 @@ func nextIndexVal(prevIdx, idx uint64) uint64 {
 	return idx
 }
 
-// primaryMeetsMinVersion returns whether the primary datacenter is ready and has
-// upgraded to at least the given version.
-func (s *Server) primaryMeetsMinVersion(minVersion *version.Version) (bool, error) {
+// datacentersMeetMinVersion returns whether this datacenter and the primary
+// are ready and have upgraded to at least the given version.
+func (s *Server) datacentersMeetMinVersion(minVersion *version.Version) (bool, error) {
 	args := structs.DCSpecificRequest{
 		Datacenter: s.config.PrimaryDatacenter,
 	}
@@ -494,8 +494,18 @@ func (s *Server) primaryMeetsMinVersion(minVersion *version.Version) (bool, erro
 	if err := s.forwardDC("Operator.ServerHealth", s.config.PrimaryDatacenter, &args, &reply); err != nil {
 		return false, err
 	}
+	remoteServersMeetVersion, err := autopilotServersMeetMinimumVersion(reply.Servers, minVersion)
+	if err != nil {
+		return false, err
+	}
 
-	return autopilotServersMeetMinimumVersion(reply.Servers, minVersion)
+	localAutopilotHealth := s.autopilot.GetClusterHealth()
+	localServersMeetVersion, err := autopilotServersMeetMinimumVersion(localAutopilotHealth.Servers, minVersion)
+	if err != nil {
+		return false, err
+	}
+
+	return localServersMeetVersion && remoteServersMeetVersion, nil
 }
 
 // autopilotServersMeetMinimumVersion returns whether the given slice of servers
