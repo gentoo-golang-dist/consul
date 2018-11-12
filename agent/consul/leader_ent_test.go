@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLeader_InitializeSecondaryCA(t *testing.T) {
+func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)
@@ -93,7 +93,7 @@ func TestLeader_InitializeSecondaryCA(t *testing.T) {
 	require.NoError(err)
 }
 
-func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
+func TestLeader_SecondaryCA_IntermediateRefresh(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)
@@ -222,7 +222,7 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 	require.NoError(err)
 }
 
-func TestLeader_TransitionToSecondaryCA(t *testing.T) {
+func TestLeader_SecondaryCA_TransitionFromPrimary(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)
@@ -325,7 +325,7 @@ func TestLeader_TransitionToSecondaryCA(t *testing.T) {
 	require.Equal(newSecondaryRoot.RootCert, dc1Roots.Roots[0].RootCert)
 }
 
-func TestLeader_UpgradeSecondaryDCFirst(t *testing.T) {
+func TestLeader_SecondaryCA_UpgradeBeforePrimary(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)

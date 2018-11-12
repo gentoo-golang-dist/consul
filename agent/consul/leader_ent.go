@@ -54,16 +54,16 @@ func (s *Server) initializeCA() error {
 		return nil
 	}
 
+	// Initialize the provider based on the current config.
 	conf, err := s.initializeCAConfig()
 	if err != nil {
 		return err
 	}
-
-	// Initialize the provider based on the current config.
 	provider, err := s.createCAProvider(conf)
 	if err != nil {
 		return err
 	}
+	s.setCAProvider(provider, nil)
 
 	// Check whether the primary DC has been upgraded to support multi-DC Connect.
 	// If it hasn't, we skip the secondary initialization routine and continue acting
@@ -73,6 +73,10 @@ func (s *Server) initializeCA() error {
 	var primaryHasVersion bool
 	if s.config.PrimaryDatacenter != s.config.Datacenter {
 		primaryHasVersion, err = s.primaryMeetsMinVersion(minMultiDCConnectVersion)
+		if err == structs.ErrNoDCPath {
+			s.logger.Printf("[ERR] connect: error initializing CA: could not reach primary datacenter")
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -488,7 +492,7 @@ func (s *Server) primaryMeetsMinVersion(minVersion *version.Version) (bool, erro
 	}
 	var reply autopilot.OperatorHealthReply
 	if err := s.forwardDC("Operator.ServerHealth", s.config.PrimaryDatacenter, &args, &reply); err != nil {
-		return false, fmt.Errorf("error querying server info from primary datacenter: %v", err)
+		return false, err
 	}
 
 	return autopilotServersMeetMinimumVersion(reply.Servers, minVersion)
