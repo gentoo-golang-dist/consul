@@ -24,6 +24,10 @@ type EnterpriseServer struct {
 	enterpriseLeaderLock    sync.RWMutex
 	enterpriseLeaderEnabled bool
 	enterpriseLeaderCh      chan struct{}
+
+	// State for whether this datacenter is acting as a secondary CA.
+	enterpriseActingSecondaryCA   bool
+	enterpriseActingSecondaryLock sync.RWMutex
 }
 
 func (s *Server) initEnterprise() error {
