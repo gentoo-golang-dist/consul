@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 ## 1.4.0 (UNRELEASED)
 
 FEATURES:
@@ -35,7 +33,6 @@ IMPROVEMENTS:
 * dns: Implement prefix lookups for DNS TTL. [[GH-4605](https://github.com/hashicorp/consul/issues/4605)]
 * ui: Add JSON and YAML linting to the KV code editor [[GH-4814](https://github.com/hashicorp/consul/pull/4814)]
 
->>>>>>> local-oss/master
 ## 1.3.0 (October 11, 2018)
 
 FEATURES:
