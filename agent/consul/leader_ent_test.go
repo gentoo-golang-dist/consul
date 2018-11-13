@@ -375,7 +375,7 @@ func TestLeader_SecondaryCA_UpgradeBeforePrimary(t *testing.T) {
 	}
 
 	// Update the version on the fly so s2 kicks off the secondary DC transition.
-	tags := s1.config.SerfWANConfig.Tags
+	tags := s1.config.SerfLANConfig.Tags
 	tags["build"] = "1.4.0"
 	s1.serfLAN.SetTags(tags)
 
