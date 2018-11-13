@@ -35,6 +35,7 @@ func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -110,6 +111,7 @@ func TestLeader_SecondaryCA_IntermediateRefresh(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -247,6 +249,7 @@ func TestLeader_SecondaryCA_TransitionFromPrimary(t *testing.T) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc2"
 		c.CAConfig.ClusterID = id2
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -345,6 +348,7 @@ func TestLeader_SecondaryCA_UpgradeBeforePrimary(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()

@@ -73,12 +73,9 @@ func (s *Server) initializeCA() error {
 	var primaryHasVersion bool
 	if s.config.PrimaryDatacenter != s.config.Datacenter {
 		primaryHasVersion, err = s.datacentersMeetMinVersion(minMultiDCConnectVersion)
-		if err == structs.ErrNoDCPath {
-			s.logger.Printf("[ERR] connect: error initializing CA: could not reach primary datacenter")
-			return nil
-		}
 		if err != nil {
-			return err
+			s.logger.Printf("[ERR] connect: error initializing CA: could not reach primary datacenter: %v", err)
+			return nil
 		}
 	}
 
@@ -487,6 +484,15 @@ func nextIndexVal(prevIdx, idx uint64) uint64 {
 // datacentersMeetMinVersion returns whether this datacenter and the primary
 // are ready and have upgraded to at least the given version.
 func (s *Server) datacentersMeetMinVersion(minVersion *version.Version) (bool, error) {
+	localAutopilotHealth := s.autopilot.GetClusterHealth()
+	localServersMeetVersion, err := autopilotServersMeetMinimumVersion(localAutopilotHealth.Servers, minVersion)
+	if err != nil {
+		return false, err
+	}
+	if !localServersMeetVersion {
+		return false, err
+	}
+
 	args := structs.DCSpecificRequest{
 		Datacenter: s.config.PrimaryDatacenter,
 	}
@@ -495,12 +501,6 @@ func (s *Server) datacentersMeetMinVersion(minVersion *version.Version) (bool, e
 		return false, err
 	}
 	remoteServersMeetVersion, err := autopilotServersMeetMinimumVersion(reply.Servers, minVersion)
-	if err != nil {
-		return false, err
-	}
-
-	localAutopilotHealth := s.autopilot.GetClusterHealth()
-	localServersMeetVersion, err := autopilotServersMeetMinimumVersion(localAutopilotHealth.Servers, minVersion)
 	if err != nil {
 		return false, err
 	}
