@@ -14,7 +14,19 @@ import (
 )
 
 func TestKVS_Apply_Sentinel(t *testing.T) {
+	t.Run("newSyntax", func(t *testing.T) {
+		testKVS_Apply_Sentinel(t, aclWithSentinelRules)
+	})
+	t.Run("oldSyntax", func(t *testing.T) {
+		testKVS_Apply_Sentinel(t, aclWithSentinelRulesOldHCL)
+	})
+}
+
+func testKVS_Apply_Sentinel(t *testing.T, tokenRules string) {
+	t.Helper()
+
 	t.Parallel()
+
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true
@@ -35,7 +47,7 @@ func TestKVS_Apply_Sentinel(t *testing.T) {
 		ACL: structs.ACL{
 			Name:  "User token",
 			Type:  structs.ACLTokenTypeClient,
-			Rules: aclWithSentinelRules,
+			Rules: tokenRules,
 		},
 		WriteRequest: structs.WriteRequest{Token: "root"},
 	}
@@ -113,7 +125,6 @@ func TestKVS_Apply_Sentinel(t *testing.T) {
 	if len(dirent.Entries) != 2 {
 		t.Fatalf("Bad: %#v", dirent.Entries)
 	}
-
 }
 
 var aclWithSentinelRules = `
@@ -127,6 +138,19 @@ key "test" {
 			import "strings"
 			main = rule { strings.has_prefix(value,"magic") }
 EOF
+	}
+}
+`
+
+var aclWithSentinelRulesOldHCL = `
+key "" {
+	policy = "deny"
+}
+key "test" {
+	policy = "write"
+	sentinel {
+		code = "import \"strings\"
+			main = rule { strings.has_prefix(value, \"magic\") }"
 	}
 }
 `
