@@ -12,7 +12,9 @@ import (
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/connect/ca"
+	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-version"
 )
 
 const (
@@ -29,9 +31,19 @@ const (
 	maxIntentionTxnSize = raftWarnSize / 4
 )
 
-// maxRetryBackoff is the maximum number of seconds to wait between failed blocking
-// queries when backing off.
-var maxRetryBackoff = 256
+var (
+	// maxRetryBackoff is the maximum number of seconds to wait between failed blocking
+	// queries when backing off.
+	maxRetryBackoff = 256
+
+	// minMultiDCConnectVersion is the minimum version in order to support multi-DC Connect
+	// features.
+	minMultiDCConnectVersion = version.Must(version.NewVersion("1.4.0"))
+
+	// maxRootsQueryTime is the maximum time the primary roots watch query can block before
+	// returning.
+	maxRootsQueryTime = maxQueryTime
+)
 
 // initializeCA sets up the CA provider when gaining leadership, either bootstrapping
 // the CA if this is the primary DC or making a remote RPC for intermediate signing
@@ -42,19 +54,34 @@ func (s *Server) initializeCA() error {
 		return nil
 	}
 
+	// Initialize the provider based on the current config.
 	conf, err := s.initializeCAConfig()
 	if err != nil {
 		return err
 	}
-
-	// Initialize the provider based on the current config.
 	provider, err := s.createCAProvider(conf)
 	if err != nil {
 		return err
 	}
+	s.setCAProvider(provider, nil)
 
-	// If this isn't the primary DC, run the secondary DC routine.
+	// Check whether the primary DC has been upgraded to support multi-DC Connect.
+	// If it hasn't, we skip the secondary initialization routine and continue acting
+	// as a primary DC. This is periodically re-checked in the goroutine watching the
+	// primary's CA roots so that we can transition to a secondary DC when it has
+	// been upgraded.
+	var primaryHasVersion bool
 	if s.config.PrimaryDatacenter != s.config.Datacenter {
+		primaryHasVersion, err = s.datacentersMeetMinVersion(minMultiDCConnectVersion)
+		if err != nil {
+			s.logger.Printf("[ERR] connect: error initializing CA: could not reach primary datacenter: %v", err)
+			return nil
+		}
+	}
+
+	// If this isn't the primary DC, run the secondary DC routine if the primary has already
+	// been upgraded to at least 1.4.0.
+	if s.config.PrimaryDatacenter != s.config.Datacenter && primaryHasVersion {
 		// Get the root CA to see if we need to refresh our intermediate.
 		args := structs.DCSpecificRequest{
 			Datacenter: s.config.PrimaryDatacenter,
@@ -64,13 +91,8 @@ func (s *Server) initializeCA() error {
 			return err
 		}
 
-		if roots.TrustDomain == "" {
-			return fmt.Errorf("trust domain from primary datacenter is not initialized")
-		}
-		clusterID := strings.Split(roots.TrustDomain, ".")[0]
-
 		// Configure the CA provider and initialize the intermediate certificate if necessary.
-		if err := provider.Configure(clusterID, false, conf.Config); err != nil {
+		if err := s.initializeSecondaryProvider(provider, roots); err != nil {
 			return fmt.Errorf("error configuring provider: %v", err)
 		}
 		if err := s.initializeSecondaryCA(provider, roots); err != nil {
@@ -237,6 +259,10 @@ func (s *Server) stopEnterpriseLeader() {
 		return
 	}
 
+	s.enterpriseActingSecondaryLock.Lock()
+	s.enterpriseActingSecondaryCA = false
+	s.enterpriseActingSecondaryLock.Unlock()
+
 	close(s.enterpriseLeaderCh)
 	s.enterpriseLeaderEnabled = false
 }
@@ -247,6 +273,9 @@ func (s *Server) stopEnterpriseLeader() {
 func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 	args := structs.DCSpecificRequest{
 		Datacenter: s.config.PrimaryDatacenter,
+		QueryOptions: structs.QueryOptions{
+			MaxQueryTime: maxRootsQueryTime,
+		},
 	}
 
 	s.logger.Printf("[DEBUG] connect: starting Connect CA root replication from primary datacenter %q", s.config.PrimaryDatacenter)
@@ -257,11 +286,28 @@ func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 			return err
 		}
 
+		// Check to see if the primary has been upgraded in case we're waiting to switch to
+		// secondary mode.
+		provider, _ := s.getCAProvider()
+		if !s.initializedSecondaryCA() {
+			primaryHasVersion, err := s.datacentersMeetMinVersion(minMultiDCConnectVersion)
+			if err != nil {
+				return err
+			}
+
+			if primaryHasVersion {
+				if err := s.initializeSecondaryProvider(provider, roots); err != nil {
+					return err
+				}
+			}
+		}
+
 		// Run the secondary CA init routine to see if we need to request a new
 		// intermediate.
-		provider, _ := s.getCAProvider()
-		if err := s.initializeSecondaryCA(provider, roots); err != nil {
-			return err
+		if s.initializedSecondaryCA() {
+			if err := s.initializeSecondaryCA(provider, roots); err != nil {
+				return err
+			}
 		}
 
 		args.QueryOptions.MinQueryIndex = nextIndexVal(args.QueryOptions.MinQueryIndex, roots.QueryMeta.Index)
@@ -433,4 +479,77 @@ func nextIndexVal(prevIdx, idx uint64) uint64 {
 		return 0
 	}
 	return idx
+}
+
+// datacentersMeetMinVersion returns whether this datacenter and the primary
+// are ready and have upgraded to at least the given version.
+func (s *Server) datacentersMeetMinVersion(minVersion *version.Version) (bool, error) {
+	localAutopilotHealth := s.autopilot.GetClusterHealth()
+	localServersMeetVersion, err := autopilotServersMeetMinimumVersion(localAutopilotHealth.Servers, minVersion)
+	if err != nil {
+		return false, err
+	}
+	if !localServersMeetVersion {
+		return false, err
+	}
+
+	args := structs.DCSpecificRequest{
+		Datacenter: s.config.PrimaryDatacenter,
+	}
+	var reply autopilot.OperatorHealthReply
+	if err := s.forwardDC("Operator.ServerHealth", s.config.PrimaryDatacenter, &args, &reply); err != nil {
+		return false, err
+	}
+	remoteServersMeetVersion, err := autopilotServersMeetMinimumVersion(reply.Servers, minVersion)
+	if err != nil {
+		return false, err
+	}
+
+	return localServersMeetVersion && remoteServersMeetVersion, nil
+}
+
+// autopilotServersMeetMinimumVersion returns whether the given slice of servers
+// meets a minimum version.
+func autopilotServersMeetMinimumVersion(servers []autopilot.ServerHealth, minVersion *version.Version) (bool, error) {
+	for _, server := range servers {
+		version, err := version.NewVersion(server.Version)
+		if err != nil {
+			return false, fmt.Errorf("error parsing remote server version: %v", err)
+		}
+
+		if version.LessThan(minVersion) {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
+// initializeSecondaryProvider configures the given provider for a secondary, non-root datacenter.
+func (s *Server) initializeSecondaryProvider(provider ca.Provider, roots structs.IndexedCARoots) error {
+	if roots.TrustDomain == "" {
+		return fmt.Errorf("trust domain from primary datacenter is not initialized")
+	}
+
+	clusterID := strings.Split(roots.TrustDomain, ".")[0]
+	_, conf, err := s.fsm.State().CAConfig()
+	if err != nil {
+		return err
+	}
+
+	if err := provider.Configure(clusterID, false, conf.Config); err != nil {
+		return fmt.Errorf("error configuring provider: %v", err)
+	}
+
+	s.enterpriseActingSecondaryLock.Lock()
+	s.enterpriseActingSecondaryCA = true
+	s.enterpriseActingSecondaryLock.Unlock()
+
+	return nil
+}
+
+func (s *Server) initializedSecondaryCA() bool {
+	s.enterpriseActingSecondaryLock.RLock()
+	defer s.enterpriseActingSecondaryLock.RUnlock()
+	return s.enterpriseActingSecondaryCA
 }

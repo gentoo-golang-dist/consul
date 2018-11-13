@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLeader_InitializeSecondaryCA(t *testing.T) {
+func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)
@@ -24,6 +24,7 @@ func TestLeader_InitializeSecondaryCA(t *testing.T) {
 	// Initialize dc1 as the primary DC
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -34,6 +35,7 @@ func TestLeader_InitializeSecondaryCA(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -92,12 +94,14 @@ func TestLeader_InitializeSecondaryCA(t *testing.T) {
 	require.NoError(err)
 }
 
-func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
+func TestLeader_SecondaryCA_IntermediateRefresh(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)
 
-	dir1, s1 := testServer(t)
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.Build = "1.4.0"
+	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
@@ -107,6 +111,7 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -219,7 +224,7 @@ func TestLeader_TriggerSecondaryIntermediateRefresh(t *testing.T) {
 	require.NoError(err)
 }
 
-func TestLeader_TransitionToSecondaryCA(t *testing.T) {
+func TestLeader_SecondaryCA_TransitionFromPrimary(t *testing.T) {
 	t.Parallel()
 
 	require := require.New(t)
@@ -230,6 +235,7 @@ func TestLeader_TransitionToSecondaryCA(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.CAConfig.ClusterID = id1
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -243,6 +249,7 @@ func TestLeader_TransitionToSecondaryCA(t *testing.T) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc2"
 		c.CAConfig.ClusterID = id2
+		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -319,6 +326,134 @@ func TestLeader_TransitionToSecondaryCA(t *testing.T) {
 	require.Equal(oldSecondaryRoot.RootCert, dc2PrimaryRoots.Roots[0].RootCert)
 	require.Equal(newSecondaryRoot.ID, dc1Roots.Roots[0].ID)
 	require.Equal(newSecondaryRoot.RootCert, dc1Roots.Roots[0].RootCert)
+}
+
+func TestLeader_SecondaryCA_UpgradeBeforePrimary(t *testing.T) {
+	t.Parallel()
+
+	require := require.New(t)
+	maxRootsQueryTime = 500 * time.Millisecond
+
+	// Initialize dc1 as the primary DC
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.3.0"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// dc2 as a secondary DC
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.4.0"
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	// Create the WAN link
+	joinWAN(t, s2, s1)
+	testrpc.WaitForLeader(t, s2.RPC, "dc2")
+
+	// Verify the root lists are different in each DC's state store.
+	var oldSecondaryRootID string
+	{
+		state1 := s1.fsm.State()
+		_, roots1, err := state1.CARoots(nil)
+		require.NoError(err)
+
+		state2 := s2.fsm.State()
+		_, roots2, err := state2.CARoots(nil)
+		require.NoError(err)
+		require.Equal(1, len(roots1))
+		require.Equal(1, len(roots2))
+		require.NotEqual(roots1[0].ID, roots2[0].ID)
+		require.NotEqual(roots1[0].RootCert, roots2[0].RootCert)
+		oldSecondaryRootID = roots2[0].ID
+	}
+
+	// Update the version on the fly so s2 kicks off the secondary DC transition.
+	tags := s1.config.SerfLANConfig.Tags
+	tags["build"] = "1.4.0"
+	s1.serfLAN.SetTags(tags)
+
+	// Wait for the secondary transition to happen and then verify the secondary DC
+	// has both roots present.
+	secondaryProvider, _ := s2.getCAProvider()
+	retry.Run(t, func(r *retry.R) {
+		state := s2.fsm.State()
+		_, roots, err := state.CARoots(nil)
+		r.Check(err)
+		if len(roots) != 2 {
+			r.Fatalf("should have 2 roots: %v", roots)
+		}
+		inter, err := secondaryProvider.ActiveIntermediate()
+		r.Check(err)
+		if inter == "" {
+			r.Fatal("should have valid intermediate")
+		}
+	})
+	{
+		state1 := s1.fsm.State()
+		_, roots1, err := state1.CARoots(nil)
+		require.NoError(err)
+
+		state2 := s2.fsm.State()
+		_, roots2, err := state2.CARoots(nil)
+		require.NoError(err)
+		require.Equal(1, len(roots1))
+		require.Equal(2, len(roots2))
+		var oldSecondaryRoot *structs.CARoot
+		var newSecondaryRoot *structs.CARoot
+		if roots2[0].ID == oldSecondaryRootID {
+			oldSecondaryRoot = roots2[0]
+			newSecondaryRoot = roots2[1]
+		} else {
+			oldSecondaryRoot = roots2[1]
+			newSecondaryRoot = roots2[0]
+		}
+		require.Equal(roots1[0].ID, newSecondaryRoot.ID)
+		require.Equal(roots1[0].RootCert, newSecondaryRoot.RootCert)
+		require.NotEqual(newSecondaryRoot.ID, oldSecondaryRoot.ID)
+		require.NotEqual(newSecondaryRoot.RootCert, oldSecondaryRoot.RootCert)
+	}
+
+	_, caRoot := s1.getCAProvider()
+	intermediatePEM, err := secondaryProvider.ActiveIntermediate()
+	require.NoError(err)
+
+	// Have dc2 sign a leaf cert and make sure the chain is correct.
+	spiffeService := &connect.SpiffeIDService{
+		Host:       "node1",
+		Namespace:  "default",
+		Datacenter: "dc1",
+		Service:    "foo",
+	}
+	raw, _ := connect.TestCSR(t, spiffeService)
+
+	leafCsr, err := connect.ParseCSR(raw)
+	require.NoError(err)
+
+	leafPEM, err := secondaryProvider.Sign(leafCsr)
+	require.NoError(err)
+
+	cert, err := connect.ParseCert(leafPEM)
+	require.NoError(err)
+
+	// Check that the leaf signed by the new cert can be verified using the
+	// returned cert chain (signed intermediate + remote root).
+	intermediatePool := x509.NewCertPool()
+	intermediatePool.AppendCertsFromPEM([]byte(intermediatePEM))
+	rootPool := x509.NewCertPool()
+	rootPool.AppendCertsFromPEM([]byte(caRoot.RootCert))
+
+	_, err = cert.Verify(x509.VerifyOptions{
+		Intermediates: intermediatePool,
+		Roots:         rootPool,
+	})
+	require.NoError(err)
 }
 
 func TestLeader_ReplicateIntentions(t *testing.T) {
