@@ -65,6 +65,11 @@ func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
 }
 
 func TestManager_Temporary(t *testing.T) {
+	switch temporaryLicensePackage {
+	case "premium", "pro":
+		t.Skip("test is irrelevant for premium or pro")
+		return
+	}
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
@@ -72,6 +77,11 @@ func TestManager_Temporary(t *testing.T) {
 }
 
 func TestManager_TemporaryAltPackage(t *testing.T) {
+	switch temporaryLicensePackage {
+	case "premium", "pro":
+		t.Skip("test is irrelevant for premium or pro")
+		return
+	}
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, TemporaryLicensePackage: "pro"})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
