@@ -347,6 +347,143 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 	})
 }
 
+func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.Datacenter = "dc1"
+		c.Bootstrap = true
+		c.RaftConfig.ProtocolVersion = 3
+		c.AutopilotConfig.RedundancyZoneTag = "az"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	conf := func(c *Config) {
+		c.Datacenter = "dc1"
+		c.Bootstrap = false
+		c.RaftConfig.ProtocolVersion = 3
+	}
+	dir2, s2 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	dir3, s3 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir3)
+	defer s3.Shutdown()
+
+	dir4, s4 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir4)
+	defer s4.Shutdown()
+
+	dir5, s5 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir5)
+	defer s5.Shutdown()
+
+	dir6, s6 := testServerWithConfig(t, conf)
+	defer os.RemoveAll(dir6)
+	defer s6.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	setAZ := func(az string, server *Server) {
+		state := s1.fsm.State()
+		node := &structs.Node{
+			ID:   server.config.NodeID,
+			Node: server.config.NodeName,
+			Meta: map[string]string{
+				"az": az,
+			},
+		}
+		if err := state.EnsureNode(0, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setAZ("a", s1)
+	setAZ("a", s2)
+	setAZ("b", s3)
+	setAZ("b", s4)
+	setAZ("c", s5)
+	setAZ("c", s6)
+
+	joinLAN(t, s3, s1)
+	joinLAN(t, s5, s1)
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s3, s5})) })
+
+	// Wait past the stabilization time to give the servers a chance to be promoted
+	// Now s3 and s5 should be voters
+	retry.Run(t, func(r *retry.R) {
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		servers := future.Configuration().Servers
+		if len(servers) != 3 {
+			r.Fatalf("bad: %v", servers)
+		}
+		// s3 and s5 should be voters now
+		if servers[1].Suffrage != raft.Voter && servers[2].Suffrage != raft.Voter {
+			r.Fatalf("bad: %v", servers)
+		}
+	})
+
+	// Join s2, s4 and s6
+	joinLAN(t, s2, s1)
+	joinLAN(t, s4, s1)
+	joinLAN(t, s6, s1)
+
+	// New servers should not be voters yet
+	var servers []raft.Server
+	retry.Run(t, func(r *retry.R) {
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		servers = future.Configuration().Servers
+		if len(servers) < 6 {
+			r.Fatalf("bad server count: %v", servers)
+		}
+	})
+	if servers[3].Suffrage == raft.Voter ||
+		servers[4].Suffrage == raft.Voter ||
+		servers[5].Suffrage == raft.Voter {
+		t.Fatalf("bad: %v", servers)
+	}
+
+	// Remove s5.
+	s6.Shutdown()
+	retry.Run(t, func(r *retry.R) {
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		servers := future.Configuration().Servers
+		if len(servers) != 5 {
+			r.Fatalf("bad server count: %v", servers)
+		}
+	})
+
+	// Shut down the last server in zone c.
+	s5.Shutdown()
+
+	// s1 and s3 should still be the only voters
+	retry.Run(t, func(r *retry.R) {
+		r.Check(wantRaft([]*Server{s1, s2, s3, s4}))
+		future := s1.raft.GetConfiguration()
+		if err := future.Error(); err != nil {
+			r.Fatal(err)
+		}
+		servers := future.Configuration().Servers
+		for i, s := range servers {
+			if s.Suffrage != raft.Voter && i < 2 {
+				r.Fatalf("bad: %v", servers)
+			} else if s.Suffrage == raft.Voter && i >= 2 {
+				r.Fatalf("bad: %v", servers)
+			}
+		}
+	})
+}
+
 func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
