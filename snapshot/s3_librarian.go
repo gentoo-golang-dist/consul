@@ -73,7 +73,7 @@ type S3Librarian struct {
 type liteS3 interface {
 	Upload(*s3manager.UploadInput) (*s3manager.UploadOutput, error)
 	DeleteObject(*s3.DeleteObjectInput) (*s3.DeleteObjectOutput, error)
-	ListObjectVersionsPaginated(*s3.ListObjectVersionsInput) ([]*s3.ListObjectVersionsOutput, error)
+	ListObjectsPaginated(*s3.ListObjectsInput) ([]*s3.ListObjectsOutput, error)
 }
 
 // realS3 adds the s3Lite interface to the real AWS client and uploader.
@@ -96,10 +96,10 @@ func (s *realS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutp
 }
 
 // See s3iface.S3API.
-func (s *realS3) ListObjectVersionsPaginated(input *s3.ListObjectVersionsInput) ([]*s3.ListObjectVersionsOutput, error) {
-	var paginatedResponses []*s3.ListObjectVersionsOutput
-	err := s.client.ListObjectVersionsPages(input,
-		func(page *s3.ListObjectVersionsOutput, lastPage bool) bool {
+func (s *realS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObjectsOutput, error) {
+	var paginatedResponses []*s3.ListObjectsOutput
+	err := s.client.ListObjectsPages(input,
+		func(page *s3.ListObjectsOutput, lastPage bool) bool {
 			paginatedResponses = append(paginatedResponses, page)
 			return !lastPage
 		})
@@ -221,18 +221,18 @@ func (l *S3Librarian) List() (SnapshotIDs, error) {
 		//if static snapshots are enabled, we don't versionize them
 		panic("List method not supported when static snapshots are enabled")
 	}
-	req := &s3.ListObjectVersionsInput{
+	req := &s3.ListObjectsInput{
 		Bucket: &l.config.Bucket,
 		Prefix: &l.config.KeyPrefix,
 	}
-	paginatedResponse, err := l.proxy.ListObjectVersionsPaginated(req)
+	paginatedResponse, err := l.proxy.ListObjectsPaginated(req)
 	if err != nil {
 		return nil, err
 	}
 
 	var ids SnapshotIDs
 	for _, resp := range paginatedResponse {
-		for _, obj := range resp.Versions {
+		for _, obj := range resp.Contents {
 			m := keyRegExp.FindStringSubmatch(path.Base(*obj.Key))
 			if m == nil {
 				continue
