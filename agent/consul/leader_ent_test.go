@@ -21,20 +21,21 @@ func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 
 	require := require.New(t)
 
-	// Initialize dc1 as the primary DC
+	// Initialize primary as the primary DC
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.PrimaryDatacenter = "dc1"
+		c.Datacenter = "primary"
+		c.PrimaryDatacenter = "primary"
 		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "primary")
 
-	// dc2 as a secondary DC
+	// secondary as a secondary DC
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
-		c.Datacenter = "dc2"
-		c.PrimaryDatacenter = "dc1"
+		c.Datacenter = "secondary"
+		c.PrimaryDatacenter = "primary"
 		c.Build = "1.4.0"
 	})
 	defer os.RemoveAll(dir2)
@@ -42,7 +43,7 @@ func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 
 	// Create the WAN link
 	joinWAN(t, s2, s1)
-	testrpc.WaitForLeader(t, s2.RPC, "dc2")
+	testrpc.WaitForLeader(t, s2.RPC, "secondary")
 
 	_, caRoot := s1.getCAProvider()
 	secondaryProvider, _ := s2.getCAProvider()
@@ -62,11 +63,11 @@ func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 	require.Equal(1, len(roots1))
 	require.Equal(len(roots1), len(roots2))
 
-	// Have dc2 sign a leaf cert and make sure the chain is correct.
+	// Have secondary sign a leaf cert and make sure the chain is correct.
 	spiffeService := &connect.SpiffeIDService{
 		Host:       "node1",
 		Namespace:  "default",
-		Datacenter: "dc1",
+		Datacenter: "primary",
 		Service:    "foo",
 	}
 	raw, _ := connect.TestCSR(t, spiffeService)
@@ -712,4 +713,11 @@ func TestLeader_batchIntentionUpdates(t *testing.T) {
 		actual := batchIntentionUpdates(tc.deletes, tc.updates)
 		assert.Equal(tc.expected, actual)
 	}
+}
+
+func TestLeader_GenerateCASignRequest(t *testing.T) {
+	csr := "A"
+	s := Server{config: &Config{PrimaryDatacenter: "east"}}
+	req := s.generateCASignRequest(csr)
+	assert.Equal(t, "east", req.RequestDatacenter())
 }

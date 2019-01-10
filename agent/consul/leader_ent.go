@@ -205,14 +205,8 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 			return err
 		}
 
-		// Get the signed CSR
-		args := structs.CASignRequest{
-			Datacenter:   "dc1",
-			CSR:          csr,
-			WriteRequest: structs.WriteRequest{Token: s.config.ConnectReplicationToken},
-		}
 		var intermediatePEM string
-		if err := s.forwardDC("ConnectCA.SignIntermediate", s.config.PrimaryDatacenter, &args, &intermediatePEM); err != nil {
+		if err := s.forwardDC("ConnectCA.SignIntermediate", s.config.PrimaryDatacenter, s.generateCASignRequest(csr), &intermediatePEM); err != nil {
 			return err
 		}
 
@@ -228,6 +222,14 @@ func (s *Server) initializeSecondaryCA(provider ca.Provider, roots structs.Index
 
 	s.setCAProvider(provider, newActiveRoot)
 	return nil
+}
+
+func (s *Server) generateCASignRequest(csr string) *structs.CASignRequest {
+	return &structs.CASignRequest{
+		Datacenter:   s.config.PrimaryDatacenter,
+		CSR:          csr,
+		WriteRequest: structs.WriteRequest{Token: s.config.ConnectReplicationToken},
+	}
 }
 
 // startEnterpriseLeader starts enterprise-specific leader routines.
