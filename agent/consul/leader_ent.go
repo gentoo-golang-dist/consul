@@ -291,7 +291,7 @@ func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 		// Check to see if the primary has been upgraded in case we're waiting to switch to
 		// secondary mode.
 		provider, _ := s.getCAProvider()
-		if !s.initializedSecondaryCA() {
+		if !s.configuredSecondaryCA() {
 			primaryHasVersion, err := s.datacentersMeetMinVersion(minMultiDCConnectVersion)
 			if err != nil {
 				return err
@@ -306,7 +306,7 @@ func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 
 		// Run the secondary CA init routine to see if we need to request a new
 		// intermediate.
-		if s.initializedSecondaryCA() {
+		if s.configuredSecondaryCA() {
 			if err := s.initializeSecondaryCA(provider, roots); err != nil {
 				return err
 			}
@@ -550,7 +550,7 @@ func (s *Server) initializeSecondaryProvider(provider ca.Provider, roots structs
 	return nil
 }
 
-func (s *Server) initializedSecondaryCA() bool {
+func (s *Server) configuredSecondaryCA() bool {
 	s.enterpriseActingSecondaryLock.RLock()
 	defer s.enterpriseActingSecondaryLock.RUnlock()
 	return s.enterpriseActingSecondaryCA
