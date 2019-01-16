@@ -4,6 +4,7 @@ package consul
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -43,6 +44,8 @@ var (
 	// maxRootsQueryTime is the maximum time the primary roots watch query can block before
 	// returning.
 	maxRootsQueryTime = maxQueryTime
+
+	errEmptyVersion = errors.New("version string is empty")
 )
 
 // initializeCA sets up the CA provider when gaining leadership, either bootstrapping
@@ -73,8 +76,11 @@ func (s *Server) initializeCA() error {
 	var primaryHasVersion bool
 	if s.config.PrimaryDatacenter != s.config.Datacenter {
 		primaryHasVersion, err = s.datacentersMeetMinVersion(minMultiDCConnectVersion)
-		if err != nil {
-			s.logger.Printf("[ERR] connect: error initializing CA: could not reach primary datacenter: %v", err)
+		if err == errEmptyVersion {
+			s.logger.Printf("[WARN] connect: primary datacenter %q is reachable but not yet initialized", s.config.PrimaryDatacenter)
+			return nil
+		} else if err != nil {
+			s.logger.Printf("[ERR] connect: error initializing CA: could not query primary datacenter: %v", err)
 			return nil
 		}
 	}
@@ -315,7 +321,10 @@ func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 		args.QueryOptions.MinQueryIndex = nextIndexVal(args.QueryOptions.MinQueryIndex, roots.QueryMeta.Index)
 		return nil
 	}, func(err error) {
-		s.logger.Printf("[ERR] connect: error watching primary datacenter roots: %v", err)
+		// Don't log the error if it's a result of the primary still starting up.
+		if err != errEmptyVersion {
+			s.logger.Printf("[ERR] connect: error watching primary datacenter roots: %v", err)
+		}
 	})
 }
 
@@ -514,6 +523,9 @@ func (s *Server) datacentersMeetMinVersion(minVersion *version.Version) (bool, e
 // meets a minimum version.
 func autopilotServersMeetMinimumVersion(servers []autopilot.ServerHealth, minVersion *version.Version) (bool, error) {
 	for _, server := range servers {
+		if server.Version == "" {
+			return false, errEmptyVersion
+		}
 		version, err := version.NewVersion(server.Version)
 		if err != nil {
 			return false, fmt.Errorf("error parsing remote server version: %v", err)
