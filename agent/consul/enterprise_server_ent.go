@@ -87,3 +87,7 @@ func (s *Server) enterpriseStats() map[string]map[string]string {
 
 	return stats
 }
+
+func (s *Server) intentionReplicationEnabled() bool {
+	return s.config.ConnectEnabled && s.config.Datacenter != s.config.PrimaryDatacenter
+}
