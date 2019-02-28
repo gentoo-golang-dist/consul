@@ -42,6 +42,7 @@ To build with the extra dev public key included run:
 `GOTAGS='ent dev' make dev-build`
 
 The public key that gets built into the binary can be found here: [consul-dev-licenser.pub](agent/license/consul-dev-licenser.pub)
+
 The corresponding private key is here: [consul-dev-licenser.priv](agent/license/consul-dev-licenser.priv)
 
 In order to generate a license for Consul Enterprise the [`licenser`](https://github.com/hashicorp/licenser) program can be used.
