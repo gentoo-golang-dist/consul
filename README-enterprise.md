@@ -1,0 +1,48 @@
+# Building Consul Enterprise
+
+In general to build consul enterprise you can just run `make dev` or `make dev-build`. The
+main difference between the two is that `make dev` will also refresh all of the tool dependencies
+so most of the time you can just run `make dev-build`. 
+
+As of v1.1 Consul Enterprise now requires a license. The default build will produce 
+a binary that has a temporary premium license but that expires 30 minutes after consul starts.
+Alternatively Go build tags can be specified to control what the binary is configured with for 
+the builtin license.
+
+## Building with a temporary 30m premium license
+
+Run:
+
+`make dev-build`
+
+Or:
+
+`GOTAGS='ent' make dev-build`
+
+## Building with a perpetual premium license
+
+Run:
+
+`GOTAGS='ent prem' make dev-build`
+
+## Building with a perpetual pro license
+
+Run:
+
+`GOTAGS='ent pro' make dev-build`
+
+## Building with additional accepted public keys for signed licenses
+
+By default only the HashiCorp organizations public key is accepted as a valid signer of
+license blobs. Using the `dev` build tag we can bake in an additional public key that will
+be a valid signer of license blobs. 
+
+To build with the extra dev public key included run:
+
+`GOTAGS='ent dev' make dev-build`
+
+The public key that gets built into the binary can be found here: [consul-dev-licenser.pub](agent/license/consul-dev-licenser.pub)
+The corresponding private key is here: [consul-dev-licenser.priv](agent/license/consul-dev-licenser.priv)
+
+In order to generate a license for Consul Enterprise the [`licenser`](https://github.com/hashicorp/licenser) program can be used.
+      
