@@ -4,12 +4,17 @@ In general to build consul enterprise you can just run `make dev` or `make dev-b
 main difference between the two is that `make dev` will also refresh all of the tool dependencies
 so most of the time you can just run `make dev-build`. 
 
+## Necessary GOPATH Magic
+Internally the Consul Enterprise source still refers to all packages as just `consul`. This means that when
+building the consul-enterprise source code must exists in `${GOPATH}/src/github.com/hashicorp/consul` and not `${GOPATH}/src/github.com/hashicorp/consul-enterprise`. If you also are building OSS Consul as well you may need to temporarily move OSS consul out of your GOPATH and move the enterprise source to its place.
+
+## Licensing
 As of v1.1 Consul Enterprise now requires a license. The default build will produce 
 a binary that has a temporary premium license but that expires 30 minutes after consul starts.
 Alternatively Go build tags can be specified to control what the binary is configured with for 
 the builtin license.
 
-## Building with a temporary 30m premium license
+### Building with a temporary 30m premium license
 
 Run:
 
@@ -19,19 +24,19 @@ Or:
 
 `GOTAGS='ent' make dev-build`
 
-## Building with a perpetual premium license
+### Building with a perpetual premium license
 
 Run:
 
 `GOTAGS='ent prem' make dev-build`
 
-## Building with a perpetual pro license
+### Building with a perpetual pro license
 
 Run:
 
 `GOTAGS='ent pro' make dev-build`
 
-## Building with additional accepted public keys for signed licenses
+### Building with additional accepted public keys for signed licenses
 
 By default only the HashiCorp organizations public key is accepted as a valid signer of
 license blobs. Using the `dev` build tag we can bake in an additional public key that will
