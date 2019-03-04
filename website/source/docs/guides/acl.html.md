@@ -43,7 +43,7 @@ The servers will need to be restarted to load the new configuration. Please take
 to restart the servers one at a time and ensure each server has joined and is operating
 correctly before restarting another.
 
-If ACLs are enabled correctly, we will now see the following warnings and info in the leader’s logs.
+If ACLs are enabled correctly, we will now see the following warnings and info in the leader's logs.
 
 ```sh
 2018/12/12 01:36:40 [INFO] acl: Created the anonymous token
@@ -193,7 +193,7 @@ is a misconfiguration.
 
 #### Ensure the ACL System is Configured Properly
 
-Before configuring the clients, we should check that the servers are healthy. To do this, let’s view the catalog.
+Before configuring the clients, we should check that the servers are healthy. To do this, let's view the catalog.
 
 ```sh
 curl http://127.0.0.1:8500/v1/catalog/nodes -H 'x-consul-token: 4411f091-a4c9-48e6-0884-1fcb092da1c8' 
@@ -218,6 +218,21 @@ curl http://127.0.0.1:8500/v1/catalog/nodes -H 'x-consul-token: 4411f091-a4c9-48
 
 All the values should be as expected. Particularly, if `TaggedAddresses` is `null` it is likely we have not configured ACLs correctly. A good place to start debugging is reviewing the Consul logs on all the servers.
 
+If you encounter issues that are unresolvable, or misplace the bootstrap token, you can reset the ACL system by updating the index. First re-run the bootstrap command to get the index number.
+
+```
+$ consul acl bootstrap
+Failed ACL bootstrapping: Unexpected response code: 403 (Permission denied: ACL bootstrap no longer allowed (reset index: 13))
+```
+
+Then write the reset index into the bootstrap reset file: (here the reset index is 13)
+
+```
+$ echo 13 >> <data-directory>/acl-bootstrap-reset
+```
+
+After reseting the ACL system you can start again at Step 2. 
+
 ## Step 6: Enable ACLs on the Consul Clients
 
 Since ACL enforcement also occurs on the Consul clients, we need to also restart them
@@ -236,7 +251,7 @@ with a configuration file that enables ACLs. We can use the same ACL agent token
 }
 ```
 
-To ensure the agent’s are configured correctly, we can again use the `/catalog` endpoint. 
+To ensure the agent's are configured correctly, we can again use the `/catalog` endpoint. 
 
 ## Additional ACL Configuration
 
@@ -333,7 +348,7 @@ consul.                 0       IN      SOA     ns.consul. postmaster.consul. 14
 ```
 
 Now we get an `NXDOMAIN` error because the anonymous token doesn't have access to the
-"consul" service. Let's update the anonymous token's policy to allow for service reads of the “consul” service.
+"consul" service. Let's update the anonymous token's policy to allow for service reads of the "consul" service.
 
 ```bash
 $ consul acl policy create -name 'service-consul-read' -rules 'service "consul" { policy = "read" }'
@@ -403,7 +418,7 @@ First create the new policy.
 ```bash
 $ consul acl policy create -name "ui-policy" \
                            -description "Necessary permissions for UI functionality" \
-                           -rules 'key "" { policy = "write" } node "" { policy = "read" } service "" { policy = "read" }'
+                           -rules 'key_prefix "" { policy = "write" } node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }'
 
 ID:           9cb99b2b-3c20-81d4-a7c0-9ffdc2fbf08a
 Name:         ui-policy
