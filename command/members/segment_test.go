@@ -38,7 +38,7 @@ func TestSegment_Members(t *testing.T) {
 			port = ` + strconv.Itoa(ports[1]) + `
 		}
 	]`
-	a1 := agent.NewTestAgent(t.Name(), hclConfig)
+	a1 := agent.NewTestAgent(t, t.Name(), hclConfig)
 	defer a1.Shutdown()
 
 	// Not specifying a segment
@@ -114,7 +114,7 @@ func TestSegment_Members(t *testing.T) {
 		server = false
 		bootstrap = false
 		segment = "alpha"`
-	a2 := agent.NewTestAgent(t.Name(), clientHclConfig)
+	a2 := agent.NewTestAgent(t, t.Name(), clientHclConfig)
 	defer a2.Shutdown()
 
 	_, err := a2.JoinLAN([]string{a1.SegmentAddr("alpha")})

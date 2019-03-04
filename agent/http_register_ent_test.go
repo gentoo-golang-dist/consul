@@ -19,7 +19,7 @@ func TestHTTPAPI_MethodNotAllowed_Ent(t *testing.T) {
 		{"GET", "/v1/operator/segment"},
 	}
 
-	a := NewTestAgent(t.Name(), `acl_datacenter = "dc1"`)
+	a := NewTestAgent(t, t.Name(), `acl_datacenter = "dc1"`)
 	a.Agent.LogWriter = logger.NewLogWriter(512)
 	defer a.Shutdown()
 

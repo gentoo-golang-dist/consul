@@ -14,7 +14,7 @@ import (
 func TestOperator_SegmentList(t *testing.T) {
 	t.Parallel()
 	t.Run("only default segment", func(t *testing.T) {
-		a := NewTestAgent(t.Name(), "")
+		a := NewTestAgent(t, t.Name(), "")
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
@@ -56,7 +56,7 @@ func TestOperator_SegmentList(t *testing.T) {
 	                                  port = ` + fmt.Sprintf("%d", ports[1]) + `} ]`
 
 	t.Run("several areas", func(t *testing.T) {
-		a := NewTestAgent(t.Name(), hclConfig)
+		a := NewTestAgent(t, t.Name(), hclConfig)
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
