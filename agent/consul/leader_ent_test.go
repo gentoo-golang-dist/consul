@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/testutil/retry"
 	uuid "github.com/hashicorp/go-uuid"
@@ -835,7 +836,7 @@ func TestLeader_batchIntentionUpdates(t *testing.T) {
 
 func TestLeader_GenerateCASignRequest(t *testing.T) {
 	csr := "A"
-	s := Server{config: &Config{PrimaryDatacenter: "east"}}
+	s := Server{config: &Config{PrimaryDatacenter: "east"}, tokens: new(token.Store)}
 	req := s.generateCASignRequest(csr)
 	assert.Equal(t, "east", req.RequestDatacenter())
 }
