@@ -234,7 +234,7 @@ func (s *Server) generateCASignRequest(csr string) *structs.CASignRequest {
 	return &structs.CASignRequest{
 		Datacenter:   s.config.PrimaryDatacenter,
 		CSR:          csr,
-		WriteRequest: structs.WriteRequest{Token: s.config.ConnectReplicationToken},
+		WriteRequest: structs.WriteRequest{Token: s.tokens.ReplicationToken()},
 	}
 }
 
@@ -333,7 +333,7 @@ func (s *Server) secondaryCARootWatch(stopCh <-chan struct{}) {
 func (s *Server) replicateIntentions(stopCh <-chan struct{}) {
 	args := structs.DCSpecificRequest{
 		Datacenter:   s.config.PrimaryDatacenter,
-		QueryOptions: structs.QueryOptions{Token: s.config.ConnectReplicationToken},
+		QueryOptions: structs.QueryOptions{Token: s.tokens.ReplicationToken()},
 	}
 
 	s.logger.Printf("[DEBUG] connect: starting Connect intention replication from primary datacenter %q", s.config.PrimaryDatacenter)
