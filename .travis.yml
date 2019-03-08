@@ -5,6 +5,8 @@ go:
   # build-support/docker/Build-Go.dockerfile.
   - "1.11.4"
 
+go_import_path: github.com/hashicorp/consul
+
 branches:
   only:
     - master
