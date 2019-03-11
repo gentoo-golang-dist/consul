@@ -61,3 +61,6 @@ licenser gen -customer=test
              -priv-path <path to your consul-enterprise source>/agent/license/consul-dev-licenser.priv 
              test.lic```
       
+## Testing
+
+When running tests it is best to use `GOTAGS='ent pro'` or `GOTAGS='ent prem'`. There are some snapshot agent tests which will fail if run without either the pro or prem tags.
