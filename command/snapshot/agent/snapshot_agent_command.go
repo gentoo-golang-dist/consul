@@ -78,6 +78,11 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.S3.EnableKMS, "aws-s3-enable-kms", "")
 	c.flags.Var(&c.cmdConfig.S3.KMSKey, "aws-s3-kms-key", "")
 
+	// Azure Blob librarian flags
+	c.flags.Var(&c.cmdConfig.AzureBlob.AccountName, "azure-blob-account-name", "")
+	c.flags.Var(&c.cmdConfig.AzureBlob.AccountKey, "azure-blob-account-key", "")
+	c.flags.Var(&c.cmdConfig.AzureBlob.ContainerName, "azure-blob-container-name", "")
+
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
@@ -142,6 +147,14 @@ func (c *cmd) Run(args []string) int {
 		}
 		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
 			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix, config.S3.StaticSnapshotName)
+	} else if config.AzureBlob.ContainerName != "" {
+		librarian, err = snapshot.NewAzureBlobLibrarian(&config.AzureBlob, logger)
+		if err != nil {
+			c.UI.Error(fmt.Sprintf("Error creating Azure Blob librarian: %v", err))
+			return 1
+		}
+		librarianInfo = fmt.Sprintf("Azure Blob Storage -> Account Name: %q Container Name: %q",
+			config.AzureBlob.AccountName, config.AzureBlob.ContainerName)
 	} else {
 		config.Local.Path, err = filepath.Abs(config.Local.Path)
 		if err != nil {
@@ -285,6 +298,11 @@ Config File Options:
         "s3_endpoint": "",
         "s3_bucket": "",
         "s3_key_prefix": "consul-snapshot"
+      },
+       "azure_blob_storage": {
+        "account_name": "",
+        "account_key": "",
+        "container_name": ""
       }
     }
   }
@@ -377,7 +395,7 @@ Note that despite the AWS references, any S3-compatible endpoint can be specifie
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
 
-  -aws-s3-endpoint        Optional S3 endpoint to use. Can also be specified using the 
+  -aws-s3-endpoint        Optional S3 endpoint to use. Can also be specified using the
                           AWS_S3_ENDPOINT environment variable.
 
   -aws-s3-server-side-encryption  Enables server side encryption with AES-256,
@@ -391,6 +409,13 @@ Note that despite the AWS references, any S3-compatible endpoint can be specifie
 
   -aws-s3-kms-key                 Optional KMS key to use, if this is not set the default KMS key will be used.
 
+Azure Blob Storage Options:
+
+  -azure-blob-account-name       These arguments supply authentication information
+  -azure-blob-account_key               for connecting to Azure Blob storage.
+
+  -azure_blob-container-name -      Container to use. Required for Azure blob storage, and setting this
+                                        disables local storage.
 `
 
 // SnapshotAgentConfig allows configuring the agent via config files.

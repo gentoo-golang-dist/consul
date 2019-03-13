@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/logger"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConfig(t *testing.T) {
@@ -46,6 +47,11 @@ func TestConfig(t *testing.T) {
       "s3_endpoint": "my-endpoint",
       "s3_bucket": "my-bucket",
       "s3_key_prefix": "my-key-prefix"
+    },
+    "azure_blob_storage": {
+      "account_name": "my-account-name",
+      "account_key": "my-account-key",
+      "container_name": "my-container-name"
     }
   }
 }`)
@@ -91,10 +97,13 @@ func TestConfig(t *testing.T) {
 			Bucket:          "my-bucket",
 			KeyPrefix:       "my-key-prefix",
 		},
+		AzureBlob: AzureBlobLibrarianConfig{
+			AccountName:   "my-account-name",
+			AccountKey:    "my-account-key",
+			ContainerName: "my-container-name",
+		},
 	}
-	if !reflect.DeepEqual(config, expected) {
-		t.Fatalf("bad: %#v", *config)
-	}
+	require.Equal(t, config, expected, "The config parsed do not match the config file")
 
 	paths := []string{
 		"../test/snapshot_agent/merge",
