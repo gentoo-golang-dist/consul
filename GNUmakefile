@@ -107,6 +107,13 @@ else
 DEV_PUSH_ARG=--no-push
 endif
 
+# Consul Enterprise Docker Image Build Variables #
+DOCKER_IMAGE_NAME=consul-enterprise
+DOCKER_ORG=hashicorp
+
+export DOCKER_IMAGE_NAME
+export DOCKER_ORG
+
 # all builds binaries for all targets
 all: bin
 
@@ -273,8 +280,12 @@ ui-docker: ui-build-image
 ui-legacy-docker: ui-legacy-build-image
 	@$(SHELL) $(CURDIR)/build-support/scripts/build-docker.sh ui-legacy
 
+ent-docker-publish:
+	@echo "Building and Publishing Docker containers"
+	@$(SHELL) $(CURDIR)/build-support/scripts/publish-docker.sh
+
 proto:
 	protoc agent/connect/ca/plugin/*.proto --gofast_out=plugins=grpc:../../..
 
 .PHONY: all ci bin dev dist cov test test-ci test-internal test-install-deps cover format vet ui static-assets tools vendorfmt
-.PHONY: docker-images go-build-image ui-build-image ui-legacy-build-image static-assets-docker consul-docker ui-docker ui-legacy-docker version proto
+.PHONY: docker-images go-build-image ui-build-image ui-legacy-build-image static-assets-docker consul-docker ui-docker ui-legacy-docker version proto ent-docker-publish
