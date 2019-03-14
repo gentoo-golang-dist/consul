@@ -59,7 +59,8 @@ licenser gen -customer=test
              -install-id="*" 
              -product consul 
              -priv-path <path to your consul-enterprise source>/agent/license/consul-dev-licenser.priv 
-             test.lic```
+             test.lic
+```
       
 ## Testing
 
