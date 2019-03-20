@@ -112,11 +112,6 @@ Usage: `consul snapshot agent [options]`
         "s3_server_side_encryption":false,
         "s3_static_snapshot_name":""
       }
-      "azure_blob_storage": {
-        "account_name": "",
-        "account_key": "",
-        "container_name": ""
-      }
     }
   }
 ```
@@ -254,16 +249,6 @@ The following example IAM policy document assumes that the `aws-s3-bucket` is `c
   ]
 }
 ```
-
-#### Azure Blob Storage options
-
-From Consul Enterprise version `1.4.X+` onwards, you can store snapshots in Azure Blob storage.
-
-* `azure-blob-account_name` and `-azure-blob-account_key` - These arguments supply
-  authentication information for connecting to Azure Blob storage.
-
-* `azure-blob-container_name` - Container to use. Required for Azure blob storage, and setting this
-  disables local storage.
 
 ## Examples
 

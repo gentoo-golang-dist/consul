@@ -8,7 +8,6 @@
 		{"path":"github.com/Azure/go-autorest/autorest/azure","checksumSHA1":"vUHo41PG/G6Qq+vqD65l9KHFxUs=","revision":"28a9bd4b31fbc149c9ff251b269b1c64ee92e3f9","revisionTime":"2018-09-05T20:55:58Z"},
 		{"path":"github.com/Azure/go-autorest/logger","revision":"a35eae345f69bbfbe3b8fa0b1d3fe98f8430b21a","revisionTime":"2018-08-30T19:44:05Z"},
 		{"path":"github.com/Azure/go-autorest/version","revision":"a35eae345f69bbfbe3b8fa0b1d3fe98f8430b21a","revisionTime":"2018-08-30T19:44:05Z"},
-		{"path":"github.com/Azure/azure-storage-blob-go/azblob","checksumSHA1": "wft0WHeT6T4RBjpFYvzBd6Jqwhk=","revision": "457680cc0804810f6d02958481e0ffdda51d5c60","revisionTime": "2019-01-23T01:12:02Z"},
 		{"path":"github.com/DataDog/datadog-go/statsd","checksumSHA1":"JhyS/zIicgtrSasHSZ6WtXGWJVk=","revision":"cc2f4770f4d61871e19bfee967bc767fe730b0d9","revisionTime":"2016-03-29T13:52:53Z"},
 		{"path":"github.com/Jeffail/gabs","checksumSHA1":"eMJfN1SwbCz+TlmfzFRye82uhks=","revision":"7a0fed31069aba77993a518cc2f37b28ee7aa883","revisionTime":"2018-04-20T20:36:15Z"},
 		{"path":"github.com/Microsoft/go-winio","checksumSHA1":"AzjRkOQtVBTwIw4RJLTygFhJs3s=","revision":"c4dc1301f1dc0307acd38e611aa375a64dfe0642","revisionTime":"2017-07-12T04:46:15Z"},
