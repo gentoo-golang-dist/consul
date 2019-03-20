@@ -134,7 +134,7 @@ func (l *AzureBlobLibrarian) List() (SnapshotIDs, error) {
 		return nil, err
 	}
 
-	for marker := (azblob.Marker{}); marker.NotDone(); {
+	for marker := azblob.Marker{}; marker.NotDone(); {
 		// Get a result segment starting with the blob indicated by the current Marker.
 		listBlob, err := containerURL.ListBlobsFlatSegment(ctx, marker, azblob.ListBlobsSegmentOptions{})
 
