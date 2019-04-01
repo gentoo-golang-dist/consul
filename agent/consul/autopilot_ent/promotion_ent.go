@@ -85,12 +85,16 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 			}
 
 			if conf.UpgradeVersionTag != "" {
-				raw := meta[conf.UpgradeVersionTag]
-				version, err := version.NewVersion(raw)
-				if err != nil {
-					a.logger.Printf("[ERR] autopilot: error parsing version for server id %q: %s", s.ID, err)
+				raw, exists := meta[conf.UpgradeVersionTag]
+				if exists {
+					version, err := version.NewVersion(raw)
+					if err != nil {
+						a.logger.Printf("[ERR] autopilot: error parsing version for server id %q: %s", s.ID, err)
+					} else {
+						server.version = version
+					}
 				} else {
-					server.version = version
+					a.logger.Printf("[ERR] autopilot: UpgradeVersionTag %s not found in config meta block", conf.UpgradeVersionTag)
 				}
 			}
 		}
