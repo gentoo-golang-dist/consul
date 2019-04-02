@@ -140,8 +140,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
 			if now.Sub(a.lastUpgradeTagWarning) > UpgradeWarnInterval {
 				a.lastUpgradeTagWarning = now
-				a.logger.Println("[WARN] autopilot: UpgradeVersionTag %q defined but not set for all "+
-					"servers, skipping migration check", conf.UpgradeVersionTag)
+				a.logger.Printf("[WARN] autopilot: UpgradeVersionTag %q defined but not set for all servers, skipping migration check", conf.UpgradeVersionTag)
 			}
 		}
 	}
