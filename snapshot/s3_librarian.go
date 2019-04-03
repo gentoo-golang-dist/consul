@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"path"
-	"regexp"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
@@ -148,9 +147,6 @@ func generateAWSConfig(config *S3LibrarianConfig) *aws.Config {
 			}),
 	}
 }
-
-// keyRegExp lets us filter S3's contents for snapshots.
-var keyRegExp = regexp.MustCompile(`^consul-(\d+).snap$`)
 
 // makeKey returns a key name for the given snapshot ID.
 func (l *S3Librarian) makeKey(id SnapshotID) *string {

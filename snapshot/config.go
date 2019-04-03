@@ -28,6 +28,7 @@ type Config struct {
 	Agent         AgentConfig
 	Local         LocalLibrarianConfig
 	S3            S3LibrarianConfig
+	AzureBlob     AzureBlobLibrarianConfig
 }
 
 func (c *Config) ClientConfig() *api.Config {
@@ -106,6 +107,11 @@ type HumanConfig struct {
 		EnableKMS            flags.BoolValue   `mapstructure:"s3_enable_kms"`
 		KMSKey               flags.StringValue `mapstructure:"s3_kms_key"`
 	} `mapstructure:"aws_storage"`
+	AzureBlob struct {
+		AccountName   flags.StringValue `mapstructure:"account_name"`
+		AccountKey    flags.StringValue `mapstructure:"account_key"`
+		ContainerName flags.StringValue `mapstructure:"container_name"`
+	} `mapstructure:"azure_blob_storage"`
 }
 
 // DefaultConfig returns a default configuration for the snapshot agent.
@@ -136,6 +142,7 @@ func DefaultConfig() *Config {
 			KeyPrefix: "consul-snapshot",
 			Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
 		},
+		AzureBlob: AzureBlobLibrarianConfig{},
 	}
 }
 
@@ -259,4 +266,7 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.S3.ServerSideEncryption.Merge(&dst.S3.ServerSideEncryption)
 	src.S3.EnableKMS.Merge(&dst.S3.EnableKMS)
 	src.S3.KMSKey.Merge(&dst.S3.KMSKey)
+	src.AzureBlob.AccountName.Merge(&dst.AzureBlob.AccountName)
+	src.AzureBlob.AccountKey.Merge(&dst.AzureBlob.AccountKey)
+	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
 }

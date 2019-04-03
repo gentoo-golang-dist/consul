@@ -3,6 +3,8 @@
 	"ignore": "test appengine",
 	"package": [
 		{"path":"cloud.google.com/go/civil","checksumSHA1":"NkpNQgmrdzGr9HUDL8Bp5YAxt0k=","revision":"0533e22fa71728e9e042e858c2e2d49d14bae0e8","revisionTime":"2018-06-20T12:26:09Z"},
+		{"path":"github.com/Azure/azure-pipeline-go/pipeline","checksumSHA1":"OQuDM6aM+ysnvYNC5ED1gXYa5yM=","revision":"76b57228f36adfbb7e6990ba1347a7fbbf3043da","revisionTime":"2019-01-03T22:42:18Z"},
+		{"path":"github.com/Azure/azure-storage-blob-go/azblob","checksumSHA1":"wft0WHeT6T4RBjpFYvzBd6Jqwhk=","revision":"457680cc0804810f6d02958481e0ffdda51d5c60","revisionTime":"2019-01-23T01:12:02Z"},
 		{"path":"github.com/Azure/go-autorest/autorest","checksumSHA1":"MlFs4OQ2cCVlZvSeKSgpdUoLKBs=","revision":"28a9bd4b31fbc149c9ff251b269b1c64ee92e3f9","revisionTime":"2018-09-05T20:55:58Z"},
 		{"path":"github.com/Azure/go-autorest/autorest/adal","checksumSHA1":"vMERbrCV9o4TWRw4dC75uaNihSc=","revision":"28a9bd4b31fbc149c9ff251b269b1c64ee92e3f9","revisionTime":"2018-09-05T20:55:58Z"},
 		{"path":"github.com/Azure/go-autorest/autorest/azure","checksumSHA1":"vUHo41PG/G6Qq+vqD65l9KHFxUs=","revision":"28a9bd4b31fbc149c9ff251b269b1c64ee92e3f9","revisionTime":"2018-09-05T20:55:58Z"},
