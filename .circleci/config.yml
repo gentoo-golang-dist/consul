@@ -3,7 +3,7 @@ version: 2
 
 references:
   images:
-    go: &GOLANG_IMAGE circleci/golang:1.11.4
+    go: &GOLANG_IMAGE circleci/golang:1.12.1
     middleman: &MIDDLEMAN_IMAGE hashicorp/middleman-hashicorp:0.3.35
     ember: &EMBER_IMAGE circleci/node:8-browsers
 
@@ -22,6 +22,43 @@ references:
     GIT_COMMITTER_NAME: circleci-consul
 
 jobs:
+  # build all distros
+  build-distros: &build-distros
+    docker:
+      - image: *GOLANG_IMAGE
+    environment: &build-env
+      GOXPARALLEL: 2 # CircleCI containers are 2 CPU x 4GB RAM
+    working_directory: /go/src/github.com/hashicorp/consul
+    steps:
+      - checkout
+      - run: make tools
+      - run: ./build-support/scripts/build-local.sh
+
+      # save dev build to CircleCI
+      - store_artifacts:
+          path: ./pkg/bin
+
+  build-386:
+    <<: *build-distros
+    environment:
+      <<: *build-env
+      XC_OS: "darwin freebsd linux windows"
+      XC_ARCH: "386"
+
+  build-amd64:
+    <<: *build-distros
+    environment:
+      <<: *build-env
+      XC_OS: "darwin freebsd linux solaris windows"
+      XC_ARCH: "amd64"
+
+  build-arm-arm64:
+    <<: *build-distros
+    environment:
+      <<: *build-env
+      XC_OS: linux
+      XC_ARCH: "arm arm64"
+
   dev-build:
     docker:
       - image: *GOLANG_IMAGE
@@ -29,10 +66,6 @@ jobs:
     steps:
       - checkout
       - run: make dev
-
-      # save dev build to CircleCI
-      - store_artifacts:
-          path: /go/bin/consul
 
       # save dev build to pass to downstream jobs
       - persist_to_workspace:
@@ -65,7 +98,7 @@ jobs:
           working_directory: *NOMAD_WORKING_DIR
 
       # update gotestsum
-      - run: curl -sSL "https://github.com/gotestyourself/gotestsum/releases/download/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_amd64.tar.gz" | tar --overwrite -xz -C /usr/local/bin gotestsum
+      - run: curl -sSL "https://github.com/gotestyourself/gotestsum/releases/download/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_amd64.tar.gz" | sudo tar --overwrite -xz -C /usr/local/bin gotestsum
 
       # run integration tests
       - run:
@@ -226,6 +259,11 @@ jobs:
 
 workflows:
   version: 2
+  build-distros:
+    jobs:
+      - build-386
+      - build-amd64
+      - build-arm-arm64
   test-integrations:
     jobs:
       - dev-build

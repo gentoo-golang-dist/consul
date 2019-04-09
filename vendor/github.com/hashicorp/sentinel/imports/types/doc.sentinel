@@ -1,0 +1,10 @@
+// The types import enables a Sentinel policy to parse an object's type
+import "types"
+
+// Returns the object's type as a string 
+//
+// ```python
+// // Typically the input for this would come from an external source.
+// main = types.type_of("foo") is "string"
+// ```
+types.type_of(obj)

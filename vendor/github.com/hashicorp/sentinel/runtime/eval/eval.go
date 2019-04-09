@@ -20,11 +20,12 @@ import (
 )
 
 type EvalOpts struct {
-	Compiled *Compiled         // Compiled policy to evaluate
-	Scope    *object.Scope     // Global scope, the parent of this should be Universe
-	Importer importer.Importer // Importer for imports
-	Timeout  time.Duration     // Max execution time
-	Trace    *trace.Trace      // Set to non-nil to recording tracing information
+	Compiled *Compiled          // Compiled policy to evaluate
+	Scope    *object.Scope      // Global scope, the parent of this should be Universe
+	Importer importer.Importer  // Importer for imports
+	Modules  map[string]*Module // Available modules
+	Timeout  time.Duration      // Max execution time
+	Trace    *trace.Trace       // Set to non-nil to recording tracing information
 }
 
 // Eval evaluates the compiled policy and returns the result.
@@ -43,6 +44,7 @@ func Eval(opts *EvalOpts) (bool, error) {
 		FileSet:  opts.Compiled.fileSet,
 		Scope:    opts.Scope,
 		Importer: opts.Importer,
+		Modules:  opts.Modules,
 		Timeout:  opts.Timeout,
 		Trace:    opts.Trace,
 	}
@@ -54,6 +56,14 @@ func Eval(opts *EvalOpts) (bool, error) {
 		state.Trace.Desc = opts.Compiled.file.Doc.Text()
 		state.Trace.Result = result
 		state.Trace.Err = err
+
+		// If there is no policy docstring, default to the main rule (if
+		// that has a docstring)
+		if state.Trace.Desc == "" {
+			if r, ok := state.Trace.Rules["main"]; ok && r.Desc != "" {
+				state.Trace.Desc = r.Desc
+			}
+		}
 	}
 
 	return result, err
@@ -63,22 +73,33 @@ func Eval(opts *EvalOpts) (bool, error) {
 // isn't given in EvalOpts, this ID is incremented and used.
 var globalExecId uint64
 
+// These are special runtime objects that we use as sentinel values as part
+// of runtime execution.
+var (
+	runtimeBreakObj    = &object.RuntimeObj{}
+	runtimeContinueObj = &object.RuntimeObj{}
+)
+
 // Interpreter is the interpreter for Sentinel, implemented using a basic
 // AST walk. After calling any methods of Interpreter, the exported fields
 // should not be modified.
 type evalState struct {
-	ExecId   uint64            // Execution ID, unique per evaluation
-	File     *ast.File         // File to execute
-	FileSet  *token.FileSet    // FileSet for positional information
-	Scope    *object.Scope     // Global scope, the parent of this should be Universe
-	Importer importer.Importer // Importer for imports
-	Timeout  time.Duration     // Timeout for execution
-	Trace    *trace.Trace      // If non-nil, sets trace data here
+	ExecId   uint64             // Execution ID, unique per evaluation
+	File     *ast.File          // File to execute
+	FileSet  *token.FileSet     // FileSet for positional information
+	MaxDepth int                // Maximum stack depth
+	Scope    *object.Scope      // Global scope, the parent of this should be Universe
+	Importer importer.Importer  // Importer for imports
+	Modules  map[string]*Module // Available modules
+	Timeout  time.Duration      // Timeout for execution
+	Trace    *trace.Trace       // If non-nil, sets trace data here
 
-	deadline  time.Time             // deadline of this execution
-	imports   map[string]sdk.Import // imports are loaded imports
-	returnObj object.Object         // object set by last `return` statement
-	timeoutCh <-chan time.Time      // closed after a timeout is reached
+	deadline    time.Time             // deadline of this execution
+	depth       int                   // current stack depth
+	imports     map[string]sdk.Import // imports are loaded imports
+	moduleStack moduleStack           // module stack for tracking import loops
+	returnObj   object.Object         // object set by last `return` statement
+	timeoutCh   <-chan time.Time      // closed after a timeout is reached
 
 	// Trace data
 
@@ -96,6 +117,11 @@ type evalState struct {
 // err may also be "EvalError" which contains more details about the
 // environment that resulted in the error.
 func (e *evalState) Eval() (result bool, err error) {
+	// Setup a default maximum stack depth so we don't error right away
+	if e.MaxDepth <= 0 {
+		e.MaxDepth = 500
+	}
+
 	// Setup the timeout channel if we have a timeout
 	if e.Timeout > 0 {
 		e.deadline = time.Now().UTC().Add(e.Timeout)
@@ -129,6 +155,14 @@ func (e *evalState) Eval() (result bool, err error) {
 	// If an error occurred, return that
 	if err != nil {
 		return false, err
+	}
+
+	if obj == nil {
+		// This ultimately means that no main was given to this policy.
+		return false, &NoMainError{
+			File:    e.File,
+			FileSet: e.FileSet,
+		}
 	}
 
 	// The result can be undefined, which is a special error type
@@ -206,6 +240,20 @@ func (e *UndefError) Error() string {
 	return fmt.Sprintf(errUndefined, strings.Join(locs, "\n"))
 }
 
+// NoMainError is returned when the top-level result is nil (so no main defined).
+type NoMainError struct {
+	File    *ast.File      // The file
+	FileSet *token.FileSet // FileSet for the file
+}
+
+func (e *NoMainError) Error() string {
+	if e.FileSet == nil {
+		return fmt.Sprintf("no main at undefined location")
+	}
+
+	return fmt.Sprintf(errNoMain, e.FileSet.Position(e.File.Pos()))
+}
+
 // err is a shortcut to easily produce errors from evaluation.
 func (e *evalState) err(msg string, n ast.Node, s *object.Scope) {
 	panic(bailout{Err: &EvalError{
@@ -271,6 +319,18 @@ func (e *evalState) eval(raw ast.Node, s *object.Scope) object.Object {
 	case *ast.ForStmt:
 		return e.evalForStmt(n, s)
 
+	case *ast.BranchStmt:
+		switch n.Tok {
+		case token.BREAK:
+			e.returnObj = runtimeBreakObj
+		case token.CONTINUE:
+			e.returnObj = runtimeContinueObj
+		default:
+			e.err(fmt.Sprintf("unexpected BranchStmt token: %s", n.Tok), raw, s)
+		}
+
+		return nil
+
 	case *ast.ReturnStmt:
 		e.returnObj = e.eval(n.Result, s)
 		return nil
@@ -283,35 +343,7 @@ func (e *evalState) eval(raw ast.Node, s *object.Scope) object.Object {
 	// Expressions
 
 	case *ast.Ident:
-		if n.Name == UndefinedName {
-			return &object.UndefinedObj{Pos: []token.Pos{raw.Pos()}}
-		}
-
-		obj := s.Lookup(n.Name)
-		if obj == nil {
-			switch n.Name {
-			case "error":
-				return object.ExternalFunc(e.funcError)
-
-			case "print":
-				return object.ExternalFunc(e.funcPrint)
-
-			default:
-				if _, ok := e.imports[n.Name]; ok {
-					e.err(fmt.Sprintf(
-						"import %q cannot be accessed without a selector expression",
-						n.Name), raw, s)
-				}
-
-				e.err(fmt.Sprintf("unknown identifier accessed: %s", n.Name), raw, s)
-			}
-		}
-
-		if r, ok := obj.(*object.RuleObj); ok {
-			return e.evalRuleObj(n.Name, r)
-		}
-
-		return obj
+		return e.evalIdent(n, s, false)
 
 	case *ast.BasicLit:
 		return e.evalBasicLit(n, s)
@@ -338,7 +370,7 @@ func (e *evalState) eval(raw ast.Node, s *object.Scope) object.Object {
 
 	case *ast.RuleLit:
 		// Just set the rule literal, we don't evaluate
-		return &object.RuleObj{WhenExpr: n.When, Expr: n.Expr, Scope: s}
+		return &object.RuleObj{Scope: s, Rule: n}
 
 	case *ast.FuncLit:
 		return &object.FuncObj{Params: n.Params, Body: n.Body.List, Scope: s}
@@ -377,6 +409,50 @@ func (e *evalState) eval(raw ast.Node, s *object.Scope) object.Object {
 	}
 
 	return nil
+}
+func (e *evalState) evalIdent(n *ast.Ident, s *object.Scope, moduleOk bool) object.Object {
+	if n.Name == UndefinedName {
+		return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+	}
+
+	obj := s.Lookup(n.Name)
+	if obj == nil {
+		switch n.Name {
+		case "error":
+			return object.ExternalFunc(e.funcError)
+
+		case "print":
+			return object.ExternalFunc(e.funcPrint)
+
+		default:
+			if _, ok := e.imports[n.Name]; ok {
+				e.err(fmt.Sprintf(
+					"import %q cannot be accessed without a selector expression",
+					n.Name), n, s)
+			}
+
+			e.err(fmt.Sprintf("unknown identifier accessed: %s", n.Name), n, s)
+		}
+	}
+
+	switch o := obj.(type) {
+	case *object.ModuleObj:
+		if moduleOk {
+			// moduleOk is generally set when looking up an ident in a
+			// selector expression. Return the module in this case.
+			return o
+		}
+
+		// Otherwise, we block modules like we block imports.
+		e.err(fmt.Sprintf(
+			"module %q cannot be accessed without a selector expression",
+			n.Name), n, s)
+
+	case *object.RuleObj:
+		return e.evalRuleObj(n.Name, o)
+	}
+
+	return obj
 }
 
 func (e *evalState) evalAssign(n *ast.AssignStmt, s *object.Scope) {
@@ -423,7 +499,19 @@ func (e *evalState) evalAssign(n *ast.AssignStmt, s *object.Scope) {
 		// assignment location so that we can use that.
 		if e.Trace != nil {
 			if r, ok := obj.(*object.RuleObj); ok {
-				e.ruleMap[r.Expr.Pos()] = lhs.Pos()
+				e.ruleMap[r.Rule.Pos()] = lhs.Pos()
+			}
+		}
+
+	case *ast.IndexExpr:
+		obj := e.eval(rhs, s)
+		e.evalIndexAssign(lhs, s, obj)
+
+		// If we're tracing and this is a rule assignment, record the
+		// assignment location so that we can use that.
+		if e.Trace != nil {
+			if r, ok := obj.(*object.RuleObj); ok {
+				e.ruleMap[r.Rule.Pos()] = lhs.Pos()
 			}
 		}
 
@@ -464,12 +552,34 @@ func (e *evalState) evalIfStmt(n *ast.IfStmt, s *object.Scope) object.Object {
 
 func (e *evalState) evalForStmt(n *ast.ForStmt, s *object.Scope) object.Object {
 	// Create a new scope
-	s = object.NewScope(s)
+	s = e.enterFrame(n, s)
+	defer e.exitFrame(n, s)
 
 	// Loop over the elements
 	var result object.Object
 	e.eltLoop(n.Expr, s, n.Name, n.Name2, func(s *object.Scope) bool {
 		result = e.eval(n.Body, s)
+
+		// If a break statement was reached, then exit the for loop.
+		if e.returnObj != nil {
+			switch e.returnObj {
+			case runtimeBreakObj:
+				e.returnObj = nil
+				return false
+
+			case runtimeContinueObj:
+				e.returnObj = nil
+				return true
+
+			default:
+				// "return" has been called and the return object contains
+				// real data. Don't continue, and don't reset the return
+				// object. This will allow the return object to properly
+				// cascade down all scopes.
+				return false
+			}
+		}
+
 		return result == nil
 	})
 
@@ -534,12 +644,26 @@ func (e *evalState) evalFile(n *ast.File, s *object.Scope) object.Object {
 		// This shouldn't be possible since the parser verifies it.
 		if impt.Path.Kind != token.STRING {
 			e.err(fmt.Sprintf(
-				"internal error, import path is not a string: %s", impt), impt, s)
+				"internal error, import path is not a string: %#v", impt), impt, s)
 		}
 
 		path, err := strconv.Unquote(impt.Path.Value)
 		if err != nil {
 			e.err(err.Error(), impt, s)
+		}
+
+		// Is this an available module?
+		if mod, ok := e.Modules[path]; ok {
+			name := path
+			if impt.Name != nil {
+				name = impt.Name.Name
+			}
+
+			s.Objects[name] = e.evalModule(mod, impt, s)
+
+			// The rest of the loop is for imports using the plugin API, so short
+			// circuit here.
+			continue
 		}
 
 		if e.Importer == nil {
@@ -567,7 +691,7 @@ func (e *evalState) evalFile(n *ast.File, s *object.Scope) object.Object {
 	// Look up the "main" entrypoint
 	obj := s.Lookup("main")
 	if obj == nil {
-		e.err(errNoMain, n, s)
+		return obj
 	}
 
 	// If the top-level object is a rule, then we evaluate it
@@ -576,6 +700,35 @@ func (e *evalState) evalFile(n *ast.File, s *object.Scope) object.Object {
 	}
 
 	return obj
+}
+
+func (e *evalState) evalModule(m *Module, impt *ast.ImportSpec, s *object.Scope) *object.ModuleObj {
+	ms := e.enterModule(impt, s)
+	defer e.exitModule()
+
+	// Eval the module
+	e.eval(m.Compiled.file, ms)
+
+	return &object.ModuleObj{
+		Scope: ms,
+	}
+}
+
+func (e *evalState) enterModule(impt *ast.ImportSpec, s *object.Scope) *object.Scope {
+	path, err := strconv.Unquote(impt.Path.Value)
+	if err != nil {
+		e.err(fmt.Sprintf("malformed import %q on module entry", impt.Path.Value), impt, s)
+	}
+
+	if err := e.moduleStack.EnterModule(path); err != nil {
+		e.err(err.Error(), impt, s)
+	}
+
+	return object.NewScope(Universe())
+}
+
+func (e *evalState) exitModule() {
+	e.moduleStack.ExitModule()
 }
 
 func (e *evalState) evalIndexExpr(n *ast.IndexExpr, s *object.Scope) object.Object {
@@ -604,6 +757,12 @@ func (e *evalState) evalIndexExpr(n *ast.IndexExpr, s *object.Scope) object.Obje
 			idxVal += int64(len(v.Elts))
 		}
 
+		// If we still have a negative index here, we are out of bounds. Return
+		// undefined.
+		if idxVal < 0 {
+			return &object.UndefinedObj{Pos: []token.Pos{n.X.Pos()}}
+		}
+
 		return v.Elts[idxVal]
 
 	case *object.MapObj:
@@ -622,13 +781,70 @@ func (e *evalState) evalIndexExpr(n *ast.IndexExpr, s *object.Scope) object.Obje
 	}
 }
 
-func (e *evalState) evalSliceExpr(n *ast.SliceExpr, s *object.Scope) object.Object {
+func (e *evalState) evalIndexAssign(n *ast.IndexExpr, s *object.Scope, o object.Object) {
 	// Get the lhs
-	xRaw := e.eval(n.X, s)
-	x, ok := xRaw.(*object.ListObj)
-	if !ok {
-		e.err(fmt.Sprintf("only a list can be sliced, got %s", xRaw.Type()), n, s)
+	x := e.eval(n.X, s)
+	if x == object.Null {
+		// This should more than likely not happen - attempting to index a missing
+		// identifier fails earlier up to the stack. Leaving this here to catch any
+		// edge cases I don't know about yet.
+		e.err("index assignment attempt on a null object", n, s)
 	}
+
+	// Evaluate the index
+	idxRaw := e.eval(n.Index, s)
+
+	switch v := x.(type) {
+	case *object.ListObj:
+		idx, ok := idxRaw.(*object.IntObj)
+		if !ok {
+			e.err(fmt.Sprintf("indexing a list requires an int key, got %s", idxRaw.Type()), n, s)
+		}
+
+		idxVal := idx.Value
+		if idxVal >= int64(len(v.Elts)) {
+			e.err(fmt.Sprintf("index out of range on assignment (%d >= %d)", idxVal, len(v.Elts)), n, s)
+		}
+
+		if idxVal < 0 {
+			idxVal += int64(len(v.Elts))
+		}
+
+		// If we still have a negative index here, we are out of bounds - return a
+		// runtime error.
+		if idxVal < 0 {
+			e.err(fmt.Sprintf(
+				"negative index out of range on assignment (value of %d cannot be lower than length of list (%d) * -1)",
+				idx.Value, len(v.Elts),
+			), n, s)
+		}
+
+		v.Elts[idxVal] = o
+
+	case *object.MapObj:
+		for i, elt := range v.Elts {
+			if elt.Key.Type() == idxRaw.Type() && elt.Key.String() == idxRaw.String() {
+				v.Elts[i].Value = o
+				// Done here, short circuit so that we don't re-assign below
+				return
+			}
+		}
+
+		v.Elts = append(v.Elts, object.KeyedObj{
+			Key:   idxRaw,
+			Value: o,
+		})
+
+	default:
+		e.err(fmt.Sprintf("index assignment only valid for lists or maps, got %s", x.Type()), n, s)
+	}
+
+	return
+}
+
+func (e *evalState) evalSliceExpr(n *ast.SliceExpr, s *object.Scope) object.Object {
+	// Eval the LHS first
+	xRaw := e.eval(n.X, s)
 
 	// Setup the low/high for slicing
 	var low, high int
@@ -653,16 +869,64 @@ func (e *evalState) evalSliceExpr(n *ast.SliceExpr, s *object.Scope) object.Obje
 		}
 
 		high = int(v.Value)
-	} else {
-		high = len(x.Elts)
 	}
 
-	return &object.ListObj{Elts: x.Elts[low:high]}
+	switch x := xRaw.(type) {
+	case *object.ListObj:
+		if n.High == nil {
+			high = len(x.Elts)
+		}
+
+		if low > high {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		if low < 0 || low > len(x.Elts) {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		if high < 0 || high > len(x.Elts) {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		return &object.ListObj{Elts: x.Elts[low:high]}
+
+	case *object.StringObj:
+		if n.High == nil {
+			high = len(x.Value)
+		}
+
+		if low > high {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		if low < 0 || low > len(x.Value) {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		if high < 0 || high > len(x.Value) {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		return &object.StringObj{Value: x.Value[low:high]}
+
+	case *object.UndefinedObj:
+		return x
+
+	default:
+		if xRaw == object.Null {
+			return &object.UndefinedObj{Pos: []token.Pos{n.Pos()}}
+		}
+
+		e.err(fmt.Sprintf("only lists and strings can be sliced, got %s", xRaw.Type()), n, s)
+		panic("unreachable")
+	}
 }
 
 func (e *evalState) evalQuantExpr(n *ast.QuantExpr, s *object.Scope) object.Object {
 	// Create a new scope
-	s = object.NewScope(s)
+	s = e.enterFrame(n, s)
+	defer e.exitFrame(n, s)
 
 	// Loop over the elements
 	var result object.Object
@@ -982,6 +1246,11 @@ func (e *evalState) evalMathExpr_int(n *ast.BinaryExpr, s *object.Scope, x, y in
 		result = x * y
 
 	case token.QUO:
+		if y == 0 {
+			e.err("division by zero", n, s)
+			return nil
+		}
+
 		result = x / y
 
 	case token.REM:
@@ -1008,6 +1277,11 @@ func (e *evalState) evalMathExpr_float(n *ast.BinaryExpr, s *object.Scope, x, y 
 		result = x * y
 
 	case token.QUO:
+		if y == 0 {
+			e.err("division by zero", n, s)
+			return nil
+		}
+
 		result = x / y
 
 	default:
@@ -1229,6 +1503,10 @@ func (e *evalState) evalContainsExpr(n *ast.BinaryExpr, s *object.Scope) object.
 		y := e.eval(n.Y, s)
 		return e.evalContainsExpr_map(n, s, xv, y)
 
+	case *object.StringObj:
+		y := e.eval(n.Y, s)
+		return e.evalContainsExpr_string(n, s, xv, y)
+
 	default:
 		e.err(fmt.Sprintf("left operand for contains must be list or map, got %s", x.Type()), n, s)
 		return nil
@@ -1260,6 +1538,18 @@ func (e *evalState) evalContainsExpr_map(
 	return object.False
 }
 
+func (e *evalState) evalContainsExpr_string(
+	n *ast.BinaryExpr, s *object.Scope, x *object.StringObj, y object.Object) object.Object {
+	yv, ok := y.(*object.StringObj)
+	if !ok {
+		e.err(fmt.Sprintf(
+			"both operands for contains/in must be a string for strings, got %q",
+			y.Type()), n, s)
+	}
+
+	return object.Bool(strings.Contains(x.Value, yv.Value))
+}
+
 func (e *evalState) evalInExpr(n *ast.BinaryExpr, s *object.Scope) object.Object {
 	// Evaluate the left side
 	x := e.eval(n.X, s)
@@ -1279,6 +1569,9 @@ func (e *evalState) evalInExpr(n *ast.BinaryExpr, s *object.Scope) object.Object
 
 	case *object.MapObj:
 		return e.evalContainsExpr_map(n, s, yv, x)
+
+	case *object.StringObj:
+		return e.evalContainsExpr_string(n, s, yv, x)
 
 	default:
 		e.err(fmt.Sprintf("right operand for in must be list or map, got %s", y.Type()), n.Y, s)
@@ -1382,7 +1675,8 @@ func (e *evalState) evalCallExpr(n *ast.CallExpr, s *object.Scope) object.Object
 	}
 
 	// Create a new scope for the function
-	evalScope := object.NewScope(f.Scope)
+	evalScope := e.enterFrame(n, f.Scope)
+	defer e.exitFrame(n, evalScope)
 
 	// Evaluate and set all the arguments
 	for i, arg := range n.Args {
@@ -1405,8 +1699,13 @@ func (e *evalState) evalCallExpr(n *ast.CallExpr, s *object.Scope) object.Object
 }
 
 func (e *evalState) evalSelectorExpr(n *ast.SelectorExpr, s *object.Scope) object.Object {
-	// Get the value which should be a map
-	raw := e.eval(n.X, s)
+	var raw object.Object
+	if x, ok := n.X.(*ast.Ident); ok {
+		raw = e.evalIdent(x, s, true)
+	} else {
+		raw = e.eval(n.X, s)
+	}
+
 	switch x := raw.(type) {
 	case *object.ExternalObj:
 		result, err := x.External.Get(n.Sel.Name)
@@ -1432,12 +1731,27 @@ func (e *evalState) evalSelectorExpr(n *ast.SelectorExpr, s *object.Scope) objec
 
 		return &object.UndefinedObj{Pos: []token.Pos{n.Sel.Pos()}}
 
+	case *object.ModuleObj:
+		if v := x.Scope.Lookup(n.Sel.Name); v != nil {
+			// FIXME: Maybe? I think there might be a better way to do this, but I
+			// can't think of one at this point in time. If we have a rule object in
+			// a module, it has already gone through the rule literal eval stage and
+			// this should technically be an eval on the rule.
+			if r, ok := v.(*object.RuleObj); ok {
+				return e.evalRuleObj(n.Sel.Name, r)
+			}
+
+			return v
+		}
+
+		return &object.UndefinedObj{Pos: []token.Pos{n.Sel.Pos()}}
+
 	case *object.UndefinedObj:
 		return x
 
 	default:
 		e.err(fmt.Sprintf(
-			"selectors only available for imports and maps, got %s",
+			"selectors only available for imports, maps, and modules, got %s",
 			raw.Type()), n, s)
 		return nil
 	}
@@ -1446,7 +1760,9 @@ func (e *evalState) evalSelectorExpr(n *ast.SelectorExpr, s *object.Scope) objec
 func (e *evalState) evalImportExpr(n *astImportExpr, s *object.Scope) object.Object {
 	// Lookup the import. If it is shadowed, then fall back.
 	if v := s.Lookup(n.Import); v != nil {
-		return e.eval(n.Original, s)
+		result := e.eval(n.Original, s)
+
+		return result
 	}
 
 	// Not an import, find the import in our map and call it
@@ -1510,10 +1826,10 @@ func (e *evalState) evalRuleObj(ident string, r *object.RuleObj) object.Object {
 	}
 
 	// If this rule has a when predicate, check that.
-	if r.WhenExpr != nil {
+	if r.Rule.When != nil {
 		// If we haven't evalutated the when expression before, do it
 		if r.WhenValue == nil {
-			r.WhenValue = e.eval(r.WhenExpr, r.Scope)
+			r.WhenValue = e.eval(r.Rule.When, r.Scope)
 		}
 
 		switch v := r.WhenValue.(type) {
@@ -1529,33 +1845,34 @@ func (e *evalState) evalRuleObj(ident string, r *object.RuleObj) object.Object {
 			}
 
 		default:
-			e.err("rule predicate evaluated to a non-boolean value", r.WhenExpr, r.Scope)
+			e.err("rule predicate evaluated to a non-boolean value", r.Rule.When, r.Scope)
 		}
 	}
 
 	// If tracing is enabled and we haven't traced the execution
 	// of this rule yet, then we trace the execution of this rule.
 	if e.Trace != nil {
-		if _, ok := e.traces[r.Expr.Pos()]; !ok {
+		if _, ok := e.traces[r.Rule.Pos()]; !ok {
 			if e.traces == nil {
 				e.traces = make(map[token.Pos]*trace.Rule)
 			}
 
-			pos := r.Expr.Pos()
+			pos := r.Rule.Pos()
 			if identPos, ok := e.ruleMap[pos]; ok {
 				pos = identPos
 			}
 
 			// Store the trace
-			e.traces[r.Expr.Pos()] = &trace.Rule{
+			e.traces[r.Rule.Pos()] = &trace.Rule{
+				Desc:  r.Rule.Doc.Text(),
 				Ident: ident,
 				Pos:   pos,
-				Root:  e.pushTrace(r.Expr),
+				Root:  e.pushTrace(r.Rule.Expr),
 			}
 		}
 	}
 
-	raw := e.eval(r.Expr, r.Scope)
+	raw := e.eval(r.Rule.Expr, r.Scope)
 
 	// If we're tracing, then we need to restore the old trace.
 	if e.Trace != nil {
@@ -1564,7 +1881,7 @@ func (e *evalState) evalRuleObj(ident string, r *object.RuleObj) object.Object {
 
 	// If the rule didn't result in a bool, it is an error
 	if raw.Type() != object.BOOL && raw.Type() != object.UNDEFINED {
-		e.err("rule evaluated to a non-boolean value", r.Expr, r.Scope)
+		e.err("rule evaluated to a non-boolean value", r.Rule.Expr, r.Scope)
 	}
 
 	r.Value = raw
@@ -1572,9 +1889,25 @@ func (e *evalState) evalRuleObj(ident string, r *object.RuleObj) object.Object {
 }
 
 // ----------------------------------------------------------------------------
+// Helpers
+
+func (e *evalState) enterFrame(n ast.Node, s *object.Scope) *object.Scope {
+	e.depth++
+	if e.depth > e.MaxDepth {
+		e.err(fmt.Sprintf("maximum stack depth %d reached", e.MaxDepth), n, s)
+	}
+
+	return object.NewScope(s)
+}
+
+func (e *evalState) exitFrame(ast.Node, *object.Scope) {
+	e.depth--
+}
+
+// ----------------------------------------------------------------------------
 // Error messages
 
-const errNoMain = `No 'main' assignment found.
+const errNoMain = `%s: No 'main' assignment found.
 
 You must assign a rule to the 'main' variable. This is the entrypoint for
 a Sentinel policy. The result of this rule determines the result of the
@@ -1584,9 +1917,9 @@ const errNoReturn = `No return statement found in the function!
 
 A return statement is required to return a result from a function.`
 
-const errTimeout = `Execution of policy timed out after %s.
+const errTimeout = `Execution of policy timed out after %[1]s.
 
-Policy execution is limited to %s by the host system. Please modify the
+Policy execution is limited to %[1]s by the host system. Please modify the
 policy to execute within this time.
 `
 

@@ -31,8 +31,10 @@ const (
 
 	RULE
 	FUNC
+
 	EXTERNAL
 	RUNTIME
+	MODULE
 )
 
 // String values for types
@@ -55,6 +57,7 @@ var types = [...]string{
 	FUNC:     "func",
 	EXTERNAL: "external",
 	RUNTIME:  "runtime",
+	MODULE:   "module",
 }
 
 // String returns the string corresponding to the type t. This is meant

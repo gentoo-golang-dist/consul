@@ -255,9 +255,10 @@ type (
 
 	// A RuleLit represents a rule.
 	RuleLit struct {
-		Rule   token.Pos // position of "rule" keyword
-		When   Expr      // when predicate if not nil
-		Lbrace token.Pos // position of "{"
+		Doc    *CommentGroup // Rule description
+		Rule   token.Pos     // position of "rule" keyword
+		When   Expr          // when predicate if not nil
+		Lbrace token.Pos     // position of "{"
 		Expr   Expr
 		Rbrace token.Pos // position of "}"
 	}
@@ -407,6 +408,12 @@ type (
 		Body  *BlockStmt
 	}
 
+	// A BranchStmt node represents a break or continue.
+	BranchStmt struct {
+		TokPos token.Pos   // position of Tok
+		Tok    token.Token // keyword token (BREAK, CONTINUE)
+	}
+
 	// A ReturnStmt node represents a return statement.
 	ReturnStmt struct {
 		Return token.Pos // position of "return" keyword
@@ -429,6 +436,7 @@ func (s *AssignStmt) Pos() token.Pos { return s.Lhs.Pos() }
 func (s *BlockStmt) Pos() token.Pos  { return s.Lbrace }
 func (s *IfStmt) Pos() token.Pos     { return s.If }
 func (s *ForStmt) Pos() token.Pos    { return s.For }
+func (s *BranchStmt) Pos() token.Pos { return s.TokPos }
 func (s *ReturnStmt) Pos() token.Pos { return s.Return }
 func (s *ExprStmt) Pos() token.Pos   { return s.X.Pos() }
 
@@ -447,7 +455,10 @@ func (s *IfStmt) End() token.Pos {
 	}
 	return s.Body.End()
 }
-func (s *ForStmt) End() token.Pos    { return s.Body.End() }
+func (s *ForStmt) End() token.Pos { return s.Body.End() }
+func (s *BranchStmt) End() token.Pos {
+	return token.Pos(int(s.TokPos) + len(s.Tok.String()))
+}
 func (s *ReturnStmt) End() token.Pos { return s.Result.End() }
 func (s *ExprStmt) End() token.Pos   { return s.X.End() }
 
@@ -460,6 +471,7 @@ func (*AssignStmt) StmtNode() {}
 func (*BlockStmt) StmtNode()  {}
 func (*IfStmt) StmtNode()     {}
 func (*ForStmt) StmtNode()    {}
+func (*BranchStmt) StmtNode() {}
 func (*ReturnStmt) StmtNode() {}
 func (*ExprStmt) StmtNode()   {}
 

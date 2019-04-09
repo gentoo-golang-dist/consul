@@ -30,33 +30,33 @@ var (
 // level; the rest is kept as product-specific flags.
 type License struct {
 	// The unique identifier of the license
-	LicenseID string `json:"license_id"`
+	LicenseID string `json:"license_id" jsonapi:"primary,license"`
 
 	// The customer ID associated with the license
-	CustomerID string `json:"customer_id"`
+	CustomerID string `json:"customer_id" jsonapi:"attr,customer_id"`
 
 	// If set, an identifier that should be used to lock the license to a
 	// particular site, cluster, etc.
-	InstallationID string `json:"installation_id"`
+	InstallationID string `json:"installation_id" jsonapi:"attr,installation_id"`
 
 	// The time at which the license was issued
-	IssueTime time.Time `json:"issue_time"`
+	IssueTime time.Time `json:"issue_time" jsonapi:"attr,issue_time,iso8601"`
 
 	// The time at which the license starts being valid
-	StartTime time.Time `json:"start_time"`
+	StartTime time.Time `json:"start_time" jsonapi:"attr,issue_time,iso8601"`
 
 	// The time after which the license expires
-	ExpirationTime time.Time `json:"expiration_time"`
+	ExpirationTime time.Time `json:"expiration_time" jsonapi:"attr,expiration_time,iso8601"`
 
 	// The time at which the license ceases to function and can
 	// no longer be used in any capacity
-	TerminationTime time.Time `json:"termination_time"`
+	TerminationTime time.Time `json:"termination_time" jsonapi:"attr,termination_time,iso8601"`
 
 	// The product the license is valid for
-	Product string `json:"product"`
+	Product string `json:"product" jsonapi:"attr,product"`
 
 	// Installation-specific information; feature bools, cluster IDs, etc.
-	Flags map[string]interface{} `json:"flags"`
+	Flags map[string]interface{} `json:"flags" jsonapi:"attr,flags"`
 }
 
 // SignedString returns the signed payload for a given license and private key

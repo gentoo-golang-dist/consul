@@ -9,7 +9,9 @@
 package object
 
 import (
+	"bytes"
 	"fmt"
+	"sort"
 
 	"github.com/hashicorp/sentinel/lang/ast"
 	"github.com/hashicorp/sentinel/lang/token"
@@ -67,12 +69,11 @@ type (
 
 	// RuleObj represents a rule.
 	RuleObj struct {
-		WhenExpr  ast.Expr // WhenExpr is the un-evaluated when predicate
-		WhenValue Object   // WhenValue is the value of the predicate once evaluated
-		Expr      ast.Expr // Expr is the un-evaluated expression
-		Scope     *Scope   // Scope to evaluate the rule in
-		Eval      bool     // Eval is true if evaluated
-		Value     Object   // Value is the set value once evaluated
+		Scope     *Scope       // Scope to evaluate the rule in
+		Rule      *ast.RuleLit // Rule AST
+		Eval      bool         // Eval is true if evaluated
+		WhenValue Object       // WhenValue is the value of the predicate once evaluated
+		Value     Object       // Value is the set value once evaluated
 	}
 
 	// KeyedObj represents a key/value pair. This doens't actual implement
@@ -100,6 +101,11 @@ type (
 	RuntimeObj struct {
 		Value interface{}
 	}
+
+	// ModuleObj represents a module, a scope behind a namespace.
+	ModuleObj struct {
+		Scope *Scope
+	}
 )
 
 func (o *UndefinedObj) Type() Type { return UNDEFINED }
@@ -114,6 +120,7 @@ func (o *RuleObj) Type() Type      { return RULE }
 func (o *FuncObj) Type() Type      { return FUNC }
 func (o *ExternalObj) Type() Type  { return EXTERNAL }
 func (o *RuntimeObj) Type() Type   { return RUNTIME }
+func (o *ModuleObj) Type() Type    { return MODULE }
 
 func (o *UndefinedObj) String() string { return "undefined" }
 func (o *nullObj) String() string      { return "null" }
@@ -122,19 +129,48 @@ func (o *IntObj) String() string       { return fmt.Sprintf("%d", o.Value) }
 func (o *FloatObj) String() string     { return fmt.Sprintf("%f", o.Value) }
 func (o *StringObj) String() string    { return fmt.Sprintf("%q", o.Value) }
 func (o *ListObj) String() string      { return fmt.Sprintf("%s", o.Elts) }
-func (o *MapObj) String() string       { return fmt.Sprintf("%s", o.Elts) }
+
+func (o *MapObj) String() string {
+	var buf bytes.Buffer
+	buf.WriteString(`{`)
+
+	// Get the keys and sort them
+	keys := make([]string, len(o.Elts))
+	keyIndex := make(map[string]int, len(o.Elts))
+	for i, elt := range o.Elts {
+		keys[i] = elt.Key.String()
+		keyIndex[keys[i]] = i
+	}
+	sort.Strings(keys)
+
+	// Build the list of map elements alphabetically ordered
+	for i, key := range keys {
+		last := i >= len(keys)-1
+		elt := o.Elts[keyIndex[key]]
+
+		buf.WriteString(fmt.Sprintf("%s: %s", key, elt.Value))
+		if !last {
+			buf.WriteString(", ")
+		}
+	}
+
+	buf.WriteString(`}`)
+	return buf.String()
+}
+
 func (o *RuleObj) String() string {
 	// TODO: use printer here once we have it
 
 	if !o.Eval {
-		return fmt.Sprintf("un-evaluated rule: %#v", o.Expr)
+		return fmt.Sprintf("un-evaluated rule: %#v", o.Rule)
 	}
 
-	return fmt.Sprintf("evaluated rule. result: %v, result: %s", o.Value, o.Expr)
+	return fmt.Sprintf("evaluated rule. result: %v, result: %v", o.Value, o.Rule)
 }
 func (o *FuncObj) String() string     { return "func" }
 func (o *ExternalObj) String() string { return "external" }
 func (o *RuntimeObj) String() string  { return "runtime" }
+func (o *ModuleObj) String() string   { return "module" }
 
 func (o *UndefinedObj) object() {}
 func (o *nullObj) object()      {}
@@ -148,3 +184,4 @@ func (o *RuleObj) object()      {}
 func (o *FuncObj) object()      {}
 func (o *ExternalObj) object()  {}
 func (o *RuntimeObj) object()   {}
+func (o *ModuleObj) object()    {}

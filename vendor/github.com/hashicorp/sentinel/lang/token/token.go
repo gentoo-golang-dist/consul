@@ -87,9 +87,11 @@ const (
 	AS     // as
 	WHEN   // when
 
-	FUNC   // func
-	RULE   // rule
-	RETURN // return
+	FUNC     // func
+	RULE     // rule
+	RETURN   // return
+	BREAK    // break
+	CONTINUE // continue
 
 	IF  // if
 	ANY // any
@@ -160,9 +162,11 @@ var tokens = [...]string{
 	AS:     "as",
 	WHEN:   "when",
 
-	FUNC:   "func",
-	RULE:   "rule",
-	RETURN: "return",
+	FUNC:     "func",
+	RULE:     "rule",
+	RETURN:   "return",
+	BREAK:    "break",
+	CONTINUE: "continue",
 
 	IF:   "if",
 	ELSE: "else",
