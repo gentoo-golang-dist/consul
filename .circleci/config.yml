@@ -30,6 +30,10 @@ jobs:
     environment: &build-env
       GOXPARALLEL: 2 # CircleCI containers are 2 CPU x 4GB RAM
     steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
+
       - checkout
       - run: make tools
       - run: ./build-support/scripts/build-local.sh
@@ -67,6 +71,10 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
+
       - checkout
       - run: make dev
 
