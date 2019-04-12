@@ -29,6 +29,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment: &build-env
       GOXPARALLEL: 2 # CircleCI containers are 2 CPU x 4GB RAM
+      GOTAGS: ent
     steps:
       - add_ssh_keys:
           fingerprints:
