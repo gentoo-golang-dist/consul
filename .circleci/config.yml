@@ -23,19 +23,44 @@ references:
     S3_ARTIFACT_BUCKET:  consul-dev-artifacts
 
 jobs:
+  build-go-cache:
+    docker:
+      - image: *GOLANG_IMAGE
+    steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
+      - checkout
+
+      # Restore go module cache if there is one
+      - restore_cache:
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+
+      - run: go mod download
+
+      # Save go module cache if the go.mod file has changed
+      - save_cache:
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
+          paths:
+            - "/go/pkg/mod"
+
   # build all distros
   build-distros: &build-distros
     docker:
       - image: *GOLANG_IMAGE
     environment: &build-env
-      GOXPARALLEL: 2 # CircleCI containers are 2 CPU x 4GB RAM
-      GOTAGS: ent
+      GOXPARALLEL: 5 # CircleCI containers are 2 CPU x 4GB RAM (on medium)
+      GOTAGS: ent # default distro builds 'ent'
+    resource_class: xlarge # xlarge seems to handle parallel of 5 builds at a time fine
     steps:
-      - add_ssh_keys:
-          fingerprints:
-            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
-
       - checkout
+
+      # Restore go module cache if there is one
+      - restore_cache:
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+
       - run: make tools
       - run: ./build-support/scripts/build-local.sh
 
@@ -43,31 +68,64 @@ jobs:
       - store_artifacts:
           path: ./pkg/bin
 
-  # build all 386 architecture supported OS binaries
-  build-386:
+  # jobs to build each architecture in parallel
+  build-386: &build-386
     <<: *build-distros
-    environment:
+    environment: &env-386
       <<: *build-env
       XC_OS: "darwin freebsd linux windows"
       XC_ARCH: "386"
 
-  # build all amd64 architecture supported OS binaries
-  build-amd64:
-    <<: *build-distros
+  build-386-prem:
+    <<: *build-386
     environment:
+      <<: *env-386
+      GOTAGS: 'ent prem'
+
+  build-386-pro:
+    <<: *build-386
+    environment:
+      <<: *env-386
+      GOTAGS: 'ent pro'
+
+  build-amd64: &build-amd64
+    <<: *build-distros
+    environment: &env-amd64
       <<: *build-env
       XC_OS: "darwin freebsd linux solaris windows"
       XC_ARCH: "amd64"
 
-  # build all arm/arm64 architecture supported OS binaries
-  build-arm-arm64:
-    <<: *build-distros
+  build-amd64-prem:
+    <<: *build-amd64
     environment:
+      <<: *env-amd64
+      GOTAGS: 'ent prem'
+
+  build-amd64-pro:
+    <<: *build-amd64
+    environment:
+      <<: *env-amd64
+      GOTAGS: 'ent pro'
+
+  build-arm-arm64: &build-arm-arm64
+    <<: *build-distros
+    environment: &env-arm-arm64
       <<: *build-env
       XC_OS: linux
       XC_ARCH: "arm arm64"
 
-  # create a development build
+  build-arm-arm64-prem:
+    <<: *build-arm-arm64
+    environment:
+      <<: *env-arm-arm64
+      GOTAGS: 'ent prem'
+
+  build-arm-arm64-pro:
+    <<: *build-arm-arm64
+    environment:
+      <<: *env-arm-arm64
+      GOTAGS: 'ent pro'
+
   dev-build:
     docker:
       - image: *GOLANG_IMAGE
@@ -330,19 +388,21 @@ workflows:
   version: 2
   build-distros:
     jobs:
-      - build-386
-      - build-amd64
-      - build-arm-arm64
+      - build-go-cache
+      - build-386: &require-go-cache
+          requires:
+            - build-go-cache
+      - build-386-prem: *require-go-cache
+      - build-386-pro: *require-go-cache
+      - build-amd64: *require-go-cache
+      - build-amd64-prem: *require-go-cache
+      - build-amd64-pro: *require-go-cache
+      - build-arm-arm64: *require-go-cache
+      - build-arm-arm64-prem: *require-go-cache
+      - build-arm-arm64-pro: *require-go-cache
   test-integrations:
     jobs:
       - dev-build
-      - dev-upload-s3:
-          requires:
-            - dev-build
-          filters:
-            branches:
-              ignore:
-                - /^pull\/.*$/ # only push dev builds from non forks
       - nomad-integration-master:
           requires:
             - dev-build
@@ -351,17 +411,7 @@ workflows:
             - dev-build
   website:
     jobs:
-      - build-website
-      - docs-link-checker:
-          requires:
-            - build-website
-          filters:
-            branches:
-              ignore:
-                - /^pull\/.*$/ # only run link checker on non forks
-      - deploy-website:
-          requires:
-            - docs-link-checker
+      - build-website:
           context: static-sites
           filters:
             branches:
