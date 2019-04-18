@@ -8,27 +8,28 @@ import (
 	"github.com/hashicorp/sentinel/lang/object"
 )
 
-// Universe contains the pre-declared identifiers that are part of the
-// language specification. This should be the parent of any scope used
-// for interpretation.
-//
-// This should not be modified ever.
-var Universe = &object.Scope{
-	Objects: map[string]object.Object{
-		"true":  object.True,
-		"false": object.False,
-		"null":  object.Null,
+// Universe returns a copy of the universe scope, which contains the
+// pre-declared identifiers that are part of the language specification. This
+// should be the parent of any scope used for interpretation.
+func Universe() *object.Scope {
+	return &object.Scope{
+		Objects: map[string]object.Object{
+			"true":  object.True,
+			"false": object.False,
+			"null":  object.Null,
 
-		// Builtins
-		"append": object.ExternalFunc(builtin_append),
-		"delete": object.ExternalFunc(builtin_delete),
-		"keys":   object.ExternalFunc(builtin_keys),
-		"values": object.ExternalFunc(builtin_values),
-		"length": object.ExternalFunc(builtin_length),
-		"int":    object.ExternalFunc(builtin_int),
-		"float":  object.ExternalFunc(builtin_float),
-		"string": object.ExternalFunc(builtin_string),
-	},
+			// Builtins
+			"append": object.ExternalFunc(builtin_append),
+			"delete": object.ExternalFunc(builtin_delete),
+			"keys":   object.ExternalFunc(builtin_keys),
+			"values": object.ExternalFunc(builtin_values),
+			"length": object.ExternalFunc(builtin_length),
+			"int":    object.ExternalFunc(builtin_int),
+			"float":  object.ExternalFunc(builtin_float),
+			"string": object.ExternalFunc(builtin_string),
+			"bool":   object.ExternalFunc(builtin_bool),
+		},
+	}
 }
 
 // UndefinedName is the global constant for the "undefined" identifier.
@@ -187,6 +188,13 @@ func builtin_int(args []object.Object) (interface{}, error) {
 			Value: int64(math.Floor(x.Value)),
 		}, nil
 
+	case *object.BoolObj:
+		if x.Value {
+			return &object.IntObj{Value: 1}, nil
+		} else {
+			return &object.IntObj{Value: 0}, nil
+		}
+
 	case *object.UndefinedObj:
 		return x, nil
 
@@ -216,6 +224,13 @@ func builtin_float(args []object.Object) (interface{}, error) {
 	case *object.FloatObj:
 		return x, nil
 
+	case *object.BoolObj:
+		if x.Value {
+			return &object.FloatObj{Value: float64(1.0)}, nil
+		} else {
+			return &object.FloatObj{Value: float64(0.0)}, nil
+		}
+
 	case *object.UndefinedObj:
 		return x, nil
 
@@ -241,6 +256,48 @@ func builtin_string(args []object.Object) (interface{}, error) {
 		return &object.StringObj{
 			Value: strconv.FormatFloat(x.Value, 'f', -1, 64),
 		}, nil
+
+	case *object.BoolObj:
+		return strconv.FormatBool(x.Value), nil
+
+	case *object.UndefinedObj:
+		return x, nil
+
+	default:
+		return &object.UndefinedObj{}, nil
+	}
+}
+
+// bool
+func builtin_bool(args []object.Object) (interface{}, error) {
+	if err := builtinArgCount(args, 1, 1); err != nil {
+		return nil, err
+	}
+
+	switch x := args[0].(type) {
+	case *object.StringObj:
+		b, err := strconv.ParseBool(x.Value)
+		if err != nil {
+			return nil, err
+		}
+		return object.Bool(b), nil
+
+	case *object.IntObj:
+		if x.Value != 0 {
+			return object.True, nil
+		} else {
+			return object.False, nil
+		}
+
+	case *object.FloatObj:
+		if x.Value != 0.0 {
+			return object.True, nil
+		} else {
+			return object.False, nil
+		}
+
+	case *object.BoolObj:
+		return x, nil
 
 	case *object.UndefinedObj:
 		return x, nil

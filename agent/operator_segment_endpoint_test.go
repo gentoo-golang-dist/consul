@@ -7,7 +7,7 @@ import (
 
 	"fmt"
 
-	"github.com/hashicorp/consul/lib/freeport"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/pascaldekloe/goe/verify"
 )
 

@@ -555,6 +555,9 @@ func (p *printer) stmt(stmt ast.Stmt) {
 		p.print(blank)
 		p.block(x.Body, 1)
 
+	case *ast.BranchStmt:
+		p.print(x.TokPos, x.Tok)
+
 	case *ast.ReturnStmt:
 		p.print(token.RETURN, blank)
 		p.expr(x.Result)

@@ -3,7 +3,7 @@ version: 2
 
 references:
   images:
-    go: &GOLANG_IMAGE circleci/golang:1.11.4
+    go: &GOLANG_IMAGE circleci/golang:1.12.1
     middleman: &MIDDLEMAN_IMAGE hashicorp/middleman-hashicorp:0.3.35
     ember: &EMBER_IMAGE circleci/node:8-browsers
 
@@ -20,25 +20,156 @@ references:
     EMAIL: noreply@hashicorp.com
     GIT_AUTHOR_NAME: circleci-consul
     GIT_COMMITTER_NAME: circleci-consul
+    S3_ARTIFACT_BUCKET:  consul-dev-artifacts
 
 jobs:
-  dev-build:
+  build-go-cache:
     docker:
       - image: *GOLANG_IMAGE
-    working_directory: /go/src/github.com/hashicorp/consul
+    steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
+      - checkout
+
+      # Restore go module cache if there is one
+      - restore_cache:
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+
+      - run: go mod download
+
+      # Save go module cache if the go.mod file has changed
+      - save_cache:
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
+          paths:
+            - "/go/pkg/mod"
+
+  # build all distros
+  build-distros: &build-distros
+    docker:
+      - image: *GOLANG_IMAGE
+    environment: &build-env
+      GOXPARALLEL: 5 # CircleCI containers are 2 CPU x 4GB RAM (on medium)
+      GOTAGS: ent # default distro builds 'ent'
+    resource_class: xlarge # xlarge seems to handle parallel of 5 builds at a time fine
     steps:
       - checkout
-      - run: make dev
+
+      # Restore go module cache if there is one
+      - restore_cache:
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+
+      - run: make tools
+      - run: ./build-support/scripts/build-local.sh
 
       # save dev build to CircleCI
       - store_artifacts:
-          path: /go/bin/consul
+          path: ./pkg/bin
+
+  # jobs to build each architecture in parallel
+  build-386: &build-386
+    <<: *build-distros
+    environment: &env-386
+      <<: *build-env
+      XC_OS: "darwin freebsd linux windows"
+      XC_ARCH: "386"
+
+  build-386-prem:
+    <<: *build-386
+    environment:
+      <<: *env-386
+      GOTAGS: 'ent prem'
+
+  build-386-pro:
+    <<: *build-386
+    environment:
+      <<: *env-386
+      GOTAGS: 'ent pro'
+
+  build-amd64: &build-amd64
+    <<: *build-distros
+    environment: &env-amd64
+      <<: *build-env
+      XC_OS: "darwin freebsd linux solaris windows"
+      XC_ARCH: "amd64"
+
+  build-amd64-prem:
+    <<: *build-amd64
+    environment:
+      <<: *env-amd64
+      GOTAGS: 'ent prem'
+
+  build-amd64-pro:
+    <<: *build-amd64
+    environment:
+      <<: *env-amd64
+      GOTAGS: 'ent pro'
+
+  build-arm-arm64: &build-arm-arm64
+    <<: *build-distros
+    environment: &env-arm-arm64
+      <<: *build-env
+      XC_OS: linux
+      XC_ARCH: "arm arm64"
+
+  build-arm-arm64-prem:
+    <<: *build-arm-arm64
+    environment:
+      <<: *env-arm-arm64
+      GOTAGS: 'ent prem'
+
+  build-arm-arm64-pro:
+    <<: *build-arm-arm64
+    environment:
+      <<: *env-arm-arm64
+      GOTAGS: 'ent pro'
+
+  dev-build:
+    docker:
+      - image: *GOLANG_IMAGE
+    steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
+
+      - checkout
+      - run: make dev
 
       # save dev build to pass to downstream jobs
       - persist_to_workspace:
           root: /go/bin
           paths:
             - consul
+
+  # upload development build to s3
+  dev-upload-s3:
+    docker:
+      - image: circleci/python:stretch
+    environment:
+      <<: *ENVIRONMENT
+    steps:
+      - run:
+          name: Install awscli
+          command: sudo pip install awscli
+      # get consul binary
+      - attach_workspace:
+          at: bin/
+      - run:
+          name: package binary
+          command: tar -czf consul.tar.gz -C bin/ .
+      - run:
+          name: Upload to s3
+          command: |
+            if [ -n "${S3_ARTIFACT_PATH}" ]; then
+              aws s3 cp \
+              --metadata "CIRCLECI=${CIRCLECI},CIRCLE_BUILD_URL=${CIRCLE_BUILD_URL},CIRCLE_BRANCH=${CIRCLE_BRANCH}" \
+              "consul.tar.gz" "s3://${S3_ARTIFACT_BUCKET}/${S3_ARTIFACT_PATH}/${CIRCLE_SHA1}.tar.gz"
+            else
+              echo "CircleCI - S3_ARTIFACT_PATH was not set"
+              exit 1
+            fi
 
   # Nomad 0.8 builds on go0.10
   # Run integration tests on nomad/v0.8.7
@@ -65,7 +196,7 @@ jobs:
           working_directory: *NOMAD_WORKING_DIR
 
       # update gotestsum
-      - run: curl -sSL "https://github.com/gotestyourself/gotestsum/releases/download/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_amd64.tar.gz" | tar --overwrite -xz -C /usr/local/bin gotestsum
+      - run: curl -sSL "https://github.com/gotestyourself/gotestsum/releases/download/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_amd64.tar.gz" | sudo tar --overwrite -xz -C /usr/local/bin gotestsum
 
       # run integration tests
       - run:
@@ -116,9 +247,38 @@ jobs:
           name: middleman build
           command: bundle exec middleman build
 
+      # saves website build directory
+      - persist_to_workspace:
+          root: .
+          paths:
+            - build
+
+  deploy-website:
+    # setting the working_directory along with the checkout path allows us to not have
+    # to cd into the website/ directory for commands
+    working_directory: ~/project/website
+    docker:
+      - image: *MIDDLEMAN_IMAGE
+    steps:
+      - checkout:
+          path: ~/project
+      # attach website build directory
+      - attach_workspace:
+          at: ~/project/website
       - run:
           name: website deploy
           command: ./scripts/deploy.sh
+
+  # Link check on a temporary netlify deployed site
+  docs-link-checker:
+    docker:
+      - image: circleci/node:lts
+    steps:
+      - checkout
+      # attach website build directory
+      - attach_workspace:
+          at: ~/project/website
+      - run: ./website/scripts/link-check.sh
 
   # build frontend yarn cache
   frontend-cache:
@@ -226,6 +386,20 @@ jobs:
 
 workflows:
   version: 2
+  build-distros:
+    jobs:
+      - build-go-cache
+      - build-386: &require-go-cache
+          requires:
+            - build-go-cache
+      - build-386-prem: *require-go-cache
+      - build-386-pro: *require-go-cache
+      - build-amd64: *require-go-cache
+      - build-amd64-prem: *require-go-cache
+      - build-amd64-pro: *require-go-cache
+      - build-arm-arm64: *require-go-cache
+      - build-arm-arm64-prem: *require-go-cache
+      - build-arm-arm64-pro: *require-go-cache
   test-integrations:
     jobs:
       - dev-build

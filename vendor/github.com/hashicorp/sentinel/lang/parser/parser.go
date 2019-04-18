@@ -16,9 +16,6 @@ package parser
 
 import (
 	"fmt"
-	"strconv"
-	"strings"
-	"unicode"
 
 	"github.com/hashicorp/sentinel/lang/ast"
 	"github.com/hashicorp/sentinel/lang/scanner"
@@ -163,7 +160,7 @@ func (p *parser) consumeComment() (comment *ast.Comment, endline int) {
 	// /*-style comments may end on a different line than where they start.
 	// Scan the comment for '\n' chars and adjust endline accordingly.
 	endline = p.file.Line(p.pos)
-	if p.lit[1] == '*' {
+	if len(p.lit) > 1 && p.lit[1] == '*' {
 		// don't use range here - no need to decode Unicode code points
 		for i := 0; i < len(p.lit); i++ {
 			if p.lit[i] == '\n' {
@@ -479,13 +476,16 @@ func (p *parser) resolve(x ast.Expr) {
 // ----------------------------------------------------------------------------
 // Identifiers
 
-func (p *parser) parseIdent() *ast.Ident {
+func (p *parser) parseIdent(selector bool) *ast.Ident {
 	pos := p.pos
 	name := "_"
-	if p.tok == token.IDENT {
+	switch {
+	case selector && p.validSelector():
+		fallthrough
+	case p.tok == token.IDENT:
 		name = p.lit
 		p.next()
-	} else {
+	default:
 		p.expect(token.IDENT) // use expect() error handling
 	}
 
@@ -566,6 +566,10 @@ func (p *parser) parseStmt() (s ast.Stmt) {
 		p.expectSemi()
 	case token.RETURN:
 		s = p.parseReturnStmt()
+	case token.BREAK:
+		s = p.parseBranchStmt(token.BREAK)
+	case token.CONTINUE:
+		s = p.parseBranchStmt(token.CONTINUE)
 	case token.IF:
 		s = p.parseIfStmt()
 	case token.FOR:
@@ -661,13 +665,13 @@ func (p *parser) parseForStmt() *ast.ForStmt {
 	p.expect(token.AS)
 
 	// Look for the variable name
-	name := p.parseIdent()
+	name := p.parseIdent(false)
 
 	// If we have a comma, get the second name
 	var name2 *ast.Ident
 	if p.tok == token.COMMA {
 		p.next()
-		name2 = p.parseIdent()
+		name2 = p.parseIdent(false)
 	}
 
 	// The body block
@@ -676,6 +680,18 @@ func (p *parser) parseForStmt() *ast.ForStmt {
 	p.expectSemi()
 
 	return &ast.ForStmt{For: pos, Expr: x, Name: name, Name2: name2, Body: body}
+}
+
+func (p *parser) parseBranchStmt(tok token.Token) *ast.BranchStmt {
+	if p.trace {
+		defer un(trace(p, "BranchStmt"))
+	}
+
+	pos := p.pos
+	p.expect(tok)
+	p.expectSemi()
+
+	return &ast.BranchStmt{TokPos: pos, Tok: tok}
 }
 
 func (p *parser) parseReturnStmt() *ast.ReturnStmt {
@@ -697,6 +713,19 @@ func (p *parser) parseReturnStmt() *ast.ReturnStmt {
 func (p *parser) parseRule() ast.Expr {
 	if p.trace {
 		defer un(trace(p, "Rule"))
+	}
+
+	// If we have a first comment take it as the doc
+	var doc *ast.CommentGroup
+	if len(p.comments) > 0 {
+		temp := p.comments[len(p.comments)-1]
+
+		// The doc line must end just prior to the rule line
+		tempLine := p.file.Line(temp.End())
+		firstLine := p.file.Line(p.pos)
+		if tempLine+1 == firstLine {
+			doc = temp
+		}
 	}
 
 	pos := p.expect(token.RULE)
@@ -725,7 +754,14 @@ func (p *parser) parseRule() ast.Expr {
 
 	p.exprLev--
 
-	return &ast.RuleLit{Rule: pos, When: when, Lbrace: lbrace, Expr: expr, Rbrace: rbrace}
+	return &ast.RuleLit{
+		Doc:    doc,
+		Rule:   pos,
+		When:   when,
+		Lbrace: lbrace,
+		Expr:   expr,
+		Rbrace: rbrace,
+	}
 }
 
 func (p *parser) parseFunc() ast.Expr {
@@ -743,7 +779,7 @@ func (p *parser) parseFunc() ast.Expr {
 	var idents []*ast.Ident
 	if p.tok != token.RPAREN {
 		for {
-			idents = append(idents, p.parseIdent())
+			idents = append(idents, p.parseIdent(false))
 			if p.tok != token.COMMA {
 				break
 			}
@@ -797,13 +833,13 @@ func (p *parser) parseQuantExpr() *ast.QuantExpr {
 	p.expect(token.AS)
 
 	// Look for the variable name
-	name := p.parseIdent()
+	name := p.parseIdent(false)
 
 	// If we have a comma, get the second name
 	var name2 *ast.Ident
 	if p.tok == token.COMMA {
 		p.next()
-		name2 = p.parseIdent()
+		name2 = p.parseIdent(false)
 	}
 
 	// The body block
@@ -917,10 +953,9 @@ L:
 				p.resolve(x)
 			}
 
-			switch p.tok {
-			case token.IDENT:
+			if p.validSelector() {
 				x = p.parseSelector(x)
-			default:
+			} else {
 				pos := p.pos
 				p.errorExpected(pos, "selector")
 				p.next() // make progress
@@ -959,7 +994,7 @@ func (p *parser) parseOperand(lhs bool) ast.Expr {
 
 	switch p.tok {
 	case token.IDENT:
-		x := p.parseIdent()
+		x := p.parseIdent(false)
 		if !lhs {
 			p.resolve(x)
 		}
@@ -1103,7 +1138,7 @@ func (p *parser) parseSelector(x ast.Expr) ast.Expr {
 		defer un(trace(p, "Selector"))
 	}
 
-	sel := p.parseIdent()
+	sel := p.parseIdent(true)
 	return &ast.SelectorExpr{X: x, Sel: sel}
 }
 
@@ -1180,17 +1215,6 @@ func (p *parser) parseCall(fun ast.Expr) *ast.CallExpr {
 // ----------------------------------------------------------------------------
 // Declarations
 
-func isValidImport(lit string) bool {
-	const illegalChars = `!"#$%&'()*,:;<=>?[\]^{|}` + "`\uFFFD"
-	s, _ := strconv.Unquote(lit) // go/scanner returns a legal string literal
-	for _, r := range s {
-		if !unicode.IsGraphic(r) || unicode.IsSpace(r) || strings.ContainsRune(illegalChars, r) {
-			return false
-		}
-	}
-	return s != ""
-}
-
 func (p *parser) parseImportSpec() *ast.ImportSpec {
 	if p.trace {
 		defer un(trace(p, "ImportSpec"))
@@ -1205,9 +1229,6 @@ func (p *parser) parseImportSpec() *ast.ImportSpec {
 	var path string
 	if p.tok == token.STRING {
 		path = p.lit
-		if !isValidImport(path) {
-			p.error(pos, "invalid import path: "+path)
-		}
 		p.next()
 	} else {
 		p.expect(token.STRING) // use expect() error handling
@@ -1217,7 +1238,7 @@ func (p *parser) parseImportSpec() *ast.ImportSpec {
 	if p.tok == token.AS {
 		// We are renaming this import under another identifier
 		p.next()
-		ident = p.parseIdent()
+		ident = p.parseIdent(false)
 	}
 
 	p.expectSemi() // call before accessing p.linecomment
@@ -1299,4 +1320,31 @@ func (p *parser) parseFile() *ast.File {
 		Unresolved: p.unresolved[0:i],
 		Comments:   p.comments,
 	}
+}
+
+// validSelector returns true if the current token is valid as a selector.
+//
+// In the AST, selectors cascade down to a final identifier, so selectors are,
+// at their core, identifiers. However, strictly speaking, identifiers exclude
+// reserved words, like "rule". In real-world applications, this can make for a
+// confusing selector expression that is sort of antithetical to Sentinel's
+// core value of being readable.
+//
+// Consider the following (abbreviated) real-world Terraform expression:
+//
+//   tfplan.resources.aws_s3_bucket.foo[0].applied.server_side_encryption_configuration[0].rule
+//
+// Without exceptions, this is not allowed by the parser, on part of the
+// bareword "rule" keyword. It would need to be written as:
+//
+//   tfplan.resources.aws_s3_bucket.foo[0].applied.server_side_encryption_configuration[0]["rule"]
+//
+func (p *parser) validSelector() bool {
+	// While it should never happen in practice, as the special case is handled
+	// in the parser and not the lexer, we block ISNOT explicitly, which is a
+	// multi-word token.
+	if p.tok.IsKeyword() && p.tok != token.ISNOT || p.tok == token.IDENT {
+		return true
+	}
+	return false
 }

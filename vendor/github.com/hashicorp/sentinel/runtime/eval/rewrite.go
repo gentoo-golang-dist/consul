@@ -15,9 +15,15 @@ func rewriteImportSelector() func(ast.Node) ast.Node {
 			// Rewrite the function expression. If it turns into an import
 			// expression then this is an import function call. We only have
 			// to modify the import expression slightly to note it is a call.
+			//
+			// The original needs to be reset back to the function call expression to
+			// ensure that function calls can succeed on selectors, which generally
+			// happens during module calls. This may not be 100% optimized and may be
+			// moved out of this part.
 			if ix, ok := f(cx.Fun).(*astImportExpr); ok {
 				ix.EndPos = cx.End() // EndPos is now the end of the call
 				ix.Args = cx.Args    // Populate args
+				ix.Original = cx     // Rewrite the original back to the call expression
 				return ix            // Return the import expression itself
 			}
 		}

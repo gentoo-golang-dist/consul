@@ -24,6 +24,11 @@ var (
 )
 
 func objectToGo(raw object.Object, t reflect.Type) (interface{}, error) {
+	// If the object is already the null object then return an untyped nil
+	if raw == object.Null {
+		return nil, nil
+	}
+
 	// t == nil if you call reflect.TypeOf(interface{}{}) or
 	// if the user explicitly send in nil which we make to mean
 	// the same thing.
@@ -248,8 +253,15 @@ func convertObjectMap(raw object.Object, t reflect.Type) (interface{}, error) {
 			return nil, fmt.Errorf("element for key %s: %s", elt.Key.String(), err)
 		}
 
+		// Get the value. If the elem is nil then we need to get the zero
+		// value of the type otherwise SetMapIndex deletes the value.
+		val := reflect.ValueOf(elem)
+		if elem == nil {
+			val = reflect.Zero(elemTyp)
+		}
+
 		// Set it
-		mapVal.SetMapIndex(reflect.ValueOf(key), reflect.ValueOf(elem))
+		mapVal.SetMapIndex(reflect.ValueOf(key), val)
 	}
 
 	return mapVal.Interface(), nil

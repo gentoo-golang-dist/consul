@@ -23,7 +23,7 @@ func (s *Sentinel) Compile(name string, src interface{}) (*ast.File, *token.File
 	}
 
 	// Perform semantic checks
-	if err := semantic.Check(f, fset); err != nil {
+	if err := semantic.Check(semantic.CheckOpts{File: f, FileSet: fset}); err != nil {
 		return nil, nil, err
 	}
 
