@@ -94,7 +94,6 @@ func NewNetwork(datacenter string, pool Pool) (*Network, error) {
 // decide when to close.
 func (n *Network) Dispatch(conn net.Conn) error {
 	n.RLock()
-	defer n.RUnlock()
 
 	// Capture the time as close as possible to the I/O.
 	now := time.Now()
@@ -103,19 +102,28 @@ func (n *Network) Dispatch(conn net.Conn) error {
 	var header Header
 	dec := codec.NewDecoder(conn, &codec.MsgpackHandle{})
 	if err := dec.Decode(&header); err != nil {
+		n.RUnlock()
 		return fmt.Errorf("failed to decode request: %v", err)
 	}
 
 	// Send the stream to the transport for the tagged gossip network.
 	area, ok := n.tags[header.Tag]
 	if !ok {
+		n.RUnlock()
 		return fmt.Errorf("no area found for tag %q", header.Tag)
 	}
+
+	transport := area.transport
+	// This is only really safe so long as IngestPacket and IngestStream
+	// do not use anything but the streamCh and packetCh channels on
+	// the transport which should be safe to use unlocked
+	n.RUnlock()
+
 	switch header.Type {
 	case Packet:
-		return area.transport.IngestPacket(conn, header.Addr, now)
+		return transport.IngestPacket(conn, header.Addr, now)
 	case Stream:
-		return area.transport.IngestStream(conn)
+		return transport.IngestStream(conn)
 	default:
 		return fmt.Errorf("unknown gossip type %q", header.Type)
 	}
