@@ -348,7 +348,7 @@ jobs:
 
       - run: git clone https://github.com/hashicorp/consul /tmp/consul-oss
       - run: git remote add local-oss file:///tmp/consul-oss && git fetch local-oss
-      - run: git merge local-oss/master
+      - run: git merge local-oss/master --no-commit
 
   # Lints all *.dockerfile but don't fail at this time
   dockerfile-lint:
