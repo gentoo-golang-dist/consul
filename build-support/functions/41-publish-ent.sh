@@ -9,22 +9,22 @@ function hashicorp_release {
    #   * - failure
    #
    # Notes:
-   #   Requires the CONSUL_AWS_ENT_ACCESS_KEY_ID, CONSUL_AWS_ENT_SECRET_ACCESS_KEY, 
+   #   Requires the CONSUL_AWS_ENT_ACCESS_KEY_ID, CONSUL_AWS_ENT_SECRET_ACCESS_KEY,
    #   CONSUL_AWS_OSS_ACCESS_KEY_ID and CONSUL_AWS_OSS_SECRET_ACCESS_KEY environment variables
    #   to be set
-   
+
    if ! test -d "${1}/ent" -a -d "${1}/pro" -a -d "${1}/prem"
    then
       err "ERROR: One of the following directories under ${1} does not exist: ent, pro, prem"
       return 1
    fi
-   
+
    # Discover the version being uploaded from the binary names
    local vers_full=$(basename $(find "${1}/ent" -name "${CONSUL_PKG_NAME}_*SHA256SUMS"))
    vers_full=${vers_full#${CONSUL_PKG_NAME}_}
    vers_full=${vers_full%_SHA256SUMS}
    vers=$(awk -F'+' '{print $1}' <<< "${vers_full}")
-  
+
    # Set enterprise credentials
    export AWS_ACCESS_KEY_ID=${CONSUL_AWS_ENT_ACCESS_KEY_ID}
    export AWS_SECRET_ACCESS_KEY=${CONSUL_AWS_ENT_SECRET_ACCESS_KEY}
@@ -42,10 +42,41 @@ function hashicorp_release {
    # Set OSS credentials
    export AWS_ACCESS_KEY_ID=${CONSUL_AWS_OSS_ACCESS_KEY_ID}
    export AWS_SECRET_ACCESS_KEY=${CONSUL_AWS_OSS_SECRET_ACCESS_KEY}
-   
+
+
    # Also push enterprise binaries to releases.hashicorp.com
+   status_stage "===> Prepping ent binaries for public releases.hashicorp.com"
+
+   # Verify ent release > 1.2.0 when we added 30 min licenses
+   local higher_version=$(echo -e "${vers}\n1.2.0" | sort -rV | head -n 1)
+   if [ "${higher_version}" != "${vers}" ]
+   then
+      err "ERROR: The release is not >1.2.0 and does not have a 30 min temp license!"
+      return 1
+   fi
+
+   # Make a separate directory for the public releases to do renaming
+   status "Making a copy of the ent binaries at ${1}/ent-public-releases"
+   cp -r "${1}/ent" "${1}/ent-public-releases"
+
+   status "Find and rename ent binaries to satisfy hc-releases format"
+   find "${1}/ent-public-releases" -type f -iname "consul-enterprise_*" |
+      while IFS= read file_name; do
+         mv $file_name $(echo $file_name | sed 's/consul-enterprise_/consul_/')
+   done
+
+   pushd "${1}/ent-public-releases"
+   status "Removing checksum and signature files"
+   rm *SHA256SUM*
+
+   local ent_public_shasum_filename="consul_${vers_full}_SHA256SUMS"
+   status "Regenerate new checksum and signature files"
+   shasum_directory . "${ent_public_shasum_filename}"
+   gpg_detach_sign "${ent_public_shasum_filename}"
+   popd
+
    status "Uploading files for Enterprise version ${vers} to hc-releases"
-   hc-releases upload "${1}/ent" || return 1
+   hc-releases upload "${1}/ent-public-releases" || return 1
    status "Publishing release on releases.hashicorp.com"
    hc-releases publish || return 1
 
