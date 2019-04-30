@@ -13,12 +13,12 @@ function get_latest_docker_version {
    # Arguments:
    #   $1 - Docker Org
    #   $2 - Docker Image Name
-   #   
+   #
    #
    # Returns:
    #   0 - success (consul version in the 'latest' container echoed)
    #   1 - 'latest' tag does not exist or label could not be found
-   
+
    docker_latest=$(docker inspect --format='{{ index .Config.Labels "consul.version" }}' "$1"/"$2":latest 2> /dev/null)
 
    if [ -z "$docker_latest" ]; then
@@ -64,7 +64,7 @@ function main() {
    : "${CIRCLE_TAG?"Need to set CIRCLE_TAG"}"
    : "${DOCKER_ORG?"Need to set DOCKER_ORG"}"
    : "${DOCKER_IMAGE_NAME?"Need to set DOCKER_IMAGE_NAME"}"
-   
+
    # trims v from version, ex: v1.2.3+ent -> 1.2.3+ent; this maps to releases.hashicorp.com
    CURRENT_TAG_VERSION=$(echo "$CIRCLE_TAG" | sed 's/v\(.*\)/\1/')
    # change + to - since Docker tags don't support +, ex: 1.2.3+ent -> 1.2.3-ent
@@ -72,7 +72,7 @@ function main() {
 
    # trims the patch and +ent part of the git tag to compare
    MINOR_VERSION=${CIRCLE_TAG%.[0-9]*+ent}
-   DOCKER_MINOR_TAG="${MINOR_VERSION#v}-ent-latest"
+   DOCKER_MINOR_TAG="${MINOR_VERSION#v}-ent"
 
    LATEST_DOCKER_MINOR_VERSION=$(get_latest_docker_minor_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME" "$DOCKER_MINOR_TAG")
    LATEST_DOCKER_VERSION=$(get_latest_docker_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME")
@@ -96,7 +96,7 @@ function main() {
 
    # check to see if the current tag is higher than the latest version on dockerhub
    HIGHER_LATEST_VERSION=$(higher_version "$CURRENT_TAG_VERSION" "$LATEST_DOCKER_VERSION")
-   
+
    # if:
    #   * we didn't find a version from the 'latest' image, it means it doesn't exist
    #   * or if the current tag version is higher than the latest docker one
