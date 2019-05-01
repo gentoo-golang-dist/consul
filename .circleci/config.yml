@@ -79,7 +79,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment: &build-env
       GOXPARALLEL: 5 # CircleCI containers are 2 CPU x 4GB RAM (on medium)
-      GOTAGS: ent # default distro builds 'ent'
+      GOTAGS: consulent # default distro builds 'ent'
     resource_class: xlarge # xlarge seems to handle parallel of 5 builds at a time fine
     steps:
       - checkout
@@ -108,13 +108,13 @@ jobs:
     <<: *build-386
     environment:
       <<: *env-386
-      GOTAGS: 'ent prem'
+      GOTAGS: 'consulent consulprem'
 
   build-386-pro:
     <<: *build-386
     environment:
       <<: *env-386
-      GOTAGS: 'ent pro'
+      GOTAGS: 'consulent consulpro'
 
   build-amd64: &build-amd64
     <<: *build-distros
@@ -127,13 +127,13 @@ jobs:
     <<: *build-amd64
     environment:
       <<: *env-amd64
-      GOTAGS: 'ent prem'
+      GOTAGS: 'consulent consulprem'
 
   build-amd64-pro:
     <<: *build-amd64
     environment:
       <<: *env-amd64
-      GOTAGS: 'ent pro'
+      GOTAGS: 'consulent consulpro'
 
   build-arm-arm64: &build-arm-arm64
     <<: *build-distros
@@ -146,13 +146,13 @@ jobs:
     <<: *build-arm-arm64
     environment:
       <<: *env-arm-arm64
-      GOTAGS: 'ent prem'
+      GOTAGS: 'consulent consulprem'
 
   build-arm-arm64-pro:
     <<: *build-arm-arm64
     environment:
       <<: *env-arm-arm64
-      GOTAGS: 'ent pro'
+      GOTAGS: 'consulent consulpro'
 
   dev-build:
     docker:

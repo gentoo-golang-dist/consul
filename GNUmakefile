@@ -8,7 +8,7 @@ GOTOOLS = \
 	github.com/gogo/protobuf/protoc-gen-gofast \
 	github.com/vektra/mockery/cmd/mockery
 
-GOTAGS ?= ent
+GOTAGS ?= consulent
 GOMODULES ?= ./... ./api/... ./sdk/...
 GOFILES ?= $(shell go list $(GOMODULES) | grep -v /vendor/)
 ifeq ($(origin GOTEST_PKGS_EXCLUDE), undefined)

@@ -1,4 +1,4 @@
-// +build prem
+// +build consulprem
 
 package license
 

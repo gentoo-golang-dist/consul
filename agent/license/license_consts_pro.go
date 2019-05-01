@@ -1,4 +1,4 @@
-// +build pro
+// +build consulpro
 
 package license
 
