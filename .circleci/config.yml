@@ -44,6 +44,34 @@ jobs:
           key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
             - "/go/pkg/mod"
+  # Runs go fmt and go vet
+  go-fmt-and-vet:
+    docker:
+    - image: *GOLANG_IMAGE
+    steps:
+    - checkout
+    - restore_cache:
+        keys:
+        - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+    - run:
+        command: go mod download
+    - save_cache:
+        key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
+        paths:
+        - /go/pkg/mod
+    - run:
+        name: check go fmt
+        command: |
+          files=$(go fmt ./...)
+          if [ -n "$files" ]; then
+            echo "The following file(s) do not conform to go fmt:"
+            echo "$files"
+            exit 1
+          fi
+    - run:
+        command: go vet ./...
+    environment:
+      <<: *ENVIRONMENT
 
   # build all distros
   build-distros: &build-distros
@@ -51,7 +79,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment: &build-env
       GOXPARALLEL: 5 # CircleCI containers are 2 CPU x 4GB RAM (on medium)
-      GOTAGS: ent # default distro builds 'ent'
+      GOTAGS: consulent # default distro builds 'ent'
     resource_class: xlarge # xlarge seems to handle parallel of 5 builds at a time fine
     steps:
       - checkout
@@ -80,13 +108,13 @@ jobs:
     <<: *build-386
     environment:
       <<: *env-386
-      GOTAGS: 'ent prem'
+      GOTAGS: 'consulent consulprem'
 
   build-386-pro:
     <<: *build-386
     environment:
       <<: *env-386
-      GOTAGS: 'ent pro'
+      GOTAGS: 'consulent consulpro'
 
   build-amd64: &build-amd64
     <<: *build-distros
@@ -99,13 +127,13 @@ jobs:
     <<: *build-amd64
     environment:
       <<: *env-amd64
-      GOTAGS: 'ent prem'
+      GOTAGS: 'consulent consulprem'
 
   build-amd64-pro:
     <<: *build-amd64
     environment:
       <<: *env-amd64
-      GOTAGS: 'ent pro'
+      GOTAGS: 'consulent consulpro'
 
   build-arm-arm64: &build-arm-arm64
     <<: *build-distros
@@ -118,13 +146,13 @@ jobs:
     <<: *build-arm-arm64
     environment:
       <<: *env-arm-arm64
-      GOTAGS: 'ent prem'
+      GOTAGS: 'consulent consulprem'
 
   build-arm-arm64-pro:
     <<: *build-arm-arm64
     environment:
       <<: *env-arm-arm64
-      GOTAGS: 'ent pro'
+      GOTAGS: 'consulent consulpro'
 
   dev-build:
     docker:
@@ -262,9 +290,24 @@ jobs:
     steps:
       - checkout:
           path: ~/project
+
       # attach website build directory
       - attach_workspace:
           at: ~/project/website
+
+      # restores gem cache
+      - restore_cache:
+          key: *RUBYGEM_CACHE_KEY
+      # rerun build with 'ENV=production' to add analytics
+      - run:
+          name: install gems
+          command: bundle check || bundle install --path vendor/bundle --retry=3
+
+      # rerun build with 'ENV=production' to add analytics
+      - run:
+          name: middleman build
+          command: bundle exec middleman build
+
       - run:
           name: website deploy
           command: ./scripts/deploy.sh
@@ -383,6 +426,40 @@ jobs:
               sleep 2
             done
       - run: make ent-docker-publish
+  # Envoy integration tests. Require docker dev binary to be built already
+  envoy-integration-test-1.8.0:
+    docker:
+      # We only really need bash and docker-compose which is installed on all
+      # Circle images but pick Go since we have to pick one of them.
+      - image: *GOLANG_IMAGE
+    environment:
+      ENVOY_VERSIONS: "1.8.0"
+    steps:
+      &ENVOY_INTEGRATION_TEST_STEPS
+      - checkout
+      # Get go binary from workspace
+      - attach_workspace:
+          at: .
+      - setup_remote_docker:
+          docker_layer_caching: true
+      # Build the consul-dev image from the already built binary
+      - run: docker build -t consul-dev -f ./build-support/docker/Consul-Dev.dockerfile .
+      - run:
+          name: Envoy Integration Tests
+          command: make test-envoy-integ SKIP_DOCKER_BUILD=1
+          environment:
+            # tput complains if this isn't set to something.
+            TERM: ansi
+      - store_artifacts:
+          path: ./test/integration/connect/envoy/workdir/logs
+          destination: container-logs
+
+  envoy-integration-test-1.9.1:
+    docker:
+      - image: *GOLANG_IMAGE
+    environment:
+      ENVOY_VERSIONS: "1.9.1"
+    steps: *ENVOY_INTEGRATION_TEST_STEPS
 
 workflows:
   version: 2
@@ -407,6 +484,12 @@ workflows:
           requires:
             - dev-build
       - nomad-integration-0_8:
+          requires:
+            - dev-build
+      - envoy-integration-test-1.8.0:
+          requires:
+            - dev-build
+      - envoy-integration-test-1.9.1:
           requires:
             - dev-build
   website:

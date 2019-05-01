@@ -1,5 +1,5 @@
-// +build !pro
-// +build !prem
+// +build !consulpro
+// +build !consulprem
 
 package license
 

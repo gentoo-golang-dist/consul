@@ -10,7 +10,6 @@ go_import_path: github.com/hashicorp/consul
 branches:
   only:
     - master
-    - f-acl-ux
 
 matrix:
   include:
