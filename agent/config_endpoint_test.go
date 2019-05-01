@@ -46,7 +46,7 @@ func TestConfig_Get(t *testing.T) {
 		},
 	}
 	for _, req := range reqs {
-		var out struct{}
+		out := false
 		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &out))
 	}
 
@@ -117,7 +117,7 @@ func TestConfig_Delete(t *testing.T) {
 		},
 	}
 	for _, req := range reqs {
-		var out struct{}
+		out := false
 		require.NoError(a.RPC("ConfigEntry.Apply", &req, &out))
 	}
 
@@ -218,10 +218,20 @@ func TestConfig_Apply_CAS(t *testing.T) {
 	require.NotNil(out.Entry)
 	entry := out.Entry.(*structs.ServiceConfigEntry)
 
+	body = bytes.NewBuffer([]byte(`
+	{
+		"Kind": "service-defaults",
+		"Name": "foo",
+		"Protocol": "udp"
+	}
+	`))
 	req, _ = http.NewRequest("PUT", "/v1/config?cas=0", body)
 	resp = httptest.NewRecorder()
-	_, err = a.srv.ConfigApply(resp, req)
-	require.Error(err)
+	writtenRaw, err := a.srv.ConfigApply(resp, req)
+	require.NoError(err)
+	written, ok := writtenRaw.(bool)
+	require.True(ok)
+	require.False(written)
 	require.EqualValues(200, resp.Code, resp.Body.String())
 
 	body = bytes.NewBuffer([]byte(`
@@ -231,11 +241,13 @@ func TestConfig_Apply_CAS(t *testing.T) {
 		"Protocol": "udp"
 	}
 	`))
-
 	req, _ = http.NewRequest("PUT", fmt.Sprintf("/v1/config?cas=%d", entry.GetRaftIndex().ModifyIndex), body)
 	resp = httptest.NewRecorder()
-	_, err = a.srv.ConfigApply(resp, req)
+	writtenRaw, err = a.srv.ConfigApply(resp, req)
 	require.NoError(err)
+	written, ok = writtenRaw.(bool)
+	require.True(ok)
+	require.True(written)
 	require.EqualValues(200, resp.Code, resp.Body.String())
 
 	// Get the entry remaining entry.
@@ -273,7 +285,7 @@ func TestConfig_Apply_Decoding(t *testing.T) {
 		require.Error(t, err)
 		badReq, ok := err.(BadRequestError)
 		require.True(t, ok)
-		require.Equal(t, "Request decoding failed: Payload does not contain a kind/Kind key at the top level", badReq.Reason)
+		require.Equal(t, "Request decoding failed: Payload does not contain a Kind key at the top level", badReq.Reason)
 	})
 
 	t.Run("Kind Not String", func(t *testing.T) {
