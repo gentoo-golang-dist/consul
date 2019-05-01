@@ -69,7 +69,11 @@ jobs:
             exit 1
           fi
     - run:
-        command: go vet ./...
+        command: go vet -tags 'consulent' ./...
+    - run:
+        command: go vet -tags 'consulent consulprem' ./...
+    - run:
+        command: go vet -tags 'consulent consulpro' ./...
     environment:
       <<: *ENVIRONMENT
 
@@ -465,7 +469,10 @@ workflows:
   version: 2
   build-distros:
     jobs:
-      - build-go-cache
+      - go-fmt-and-vet
+      - build-go-cache:
+          requires:
+            - go-fmt-and-vet
       - build-386: &require-go-cache
           requires:
             - build-go-cache

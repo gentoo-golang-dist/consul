@@ -313,8 +313,8 @@ REGISTER:
 		Notes:     "This check is periodically updated as long as the agent is alive.",
 		ServiceID: serviceID,
 		AgentServiceCheck: api.AgentServiceCheck{
-			TTL:    agentTTL.String(),
-			Status: api.HealthPassing,
+			TTL:                            agentTTL.String(),
+			Status:                         api.HealthPassing,
 			DeregisterCriticalServiceAfter: a.config.DeregisterAfter.String(),
 		},
 	}

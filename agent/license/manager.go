@@ -109,13 +109,13 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
 	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage)
 
 	manager := &LicenseManager{
-		logger:           logger,
-		features:         0,
-		previousFeatures: 0,
-		errorFn:          conf.ErrorFn,
-		propagateFn:      conf.PropagateFn,
-		licenseCh:        make(chan *License),
-		logCh:            make(chan *licenseLog),
+		logger:                  logger,
+		features:                0,
+		previousFeatures:        0,
+		errorFn:                 conf.ErrorFn,
+		propagateFn:             conf.PropagateFn,
+		licenseCh:               make(chan *License),
+		logCh:                   make(chan *licenseLog),
 		expirationCheckInterval: conf.ExpirationCheckInterval,
 	}
 
