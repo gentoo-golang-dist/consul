@@ -469,21 +469,21 @@ workflows:
   version: 2
   build-distros:
     jobs:
-      - go-fmt-and-vet
-      - build-go-cache:
+      - build-go-cache
+      - go-fmt-and-vet:
+          requires:
+            - build-go-cache # vet requires a mod cache
+      - build-386: &require-fmt-and-vet # this will fast fail if fmt/vet fails
           requires:
             - go-fmt-and-vet
-      - build-386: &require-go-cache
-          requires:
-            - build-go-cache
-      - build-386-prem: *require-go-cache
-      - build-386-pro: *require-go-cache
-      - build-amd64: *require-go-cache
-      - build-amd64-prem: *require-go-cache
-      - build-amd64-pro: *require-go-cache
-      - build-arm-arm64: *require-go-cache
-      - build-arm-arm64-prem: *require-go-cache
-      - build-arm-arm64-pro: *require-go-cache
+      - build-386-prem: *require-fmt-and-vet
+      - build-386-pro: *require-fmt-and-vet
+      - build-amd64: *require-fmt-and-vet
+      - build-amd64-prem: *require-fmt-and-vet
+      - build-amd64-pro: *require-fmt-and-vet
+      - build-arm-arm64: *require-fmt-and-vet
+      - build-arm-arm64-prem: *require-fmt-and-vet
+      - build-arm-arm64-pro: *require-fmt-and-vet
   test-integrations:
     jobs:
       - dev-build
