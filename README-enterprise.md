@@ -4,9 +4,11 @@ In general to build consul enterprise you can just run `make dev` or `make dev-b
 main difference between the two is that `make dev` will also refresh all of the tool dependencies
 so most of the time you can just run `make dev-build`.
 
-## Necessary GOPATH Magic
+## Use go modules, or hack with GOPATH Magic
 Internally the Consul Enterprise source still refers to all packages as just `consul`. This means that when
 building the consul-enterprise source code must exists in `${GOPATH}/src/github.com/hashicorp/consul` and not `${GOPATH}/src/github.com/hashicorp/consul-enterprise`. If you also are building OSS Consul as well you may need to temporarily move OSS consul out of your GOPATH and move the enterprise source to its place.
+
+Or, just use go modules and host it outside your GOPATH. The above section is kept for interim time as some tooling is still not great outside GOPATH so some of us choose to keep to our old hacks. You choose!
 
 ## Licensing
 As of v1.1 Consul Enterprise now requires a license. The default build will produce
