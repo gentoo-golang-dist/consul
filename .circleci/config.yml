@@ -54,12 +54,6 @@ jobs:
         keys:
         - consul-ent-modcache-v1-{{ checksum "go.mod" }}
     - run:
-        command: go mod download
-    - save_cache:
-        key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
-        paths:
-        - /go/pkg/mod
-    - run:
         name: check go fmt
         command: |
           files=$(go fmt ./...)
