@@ -57,6 +57,11 @@ function hashicorp_release {
 
    # Make a separate directory for the public releases to do renaming
    status "Making a copy of the ent binaries at ${1}/ent-public-releases"
+   # Start with a clean directory in case the publish failed and we need to re-copy again.
+   # If this isn't removed, the 1st iteration will recursively put the /ent/* contents
+   # in /ent-public-releases but the 2nd time will put it in /ent-public-releases/ent resulting
+   # in a bad checksum file with the extra /ent directory.
+   rm -rf "${1}/ent-public-releases"
    cp -r "${1}/ent" "${1}/ent-public-releases"
 
    status "Find and rename ent binaries to satisfy hc-releases format"
