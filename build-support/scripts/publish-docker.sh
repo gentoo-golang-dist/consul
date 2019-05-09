@@ -78,11 +78,11 @@ function main() {
    LATEST_DOCKER_VERSION=$(get_latest_docker_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME")
 
    # Login to Dockerhub
-   docker login -u "$DOCKER_USER" -p "$DOCKER_PASS"
+   docker login -u "$DOCKER_USER" -p "$DOCKER_PASS" || return 1
 
    # build current branch tag image
-   docker build -t "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" --build-arg CONSUL_RELEASE="$CURRENT_TAG_VERSION" -f "$(pwd)"/build-support/docker/publish/Ent-Release.dockerfile "$(pwd)"/build-support/docker/publish
-   docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG"
+   docker build -t "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" --build-arg CONSUL_RELEASE="$CURRENT_TAG_VERSION" -f "$(pwd)"/build-support/docker/publish/Ent-Release.dockerfile "$(pwd)"/build-support/docker/publish || return 1
+   docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" || return 1
 
    # check to see if the current tag is higher than the latest minor version on dockerhub
    HIGHER_MINOR_VERSION=$(higher_version "$CURRENT_TAG_VERSION" "$LATEST_DOCKER_MINOR_VERSION")
@@ -90,8 +90,8 @@ function main() {
    # if the higher version is the current tag, we tag the current image with the minor tag
    if [ "$HIGHER_MINOR_VERSION" = "$CURRENT_TAG_VERSION" ]; then
       echo "Tagging a new minor latest image"
-      docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG"
-      docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG"
+      docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG" || return 1
+      docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG" || return 1
    fi
 
    # check to see if the current tag is higher than the latest version on dockerhub
@@ -103,8 +103,8 @@ function main() {
    # we build latest
    if [ -z "$LATEST_DOCKER_VERSION" ] || [ "$HIGHER_LATEST_VERSION" = "$CURRENT_TAG_VERSION" ]; then
       echo "Tagging a new latest docker image"
-      docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest
-      docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest
+      docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest || return 1
+      docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest || return 1
    fi
 
    return 0
