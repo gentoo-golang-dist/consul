@@ -4,6 +4,7 @@ import (
 	license "github.com/hashicorp/consul/command/license"
 	licenseget "github.com/hashicorp/consul/command/license/get"
 	licenseput "github.com/hashicorp/consul/command/license/put"
+	licensereset "github.com/hashicorp/consul/command/license/reset"
 	area "github.com/hashicorp/consul/command/operator/area"
 	areacreate "github.com/hashicorp/consul/command/operator/area/create"
 	areadel "github.com/hashicorp/consul/command/operator/area/del"
@@ -31,4 +32,5 @@ func init() {
 	Register("license", func(ui cli.Ui) (cli.Command, error) { return license.New(), nil })
 	Register("license get", func(ui cli.Ui) (cli.Command, error) { return licenseget.New(ui), nil })
 	Register("license put", func(ui cli.Ui) (cli.Command, error) { return licenseput.New(ui), nil })
+	Register("license reset", func(ui cli.Ui) (cli.Command, error) { return licensereset.New(ui), nil })
 }

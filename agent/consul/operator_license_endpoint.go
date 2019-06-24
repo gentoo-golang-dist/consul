@@ -52,6 +52,36 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 	}
 }
 
+// LicenseReset will reset the license to the builtin one if it is still valid.
+// If the builtin license is invalid, the current license stays active.
+func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.LicenseReply) error {
+	if done, err := op.srv.forward("Operator.LicenseReset", args, args, reply); done {
+		return err
+	}
+
+	// Operator write access is required in order to update the license
+	rule, err := op.srv.ResolveToken(args.Token)
+	if err != nil {
+		return err
+	}
+
+	if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
+	}
+
+	lic, err := op.srv.licenseManager.ResetLicense()
+	if err != nil {
+		reply.Valid = false
+		reply.License = nil
+		reply.Warnings = append(reply.Warnings, err.Error())
+	} else {
+		reply.Valid = true
+		reply.License = lic
+		reply.Warnings = []string{}
+	}
+	return nil
+}
+
 func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.LicenseReply) error {
 	if done, err := op.srv.forward("Operator.LicenseGet", args, args, reply); done {
 		return err

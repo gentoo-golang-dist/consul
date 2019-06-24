@@ -30,6 +30,9 @@ type licenseLog struct {
 }
 
 type LicenseManager struct {
+	// Initial license, potentially being used for later reset
+	initialLicenseString string
+
 	// Expanded/parsed License
 	license *License
 
@@ -110,6 +113,7 @@ func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManag
 
 	manager := &LicenseManager{
 		logger:                  logger,
+		initialLicenseString:    signedTemp,
 		features:                0,
 		previousFeatures:        0,
 		errorFn:                 conf.ErrorFn,
@@ -217,6 +221,12 @@ func (mgr *LicenseManager) License() (*License, error) {
 
 func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Duration) {
 	return mgr.watcher.IsWarning(expirationTime)
+}
+
+// ResetLicense will reset the license to the builtin one if it is still valid.
+// If the builtin license is invalid, the current license stays active.
+func (mgr *LicenseManager) ResetLicense() (*License, error) {
+	return mgr.SetLicense(mgr.initialLicenseString)
 }
 
 func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
