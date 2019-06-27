@@ -882,38 +882,22 @@ const (
 
 	// CESU8 is the MIB identifier with IANA name CESU-8.
 	//
-<<<<<<< HEAD
-	// https://www.unicode.org/unicode/reports/tr26
-=======
 	// https://www.unicode.org/reports/tr26
->>>>>>> local-oss/master
 	CESU8 MIB = 1016
 
 	// UTF32 is the MIB identifier with IANA name UTF-32.
 	//
-<<<<<<< HEAD
-	// https://www.unicode.org/unicode/reports/tr19/
-=======
 	// https://www.unicode.org/reports/tr19/
->>>>>>> local-oss/master
 	UTF32 MIB = 1017
 
 	// UTF32BE is the MIB identifier with IANA name UTF-32BE.
 	//
-<<<<<<< HEAD
-	// https://www.unicode.org/unicode/reports/tr19/
-=======
 	// https://www.unicode.org/reports/tr19/
->>>>>>> local-oss/master
 	UTF32BE MIB = 1018
 
 	// UTF32LE is the MIB identifier with IANA name UTF-32LE.
 	//
-<<<<<<< HEAD
-	// https://www.unicode.org/unicode/reports/tr19/
-=======
 	// https://www.unicode.org/reports/tr19/
->>>>>>> local-oss/master
 	UTF32LE MIB = 1019
 
 	// BOCU1 is the MIB identifier with IANA name BOCU-1.

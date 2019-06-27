@@ -1059,10 +1059,7 @@ func (ac *addrConn) resetTransport() {
 				continue
 			}
 
-<<<<<<< HEAD
-=======
 			backoffFor = 0
->>>>>>> local-oss/master
 			ac.mu.Lock()
 			reqHandshake := ac.dopts.reqHandshake
 			ac.mu.Unlock()
