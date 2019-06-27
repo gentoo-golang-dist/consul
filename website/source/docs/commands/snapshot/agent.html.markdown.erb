@@ -263,15 +263,15 @@ The following example IAM policy document assumes that the `aws-s3-bucket` is `c
 
 #### Azure Blob Storage options
 
-From Consul Enterprise version `1.4.X+` onwards, you can store snapshots in Azure Blob storage.
+** Note: This currently only works on non-Solaris platforms due to library limitations **
 
-* `azure-blob-account_name` and `-azure-blob-account_key` - These arguments supply
+From Consul Enterprise version `1.5.0` onwards, you can store snapshots in Azure Blob storage.
+
+* `-azure-blob-account-name` and `-azure-blob-account-key` - These arguments supply
   authentication information for connecting to Azure Blob storage.
 
-* `azure-blob-container_name` - Container to use. Required for Azure blob storage, and setting this
+* `-azure-blob-container-name` - Container to use. Required for Azure blob storage, and setting this
   disables local storage.
-
-** Note: This currently only works on non-Solaris platforms due to library limitations **
 
 ## Examples
 

@@ -10,6 +10,7 @@ go_import_path: github.com/hashicorp/consul
 branches:
   only:
     - master
+    - release/1-6
 
 matrix:
   include:
