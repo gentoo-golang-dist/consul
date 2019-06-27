@@ -19,4 +19,8 @@
 package grpc
 
 // Version is the current grpc version.
+<<<<<<< HEAD
 const Version = "1.19.0"
+=======
+const Version = "1.19.1"
+>>>>>>> local-oss/master
