@@ -204,13 +204,9 @@ func buildRecompMap() {
 // recompMapOnce.Do(buildRecompMap) sometime before this is called.
 func combine(a, b rune) rune {
 	key := uint32(uint16(a))<<16 + uint32(uint16(b))
-<<<<<<< HEAD
-	recompMapOnce.Do(buildRecompMap)
-=======
 	if recompMap == nil {
 		panic("caller error") // see func comment
 	}
->>>>>>> local-oss/master
 	return recompMap[key]
 }
 
