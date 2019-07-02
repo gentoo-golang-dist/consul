@@ -103,7 +103,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 	}
 
 	// Construct a view of the servers in the cluster
-	for _, member := range a.delegate.Serf().Members() {
+	for _, member := range a.delegate.SerfLAN().Members() {
 		serverInfo, err := a.delegate.IsServer(member)
 		if err != nil || serverInfo == nil {
 			continue
