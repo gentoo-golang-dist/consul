@@ -1,8 +1,7 @@
-// +build consulent
-
 package consul
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -238,41 +237,41 @@ func (s *Server) generateCASignRequest(csr string) *structs.CASignRequest {
 	}
 }
 
-// startEnterpriseLeader starts enterprise-specific leader routines.
-func (s *Server) startEnterpriseLeader() {
-	s.enterpriseLeaderLock.Lock()
-	defer s.enterpriseLeaderLock.Unlock()
+// startConnectLeader starts multi-dc connect leader routines.
+func (s *Server) startConnectLeader() {
+	s.connectLock.Lock()
+	defer s.connectLock.Unlock()
 
-	if s.enterpriseLeaderEnabled {
+	if s.connectEnabled {
 		return
 	}
 
-	s.enterpriseLeaderCh = make(chan struct{})
+	s.connectCh = make(chan struct{})
 
 	// Start the Connect secondary DC actions if enabled.
 	if s.config.ConnectEnabled && s.config.Datacenter != s.config.PrimaryDatacenter {
-		go s.secondaryCARootWatch(s.enterpriseLeaderCh)
-		go s.replicateIntentions(s.enterpriseLeaderCh)
+		go s.secondaryCARootWatch(s.connectCh)
+		go s.replicateIntentions(s.connectCh)
 	}
 
-	s.enterpriseLeaderEnabled = true
+	s.connectEnabled = true
 }
 
-// stopEnterpriseLeader stops enterprise-specific leader functions.
-func (s *Server) stopEnterpriseLeader() {
-	s.enterpriseLeaderLock.Lock()
-	defer s.enterpriseLeaderLock.Unlock()
+// stopConnectLeader stops connect specific leader functions.
+func (s *Server) stopConnectLeader() {
+	s.connectLock.Lock()
+	defer s.connectLock.Unlock()
 
-	if !s.enterpriseLeaderEnabled {
+	if !s.connectEnabled {
 		return
 	}
 
-	s.enterpriseActingSecondaryLock.Lock()
-	s.enterpriseActingSecondaryCA = false
-	s.enterpriseActingSecondaryLock.Unlock()
+	s.actingSecondaryLock.Lock()
+	s.actingSecondaryCA = false
+	s.actingSecondaryLock.Unlock()
 
-	close(s.enterpriseLeaderCh)
-	s.enterpriseLeaderEnabled = false
+	close(s.connectCh)
+	s.connectEnabled = false
 }
 
 // secondaryCARootWatch maintains a blocking query to the primary datacenter's
@@ -413,14 +412,14 @@ func retryLoopBackoff(stopCh <-chan struct{}, loopFn func() error, errFn func(er
 // diffIntentions computes the difference between the local and remote intentions
 // and returns lists of deletes and updates.
 func diffIntentions(local, remote structs.Intentions) (structs.Intentions, structs.Intentions) {
-	localIdx := make(map[string]uint64, len(local))
+	localIdx := make(map[string][]byte, len(local))
 	remoteIdx := make(map[string]struct{}, len(remote))
 
 	var deletes structs.Intentions
 	var updates structs.Intentions
 
 	for _, intention := range local {
-		localIdx[intention.ID] = intention.ModifyIndex
+		localIdx[intention.ID] = intention.Hash
 	}
 	for _, intention := range remote {
 		remoteIdx[intention.ID] = struct{}{}
@@ -433,10 +432,10 @@ func diffIntentions(local, remote structs.Intentions) (structs.Intentions, struc
 	}
 
 	for _, intention := range remote {
-		existingIdx, ok := localIdx[intention.ID]
+		existingHash, ok := localIdx[intention.ID]
 		if !ok {
 			updates = append(updates, intention)
-		} else if existingIdx < intention.ModifyIndex {
+		} else if bytes.Compare(existingHash, intention.Hash) != 0 {
 			updates = append(updates, intention)
 		}
 	}
@@ -555,15 +554,15 @@ func (s *Server) initializeSecondaryProvider(provider ca.Provider, roots structs
 		return fmt.Errorf("error configuring provider: %v", err)
 	}
 
-	s.enterpriseActingSecondaryLock.Lock()
-	s.enterpriseActingSecondaryCA = true
-	s.enterpriseActingSecondaryLock.Unlock()
+	s.actingSecondaryLock.Lock()
+	s.actingSecondaryCA = true
+	s.actingSecondaryLock.Unlock()
 
 	return nil
 }
 
 func (s *Server) configuredSecondaryCA() bool {
-	s.enterpriseActingSecondaryLock.RLock()
-	defer s.enterpriseActingSecondaryLock.RUnlock()
-	return s.enterpriseActingSecondaryCA
+	s.actingSecondaryLock.RLock()
+	defer s.actingSecondaryLock.RUnlock()
+	return s.actingSecondaryCA
 }
