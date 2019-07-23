@@ -49,6 +49,9 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - checkout
       - run: go get -u github.com/hashicorp/lint-consul-retry && lint-consul-retry
 
@@ -560,26 +563,24 @@ workflows:
           requires:
             - lint-consul-retry
             - go-fmt-and-vet
-      - build-386-prem: *require-fmt-and-vet
-      - build-386-pro: *require-fmt-and-vet
-      - build-amd64: *require-fmt-and-vet
-      - build-amd64-prem: *require-fmt-and-vet
-      - build-amd64-pro: *require-fmt-and-vet
-      - build-arm-arm64: *require-fmt-and-vet
-      - build-arm-arm64-prem: *require-fmt-and-vet
-      - build-arm-arm64-pro: *require-fmt-and-vet
-  test-integrations:
-    jobs:
-      - dev-build
       - go-test: &go-test
           requires:
             - dev-build
       - go-test-api: *go-test
   build-distros:
     jobs:
-      - build-386
-      - build-amd64
-      - build-arm-arm64
+      - build-go-cache
+      - build-386: &require-go-cache
+          requires:
+            - build-go-cache
+      - build-386-prem: *require-go-cache
+      - build-386-pro: *require-go-cache
+      - build-amd64: *require-go-cache
+      - build-amd64-prem: *require-go-cache
+      - build-amd64-pro: *require-go-cache
+      - build-arm-arm64: *require-go-cache
+      - build-arm-arm64-prem: *require-go-cache
+      - build-arm-arm64-pro: *require-go-cache
   test-integrations:
     jobs:
       - dev-build
