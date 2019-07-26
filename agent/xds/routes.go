@@ -3,6 +3,7 @@ package xds
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/gogo/protobuf/proto"
 
@@ -186,13 +187,6 @@ func makeUpstreamRouteForDiscoveryChain(
 }
 
 func makeRouteMatchForDiscoveryRoute(discoveryRoute *structs.DiscoveryRoute, protocol string) envoyroute.RouteMatch {
-	switch protocol {
-	case "http", "http2":
-		// The only match stanza is HTTP.
-	default:
-		return makeDefaultRouteMatch()
-	}
-
 	match := discoveryRoute.Definition.Match
 	if match == nil || match.IsEmpty() {
 		return makeDefaultRouteMatch()
@@ -247,12 +241,6 @@ func makeRouteMatchForDiscoveryRoute(discoveryRoute *structs.DiscoveryRoute, pro
 				eh.HeaderMatchSpecifier = &envoyroute.HeaderMatcher_PresentMatch{
 					PresentMatch: true,
 				}
-			case hdr.Invert: // THIS HAS TO BE LAST
-				eh.HeaderMatchSpecifier = &envoyroute.HeaderMatcher_PresentMatch{
-					// We set this to the misleading value of 'true' here
-					// because we'll generically invert it next.
-					PresentMatch: true,
-				}
 			default:
 				continue // skip this impossible situation
 			}
@@ -265,13 +253,35 @@ func makeRouteMatchForDiscoveryRoute(discoveryRoute *structs.DiscoveryRoute, pro
 		}
 	}
 
+	if len(match.HTTP.Methods) > 0 {
+		methodHeaderRegex := strings.Join(match.HTTP.Methods, "|")
+
+		eh := &envoyroute.HeaderMatcher{
+			Name: ":method",
+			HeaderMatchSpecifier: &envoyroute.HeaderMatcher_RegexMatch{
+				RegexMatch: methodHeaderRegex,
+			},
+		}
+		em.Headers = append(em.Headers, eh)
+	}
+
 	if len(match.HTTP.QueryParam) > 0 {
 		em.QueryParameters = make([]*envoyroute.QueryParameterMatcher, 0, len(match.HTTP.QueryParam))
 		for _, qm := range match.HTTP.QueryParam {
 			eq := &envoyroute.QueryParameterMatcher{
-				Name:  qm.Name,
-				Value: qm.Value,
-				Regex: makeBoolValue(qm.Regex),
+				Name: qm.Name,
+			}
+
+			switch {
+			case qm.Exact != "":
+				eq.Value = qm.Exact
+			case qm.Regex != "":
+				eq.Value = qm.Regex
+				eq.Regex = makeBoolValue(true)
+			case qm.Present:
+				eq.Value = ""
+			default:
+				continue // skip this impossible situation
 			}
 
 			em.QueryParameters = append(em.QueryParameters, eq)

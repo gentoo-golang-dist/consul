@@ -33,9 +33,7 @@ type ServiceRouteHTTPMatch struct {
 
 	Header     []ServiceRouteHTTPMatchHeader     `json:",omitempty"`
 	QueryParam []ServiceRouteHTTPMatchQueryParam `json:",omitempty"`
-
-	// TODO(rb): reenable Methods
-	// Methods []string `json:",omitempty"`
+	Methods    []string                          `json:",omitempty"`
 }
 
 type ServiceRouteHTTPMatchHeader struct {
@@ -49,9 +47,10 @@ type ServiceRouteHTTPMatchHeader struct {
 }
 
 type ServiceRouteHTTPMatchQueryParam struct {
-	Name  string
-	Value string `json:",omitempty"`
-	Regex bool   `json:",omitempty"`
+	Name    string
+	Present bool   `json:",omitempty"`
+	Exact   string `json:",omitempty"`
+	Regex   string `json:",omitempty"`
 }
 
 type ServiceRouteDestination struct {
