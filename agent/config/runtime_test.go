@@ -515,6 +515,19 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 			},
 		},
 		{
+			desc: "-log-rotate-max-files",
+			args: []string{
+				`-log-rotate-max-files=2`,
+				`-data-dir=` + dataDir,
+			},
+			json: []string{`{ "log_rotate_max_files": 2 }`},
+			hcl:  []string{`log_rotate_max_files = 2`},
+			patch: func(rt *RuntimeConfig) {
+				rt.LogRotateMaxFiles = 2
+				rt.DataDir = dataDir
+			},
+		},
+		{
 			desc: "-node",
 			args: []string{
 				`-node=a`,
@@ -3069,7 +3082,7 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 												},
 												{
 													"name": "debug2",
-													"present": false,
+													"present": true,
 													"invert": true
 												},
 												{
@@ -3106,18 +3119,19 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 									"match": {
 										"http": {
 											"path_prefix": "/foo",
+											"methods": [ "GET", "DELETE" ],
 											"query_param": [
 												{
-													"name": "hack1"
+													"name": "hack1",
+													"present": true
 												},
 												{
 													"name": "hack2",
-													"value": "1"
+													"exact": "1"
 												},
 												{
 													"name": "hack3",
-													"value": "a.*z",
-													"regex": true
+													"regex": "a.*z"
 												}
 											]
 										}
@@ -3152,7 +3166,7 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 											},
 											{
 												name = "debug2"
-												present = false
+												present = true
 												invert = true
 											},
 											{
@@ -3189,18 +3203,19 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 								match {
 									http {
 										path_prefix = "/foo"
+										methods = [ "GET", "DELETE" ]
 										query_param = [
 											{
 												name = "hack1"
+												present = true
 											},
 											{
 												name = "hack2"
-												value = "1"
+												exact = "1"
 											},
 											{
 												name = "hack3"
-												value = "a.*z"
-												regex = true
+												regex = "a.*z"
 											},
 										]
 									}
@@ -3234,7 +3249,7 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 											},
 											{
 												Name:    "debug2",
-												Present: false,
+												Present: true,
 												Invert:  true,
 											},
 											{
@@ -3271,18 +3286,19 @@ func TestConfigFlagsAndEdgecases(t *testing.T) {
 								Match: &structs.ServiceRouteMatch{
 									HTTP: &structs.ServiceRouteHTTPMatch{
 										PathPrefix: "/foo",
+										Methods:    []string{"GET", "DELETE"},
 										QueryParam: []structs.ServiceRouteHTTPMatchQueryParam{
 											{
-												Name: "hack1",
+												Name:    "hack1",
+												Present: true,
 											},
 											{
 												Name:  "hack2",
-												Value: "1",
+												Exact: "1",
 											},
 											{
 												Name:  "hack3",
-												Value: "a.*z",
-												Regex: true,
+												Regex: "a.*z",
 											},
 										},
 									},
@@ -3722,7 +3738,8 @@ func TestFullConfig(t *testing.T) {
 			"leave_on_terminate": true,
 			"limits": {
 				"rpc_rate": 12029.43,
-				"rpc_max_burst": 44848
+				"rpc_max_burst": 44848,
+				"kv_max_value_size": 1234567800000000
 			},
 			"log_level": "k1zo9Spt",
 			"node_id": "AsUIlw99",
@@ -3754,6 +3771,7 @@ func TestFullConfig(t *testing.T) {
 			"raft_protocol": 19016,
 			"raft_snapshot_threshold": 16384,
 			"raft_snapshot_interval": "30s",
+			"raft_trailing_logs": 83749,
 			"reconnect_timeout": "23739s",
 			"reconnect_timeout_wan": "26694s",
 			"recursors": [ "63.38.39.58", "92.49.18.18" ],
@@ -4327,6 +4345,7 @@ func TestFullConfig(t *testing.T) {
 			limits {
 				rpc_rate = 12029.43
 				rpc_max_burst = 44848
+				kv_max_value_size = 1234567800000000
 			}
 			log_level = "k1zo9Spt"
 			node_id = "AsUIlw99"
@@ -4358,6 +4377,7 @@ func TestFullConfig(t *testing.T) {
 			raft_protocol = 19016
 			raft_snapshot_threshold = 16384
 			raft_snapshot_interval = "30s"
+			raft_trailing_logs = 83749
 			reconnect_timeout = "23739s"
 			reconnect_timeout_wan = "26694s"
 			recursors = [ "63.38.39.58", "92.49.18.18" ]
@@ -5012,6 +5032,7 @@ func TestFullConfig(t *testing.T) {
 		HTTPSAddrs:                       []net.Addr{tcpAddr("95.17.17.19:15127")},
 		HTTPSPort:                        15127,
 		KeyFile:                          "IEkkwgIA",
+		KVMaxValueSize:                   1234567800000000,
 		LeaveDrainTime:                   8265 * time.Second,
 		LeaveOnTerm:                      true,
 		LogLevel:                         "k1zo9Spt",
@@ -5030,6 +5051,7 @@ func TestFullConfig(t *testing.T) {
 		RaftProtocol:                     19016,
 		RaftSnapshotThreshold:            16384,
 		RaftSnapshotInterval:             30 * time.Second,
+		RaftTrailingLogs:                 83749,
 		ReconnectTimeoutLAN:              23739 * time.Second,
 		ReconnectTimeoutWAN:              26694 * time.Second,
 		RejoinAfterLeave:                 true,
@@ -5647,6 +5669,14 @@ func TestConfigDecodeBytes(t *testing.T) {
 	}
 }
 
+func parseCIDR(t *testing.T, cidr string) *net.IPNet {
+	_, x, err := net.ParseCIDR(cidr)
+	if err != nil {
+		t.Fatalf("CIDRParse: %v", err)
+	}
+	return x
+}
+
 func TestSanitize(t *testing.T) {
 	rt := RuntimeConfig{
 		BindAddr:             &net.IPAddr{IP: net.ParseIP("127.0.0.1")},
@@ -5657,6 +5687,10 @@ func TestSanitize(t *testing.T) {
 			&net.UDPAddr{IP: net.ParseIP("1.2.3.4"), Port: 5678},
 		},
 		DNSSOA: RuntimeSOAConfig{Refresh: 3600, Retry: 600, Expire: 86400, Minttl: 0},
+		AllowWriteHTTPFrom: []*net.IPNet{
+			parseCIDR(t, "127.0.0.0/8"),
+			parseCIDR(t, "::1/128"),
+		},
 		HTTPAddrs: []net.Addr{
 			&net.TCPAddr{IP: net.ParseIP("1.2.3.4"), Port: 5678},
 			&net.UnixAddr{Name: "/var/run/foo"},
@@ -5689,6 +5723,7 @@ func TestSanitize(t *testing.T) {
 				OutputMaxSize: checks.DefaultBufSize,
 			},
 		},
+		KVMaxValueSize: 1234567800000000,
 	}
 
 	rtJSON := `{
@@ -5854,12 +5889,14 @@ func TestSanitize(t *testing.T) {
 		"HTTPSAddrs": [],
 		"HTTPSPort": 0,
 		"KeyFile": "hidden",
+		"KVMaxValueSize": 1234567800000000,
 		"LeaveDrainTime": "0s",
 		"LeaveOnTerm": false,
 		"LogLevel": "",
 		"LogFile": "",
 		"LogRotateBytes": 0,
 		"LogRotateDuration": "0s",
+		"LogRotateMaxFiles": 0,
 		"NodeID": "",
 		"NodeMeta": {},
 		"NodeName": "",
@@ -5875,6 +5912,7 @@ func TestSanitize(t *testing.T) {
 		"RaftProtocol": 0,
 		"RaftSnapshotInterval": "0s",
 		"RaftSnapshotThreshold": 0,
+		"RaftTrailingLogs": 0,
 		"ReconnectTimeoutLAN": "0s",
 		"ReconnectTimeoutWAN": "0s",
 		"RejoinAfterLeave": false,
@@ -5995,7 +6033,10 @@ func TestSanitize(t *testing.T) {
 		"Version": "",
 		"VersionPrerelease": "",
 		"Watches": [],
-		"AllowWriteHTTPFrom": []
+		"AllowWriteHTTPFrom": [
+			"127.0.0.0/8",
+			"::1/128"
+		]
 	}`
 	b, err := json.MarshalIndent(rt.Sanitized(), "", "    ")
 	if err != nil {
@@ -6237,92 +6278,6 @@ func TestRuntime_ToTLSUtilConfig(t *testing.T) {
 	require.Equal(t, "g", r.Domain)
 	require.Equal(t, "tls12", r.TLSMinVersion)
 	require.Equal(t, []uint16{tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305}, r.CipherSuites)
-}
-
-func TestReadPath(t *testing.T) {
-	dataDir := testutil.TempDir(t, "consul")
-	defer os.RemoveAll(dataDir)
-
-	tt := []struct {
-		name   string
-		pre    func()
-		args   []string
-		expect int
-	}{
-		{
-			name: "dir skip non json or hcl if config-format not set",
-			pre: func() {
-				writeFile(filepath.Join(dataDir, "conf.d/conf.json"), []byte(`{}`))
-				writeFile(filepath.Join(dataDir, "conf.d/conf.foobar"), []byte(`{}`))
-			},
-			args: []string{
-				`-config-dir`, filepath.Join(dataDir, "conf.d"),
-			},
-			expect: 1,
-		},
-		{
-			name: "dir read non json or hcl if config-format set",
-			pre: func() {
-				writeFile(filepath.Join(dataDir, "conf.d/conf.json"), []byte(`{}`))
-				writeFile(filepath.Join(dataDir, "conf.d/conf.foobar"), []byte(`{}`))
-			},
-			args: []string{
-				`-config-dir`, filepath.Join(dataDir, "conf.d"),
-				`-config-format`, "json",
-			},
-			expect: 2,
-		},
-		{
-			name: "file skip non json or hcl if config-format not set",
-			pre: func() {
-				writeFile(filepath.Join(dataDir, "conf.d/conf.foobar"), []byte(`{}`))
-			},
-			args: []string{
-				`-config-file`, filepath.Join(dataDir, "conf.d"),
-			},
-			expect: 0,
-		},
-		{
-			name: "file read non json or hcl if config-format set",
-			pre: func() {
-				writeFile(filepath.Join(dataDir, "conf.d/conf.foobar"), []byte(`{}`))
-			},
-			args: []string{
-				`-config-file`, filepath.Join(dataDir, "conf.d"),
-				`-config-format`, "json",
-			},
-			expect: 1,
-		},
-	}
-
-	for _, tc := range tt {
-		cleanDir(dataDir)
-
-		t.Run(tc.name, func(t *testing.T) {
-			flags := Flags{}
-			fs := flag.NewFlagSet("", flag.ContinueOnError)
-			AddFlags(fs, &flags)
-			err := fs.Parse(tc.args)
-			if err != nil {
-				t.Fatalf("ParseFlags failed: %s", err)
-			}
-			flags.Args = fs.Args()
-
-			// write cfg files
-			tc.pre()
-
-			// Then create a builder with the flags.
-			b, err := NewBuilder(flags)
-			if err != nil {
-				t.Fatal("NewBuilder", err)
-			}
-
-			got := len(b.Sources)
-			if tc.expect != got {
-				t.Fatalf("expected %d sources, got %d", tc.expect, got)
-			}
-		})
-	}
 }
 
 func Test_UIPathBuilder(t *testing.T) {

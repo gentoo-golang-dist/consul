@@ -80,6 +80,32 @@ func TestRoutesFromSnapshot(t *testing.T) {
 			setup: nil,
 		},
 		{
+			name: "connect-proxy-with-grpc-router",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotDiscoveryChainWithEntries(t,
+					&structs.ProxyConfigEntry{
+						Kind: structs.ProxyDefaults,
+						Name: structs.ProxyConfigGlobal,
+						Config: map[string]interface{}{
+							"protocol": "grpc",
+						},
+					},
+					&structs.ServiceRouterConfigEntry{
+						Kind: structs.ServiceRouter,
+						Name: "db",
+						Routes: []structs.ServiceRoute{
+							{
+								Match: httpMatch(&structs.ServiceRouteHTTPMatch{
+									PathExact: "/fgrpc.PingServer/Ping",
+								}),
+								Destination: toService("prefix"),
+							},
+						},
+					},
+				)
+			},
+		},
+		{
 			name: "connect-proxy-with-chain-and-router",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChainWithEntries(t,
@@ -130,8 +156,9 @@ func TestRoutesFromSnapshot(t *testing.T) {
 							},
 							{
 								Match: httpMatchHeader(structs.ServiceRouteHTTPMatchHeader{
-									Name:   "x-debug",
-									Invert: true,
+									Name:    "x-debug",
+									Present: true,
+									Invert:  true,
 								}),
 								Destination: toService("hdr-not-present"),
 							},
@@ -164,19 +191,43 @@ func TestRoutesFromSnapshot(t *testing.T) {
 								Destination: toService("hdr-regex"),
 							},
 							{
+								Match: httpMatch(&structs.ServiceRouteHTTPMatch{
+									Methods: []string{"GET", "PUT"},
+								}),
+								Destination: toService("just-methods"),
+							},
+							{
+								Match: httpMatch(&structs.ServiceRouteHTTPMatch{
+									Header: []structs.ServiceRouteHTTPMatchHeader{
+										{
+											Name:  "x-debug",
+											Exact: "exact",
+										},
+									},
+									Methods: []string{"GET", "PUT"},
+								}),
+								Destination: toService("hdr-exact-with-method"),
+							},
+							{
 								Match: httpMatchParam(structs.ServiceRouteHTTPMatchQueryParam{
-									Name:  "secretparam",
-									Value: "exact",
+									Name:  "secretparam1",
+									Exact: "exact",
 								}),
 								Destination: toService("prm-exact"),
 							},
 							{
 								Match: httpMatchParam(structs.ServiceRouteHTTPMatchQueryParam{
-									Name:  "secretparam",
-									Value: "regex",
-									Regex: true,
+									Name:  "secretparam2",
+									Regex: "regex",
 								}),
 								Destination: toService("prm-regex"),
+							},
+							{
+								Match: httpMatchParam(structs.ServiceRouteHTTPMatchQueryParam{
+									Name:    "secretparam3",
+									Present: true,
+								}),
+								Destination: toService("prm-present"),
 							},
 							{
 								Match:       nil,
