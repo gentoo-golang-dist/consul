@@ -118,7 +118,7 @@ jobs:
     parallelism: 8
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: '' # No tags for OSS but there are for enterprise
+      GOTAGS: 'consulent' # No tags for OSS but there are for enterprise
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
@@ -144,7 +144,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: '' # No tags for OSS but there are for enterprise
+      GOTAGS: 'consulent' # No tags for OSS but there are for enterprise
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
@@ -588,9 +588,7 @@ workflows:
       - go-fmt-and-vet:
           requires:
             - check-vendor
-      - dev-build:
-          requires:
-            - go-fmt-and-vet
+      - dev-build
       - go-test: &go-test
           requires:
             - dev-build
