@@ -109,6 +109,19 @@ func (f Features) List() []Features {
 	return features
 }
 
+func (f Features) StringList() []string {
+	var features []string
+	var i uint = 0
+	for ; i < numOfFeatures; i++ {
+		feature := Features(1 << uint(i))
+		if f.HasFeature(feature) {
+			features = append(features, feature.String())
+		}
+	}
+
+	return features
+}
+
 func (f *Features) MarshalJSON() ([]byte, error) {
 	flist := f.List()
 	farray := make([]string, 0, len(flist))
