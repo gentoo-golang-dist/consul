@@ -13,7 +13,7 @@ func (op *Operator) getLicense(reply *api.LicenseReply) error {
 		return err
 	} else if lic != nil {
 		reply.Valid = true
-		reply.License = lic
+		reply.License = lic.ToAPILicense()
 		reply.Warnings = []string{}
 	} else {
 		reply.Valid = false
@@ -46,7 +46,7 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 		return nil
 	} else {
 		reply.Valid = true
-		reply.License = lic
+		reply.License = lic.ToAPILicense()
 		reply.Warnings = []string{}
 		return nil
 	}
@@ -76,7 +76,7 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 		reply.Warnings = append(reply.Warnings, err.Error())
 	} else {
 		reply.Valid = true
-		reply.License = lic
+		reply.License = lic.ToAPILicense()
 		reply.Warnings = []string{}
 	}
 	return nil
