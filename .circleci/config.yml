@@ -68,7 +68,7 @@ jobs:
       - run:
           command: go mod download
       - save_cache:
-          key: consul-modcache-v1-{{ checksum "go.mod" }}
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
           - /go/pkg/mod
       - run:
@@ -100,11 +100,11 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-          - consul-modcache-v1-{{ checksum "go.mod" }}
+          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: make update-vendor
       - save_cache:
-          key: consul-modcache-v1-{{ checksum "go.mod" }}
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
           - /go/pkg/mod
       - run: |
@@ -119,12 +119,12 @@ jobs:
     parallelism: 8
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: 'consulent' # No tags for OSS but there are for enterprise
+      GOTAGS: 'consulent consulprem' # No tags for OSS but there are for enterprise
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
           keys:
-          - consul-modcache-v1-{{ checksum "go.mod" }}
+          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
           at: /go/bin
       - run: mkdir -p $TEST_RESULTS_DIR
@@ -150,7 +150,7 @@ jobs:
       - checkout
       - restore_cache: # restore cache from dev-build job
           keys:
-          - consul-modcache-v1-{{ checksum "go.mod" }}
+          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
           at: /go/bin
       - run: mkdir -p $TEST_RESULTS_DIR
@@ -290,11 +290,11 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-          - consul-modcache-v1-{{ checksum "go.mod" }}
+          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: make dev
       - save_cache:
-          key: consul-modcache-v1-{{ checksum "go.mod" }}
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
           - /go/pkg/mod
 
@@ -637,6 +637,7 @@ workflows:
           requires:
             - dev-build
       - go-test-api: *go-test
+
   build-distros:
     jobs:
       - build-go-cache
