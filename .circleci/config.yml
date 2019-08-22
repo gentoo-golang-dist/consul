@@ -116,7 +116,7 @@ jobs:
   go-test:
     docker:
       - image: *GOLANG_IMAGE
-    parallelism: 8
+    parallelism: 12
     environment:
       <<: *ENVIRONMENT
       GOTAGS: "consulent consulprem" # No tags for OSS but there are for enterprise
