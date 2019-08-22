@@ -121,6 +121,7 @@ jobs:
     environment:
       <<: *ENVIRONMENT
       GOTAGS: "consulent consulprem" # No tags for OSS but there are for enterprise
+      GOMAXPROCS: 4 # for large boxes they are 4CPU x 8RAM
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
