@@ -117,6 +117,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     parallelism: 12
+    resource_class: large
     environment:
       <<: *ENVIRONMENT
       GOTAGS: "consulent consulprem" # No tags for OSS but there are for enterprise
