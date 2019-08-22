@@ -20,7 +20,7 @@ references:
     EMAIL: noreply@hashicorp.com
     GIT_AUTHOR_NAME: circleci-consul
     GIT_COMMITTER_NAME: circleci-consul
-    S3_ARTIFACT_BUCKET:  consul-dev-artifacts
+    S3_ARTIFACT_BUCKET: consul-dev-artifacts
     BASH_ENV: .circleci/bash_env.sh
 
 jobs:
@@ -64,13 +64,13 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: go mod download
       - save_cache:
           key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
-          - /go/pkg/mod
+            - /go/pkg/mod
       - run:
           name: check go fmt
           command: |
@@ -100,13 +100,13 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: make update-vendor
       - save_cache:
           key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
-          - /go/pkg/mod
+            - /go/pkg/mod
       - run: |
           if ! git diff --exit-code; then
             echo "Git directory has vendor changes"
@@ -116,15 +116,17 @@ jobs:
   go-test:
     docker:
       - image: *GOLANG_IMAGE
-    parallelism: 8
+    parallelism: 12
+    resource_class: large
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: 'consulent consulprem' # No tags for OSS but there are for enterprise
+      GOTAGS: "consulent consulprem" # No tags for OSS but there are for enterprise
+      GOMAXPROCS: 4 # for large boxes they are 4CPU x 8RAM
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
           keys:
-          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
           at: /go/bin
       - run: mkdir -p $TEST_RESULTS_DIR
@@ -132,7 +134,9 @@ jobs:
       - run: sudo service rsyslog start
       - run: |
           PACKAGE_NAMES=$(go list ./... | circleci tests split --split-by=timings --timings-type=classname)
-          gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags="$GOTAGS" -p 3 $PACKAGE_NAMES
+          echo "Running $(echo $PACKAGE_NAMES | wc -w) packages"
+          echo $PACKAGE_NAMES
+          gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags="$GOTAGS" -p 1 $PACKAGE_NAMES
 
       - store_test_results:
           path: /tmp/test-results
@@ -145,12 +149,12 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: 'consulent' # No tags for OSS but there are for enterprise
+      GOTAGS: "consulent" # No tags for OSS but there are for enterprise
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
           keys:
-          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
           at: /go/bin
       - run: mkdir -p $TEST_RESULTS_DIR
@@ -202,13 +206,13 @@ jobs:
     <<: *build-386
     environment:
       <<: *env-386
-      GOTAGS: 'consulent consulprem'
+      GOTAGS: "consulent consulprem"
 
   build-386-pro:
     <<: *build-386
     environment:
       <<: *env-386
-      GOTAGS: 'consulent consulpro'
+      GOTAGS: "consulent consulpro"
 
   build-amd64: &build-amd64
     <<: *build-distros
@@ -221,29 +225,32 @@ jobs:
     <<: *build-amd64
     environment:
       <<: *env-amd64
-      GOTAGS: 'consulent consulprem'
+      GOTAGS: "consulent consulprem"
 
   build-amd64-pro:
     <<: *build-amd64
     environment:
       <<: *env-amd64
-      GOTAGS: 'consulent consulpro'
+      GOTAGS: "consulent consulpro"
 
   # build all arm/arm64 architecture supported OS binaries
-  build-arm-arm64: &build-arm-arm64
+  build-arm: &build-arm
     docker:
       - image: *GOLANG_IMAGE
-    environment: &env-arm-arm64
-      <<: *build-env
+    environment: &env-arm
+      <<: *ENVIRONMENT
       CGO_ENABLED: 1
       GOOS: linux
+      GOTAGS: consulent
     steps:
       - checkout
       # Restore go module cache if there is one
       - restore_cache:
           keys:
             - consul-ent-modcache-v1-{{ checksum "go.mod" }}
-
+      - add_ssh_keys:
+          fingerprints:
+            - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
       - run: sudo apt-get update && sudo apt-get install -y gcc-arm-linux-gnueabi gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu
       - run:
           environment:
@@ -265,17 +272,17 @@ jobs:
       - store_artifacts:
           path: ./pkg/bin
 
-  build-arm-arm64-prem:
-    <<: *build-arm-arm64
+  build-arm-prem:
+    <<: *build-arm
     environment:
-      <<: *env-arm-arm64
-      GOTAGS: 'consulent consulprem'
+      <<: *env-arm
+      GOTAGS: "consulent consulprem"
 
-  build-arm-arm64-pro:
-    <<: *build-arm-arm64
+  build-arm-pro:
+    <<: *build-arm
     environment:
-      <<: *env-arm-arm64
-      GOTAGS: 'consulent consulpro'
+      <<: *env-arm
+      GOTAGS: "consulent consulpro"
 
   dev-build:
     docker:
@@ -290,13 +297,13 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-          - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: make dev
       - save_cache:
           key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
-          - /go/pkg/mod
+            - /go/pkg/mod
 
       # save dev build to pass to downstream jobs
       - persist_to_workspace:
@@ -579,8 +586,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       ENVOY_VERSIONS: "1.8.0"
-    steps:
-      &ENVOY_INTEGRATION_TEST_STEPS
+    steps: &ENVOY_INTEGRATION_TEST_STEPS
       - checkout
       # Get go binary from workspace
       - attach_workspace:
@@ -615,16 +621,6 @@ jobs:
 
 workflows:
   version: 2
-  merge-master-to-release:
-    jobs:
-      - merge-master
-    triggers:
-      - schedule:
-          cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
-          filters:
-            branches:
-              only:
-                - /^release\/.*$/
   go-tests:
     jobs:
       - check-vendor
@@ -649,10 +645,9 @@ workflows:
       - build-amd64: *require-go-cache
       - build-amd64-prem: *require-go-cache
       - build-amd64-pro: *require-go-cache
-      - build-arm-arm64: *require-go-cache
-      - build-arm-arm64-prem: *require-go-cache
-      - build-arm-arm64-pro: *require-go-cache
-
+      - build-arm: *require-go-cache
+      - build-arm-prem: *require-go-cache
+      - build-arm-pro: *require-go-cache
   test-integrations:
     jobs:
       - dev-build
