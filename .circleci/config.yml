@@ -3,7 +3,7 @@ version: 2
 
 references:
   images:
-    go: &GOLANG_IMAGE circleci/golang:1.12.1
+    go: &GOLANG_IMAGE circleci/golang:1.12.8
     middleman: &MIDDLEMAN_IMAGE hashicorp/middleman-hashicorp:0.3.35
     ember: &EMBER_IMAGE circleci/node:8-browsers
 
@@ -68,7 +68,7 @@ jobs:
       - run:
           command: go mod download
       - save_cache:
-          key: consul-modcache-v1-{{ checksum "go.mod" }}
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
             - /go/pkg/mod
       - run:
@@ -94,14 +94,17 @@ jobs:
     environment:
       <<: *ENVIRONMENT
     steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - checkout
       - restore_cache:
           keys:
-            - consul-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: make update-vendor
       - save_cache:
-          key: consul-modcache-v1-{{ checksum "go.mod" }}
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
             - /go/pkg/mod
       - run: |
@@ -113,23 +116,27 @@ jobs:
   go-test:
     docker:
       - image: *GOLANG_IMAGE
-    parallelism: 4
+    parallelism: 12
+    resource_class: large
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: "" # No tags for OSS but there are for enterprise
+      GOTAGS: "consulent consulprem" # No tags for OSS but there are for enterprise
+      GOMAXPROCS: 4 # for large boxes they are 4CPU x 8RAM
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
           keys:
-            - consul-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
           at: /go/bin
       - run: mkdir -p $TEST_RESULTS_DIR
       - run: sudo apt-get update && sudo apt-get install -y rsyslog
       - run: sudo service rsyslog start
       - run: |
-          PACKAGE_NAMES=$(go list ./... | grep -v github.com/hashicorp/consul/agent/proxyprocess | circleci tests split --split-by=timings --timings-type=classname)
-          gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags=$GOTAGS -p 3 $PACKAGE_NAMES
+          PACKAGE_NAMES=$(go list ./... | circleci tests split --split-by=timings --timings-type=classname)
+          echo "Running $(echo $PACKAGE_NAMES | wc -w) packages"
+          echo $PACKAGE_NAMES
+          gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags="$GOTAGS" -p 1 $PACKAGE_NAMES
 
       - store_test_results:
           path: /tmp/test-results
@@ -142,12 +149,12 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: "" # No tags for OSS but there are for enterprise
+      GOTAGS: "consulent" # No tags for OSS but there are for enterprise
     steps:
       - checkout
       - restore_cache: # restore cache from dev-build job
           keys:
-            - consul-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
           at: /go/bin
       - run: mkdir -p $TEST_RESULTS_DIR
@@ -155,7 +162,9 @@ jobs:
           working_directory: api
           command: |
             PACKAGE_NAMES=$(go list ./... | circleci tests split --split-by=timings --timings-type=classname)
-            gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags=$GOTAGS $PACKAGE_NAMES
+            echo "Running $(echo $PACKAGE_NAMES | wc -w) packages"
+            echo $PACKAGE_NAMES
+            gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags="$GOTAGS" $PACKAGE_NAMES
 
       - store_test_results:
           path: /tmp/test-results
@@ -235,6 +244,10 @@ jobs:
       GOTAGS: consulent
     steps:
       - checkout
+      # Restore go module cache if there is one
+      - restore_cache:
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - add_ssh_keys:
           fingerprints:
             - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
@@ -244,18 +257,18 @@ jobs:
             GOARM: 5
             CC: arm-linux-gnueabi-gcc
             GOARCH: arm
-          command: go build -o ./pkg/bin/linux_armel/consul  -ldflags="${GOLDFLAGS}" -tags="${GOTAGS}"
+          command: go build -tags "$GOTAGS" -o ./pkg/bin/linux_armel/consul  -ldflags="${GOLDFLAGS}"
       - run:
           environment:
             GOARM: 6
             CC: arm-linux-gnueabihf-gcc
             GOARCH: arm
-          command: go build -o ./pkg/bin/linux_armhf/consul  -ldflags="${GOLDFLAGS}" -tags="${GOTAGS}"
+          command: go build -tags "$GOTAGS" -o ./pkg/bin/linux_armhf/consul  -ldflags="${GOLDFLAGS}"
       - run:
           environment:
             CC: aarch64-linux-gnu-gcc
             GOARCH: arm64
-          command: go build -o ./pkg/bin/linux_aarch64/consul  -ldflags="${GOLDFLAGS}" -tags="${GOTAGS}"
+          command: go build -tags "$GOTAGS" -o ./pkg/bin/linux_aarch64/consul  -ldflags="${GOLDFLAGS}"
       - store_artifacts:
           path: ./pkg/bin
 
@@ -284,11 +297,11 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-            - consul-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run:
           command: make dev
       - save_cache:
-          key: consul-modcache-v1-{{ checksum "go.mod" }}
+          key: consul-ent-modcache-v1-{{ checksum "go.mod" }}
           paths:
             - /go/pkg/mod
 
@@ -606,6 +619,13 @@ jobs:
       ENVOY_VERSIONS: "1.10.0"
     steps: *ENVOY_INTEGRATION_TEST_STEPS
 
+  envoy-integration-test-1.11.1:
+    docker:
+      - image: *GOLANG_IMAGE
+    environment:
+      ENVOY_VERSIONS: "1.11.1"
+    steps: *ENVOY_INTEGRATION_TEST_STEPS
+
   # This job merges master into the 'current' branch (${CIRCLE_BRANCH}) specified
   # in the branch filtering of the workflow
   merge-master:
@@ -733,16 +753,6 @@ jobs:
 
 workflows:
   version: 2
-  merge-master-to-release:
-    jobs:
-      - merge-master
-    triggers:
-      - schedule:
-          cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
-          filters:
-            branches:
-              only:
-                - /^release\/.*$/
   go-tests:
     jobs:
       - check-vendor
@@ -750,13 +760,12 @@ workflows:
       - go-fmt-and-vet:
           requires:
             - check-vendor
-      - dev-build:
-          requires:
-            - go-fmt-and-vet
+      - dev-build
       - go-test: &go-test
           requires:
             - dev-build
       - go-test-api: *go-test
+
   build-distros:
     jobs:
       - build-go-cache
