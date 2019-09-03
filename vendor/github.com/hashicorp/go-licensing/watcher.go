@@ -92,7 +92,7 @@ func NewWatcher(options *WatcherOptions) (*Watcher, *License, error) {
 		warningThresholds: warningThresholds,
 		errorCh:           make(chan error),
 		warningCh:         make(chan *License),
-		updateCh:          make(chan *License),
+		updateCh:          make(chan *License, 20),
 		stopCh:            make(chan struct{}),
 	}
 
@@ -288,7 +288,7 @@ func (w *Watcher) reset() (*License, error) {
 // the associated time left on the license
 func (w *Watcher) IsWarning(expirationTime time.Time) (bool, time.Duration) {
 	var isWarning bool
-	timeLeft := expirationTime.Sub(time.Now())
+	timeLeft := time.Until(expirationTime)
 	for _, threshold := range w.warningThresholds {
 		if timeLeft < threshold.TimeLeft {
 			isWarning = true
@@ -301,7 +301,7 @@ func (w *Watcher) IsWarning(expirationTime time.Time) (bool, time.Duration) {
 func (w *Watcher) resetWarningTimer(expirationTime time.Time) {
 	var nextWarning time.Duration
 
-	timeLeft := expirationTime.Sub(time.Now())
+	timeLeft := time.Until(expirationTime)
 	for _, threshold := range w.warningThresholds {
 		if timeLeft < threshold.TimeLeft {
 			nextWarning = threshold.NextWarning

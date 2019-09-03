@@ -42,7 +42,7 @@ func outputLicenseInfo(ui cli.Ui, lic *api.License, expired bool) {
 	} else {
 		ui.Output(fmt.Sprintf("Expires At: %s", lic.ExpirationTime.String()))
 	}
-	ui.Output(fmt.Sprintf("Terminates At"))
+	ui.Output(fmt.Sprintf("Terminates At: %s", lic.TerminationTime.String()))
 	ui.Output(fmt.Sprintf("Datacenter: %s", lic.InstallationID))
 	if pkg, ok := lic.Flags["package"].(string); ok {
 		ui.Output(fmt.Sprintf("Package: %s", pkg))

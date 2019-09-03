@@ -10,27 +10,29 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/hashicorp/errwrap"
-	multierror "github.com/hashicorp/go-multierror"
 	"github.com/mitchellh/copystructure"
 	"golang.org/x/crypto/ed25519"
 )
 
-var (
-	// The default expiration check interval
-	defaultExpirationCheckInterval = 30 * time.Second
+const (
+	v2SigLength = ed25519.SignatureSize*2 + ed25519.PublicKeySize
+)
 
-	builtInPubKeys = []string{}
+var (
+	builtInPubKeys = []string{
+		// public key from root pair (see "Prod Licensing Vault")
+		"YSB4luRtPWTXAaLYvPlAnPLlnG8NL8H5ruSpEnLEBuQ=",
+	}
 )
 
 // License represents a license. A few useful items are pulled out to the top
 // level; the rest is kept as product-specific flags.
 type License struct {
 	// The unique identifier of the license
-	LicenseID string `json:"license_id" jsonapi:"primary,license"`
+	LicenseID string `json:"license_id" jsonapi:"primary,licenses"`
 
 	// The customer ID associated with the license
 	CustomerID string `json:"customer_id" jsonapi:"attr,customer_id"`
@@ -43,7 +45,7 @@ type License struct {
 	IssueTime time.Time `json:"issue_time" jsonapi:"attr,issue_time,iso8601"`
 
 	// The time at which the license starts being valid
-	StartTime time.Time `json:"start_time" jsonapi:"attr,issue_time,iso8601"`
+	StartTime time.Time `json:"start_time" jsonapi:"attr,start_time,iso8601"`
 
 	// The time after which the license expires
 	ExpirationTime time.Time `json:"expiration_time" jsonapi:"attr,expiration_time,iso8601"`
@@ -57,6 +59,46 @@ type License struct {
 
 	// Installation-specific information; feature bools, cluster IDs, etc.
 	Flags map[string]interface{} `json:"flags" jsonapi:"attr,flags"`
+}
+
+// IntermediateAuthority contains a public key signed by the root private
+// key and is used as a trust chain.
+type IntermediateAuthority struct {
+	PublicKey     ed25519.PublicKey `json:"pub_key"`
+	RootSignature []byte            `json:"root_sig"`
+}
+
+// NewIntermediateAuthority is used to generate a new IntermediateAuthority.
+// New IntermediateAuthorities mainly be required when rotating.
+func NewIntermediateAuthority(rootPriv ed25519.PrivateKey, intPub ed25519.PublicKey) (*IntermediateAuthority, error) {
+	rootSig, err := rootPriv.Sign(rand.Reader, []byte(intPub), crypto.Hash(0))
+	if err != nil {
+		return nil, err
+	}
+	return &IntermediateAuthority{
+		PublicKey:     intPub,
+		RootSignature: rootSig,
+	}, nil
+}
+
+// v2SigEncode returns a byte slice of a v2 signature
+func (ia *IntermediateAuthority) v2SigEncode(intSig []byte) []byte {
+	out := append([]byte(nil), intSig...)
+	out = append(out, []byte(ia.PublicKey)...)
+	out = append(out, ia.RootSignature...)
+	return out
+}
+
+func (ia *IntermediateAuthority) Clone() (*IntermediateAuthority, error) {
+	if ia == nil {
+		return nil, nil
+	}
+
+	iaCopy, err := copystructure.Copy(ia)
+	if err != nil {
+		return nil, errwrap.Wrapf("error copying license: {{err}}", err)
+	}
+	return iaCopy.(*IntermediateAuthority), nil
 }
 
 // SignedString returns the signed payload for a given license and private key
@@ -78,7 +120,19 @@ func (l *License) SignedString(signer crypto.Signer) (string, error) {
 	}
 
 	sig := fmt.Sprintf("vault:v1:%s", base64.StdEncoding.EncodeToString(signature))
-	return EncodeLicense(base64.StdEncoding.EncodeToString(enc), sig), nil
+	return EncodeLicense(base64.StdEncoding.EncodeToString(enc), sig, 1), nil
+}
+
+// SignedString returns the signed payload for a given license and IntermediateAuthority
+func (l *License) SignedStringV2(signer ed25519.PrivateKey, ia *IntermediateAuthority) (string, error) {
+	b, err := json.Marshal(l)
+	if err != nil {
+		return "", err
+	}
+	intSig, err := signer.Sign(rand.Reader, b, crypto.Hash(0))
+	sigEnc := ia.v2SigEncode(intSig)
+	sigStr := base64.StdEncoding.EncodeToString(sigEnc)
+	return EncodeLicense(base64.StdEncoding.EncodeToString(b), sigStr, 2), nil
 }
 
 // Clone creates a copy of a license
@@ -107,326 +161,83 @@ func (l *License) Equal(r *License) bool {
 		reflect.DeepEqual(l.Flags, r.Flags)
 }
 
-// LicenseManager manages license lifecycle and validation
-type LicenseManager struct {
-	l sync.RWMutex
-
-	// The public keys valid for signature verification
-	pubKeys []crypto.PublicKey
-
-	// Stores channels to notify on license change; this includes expiration
-	notificationChannels []chan struct{}
-
-	// Controls when we check for expiration
-	expirationTicker        *time.Ticker
-	expirationCheckInterval time.Duration
-
-	// Tells the expiration checker to stop
-	stopCh chan struct{}
-
-	// The current license information
-	license *License
+// ParseVersion parses the first two bytes as uint8 version number.
+func ParseVersion(license string) (uint8, string, error) {
+	var ver uint8
+	_, err := fmt.Sscanf(license, "%02X%s", &ver, &license)
+	if err != nil {
+		return 0, "", errwrap.Wrapf("error decoding version: {{err}}", err)
+	}
+	return ver, license, nil
 }
 
 // EncodeLicense is a helper function to take the base64-encoded marshalled
 // JSON that was round tripped through the signer and the string signature that
 // was returned and turn them into a license string that can be validated by
 // this library
-func EncodeLicense(marshalledB64JSON string, signature string) string {
+func EncodeLicense(marshalledB64JSON string, signature string, version int) string {
 	payload := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString([]byte(fmt.Sprintf("%s.%s", marshalledB64JSON, signature)))
-	return fmt.Sprintf("%02X%s", 1, payload)
+	return fmt.Sprintf("%02X%s", version, payload)
 }
 
-// NewLicenseManager creates a new license manager that uses the given public
-// key for verification. The pubic key must be a base64-encoded byte slice.
-func NewLicenseManager(supplementalPubKeys []string) (*LicenseManager, error) {
-	ret := &LicenseManager{
-		expirationCheckInterval: defaultExpirationCheckInterval,
-	}
-
-	allKeys := append(builtInPubKeys, supplementalPubKeys...)
-	for _, pubKey := range allKeys {
-		keyBytes, err := base64.StdEncoding.DecodeString(pubKey)
-		if err != nil {
-			return nil, errwrap.Wrapf("error decoding public key: {{err}}", err)
-		}
-
-		if len(keyBytes) != ed25519.PublicKeySize {
-			return nil, fmt.Errorf("a public key is the wrong size")
-		}
-
-		ret.pubKeys = append(ret.pubKeys, ed25519.PublicKey(keyBytes))
-	}
-
-	return ret, nil
-}
-
-// Stop tears down the manager; in practice this mostly stops the ticker that
-// watches for expiration
-func (l *LicenseManager) Stop() {
-	l.l.Lock()
-	defer l.l.Unlock()
-	l.teardown()
-}
-
-// SetExpirationCheckInterval sets how often the license manager ticker
-// will check the license for exipiration.  This will only affect new license
-// registrations.
-func (l *LicenseManager) SetExpirationCheckInterval(interval time.Duration) {
-	l.l.Lock()
-	defer l.l.Unlock()
-	l.expirationCheckInterval = interval
-}
-
-// Validate checks whether the license is valid by any known public
-// key and within its allowed timing. It returns an error if one was
-// encountered, or the license and a nil error if the license is valid.
-func (l *LicenseManager) Validate(license string) (*License, error) {
-	licenseBytes, err := l.validateSignature(license)
+// v1Parse returns the license bytes and the signature string from a
+// full license string.
+func V1Parse(license string) ([]byte, string, error) {
+	// B32 decode to get the dot-separated string
+	dottedLicense, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(license)
 	if err != nil {
-		return nil, err
+		return nil, "", errwrap.Wrapf("error decoding license: {{err}}", err)
 	}
 
-	return l.validateLicense(licenseBytes)
-}
+	// Split the dot-separated string into component parts
+	splitLicense := strings.Split(string(dottedLicense), ".")
+	if len(splitLicense) != 2 {
+		return nil, "", fmt.Errorf("incorrectly formatted license")
+	}
 
-// RegisterLicense takes in a license string, validates it, and parses
-// information out. It notifies any watchers.
-func (l *LicenseManager) RegisterLicense(license string) error {
-	lic, err := l.Validate(license)
+	// Split the license string into the information and signature byte
+	// sections, and base64-decode them
+	licenseBytes, err := base64.StdEncoding.DecodeString(splitLicense[0])
 	if err != nil {
-		return err
+		return nil, "", errwrap.Wrapf("error decoding license information: {{err}}", err)
 	}
-	return l.registerLicense(lic)
+	return licenseBytes, splitLicense[1], nil
 }
 
-func (l *LicenseManager) registerLicense(license *License) error {
-	// Make a copy of the license
-	license, err := license.Clone()
+// v1SigParse returns the signature bytes for v1 signature strings.
+func v1SigParse(sigStr string) ([]byte, error) {
+	splitSig := strings.Split(sigStr, ":")
+	if len(splitSig) != 3 {
+		return nil, fmt.Errorf("incorrectly formatted signature")
+	}
+	sigBytes, err := base64.StdEncoding.DecodeString(splitSig[2])
 	if err != nil {
-		return err
+		return nil, errwrap.Wrapf("error decoding signature: {{err}}", err)
 	}
-
-	l.l.Lock()
-	defer l.l.Unlock()
-
-	// reset state
-	l.teardown()
-
-	l.license = license
-	l.expirationTicker = time.NewTicker(l.expirationCheckInterval)
-	l.stopCh = make(chan struct{})
-
-	go l.watchTiming()
-
-	l.notifyWatchers()
-
-	return nil
+	return sigBytes, nil
 }
 
-// License returns a License object containing the current license
-// information. If no license has been read, the object will be nil.  It is
-// safe to call this concurrently.
-func (l *LicenseManager) License() (*License, error) {
-	l.l.RLock()
-	defer l.l.RUnlock()
-
-	return l.license.Clone()
-}
-
-// RegisterWatcher allows a client to provide a channel to be notified of any
-// changes in the license. The current license is also returned, so that the
-// caller knows they will get any changes after that version. The given channel
-// will be closed when a license change occurs. It is safe to call this
-// concurrently.
-func (l *LicenseManager) RegisterWatcher(ch chan struct{}) (*License, error) {
-	if ch == nil {
-		return nil, fmt.Errorf("given notification channel is nil")
-	}
-
-	l.l.Lock()
-	defer l.l.Unlock()
-
-	l.notificationChannels = append(l.notificationChannels, ch)
-	return l.license.Clone()
-}
-
-// Performs common teardown logic. The lock must be held prior to calling this.
-func (l *LicenseManager) teardown() {
-	l.license = nil
-	if l.expirationTicker != nil {
-		l.expirationTicker.Stop()
-		l.expirationTicker = nil
-	}
-	if l.stopCh != nil {
-		close(l.stopCh)
-		l.stopCh = nil
-	}
-}
-
-// Internal method to parse and validate a license. If the license is valid,
-// the validated bytes comprising the information JSON is returned and the
-// error is nil, otherwise the error describes the problem.
-func (l *LicenseManager) validateSignature(license string) ([]byte, error) {
-	if len(license) == 0 {
-		return nil, fmt.Errorf("empty license data")
-	}
-
-	if len(l.pubKeys) == 0 {
-		return nil, fmt.Errorf("no public keys")
-	}
-
-	// Decode first two bytes as uint8 version number
-	var ver uint8
-	_, err := fmt.Sscanf(license, "%02X%s", &ver, &license)
+// v2SigParse returns the intermediate signature bytes and IntermediateAuthority
+// in a v2 signature string.
+func v2SigParse(sigStr string) ([]byte, *IntermediateAuthority, error) {
+	sigBytes, err := base64.StdEncoding.DecodeString(sigStr)
 	if err != nil {
-		return nil, errwrap.Wrapf("error decoding version: {{err}}", err)
+		return nil, nil, err
 	}
-
-	// Validate that we have a known version and react accordingly
-	switch ver {
-	case 1:
-		// B32 decode to get the dot-separated string
-		dottedLicense, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(license)
-		if err != nil {
-			return nil, errwrap.Wrapf("error decoding license: {{err}}", err)
-		}
-
-		// Split the dot-separated string into component parts
-		splitLicense := strings.Split(string(dottedLicense), ".")
-		if len(splitLicense) != 2 {
-			return nil, fmt.Errorf("incorrectly formatted license")
-		}
-
-		// Split the license string into the information and signature byte
-		// sections, and base64-decode them
-		licenseBytes, err := base64.StdEncoding.DecodeString(splitLicense[0])
-		if err != nil {
-			return nil, errwrap.Wrapf("error decoding license information: {{err}}", err)
-		}
-		splitSig := strings.Split(splitLicense[1], ":")
-		if len(splitSig) != 3 {
-			return nil, fmt.Errorf("incorrectly formatted signature")
-		}
-		sigBytes, err := base64.StdEncoding.DecodeString(splitSig[2])
-		if err != nil {
-			return nil, errwrap.Wrapf("error decoding signature: {{err}}", err)
-		}
-
-		for _, pubKey := range l.pubKeys {
-			switch pubKey.(type) {
-			case ed25519.PublicKey:
-				// Validate the signature and return when it's valid
-				if ed25519.Verify(pubKey.(ed25519.PublicKey), licenseBytes, sigBytes) {
-					return licenseBytes, nil
-				}
-
-			default:
-				return nil, fmt.Errorf("Unsupported key type for signing version: %d", ver)
-			}
-		}
-
-		return nil, fmt.Errorf("signature invalid for license; tried %d key(s)", len(l.pubKeys))
-
-	default:
-		return nil, fmt.Errorf("Unknown version: %d", ver)
+	if len(sigBytes) != v2SigLength {
+		return nil, nil, fmt.Errorf("invalid signature length expected %d received %d", v2SigLength, len(sigBytes))
 	}
-}
-
-// Internal method to parse license bytes and perform any needed validations
-func (l *LicenseManager) validateLicense(licenseBytes []byte) (*License, error) {
-	lic := new(License)
-	if err := json.Unmarshal(licenseBytes, lic); err != nil {
-		return nil, errwrap.Wrapf("error parsing JSON license: {{err}}", err)
-	}
-
-	// If not set, default the value of termination time to expiration time. This behavior
-	// is required for backwards compatibility of licenses issued before termination time
-	// was included in the license
-	if lic.TerminationTime.IsZero() {
-		lic.TerminationTime = lic.ExpirationTime
-	}
-
-	now := time.Now()
-
-	var err error
-	if lic.StartTime.IsZero() {
-		err = multierror.Append(err, fmt.Errorf("license is missing a start time"))
-	}
-	if lic.StartTime.After(now) {
-		err = multierror.Append(err, fmt.Errorf("license is not yet valid"))
-	}
-	if lic.ExpirationTime.IsZero() {
-		err = multierror.Append(err, fmt.Errorf("license is missing an expiration time"))
-	}
-	if lic.TerminationTime.Before(lic.ExpirationTime) {
-		err = multierror.Append(err, fmt.Errorf("license termination time is before expiration time"))
-	}
-	if lic.TerminationTime.Before(now) {
-		err = multierror.Append(err, fmt.Errorf("license is no longer valid"))
-	}
-	if lic.IssueTime.IsZero() {
-		err = multierror.Append(err, fmt.Errorf("license is missing an issue time"))
-	}
-	if lic.IssueTime.After(now) {
-		err = multierror.Append(err, fmt.Errorf("issue time is in the future"))
-	}
-	if lic.Product == "" {
-		err = multierror.Append(err, fmt.Errorf("license is missing a product"))
-	}
-	if lic.CustomerID == "" {
-		err = multierror.Append(err, fmt.Errorf("license is missing a customer ID"))
-	}
-	if lic.LicenseID == "" {
-		err = multierror.Append(err, fmt.Errorf("license is missing a license ID"))
-	}
-
-	if err != nil {
-		return nil, err
-	}
-	return lic, nil
-}
-
-func (l *LicenseManager) notifyWatchers() {
-	for _, ch := range l.notificationChannels {
-		close(ch)
-	}
-
-	l.notificationChannels = l.notificationChannels[:0]
-}
-
-// watchTiming watches for expiration of the license
-func (l *LicenseManager) watchTiming() {
-	// Resolving locally allows us to nil and/or reset the global value without
-	// risking a panic, but we need to read lock.
-	l.l.RLock()
-	expirationTicker := l.expirationTicker
-	stopCh := l.stopCh
-	l.l.RUnlock()
-
-	for {
-		select {
-		case <-expirationTicker.C:
-			now := time.Now()
-			l.l.Lock()
-
-			// This happens because we've torn down but we hit the expiration
-			// ticker before the stop channel, so return
-			if l.license == nil {
-				l.l.Unlock()
-				return
-			}
-
-			// If we are before or after the valid license period,
-			// immediately clear licensing information
-			if now.Before(l.license.StartTime) || now.After(l.license.TerminationTime) {
-				l.teardown()
-				l.notifyWatchers()
-			}
-			l.l.Unlock()
-
-		case <-stopCh:
-			return
-		}
-	}
+	var offset int
+	intSig := append([]byte(nil), sigBytes[:ed25519.SignatureSize]...)
+	offset += len(intSig)
+	keyBytes := append([]byte(nil), sigBytes[offset:offset+ed25519.PublicKeySize]...)
+	intPub := ed25519.PublicKey(keyBytes)
+	offset += len(keyBytes)
+	rootSig := append([]byte(nil), sigBytes[offset:offset+ed25519.SignatureSize]...)
+	return intSig,
+		&IntermediateAuthority{
+			RootSignature: rootSig,
+			PublicKey:     intPub,
+		},
+		nil
 }

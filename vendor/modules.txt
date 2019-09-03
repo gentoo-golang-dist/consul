@@ -229,7 +229,7 @@ github.com/hashicorp/go-discover/provider/vsphere
 github.com/hashicorp/go-hclog
 # github.com/hashicorp/go-immutable-radix v1.0.0
 github.com/hashicorp/go-immutable-radix
-# github.com/hashicorp/go-licensing v1.0.0
+# github.com/hashicorp/go-licensing v1.1.1
 github.com/hashicorp/go-licensing
 # github.com/hashicorp/go-memdb v0.0.0-20180223233045-1289e7fffe71
 github.com/hashicorp/go-memdb
@@ -406,9 +406,9 @@ github.com/kr/text
 # github.com/lib/pq v0.0.0-20180523175426-90697d60dd84
 github.com/lib/pq
 github.com/lib/pq/oid
-# github.com/mattn/go-colorable v0.0.9
+# github.com/mattn/go-colorable v0.1.2
 github.com/mattn/go-colorable
-# github.com/mattn/go-isatty v0.0.3
+# github.com/mattn/go-isatty v0.0.9
 github.com/mattn/go-isatty
 # github.com/matttproud/golang_protobuf_extensions v1.0.1
 github.com/matttproud/golang_protobuf_extensions/pbutil
@@ -450,7 +450,7 @@ github.com/peterbourgon/diskv
 github.com/pkg/errors
 # github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2
 github.com/pmezard/go-difflib/difflib
-# github.com/posener/complete v1.1.1
+# github.com/posener/complete v1.2.1
 github.com/posener/complete
 github.com/posener/complete/cmd/install
 github.com/posener/complete/cmd
