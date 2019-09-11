@@ -70,7 +70,7 @@ func (t *Transport) FinalAdvertiseAddr(ip string, port int) (net.IP, int, error)
 func (t *Transport) WriteTo(b []byte, addr string) (time.Time, error) {
 	conn, err := t.pool.DialTimeout(t.peerDatacenter, addr, 10*time.Second)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("failed to connect to %q: %v", addr, err)
+		return time.Time{}, err
 	}
 	defer conn.Close()
 

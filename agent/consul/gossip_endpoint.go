@@ -30,12 +30,12 @@ func (g *GossipDialer) DialTimeout(datacenter string, addr string, timeout time.
 
 	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout, g.tlsFunc(datacenter))
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to %q: %v", addr, err)
+		return nil, err
 	}
 
 	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("failed to write stream type: %v", err)
+		return nil, err
 	}
 
 	return conn, nil
