@@ -96,5 +96,14 @@ func (s *Server) enterpriseStats() map[string]map[string]string {
 }
 
 func (s *Server) handleEnterpriseLeave() {
-	return
+	for _, id := range s.gossipNetwork.ListAreas() {
+		serf, ok := s.gossipNetwork.GetArea(id)
+		if !ok {
+			s.logger.Printf("[DEBUG] consul: failed to get area %s", id)
+			continue
+		}
+		if err := serf.Leave(); err != nil {
+			s.logger.Printf("[ERR] consul: failed to leave area %s: %v", id, err)
+		}
+	}
 }
