@@ -94,7 +94,3 @@ func (s *Server) enterpriseStats() map[string]map[string]string {
 
 	return stats
 }
-
-func (s *Server) handleEnterpriseLeave() {
-	return
-}
