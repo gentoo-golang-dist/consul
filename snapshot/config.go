@@ -29,6 +29,7 @@ type Config struct {
 	Local         LocalLibrarianConfig
 	S3            S3LibrarianConfig
 	AzureBlob     AzureBlobLibrarianConfig
+	GCS           GCSLibrarianConfig
 }
 
 func (c *Config) ClientConfig() *api.Config {
@@ -112,6 +113,9 @@ type HumanConfig struct {
 		AccountKey    flags.StringValue `mapstructure:"account_key"`
 		ContainerName flags.StringValue `mapstructure:"container_name"`
 	} `mapstructure:"azure_blob_storage"`
+	GCS struct {
+		Bucket flags.StringValue `mapstructure:"bucket"`
+	} `mapstructure:"google_storage"`
 }
 
 // DefaultConfig returns a default configuration for the snapshot agent.
@@ -143,6 +147,7 @@ func DefaultConfig() *Config {
 			Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
 		},
 		AzureBlob: AzureBlobLibrarianConfig{},
+		GCS:       GCSLibrarianConfig{},
 	}
 }
 
@@ -269,4 +274,5 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.AzureBlob.AccountName.Merge(&dst.AzureBlob.AccountName)
 	src.AzureBlob.AccountKey.Merge(&dst.AzureBlob.AccountKey)
 	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
+	src.GCS.Bucket.Merge(&dst.GCS.Bucket)
 }

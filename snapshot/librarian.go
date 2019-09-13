@@ -7,7 +7,7 @@ import (
 	"sort"
 )
 
-// keyRegExp lets us filter S3 and Azure contents for snapshots.
+// keyRegExp lets us filter contents for snapshots.
 var keyRegExp = regexp.MustCompile(`^consul-(\d+).snap$`)
 
 // SnapshotID is used to provide a very likely unique and monotonically

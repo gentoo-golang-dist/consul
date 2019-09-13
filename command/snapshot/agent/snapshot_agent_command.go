@@ -83,6 +83,9 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.AzureBlob.AccountKey, "azure-blob-account-key", "")
 	c.flags.Var(&c.cmdConfig.AzureBlob.ContainerName, "azure-blob-container-name", "")
 
+	// Google Cloud Storage librarian flags
+	c.flags.Var(&c.cmdConfig.GCS.Bucket, "gcs-bucket", "")
+
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
@@ -155,6 +158,13 @@ func (c *cmd) Run(args []string) int {
 		}
 		librarianInfo = fmt.Sprintf("Azure Blob Storage -> Account Name: %q Container Name: %q",
 			config.AzureBlob.AccountName, config.AzureBlob.ContainerName)
+	} else if config.GCS.Bucket != "" {
+		librarian, err = snapshot.NewGCSLibrarian(&config.GCS, logger)
+		if err != nil {
+			c.UI.Error(fmt.Sprintf("Error creating Google Cloud Storage librarian: %v", err))
+			return 1
+		}
+		librarianInfo = fmt.Sprintf("Google Cloud Storage -> Bucket: %q", config.GCS.Bucket)
 	} else {
 		config.Local.Path, err = filepath.Abs(config.Local.Path)
 		if err != nil {
