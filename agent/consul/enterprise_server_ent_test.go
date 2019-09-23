@@ -66,7 +66,7 @@ func TestAgent_HandleEnterpriseLeave(t *testing.T) {
 	retry.Run(t, func(r *retry.R) {
 		cluster, ok := s1.gossipNetwork.GetArea(id)
 		if !ok {
-			t.Fatal("no cluster")
+			r.Fatal("no cluster")
 		}
 		for _, m := range cluster.Members() {
 			if m.Name == s2.config.NodeName+".dc1" && m.Status != serf.StatusLeft {
