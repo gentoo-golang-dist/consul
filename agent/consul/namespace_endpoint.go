@@ -1,0 +1,303 @@
+// +build consulent
+
+package consul
+
+import (
+	"fmt"
+	"regexp"
+	"time"
+
+	metrics "github.com/armon/go-metrics"
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/structs"
+	memdb "github.com/hashicorp/go-memdb"
+)
+
+type Namespace struct {
+	srv *Server
+}
+
+var (
+	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?`)
+)
+
+func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+	if done, err := n.srv.forward("Namespace.Read", req, req, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"namespace", "read"}, time.Now())
+
+	// TODO (namespaces) TODO (acls) - Update to allow reading namespaces
+	// if the token has any permission within that namespace
+	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+		return err
+	} else if rule != nil && !rule.OperatorRead() {
+		return acl.ErrPermissionDenied
+	}
+
+	return n.srv.blockingQuery(req, reply,
+		func(ws memdb.WatchSet, state *state.Store) error {
+			index, ns, err := state.NamespaceRead(ws, req.Name)
+			if err != nil {
+				return err
+			}
+
+			reply.Index = index
+			if ns == nil {
+				return nil
+			}
+
+			reply.Namespace = ns
+			return nil
+		})
+}
+
+func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Namespace) error {
+	// ensure all namespace writes go to the primary DC
+	req.Datacenter = n.srv.config.PrimaryDatacenter
+
+	if done, err := n.srv.forward("Namespace.Write", req, req, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"namespace", "write"}, time.Now())
+
+	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+		return err
+	} else if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
+	}
+
+	if err := validateNamespaceWrite(req.Namespace.Name); err != nil {
+		return err
+	}
+
+	state := n.srv.fsm.State()
+	_, existing, err := state.NamespaceRead(nil, req.Namespace.Name)
+	if err != nil {
+		return err
+	}
+
+	if req.Namespace.DeletedAt != nil && !req.Namespace.DeletedAt.IsZero() {
+		return fmt.Errorf("Cannot set the DeletedAt attribute on namespace %q - use Namespace.Delete", req.Namespace.Name)
+	}
+
+	if existing != nil {
+		// ensure we aren't writing to a deleted namespace that is being cleaned up
+		if existing.DeletedAt != nil && !existing.DeletedAt.IsZero() {
+			return fmt.Errorf("Namespace %q has been marked for deletion and cannot be recreated until the deletion has finished.", req.Namespace.Name)
+		}
+	}
+
+	if req.Namespace.ACLs != nil {
+		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
+			_, policy, err := state.ACLPolicyGetByName(nil, name)
+			if err != nil {
+				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
+			}
+
+			if policy == nil {
+				return "", fmt.Errorf("No such ACL policy with name %q", name)
+			}
+
+			return policy.ID, nil
+		})
+
+		if err != nil {
+			return fmt.Errorf("Failed to resolve a default policy linked by name: %v", err)
+		}
+
+		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
+
+		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
+			_, role, err := state.ACLRoleGetByName(nil, name)
+			if err != nil {
+				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
+			}
+
+			if role == nil {
+				return "", fmt.Errorf("No such ACL role with name %q", name)
+			}
+
+			return role.ID, nil
+		})
+
+		if err != nil {
+			return fmt.Errorf("Failed to resolve a default role linked by name: %v", err)
+		}
+		req.Namespace.ACLs.RoleDefaults = defaultRoles
+	}
+
+	raftReq := agentpb.NamespaceRaftWriteRequest{
+		Namespaces:         []*agentpb.Namespace{&req.Namespace},
+		AllowMissingACLIDs: false,
+	}
+
+	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &raftReq)
+	if err != nil {
+		return fmt.Errorf("Failed to apply Namespace write request: %v", err)
+	}
+
+	// TODO (namespaces) TODO (acls) purge namespace from ACL cache
+
+	if respErr, ok := respRaw.(error); ok {
+		return respErr
+	}
+
+	_, ns, err := n.srv.fsm.State().NamespaceRead(nil, req.Namespace.Name)
+	if err != nil {
+		return fmt.Errorf("Failed namespace lookup after applying the write request: %v", err)
+	}
+
+	if ns != nil {
+		*reply = *ns
+	}
+
+	return nil
+}
+
+func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{}) error {
+	// ensure all namespace writes go to the primary DC
+	req.Datacenter = n.srv.config.PrimaryDatacenter
+
+	if done, err := n.srv.forward("Namespace.Delete", req, req, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
+
+	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+		return err
+	} else if rule != nil && !rule.OperatorWrite() {
+		return acl.ErrPermissionDenied
+	}
+
+	if err := validateNamespaceDelete(req.Name); err != nil {
+		return err
+	}
+
+	state := n.srv.fsm.State()
+	_, existing, err := state.NamespaceRead(nil, req.Name)
+	if err != nil {
+		return err
+	}
+
+	if existing == nil || (existing.DeletedAt != nil && !existing.DeletedAt.IsZero()) {
+		// return early when the Namespace doesn't exist or is already marked for deletion.
+		return nil
+	}
+
+	deletionTime := time.Now().UTC()
+
+	// we are using a write request due to needing to perform a deferred deletion
+	// once all the namespaces associated data has been removed. The Raft leader
+	// will perform this and when done will raftApply the NamespaceRaftDeleteRequest
+	raftReq := agentpb.NamespaceRaftWriteRequest{
+		Namespaces: []*agentpb.Namespace{
+			&agentpb.Namespace{
+				Name:      req.Name,
+				DeletedAt: &deletionTime,
+			},
+		},
+	}
+
+	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &raftReq)
+	if err != nil {
+		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
+	}
+
+	// TODO (namespaces) TODO (acls) purge namespace from ACL cache
+
+	if respErr, ok := respRaw.(error); ok {
+		return respErr
+	}
+
+	return nil
+}
+
+func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.NamespacesResponse) error {
+	if done, err := n.srv.forward("Namespace.List", req, req, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())
+
+	// TODO (namespaces) TODO (acls) - Update to allow reading namespaces
+	// if the token has any permission within that namespace - basically filterACL
+	// instead of one OperatorRead check up front.
+	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+		return err
+	} else if rule != nil && !rule.OperatorRead() {
+		return acl.ErrPermissionDenied
+	}
+
+	return n.srv.blockingQuery(req, reply,
+		func(ws memdb.WatchSet, state *state.Store) error {
+			index, namespaces, err := state.NamespaceList(ws)
+			if err != nil {
+				return err
+			}
+
+			reply.Index = index
+			// TODO (namespaces) TODO (acls) - Update to filter namespaces
+			// based on ACLs instead of the previous OperatorRead check
+			reply.Namespaces = namespaces
+			return nil
+		})
+}
+
+func validateNamespaceWrite(name string) error {
+	switch name {
+	case "system", "universal", "consul", "operator":
+		return fmt.Errorf("Namespace %q is reserved for future internal use", name)
+	default:
+		if !validNamespaceName.MatchString(name) {
+			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
+		}
+		return nil
+	}
+}
+
+func validateNamespaceDelete(name string) error {
+	switch name {
+	case "system", "universal", "consul", "operator":
+		return fmt.Errorf("Namespace %q is reserved for future internal use.", name)
+	case agentpb.NamespaceDefaultName:
+		return fmt.Errorf("The %q namespace is not allowed to be deleted.", agentpb.NamespaceDefaultName)
+	default:
+		if !validNamespaceName.MatchString(name) {
+			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
+		}
+		return nil
+	}
+}
+
+func (n *Namespace) resolveACLLinks(links []agentpb.ACLLink, getID func(name string) (string, error)) ([]agentpb.ACLLink, error) {
+	var resolved []agentpb.ACLLink
+	linkIDs := make(map[string]struct{})
+
+	// Validate all the link names and convert them to IDs
+	for _, link := range links {
+		if link.ID == "" {
+			linkID, err := getID(link.Name)
+			if err != nil {
+				return nil, err
+			}
+			link.ID = linkID
+		}
+
+		// Do not store the link name within raft/memdb as its likely to become out of date.
+		link.Name = ""
+
+		// dedup the link ids
+		if _, ok := linkIDs[link.ID]; !ok {
+			resolved = append(resolved, link)
+			linkIDs[link.ID] = struct{}{}
+		}
+	}
+
+	return resolved, nil
+}

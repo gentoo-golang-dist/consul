@@ -1,0 +1,754 @@
+// +build consulent
+
+package consul
+
+import (
+	"os"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
+
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	testPolicyOperatorReadID  = "43fed171-ad1d-4d3b-9df3-c99c1c835c37"
+	testPolicyOperatorWriteID = "cddb0821-e720-4411-bbdd-cc62ce417eac"
+	testPolicyACLReadID       = "70fe52a1-9e5f-4b66-8885-281a5413a1eb"
+	testPolicyACLWriteID      = "a31a7e3b-1b97-49d9-90b2-e36c10277fd0"
+
+	testRoleReadID  = "5e69a26a-0a77-412b-ba70-fb51f41dc314"
+	testRoleWriteID = "1ae79c3a-a4dd-4280-a1c4-8912f38b547c"
+
+	testTokenOperatorReadSecret  = "9a83c138-a0c7-40f1-89fa-6acf9acd78f5"
+	testTokenOperatorWriteSecret = "91f90a41-0840-4afe-b615-68745f9e16c1"
+	testTokenACLReadSecret       = "bce83645-c70e-49a1-a5b5-68c500afe255"
+
+	testNamespaceRootToken = "a3482482-7cb1-416f-918d-e029f470f01f"
+)
+
+func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
+	t.Helper()
+
+	// inject some policies
+	policyReq := structs.ACLPolicyBatchSetRequest{
+		Policies: structs.ACLPolicies{
+			&structs.ACLPolicy{
+				ID:     testPolicyOperatorReadID,
+				Name:   "operator-read",
+				Rules:  `operator = "read"`,
+				Syntax: acl.SyntaxCurrent,
+			},
+			&structs.ACLPolicy{
+				ID:     testPolicyOperatorWriteID,
+				Name:   "operator-write",
+				Rules:  `operator = "write"`,
+				Syntax: acl.SyntaxCurrent,
+			},
+			&structs.ACLPolicy{
+				ID:     testPolicyACLReadID,
+				Name:   "acl-read",
+				Rules:  `acl = "read"`,
+				Syntax: acl.SyntaxCurrent,
+			},
+			&structs.ACLPolicy{
+				ID:     testPolicyACLWriteID,
+				Name:   "acl-write",
+				Rules:  `acl = "write"`,
+				Syntax: acl.SyntaxCurrent,
+			},
+		},
+	}
+
+	respRaw, err := srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &policyReq)
+	require.NoError(t, err)
+	require.Nil(t, respRaw)
+
+	// inject some roles
+
+	roleReq := structs.ACLRoleBatchSetRequest{
+		Roles: structs.ACLRoles{
+			&structs.ACLRole{
+				ID:   testRoleReadID,
+				Name: "role1",
+				Policies: []structs.ACLRolePolicyLink{
+					structs.ACLRolePolicyLink{
+						ID: testPolicyOperatorReadID,
+					},
+					structs.ACLRolePolicyLink{
+						ID: testPolicyACLReadID,
+					},
+				},
+			},
+			&structs.ACLRole{
+				ID:   testRoleWriteID,
+				Name: "role2",
+				Policies: []structs.ACLRolePolicyLink{
+					structs.ACLRolePolicyLink{
+						ID: testPolicyOperatorWriteID,
+					},
+					structs.ACLRolePolicyLink{
+						ID: testPolicyACLWriteID,
+					},
+				},
+			},
+		},
+	}
+
+	respRaw, err = srv.raftApplyMsgpack(structs.ACLRoleSetRequestType, &roleReq)
+	require.NoError(t, err)
+	require.Nil(t, respRaw)
+
+	// inject some tokens
+
+	tokenReq := structs.ACLTokenBatchSetRequest{
+		Tokens: structs.ACLTokens{
+			&structs.ACLToken{
+				AccessorID:  "22500c91-723c-4335-be8a-6697417dc35b",
+				SecretID:    testTokenOperatorReadSecret,
+				Description: "operator read",
+				Policies: []structs.ACLTokenPolicyLink{
+					structs.ACLTokenPolicyLink{
+						ID: testPolicyOperatorReadID,
+					},
+				},
+			},
+			&structs.ACLToken{
+				AccessorID:  "de924f93-cfec-404c-9a7e-c1c9b96b8cae",
+				SecretID:    testTokenOperatorWriteSecret,
+				Description: "operator write",
+				Policies: []structs.ACLTokenPolicyLink{
+					structs.ACLTokenPolicyLink{
+						ID: testPolicyOperatorWriteID,
+					},
+				},
+			},
+			&structs.ACLToken{
+				AccessorID:  "bd903c24-303b-46ea-9486-177bfe9a1b39",
+				SecretID:    testTokenACLReadSecret,
+				Description: "acl read",
+				Policies: []structs.ACLTokenPolicyLink{
+					structs.ACLTokenPolicyLink{
+						ID: testPolicyACLReadID,
+					},
+				},
+			},
+		},
+	}
+
+	respRaw, err = srv.raftApplyMsgpack(structs.ACLTokenSetRequestType, &tokenReq)
+	require.NoError(t, err)
+	require.Nil(t, respRaw)
+}
+
+func insertTestNamespaces(t *testing.T, srv *Server) {
+	t.Helper()
+
+	req := agentpb.NamespaceRaftWriteRequest{
+		Namespaces: []*agentpb.Namespace{
+			&agentpb.Namespace{
+				Name:        "default",
+				Description: "This is the default namespace",
+			},
+			&agentpb.Namespace{
+				Name:        "foo",
+				Description: "foo",
+			},
+			&agentpb.Namespace{
+				Name:        "bar",
+				Description: "bar",
+				ACLs: &agentpb.NamespaceACLConfig{
+					PolicyDefaults: []agentpb.ACLLink{
+						agentpb.ACLLink{
+							ID: testPolicyOperatorReadID,
+						},
+					},
+					RoleDefaults: []agentpb.ACLLink{
+						agentpb.ACLLink{
+							ID: testRoleReadID,
+						},
+					},
+				},
+			},
+		},
+		AllowMissingACLIDs: true,
+	}
+
+	respRaw, err := srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
+	require.NoError(t, err)
+	require.Nil(t, respRaw)
+}
+
+func TestNamespaceRPC_Read(t *testing.T) {
+	t.Parallel()
+
+	// This test will use a shared server for all of the subtests
+	// It is important that the subtests are not parallelized
+	// in order for this function to remain for the lifetime of all
+	// subtests.
+
+	// Going to enable ACLs here as some tests will require them.
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// inject common ACL stuff
+	insertTestNamespaceACLResources(t, s1)
+
+	// inject some namespaces that we can read back
+	insertTestNamespaces(t, s1)
+
+	t.Run("NonBlocking", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceReadRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenOperatorReadSecret},
+		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
+
+		require.Equal(t, "foo", out.Namespace.Name)
+		require.Equal(t, "foo", out.Namespace.Description)
+		require.Nil(t, out.Namespace.ACLs)
+	})
+
+	t.Run("ACL Denied", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceReadRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLReadSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("ACL Not Found", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceReadRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "ACL not found")
+	})
+
+	t.Run("Blocking", func(t *testing.T) {
+
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, "foo")
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceReadRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions: agentpb.QueryOptions{
+				Token:         testTokenOperatorReadSecret,
+				MinQueryIndex: ns.ModifyIndex,
+				MaxQueryTime:  time.Second,
+			},
+		}
+
+		// write some other data, if our blocking is correct the future Namespace.Read shouldn't return
+		// until the update to the "foo" namespace is done. If the blocking is incorrect it will return
+		// immediately with incorrect results.
+		_, err = s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
+			Namespaces: []*agentpb.Namespace{
+				&agentpb.Namespace{
+					Name: "baz",
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		time.AfterFunc(250*time.Millisecond, func() {
+			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
+				Namespaces: []*agentpb.Namespace{
+					&agentpb.Namespace{
+						Name:        "foo",
+						Description: "Updated",
+					},
+				},
+			})
+		})
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
+		require.Equal(t, "Updated", out.Namespace.Description, "Namespace.Read became unblocked too early")
+	})
+}
+
+func TestNamespaceRPC_Write(t *testing.T) {
+	t.Parallel()
+
+	// This test will use a shared server for all of the subtests
+	// It is important that the subtests are not parallelized
+	// in order for this function to remain for the lifetime of all
+	// subtests.
+
+	// Going to enable ACLs here as some tests will require them.
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// inject common ACL stuff
+	insertTestNamespaceACLResources(t, s1)
+
+	t.Run("ACL Denied", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name:        "foo",
+				Description: "foo",
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorReadSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("ACL Not Found", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name:        "foo",
+				Description: "foo",
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: "356eb15e-9dfb-4e26-a731-df4e80da03c2"},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "ACL not found")
+	})
+
+	t.Run("Reserved Namespaces", func(t *testing.T) {
+		for _, reservedName := range []string{"system", "universal", "consul", "operator"} {
+			t.Run(reservedName, func(t *testing.T) {
+				var out agentpb.Namespace
+				args := agentpb.NamespaceWriteRequest{
+					Namespace: agentpb.Namespace{
+						Name: reservedName,
+					},
+					TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+					WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+				}
+				err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "reserved for future internal use")
+			})
+		}
+	})
+
+	t.Run("Invalid Namespace Name", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name: "_foo_",
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "is not a valid DNS hostname")
+	})
+
+	t.Run("Create", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name:        "created",
+				Description: "created",
+				ACLs: &agentpb.NamespaceACLConfig{
+					PolicyDefaults: []agentpb.ACLLink{agentpb.ACLLink{Name: "operator-read"}},
+					RoleDefaults:   []agentpb.ACLLink{agentpb.ACLLink{Name: "role1"}},
+				},
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.NoError(t, err)
+		require.Equal(t, "created", out.Name)
+		require.NotEqual(t, uint64(0), out.CreateIndex)
+		require.NotEqual(t, uint64(0), out.ModifyIndex)
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, "created")
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 1)
+		require.Len(t, ns.ACLs.RoleDefaults, 1)
+		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
+		require.Nil(t, ns.DeletedAt)
+	})
+
+	t.Run("Create Deleted", func(t *testing.T) {
+		var out agentpb.Namespace
+		dtime := time.Now().UTC()
+
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name:      "create-deleted",
+				DeletedAt: &dtime,
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot set the DeletedAt attribute")
+	})
+
+	t.Run("No Such ACL Policy", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name: "no-such-policy",
+				ACLs: &agentpb.NamespaceACLConfig{
+					PolicyDefaults: []agentpb.ACLLink{
+						agentpb.ACLLink{
+							Name: "d17b6cbb-f0b5-48bb-a3da-ba4afe2f8bea",
+						},
+					},
+				},
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such ACL policy with name")
+	})
+
+	t.Run("No Such ACL Role", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name: "no-such-role",
+				ACLs: &agentpb.NamespaceACLConfig{
+					RoleDefaults: []agentpb.ACLLink{
+						agentpb.ACLLink{
+							Name: "d17b6cbb-f0b5-48bb-a3da-ba4afe2f8bea",
+						},
+					},
+				},
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such ACL role with name")
+	})
+
+	t.Run("Updated", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name:        "foo",
+				Description: "updated foo namespace",
+				ACLs: &agentpb.NamespaceACLConfig{
+					PolicyDefaults: []agentpb.ACLLink{agentpb.ACLLink{Name: "operator-read"}},
+					RoleDefaults:   []agentpb.ACLLink{agentpb.ACLLink{Name: "role1"}},
+				},
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.NoError(t, err)
+		require.Equal(t, "foo", out.Name)
+		require.Equal(t, "updated foo namespace", out.Description)
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, "foo")
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+		require.Equal(t, "updated foo namespace", ns.Description)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 1)
+		require.Len(t, ns.ACLs.RoleDefaults, 1)
+		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
+		require.Nil(t, ns.DeletedAt)
+	})
+}
+
+func TestNamespaceRPC_Delete(t *testing.T) {
+	t.Parallel()
+
+	// This test will use a shared server for all of the subtests
+	// It is important that the subtests are not parallelized
+	// in order for this function to remain for the lifetime of all
+	// subtests.
+
+	// Going to enable ACLs here as some tests will require them.
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// inject common ACL stuff
+	insertTestNamespaceACLResources(t, s1)
+
+	// inject some namespaces that we can read back
+	insertTestNamespaces(t, s1)
+
+	t.Run("ACL Denied", func(t *testing.T) {
+		var out struct{}
+		args := agentpb.NamespaceDeleteRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorReadSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("ACL Not Found", func(t *testing.T) {
+		var out struct{}
+		args := agentpb.NamespaceDeleteRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "ACL not found")
+	})
+
+	t.Run("Delete", func(t *testing.T) {
+		var out struct{}
+		args := agentpb.NamespaceDeleteRequest{
+			Name:             "foo",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.NoError(t, err)
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, "foo")
+		require.NoError(t, err)
+		require.True(t, ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()))
+	})
+
+	t.Run("Default Namespace", func(t *testing.T) {
+		var out struct{}
+		args := agentpb.NamespaceDeleteRequest{
+			Name:             agentpb.NamespaceDefaultName,
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "namespace is not allowed to be deleted")
+	})
+
+	t.Run("Reserved Namespaces", func(t *testing.T) {
+		for _, reservedName := range []string{"system", "universal", "consul", "operator"} {
+			t.Run(reservedName, func(t *testing.T) {
+				var out struct{}
+				args := agentpb.NamespaceDeleteRequest{
+					Name:             reservedName,
+					TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+					WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+				}
+				err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "reserved for future internal use")
+			})
+		}
+	})
+
+	t.Run("No Such Namespace", func(t *testing.T) {
+		var out struct{}
+		args := agentpb.NamespaceDeleteRequest{
+			Name:             "not-found",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.NoError(t, err)
+	})
+
+	t.Run("Invalid Namespace Name", func(t *testing.T) {
+		var out struct{}
+		args := agentpb.NamespaceDeleteRequest{
+			Name:             "_foo_",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "is not a valid DNS hostname")
+	})
+}
+
+func TestNamespaceRPC_List(t *testing.T) {
+	t.Parallel()
+
+	// This test will use a shared server for all of the subtests
+	// It is important that the subtests are not parallelized
+	// in order for this function to remain for the lifetime of all
+	// subtests.
+
+	// Going to enable ACLs here as some tests will require them.
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// inject common ACL stuff
+	insertTestNamespaceACLResources(t, s1)
+
+	// inject some namespaces that we can read back
+	insertTestNamespaces(t, s1)
+
+	t.Run("NonBlocking", func(t *testing.T) {
+		var out agentpb.NamespacesResponse
+		args := agentpb.NamespaceListRequest{
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenOperatorReadSecret},
+		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out))
+
+		// TODO (namespaces) This will need updating once we do auto-creation of the default namespace
+		require.Len(t, out.Namespaces, 3)
+		require.Equal(t, "bar", out.Namespaces[0].Name)
+		require.Equal(t, "bar", out.Namespaces[0].Description)
+		require.NotNil(t, out.Namespaces[0].ACLs)
+		require.Len(t, out.Namespaces[0].ACLs.PolicyDefaults, 1)
+		require.Equal(t, out.Namespaces[0].ACLs.PolicyDefaults[0].ID, testPolicyOperatorReadID)
+		require.Equal(t, out.Namespaces[0].ACLs.PolicyDefaults[0].Name, "operator-read")
+		require.Len(t, out.Namespaces[0].ACLs.RoleDefaults, 1)
+		require.Equal(t, out.Namespaces[0].ACLs.RoleDefaults[0].ID, testRoleReadID)
+		require.Equal(t, out.Namespaces[0].ACLs.RoleDefaults[0].Name, "role1")
+		require.Equal(t, "default", out.Namespaces[1].Name)
+		require.Equal(t, "This is the default namespace", out.Namespaces[1].Description)
+		require.Nil(t, out.Namespaces[1].ACLs)
+		require.Equal(t, "foo", out.Namespaces[2].Name)
+		require.Equal(t, "foo", out.Namespaces[2].Description)
+		require.Nil(t, out.Namespaces[2].ACLs)
+	})
+
+	// TODO (namespaces) This test will need rewriting once we can filter the ns list instead of a blunt OperatorRead requirement
+	t.Run("ACL Denied", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceListRequest{
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLReadSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("ACL Not Found", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceListRequest{
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "ACL not found")
+	})
+
+	t.Run("Blocking", func(t *testing.T) {
+
+		index, _, err := s1.fsm.State().NamespaceList(nil)
+		require.NoError(t, err)
+
+		var out agentpb.NamespacesResponse
+		args := agentpb.NamespaceListRequest{
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions: agentpb.QueryOptions{
+				Token:         testTokenOperatorReadSecret,
+				MinQueryIndex: index,
+				MaxQueryTime:  time.Second,
+			},
+		}
+
+		time.AfterFunc(250*time.Millisecond, func() {
+			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
+				Namespaces: []*agentpb.Namespace{
+					&agentpb.Namespace{
+						Name:        "foo",
+						Description: "Updated",
+					},
+				},
+			})
+		})
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out))
+		require.Len(t, out.Namespaces, 3)
+		for _, ns := range out.Namespaces {
+			if ns.Name == "foo" {
+				require.Equal(t, "Updated", ns.Description, "Namespace.Read became unblocked too early")
+				break
+			}
+		}
+	})
+}
