@@ -22,6 +22,7 @@ references:
     GIT_COMMITTER_NAME: circleci-consul
     S3_ARTIFACT_BUCKET: consul-dev-artifacts
     BASH_ENV: .circleci/bash_env.sh
+    VAULT_BINARY_VERSION: 1.2.2
 
 jobs:
   build-go-cache:
@@ -86,6 +87,8 @@ jobs:
           command: go vet -tags 'consulent consulprem' ./...
       - run:
           command: go vet -tags 'consulent consulpro' ./...
+    environment:
+      <<: *ENVIRONMENT
 
   # checks vendor directory is correct
   check-vendor:
@@ -132,6 +135,10 @@ jobs:
       - run: mkdir -p $TEST_RESULTS_DIR
       - run: sudo apt-get update && sudo apt-get install -y rsyslog
       - run: sudo service rsyslog start
+      - run: |
+          wget -q -O /tmp/vault.zip https://releases.hashicorp.com/vault/${VAULT_BINARY_VERSION}/vault_${VAULT_BINARY_VERSION}_linux_amd64.zip
+          sudo unzip -d /usr/local/bin /tmp/vault.zip
+          rm -rf /tmp/vault*
       - run: |
           PACKAGE_NAMES=$(go list ./... | circleci tests split --split-by=timings --timings-type=classname)
           echo "Running $(echo $PACKAGE_NAMES | wc -w) packages"
@@ -187,7 +194,11 @@ jobs:
           keys:
             - consul-ent-modcache-v1-{{ checksum "go.mod" }}
 
-      - run: make tools
+      - run: |
+          make tools
+          # restore any go.{mod,sum} files that were updated indirectly
+          git reset --hard HEAD
+
       - run: ./build-support/scripts/build-local.sh
 
       # save dev build to CircleCI
