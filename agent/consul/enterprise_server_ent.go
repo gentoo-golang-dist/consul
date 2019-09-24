@@ -107,3 +107,11 @@ func (s *Server) handleEnterpriseLeave() {
 		}
 	}
 }
+
+func (s *Server) establishEnterpriseLeadership() error {
+	return nil
+}
+
+func (s *Server) revokeEnterpriseLeadership() error {
+	return nil
+}
