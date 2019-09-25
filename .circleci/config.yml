@@ -565,7 +565,7 @@ jobs:
       - store_test_results:
           path: ui-v2/test-results
 
-  # OSS merge test
+  # merge oss->ent
   oss-merge:
     docker:
       - image: *GOLANG_IMAGE
@@ -573,11 +573,113 @@ jobs:
     environment:
       <<: *ENVIRONMENT
     steps:
+      - add_ssh_keys:
+          fingerprints:
+            - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
       - checkout
+      - run:
+          name: Merge Consul oss/master branch into ent/master
+          command: |
+            set -eu -o pipefail
+            # Configure Git
+            git config --global user.email "hashicorp-ci@users.noreply.github.com"
+            git config --global user.name "hashicorp-ci"
 
-      - run: git clone https://github.com/hashicorp/consul /tmp/consul-oss
-      - run: git remote add local-oss file:///tmp/consul-oss && git fetch local-oss
-      - run: git merge local-oss/master --no-commit
+            # Fetch latest master
+            git fetch origin
+
+            # Merge OSS master into enterprise master on a branch
+            git remote add oss https://github.com/hashicorp/consul.git
+            git fetch oss
+            git_merge_branch="ci/oss-merge-$(date +%Y%m%d%H%M%S)"
+            git checkout -b "${git_merge_branch}"
+            latest_oss_commit="$(git rev-parse oss/master)"
+
+            if ! errors=$(git merge -m "Merge Consul OSS branch 'master' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
+              printf "oss/master merge into ent/master failed because git was unable to auto-merge!\n${errors}"
+              curl -X POST -H 'Content-type: application/json' \
+              --data \
+              "{ \
+                \"attachments\": [ \
+                  { \
+                    \"fallback\": \"oss/master merge into ent/master failed because git was unable to auto-merge!\", \
+                    \"text\": \"Nightly *oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
+                    \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
+                    \"ts\": \"$(date +%s)\", \
+                    \"color\": \"danger\" \
+                  } \
+                ] \
+              }" ${CONSUL_SLACK_WEBHOOK_URL}
+              exit 1
+            fi
+
+            git push origin "${git_merge_branch}"
+            sleep 15  # Wait for merge branch to start CircleCI pipeline
+
+            # Wait for OSS merge branch CircleCI pipeline to finish
+            # return shallow results for better performance
+            # only checks for the jobs we care about rather than all the jobs in the pipeline which includes flaky go tests
+            project_url="https://circleci.hashicorp.engineering/api/v1.1/project/github/hashicorp/consul-enterprise/tree/${git_merge_branch}?shallow=true"
+            echo "Waiting for master merge branch CI pipeline to finish..."
+            builds=
+            unfinished_builds="will be populated in the until loop below"
+            min_waited=0
+            until [[ -z "${unfinished_builds}" ]]; do
+              builds="$(curl \
+                --header 'Accept: application/json' \
+                --show-error \
+                --silent \
+                --user "${CIRCLECI_API_TOKEN}:" \
+                "${project_url}")"
+              unfinished_builds="$(echo "${builds}" \
+                | jq --raw-output '.[] | select(.lifecycle!="finished" and .workflows.job_name == ("check-vendor","lint-consul-retry","go-fmt-and-vet","dev-build")) | .workflows.job_name')"
+              sleep 60
+              let "min_waited += 1"
+              echo "Waited ${min_waited} min..."
+            done
+
+            # Fail this job if the merge branch CI pipeline failed
+            # unsuccessful_builds will be a multiline string variable with a line format of "  $job_name: $build_url"
+            unsuccessful_builds="$(echo "${builds}" \
+              | jq --raw-output '.[] | select(.outcome!="success" and .workflows.job_name == ("check-vendor","lint-consul-retry","go-fmt-and-vet","dev-build")) | "\(.workflows.job_name): \(.build_url)"')"
+            if [[ -n "${unsuccessful_builds}" ]]; then
+              printf "master merge CI pipeline jobs failed:\n${unsuccessful_builds}\n"
+              git push --delete origin "${git_merge_branch}"
+              curl -X POST -H 'Content-type: application/json' \
+              --data \
+              "{ \
+                \"attachments\": [ \
+                  { \
+                    \"fallback\": \"Nightly oss/master merge into ent/master failed!\", \
+                    \"text\": \"Nightly *oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nAttempted merge from: https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/tree/${git_merge_branch}\n\nCI pipeline jobs failed:\n${unsuccessful_builds}\", \
+                    \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
+                    \"ts\": \"$(date +%s)\", \
+                    \"color\": \"danger\" \
+                  } \
+                ] \
+              }" ${CONSUL_SLACK_WEBHOOK_URL}
+              exit 1
+            fi
+
+            # CircleCI jobs passed, merging to release branch
+            echo "oss merge CI pipeline passed successfully so merging to master!"
+            git checkout master
+            git merge "${git_merge_branch}"
+            git push origin master
+            git push --delete origin "${git_merge_branch}"
+            curl -X POST -H 'Content-type: application/json' \
+              --data \
+              "{ \
+                \"attachments\": [ \
+                  { \
+                    \"fallback\": \"Nightly oss/master merge into ent/master success!\", \
+                    \"text\": \"Nightly *oss/master* merge into *ent/master* succeeded!\", \
+                    \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
+                    \"ts\": \"$(date +%s)\", \
+                    \"color\": \"good\" \
+                  } \
+                ] \
+              }" ${CONSUL_SLACK_WEBHOOK_URL}
 
   # Lints all *.dockerfile but don't fail at this time
   dockerfile-lint:
@@ -735,10 +837,10 @@ workflows:
       - ember-test:
           requires:
             - ember-build
-  nightly:
+  nightly-oss-merge:
     triggers:
       - schedule:
-          cron: "0 0 * * *"
+          cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
           filters:
             branches:
               only: master
