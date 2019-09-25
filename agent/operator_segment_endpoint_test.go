@@ -1,11 +1,10 @@
 package agent
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"fmt"
 
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/pascaldekloe/goe/verify"
@@ -36,7 +35,10 @@ func TestOperator_SegmentList(t *testing.T) {
 		}
 		verify.Values(t, "", r, []string{""})
 	})
-	ports := freeport.GetT(t, 2)
+
+	ports := freeport.MustTake(2)
+	defer freeport.Return(ports)
+
 	hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"
