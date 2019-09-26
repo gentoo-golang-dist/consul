@@ -603,7 +603,7 @@ jobs:
                 \"attachments\": [ \
                   { \
                     \"fallback\": \"oss/master merge into ent/master failed because git was unable to auto-merge!\", \
-                    \"text\": \"Nightly *oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
+                    \"text\": \"*oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
                     \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                     \"ts\": \"$(date +%s)\", \
                     \"color\": \"danger\" \
@@ -611,6 +611,13 @@ jobs:
                 ] \
               }" ${CONSUL_SLACK_WEBHOOK_URL}
               exit 1
+            fi
+
+            # check that there are actually changes to merge by comparing the
+            # merge branch to the current checked out 'master'
+            if ! (git diff master --exit-code > /dev/null); then
+              echo "there are no changes to merge"
+              exit 0
             fi
 
             git push origin "${git_merge_branch}"
@@ -650,8 +657,8 @@ jobs:
               "{ \
                 \"attachments\": [ \
                   { \
-                    \"fallback\": \"Nightly oss/master merge into ent/master failed!\", \
-                    \"text\": \"Nightly *oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nAttempted merge from: https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/tree/${git_merge_branch}\n\nCI pipeline jobs failed:\n${unsuccessful_builds}\", \
+                    \"fallback\": \"oss/master merge into ent/master failed!\", \
+                    \"text\": \"*oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nCI pipeline jobs failed:\n${unsuccessful_builds}\", \
                     \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                     \"ts\": \"$(date +%s)\", \
                     \"color\": \"danger\" \
@@ -672,8 +679,8 @@ jobs:
               "{ \
                 \"attachments\": [ \
                   { \
-                    \"fallback\": \"Nightly oss/master merge into ent/master success!\", \
-                    \"text\": \"Nightly *oss/master* merge into *ent/master* succeeded!\", \
+                    \"fallback\": \"oss/master merge into ent/master success!\", \
+                    \"text\": \":tada:\`${CIRCLE_USERNAME}\`'s \`${CIRCLE_JOB}\` <${CIRCLE_BUILD_URL}|job> succeeded! Merged oss commit <https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/commit/${latest_oss_commit}|${latest_oss_commit}> into \`${CIRCLE_PROJECT_REPONAME}/${CIRCLE_BRANCH}\`\", \
                     \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                     \"ts\": \"$(date +%s)\", \
                     \"color\": \"good\" \
