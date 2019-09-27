@@ -1,5 +1,84 @@
 CONSUL_ENT_BINS="s3://hc-enterprise-binaries/consul"
 
+function publish_release {
+   # Arguments:
+   #   $1 - Path to top level Consul source that contains the built release
+   #   $2 - boolean whether to publish to git upstream
+   #   $3 - boolean whether to publish to releases.hashicorp.com
+   #
+   # Returns:
+   #   0 - success
+   #   * - error
+
+   if ! test -d "$1"
+   then
+      err "ERROR: '$1' is not a directory. publish_release must be called with the path to the top level source as the first argument'"
+      return 1
+   fi
+
+   local sdir="$1"
+   local pub_git="$2"
+   local pub_hc_releases="$3"
+
+   if test -z "${pub_git}"
+   then
+      pub_git=1
+   fi
+
+   if test -z "${pub_hc_releases}"
+   then
+      pub_hc_releases=1
+   fi
+
+   local vers="$(get_version ${sdir} true false)"
+   if test $? -ne 0
+   then
+      err "Please specify a version (couldn't parse one from the source)."
+      return 1
+   fi
+
+   verify_release_build "$1" "${vers}" || return 1
+
+   status_stage "==> Confirming Git is clean"
+   is_git_clean "$1" true || return 1
+
+   status_stage "==> Confirming Git Changes"
+   confirm_git_push_changes "$1" || return 1
+
+   status_stage "==> Checking for blacklisted Git Remote"
+   local remote=$(find_git_remote "${sdir}") || return 1
+   git_remote_not_blacklisted "${sdir}" "${remote}" || return 1
+
+   status_stage "==> Confirming Git Remote"
+   confirm_git_remote "${sdir}" "${remote}" || return 1
+
+   status_stage "==> Set Git Remote For External Repo"
+   # set up variables in case we rename them in the future
+   local external_shared_repo="https://github.com/hashicorp/consul-enterprise-shared.git"
+   local external_shared_repo_remote="external_shared_repo"
+   git remote add "${external_shared_repo_remote}" "${external_shared_repo}" || return 1
+
+   # this should always pass due to the logic above being explicit but just sanity check
+   status_stage "==> Checking for blacklisted Git Remote for Shared External Repo"
+   git_remote_not_blacklisted "${sdir}" "${external_shared_repo_remote}" || return 1
+
+   if is_set "${pub_git}"
+   then
+      status_stage "==> Pushing to Git"
+      git_push_ref "$1" "" "${remote}" || return 1
+      git_push_ref "$1" "v${vers}" "${remote}" || return 1
+      git_push_ref "$1" "v${vers}" "${external_shared_repo_remote}" || return 1
+   fi
+
+   if is_set "${pub_hc_releases}"
+   then
+      status_stage "==> Publishing to releases.hashicorp.com"
+      hashicorp_release "${sdir}/pkg/dist" || return 1
+   fi
+
+   return 0
+}
+
 function hashicorp_release {
    # Arguments:
    #   $1 - Path to directory containing all of the release artifacts
