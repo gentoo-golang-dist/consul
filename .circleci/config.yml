@@ -593,7 +593,7 @@ jobs:
             git fetch oss
             git_merge_branch="ci/oss-merge-$(date +%Y%m%d%H%M%S)"
             git checkout -b "${git_merge_branch}"
-            latest_oss_commit="$(git rev-parse oss/master)"
+            latest_oss_commit="$(git rev-parse --short oss/master)"
 
             if ! errors=$(git merge -m "Merge Consul OSS branch 'master' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
               printf "oss/master merge into ent/master failed because git was unable to auto-merge!\n${errors}"
