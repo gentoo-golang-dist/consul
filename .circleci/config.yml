@@ -615,7 +615,7 @@ jobs:
 
             # check that there are actually changes to merge by comparing the
             # merge branch to the current checked out 'master'
-            if ! (git diff master --exit-code > /dev/null); then
+            if (git diff master --exit-code > /dev/null); then
               echo "there are no changes to merge"
               exit 0
             fi
