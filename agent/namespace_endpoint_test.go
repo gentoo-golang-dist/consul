@@ -1,0 +1,499 @@
+package agent
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
+	"github.com/stretchr/testify/require"
+)
+
+// NOTE: The tests contained herein are designed to test the HTTP API
+//       They are not intended to thoroughly test the backing RPC
+//       functionality as that will be done with other tests.
+
+func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn func(string, interface{}, interface{}) error) map[string]string {
+	nameMap := make(map[string]string)
+
+	policies := structs.ACLPolicies{
+		&structs.ACLPolicy{
+			Name:   "operator-read",
+			Rules:  `operator = "read"`,
+			Syntax: acl.SyntaxCurrent,
+		},
+		&structs.ACLPolicy{
+			Name:   "operator-write",
+			Rules:  `operator = "write"`,
+			Syntax: acl.SyntaxCurrent,
+		},
+		&structs.ACLPolicy{
+			Name:   "acl-read",
+			Rules:  `acl = "read"`,
+			Syntax: acl.SyntaxCurrent,
+		},
+		&structs.ACLPolicy{
+			Name:   "acl-write",
+			Rules:  `acl = "write"`,
+			Syntax: acl.SyntaxCurrent,
+		},
+	}
+
+	roles := structs.ACLRoles{
+		&structs.ACLRole{
+			Name: "role-read",
+			Policies: []structs.ACLRolePolicyLink{
+				structs.ACLRolePolicyLink{
+					Name: "operator-read",
+				},
+				structs.ACLRolePolicyLink{
+					Name: "acl-read",
+				},
+			},
+		},
+		&structs.ACLRole{
+			Name: "role-write",
+			Policies: []structs.ACLRolePolicyLink{
+				structs.ACLRolePolicyLink{
+					Name: "operator-write",
+				},
+				structs.ACLRolePolicyLink{
+					Name: "acl-write",
+				},
+			},
+		},
+	}
+
+	for _, policy := range policies {
+		req := structs.ACLPolicySetRequest{
+			Policy:       *policy,
+			Datacenter:   dc,
+			WriteRequest: structs.WriteRequest{Token: token},
+		}
+		var reply structs.ACLPolicy
+		require.NoError(t, rpcFn("ACL.PolicySet", &req, &reply))
+		nameMap[reply.Name] = reply.ID
+	}
+
+	for _, role := range roles {
+		req := structs.ACLRoleSetRequest{
+			Role:         *role,
+			Datacenter:   dc,
+			WriteRequest: structs.WriteRequest{Token: token},
+		}
+
+		var reply structs.ACLRole
+		require.NoError(t, rpcFn("ACL.RoleSet", &req, &reply))
+		nameMap[reply.Name] = reply.ID
+	}
+
+	return nameMap
+}
+
+func TestHTTP_Namespace_Create(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// inject some test policies
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+
+	t.Run("No Body", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCreate(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "The Namespace definition must be provided in the body")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Body Invalid", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace", bytes.NewReader([]byte("abc")))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCreate(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace decoding failed:")
+		require.Nil(t, ns)
+	})
+
+	t.Run("No Name", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace",
+			bytes.NewReader([]byte(`{"Description": "no name"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCreate(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace name is required")
+		require.Nil(t, ns)
+	})
+
+	t.Run("RPC Error", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace",
+			bytes.NewReader([]byte(`{"Name": "no spaces allowed"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCreate(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "is not a valid DNS hostname")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Create", func(t *testing.T) {
+		ns := &agentpb.Namespace{
+			Name:        "foo",
+			Description: "newly created namespace",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["operator-read"],
+					},
+				},
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["role-read"],
+					},
+				},
+			},
+		}
+
+		bodyBytes, err := json.Marshal(ns)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("PUT", "/v1/namespace", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		nsRaw, err := a.srv.NamespaceCreate(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, nsRaw)
+		ns, ok := nsRaw.(*agentpb.Namespace)
+		require.True(t, ok)
+		require.NotNil(t, ns)
+		require.Equal(t, "foo", ns.Name)
+		require.Equal(t, "newly created namespace", ns.Description)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 1)
+		require.Len(t, ns.ACLs.RoleDefaults, 1)
+		require.Equal(t, nameMap["operator-read"], ns.ACLs.PolicyDefaults[0].ID)
+		require.Equal(t, "operator-read", ns.ACLs.PolicyDefaults[0].Name)
+		require.Equal(t, nameMap["role-read"], ns.ACLs.RoleDefaults[0].ID)
+		require.Equal(t, "role-read", ns.ACLs.RoleDefaults[0].Name)
+		require.NotEqual(t, uint64(0), ns.CreateIndex)
+		require.NotEqual(t, uint64(0), ns.ModifyIndex)
+	})
+}
+
+func TestHTTP_Namespace_Update(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// inject some test policies
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+
+	t.Run("No Name in URL", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace/", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Missing namespace name")
+		require.Nil(t, ns)
+	})
+
+	t.Run("No Body", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace/foo", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "The Namespace definition must be provided in the body")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Body Invalid", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace/foo", bytes.NewReader([]byte("abc")))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace decoding failed:")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Name Mismatch", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace/foo",
+			bytes.NewReader([]byte(`{"Name": "bar", "Description": "no name"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), `Namespace name in the payload ( "bar" ) and URL ( "foo" ) do not match.`)
+		require.Nil(t, ns)
+	})
+
+	t.Run("RPC Error", func(t *testing.T) {
+		req, err := http.NewRequest("PUT", "/v1/namespace/_foo_",
+			bytes.NewReader([]byte(`{"Name": "_foo_"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "not a valid DNS hostname")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Update", func(t *testing.T) {
+		ns := &agentpb.Namespace{
+			Description: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["operator-read"],
+					},
+				},
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["role-read"],
+					},
+				},
+			},
+		}
+
+		bodyBytes, err := ns.MarshalJSON()
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("PUT", "/v1/namespace/foo", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, nsRaw)
+		ns, ok := nsRaw.(*agentpb.Namespace)
+		require.True(t, ok)
+		require.NotNil(t, ns)
+		require.Equal(t, "foo", ns.Name)
+		require.Equal(t, "foo", ns.Description)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 1)
+		require.Len(t, ns.ACLs.RoleDefaults, 1)
+		require.Equal(t, nameMap["operator-read"], ns.ACLs.PolicyDefaults[0].ID)
+		require.Equal(t, "operator-read", ns.ACLs.PolicyDefaults[0].Name)
+		require.Equal(t, nameMap["role-read"], ns.ACLs.RoleDefaults[0].ID)
+		require.Equal(t, "role-read", ns.ACLs.RoleDefaults[0].Name)
+		require.NotEqual(t, uint64(0), ns.CreateIndex)
+		require.NotEqual(t, uint64(0), ns.ModifyIndex)
+	})
+}
+
+func TestHTTP_Namespace_Read(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// inject some test policies
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+
+	req := agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["operator-read"],
+					},
+				},
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["role-read"],
+					},
+				},
+			},
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+	}
+	var ns agentpb.Namespace
+	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
+
+	t.Run("No Name in URL", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/namespace/", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Missing namespace name")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Read", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/namespace/foo", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+		ns, ok := nsRaw.(*agentpb.Namespace)
+		require.True(t, ok)
+		require.Equal(t, "foo", ns.Name)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 1)
+		require.Len(t, ns.ACLs.RoleDefaults, 1)
+		require.Equal(t, nameMap["operator-read"], ns.ACLs.PolicyDefaults[0].ID)
+		require.Equal(t, "operator-read", ns.ACLs.PolicyDefaults[0].Name)
+		require.Equal(t, nameMap["role-read"], ns.ACLs.RoleDefaults[0].ID)
+		require.Equal(t, "role-read", ns.ACLs.RoleDefaults[0].Name)
+		require.NotEqual(t, uint64(0), ns.CreateIndex)
+		require.NotEqual(t, uint64(0), ns.ModifyIndex)
+	})
+}
+
+func TestHTTP_Namespace_List(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// inject some test policies
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+
+	writeReq := agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["operator-read"],
+					},
+				},
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["role-read"],
+					},
+				},
+			},
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+	}
+	var ns agentpb.Namespace
+	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
+
+	writeReq = agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name: "bar",
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+	}
+
+	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
+
+	req, err := http.NewRequest("GET", "/v1/namespaces", nil)
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.NamespaceList(resp, req)
+	require.NoError(t, err)
+	require.NotNil(t, raw)
+	namespaces, ok := raw.([]*agentpb.Namespace)
+	require.True(t, ok)
+	require.Len(t, namespaces, 3)
+
+	nsTracker := map[string]bool{
+		"foo":     false,
+		"bar":     false,
+		"default": false,
+	}
+
+	for _, ns := range namespaces {
+		alreadyFound, ok := nsTracker[ns.Name]
+		require.True(t, ok, "Namespace %q not expected in listing", ns.Name)
+		require.False(t, alreadyFound, "Namespace %q is duplicated in listing", ns.Name)
+		nsTracker[ns.Name] = true
+	}
+
+	for nsName, found := range nsTracker {
+		require.True(t, found, "Namespace %q not in listing", nsName)
+	}
+}
+
+func TestHTTP_Namespace_Delete(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// inject some test policies
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+
+	req := agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["operator-read"],
+					},
+				},
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: nameMap["role-read"],
+					},
+				},
+			},
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+	}
+	var ns agentpb.Namespace
+	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
+
+	t.Run("No Name in URL", func(t *testing.T) {
+		req, err := http.NewRequest("DELETE", "/v1/namespace/", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Missing namespace name")
+		require.Nil(t, ns)
+	})
+
+	t.Run("Delete", func(t *testing.T) {
+		req, err := http.NewRequest("DELETE", "/v1/namespace/foo", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.NamespaceCRUD(resp, req)
+		require.NoError(t, err)
+		require.Nil(t, obj)
+	})
+}
