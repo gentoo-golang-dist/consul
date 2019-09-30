@@ -109,7 +109,7 @@ func (s *Server) handleEnterpriseLeave() {
 }
 
 func (s *Server) establishEnterpriseLeadership() error {
-	return nil
+	return s.initializeNamespaces()
 }
 
 func (s *Server) revokeEnterpriseLeadership() error {

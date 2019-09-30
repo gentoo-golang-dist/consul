@@ -1,3 +1,5 @@
+// +build consulent
+
 package fsm
 
 import (
@@ -5,12 +7,15 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
 func init() {
 	registerCommand(structs.AreaRequestType, (*FSM).applyAreaOperation)
 	registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
+	registerCommand(structs.NamespaceWriteRequestType, (*FSM).applyNamespaceWrite)
+	registerCommand(structs.NamespaceDeleteRequestType, (*FSM).applyNamespaceDelete)
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -49,4 +54,28 @@ func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
 		return act
 	}
 	return c.state.LicenseSet(index, req.License)
+}
+
+func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {
+	var req agentpb.NamespaceRaftWriteRequest
+	if err := agentpb.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode namespace write request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "write"}})
+
+	return c.state.NamespaceBatchWrite(index, req.Namespaces, req.AllowMissingACLIDs)
+}
+
+func (c *FSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
+	var req agentpb.NamespaceRaftDeleteRequest
+	if err := agentpb.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode namespace delete request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "delete"}})
+
+	return c.state.NamespaceBatchDelete(index, req.Names)
 }
