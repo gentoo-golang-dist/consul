@@ -20,7 +20,7 @@ type Namespace struct {
 }
 
 var (
-	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?`)
+	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
 )
 
 func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
