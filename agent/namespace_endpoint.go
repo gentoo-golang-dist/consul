@@ -52,6 +52,12 @@ func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) 
 		return nil, err
 	}
 
+	// This should never happen as we should always have at least 1 namespace but just in case we want to ensure
+	// that we never send back a JSON nil but instead an empty array.
+	if out.Namespaces == nil {
+		out.Namespaces = make([]*agentpb.Namespace, 0)
+	}
+
 	return out.Namespaces, nil
 }
 
@@ -71,6 +77,10 @@ func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, 
 	defer setMeta(resp, &out.QueryMeta)
 	if err := s.agent.RPC("Namespace.Read", &args, &out); err != nil {
 		return nil, err
+	}
+
+	if out.Namespace == nil {
+		return nil, NotFoundError{Reason: fmt.Sprintf("Namespace not found for %q", args.Name)}
 	}
 
 	return out.Namespace, nil
