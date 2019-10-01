@@ -339,6 +339,19 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	var ns agentpb.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
 
+	t.Run("Not Found", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/namespace/not-found", nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+		ns, err := a.srv.NamespaceCRUD(resp, req)
+		require.Error(t, err)
+		_, ok := err.(NotFoundError)
+		require.True(t, ok)
+		require.Contains(t, err.Error(), "Namespace not found")
+		require.Nil(t, ns)
+	})
+
 	t.Run("No Name in URL", func(t *testing.T) {
 		req, err := http.NewRequest("GET", "/v1/namespace/", nil)
 		require.NoError(t, err)
