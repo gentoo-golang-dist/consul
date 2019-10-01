@@ -30,15 +30,17 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	tx := s.db.Txn(true)
 	defer tx.Abort()
 	err := tx.Insert(namespaceTableName, &agentpb.Namespace{
-		Name:      "no-acls",
-		RaftIndex: agentpb.RaftIndex{CreateIndex: 4, ModifyIndex: 4},
+		Name:        "no-acls",
+		CreateIndex: 4,
+		ModifyIndex: 4,
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
-		Name:      "deleted",
-		DeletedAt: &testDeletedAt,
-		RaftIndex: agentpb.RaftIndex{CreateIndex: 5, ModifyIndex: 5},
+		Name:        "deleted",
+		DeletedAt:   &testDeletedAt,
+		CreateIndex: 5,
+		ModifyIndex: 5,
 	})
 	require.NoError(t, err)
 
@@ -50,7 +52,8 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 				agentpb.ACLLink{ID: testPolicyID_C},
 			},
 		},
-		RaftIndex: agentpb.RaftIndex{CreateIndex: 6, ModifyIndex: 6},
+		CreateIndex: 6,
+		ModifyIndex: 6,
 	})
 	require.NoError(t, err)
 
@@ -62,7 +65,8 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 				agentpb.ACLLink{ID: testRoleID_B},
 			},
 		},
-		RaftIndex: agentpb.RaftIndex{CreateIndex: 7, ModifyIndex: 7},
+		CreateIndex: 7,
+		ModifyIndex: 7,
 	})
 	require.NoError(t, err)
 
@@ -78,7 +82,8 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 				agentpb.ACLLink{ID: testRoleID_B},
 			},
 		},
-		RaftIndex: agentpb.RaftIndex{CreateIndex: 8, ModifyIndex: 8},
+		CreateIndex: 8,
+		ModifyIndex: 8,
 	})
 	require.NoError(t, err)
 

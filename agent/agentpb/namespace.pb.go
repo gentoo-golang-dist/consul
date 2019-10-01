@@ -13,7 +13,6 @@ import (
 	proto "github.com/golang/protobuf/proto"
 	io "io"
 	math "math"
-	math_bits "math/bits"
 	time "time"
 )
 
@@ -27,7 +26,7 @@ var _ = time.Kitchen
 // is compatible with the proto package it is being compiled against.
 // A compilation error at this line likely means your copy of the
 // proto package needs to be updated.
-const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
+const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 // NamespaceWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Namespace.
@@ -56,7 +55,7 @@ func (m *NamespaceWriteRequest) XXX_Marshal(b []byte, deterministic bool) ([]byt
 		return xxx_messageInfo_NamespaceWriteRequest.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -103,7 +102,7 @@ func (m *NamespaceReadRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte
 		return xxx_messageInfo_NamespaceReadRequest.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -149,7 +148,7 @@ func (m *NamespaceDeleteRequest) XXX_Marshal(b []byte, deterministic bool) ([]by
 		return xxx_messageInfo_NamespaceDeleteRequest.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -189,7 +188,7 @@ func (m *NamespaceListRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte
 		return xxx_messageInfo_NamespaceListRequest.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -233,7 +232,7 @@ func (m *NamespaceResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, e
 		return xxx_messageInfo_NamespaceResponse.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -276,7 +275,7 @@ func (m *NamespacesResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, 
 		return xxx_messageInfo_NamespacesResponse.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -323,7 +322,7 @@ func (m *NamespaceRaftWriteRequest) XXX_Marshal(b []byte, deterministic bool) ([
 		return xxx_messageInfo_NamespaceRaftWriteRequest.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -369,7 +368,7 @@ func (m *NamespaceRaftDeleteRequest) XXX_Marshal(b []byte, deterministic bool) (
 		return xxx_messageInfo_NamespaceRaftDeleteRequest.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -404,8 +403,10 @@ type Namespace struct {
 	// DeletedAt is the time when the Namespace was marked for deletion
 	// This is nullable so that we can omit if empty when encoding in JSON
 	DeletedAt *time.Time `protobuf:"bytes,4,opt,name=DeletedAt,proto3,stdtime" json:"DeletedAt,omitempty"`
-	// RaftIndex is the standard Raft index metadata for objects we track.
-	RaftIndex `protobuf:"bytes,5,opt,name=RaftIndex,proto3,embedded=RaftIndex" json:"RaftIndex" bexpr:"-"`
+	// CreateIndex is the Raft index at which the Namespace was created
+	CreateIndex uint64 `protobuf:"varint,5,opt,name=CreateIndex,proto3" json:"CreateIndex,omitempty" bexpr:"-"`
+	// ModifyIndex is the latest Raft index at which the Namespace was modified.
+	ModifyIndex uint64 `protobuf:"varint,6,opt,name=ModifyIndex,proto3" json:"ModifyIndex,omitempty" bexpr:"-"`
 }
 
 func (m *Namespace) Reset()         { *m = Namespace{} }
@@ -422,7 +423,7 @@ func (m *Namespace) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
 		return xxx_messageInfo_Namespace.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -465,7 +466,7 @@ func (m *NamespaceACLConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, 
 		return xxx_messageInfo_NamespaceACLConfig.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
-		n, err := m.MarshalToSizedBuffer(b)
+		n, err := m.MarshalTo(b)
 		if err != nil {
 			return nil, err
 		}
@@ -500,52 +501,53 @@ func init() {
 func init() { proto.RegisterFile("namespace.proto", fileDescriptor_ecb1e126f615f5dd) }
 
 var fileDescriptor_ecb1e126f615f5dd = []byte{
-	// 622 bytes of a gzipped FileDescriptorProto
+	// 635 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xbc, 0x54, 0xc1, 0x6e, 0xd3, 0x4c,
-	0x10, 0xf6, 0xb6, 0xe9, 0xff, 0xd7, 0xdb, 0x0a, 0xca, 0xaa, 0x45, 0x6e, 0x90, 0x9c, 0xc8, 0x27,
-	0x2e, 0x38, 0xa8, 0x48, 0x1c, 0x7a, 0xa8, 0xe4, 0x38, 0x12, 0xaa, 0xe4, 0x52, 0xb0, 0x2a, 0x71,
-	0xde, 0xb8, 0x1b, 0xcb, 0xc2, 0xf1, 0x1a, 0x7b, 0x23, 0xda, 0x13, 0x42, 0xe2, 0x01, 0x72, 0xe4,
-	0x21, 0x78, 0x08, 0xc4, 0x29, 0xc7, 0x1c, 0x39, 0x05, 0x48, 0xc4, 0x0b, 0x70, 0xe5, 0x82, 0xbc,
-	0x8e, 0xd7, 0xeb, 0x24, 0x20, 0xd4, 0x02, 0xb7, 0xf5, 0xcc, 0x7c, 0xb3, 0xdf, 0xb7, 0x9f, 0x67,
-	0xe0, 0xcd, 0x08, 0xf7, 0x49, 0x1a, 0x63, 0x8f, 0x98, 0x71, 0x42, 0x19, 0x45, 0xff, 0x63, 0x9f,
-	0x44, 0x2c, 0xee, 0xd6, 0x1b, 0x3e, 0xa5, 0x7e, 0x48, 0x5a, 0x3c, 0xdc, 0x1d, 0xf4, 0x5a, 0x2c,
-	0xe8, 0x93, 0x94, 0xe1, 0x7e, 0x9c, 0x57, 0xd6, 0x77, 0x7d, 0xea, 0x53, 0x7e, 0x6c, 0x65, 0xa7,
-	0x79, 0x74, 0xdb, 0xa3, 0xfd, 0x3e, 0x8d, 0xe6, 0x5f, 0x2a, 0xf6, 0xc2, 0xfc, 0x68, 0x7c, 0x05,
-	0x70, 0xef, 0x71, 0x71, 0xd9, 0xb3, 0x24, 0x60, 0xc4, 0x25, 0x2f, 0x06, 0x24, 0x65, 0xe8, 0x21,
-	0x54, 0x45, 0x42, 0x03, 0x4d, 0x70, 0x77, 0xeb, 0x00, 0x99, 0x73, 0x1a, 0xa6, 0xc8, 0xb4, 0x6b,
-	0xa3, 0x49, 0x43, 0x71, 0xcb, 0x52, 0x74, 0x0a, 0x77, 0xce, 0x70, 0xe2, 0x13, 0xd6, 0xc1, 0x0c,
-	0x7b, 0x24, 0x62, 0x24, 0xd1, 0xd6, 0x38, 0x7c, 0x5f, 0xc0, 0x17, 0x0b, 0xda, 0x9b, 0x59, 0x97,
-	0xf1, 0xa4, 0x01, 0xdc, 0x25, 0x30, 0xb2, 0xe1, 0xb6, 0x4c, 0x4c, 0x5b, 0xe7, 0xcd, 0xf6, 0x44,
-	0x33, 0x39, 0x29, 0x35, 0xaa, 0x80, 0x8c, 0xf7, 0x00, 0xee, 0x0a, 0x8e, 0x2e, 0xc1, 0xe7, 0x85,
-	0x4c, 0x04, 0x6b, 0x59, 0x9c, 0x2b, 0x54, 0x5d, 0x7e, 0xfe, 0x2b, 0x12, 0x9e, 0x0e, 0x48, 0x72,
-	0x79, 0x1a, 0xb3, 0x80, 0x46, 0xe9, 0x92, 0x04, 0x39, 0x29, 0x4b, 0x90, 0xe3, 0xc6, 0x07, 0x00,
-	0x6f, 0x0b, 0x09, 0x1d, 0x12, 0x92, 0xd2, 0xab, 0x7f, 0x25, 0xe2, 0xfa, 0x3e, 0xbc, 0x93, 0x7d,
-	0x70, 0x82, 0x94, 0x15, 0x12, 0x56, 0xd1, 0x05, 0x7f, 0xf2, 0xcd, 0xd7, 0xae, 0xf2, 0xe6, 0xaf,
-	0x01, 0xbc, 0x25, 0xfd, 0x36, 0x69, 0x4c, 0xa3, 0x94, 0xa0, 0xfb, 0xbf, 0x35, 0x1a, 0xf2, 0x50,
-	0x1c, 0x42, 0x95, 0xf7, 0x3d, 0x21, 0x0c, 0xcf, 0x99, 0xa0, 0x2a, 0x93, 0x2c, 0x23, 0xd1, 0x28,
-	0xcb, 0x8d, 0x37, 0x00, 0x22, 0xd1, 0x29, 0x15, 0x24, 0x0e, 0x20, 0x2c, 0xa3, 0x1a, 0x68, 0xae,
-	0xff, 0x84, 0x85, 0x54, 0x75, 0x2d, 0x1a, 0xaf, 0xe0, 0x7e, 0xd9, 0x14, 0xf7, 0x58, 0x65, 0x59,
-	0x5c, 0x85, 0x8c, 0x09, 0x91, 0x15, 0x86, 0xf4, 0xe5, 0x49, 0x90, 0xa6, 0x41, 0xe4, 0x5b, 0xb6,
-	0x73, 0xdc, 0xc9, 0x6d, 0xda, 0x74, 0x57, 0x64, 0x8c, 0x03, 0x58, 0xaf, 0x10, 0xa8, 0x8e, 0xc0,
-	0x2e, 0xdc, 0xe0, 0x59, 0x7e, 0xb9, 0xea, 0xe6, 0x1f, 0xc6, 0x77, 0x20, 0x59, 0xb5, 0x72, 0x4c,
-	0x9a, 0x70, 0xab, 0x43, 0x52, 0x2f, 0x09, 0xb8, 0xe3, 0xfc, 0x7a, 0xd5, 0x95, 0x43, 0xa8, 0x05,
-	0x6b, 0x96, 0xed, 0x14, 0x43, 0x7b, 0x67, 0x59, 0x95, 0x65, 0x3b, 0x36, 0x8d, 0x7a, 0x81, 0xef,
-	0xf2, 0x42, 0x74, 0x04, 0xd5, 0x9c, 0xdb, 0xb9, 0xc5, 0xb4, 0x1a, 0x47, 0xd5, 0xcd, 0x7c, 0x6f,
-	0x9b, 0xc5, 0xde, 0x36, 0xcf, 0x8a, 0xbd, 0xdd, 0xae, 0x0d, 0x3f, 0x65, 0x2f, 0x2d, 0x20, 0xe8,
-	0x11, 0x54, 0x33, 0x7d, 0xc7, 0xd1, 0x39, 0xb9, 0xd0, 0x36, 0x16, 0x5c, 0x12, 0x99, 0xf6, 0x5e,
-	0xe1, 0xd2, 0xb7, 0x49, 0x43, 0xed, 0x92, 0x8b, 0x38, 0x39, 0x34, 0xee, 0x19, 0x6e, 0x89, 0x35,
-	0x86, 0xf2, 0x9f, 0x23, 0x58, 0xa2, 0x23, 0x78, 0xe3, 0x09, 0x0d, 0x03, 0xef, 0xb2, 0x43, 0x7a,
-	0x78, 0x10, 0xb2, 0xc2, 0xb0, 0x1d, 0x71, 0x89, 0x65, 0x3b, 0x4e, 0x10, 0x3d, 0x9f, 0x2f, 0xf7,
-	0x85, 0x6a, 0x74, 0x08, 0xb7, 0x5d, 0x1a, 0x12, 0x81, 0x5e, 0xfb, 0x25, 0xba, 0x52, 0xdb, 0x6e,
-	0x8e, 0xbe, 0xe8, 0xca, 0x68, 0xaa, 0x83, 0xf1, 0x54, 0x07, 0x9f, 0xa7, 0x3a, 0x18, 0xce, 0x74,
-	0xe5, 0xed, 0x4c, 0x57, 0xc6, 0x33, 0x5d, 0xf9, 0x38, 0xd3, 0x95, 0xee, 0x7f, 0xfc, 0x89, 0x1e,
-	0xfc, 0x08, 0x00, 0x00, 0xff, 0xff, 0x99, 0xa5, 0xe1, 0x97, 0x04, 0x07, 0x00, 0x00,
+	0x10, 0xce, 0xa6, 0x69, 0xff, 0x7a, 0xdb, 0x1f, 0xca, 0xaa, 0x45, 0x6e, 0x90, 0x9c, 0xc8, 0xa7,
+	0x5e, 0x70, 0x50, 0x91, 0x38, 0xf4, 0x50, 0xc9, 0x71, 0x2e, 0x95, 0x5c, 0x0a, 0x56, 0x25, 0xce,
+	0x1b, 0x67, 0x62, 0x59, 0x38, 0x5e, 0x63, 0x6f, 0x44, 0x7b, 0x42, 0x48, 0x3c, 0x40, 0x0f, 0x1c,
+	0x78, 0x08, 0x1e, 0x02, 0x71, 0xea, 0xb1, 0x47, 0x4e, 0x05, 0x1a, 0xf1, 0x02, 0x3c, 0x01, 0xf2,
+	0x3a, 0xde, 0xac, 0xdb, 0x80, 0x50, 0x0b, 0xdc, 0xd6, 0x33, 0xdf, 0x37, 0xfb, 0x7d, 0x3b, 0x9e,
+	0xc1, 0xb7, 0x63, 0x3a, 0x82, 0x2c, 0xa1, 0x3e, 0x58, 0x49, 0xca, 0x38, 0x23, 0xff, 0xd1, 0x00,
+	0x62, 0x9e, 0xf4, 0x9b, 0xad, 0x80, 0xb1, 0x20, 0x82, 0x8e, 0x08, 0xf7, 0xc7, 0xc3, 0x0e, 0x0f,
+	0x47, 0x90, 0x71, 0x3a, 0x4a, 0x0a, 0x64, 0x73, 0x3d, 0x60, 0x01, 0x13, 0xc7, 0x4e, 0x7e, 0x9a,
+	0x46, 0x57, 0x7d, 0x36, 0x1a, 0xb1, 0x78, 0xfa, 0xa5, 0x51, 0x3f, 0x2a, 0x8e, 0xe6, 0x37, 0x84,
+	0x37, 0x1e, 0x97, 0x97, 0x3d, 0x4b, 0x43, 0x0e, 0x1e, 0xbc, 0x18, 0x43, 0xc6, 0xc9, 0x23, 0xac,
+	0xc9, 0x84, 0x8e, 0xda, 0x68, 0x6b, 0x65, 0x9b, 0x58, 0x53, 0x19, 0x96, 0xcc, 0x74, 0x1b, 0xa7,
+	0xe7, 0xad, 0x9a, 0x37, 0x83, 0x92, 0x03, 0xbc, 0x76, 0x48, 0xd3, 0x00, 0x78, 0x8f, 0x72, 0xea,
+	0x43, 0xcc, 0x21, 0xd5, 0xeb, 0x82, 0xbe, 0x29, 0xe9, 0x97, 0x01, 0xdd, 0xe5, 0xbc, 0xca, 0xd9,
+	0x79, 0x0b, 0x79, 0x57, 0xc8, 0xc4, 0xc1, 0xab, 0xaa, 0x30, 0x7d, 0x41, 0x14, 0xdb, 0x90, 0xc5,
+	0xd4, 0xa4, 0x52, 0xa8, 0x42, 0x32, 0x3f, 0x20, 0xbc, 0x2e, 0x35, 0x7a, 0x40, 0x07, 0xa5, 0x4d,
+	0x82, 0x1b, 0x79, 0x5c, 0x38, 0xd4, 0x3c, 0x71, 0xfe, 0x2b, 0x16, 0x9e, 0x8e, 0x21, 0x3d, 0x3e,
+	0x48, 0x78, 0xc8, 0xe2, 0xec, 0x8a, 0x05, 0x35, 0xa9, 0x5a, 0x50, 0xe3, 0xe6, 0x47, 0x84, 0xef,
+	0x4a, 0x0b, 0x3d, 0x88, 0x60, 0xd6, 0xab, 0x7f, 0x65, 0xe2, 0xe6, 0x7d, 0x78, 0xaf, 0xf6, 0xc1,
+	0x0d, 0x33, 0x5e, 0x5a, 0x98, 0x27, 0x17, 0xfd, 0xc9, 0x37, 0xaf, 0x5f, 0xe7, 0xcd, 0x5f, 0x23,
+	0x7c, 0x47, 0xf9, 0x6d, 0xb2, 0x84, 0xc5, 0x19, 0x90, 0x07, 0xbf, 0x35, 0x1a, 0xea, 0x50, 0xec,
+	0x60, 0x4d, 0xd4, 0xdd, 0x07, 0x4e, 0xa7, 0x4a, 0x48, 0x55, 0x49, 0x9e, 0x51, 0x64, 0xcc, 0xe0,
+	0xe6, 0x1b, 0x84, 0x89, 0xac, 0x94, 0x49, 0x11, 0xdb, 0x18, 0xcf, 0xa2, 0x3a, 0x6a, 0x2f, 0xfc,
+	0x44, 0x85, 0x82, 0xba, 0x91, 0x8c, 0x57, 0x78, 0x73, 0x56, 0x94, 0x0e, 0x79, 0x65, 0x59, 0x5c,
+	0x47, 0x8c, 0x85, 0x89, 0x1d, 0x45, 0xec, 0xe5, 0x7e, 0x98, 0x65, 0x61, 0x1c, 0xd8, 0x8e, 0xbb,
+	0xd7, 0x2b, 0xda, 0xb4, 0xec, 0xcd, 0xc9, 0x98, 0xdb, 0xb8, 0x59, 0x11, 0x50, 0x1d, 0x81, 0x75,
+	0xbc, 0x28, 0xb2, 0xe2, 0x72, 0xcd, 0x2b, 0x3e, 0xcc, 0xb7, 0x75, 0xa5, 0x55, 0x73, 0xc7, 0xa4,
+	0x8d, 0x57, 0x7a, 0x90, 0xf9, 0x69, 0x28, 0x3a, 0x2e, 0xae, 0xd7, 0x3c, 0x35, 0x44, 0x3a, 0xb8,
+	0x61, 0x3b, 0x6e, 0x39, 0xb4, 0xf7, 0xae, 0xba, 0xb2, 0x1d, 0xd7, 0x61, 0xf1, 0x30, 0x0c, 0x3c,
+	0x01, 0x24, 0xbb, 0x58, 0x2b, 0xb4, 0x0d, 0x6c, 0xae, 0x37, 0x04, 0xab, 0x69, 0x15, 0x7b, 0xdb,
+	0x2a, 0xf7, 0xb6, 0x75, 0x58, 0xee, 0xed, 0x6e, 0xe3, 0xe4, 0x73, 0xfe, 0xd2, 0x92, 0x42, 0x3a,
+	0x78, 0xc5, 0x49, 0x81, 0x72, 0xd8, 0x8b, 0x07, 0x70, 0xa4, 0x2f, 0xb6, 0xd1, 0x56, 0xa3, 0xfb,
+	0xff, 0xf7, 0xf3, 0x96, 0xd6, 0x87, 0xa3, 0x24, 0xdd, 0x31, 0xef, 0x9b, 0x9e, 0x8a, 0xc8, 0x09,
+	0xfb, 0x6c, 0x10, 0x0e, 0x8f, 0x0b, 0xc2, 0xd2, 0x5c, 0x82, 0x82, 0x30, 0x4f, 0xd4, 0x5f, 0x4a,
+	0xca, 0x27, 0xbb, 0xf8, 0xd6, 0x13, 0x16, 0x85, 0xfe, 0x71, 0x0f, 0x86, 0x74, 0x1c, 0xf1, 0xb2,
+	0x93, 0x6b, 0xd2, 0xb3, 0xed, 0xb8, 0x6e, 0x18, 0x3f, 0x9f, 0x6e, 0xfd, 0x4b, 0x68, 0xb2, 0x83,
+	0x57, 0x3d, 0x16, 0x81, 0x64, 0xd7, 0x7f, 0xc9, 0xae, 0x60, 0xbb, 0xed, 0xd3, 0xaf, 0x46, 0xed,
+	0xf4, 0xc2, 0x40, 0x67, 0x17, 0x06, 0xfa, 0x72, 0x61, 0xa0, 0x93, 0x89, 0x51, 0x7b, 0x37, 0x31,
+	0x6a, 0x67, 0x13, 0xa3, 0xf6, 0x69, 0x62, 0xd4, 0xfa, 0x4b, 0xe2, 0xed, 0x1e, 0xfe, 0x08, 0x00,
+	0x00, 0xff, 0xff, 0xa0, 0x76, 0x2b, 0x97, 0x1d, 0x07, 0x00, 0x00,
 }
 
 func (m *NamespaceWriteRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -553,52 +555,41 @@ func (m *NamespaceWriteRequest) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceWriteRequest) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceWriteRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.WriteRequest.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x1a
-	{
-		size, err := m.TargetDatacenter.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x12
-	{
-		size, err := m.Namespace.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
 	dAtA[i] = 0xa
-	return len(dAtA) - i, nil
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.Namespace.Size()))
+	n1, err := m.Namespace.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n1
+	dAtA[i] = 0x12
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.TargetDatacenter.Size()))
+	n2, err := m.TargetDatacenter.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n2
+	dAtA[i] = 0x1a
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.WriteRequest.Size()))
+	n3, err := m.WriteRequest.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n3
+	return i, nil
 }
 
 func (m *NamespaceReadRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -606,49 +597,39 @@ func (m *NamespaceReadRequest) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceReadRequest) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceReadRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.QueryOptions.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x1a
-	{
-		size, err := m.TargetDatacenter.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x12
 	if len(m.Name) > 0 {
-		i -= len(m.Name)
-		copy(dAtA[i:], m.Name)
-		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
-		i--
 		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
+		i += copy(dAtA[i:], m.Name)
 	}
-	return len(dAtA) - i, nil
+	dAtA[i] = 0x12
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.TargetDatacenter.Size()))
+	n4, err := m.TargetDatacenter.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n4
+	dAtA[i] = 0x1a
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.QueryOptions.Size()))
+	n5, err := m.QueryOptions.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n5
+	return i, nil
 }
 
 func (m *NamespaceDeleteRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -656,49 +637,39 @@ func (m *NamespaceDeleteRequest) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceDeleteRequest) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceDeleteRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.WriteRequest.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x1a
-	{
-		size, err := m.TargetDatacenter.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x12
 	if len(m.Name) > 0 {
-		i -= len(m.Name)
-		copy(dAtA[i:], m.Name)
-		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
-		i--
 		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
+		i += copy(dAtA[i:], m.Name)
 	}
-	return len(dAtA) - i, nil
+	dAtA[i] = 0x12
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.TargetDatacenter.Size()))
+	n6, err := m.TargetDatacenter.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n6
+	dAtA[i] = 0x1a
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.WriteRequest.Size()))
+	n7, err := m.WriteRequest.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n7
+	return i, nil
 }
 
 func (m *NamespaceListRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -706,42 +677,33 @@ func (m *NamespaceListRequest) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceListRequest) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceListRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.QueryOptions.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x12
-	{
-		size, err := m.TargetDatacenter.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
 	dAtA[i] = 0xa
-	return len(dAtA) - i, nil
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.TargetDatacenter.Size()))
+	n8, err := m.TargetDatacenter.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n8
+	dAtA[i] = 0x12
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.QueryOptions.Size()))
+	n9, err := m.QueryOptions.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n9
+	return i, nil
 }
 
 func (m *NamespaceResponse) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -749,44 +711,35 @@ func (m *NamespaceResponse) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceResponse) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.QueryMeta.MarshalToSizedBuffer(dAtA[:i])
+	if m.Namespace != nil {
+		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(m.Namespace.Size()))
+		n10, err := m.Namespace.MarshalTo(dAtA[i:])
 		if err != nil {
 			return 0, err
 		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
+		i += n10
 	}
-	i--
 	dAtA[i] = 0x12
-	if m.Namespace != nil {
-		{
-			size, err := m.Namespace.MarshalToSizedBuffer(dAtA[:i])
-			if err != nil {
-				return 0, err
-			}
-			i -= size
-			i = encodeVarintNamespace(dAtA, i, uint64(size))
-		}
-		i--
-		dAtA[i] = 0xa
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.QueryMeta.Size()))
+	n11, err := m.QueryMeta.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
 	}
-	return len(dAtA) - i, nil
+	i += n11
+	return i, nil
 }
 
 func (m *NamespacesResponse) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -794,46 +747,37 @@ func (m *NamespacesResponse) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespacesResponse) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespacesResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.QueryMeta.MarshalToSizedBuffer(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
-	}
-	i--
-	dAtA[i] = 0x12
 	if len(m.Namespaces) > 0 {
-		for iNdEx := len(m.Namespaces) - 1; iNdEx >= 0; iNdEx-- {
-			{
-				size, err := m.Namespaces[iNdEx].MarshalToSizedBuffer(dAtA[:i])
-				if err != nil {
-					return 0, err
-				}
-				i -= size
-				i = encodeVarintNamespace(dAtA, i, uint64(size))
-			}
-			i--
+		for _, msg := range m.Namespaces {
 			dAtA[i] = 0xa
+			i++
+			i = encodeVarintNamespace(dAtA, i, uint64(msg.Size()))
+			n, err := msg.MarshalTo(dAtA[i:])
+			if err != nil {
+				return 0, err
+			}
+			i += n
 		}
 	}
-	return len(dAtA) - i, nil
+	dAtA[i] = 0x12
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.QueryMeta.Size()))
+	n12, err := m.QueryMeta.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n12
+	return i, nil
 }
 
 func (m *NamespaceRaftWriteRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -841,46 +785,39 @@ func (m *NamespaceRaftWriteRequest) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceRaftWriteRequest) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceRaftWriteRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
+	if len(m.Namespaces) > 0 {
+		for _, msg := range m.Namespaces {
+			dAtA[i] = 0xa
+			i++
+			i = encodeVarintNamespace(dAtA, i, uint64(msg.Size()))
+			n, err := msg.MarshalTo(dAtA[i:])
+			if err != nil {
+				return 0, err
+			}
+			i += n
+		}
+	}
 	if m.AllowMissingACLIDs {
-		i--
+		dAtA[i] = 0x10
+		i++
 		if m.AllowMissingACLIDs {
 			dAtA[i] = 1
 		} else {
 			dAtA[i] = 0
 		}
-		i--
-		dAtA[i] = 0x10
+		i++
 	}
-	if len(m.Namespaces) > 0 {
-		for iNdEx := len(m.Namespaces) - 1; iNdEx >= 0; iNdEx-- {
-			{
-				size, err := m.Namespaces[iNdEx].MarshalToSizedBuffer(dAtA[:i])
-				if err != nil {
-					return 0, err
-				}
-				i -= size
-				i = encodeVarintNamespace(dAtA, i, uint64(size))
-			}
-			i--
-			dAtA[i] = 0xa
-		}
-	}
-	return len(dAtA) - i, nil
+	return i, nil
 }
 
 func (m *NamespaceRaftDeleteRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -888,31 +825,32 @@ func (m *NamespaceRaftDeleteRequest) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceRaftDeleteRequest) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceRaftDeleteRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
 	if len(m.Names) > 0 {
-		for iNdEx := len(m.Names) - 1; iNdEx >= 0; iNdEx-- {
-			i -= len(m.Names[iNdEx])
-			copy(dAtA[i:], m.Names[iNdEx])
-			i = encodeVarintNamespace(dAtA, i, uint64(len(m.Names[iNdEx])))
-			i--
+		for _, s := range m.Names {
 			dAtA[i] = 0xa
+			i++
+			l = len(s)
+			for l >= 1<<7 {
+				dAtA[i] = uint8(uint64(l)&0x7f | 0x80)
+				l >>= 7
+				i++
+			}
+			dAtA[i] = uint8(l)
+			i++
+			i += copy(dAtA[i:], s)
 		}
 	}
-	return len(dAtA) - i, nil
+	return i, nil
 }
 
 func (m *Namespace) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -920,68 +858,59 @@ func (m *Namespace) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *Namespace) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *Namespace) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	{
-		size, err := m.RaftIndex.MarshalToSizedBuffer(dAtA[:i])
+	if len(m.Name) > 0 {
+		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
+		i += copy(dAtA[i:], m.Name)
+	}
+	if len(m.Description) > 0 {
+		dAtA[i] = 0x12
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Description)))
+		i += copy(dAtA[i:], m.Description)
+	}
+	if m.ACLs != nil {
+		dAtA[i] = 0x1a
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(m.ACLs.Size()))
+		n13, err := m.ACLs.MarshalTo(dAtA[i:])
 		if err != nil {
 			return 0, err
 		}
-		i -= size
-		i = encodeVarintNamespace(dAtA, i, uint64(size))
+		i += n13
 	}
-	i--
-	dAtA[i] = 0x2a
 	if m.DeletedAt != nil {
-		n14, err14 := github_com_gogo_protobuf_types.StdTimeMarshalTo(*m.DeletedAt, dAtA[i-github_com_gogo_protobuf_types.SizeOfStdTime(*m.DeletedAt):])
-		if err14 != nil {
-			return 0, err14
-		}
-		i -= n14
-		i = encodeVarintNamespace(dAtA, i, uint64(n14))
-		i--
 		dAtA[i] = 0x22
-	}
-	if m.ACLs != nil {
-		{
-			size, err := m.ACLs.MarshalToSizedBuffer(dAtA[:i])
-			if err != nil {
-				return 0, err
-			}
-			i -= size
-			i = encodeVarintNamespace(dAtA, i, uint64(size))
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(github_com_gogo_protobuf_types.SizeOfStdTime(*m.DeletedAt)))
+		n14, err := github_com_gogo_protobuf_types.StdTimeMarshalTo(*m.DeletedAt, dAtA[i:])
+		if err != nil {
+			return 0, err
 		}
-		i--
-		dAtA[i] = 0x1a
+		i += n14
 	}
-	if len(m.Description) > 0 {
-		i -= len(m.Description)
-		copy(dAtA[i:], m.Description)
-		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Description)))
-		i--
-		dAtA[i] = 0x12
+	if m.CreateIndex != 0 {
+		dAtA[i] = 0x28
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(m.CreateIndex))
 	}
-	if len(m.Name) > 0 {
-		i -= len(m.Name)
-		copy(dAtA[i:], m.Name)
-		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
-		i--
-		dAtA[i] = 0xa
+	if m.ModifyIndex != 0 {
+		dAtA[i] = 0x30
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(m.ModifyIndex))
 	}
-	return len(dAtA) - i, nil
+	return i, nil
 }
 
 func (m *NamespaceACLConfig) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	n, err := m.MarshalTo(dAtA)
 	if err != nil {
 		return nil, err
 	}
@@ -989,56 +918,45 @@ func (m *NamespaceACLConfig) Marshal() (dAtA []byte, err error) {
 }
 
 func (m *NamespaceACLConfig) MarshalTo(dAtA []byte) (int, error) {
-	size := m.Size()
-	return m.MarshalToSizedBuffer(dAtA[:size])
-}
-
-func (m *NamespaceACLConfig) MarshalToSizedBuffer(dAtA []byte) (int, error) {
-	i := len(dAtA)
+	var i int
 	_ = i
 	var l int
 	_ = l
-	if len(m.RoleDefaults) > 0 {
-		for iNdEx := len(m.RoleDefaults) - 1; iNdEx >= 0; iNdEx-- {
-			{
-				size, err := m.RoleDefaults[iNdEx].MarshalToSizedBuffer(dAtA[:i])
-				if err != nil {
-					return 0, err
-				}
-				i -= size
-				i = encodeVarintNamespace(dAtA, i, uint64(size))
-			}
-			i--
-			dAtA[i] = 0x12
-		}
-	}
 	if len(m.PolicyDefaults) > 0 {
-		for iNdEx := len(m.PolicyDefaults) - 1; iNdEx >= 0; iNdEx-- {
-			{
-				size, err := m.PolicyDefaults[iNdEx].MarshalToSizedBuffer(dAtA[:i])
-				if err != nil {
-					return 0, err
-				}
-				i -= size
-				i = encodeVarintNamespace(dAtA, i, uint64(size))
-			}
-			i--
+		for _, msg := range m.PolicyDefaults {
 			dAtA[i] = 0xa
+			i++
+			i = encodeVarintNamespace(dAtA, i, uint64(msg.Size()))
+			n, err := msg.MarshalTo(dAtA[i:])
+			if err != nil {
+				return 0, err
+			}
+			i += n
 		}
 	}
-	return len(dAtA) - i, nil
+	if len(m.RoleDefaults) > 0 {
+		for _, msg := range m.RoleDefaults {
+			dAtA[i] = 0x12
+			i++
+			i = encodeVarintNamespace(dAtA, i, uint64(msg.Size()))
+			n, err := msg.MarshalTo(dAtA[i:])
+			if err != nil {
+				return 0, err
+			}
+			i += n
+		}
+	}
+	return i, nil
 }
 
 func encodeVarintNamespace(dAtA []byte, offset int, v uint64) int {
-	offset -= sovNamespace(v)
-	base := offset
 	for v >= 1<<7 {
 		dAtA[offset] = uint8(v&0x7f | 0x80)
 		v >>= 7
 		offset++
 	}
 	dAtA[offset] = uint8(v)
-	return base
+	return offset + 1
 }
 func (m *NamespaceWriteRequest) Size() (n int) {
 	if m == nil {
@@ -1189,8 +1107,12 @@ func (m *Namespace) Size() (n int) {
 		l = github_com_gogo_protobuf_types.SizeOfStdTime(*m.DeletedAt)
 		n += 1 + l + sovNamespace(uint64(l))
 	}
-	l = m.RaftIndex.Size()
-	n += 1 + l + sovNamespace(uint64(l))
+	if m.CreateIndex != 0 {
+		n += 1 + sovNamespace(uint64(m.CreateIndex))
+	}
+	if m.ModifyIndex != 0 {
+		n += 1 + sovNamespace(uint64(m.ModifyIndex))
+	}
 	return n
 }
 
@@ -1216,7 +1138,14 @@ func (m *NamespaceACLConfig) Size() (n int) {
 }
 
 func sovNamespace(x uint64) (n int) {
-	return (math_bits.Len64(x|1) + 6) / 7
+	for {
+		n++
+		x >>= 7
+		if x == 0 {
+			break
+		}
+	}
+	return n
 }
 func sozNamespace(x uint64) (n int) {
 	return sovNamespace(uint64((x << 1) ^ uint64((int64(x) >> 63))))
@@ -2394,10 +2323,10 @@ func (m *Namespace) Unmarshal(dAtA []byte) error {
 			}
 			iNdEx = postIndex
 		case 5:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field RaftIndex", wireType)
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CreateIndex", wireType)
 			}
-			var msglen int
+			m.CreateIndex = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflowNamespace
@@ -2407,25 +2336,30 @@ func (m *Namespace) Unmarshal(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				msglen |= int(b&0x7F) << shift
+				m.CreateIndex |= uint64(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
-			if msglen < 0 {
-				return ErrInvalidLengthNamespace
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModifyIndex", wireType)
 			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return ErrInvalidLengthNamespace
+			m.ModifyIndex = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ModifyIndex |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
 			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if err := m.RaftIndex.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
-				return err
-			}
-			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skipNamespace(dAtA[iNdEx:])

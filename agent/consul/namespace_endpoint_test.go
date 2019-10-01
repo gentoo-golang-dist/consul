@@ -388,6 +388,20 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "is not a valid DNS hostname")
 	})
+	t.Run("Invalid Namespace Name With Spaces", func(t *testing.T) {
+		var out agentpb.Namespace
+		args := agentpb.NamespaceWriteRequest{
+			Namespace: agentpb.Namespace{
+				Name: "no spaces allowed",
+			},
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "is not a valid DNS hostname")
+	})
 
 	t.Run("Create", func(t *testing.T) {
 		var out agentpb.Namespace

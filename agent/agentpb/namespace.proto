@@ -164,9 +164,13 @@ message Namespace {
    // This is nullable so that we can omit if empty when encoding in JSON
    google.protobuf.Timestamp DeletedAt = 4 [(gogoproto.stdtime) = true];
 
-   // RaftIndex is the standard Raft index metadata for objects we track.
-   RaftIndex RaftIndex = 5
-      [(gogoproto.moretags) = "bexpr:\"-\"", (gogoproto.nullable) = false, (gogoproto.embed) = true];
+   // CreateIndex is the Raft index at which the Namespace was created
+   uint64 CreateIndex = 5
+      [(gogoproto.moretags) = "bexpr:\"-\""];
+      
+   // ModifyIndex is the latest Raft index at which the Namespace was modified.
+   uint64 ModifyIndex = 6
+      [(gogoproto.moretags) = "bexpr:\"-\""];;
 }
 
 // NamespaceACLConfig is the Namespace specific ACL configuration container

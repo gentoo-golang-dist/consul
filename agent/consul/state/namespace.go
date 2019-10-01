@@ -130,6 +130,8 @@ func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespa
 			return fmt.Errorf("Cannot create namespace that is marked for deletion")
 		}
 
+		// TODO (namespaces) - inject the namespace-management policy into the Namespace here.
+
 		ns.CreateIndex = idx
 	}
 
