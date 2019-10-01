@@ -1,6 +1,7 @@
 package fsm
 
 import (
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-msgpack/codec"
@@ -11,6 +12,7 @@ func init() {
 	registerPersister(persistEnt)
 	registerRestorer(structs.AreaRequestType, restoreArea)
 	registerRestorer(structs.LicenseRequestType, restoreLicense)
+	registerRestorer(structs.NamespaceWriteRequestType, restoreNamespace)
 }
 
 func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) error {
@@ -19,6 +21,10 @@ func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) err
 	}
 
 	if err := s.persistLicense(sink, encoder); err != nil {
+		return err
+	}
+
+	if err := s.persistNamespaces(sink, encoder); err != nil {
 		return err
 	}
 	return nil
@@ -75,6 +81,35 @@ func restoreLicense(header *snapshotHeader, restore *state.Restore, decoder *cod
 	}
 
 	if err := restore.License(&req); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *snapshot) persistNamespaces(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	namespaces, err := s.state.Namespaces()
+	if err != nil {
+		return err
+	}
+
+	for ns := namespaces.Next(); ns != nil; ns = namespaces.Next() {
+		sink.Write([]byte{byte(structs.NamespaceWriteRequestType)})
+		// here we are relying on the BinaryMarhaler interface to protobuf encode the contents.
+		if err := encoder.Encode(ns); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func restoreNamespace(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+	var ns agentpb.Namespace
+
+	if err := decoder.Decode(&ns); err != nil {
+		return err
+	}
+	if err := restore.Namespace(&ns); err != nil {
 		return err
 	}
 

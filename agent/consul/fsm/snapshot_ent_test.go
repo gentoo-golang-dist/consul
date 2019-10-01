@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/stretchr/testify/require"
 )
@@ -28,6 +29,10 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	}
 
 	req.NoError(fsm.state.LicenseSet(20, &lic))
+
+	req.NoError(fsm.state.NamespaceWrite(25, &agentpb.Namespace{
+		Name: "foo",
+	}, true))
 
 	// Snapshot
 	snap, err := fsm.Snapshot()
@@ -58,6 +63,15 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.NotNil(licRestored)
 	req.True(licRestored.Valid)
 	req.Equal(lic.Signed, licRestored.Signed)
+
+	// Verify namespace is restored
+	_, nsRestored, err := fsm2.state.NamespaceRead(nil, "foo")
+	req.NoError(err)
+	req.NotNil(nsRestored)
+	req.Equal("foo", nsRestored.Name)
+
+	idx, _, _ := fsm2.state.NamespaceRead(nil, "doesnt-exist")
+	req.Equal(uint64(25), idx)
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()

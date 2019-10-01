@@ -32,7 +32,21 @@ func init() {
 	registerSchema(namespaceTableSchema)
 }
 
-// TODO (namespaces) - implement funcs on Snapshot and Restore types
+func (s *Snapshot) Namespaces() (memdb.ResultIterator, error) {
+	iter, err := s.tx.Get(namespaceTableName, "id")
+	if err != nil {
+		return nil, err
+	}
+	return iter, nil
+}
+
+func (r *Restore) Namespace(ns *agentpb.Namespace) error {
+	if err := r.tx.Insert(namespaceTableName, ns); err != nil {
+		return fmt.Errorf("failed restoring namespace: %v", err)
+	}
+
+	return nil
+}
 
 // NamespaceWrite will create or update a single Namespace within the store.
 // This method is also used to mark a Namespace for deletion as that is really
