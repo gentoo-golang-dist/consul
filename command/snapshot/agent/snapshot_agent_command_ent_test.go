@@ -1,3 +1,5 @@
+// +build consulent
+
 package agent
 
 import (
@@ -56,6 +58,7 @@ func run(t *testing.T, args []string) {
 		t.Fatalf("err: %v", err)
 	}
 	defer srv.Stop()
+	srv.WaitForLeader(t)
 
 	ui := cli.NewMockUi()
 	c := New(ui, "", nil)
