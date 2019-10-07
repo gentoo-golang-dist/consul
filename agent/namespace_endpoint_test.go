@@ -280,7 +280,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 			},
 		}
 
-		bodyBytes, err := ns.MarshalJSON()
+		bodyBytes, err := json.Marshal(ns)
 		require.NoError(t, err)
 
 		req, err := http.NewRequest("PUT", "/v1/namespace/foo", bytes.NewReader(bodyBytes))
