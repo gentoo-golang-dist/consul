@@ -72,11 +72,12 @@ type LicensingConfig struct {
 	AdditionalPublicKeys    ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
+	IsServer                bool
 	ErrorFn                 func(*License, string)
 	PropagateFn             func(*License, string) error
 }
 
-func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
+func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string, error) {
 	if pkg == "" {
 		pkg = temporaryLicensePackage
 	}
@@ -86,7 +87,7 @@ func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
 		CustomerID:     temporaryLicenseID,
 		IssueTime:      now,
 		StartTime:      now.Add(temporaryLicenseStartOffset),
-		ExpirationTime: now.Add(temporaryLicenseDuration),
+		ExpirationTime: now.Add(duration),
 		Product:        productName,
 		InstallationID: "*",
 		Flags: map[string]interface{}{
@@ -109,7 +110,11 @@ func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
 }
 
 func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManager, error) {
-	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage)
+	duration := temporaryClientLicenseDuration
+	if conf.IsServer {
+		duration = temporaryServerLicenseDuration
+	}
+	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage, duration)
 
 	manager := &LicenseManager{
 		logger:                  logger,

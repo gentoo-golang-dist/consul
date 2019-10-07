@@ -29,6 +29,7 @@ func (s *Server) License() (*license.License, error) {
 func (s *Server) initLicensing() error {
 	licenseConfig := license.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
+		IsServer:                true,
 		ErrorFn:                 s.licenseError,
 		PropagateFn:             s.propagateLicense,
 	}

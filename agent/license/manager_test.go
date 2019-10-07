@@ -65,22 +65,23 @@ func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
 }
 
 func TestManager_Temporary(t *testing.T) {
-	switch temporaryLicensePackage {
-	case "premium", "pro":
+	if PerpetualTempLicense {
 		t.Skip("test is irrelevant for premium or pro")
-		return
 	}
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+
+	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: false})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
 	require.True(t, mgr.HasFeature(FeatureAdvancedFederation))
+
+	// ensure servers are given 6 hour temp licenses
+	mgr = newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: true})
+	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
 }
 
 func TestManager_TemporaryAltPackage(t *testing.T) {
-	switch temporaryLicensePackage {
-	case "premium", "pro":
+	if PerpetualTempLicense {
 		t.Skip("test is irrelevant for premium or pro")
-		return
 	}
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, TemporaryLicensePackage: "pro"})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
