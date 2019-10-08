@@ -58,6 +58,17 @@ func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) 
 		out.Namespaces = make([]*agentpb.Namespace, 0)
 	}
 
+	for _, ns := range out.Namespaces {
+		if ns.ACLs != nil {
+			if ns.ACLs.PolicyDefaults == nil {
+				ns.ACLs.PolicyDefaults = make([]agentpb.ACLLink, 0)
+			}
+			if ns.ACLs.RoleDefaults == nil {
+				ns.ACLs.RoleDefaults = make([]agentpb.ACLLink, 0)
+			}
+		}
+	}
+
 	return out.Namespaces, nil
 }
 
@@ -81,6 +92,15 @@ func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, 
 
 	if out.Namespace == nil {
 		return nil, NotFoundError{Reason: fmt.Sprintf("Namespace not found for %q", args.Name)}
+	}
+
+	if out.Namespace.ACLs != nil {
+		if out.Namespace.ACLs.PolicyDefaults == nil {
+			out.Namespace.ACLs.PolicyDefaults = make([]agentpb.ACLLink, 0)
+		}
+		if out.Namespace.ACLs.RoleDefaults == nil {
+			out.Namespace.ACLs.RoleDefaults = make([]agentpb.ACLLink, 0)
+		}
 	}
 
 	return out.Namespace, nil
@@ -114,6 +134,15 @@ func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request,
 	var out agentpb.Namespace
 	if err := s.agent.RPC("Namespace.Write", &args, &out); err != nil {
 		return nil, err
+	}
+
+	if out.ACLs != nil {
+		if out.ACLs.PolicyDefaults == nil {
+			out.ACLs.PolicyDefaults = make([]agentpb.ACLLink, 0)
+		}
+		if out.ACLs.RoleDefaults == nil {
+			out.ACLs.RoleDefaults = make([]agentpb.ACLLink, 0)
+		}
 	}
 
 	return &out, nil

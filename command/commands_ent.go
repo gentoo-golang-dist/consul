@@ -1,3 +1,5 @@
+// +build consulent
+
 package command
 
 import (
@@ -5,6 +7,11 @@ import (
 	licenseget "github.com/hashicorp/consul/command/license/get"
 	licenseput "github.com/hashicorp/consul/command/license/put"
 	licensereset "github.com/hashicorp/consul/command/license/reset"
+	namespace "github.com/hashicorp/consul/command/namespace"
+	nsdelete "github.com/hashicorp/consul/command/namespace/delete"
+	nslist "github.com/hashicorp/consul/command/namespace/list"
+	nsread "github.com/hashicorp/consul/command/namespace/read"
+	nswrite "github.com/hashicorp/consul/command/namespace/write"
 	area "github.com/hashicorp/consul/command/operator/area"
 	areacreate "github.com/hashicorp/consul/command/operator/area/create"
 	areadel "github.com/hashicorp/consul/command/operator/area/del"
@@ -33,4 +40,9 @@ func init() {
 	Register("license get", func(ui cli.Ui) (cli.Command, error) { return licenseget.New(ui), nil })
 	Register("license put", func(ui cli.Ui) (cli.Command, error) { return licenseput.New(ui), nil })
 	Register("license reset", func(ui cli.Ui) (cli.Command, error) { return licensereset.New(ui), nil })
+	Register("namespace", func(ui cli.Ui) (cli.Command, error) { return namespace.New(), nil })
+	Register("namespace delete", func(ui cli.Ui) (cli.Command, error) { return nsdelete.New(ui), nil })
+	Register("namespace read", func(ui cli.Ui) (cli.Command, error) { return nsread.New(ui), nil })
+	Register("namespace list", func(ui cli.Ui) (cli.Command, error) { return nslist.New(ui), nil })
+	Register("namespace write", func(ui cli.Ui) (cli.Command, error) { return nswrite.New(ui), nil })
 }
