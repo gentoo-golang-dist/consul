@@ -127,7 +127,7 @@ jobs:
       GOMAXPROCS: 4 # for large boxes they are 4CPU x 8RAM
     steps:
       - checkout
-      - restore_cache: # restore cache from dev-build job
+      - restore_cache: # restore cache from earlier job
           keys:
             - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - attach_workspace:
@@ -183,24 +183,14 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment: &build-env
-      GOXPARALLEL: 5 # CircleCI containers are 2 CPU x 4GB RAM (on medium)
       GOTAGS: consulent # default distro builds 'ent'
-    resource_class: xlarge # xlarge seems to handle parallel of 5 builds at a time fine
     steps:
       - checkout
-
       # Restore go module cache if there is one
       - restore_cache:
           keys:
             - consul-ent-modcache-v1-{{ checksum "go.mod" }}
-
-      - run: |
-          make tools
-          # restore any go.{mod,sum} files that were updated indirectly
-          git reset --hard HEAD
-
       - run: ./build-support/scripts/build-local.sh
-
       # save dev build to CircleCI
       - store_artifacts:
           path: ./pkg/bin
