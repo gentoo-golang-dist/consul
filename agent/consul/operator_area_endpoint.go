@@ -32,7 +32,7 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 	if err != nil {
 		return err
 	}
-	if rule != nil && !rule.OperatorWrite() {
+	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -131,7 +131,7 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 	if err != nil {
 		return err
 	}
-	if rule != nil && !rule.OperatorRead() {
+	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -165,7 +165,7 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 	if err != nil {
 		return err
 	}
-	if rule != nil && !rule.OperatorRead() {
+	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -201,7 +201,7 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	if err != nil {
 		return err
 	}
-	if rule != nil && !rule.OperatorRead() {
+	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -253,7 +253,7 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 	if err != nil {
 		return err
 	}
-	if rule != nil && !rule.OperatorWrite() {
+	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
