@@ -99,7 +99,7 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 	}
 	err := se.evalInternal(ps, injectedData, enforcementLevel)
 	if err != nil {
-		se.logger.Printf("Sentinel policy evaluation error:%v", err)
+		se.logger.Printf("Sentinel policy evaluation error: %v", err)
 		return false
 	}
 	return true

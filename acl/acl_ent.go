@@ -4,7 +4,24 @@ package acl
 
 import "github.com/hashicorp/consul/sentinel"
 
-// EnterpriseACLConfig stub
+// EnterpriseACLConfig contains common Consul Enterprise specific
+// data needed by the ACL system
 type EnterpriseACLConfig struct {
+	DefaultNamespaceName string
+
 	Sentinel sentinel.Evaluator
+}
+
+func (c *EnterpriseACLConfig) GetSentinel() sentinel.Evaluator {
+	if c == nil {
+		return nil
+	}
+	return c.Sentinel
+}
+
+func (c *EnterpriseACLConfig) GetDefaultNamespaceName() string {
+	if c == nil {
+		return ""
+	}
+	return c.DefaultNamespaceName
 }

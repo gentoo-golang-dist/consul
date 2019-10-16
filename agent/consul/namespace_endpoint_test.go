@@ -687,7 +687,6 @@ func TestNamespaceRPC_List(t *testing.T) {
 		}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out))
 
-		// TODO (namespaces) This will need updating once we do auto-creation of the default namespace
 		require.Len(t, out.Namespaces, 3)
 		require.Equal(t, "bar", out.Namespaces[0].Name)
 		require.Equal(t, "bar", out.Namespaces[0].Description)

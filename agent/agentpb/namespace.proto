@@ -170,7 +170,7 @@ message Namespace {
       
    // ModifyIndex is the latest Raft index at which the Namespace was modified.
    uint64 ModifyIndex = 6
-      [(gogoproto.moretags) = "bexpr:\"-\""];;
+      [(gogoproto.moretags) = "bexpr:\"-\""];
 }
 
 // NamespaceACLConfig is the Namespace specific ACL configuration container
