@@ -34,7 +34,7 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 		return err
 	}
 
-	if rule != nil && !rule.OperatorWrite() {
+	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -65,7 +65,7 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 		return err
 	}
 
-	if rule != nil && !rule.OperatorWrite() {
+	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -92,7 +92,7 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	if rule != nil && !rule.OperatorRead() {
+	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 

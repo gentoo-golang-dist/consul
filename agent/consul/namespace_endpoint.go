@@ -34,7 +34,7 @@ func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.Names
 	// if the token has any permission within that namespace
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && !rule.OperatorRead() {
+	} else if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -67,7 +67,7 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && !rule.OperatorWrite() {
+	} else if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -171,7 +171,7 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && !rule.OperatorWrite() {
+	} else if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -230,7 +230,7 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 	// instead of one OperatorRead check up front.
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && !rule.OperatorRead() {
+	} else if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
