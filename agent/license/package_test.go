@@ -1,9 +1,12 @@
+// +build consulent
+
 package license
 
 import (
 	"fmt"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestPackage_KnownPackages(t *testing.T) {

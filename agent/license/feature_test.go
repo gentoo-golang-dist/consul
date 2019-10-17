@@ -1,9 +1,12 @@
+// +build consulent
+
 package license
 
 import (
 	"encoding/json"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func Test_Features(t *testing.T) {

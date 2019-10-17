@@ -1,3 +1,4 @@
+// +build consulent
 // +build consulprem
 
 package license
