@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -94,7 +95,7 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 
 	if req.Namespace.ACLs != nil {
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
-			_, policy, err := state.ACLPolicyGetByName(nil, name)
+			_, policy, err := state.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMeta())
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
 			}
@@ -113,7 +114,7 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
 
 		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
-			_, role, err := state.ACLRoleGetByName(nil, name)
+			_, role, err := state.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMeta())
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
 			}
@@ -141,11 +142,41 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		return fmt.Errorf("Failed to apply Namespace write request: %v", err)
 	}
 
-	// TODO (namespaces) TODO (acls) purge namespace from ACL cache
-
 	if respErr, ok := respRaw.(error); ok {
 		return respErr
 	}
+
+	if existing == nil && req.Namespace.Name != agentpb.NamespaceDefaultName {
+		policyID, err := lib.GenerateUUID(n.srv.checkPolicyUUID)
+		if err != nil {
+			return fmt.Errorf("Failed to generate namespace-management policy id: %v", err)
+		}
+		raftReq := structs.ACLPolicyBatchSetRequest{
+			Policies: structs.ACLPolicies{
+				&structs.ACLPolicy{
+					ID:             policyID,
+					Name:           "namespace-management",
+					Description:    "Default policy that grants all available privileges within a single namespace",
+					Rules:          structs.ACLPolicyNamespaceManagement,
+					Syntax:         acl.SyntaxCurrent,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: req.Namespace.Name},
+				},
+			},
+		}
+
+		raftReq.Policies[0].SetHash(true)
+
+		raw, err := n.srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &raftReq)
+		if err != nil {
+			return fmt.Errorf("failed to create namespace-management policy: %v", err)
+		}
+
+		if respErr, ok := raw.(error); ok {
+			return fmt.Errorf("failed to create namespace-management policy: %v", respErr)
+		}
+	}
+
+	// TODO (namespaces) TODO (acls) purge namespace from ACL cache
 
 	_, ns, err := n.srv.fsm.State().NamespaceRead(nil, req.Namespace.Name)
 	if err != nil {

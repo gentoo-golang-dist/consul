@@ -431,6 +431,12 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Len(t, ns.ACLs.RoleDefaults, 1)
 		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 		require.Nil(t, ns.DeletedAt)
+
+		_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{Namespace: "created"})
+		require.NoError(t, err)
+		require.NotNil(t, policy)
+		require.Equal(t, "created", policy.Namespace)
+		require.Equal(t, structs.ACLPolicyNamespaceManagement, policy.Rules)
 	})
 
 	t.Run("Create Deleted", func(t *testing.T) {

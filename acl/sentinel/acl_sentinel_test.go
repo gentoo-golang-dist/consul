@@ -31,7 +31,7 @@ EOF
 
 	logger := log.New(os.Stderr, "", log.LstdFlags)
 	validator := sentinel.New(logger)
-	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.EnterpriseACLConfig{Sentinel: validator})
+	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.EnterpriseACLConfig{Sentinel: validator}, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestACLPolicy_Sentinel_JSON(t *testing.T) {
 			Policy:         acl.PolicyWrite,
 			EnterpriseRule: acl.EnterpriseRule{Sentinel: acl.Sentinel{Code: "import \"time\"\n\t\tmain = rule { time.hour > 8 }"}},
 		}}}}
-	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, nil)
+	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, nil, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

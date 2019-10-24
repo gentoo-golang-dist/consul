@@ -58,7 +58,7 @@ func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {
 	var req agentpb.NamespaceRaftWriteRequest
-	if err := agentpb.Decode(buf, &req); err != nil {
+	if err := structs.DecodeProto(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode namespace write request: %v", err))
 	}
 
@@ -70,7 +70,7 @@ func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
 	var req agentpb.NamespaceRaftDeleteRequest
-	if err := agentpb.Decode(buf, &req); err != nil {
+	if err := structs.DecodeProto(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode namespace delete request: %v", err))
 	}
 

@@ -430,9 +430,10 @@ func TestPolicySourceParseEnt(t *testing.T) {
 	// }
 
 	type policyTest struct {
-		Rules    string
-		Expected *Policy
-		Err      string
+		Rules           string
+		PolicyNamespace string
+		Expected        *Policy
+		Err             string
 	}
 
 	cases := map[string]policyTest{
@@ -477,9 +478,30 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			`,
 			Err: `"main" rule was not found`,
 		},
+		"Implicit-Namespace": policyTest{
+			Rules:           `acl = "write"`,
+			PolicyNamespace: "foo",
+			Expected: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Namespaces: []*NamespaceRule{
+						&NamespaceRule{
+							Namespace: "foo",
+							PolicyRules: PolicyRules{
+								ACL: "write",
+							},
+						},
+					},
+				},
+			},
+		},
 		"Operator-in-Namespace": policyTest{
 			Rules: `namespace "foo" { operator = "read"}`,
 			Err:   "operator rules are not allowed in namespaced policies",
+		},
+		"Operator-in-Implicit-Namespace": policyTest{
+			Rules:           `operator = "read"`,
+			PolicyNamespace: "foo",
+			Err:             "operator rules are not allowed in namespaced policies",
 		},
 		"Operator-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { operator = "read"}`,
@@ -489,6 +511,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			Rules: `namespace "foo" { keyring = "read"}`,
 			Err:   "keyring rules are not allowed in namespaced policies",
 		},
+		"Keyring-in-Implicit-Namespace": policyTest{
+			Rules:           `keyring = "read"`,
+			PolicyNamespace: "foo",
+			Err:             "keyring rules are not allowed in namespaced policies",
+		},
 		"Keyring-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { keyring = "read"}`,
 			Err:   "keyring rules are not allowed in namespaced policies",
@@ -496,6 +523,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		"Event-in-Namespace": policyTest{
 			Rules: `namespace "foo" { event "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
+		},
+		"Event-in-Implicit-Namespace": policyTest{
+			Rules:           `event "foo" { policy = "read" }`,
+			PolicyNamespace: "foo",
+			Err:             "event rules are not allowed in namespaced policies",
 		},
 		"Event-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { event "foo" { policy = "read"}}`,
@@ -505,6 +537,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			Rules: `namespace "foo" { event_prefix "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
 		},
+		"Event-Prefix-in-Implicit-Namespace": policyTest{
+			Rules:           `event_prefix "foo" { policy = "read"}`,
+			PolicyNamespace: "foo",
+			Err:             "event rules are not allowed in namespaced policies",
+		},
 		"Event-Prefix-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { event_prefix "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
@@ -512,6 +549,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		"PreparedQuery-in-Namespace": policyTest{
 			Rules: `namespace "foo" { query "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
+		},
+		"PreparedQuery-in-Implicit-Namespace": policyTest{
+			Rules:           `query "foo" { policy = "read"}`,
+			PolicyNamespace: "foo",
+			Err:             "prepared query rules are not allowed in namespaced policies",
 		},
 		"PreparedQuery-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { query "foo" { policy = "read"}}`,
@@ -521,6 +563,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			Rules: `namespace "foo" { query_prefix "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
 		},
+		"PreparedQuery-Prefix-in-Implicit-Namespace": policyTest{
+			Rules:           `query_prefix "foo" { policy = "read"}`,
+			PolicyNamespace: "foo",
+			Err:             "prepared query rules are not allowed in namespaced policies",
+		},
 		"PreparedQuery-Prefix-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { query_prefix "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
@@ -528,6 +575,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		"Agent-in-Namespace": policyTest{
 			Rules: `namespace "foo" { agent "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
+		},
+		"Agent-in-Implicit-Namespace": policyTest{
+			Rules:           `agent "foo" { policy = "read"}`,
+			PolicyNamespace: "foo",
+			Err:             "agent rules are not allowed in namespaced policies",
 		},
 		"Agent-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { agent "foo" { policy = "read"}}`,
@@ -537,6 +589,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			Rules: `namespace "foo" { agent_prefix "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
 		},
+		"Agent-Prefix-in-Implicit-Namespace": policyTest{
+			Rules:           `agent_prefix "foo" { policy = "read"}`,
+			PolicyNamespace: "foo",
+			Err:             "agent rules are not allowed in namespaced policies",
+		},
 		"Agent-Prefix-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { agent_prefix "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
@@ -544,6 +601,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		"NodeWrite-in-Namespace": policyTest{
 			Rules: `namespace "foo" { node "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
+		},
+		"NodeWrite-in-Implicit-Namespace": policyTest{
+			Rules:           `node "foo" { policy = "write"}`,
+			PolicyNamespace: "foo",
+			Err:             "namespace policies may not grant write privileges to nodes",
 		},
 		"NodeWrite-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { node "foo" { policy = "write"}}`,
@@ -553,9 +615,24 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			Rules: `namespace "foo" { node_prefix "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
 		},
+		"NodeWrite-Prefix-in-Implicit-Namespace": policyTest{
+			Rules:           `node_prefix "foo" { policy = "write"}`,
+			PolicyNamespace: "foo",
+			Err:             "namespace policies may not grant write privileges to nodes",
+		},
 		"NodeWrite-Prefix-in-Namespace-Prefix": policyTest{
 			Rules: `namespace_prefix "foo" { node_prefix "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
+		},
+		"Namespace-Prefix-in-Implicit-Namespace": policyTest{
+			Rules:           `namespace_prefix "foo" { acl = "write" }`,
+			PolicyNamespace: "foo",
+			Err:             "Invalid policy rules: namespaced policy cannot use namespace_prefix rules",
+		},
+		"Other-Namespace-in-Implicit-Namespace": policyTest{
+			Rules:           `namespace "bar" { acl = "write"}`,
+			PolicyNamespace: "foo",
+			Err:             "Invalid policy rules: namespaced policy cannot define rules for other namespaces",
 		},
 	}
 
@@ -569,7 +646,14 @@ func TestPolicySourceParseEnt(t *testing.T) {
 				DefaultNamespaceName: "default",
 				Sentinel:             sentinel.New(testutil.TestLogger(t)),
 			}
-			actual, err := NewPolicyFromSource("", 0, tc.Rules, SyntaxCurrent, entConf)
+			var entMeta *EnterprisePolicyMeta
+			if tc.PolicyNamespace != "" {
+				entMeta = &EnterprisePolicyMeta{
+					Namespace: tc.PolicyNamespace,
+				}
+			}
+
+			actual, err := NewPolicyFromSource("", 0, tc.Rules, SyntaxCurrent, entConf, entMeta)
 			if tc.Err != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.Err)

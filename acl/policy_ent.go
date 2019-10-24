@@ -6,12 +6,17 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/sentinel"
+	"github.com/hashicorp/hcl"
 )
 
 // Sentinel defines a snippet of Sentinel code that can be attached to a policy.
 type Sentinel struct {
 	Code             string
 	EnforcementLevel string
+}
+
+type EnterprisePolicyMeta struct {
+	Namespace string
 }
 
 // EnterprisePolicy stub
@@ -234,4 +239,51 @@ func (p *PolicyRules) anyReadAccess() bool {
 	}
 
 	return false
+}
+
+func decodeRules(rules string, conf *EnterpriseACLConfig, meta *EnterprisePolicyMeta) (*Policy, error) {
+	p := &Policy{}
+
+	if err := hcl.Decode(p, rules); err != nil {
+		return nil, fmt.Errorf("Failed to parse ACL rules: %v", err)
+	}
+
+	if conf != nil && meta != nil && conf.DefaultNamespaceName != meta.Namespace {
+		// namespaces policies need some special treatment
+		//
+		// 1. namespace_prefix is not allowed
+		// 2. All namespace rules must target the given namespace
+		// 3. All top-level rules must be mapped to the given namespace
+		//
+		// For 1 & 2 in order to delegate ACL management those with acl:write privileges within a namespace
+		// must not be able to create policies that would grant permissions in other namespaces (privilege escalation)
+		//
+		// For #3 we may eventually merge this Policy in with other policies that have come from other namespaces
+		// and therefore need to put things right now by taking all those rules and synthesizing a new NamespaceRule
+		//
+
+		if len(p.EnterprisePolicyRules.NamespacePrefixes) > 0 {
+			return nil, fmt.Errorf("Invalid policy rules: namespaced policy cannot use namespace_prefix rules")
+		}
+
+		for _, nsRule := range p.EnterprisePolicyRules.Namespaces {
+			if nsRule.Namespace != meta.Namespace {
+				return nil, fmt.Errorf("Invalid policy rules: namespaced policy cannot define rules for other namespaces")
+			}
+		}
+
+		// when the implicit namespace of the top-level rules is not the default namespace then we need
+		// to massage things a bit to put them in a namespace rule.
+
+		nsRule := &NamespaceRule{
+			Namespace:   meta.Namespace,
+			PolicyRules: p.PolicyRules,
+		}
+
+		p.EnterprisePolicyRules.Namespaces = append(p.EnterprisePolicyRules.Namespaces, nsRule)
+		// wipe out the rules at the top level
+		p.PolicyRules = PolicyRules{}
+	}
+
+	return p, nil
 }

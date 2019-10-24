@@ -1,0 +1,2195 @@
+// +build consulent
+
+package consul
+
+import (
+	"net/rpc"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+)
+
+//
+// NOTES:
+//
+// In general the tests in this file are meant to exercise consul enterprise specific functionality only.
+// These are not meant as a full replacement for the other acl tests in acl_endpoint_test.go
+
+type entACLEndpointServer struct {
+	srv   *Server
+	codec rpc.ClientCodec
+	dir   string
+}
+
+func upsertTestCustomizedNamespace(codec rpc.ClientCodec, secret, datacenter, name string, modify func(*agentpb.Namespace)) (*agentpb.Namespace, error) {
+	req := agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name: name,
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     agentpb.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&req.Namespace)
+	}
+
+	var out agentpb.Namespace
+
+	err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &req, &out)
+	if err != nil {
+		return nil, err
+	}
+
+	return &out, nil
+}
+
+func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
+	success := false
+
+	dir, srv := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLTokenMinExpirationTTL = 10 * time.Millisecond
+		c.ACLTokenMaxExpirationTTL = 5 * time.Second
+	})
+
+	defer func() {
+		if !success {
+			os.RemoveAll(dir)
+			srv.Shutdown()
+		}
+	}()
+
+	codec := rpcClient(t, srv)
+
+	defer func() {
+		if !success {
+			codec.Close()
+		}
+	}()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+
+	_, err := upsertTestCustomizedNamespace(codec, "root", "dc1", "foo", func(ns *agentpb.Namespace) {
+		ns.Description = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedNamespace(codec, "root", "dc1", "bar", func(ns *agentpb.Namespace) {
+		ns.Description = "bar"
+	})
+	require.NoError(t, err)
+
+	success = true
+
+	return &entACLEndpointServer{
+		srv:   srv,
+		codec: codec,
+		dir:   dir,
+	}
+}
+
+func (s *entACLEndpointServer) Close() {
+	s.codec.Close()
+	s.srv.Shutdown()
+	os.RemoveAll(s.dir)
+}
+
+// This test is mainly to ensure that the bootstrap generated token is put explicitly into the default namespace
+func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
+	t.Parallel()
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// Expect an error initially since ACL bootstrap is not initialized.
+	arg := structs.DCSpecificRequest{
+		Datacenter: "dc1",
+	}
+	var out structs.ACLToken
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
+	require.Equal(t, agentpb.NamespaceDefaultName, out.EnterpriseMeta.Namespace)
+}
+
+func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	nsToken, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("namespaced-token", func(t *testing.T) {
+		req := structs.ACLTokenGetRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			TokenIDType:    structs.ACLTokenAccessor,
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLTokenResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, nsToken, resp.Token)
+	})
+
+	t.Run("namespaced-token-redacted", func(t *testing.T) {
+		req := structs.ACLTokenGetRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			TokenIDType:    structs.ACLTokenAccessor,
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLTokenResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.NoError(t, err)
+
+		expected := &structs.ACLToken{}
+		*expected = *nsToken
+		expected.SecretID = redactedToken
+
+		require.Equal(t, expected, resp.Token)
+	})
+
+	t.Run("namespaced-token-not-found", func(t *testing.T) {
+		req := structs.ACLTokenGetRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			TokenIDType:    structs.ACLTokenAccessor,
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		}
+
+		resp := structs.ACLTokenResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.NoError(t, err)
+		require.Nil(t, resp.Token)
+	})
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLTokenGetRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			TokenIDType:    structs.ACLTokenAccessor,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		}
+
+		resp := structs.ACLTokenResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Nil(t, resp.Token)
+	})
+
+	t.Run("namespaced-retrieve-by-secret", func(t *testing.T) {
+		req := structs.ACLTokenGetRequest{
+			Datacenter:  "dc1",
+			TokenID:     nsToken.SecretID,
+			TokenIDType: structs.ACLTokenSecret,
+		}
+
+		resp := structs.ACLTokenResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, nsToken, resp.Token)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	nsToken, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				AccessorID:     nsToken.AccessorID,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenClone", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Empty(t, resp.AccessorID)
+	})
+
+	t.Run("namespaced-token-not-found", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				AccessorID:     nsToken.AccessorID,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenClone", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "not found")
+	})
+
+	t.Run("namespace-copy", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				AccessorID:     nsToken.AccessorID,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenClone", &req, &resp)
+		require.NoError(t, err)
+		require.NotEmpty(t, resp.AccessorID)
+		require.NotEmpty(t, resp.SecretID)
+		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+	bazACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "baz" { acl = "write" }`)
+	require.NoError(t, err)
+
+	testRole, err := upsertTestRole(s.codec, "root", "dc1")
+	require.NoError(t, err)
+	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					&structs.ACLServiceIdentity{
+						ServiceName: "foo",
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Empty(t, resp.AccessorID)
+	})
+
+	t.Run("namespace-not-found", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					&structs.ACLServiceIdentity{
+						ServiceName: "foo",
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+			},
+			WriteRequest: structs.WriteRequest{Token: bazACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"baz\" does not exist")
+	})
+
+	t.Run("policy-not-in-namespace", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				Policies: []structs.ACLTokenPolicyLink{
+					structs.ACLTokenPolicyLink{
+						ID: structs.ACLPolicyGlobalManagementID,
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such ACL policy with ID")
+
+		req.ACLToken.Policies[0].ID = ""
+		req.ACLToken.Policies[0].Name = "global-management"
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such ACL policy with name")
+	})
+
+	t.Run("role-not-in-namespace", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				Roles: []structs.ACLTokenRoleLink{
+					structs.ACLTokenRoleLink{
+						ID: testRole.ID,
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such ACL role with ID")
+
+		req.ACLToken.Roles[0].ID = ""
+		req.ACLToken.Roles[0].Name = testRole.Name
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such ACL role with name")
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					&structs.ACLServiceIdentity{
+						ServiceName: "foo",
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.NoError(t, err)
+		require.NotEmpty(t, resp.AccessorID)
+		require.NotEmpty(t, resp.SecretID)
+		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	nsToken, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission denied", func(t *testing.T) {
+		req := structs.ACLTokenDeleteRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		var resp string
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenDelete", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Empty(t, resp)
+	})
+
+	t.Run("token-not-in-namespace", func(t *testing.T) {
+		req := structs.ACLTokenDeleteRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		var resp string
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenDelete", &req, &resp)
+		require.NoError(t, err)
+		require.Empty(t, resp)
+
+		_, token, err := s.srv.fsm.State().ACLTokenGetByAccessor(nil, nsToken.AccessorID, nil)
+		require.NoError(t, err)
+		require.NotNil(t, token)
+		require.Equal(t, "foo", token.Namespace)
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		req := structs.ACLTokenDeleteRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		var resp string
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenDelete", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, nsToken.AccessorID, resp)
+
+		_, token, err := s.srv.fsm.State().ACLTokenGetByAccessor(nil, nsToken.AccessorID, nil)
+		require.NoError(t, err)
+		require.Nil(t, token)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	var nsTokens []*structs.ACLToken
+	for i := 0; i < 5; i++ {
+		token, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
+			token.Namespace = "foo"
+		})
+		require.NoError(t, err)
+		nsTokens = append(nsTokens, token)
+	}
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("all-filtered", func(t *testing.T) {
+		req := structs.ACLTokenListRequest{
+			Datacenter:     "dc1",
+			IncludeLocal:   true,
+			IncludeGlobal:  true,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+		}
+
+		resp := structs.ACLTokenListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenList", &req, &resp)
+		require.NoError(t, err)
+		require.Empty(t, resp.Tokens)
+	})
+
+	t.Run("all-tokens", func(t *testing.T) {
+		req := structs.ACLTokenListRequest{
+			Datacenter:     "dc1",
+			IncludeLocal:   true,
+			IncludeGlobal:  true,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+		}
+
+		resp := structs.ACLTokenListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenList", &req, &resp)
+		require.NoError(t, err)
+		// 5 from namespace foo, 2 in default that we created + master + anon
+		require.Len(t, resp.Tokens, 9)
+	})
+
+	t.Run("namespace-tokens", func(t *testing.T) {
+		req := structs.ACLTokenListRequest{
+			Datacenter:     "dc1",
+			IncludeLocal:   true,
+			IncludeGlobal:  true,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+		}
+
+		resp := structs.ACLTokenListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenList", &req, &resp)
+		require.NoError(t, err)
+		// 5 from namespace foo
+		require.Len(t, resp.Tokens, 5)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLPolicyGetRequest{
+			Datacenter:     "dc1",
+			PolicyID:       structs.ACLPolicyGlobalManagementID,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		}
+
+		resp := structs.ACLPolicyResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Nil(t, resp.Policy)
+	})
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		req := structs.ACLPolicyGetRequest{
+			Datacenter:     "dc1",
+			PolicyID:       structs.ACLPolicyGlobalManagementID,
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLPolicyResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
+		require.NoError(t, err)
+		require.Nil(t, resp.Policy)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLPolicyGetRequest{
+			Datacenter:     "dc1",
+			PolicyID:       fooPolicy.ID,
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLPolicyResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooPolicy, resp.Policy)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	barPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "bar"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("unrestricted", func(t *testing.T) {
+		req := structs.ACLPolicyBatchGetRequest{
+			Datacenter:   "dc1",
+			PolicyIDs:    []string{fooPolicy.ID, barPolicy.ID, structs.ACLPolicyGlobalManagementID},
+			QueryOptions: structs.QueryOptions{Token: "root"},
+		}
+
+		resp := structs.ACLPolicyBatchResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyBatchRead", &req, &resp)
+		require.NoError(t, err)
+		require.Len(t, resp.Policies, 3)
+	})
+
+	t.Run("filtered", func(t *testing.T) {
+		req := structs.ACLPolicyBatchGetRequest{
+			Datacenter:   "dc1",
+			PolicyIDs:    []string{fooPolicy.ID, barPolicy.ID, structs.ACLPolicyGlobalManagementID},
+			QueryOptions: structs.QueryOptions{Token: fooACLRead.SecretID},
+		}
+
+		resp := structs.ACLPolicyBatchResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyBatchRead", &req, &resp)
+		require.NoError(t, err)
+		require.Len(t, resp.Policies, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				Name:           "foo-acl-read",
+				Rules:          `acl = "read"`,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				Name:           "foo-acl-read",
+				Rules:          `acl = "read"`,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+	})
+
+	t.Run("non-unique-names-cross-ns", func(t *testing.T) {
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				Name: "global-management",
+				// this also is a nice check to ensure that namespace polices may optionally specify the outer namespace block
+				Rules:          `namespace "foo" {acl = "read"}`,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.NoError(t, err)
+		require.NotEmpty(t, resp.ID)
+		require.Equal(t, "foo", resp.Namespace)
+
+		getReq := structs.ACLPolicyGetRequest{
+			Datacenter:     "dc1",
+			PolicyID:       resp.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLPolicyResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &getReq, &getResp))
+		require.Equal(t, &resp, getResp.Policy)
+	})
+
+	t.Run("namespace-change", func(t *testing.T) {
+		fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+			policy.Namespace = "foo"
+		})
+		require.NoError(t, err)
+
+		// this policy was inserted into the foo namespace in a previous subtest - now we want to modify it.
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				ID:             fooPolicy.ID,
+				Name:           fooPolicy.Name,
+				Rules:          `acl = "read"`,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Changing an ACL policies' namespace is not permitted")
+	})
+
+	t.Run("invalid-rules", func(t *testing.T) {
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				Name:           "invalid-rules",
+				Rules:          `namespace "bar" { acl = "read" }`,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "namespaced policy cannot define rules for other namespaces")
+
+		req.Policy.Rules = `keyring = "write"`
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "keyring rules are not allowed in namespaced policies")
+
+		req.Policy.Rules = `namespace_prefix "foo" { acl = "write" }`
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "namespaced policy cannot use namespace_prefix rules")
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLPolicyDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			PolicyID:       fooPolicy.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := ""
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyDelete", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("policy-not-in-ns", func(t *testing.T) {
+		req := structs.ACLPolicyDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			PolicyID:       fooPolicy.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := ""
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyDelete", &req, &resp)
+		require.NoError(t, err)
+		require.Empty(t, resp)
+
+		getReq := structs.ACLPolicyGetRequest{
+			Datacenter:     "dc1",
+			PolicyID:       fooPolicy.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLPolicyResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &getReq, &getResp))
+		require.NotNil(t, getResp.Policy)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLPolicyDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
+			PolicyID:       fooPolicy.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := ""
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyDelete", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooPolicy.Name, resp)
+
+		getReq := structs.ACLPolicyGetRequest{
+			Datacenter:     "dc1",
+			PolicyID:       fooPolicy.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLPolicyResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &getReq, &getResp))
+		require.Nil(t, getResp.Policy)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	_, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "bar"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		req := structs.ACLPolicyListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLPolicyListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyList", &req, &resp)
+		require.NoError(t, err)
+		// global-management + the 2 we just inserted and the 1 inserted when creating the fooACLRead token + 2 for the foo/bar namespaces
+		require.Len(t, resp.Policies, 6)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		req := structs.ACLPolicyListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLPolicyBatchResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyList", &req, &resp)
+		require.NoError(t, err)
+		// just the two we have permissions to see
+		require.Len(t, resp.Policies, 2)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		req := structs.ACLPolicyListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLPolicyBatchResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyList", &req, &resp)
+		require.NoError(t, err)
+		// just the two from the target namespace
+		require.Len(t, resp.Policies, 2)
+	})
+}
+
+// NOTE: ACL.PolicyResolve carries no modifications whatsoever for enterprise specific features and really just
+// uses the ACLResolver to determine the list of policies for a given identity. Therefore no special testing
+// will be done here but rather the ACLResolver will have enterprise specific tests.
+
+func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleID:         fooRole.ID,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLRoleResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Nil(t, resp.Role)
+	})
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		req := structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleID:         fooRole.ID,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := structs.ACLRoleResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		require.NoError(t, err)
+		require.Nil(t, resp.Role)
+
+		req.RoleID = ""
+		req.RoleName = fooRole.Name
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		require.NoError(t, err)
+		require.Nil(t, resp.Role)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleID:         fooRole.ID,
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLRoleResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooRole, resp.Role)
+
+		req.RoleID = ""
+		req.RoleName = fooRole.Name
+		resp = structs.ACLRoleResponse{}
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooRole, resp.Role)
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	defaultRole, err := upsertTestRole(s.codec, "root", "dc1")
+	require.NoError(t, err)
+
+	fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	barRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("unrestricted", func(t *testing.T) {
+		req := structs.ACLRoleBatchGetRequest{
+			Datacenter:   "dc1",
+			RoleIDs:      []string{fooRole.ID, barRole.ID, defaultRole.ID},
+			QueryOptions: structs.QueryOptions{Token: "root"},
+		}
+
+		resp := structs.ACLRoleBatchResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleBatchRead", &req, &resp)
+		require.NoError(t, err)
+		require.Len(t, resp.Roles, 3)
+	})
+
+	t.Run("filtered", func(t *testing.T) {
+		req := structs.ACLRoleBatchGetRequest{
+			Datacenter:   "dc1",
+			RoleIDs:      []string{fooRole.ID, barRole.ID, defaultRole.ID},
+			QueryOptions: structs.QueryOptions{Token: fooACLRead.SecretID},
+		}
+
+		resp := structs.ACLRoleBatchResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleBatchRead", &req, &resp)
+		require.NoError(t, err)
+		require.Len(t, resp.Roles, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name:           "foo-acl-read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLRole{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name:           "foo-acl-read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLRole{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+	})
+
+	t.Run("non-unique-names-cross-ns", func(t *testing.T) {
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name:           "test",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		fooRole := structs.ACLRole{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &fooRole)
+		require.NoError(t, err)
+		require.NotEmpty(t, fooRole.ID)
+		require.Equal(t, "foo", fooRole.Namespace)
+
+		req = structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name:           "test",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		barRole := structs.ACLRole{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &barRole)
+		require.NoError(t, err)
+		require.NotEmpty(t, barRole.ID)
+		require.Equal(t, "bar", barRole.Namespace)
+
+		getReq := structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleName:       "test",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		rfooRole := structs.ACLRoleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &getReq, &rfooRole))
+		require.Equal(t, &fooRole, rfooRole.Role)
+
+		getReq = structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleName:       "test",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			QueryOptions:   structs.QueryOptions{Token: barACLWrite.SecretID},
+		}
+
+		rbarRole := structs.ACLRoleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &getReq, &rbarRole))
+		require.Equal(t, &barRole, rbarRole.Role)
+	})
+
+	t.Run("namespace-change", func(t *testing.T) {
+		fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+			role.Namespace = "foo"
+		})
+		require.NoError(t, err)
+
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				ID:             fooRole.ID,
+				Name:           fooRole.Name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLRole{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Changing an ACL role's namespace is not permitted")
+	})
+
+	t.Run("policy-not-found-in-ns", func(t *testing.T) {
+		fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
+			policy.Namespace = "foo"
+		})
+		require.NoError(t, err)
+
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name: "invalid-link",
+				Policies: []structs.ACLRolePolicyLink{
+					structs.ACLRolePolicyLink{
+						ID: fooPolicy.ID,
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLRole{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such policy with ID")
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLRoleDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			RoleID:         fooRole.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := ""
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleDelete", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("role-not-in-ns", func(t *testing.T) {
+		req := structs.ACLRoleDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			RoleID:         fooRole.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := ""
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleDelete", &req, &resp)
+		require.NoError(t, err)
+		require.Empty(t, resp)
+
+		getReq := structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleID:         fooRole.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLRoleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &getReq, &getResp))
+		require.NotNil(t, getResp.Role)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLRoleDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
+			RoleID:         fooRole.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := ""
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleDelete", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooRole.Name, resp)
+
+		getReq := structs.ACLRoleGetRequest{
+			Datacenter:     "dc1",
+			RoleID:         fooRole.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLRoleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &getReq, &getResp))
+		require.Nil(t, getResp.Role)
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	_, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		req := structs.ACLRoleListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLRoleListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleList", &req, &resp)
+		require.NoError(t, err)
+		// both the ones we just inserted from both namespaces
+		require.Len(t, resp.Roles, 2)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		req := structs.ACLRoleListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLRoleListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleList", &req, &resp)
+		require.NoError(t, err)
+		// just the one we have permissions to see
+		require.Len(t, resp.Roles, 1)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		req := structs.ACLRoleListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLRoleListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleList", &req, &resp)
+		require.NoError(t, err)
+		// just the one from the target namespace
+		require.Len(t, resp.Roles, 1)
+	})
+}
+
+// NOTE: ACL.RoleResolve carries no modifications whatsoever for enterprise specific features and really just
+// uses the ACLResolver to determine the list of roles for a given identity. Therefore no special testing
+// will be done here but rather the ACLResolver will have enterprise specific tests.
+
+func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLAuthMethodGetRequest{
+			Datacenter:     "dc1",
+			AuthMethodName: fooMethod.Name,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLAuthMethodResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Nil(t, resp.AuthMethod)
+	})
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		req := structs.ACLAuthMethodGetRequest{
+			Datacenter:     "dc1",
+			AuthMethodName: fooMethod.Name,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := structs.ACLAuthMethodResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
+		require.NoError(t, err)
+		require.Nil(t, resp.AuthMethod)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLAuthMethodGetRequest{
+			Datacenter:     "dc1",
+			AuthMethodName: fooMethod.Name,
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLAuthMethodResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooMethod, resp.AuthMethod)
+	})
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name:           "foo",
+				Type:           "testing",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name:           "foo",
+				Type:           "testing",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+	})
+
+	t.Run("non-unique-names-cross-ns", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name:           "foo",
+				Type:           "testing",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		fooMethod := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &fooMethod)
+		require.NoError(t, err)
+		require.Equal(t, "foo", fooMethod.Name)
+		require.Equal(t, "foo", fooMethod.Namespace)
+
+		req.AuthMethod.Namespace = "bar"
+		req.WriteRequest.Token = barACLWrite.SecretID
+
+		barMethod := structs.ACLAuthMethod{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &barMethod)
+		require.NoError(t, err)
+		require.Equal(t, "foo", barMethod.Name)
+		require.Equal(t, "bar", barMethod.Namespace)
+
+		hasMethodInNamespace := func(t *testing.T, name, namespace string) {
+			t.Helper()
+			req := structs.ACLAuthMethodGetRequest{
+				Datacenter:     "dc1",
+				AuthMethodName: name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+				QueryOptions:   structs.QueryOptions{Token: "root"},
+			}
+
+			resp := structs.ACLAuthMethodResponse{}
+
+			require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp))
+			require.Equal(t, name, resp.AuthMethod.Name)
+			require.Equal(t, namespace, resp.AuthMethod.Namespace)
+		}
+
+		hasMethodInNamespace(t, "foo", "foo")
+		hasMethodInNamespace(t, "foo", "bar")
+	})
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLAuthMethodDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			AuthMethodName: fooMethod.Name,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := false
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodDelete", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("method-not-in-ns", func(t *testing.T) {
+		req := structs.ACLAuthMethodDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			AuthMethodName: fooMethod.Name,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := false
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodDelete", &req, &resp)
+		require.NoError(t, err)
+		require.False(t, resp)
+
+		getReq := structs.ACLAuthMethodGetRequest{
+			Datacenter:     "dc1",
+			AuthMethodName: fooMethod.Name,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLAuthMethodResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &getReq, &getResp))
+		require.NotNil(t, getResp.AuthMethod)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLAuthMethodDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
+			AuthMethodName: fooMethod.Name,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := false
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodDelete", &req, &resp)
+		require.NoError(t, err)
+		require.True(t, resp)
+
+		getReq := structs.ACLAuthMethodGetRequest{
+			Datacenter:     "dc1",
+			AuthMethodName: fooMethod.Name,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLAuthMethodResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &getReq, &getResp))
+		require.Nil(t, getResp.AuthMethod)
+	})
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	_, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		req := structs.ACLAuthMethodListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLAuthMethodListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodList", &req, &resp)
+		require.NoError(t, err)
+		// both the ones we just inserted from both namespaces
+		require.Len(t, resp.AuthMethods, 2)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		req := structs.ACLAuthMethodListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLAuthMethodListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodList", &req, &resp)
+		require.NoError(t, err)
+		// just the one we have permissions to see
+		require.Len(t, resp.AuthMethods, 1)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		req := structs.ACLAuthMethodListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLAuthMethodListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodList", &req, &resp)
+		require.NoError(t, err)
+		// just the one from the target namespace
+		require.Len(t, resp.AuthMethods, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	fooRule, err := upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindName = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLBindingRuleGetRequest{
+			Datacenter:     "dc1",
+			BindingRuleID:  fooRule.ID,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLBindingRuleResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+		require.Nil(t, resp.BindingRule)
+	})
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		req := structs.ACLBindingRuleGetRequest{
+			Datacenter:     "dc1",
+			BindingRuleID:  fooRule.ID,
+			QueryOptions:   structs.QueryOptions{Token: barACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := structs.ACLBindingRuleResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
+		require.NoError(t, err)
+		require.Nil(t, resp.BindingRule)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLBindingRuleGetRequest{
+			Datacenter:     "dc1",
+			BindingRuleID:  fooRule.ID,
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLBindingRuleResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
+		require.NoError(t, err)
+		require.Equal(t, fooRule, resp.BindingRule)
+	})
+
+}
+func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	barMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLBindingRuleSetRequest{
+			Datacenter: "dc1",
+			BindingRule: structs.ACLBindingRule{
+				BindName:       "foo",
+				BindType:       structs.BindingRuleBindTypeService,
+				AuthMethod:     fooMethod.Name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: barACLWrite.SecretID},
+		}
+
+		resp := structs.ACLBindingRule{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		req := structs.ACLBindingRuleSetRequest{
+			Datacenter: "dc1",
+			BindingRule: structs.ACLBindingRule{
+				BindName:       "foo",
+				BindType:       structs.BindingRuleBindTypeService,
+				AuthMethod:     fooMethod.Name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLBindingRule{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+	})
+
+	t.Run("auth-method-not-in-ns", func(t *testing.T) {
+		req := structs.ACLBindingRuleSetRequest{
+			Datacenter: "dc1",
+			BindingRule: structs.ACLBindingRule{
+				BindName:       "foo",
+				BindType:       structs.BindingRuleBindTypeService,
+				AuthMethod:     barMethod.Name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		resp := structs.ACLBindingRule{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "cannot find auth method with name")
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLBindingRuleSetRequest{
+			Datacenter: "dc1",
+			BindingRule: structs.ACLBindingRule{
+				BindName:       "foo",
+				BindType:       structs.BindingRuleBindTypeService,
+				AuthMethod:     fooMethod.Name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
+		}
+
+		fooRule := structs.ACLBindingRule{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &fooRule)
+		require.NoError(t, err)
+		require.Equal(t, "foo", fooRule.BindName)
+		require.Equal(t, "foo", fooRule.Namespace)
+
+		getReq := structs.ACLBindingRuleGetRequest{
+			Datacenter:     "dc1",
+			BindingRuleID:  fooRule.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+		}
+
+		resp := structs.ACLBindingRuleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &getReq, &resp))
+		require.Equal(t, &fooRule, resp.BindingRule)
+	})
+
+	t.Run("namespace-change", func(t *testing.T) {
+		req := structs.ACLBindingRuleSetRequest{
+			Datacenter: "dc1",
+			BindingRule: structs.ACLBindingRule{
+				BindName:       "foo",
+				BindType:       structs.BindingRuleBindTypeService,
+				AuthMethod:     fooMethod.Name,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+
+		fooRule := structs.ACLBindingRule{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &fooRule)
+		require.NoError(t, err)
+		require.Equal(t, "foo", fooRule.BindName)
+		require.Equal(t, "foo", fooRule.Namespace)
+
+		req.BindingRule.ID = fooRule.ID
+		req.BindingRule.Namespace = "bar"
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &structs.ACLBindingRule{})
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Changing an ACL binding rule's namespace is not permitted")
+	})
+}
+func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	fooRule, err := upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindName = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("permission-denied", func(t *testing.T) {
+		req := structs.ACLBindingRuleDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			BindingRuleID:  fooRule.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := false
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleDelete", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("rule-not-in-ns", func(t *testing.T) {
+		req := structs.ACLBindingRuleDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
+			BindingRuleID:  fooRule.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}
+
+		resp := false
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleDelete", &req, &resp)
+		require.NoError(t, err)
+		require.False(t, resp)
+
+		getReq := structs.ACLBindingRuleGetRequest{
+			Datacenter:     "dc1",
+			BindingRuleID:  fooRule.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLBindingRuleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &getReq, &getResp))
+		require.NotNil(t, getResp.BindingRule)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		req := structs.ACLBindingRuleDeleteRequest{
+			Datacenter:     "dc1",
+			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
+			BindingRuleID:  fooRule.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := false
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleDelete", &req, &resp)
+		require.NoError(t, err)
+		require.True(t, resp)
+
+		getReq := structs.ACLBindingRuleGetRequest{
+			Datacenter:     "dc1",
+			BindingRuleID:  fooRule.ID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
+		}
+
+		getResp := structs.ACLBindingRuleResponse{}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &getReq, &getResp))
+		require.Nil(t, getResp.BindingRule)
+	})
+}
+func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	barMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindName = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = barMethod.Name
+		rule.BindName = "bar"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		req := structs.ACLBindingRuleListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLBindingRuleListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleList", &req, &resp)
+		require.NoError(t, err)
+		// both the ones we just inserted from both namespaces
+		require.Len(t, resp.BindingRules, 2)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		req := structs.ACLBindingRuleListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		}
+
+		resp := structs.ACLBindingRuleListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleList", &req, &resp)
+		require.NoError(t, err)
+		// just the one we have permissions to see
+		require.Len(t, resp.BindingRules, 1)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		req := structs.ACLBindingRuleListRequest{
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: "root"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		resp := structs.ACLBindingRuleListResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleList", &req, &resp)
+		require.NoError(t, err)
+		// just the one from the target namespace
+		require.Len(t, resp.BindingRules, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "foo", "demo1", "abc123")
+
+	loginReq := structs.ACLLoginRequest{
+		Datacenter: "dc1",
+		Auth: &structs.ACLLoginParams{
+			AuthMethod:     fooMethod.Name,
+			BearerToken:    "token1",
+			Meta:           map[string]string{"foo": "bar"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		},
+	}
+
+	token := structs.ACLToken{}
+
+	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq, &token))
+
+	// 36 = length of the string form of uuids
+	require.Len(t, token.AccessorID, 36)
+	require.Len(t, token.SecretID, 36)
+	require.Equal(t, `token created via login: {"foo":"bar"}`, token.Description)
+	require.True(t, token.Local)
+	require.Len(t, token.Policies, 0)
+	require.Len(t, token.Roles, 0)
+	require.Len(t, token.ServiceIdentities, 1)
+	require.Equal(t, "web", token.ServiceIdentities[0].ServiceName)
+	require.Len(t, token.ServiceIdentities[0].Datacenters, 0)
+	require.True(t, token.CreateIndex > 0)
+	require.Equal(t, token.CreateIndex, token.ModifyIndex)
+	require.NotNil(t, token.Hash)
+	require.NotEqual(t, token.Hash, []byte{})
+	require.Equal(t, "foo", token.Namespace)
+
+	logoutReq := structs.ACLLogoutRequest{
+		Datacenter:   "dc1",
+		WriteRequest: structs.WriteRequest{Token: token.SecretID},
+	}
+	var ignored bool
+	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Logout", &logoutReq, &ignored))
+
+	req := structs.ACLTokenGetRequest{
+		Datacenter:     "dc1",
+		TokenID:        token.AccessorID,
+		TokenIDType:    structs.ACLTokenAccessor,
+		QueryOptions:   structs.QueryOptions{Token: "root"},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+
+	resp := structs.ACLTokenResponse{}
+
+	err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+	require.NoError(t, err)
+	require.Nil(t, resp.Token)
+}

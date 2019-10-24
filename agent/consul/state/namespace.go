@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -144,8 +145,6 @@ func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespa
 			return fmt.Errorf("Cannot create namespace that is marked for deletion")
 		}
 
-		// TODO (namespaces) - inject the namespace-management policy into the Namespace here.
-
 		ns.CreateIndex = idx
 	}
 
@@ -238,6 +237,21 @@ func (s *Store) namespaceDeleteTxn(tx *memdb.Txn, idx uint64, name string) error
 	return nil
 }
 
+func (s *Store) validateNamespaceExistence(tx *memdb.Txn, name string) error {
+	_, ns, err := s.namespaceReadTxn(tx, nil, name)
+	if err != nil {
+		return err
+	}
+
+	if ns == nil {
+		return fmt.Errorf("Namespace %q does not exist", name)
+	} else if ns.DeletedAt != nil && !ns.DeletedAt.IsZero() {
+		return fmt.Errorf("Namespace %q is currently being deleted", name)
+	}
+
+	return nil
+}
+
 func (s *Store) allowNamespaceDelete(ns *agentpb.Namespace) error {
 	// TODO (namespaces) add checks to ensure we don't actually delete a
 	// namespace that has data associated with it. When we do this ensure
@@ -253,7 +267,7 @@ func (s *Store) allowNamespaceDelete(ns *agentpb.Namespace) error {
 func (s *Store) resolveNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	if ns.ACLs != nil {
 		_, err := s.resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *memdb.Txn, policyID string) (string, error) {
-			policy, err := s.getPolicyWithTxn(tx, nil, policyID, "id")
+			policy, err := s.getPolicyWithTxn(tx, nil, policyID, s.aclPolicyGetByID, nil)
 
 			if err != nil {
 				return "", err
@@ -274,7 +288,7 @@ func (s *Store) resolveNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace, a
 		}
 
 		_, err = s.resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *memdb.Txn, roleID string) (string, error) {
-			role, err := s.getRoleWithTxn(tx, nil, roleID, "id")
+			role, err := s.getRoleWithTxn(tx, nil, roleID, s.aclRoleGetByID, structs.DefaultEnterpriseMeta())
 
 			if err != nil {
 				return "", err
@@ -304,7 +318,7 @@ func (s *Store) fixupNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace) (*a
 	}
 
 	fixedPolicies, policiesModified, err := s.fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *memdb.Txn, policyID string) (string, error) {
-		policy, err := s.getPolicyWithTxn(tx, nil, policyID, "id")
+		policy, err := s.getPolicyWithTxn(tx, nil, policyID, s.aclPolicyGetByID, nil)
 
 		if err != nil {
 			return "", err
@@ -321,7 +335,7 @@ func (s *Store) fixupNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace) (*a
 	}
 
 	fixedRoles, rolesModified, err := s.fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *memdb.Txn, roleID string) (string, error) {
-		role, err := s.getRoleWithTxn(tx, nil, roleID, "id")
+		role, err := s.getRoleWithTxn(tx, nil, roleID, s.aclRoleGetByID, structs.DefaultEnterpriseMeta())
 
 		if err != nil {
 			return "", err

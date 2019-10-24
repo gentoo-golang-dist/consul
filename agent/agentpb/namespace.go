@@ -8,7 +8,8 @@ import (
 )
 
 const (
-	NamespaceDefaultName string = "default"
+	NamespaceDefaultName  string = "default"
+	NamespaceWildcardName string = "*"
 )
 
 func (msg *Namespace) UnmarshalJSON(data []byte) error {
