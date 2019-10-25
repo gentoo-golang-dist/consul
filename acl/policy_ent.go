@@ -19,6 +19,14 @@ type EnterprisePolicyMeta struct {
 	Namespace string
 }
 
+func (m *EnterprisePolicyMeta) NamespaceOrDefault() string {
+	if m == nil || m.Namespace == "" {
+		return DefaultNamespaceName
+	}
+
+	return m.Namespace
+}
+
 // EnterprisePolicy stub
 type EnterpriseRule struct {
 	Sentinel Sentinel `hcl:"sentinel"`
@@ -248,7 +256,7 @@ func decodeRules(rules string, conf *EnterpriseACLConfig, meta *EnterprisePolicy
 		return nil, fmt.Errorf("Failed to parse ACL rules: %v", err)
 	}
 
-	if conf != nil && meta != nil && conf.DefaultNamespaceName != meta.Namespace {
+	if meta.NamespaceOrDefault() != conf.GetDefaultNamespaceName() {
 		// namespaces policies need some special treatment
 		//
 		// 1. namespace_prefix is not allowed
