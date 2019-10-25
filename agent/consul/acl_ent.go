@@ -15,6 +15,14 @@ import (
 	"github.com/hashicorp/consul/sentinel"
 )
 
+func (s *Server) fillReplicationEnterpriseMeta(entMeta *structs.EnterpriseMeta) {
+	// TODO (namespaces) - ensure all servers in local DC support namespaces prior to
+	// replicating any data from a non-default namespace - in particular we should
+	// only replicate data from the default namespace or we could just not set a namespace
+	// at all
+	entMeta.Namespace = agentpb.NamespaceWildcardName
+}
+
 type NamespaceRPCMissingError struct {
 	Err error
 }

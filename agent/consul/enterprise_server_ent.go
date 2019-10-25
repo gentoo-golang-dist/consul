@@ -35,6 +35,9 @@ type EnterpriseServer struct {
 	// State for whether this datacenter is acting as a secondary CA.
 	enterpriseActingSecondaryCA   bool
 	enterpriseActingSecondaryLock sync.RWMutex
+
+	// Replicator for Namespaces
+	namespaceReplicator *Replicator
 }
 
 func (s *Server) initEnterprise() error {
@@ -49,6 +52,10 @@ func (s *Server) initEnterprise() error {
 	dialer.tlsFunc = gn.TLSEnabled
 
 	if err := s.initLicensing(); err != nil {
+		return err
+	}
+
+	if err := s.initNamespaceReplicator(); err != nil {
 		return err
 	}
 	return nil
@@ -109,9 +116,15 @@ func (s *Server) handleEnterpriseLeave() {
 }
 
 func (s *Server) establishEnterpriseLeadership() error {
-	return s.initializeNamespaces()
+	if err := s.initLeaderNamespaces(); err != nil {
+		return err
+	}
+
+	s.startNamespaceReplication()
+	return nil
 }
 
 func (s *Server) revokeEnterpriseLeadership() error {
+	s.stopNamespaceReplication()
 	return nil
 }
