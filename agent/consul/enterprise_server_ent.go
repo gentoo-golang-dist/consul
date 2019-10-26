@@ -6,9 +6,11 @@ import (
 	"net"
 	"sync"
 
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/pool"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
 )
@@ -126,5 +128,14 @@ func (s *Server) establishEnterpriseLeadership() error {
 
 func (s *Server) revokeEnterpriseLeadership() error {
 	s.stopNamespaceReplication()
+	return nil
+}
+
+func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
+	if entMeta.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+		if err := s.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
+			return err
+		}
+	}
 	return nil
 }

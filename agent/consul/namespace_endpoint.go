@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	memdb "github.com/hashicorp/go-memdb"
@@ -25,6 +26,9 @@ var (
 )
 
 func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+	// Only warn for expiration of a read request
+	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
+
 	if done, err := n.srv.forward("Namespace.Read", req, req, reply); done {
 		return err
 	}
@@ -55,6 +59,11 @@ func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.Names
 }
 
 func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Namespace) error {
+	// Strict enforcement for write requests - if not licensed then the request will be denied
+	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
+		return err
+	}
+
 	// ensure all namespace writes go to the primary DC
 	req.Datacenter = n.srv.config.PrimaryDatacenter
 
@@ -189,6 +198,11 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 }
 
 func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{}) error {
+	// Strict enforcement for write request - if not licensed the request will be denied
+	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
+		return err
+	}
+
 	// ensure all namespace writes go to the primary DC
 	req.Datacenter = n.srv.config.PrimaryDatacenter
 
@@ -248,6 +262,9 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 }
 
 func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.NamespacesResponse) error {
+	// Only warn for expiration of a read request
+	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
+
 	if done, err := n.srv.forward("Namespace.List", req, req, reply); done {
 		return err
 	}
