@@ -270,7 +270,7 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 
 			filtered := make([]*agentpb.Namespace, 0, len(namespaces))
 			for _, ns := range namespaces {
-				if rule.NamespaceRead(ns.Name, nil) == acl.Allow {
+				if rule == nil || rule.NamespaceRead(ns.Name, nil) == acl.Allow {
 					filtered = append(filtered, ns)
 				}
 			}

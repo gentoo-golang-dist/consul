@@ -55,3 +55,7 @@ func (msg *NamespaceACLConfig) UnmarshalJSON(data []byte) error {
 	}
 	return nil
 }
+
+func (msg *Namespace) IsActive() bool {
+	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
+}
