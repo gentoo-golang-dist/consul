@@ -67,7 +67,7 @@ func (m *EnterpriseMeta) InitDefault() {
 // scope can define this Function on the type that embeds the EnterpriseMeta and in that implmentation it
 // can ask the embedded EnterpriseMeta to fill in its own bits.
 func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
-	if m != nil && m.Namespace != "" && m.Namespace != agentpb.NamespaceWildcardName {
+	if m != nil && m.Namespace != "" {
 		ctx.Namespace = m.Namespace
 	}
 }

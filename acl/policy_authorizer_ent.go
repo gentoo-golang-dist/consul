@@ -204,8 +204,52 @@ func NewPolicyAuthorizerWithDefaults(defaultAuthz Authorizer, policies []*Policy
 	return NewChainedAuthorizer([]Authorizer{authz, defaultAuthz}), nil
 }
 
+func (n *namespaceAuthorizer) anyAllowed(auth func(Authorizer) EnforcementDecision) EnforcementDecision {
+	decision := Default
+
+	// special case for handling a catch-all namespace prefix rule. If the namespace_prefix "" rule would
+	// Deny access then our default decision should be to Deny, but this decision should still be overridable
+	// with other more specific rules.
+	if leafRaw, found := n.namespaces.Get(""); found {
+		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
+		if leaf.prefix != nil {
+			decision = auth(leaf.prefix)
+			if decision == Allow {
+				return Allow
+			}
+		}
+	}
+
+	n.namespaces.Walk(func(path string, leafRaw interface{}) bool {
+		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
+		if leaf.exact != nil && auth(leaf.exact) == Allow {
+			decision = Allow
+			return true
+		}
+		if leaf.prefix != nil && auth(leaf.prefix) == Allow {
+			decision = Allow
+			return true
+		}
+		return false
+	})
+	return decision
+}
+
 // ACLRead checks for permission to list all the ACLs
 func (n *namespaceAuthorizer) ACLRead(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	// When a wildcard NS is requested we check if any of the per-NS authorizers would grant ACLRead
+	// If none do we return Default. The exception to this is if there is a namespace_prefix "" rule
+	// that denies access. In that case when no other rule exists to grant access we will Deny it
+	// instead of returning Default. In default-deny cases this should be pretty much the same
+	// thing but if you are using default-allow then there is a difference.
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.ACLRead(ctx)
+		})
+	}
+
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ACLRead(ctx); decision != Default {
