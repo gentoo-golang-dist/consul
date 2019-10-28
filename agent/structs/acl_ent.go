@@ -68,7 +68,7 @@ namespace "%[1]s" {
 )
 
 func aclServiceIdentityRules(svc string, entMeta *EnterpriseMeta) string {
-	return fmt.Sprintf(aclPolicyTemplateServiceIdentity, entMeta.Namespace, svc)
+	return fmt.Sprintf(aclPolicyTemplateServiceIdentity, entMeta.NamespaceOrDefault(), svc)
 }
 
 func (p *ACLPolicy) EnterprisePolicyMeta() *acl.EnterprisePolicyMeta {

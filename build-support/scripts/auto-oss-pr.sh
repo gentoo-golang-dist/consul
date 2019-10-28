@@ -84,6 +84,16 @@ function main {
             branch="$2"
             shift 2
             ;;
+         -r | --ref )
+            if test -z "$2"
+            then
+               err_usage "ERROR: option -r/--ref requires an argument"
+               return 1
+            fi
+            
+            localBranch="$2"
+            shift 2
+            ;;
          * )
             if test -z "$ddir"
             then

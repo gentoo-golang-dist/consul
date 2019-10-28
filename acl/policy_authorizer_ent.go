@@ -61,7 +61,8 @@ func (authz *enterprisePolicyAuthorizer) executeCodePolicy(rule *EnterpriseRule,
 }
 
 func (p *policyAuthorizer) NamespaceRead(string, *EnterpriseAuthorizerContext) EnforcementDecision {
-	// TODO (namespaces) Check if we have any read access within the NS and also allow it.
+	// This should never be hit but just in case we want to enforce operator:read access which
+	// would be slightly more strict than allowing operator:read OR any read access within the namespace
 	return enforce(p.operatorRule.access, AccessRead)
 }
 
