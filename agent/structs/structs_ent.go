@@ -11,9 +11,10 @@ import (
 
 // Enterprise-only
 const (
-	LicenseRequestType         MessageType = 64
-	NamespaceWriteRequestType              = 65
-	NamespaceDeleteRequestType             = 66
+	LicenseRequestType                 MessageType = 64
+	NamespaceWriteRequestType                      = 65
+	NamespaceDeleteRequestType                     = 66
+	NamespaceDeletionStatusRequestType             = 67
 )
 
 // EnterpriseMeta contains common Consul Enterprise specific metadata

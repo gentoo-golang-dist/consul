@@ -10,11 +10,44 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 )
 
-const namespaceTableName string = "namespace"
+const (
+	namespaceTableName          string = "namespace"
+	namespaceDeletionsTableName string = "namespace-deletions"
+)
 
 func namespaceTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: namespaceTableName,
+		Indexes: map[string]*memdb.IndexSchema{
+			"id": &memdb.IndexSchema{
+				Name:         "id",
+				AllowMissing: false,
+				Unique:       true,
+				Indexer: &memdb.StringFieldIndex{
+					Field:     "Name",
+					Lowercase: true,
+				},
+			},
+			"deleted": &memdb.IndexSchema{
+				Name:         "deleted",
+				AllowMissing: false,
+				Unique:       false,
+				Indexer: &memdb.ConditionalIndex{
+					Conditional: func(obj interface{}) (bool, error) {
+						if ns, ok := obj.(*agentpb.Namespace); ok {
+							return !ns.IsActive(), nil
+						}
+						return false, nil
+					},
+				},
+			},
+		},
+	}
+}
+
+func namespaceDeletionsTableSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: namespaceDeletionsTableName,
 		Indexes: map[string]*memdb.IndexSchema{
 			"id": &memdb.IndexSchema{
 				Name:         "id",
@@ -31,6 +64,7 @@ func namespaceTableSchema() *memdb.TableSchema {
 
 func init() {
 	registerSchema(namespaceTableSchema)
+	registerSchema(namespaceDeletionsTableSchema)
 }
 
 func (s *Snapshot) Namespaces() (memdb.ResultIterator, error) {
@@ -46,6 +80,21 @@ func (r *Restore) Namespace(ns *agentpb.Namespace) error {
 		return fmt.Errorf("failed restoring namespace: %v", err)
 	}
 
+	return nil
+}
+
+func (s *Snapshot) NamespaceDeletionStatuses() (memdb.ResultIterator, error) {
+	iter, err := s.tx.Get(namespaceDeletionsTableName, "id")
+	if err != nil {
+		return nil, err
+	}
+	return iter, nil
+}
+
+func (r *Restore) NamespaceDeletionStatus(status *agentpb.NamespaceDeletionStatus) error {
+	if err := r.tx.Insert(namespaceDeletionsTableName, status); err != nil {
+		return fmt.Errorf("failed restoring namespace: %v", err)
+	}
 	return nil
 }
 
@@ -123,6 +172,32 @@ func (s *Store) NamespaceBatchDelete(idx uint64, names []string) error {
 	return nil
 }
 
+func (s *Store) NamespaceListDeleted(ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+
+	return s.namespaceListDeletedTxn(tx, ws)
+}
+
+func (s *Store) NamespaceDeletionStatus(ws memdb.WatchSet, name string) (uint64, *agentpb.NamespaceDeletionStatus, error) {
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+
+	return s.namespaceDeletionStatusTxn(tx, ws, name)
+}
+
+func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, name string, datacenter string, status *agentpb.NamespaceDatacenterDeletionStatus) error {
+	tx := s.db.Txn(true)
+	defer tx.Abort()
+
+	if err := s.namespaceDeletionStatusUpdateTxn(tx, idx, name, datacenter, status); err != nil {
+		return err
+	}
+
+	tx.Commit()
+	return nil
+}
+
 // namespaceWriteTxn is the inner method used to create or update a single Namespace in the store.
 func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	existingRaw, err := tx.First(namespaceTableName, "id", ns.Name)
@@ -163,6 +238,32 @@ func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespa
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
+	if !ns.IsActive() {
+		// ensure we are tracking deletion progress
+		_, existingStatus, err := s.namespaceDeletionStatusTxn(tx, nil, ns.Name)
+		if err != nil {
+			return err
+		}
+
+		if existingStatus == nil {
+			newStatus := &agentpb.NamespaceDeletionStatus{
+				Name:        ns.Name,
+				DeletedAt:   ns.DeletedAt,
+				CreateIndex: idx,
+				ModifyIndex: idx,
+				Statuses:    nil,
+			}
+
+			if err := tx.Insert(namespaceDeletionsTableName, newStatus); err != nil {
+				return fmt.Errorf("failed inserting namespace deletion status: %v", err)
+			}
+
+			if err := tx.Insert("index", &IndexEntry{namespaceDeletionsTableName, newStatus.ModifyIndex}); err != nil {
+				return fmt.Errorf("failed updating index: %v", err)
+			}
+		}
+	}
+
 	return nil
 }
 
@@ -189,7 +290,6 @@ func (s *Store) namespaceReadTxn(tx *memdb.Txn, ws memdb.WatchSet, name string) 
 
 // namespaceListTxn is the inner method used to retrieve all the Namespaces from the store.
 func (s *Store) namespaceListTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
-
 	iter, err := tx.Get(namespaceTableName, "id")
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -206,6 +306,94 @@ func (s *Store) namespaceListTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*a
 			return 0, nil, err
 		}
 		result = append(result, final)
+	}
+
+	return idx, result, nil
+}
+
+func (s *Store) namespaceListDeletedTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
+	iter, err := tx.Get(namespaceTableName, "deleted", true)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
+	}
+
+	ws.Add(iter.WatchCh())
+
+	// Instead of watching iter.WatchCh() we only need to watch the index entry for the namespace table
+	// This is sufficient to pick up any changes to namespaces.
+	idx := maxIndexTxn(tx, namespaceTableName)
+
+	var result []*agentpb.Namespace
+	for ns := iter.Next(); ns != nil; ns = iter.Next() {
+		result = append(result, ns.(*agentpb.Namespace))
+	}
+
+	return idx, result, nil
+}
+
+func (s *Store) namespaceDeletionStatusTxn(tx *memdb.Txn, ws memdb.WatchSet, name string) (uint64, *agentpb.NamespaceDeletionStatus, error) {
+	watchCh, raw, err := tx.FirstWatch(namespaceDeletionsTableName, "id", name)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed namespace deletion lookup: %v", err)
+	}
+
+	ws.Add(watchCh)
+	if raw == nil {
+		return maxIndexWatchTxn(tx, ws, namespaceDeletionsTableName), nil, nil
+	}
+
+	status := raw.(*agentpb.NamespaceDeletionStatus)
+
+	return status.ModifyIndex, status, nil
+}
+
+func (s *Store) namespaceDeletionStatusUpdateTxn(tx *memdb.Txn, idx uint64, name string, datacenter string, status *agentpb.NamespaceDatacenterDeletionStatus) error {
+	_, existing, err := s.namespaceDeletionStatusTxn(tx, nil, name)
+	if err != nil {
+		return err
+	}
+
+	if existing == nil {
+		return fmt.Errorf("Namespace %q is not currently being deleted", name)
+	}
+
+	newStatus := &agentpb.NamespaceDeletionStatus{
+		Name:        existing.Name,
+		DeletedAt:   existing.DeletedAt,
+		CreateIndex: existing.CreateIndex,
+		ModifyIndex: idx,
+		Statuses:    make(map[string]*agentpb.NamespaceDatacenterDeletionStatus),
+	}
+
+	for dc, dcStatus := range existing.Statuses {
+		newStatus.Statuses[dc] = dcStatus
+	}
+	newStatus.Statuses[datacenter] = status
+
+	if err := tx.Insert(namespaceDeletionsTableName, newStatus); err != nil {
+		return fmt.Errorf("failed inserting namespace deletion status: %v", err)
+	}
+
+	if err := tx.Insert("index", &IndexEntry{namespaceDeletionsTableName, newStatus.ModifyIndex}); err != nil {
+		return fmt.Errorf("failed updating index: %v", err)
+	}
+
+	return nil
+}
+
+func (s *Store) namespaceDeletionStatusListTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*agentpb.NamespaceDeletionStatus, error) {
+	iter, err := tx.Get(namespaceDeletionsTableName, "id")
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed namespace deletion status listing: %v", err)
+	}
+
+	// Instead of watching iter.WatchCh() we only need to watch the index entry for the namespace table
+	// This is sufficient to pick up any changes to namespace deletion statuses
+	idx := maxIndexWatchTxn(tx, ws, namespaceDeletionsTableName)
+
+	var result []*agentpb.NamespaceDeletionStatus
+	for status := iter.Next(); status != nil; status = iter.Next() {
+		result = append(result, status.(*agentpb.NamespaceDeletionStatus))
 	}
 
 	return idx, result, nil
@@ -232,6 +420,22 @@ func (s *Store) namespaceDeleteTxn(tx *memdb.Txn, idx uint64, name string) error
 	}
 	if err := tx.Insert("index", &IndexEntry{namespaceTableName, idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
+	}
+
+	// remove any deletion statuses
+	_, status, err := s.namespaceDeletionStatusTxn(tx, nil, name)
+	if err != nil {
+		return fmt.Errorf("failed looking up deletion status for namespace %s: %v", name, err)
+	}
+
+	if status != nil {
+		if err := tx.Delete(namespaceDeletionsTableName, status); err != nil {
+			return fmt.Errorf("failed removing namespace deletion status: %v", err)
+		}
+
+		if err := tx.Insert("index", &IndexEntry{namespaceDeletionsTableName, idx}); err != nil {
+			return fmt.Errorf("failed updating index: %v", err)
+		}
 	}
 
 	return nil

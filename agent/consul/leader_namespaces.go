@@ -10,14 +10,19 @@ import (
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-version"
+	"golang.org/x/time/rate"
 )
 
 const (
-	// namespaceBatchWriteSize is the number of deletions to send in a single
-	// batch operation.
-	namespaceBatchWriteSize         = 128
+	defaultNamespaceDeletionRoundRate  rate.Limit = 5.0 / 60.0 // replication rounds per second - 1 round every 5 seconds
+	defaultNamespaceDeletionRoundBurst int        = 5          // number replication round bursts
+	defaultNamespaceDeletionApplyRate  rate.Limit = 10         // raft applies per second
+
+	namespaceBatchWriteSize         = 128 // number of namespace writes to batch into a single request
 	namespaceReplicationRoutineName = "namespace replication"
+	namespaceDeletionRoutineName    = "namespace deferred deletion"
 )
 
 var (
@@ -76,7 +81,7 @@ func (s *Server) initLeaderNamespaces() error {
 
 func (s *Server) startNamespaceReplication() {
 	if s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter {
-		// replication shouldn't run in the primary DC
+		// replication should not run in the primary DC
 		return
 	}
 
@@ -86,6 +91,14 @@ func (s *Server) startNamespaceReplication() {
 func (s *Server) stopNamespaceReplication() {
 	// will be a no-op when not started
 	s.leaderRoutineManager.Stop(namespaceReplicationRoutineName)
+}
+
+func (s *Server) startNamespaceDeferredDeletion() {
+	s.leaderRoutineManager.Start(namespaceDeletionRoutineName, s.runNamespaceDeletions)
+}
+
+func (s *Server) stopNamespaceDeferredDeletion() {
+	s.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
 }
 
 func (s *Server) initNamespaceReplicator() error {
@@ -173,6 +186,7 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 	var updates []*agentpb.Namespace
 	var localIdx int
 	var remoteIdx int
+	var deletionCompletions []string
 	for localIdx, remoteIdx = 0, 0; localIdx < len(local) && remoteIdx < len(remote); {
 		if local[localIdx].Name == remote[remoteIdx].Name {
 			// namespace is in both the local and remote state
@@ -208,6 +222,8 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 				// This check also prevents churning through deleted namespaces in the case
 				// where the primary could be taking longer to delete it.
 				updates = append(updates, remote[remoteIdx])
+			} else {
+				deletionCompletions = append(deletionCompletions, remote[remoteIdx].Name)
 			}
 
 			// increment just the remote index
@@ -223,6 +239,13 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 
 	for ; remoteIdx < len(remote); remoteIdx++ {
 		updates = append(updates, remote[remoteIdx])
+	}
+
+	for _, nsName := range deletionCompletions {
+		if r.srv.namespaceDeletionStatusLimiter.Allow() {
+			// we keep sending these events so long as the primary has yet to fully delete it
+			r.srv.sendNamespaceDeletionCompletion(nsName)
+		}
 	}
 
 	return &IndexReplicatorDiff{
@@ -327,4 +350,383 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 	}
 
 	return false, nil
+}
+
+func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, name string, inPrimaryDC bool) {
+	// we can delete the ns unless we have a good reason not to.
+	canDelete := true
+
+	// delete the namespaced ACL Tokens
+	if globalDataRemains, err := s.deleteNamespacedACLTokens(ctx, limiter, name, inPrimaryDC); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove ACL Tokens for namespace %q: %v", name, err)
+		return
+	} else if globalDataRemains {
+		s.logger.Printf("[DEBUG] namespace: Global ACL Tokens still exist for namespace: %q - deferring namespace deletion", name)
+		canDelete = false
+	}
+
+	// delete the namespaced ACL Roles
+	if globalDataRemains, err := s.deleteNamespacedACLRoles(ctx, limiter, name, inPrimaryDC); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove ACL Roles for namespace %q: %v", name, err)
+		return
+	} else if globalDataRemains {
+		s.logger.Printf("[DEBUG] namespace: Global ACL Roles still exist for namespace: %q - deferring namespace deletion", name)
+		canDelete = false
+	}
+
+	// delete the namespaced ACL Policies
+	if globalDataRemains, err := s.deleteNamespacedACLPolicies(ctx, limiter, name, inPrimaryDC); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove ACL Policies for namespace %q: %v", name, err)
+		return
+	} else if globalDataRemains {
+		s.logger.Printf("[DEBUG] namespace: Global ACL Policies still exist for namespace: %q - deferring namespace deletion", name)
+		canDelete = false
+	}
+
+	// delete the namespaced ACL BindingRules
+	if err := s.deleteNamespacedACLBindingRules(ctx, limiter, name); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove ACL Binding Rules for namespace %q: %v", name, err)
+		return
+	}
+
+	// delete the namespaced ACL AuthMethods
+	if err := s.deleteNamespacedACLAuthMethods(ctx, limiter, name); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove ACL Auth Methods for namespace %q: %v", name, err)
+		return
+	}
+
+	// global data still remains - must defer namespace deletion for longer
+	if !canDelete {
+		return
+	}
+
+	if inPrimaryDC {
+		// ensure the Primary waits for all secondaries to complete their deletion
+		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, name)
+		if err != nil {
+			s.logger.Printf("[ERR] namespace: Failed to retrieve secondary datacenter deletion statuses for namespace %q: %v", name, err)
+			return
+		}
+
+		// this should never happen but we can't do much if it does
+		if status == nil {
+			return
+		}
+
+		dcs := s.router.GetDatacenters()
+
+		for _, dc := range dcs {
+			if dc == s.config.Datacenter {
+				continue
+			}
+
+			if status, ok := status.Statuses[dc]; !ok || !status.Complete {
+				s.logger.Printf("[DEBUG] namespace: datacenter %s has yet to delete namespace %q - deferring deletion", dc, name)
+				return
+			}
+		}
+	}
+
+	if err := limiter.Wait(ctx); err != nil {
+		return
+	}
+
+	req := agentpb.NamespaceRaftDeleteRequest{
+		Names: []string{name},
+	}
+
+	resp, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
+	if err != nil {
+		s.logger.Printf("[ERR] namespace: failed to apply full namespace deletion: %v", err)
+		return
+	}
+
+	if err, ok := resp.(error); ok {
+		s.logger.Printf("[ERR] namespace: failed to apply full namespace deletion: %v", err)
+		return
+	}
+
+	if !inPrimaryDC {
+		s.sendNamespaceDeletionCompletion(name)
+	}
+}
+
+func (s *Server) runNamespaceDeletions(ctx context.Context) error {
+	inPrimaryDC := s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter
+
+	// This limiter's purpose is to control the rate of deletion rounds - this is to keep the utilization from
+	// getting out of control in the even we have found stuff to delete but cannot delete the ns yet due to
+	// needing to wait for replicated global data to be deleted via the usual means.
+	roundLimiter := rate.NewLimiter(s.config.NamespaceDeletionRoundRate, s.config.NamespaceDeletionRoundBurst)
+
+	// This limiter's purpose is to control the rate of raft applies caused by the deferred deletion
+	// process. This includes deletion of the namespaces themsevles in addition to any namespaced data
+	raftLimiter := rate.NewLimiter(s.config.NamespaceDeletionApplyRate, int(s.config.NamespaceDeletionApplyRate))
+	for {
+		if err := roundLimiter.Wait(ctx); err != nil {
+			return err
+		}
+
+		// actually run the deletion here
+		ws := memdb.NewWatchSet()
+		state := s.fsm.State()
+		_, namespaces, err := state.NamespaceListDeleted(ws)
+		if err != nil {
+			s.logger.Printf("[WARN] namespace: encountered an error while searching for deleted namespaces: %v", err)
+			continue
+		}
+
+		if len(namespaces) == 0 {
+			ws.Add(state.AbandonCh())
+			ws.Add(ctx.Done())
+
+			// wait for a namespace to be deleted or the routine to be cancelled
+			ws.Watch(nil)
+			continue
+		}
+
+		for _, ns := range namespaces {
+			s.removeNamespaceAndData(ctx, raftLimiter, ns.Name, inPrimaryDC)
+		}
+	}
+}
+
+func (s *Server) sendNamespaceDeletionCompletion(name string) {
+	// update the deletion status with the primary DC
+	req := agentpb.NamespaceDeletionStatusUpdate{
+		Name:              name,
+		UpdatedDatacenter: s.config.Datacenter,
+		Status: agentpb.NamespaceDatacenterDeletionStatus{
+			Complete: true,
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: s.config.PrimaryDatacenter},
+		WriteRequest:     agentpb.WriteRequest{Token: s.tokens.ReplicationToken()},
+	}
+
+	var out struct{}
+	if err := s.forwardDC("Namespace.UpdateDeletionStatus", s.config.PrimaryDatacenter, &req, &out); err != nil {
+		s.logger.Printf("[ERR] namespace: failed to update deletion status with the primary datacenter: %v", err)
+	}
+}
+
+func (s *Server) deleteNamespacedACLTokens(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", &entMeta)
+	if err != nil {
+		return false, err
+	} else if len(tokens) == 0 {
+		return false, nil
+	}
+
+	globalDataRemains := false
+	i := 0
+	for {
+		req := structs.ACLTokenBatchDeleteRequest{
+			TokenIDs: make([]string, 0, aclBatchDeleteSize),
+		}
+
+		for batchSize := 0; batchSize < aclBatchDeleteSize && i < len(tokens); i++ {
+			token := tokens[i]
+
+			if !global && !token.Local {
+				// not in the primary DC so we cannot delete global tokens
+				// those deletions need to get pushed down via ACL replication
+				globalDataRemains = true
+				continue
+			}
+
+			// All namespaced tokens (in non-default namespaces that can be deleted must have accessor ids)
+			req.TokenIDs = append(req.TokenIDs, token.AccessorID)
+			batchSize++
+		}
+
+		if len(req.TokenIDs) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return false, err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.ACLTokenDeleteRequestType, &req)
+
+			if err != nil {
+				return false, err
+			}
+			if respErr, ok := resp.(error); ok {
+				return false, respErr
+			}
+		} else {
+			return globalDataRemains, nil
+		}
+	}
+}
+
+func (s *Server) deleteNamespacedACLPolicies(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+	_, policies, err := s.fsm.State().ACLPolicyList(nil, &entMeta)
+	if err != nil {
+		return false, err
+	} else if len(policies) == 0 {
+		return false, nil
+	} else if !global {
+		// in a secondary DC and we must wait for the ACL replication to delete the policies
+		return true, nil
+	}
+
+	i := 0
+	for {
+		req := structs.ACLPolicyBatchDeleteRequest{
+			PolicyIDs: make([]string, 0, aclBatchDeleteSize),
+		}
+
+		for batchSize := 0; batchSize < aclBatchDeleteSize && i < len(policies); i++ {
+			policy := policies[i]
+
+			req.PolicyIDs = append(req.PolicyIDs, policy.ID)
+			batchSize++
+		}
+
+		if len(req.PolicyIDs) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return false, err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.ACLPolicyDeleteRequestType, &req)
+			if err != nil {
+				return false, err
+			}
+			if respErr, ok := resp.(error); ok {
+				return false, respErr
+			}
+		} else {
+			return false, nil
+		}
+	}
+}
+
+func (s *Server) deleteNamespacedACLRoles(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+	_, roles, err := s.fsm.State().ACLRoleList(nil, "", &entMeta)
+	if err != nil {
+		return false, err
+	} else if len(roles) == 0 {
+		return false, nil
+	} else if !global {
+		// in a secondary DC and we must wait for ACL replication to delete the roles
+		return true, nil
+	}
+
+	i := 0
+	for {
+		req := structs.ACLRoleBatchDeleteRequest{
+			RoleIDs: make([]string, 0, aclBatchDeleteSize),
+		}
+
+		for batchSize := 0; batchSize < aclBatchDeleteSize && i < len(roles); i++ {
+			role := roles[i]
+
+			req.RoleIDs = append(req.RoleIDs, role.ID)
+			batchSize++
+		}
+
+		if len(req.RoleIDs) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return false, err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.ACLRoleDeleteRequestType, &req)
+			if err != nil {
+				return false, err
+			}
+			if respErr, ok := resp.(error); ok {
+				return false, respErr
+			}
+		} else {
+			return false, nil
+		}
+	}
+}
+
+func (s *Server) deleteNamespacedACLBindingRules(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+	_, rules, err := s.fsm.State().ACLBindingRuleList(nil, "", &entMeta)
+	if err != nil {
+		return err
+	} else if len(rules) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		req := structs.ACLBindingRuleBatchDeleteRequest{
+			BindingRuleIDs: make([]string, 0, aclBatchDeleteSize),
+		}
+
+		for batchSize := 0; batchSize < aclBatchDeleteSize && i < len(rules); i++ {
+			rule := rules[i]
+
+			req.BindingRuleIDs = append(req.BindingRuleIDs, rule.ID)
+			batchSize++
+		}
+
+		if len(req.BindingRuleIDs) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.ACLBindingRuleDeleteRequestType, &req)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+		} else {
+			return nil
+		}
+	}
+}
+
+func (s *Server) deleteNamespacedACLAuthMethods(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+	_, methods, err := s.fsm.State().ACLAuthMethodList(nil, &entMeta)
+	if err != nil {
+		return err
+	} else if len(methods) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		req := structs.ACLAuthMethodBatchDeleteRequest{
+			AuthMethodNames: make([]string, 0, aclBatchDeleteSize),
+			EnterpriseMeta:  entMeta,
+		}
+
+		for batchSize := 0; batchSize < aclBatchDeleteSize && i < len(methods); i++ {
+			method := methods[i]
+
+			req.AuthMethodNames = append(req.AuthMethodNames, method.Name)
+			batchSize++
+		}
+
+		if len(req.AuthMethodNames) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.ACLAuthMethodDeleteRequestType, &req)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+		} else {
+			return nil
+		}
+	}
 }
