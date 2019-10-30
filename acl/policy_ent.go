@@ -4,9 +4,18 @@ package acl
 
 import (
 	"fmt"
+	"regexp"
 
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/hashicorp/hcl"
+)
+
+var (
+	// must be a valid DNS hostname
+	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
+
+	// must be empty or a valid DNS hostname prefix (mainly this gets rid of the restriction of ending with a '-')
+	validPartialNamespaceName = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9\-]*)?$`)
 )
 
 // Sentinel defines a snippet of Sentinel code that can be attached to a policy.
@@ -46,12 +55,12 @@ type EnterprisePolicyRules struct {
 
 func (r *EnterprisePolicyRules) Validate(conf *EnterpriseACLConfig) error {
 	for _, nsp := range r.Namespaces {
-		if err := nsp.Validate(conf); err != nil {
+		if err := nsp.Validate(conf, false); err != nil {
 			return err
 		}
 	}
 	for _, nsp := range r.NamespacePrefixes {
-		if err := nsp.Validate(conf); err != nil {
+		if err := nsp.Validate(conf, true); err != nil {
 			return err
 		}
 	}
@@ -66,7 +75,17 @@ type NamespaceRule struct {
 	PolicyRules `hcl:",squash"`
 }
 
-func (p *NamespaceRule) Validate(conf *EnterpriseACLConfig) error {
+func (p *NamespaceRule) Validate(conf *EnterpriseACLConfig, partialNamespaceName bool) error {
+	if partialNamespaceName {
+		if !validPartialNamespaceName.MatchString(p.Namespace) {
+			return fmt.Errorf("Invalid Namespace name prefix %q", p.Namespace)
+		}
+	} else {
+		if !validNamespaceName.MatchString(p.Namespace) {
+			return fmt.Errorf("Invalid Namespace name %q is not a valid DNS hostname", p.Namespace)
+		}
+	}
+
 	// Do all the normal rule validations - this will include Sentinel policy validation
 	if err := p.PolicyRules.Validate(conf); err != nil {
 		return err

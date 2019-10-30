@@ -43,8 +43,9 @@ type EnterpriseACLResolverDelegate interface {
 
 func newEnterpriseACLConfig(logger *log.Logger) *acl.EnterpriseACLConfig {
 	return &acl.EnterpriseACLConfig{
-		DefaultNamespaceName: agentpb.NamespaceDefaultName,
-		Sentinel:             sentinel.New(logger),
+		DefaultNamespaceName:  agentpb.NamespaceDefaultName,
+		WildcardNamespaceName: agentpb.NamespaceWildcardName,
+		Sentinel:              sentinel.New(logger),
 	}
 }
 
