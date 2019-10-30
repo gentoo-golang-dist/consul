@@ -178,6 +178,8 @@ func TestAgentRotationDisabled(t *testing.T) {
 	}
 	defer s.Stop()
 
+	s.WaitForLeader(t)
+
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
 	clientConfig.HttpClient = s.HTTPClient
