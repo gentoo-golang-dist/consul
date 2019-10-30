@@ -1,4 +1,7 @@
 // +build consulent
+// +build !consulpro
+
+// These tests do not run with consulpro tag because the builtin license for that build does not include namespaces.
 
 package agent
 
@@ -98,6 +101,7 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 }
 
 func TestHTTP_Namespace_Create(t *testing.T) {
+
 	t.Parallel()
 	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
 	defer a.Shutdown()

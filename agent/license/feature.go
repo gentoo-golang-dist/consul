@@ -33,6 +33,9 @@ const (
 	// network areas
 	FeatureAdvancedFederation
 
+	// namespaces
+	FeatureNamespaces
+
 	// Should always be last, add features above
 	numOfFeatures uint = iota
 )
@@ -52,6 +55,8 @@ func (f Features) String() string {
 		return "Redundancy Zone"
 	case FeatureAdvancedFederation:
 		return "Advanced Network Federation"
+	case FeatureNamespaces:
+		return "Namespaces"
 	default:
 		return "Unknown"
 	}
