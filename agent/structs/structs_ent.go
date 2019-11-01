@@ -4,6 +4,7 @@ package structs
 
 import (
 	"hash"
+	"strings"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
@@ -47,7 +48,19 @@ func (m *EnterpriseMeta) NamespaceOrDefault() string {
 		return agentpb.NamespaceDefaultName
 	}
 
-	return m.Namespace
+	return strings.ToLower(m.Namespace)
+}
+
+func (m *EnterpriseMeta) Normalize() {
+	if m == nil {
+		return
+	}
+
+	if m.Namespace == "" {
+		m.Namespace = agentpb.NamespaceDefaultName
+	} else {
+		m.Namespace = strings.ToLower(m.Namespace)
+	}
 }
 
 func ReplicationEnterpriseMeta() *EnterpriseMeta {
@@ -69,6 +82,6 @@ func (m *EnterpriseMeta) InitDefault() {
 // can ask the embedded EnterpriseMeta to fill in its own bits.
 func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 	if m != nil && m.Namespace != "" {
-		ctx.Namespace = m.Namespace
+		ctx.Namespace = strings.ToLower(m.Namespace)
 	}
 }

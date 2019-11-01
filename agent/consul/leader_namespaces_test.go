@@ -14,6 +14,7 @@ import (
 )
 
 func TestLeader_CreateDefaultNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -33,6 +34,7 @@ func TestLeader_CreateDefaultNamespace(t *testing.T) {
 }
 
 func TestReplication_Namespaces(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"

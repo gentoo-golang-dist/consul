@@ -5,6 +5,7 @@ package consul
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	metrics "github.com/armon/go-metrics"
@@ -35,15 +36,18 @@ func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.Names
 
 	defer metrics.MeasureSince([]string{"namespace", "read"}, time.Now())
 
+	// all namespace names are case-insensitive so coerce to lower case
+	nsName := strings.ToLower(req.Name)
+
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceRead(req.Name, nil) != acl.Allow {
+	} else if rule != nil && rule.NamespaceRead(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			index, ns, err := state.NamespaceRead(ws, req.Name)
+			index, ns, err := state.NamespaceRead(ws, nsName)
 			if err != nil {
 				return err
 			}
@@ -72,6 +76,9 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 	}
 
 	defer metrics.MeasureSince([]string{"namespace", "write"}, time.Now())
+
+	// ensure all Namespace names are lower case
+	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
@@ -212,18 +219,20 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 
 	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
 
+	nsName := strings.ToLower(req.Name)
+
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceWrite(req.Name, nil) != acl.Allow {
+	} else if rule != nil && rule.NamespaceWrite(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateNamespaceDelete(req.Name); err != nil {
+	if err := validateNamespaceDelete(nsName); err != nil {
 		return err
 	}
 
 	state := n.srv.fsm.State()
-	_, existing, err := state.NamespaceRead(nil, req.Name)
+	_, existing, err := state.NamespaceRead(nil, nsName)
 	if err != nil {
 		return err
 	}
@@ -241,7 +250,7 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 	raftReq := agentpb.NamespaceRaftWriteRequest{
 		Namespaces: []*agentpb.Namespace{
 			&agentpb.Namespace{
-				Name:      req.Name,
+				Name:      nsName,
 				DeletedAt: &deletionTime,
 			},
 		},
@@ -306,14 +315,16 @@ func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpd
 
 	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
 
+	nsName := strings.ToLower(req.Name)
+
 	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceWrite(req.Name, nil) != acl.Allow {
+	} else if rule != nil && rule.NamespaceWrite(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
 	state := n.srv.fsm.State()
-	_, existing, err := state.NamespaceDeletionStatus(nil, req.Name)
+	_, existing, err := state.NamespaceDeletionStatus(nil, nsName)
 	if err != nil {
 		return err
 	}
@@ -326,7 +337,7 @@ func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpd
 	}
 
 	raftReq := agentpb.NamespaceRaftDeletionStatusUpdate{
-		Name:              req.Name,
+		Name:              nsName,
 		UpdatedDatacenter: req.UpdatedDatacenter,
 		Status:            req.Status,
 	}
@@ -345,7 +356,7 @@ func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpd
 
 func validateNamespaceWrite(name string) error {
 	switch name {
-	case "system", "universal", "consul", "operator":
+	case "system", "universal", "consul", "operator", "root":
 		return fmt.Errorf("Namespace %q is reserved for future internal use", name)
 	default:
 		if !validNamespaceName.MatchString(name) {
@@ -357,7 +368,7 @@ func validateNamespaceWrite(name string) error {
 
 func validateNamespaceDelete(name string) error {
 	switch name {
-	case "system", "universal", "consul", "operator":
+	case "system", "universal", "consul", "operator", "root":
 		return fmt.Errorf("Namespace %q is reserved for future internal use.", name)
 	case agentpb.NamespaceDefaultName:
 		return fmt.Errorf("The %q namespace is not allowed to be deleted.", agentpb.NamespaceDefaultName)

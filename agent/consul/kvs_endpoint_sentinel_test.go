@@ -10,10 +10,11 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
 func TestKVS_Apply_Sentinel(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Run("newSyntax", func(t *testing.T) {
 		testKVS_Apply_Sentinel(t, aclWithSentinelRules)
 	})

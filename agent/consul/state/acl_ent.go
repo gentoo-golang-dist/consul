@@ -387,10 +387,8 @@ func (s *Store) aclPolicyUpsertValidateEnterprise(tx *memdb.Txn, policy *structs
 }
 
 func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
-	// default the namespace
-	if policy.EnterpriseMeta.Namespace == "" {
-		policy.EnterpriseMeta.Namespace = agentpb.NamespaceDefaultName
-	}
+	// normalize the enterprise meta
+	policy.EnterpriseMeta.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -557,9 +555,7 @@ func (s *Store) aclTokenUpsertValidateEnterprise(tx *memdb.Txn, token *structs.A
 
 func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
 	// default the namespace
-	if token.EnterpriseMeta.Namespace == "" {
-		token.EnterpriseMeta.Namespace = agentpb.NamespaceDefaultName
-	}
+	token.EnterpriseMeta.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -698,10 +694,7 @@ func (s *Store) aclRoleUpsertValidateEnterprise(tx *memdb.Txn, role *structs.ACL
 }
 
 func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
-	// default the namespace
-	if role.EnterpriseMeta.Namespace == "" {
-		role.EnterpriseMeta.Namespace = agentpb.NamespaceDefaultName
-	}
+	role.EnterpriseMeta.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -833,10 +826,7 @@ func (s *Store) aclBindingRuleUpsertValidateEnterprise(tx *memdb.Txn, rule *stru
 }
 
 func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
-	// default the namespace
-	if rule.EnterpriseMeta.Namespace == "" {
-		rule.EnterpriseMeta.Namespace = agentpb.NamespaceDefaultName
-	}
+	rule.EnterpriseMeta.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -932,10 +922,7 @@ func (s *Store) aclAuthMethodUpsertValidateEnterprise(tx *memdb.Txn, method *str
 }
 
 func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMethod, existing *structs.ACLAuthMethod) error {
-	// default the namespace
-	if method.EnterpriseMeta.Namespace == "" {
-		method.EnterpriseMeta.Namespace = agentpb.NamespaceDefaultName
-	}
+	method.EnterpriseMeta.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()

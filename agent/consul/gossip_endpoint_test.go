@@ -17,6 +17,7 @@ import (
 )
 
 func TestGossipEndpoint_GossipDialer(t *testing.T) {
+	maybeSkipEntTest(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -184,6 +185,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 }
 
 func TestGossipEndpoint_TLSToTLS(t *testing.T) {
+	maybeSkipEntTest(t)
 	// Set up a server with TLS configured
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.CAFile = "../../test/client_certs/rootca.crt"
@@ -214,6 +216,7 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 }
 
 func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
+	maybeSkipEntTest(t)
 	// Set up a server with no TLS configured
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -236,6 +239,7 @@ func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
 }
 
 func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
+	maybeSkipEntTest(t)
 	// Set up a server with TLS and VerifyIncoming set
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.CAFile = "../../test/client_certs/rootca.crt"

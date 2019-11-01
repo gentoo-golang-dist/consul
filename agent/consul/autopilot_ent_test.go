@@ -15,6 +15,7 @@ import (
 )
 
 func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
+	maybeSkipEntTest(t)
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
@@ -67,6 +68,7 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -173,6 +175,7 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -226,6 +229,7 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -294,6 +298,7 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true

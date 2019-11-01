@@ -5,6 +5,7 @@ package acl
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/hashicorp/hcl"
@@ -85,6 +86,9 @@ func (p *NamespaceRule) Validate(conf *EnterpriseACLConfig, partialNamespaceName
 			return fmt.Errorf("Invalid Namespace name %q is not a valid DNS hostname", p.Namespace)
 		}
 	}
+
+	// namespace names are case insensitive and the canonical form is lowercase
+	p.Namespace = strings.ToLower(p.Namespace)
 
 	// Do all the normal rule validations - this will include Sentinel policy validation
 	if err := p.PolicyRules.Validate(conf); err != nil {

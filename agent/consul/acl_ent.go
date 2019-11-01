@@ -23,6 +23,19 @@ func (s *Server) fillReplicationEnterpriseMeta(entMeta *structs.EnterpriseMeta) 
 	entMeta.Namespace = agentpb.NamespaceWildcardName
 }
 
+type NamespaceNotFoundError struct {
+	Name string
+}
+
+func (e NamespaceNotFoundError) Error() string {
+	return fmt.Sprintf("Namespace %q does not exist", e.Name)
+}
+
+func IsNamespaceNotFoundError(err error) bool {
+	_, ok := err.(NamespaceNotFoundError)
+	return ok
+}
+
 type NamespaceRPCMissingError struct {
 	Err error
 }
@@ -115,13 +128,17 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 		// Resolve the token to an ACLIdentity
 		identity, err := r.resolveIdentityFromNamespaceWithToken(meta.NamespaceOrDefault(), identity.SecretToken())
 		if err != nil {
-			return nil, err
-		} else if identity == nil {
 			if IsNamespaceRPCMissingError(err) {
 				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
 				return nil, nil
+			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == agentpb.NamespaceDefaultName {
+				// the default namespace always implicitly exists
+				return nil, nil
 			}
-			// namespace must have been deleted
+			return nil, err
+		} else if identity == nil {
+			// this shouldn't be possible as we should get a NamespaceNotFound or another ACL error
+			// in the cases where the Namespace would have been nil, regardless - fail closed
 			return nil, acl.ErrNotFound
 		}
 
@@ -149,6 +166,14 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 	return nil, lastErr
 }
 
+func cachedNamespaceOrNotFound(nsName string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+	if cached.Identity != nil {
+		return cached.Identity, nil
+	}
+
+	return nil, NamespaceNotFoundError{Name: nsName}
+}
+
 func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token string) (structs.ACLIdentity, error) {
 	if done, ns, err := r.delegate.ResolveEnterpriseNamespace(nsName); done {
 		if err != nil {
@@ -167,9 +192,9 @@ func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token
 	// The namespace is treated like an Identity so we are reusing the token ttl - also enterprise
 	// only configurations would be very not fun to implement. Maybe at some point we should rename
 	// this configuration to ACLIdentityTTL
-	if cacheEntry != nil && cacheEntry.Age() <= r.config.ACLTokenTTL {
+	if r.config.ACLTokenTTL > 0 && cacheEntry != nil && cacheEntry.Age() <= r.config.ACLTokenTTL {
 		metrics.IncrCounter([]string{"acl", "namespace", "cache_hit"}, 1)
-		return cacheEntry.Identity, nil
+		return cachedNamespaceOrNotFound(nsName, cacheEntry)
 	}
 
 	metrics.IncrCounter([]string{"acl", "namespace", "cache_miss"}, 1)
@@ -183,7 +208,7 @@ func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token
 	waitForResult := cacheEntry == nil || r.config.ACLDownPolicy != "async-cache"
 	if !waitForResult {
 		// waitForResult being false requires the cacheEntry to not be nil
-		return cacheEntry.Identity, nil
+		return cachedNamespaceOrNotFound(nsName, cacheEntry)
 	}
 
 	// block on the read here, this is why we don't need chan buffering
@@ -194,7 +219,7 @@ func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token
 		identity = res.Val.(structs.ACLIdentity)
 	}
 
-	if res.Err != nil && !acl.IsErrNotFound(res.Err) {
+	if res.Err != nil && !acl.IsErrNotFound(res.Err) && !IsNamespaceNotFoundError(res.Err) {
 		return identity, ACLRemoteError{Err: res.Err}
 	}
 	return identity, res.Err
@@ -214,7 +239,7 @@ func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token st
 	if err == nil {
 		if resp.Namespace == nil || (resp.Namespace.DeletedAt != nil && !resp.Namespace.DeletedAt.IsZero()) {
 			r.cache.PutIdentity(nsID, nil)
-			return nil, acl.ErrNotFound
+			return nil, NamespaceNotFoundError{Name: nsName}
 		} else {
 			identity := &namespaceACLIdentity{
 				Namespace: resp.Namespace,
@@ -242,7 +267,7 @@ func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token st
 	if cached != nil && (r.config.ACLDownPolicy == "extend-cache" || r.config.ACLDownPolicy == "async-cache") {
 		// extend the cache
 		r.cache.PutIdentity(nsID, cached.Identity)
-		return cached.Identity, nil
+		return cachedNamespaceOrNotFound(nsName, cached)
 	}
 
 	r.cache.PutIdentity(nsID, nil)

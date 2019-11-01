@@ -12,11 +12,12 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(conf *Config) {
 		segment := NetworkSegment{
 			Name:      "alpha",
@@ -53,6 +54,7 @@ func TestOperator_SegmentList(t *testing.T) {
 }
 
 func TestOperator_SegmentList_ACLDeny(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true

@@ -21,6 +21,7 @@ const (
 	testPolicyOperatorWriteID = "cddb0821-e720-4411-bbdd-cc62ce417eac"
 	testPolicyACLReadID       = "70fe52a1-9e5f-4b66-8885-281a5413a1eb"
 	testPolicyACLWriteID      = "a31a7e3b-1b97-49d9-90b2-e36c10277fd0"
+	testPolicyACLDenyID       = "e50dddf0-046e-4a1f-989c-828c7fd66e70"
 
 	testRoleReadID  = "5e69a26a-0a77-412b-ba70-fb51f41dc314"
 	testRoleWriteID = "1ae79c3a-a4dd-4280-a1c4-8912f38b547c"
@@ -28,6 +29,7 @@ const (
 	testTokenOperatorReadSecret  = "9a83c138-a0c7-40f1-89fa-6acf9acd78f5"
 	testTokenOperatorWriteSecret = "91f90a41-0840-4afe-b615-68745f9e16c1"
 	testTokenACLReadSecret       = "bce83645-c70e-49a1-a5b5-68c500afe255"
+	testTokenACLDenySecret       = "fe18f342-402e-465c-83f4-7b6e72115805"
 
 	testNamespaceRootToken = "a3482482-7cb1-416f-918d-e029f470f01f"
 )
@@ -54,6 +56,12 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				ID:     testPolicyACLReadID,
 				Name:   "acl-read",
 				Rules:  `acl = "read"`,
+				Syntax: acl.SyntaxCurrent,
+			},
+			&structs.ACLPolicy{
+				ID:     testPolicyACLDenyID,
+				Name:   "acl-deny",
+				Rules:  `acl = "deny"`,
 				Syntax: acl.SyntaxCurrent,
 			},
 			&structs.ACLPolicy{
@@ -138,6 +146,16 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 					},
 				},
 			},
+			&structs.ACLToken{
+				AccessorID:  "bd903c24-303b-46ea-9486-177bfe9a1b39",
+				SecretID:    testTokenACLDenySecret,
+				Description: "acl deny",
+				Policies: []structs.ACLTokenPolicyLink{
+					structs.ACLTokenPolicyLink{
+						ID: testPolicyACLDenyID,
+					},
+				},
+			},
 		},
 	}
 
@@ -185,6 +203,7 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 }
 
 func TestNamespaceRPC_Read(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	// This test will use a shared server for all of the subtests
@@ -198,6 +217,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
 		c.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
 	})
 
 	defer os.RemoveAll(dir1)
@@ -215,8 +235,9 @@ func TestNamespaceRPC_Read(t *testing.T) {
 
 	t.Run("NonBlocking", func(t *testing.T) {
 		var out agentpb.NamespaceResponse
+		// ensure that the lookup is case insensitive
 		args := agentpb.NamespaceReadRequest{
-			Name:             "foo",
+			Name:             "FoO",
 			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
 			QueryOptions:     agentpb.QueryOptions{Token: testTokenOperatorReadSecret},
 		}
@@ -298,6 +319,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 }
 
 func TestNamespaceRPC_Write(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	// This test will use a shared server for all of the subtests
@@ -311,6 +333,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
 		c.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
 	})
 
 	defer os.RemoveAll(dir1)
@@ -356,7 +379,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Reserved Namespaces", func(t *testing.T) {
-		for _, reservedName := range []string{"system", "universal", "consul", "operator"} {
+		for _, reservedName := range []string{"system", "universal", "consul", "operator", "root"} {
 			t.Run(reservedName, func(t *testing.T) {
 				var out agentpb.Namespace
 				args := agentpb.NamespaceWriteRequest{
@@ -407,7 +430,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		var out agentpb.Namespace
 		args := agentpb.NamespaceWriteRequest{
 			Namespace: agentpb.Namespace{
-				Name:        "created",
+				Name:        "CrEaTeD",
 				Description: "created",
 				ACLs: &agentpb.NamespaceACLConfig{
 					PolicyDefaults: []agentpb.ACLLink{agentpb.ACLLink{Name: "operator-read"}},
@@ -420,6 +443,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
 		require.NoError(t, err)
+		// ensure this gets normalized to lowercase
 		require.Equal(t, "created", out.Name)
 		require.NotEqual(t, uint64(0), out.CreateIndex)
 		require.NotEqual(t, uint64(0), out.ModifyIndex)
@@ -531,6 +555,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 }
 
 func TestNamespaceRPC_Delete(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	// This test will use a shared server for all of the subtests
@@ -544,6 +569,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
 		c.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
 	})
 
 	defer os.RemoveAll(dir1)
@@ -657,6 +683,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 }
 
 func TestNamespaceRPC_List(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	// This test will use a shared server for all of the subtests
@@ -670,6 +697,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
 		c.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
 	})
 
 	defer os.RemoveAll(dir1)
@@ -711,17 +739,28 @@ func TestNamespaceRPC_List(t *testing.T) {
 		require.Nil(t, out.Namespaces[2].ACLs)
 	})
 
-	// TODO (namespaces) This test will need rewriting once we can filter the ns list instead of a blunt OperatorRead requirement
-	t.Run("ACL Denied", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
+	t.Run("ACL Filtered", func(t *testing.T) {
+		var out agentpb.NamespacesResponse
 		args := agentpb.NamespaceListRequest{
 			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLReadSecret},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLDenySecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Permission denied")
+		require.NoError(t, err)
+		// this token shouldn't have permissions on anything
+		require.Len(t, out.Namespaces, 0)
+
+		out.Reset()
+		args = agentpb.NamespaceListRequest{
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLReadSecret},
+		}
+		err = msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
+
+		require.NoError(t, err)
+		// policy has acl:read in the default namespace so the default namespace can be listed
+		require.Len(t, out.Namespaces, 1)
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {

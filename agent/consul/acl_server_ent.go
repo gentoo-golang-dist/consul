@@ -20,5 +20,5 @@ func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *agentpb.Names
 
 	// If the max index of the namespaces table is non-zero then we have replicated some namespaces.
 	// Until then we may need to allow remote resolution.
-	return s.InACLDatacenter() || index > 0, nil, acl.ErrNotFound
+	return s.InACLDatacenter() || index > 0, nil, NamespaceNotFoundError{Name: nsName}
 }

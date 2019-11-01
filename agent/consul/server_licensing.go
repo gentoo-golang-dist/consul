@@ -3,12 +3,14 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
+	"golang.org/x/time/rate"
 )
 
 func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
@@ -60,9 +62,42 @@ func (s *Server) licenseStats() map[string]string {
 	return nil
 }
 
+type serverShutdownCtx struct {
+	srv *Server
+}
+
+func (ctx *serverShutdownCtx) Deadline() (deadline time.Time, ok bool) {
+	// zero value of time.Time and ok are what we want here
+	return
+}
+
+func (ctx *serverShutdownCtx) Done() <-chan struct{} {
+	return ctx.srv.shutdownCh
+}
+
+func (ctx *serverShutdownCtx) Err() error {
+	select {
+	case <-ctx.srv.shutdownCh:
+		return context.Canceled
+	default:
+		return nil
+	}
+}
+
+func (ctx *serverShutdownCtx) Value(key interface{}) interface{} {
+	return nil
+}
+
 func (s *Server) licenseMonitor() {
+	limiter := rate.NewLimiter(1, 1.0)
+	var ctx context.Context = &serverShutdownCtx{srv: s}
+
 	var lastLic string = ""
 	for {
+		if err := limiter.Wait(ctx); err != nil {
+			return
+		}
+
 		update, lic, err := s.waitForLicenseUpdate(lastLic)
 		if err != nil {
 			s.logger.Printf("[WARN] consul: License syncing error (will retry): %v", err)

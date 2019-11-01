@@ -216,6 +216,7 @@ func (d *EnterpriseACLResolverTestDelegate) plainNamespaceReadFn(args *agentpb.N
 }
 
 func TestACLResolver_Enterprise_LocalNamespaces(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	delegate := &ACLResolverTestDelegate{
@@ -232,6 +233,7 @@ func TestACLResolver_Enterprise_LocalNamespaces(t *testing.T) {
 }
 
 func TestACLResolver_Enterprise_RemoteNamespaces(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	delegate := &ACLResolverTestDelegate{
@@ -315,6 +317,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 }
 
 func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	requireIdentityCached := func(t *testing.T, r *ACLResolver, token string, present bool, msg string) {
@@ -530,7 +533,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		retry.Run(t, func(t *retry.R) {
 			authz3, err := r.ResolveToken("foo-token")
 			require.Error(t, err)
-			require.Equal(t, acl.ErrNotFound, err)
+			require.Equal(t, NamespaceNotFoundError{Name: "foo"}, err)
 			require.Nil(t, authz3)
 		})
 

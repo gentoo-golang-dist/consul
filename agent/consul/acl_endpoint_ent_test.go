@@ -106,6 +106,7 @@ func (s *entACLEndpointServer) Close() {
 
 // This test is mainly to ensure that the bootstrap generated token is put explicitly into the default namespace
 func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -128,6 +129,7 @@ func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -141,7 +143,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 	require.NoError(t, err)
 
 	nsToken, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
+		token.Namespace = "fOo"
 	})
 	require.NoError(t, err)
 
@@ -151,7 +153,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 			TokenID:        nsToken.AccessorID,
 			TokenIDType:    structs.ACLTokenAccessor,
 			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 		}
 
 		resp := structs.ACLTokenResponse{}
@@ -231,6 +233,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -242,7 +245,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 	require.NoError(t, err)
 
 	nsToken, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
+		token.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
@@ -286,7 +289,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				AccessorID:     nsToken.AccessorID,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Foo"},
 			},
 			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
@@ -302,6 +305,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -424,7 +428,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 						ServiceName: "foo",
 					},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			},
 			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
@@ -440,6 +444,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -451,7 +456,7 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 	require.NoError(t, err)
 
 	nsToken, err := upsertTestToken(s.codec, "root", "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
+		token.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
@@ -495,7 +500,7 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 		req := structs.ACLTokenDeleteRequest{
 			Datacenter:     "dc1",
 			TokenID:        nsToken.AccessorID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOo"},
 			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
 
@@ -512,6 +517,7 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -526,7 +532,7 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 		nsTokens = append(nsTokens, token)
 	}
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "Foo" { acl = "read" }`)
 	require.NoError(t, err)
 	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, "root", "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
@@ -569,7 +575,7 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 			Datacenter:     "dc1",
 			IncludeLocal:   true,
 			IncludeGlobal:  true,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
 		}
 
@@ -583,6 +589,7 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -594,7 +601,7 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 	require.NoError(t, err)
 
 	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
-		policy.Namespace = "foo"
+		policy.Namespace = "fOo"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
@@ -635,7 +642,7 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 			Datacenter:     "dc1",
 			PolicyID:       fooPolicy.ID,
 			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 		}
 
 		resp := structs.ACLPolicyResponse{}
@@ -647,6 +654,7 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -697,6 +705,7 @@ func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -750,7 +759,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 				Name: "global-management",
 				// this also is a nice check to ensure that namespace polices may optionally specify the outer namespace block
 				Rules:          `namespace "foo" {acl = "read"}`,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Foo"},
 			},
 			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
@@ -765,7 +774,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 		getReq := structs.ACLPolicyGetRequest{
 			Datacenter:     "dc1",
 			PolicyID:       resp.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
 		}
 
@@ -830,6 +839,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -841,7 +851,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 	require.NoError(t, err)
 
 	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, "root", "dc1", func(policy *structs.ACLPolicy) {
-		policy.Namespace = "foo"
+		policy.Namespace = "Foo"
 	})
 	require.NoError(t, err)
 
@@ -850,7 +860,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 			Datacenter:     "dc1",
 			WriteRequest:   structs.WriteRequest{Token: barACLWrite.SecretID},
 			PolicyID:       fooPolicy.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 		}
 
 		resp := ""
@@ -877,7 +887,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 		getReq := structs.ACLPolicyGetRequest{
 			Datacenter:     "dc1",
 			PolicyID:       fooPolicy.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
 		}
 
@@ -892,7 +902,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 			Datacenter:     "dc1",
 			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
 			PolicyID:       fooPolicy.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOO"},
 		}
 
 		resp := ""
@@ -904,7 +914,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 		getReq := structs.ACLPolicyGetRequest{
 			Datacenter:     "dc1",
 			PolicyID:       fooPolicy.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
 		}
 
@@ -916,6 +926,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -970,7 +981,7 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 		req := structs.ACLPolicyListRequest{
 			Datacenter:     "dc1",
 			QueryOptions:   structs.QueryOptions{Token: "root"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 		}
 
 		resp := structs.ACLPolicyBatchResponse{}
@@ -987,6 +998,7 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 // will be done here but rather the ACLResolver will have enterprise specific tests.
 
 func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -998,7 +1010,7 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 	require.NoError(t, err)
 
 	fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
-		role.Namespace = "foo"
+		role.Namespace = "FOO"
 	})
 	require.NoError(t, err)
 
@@ -1045,7 +1057,7 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 			Datacenter:     "dc1",
 			RoleID:         fooRole.ID,
 			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 		}
 
 		resp := structs.ACLRoleResponse{}
@@ -1064,6 +1076,7 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1073,7 +1086,7 @@ func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
 	require.NoError(t, err)
 
 	fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
-		role.Namespace = "foo"
+		role.Namespace = "fOo"
 	})
 	require.NoError(t, err)
 
@@ -1115,6 +1128,7 @@ func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1164,7 +1178,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 			Datacenter: "dc1",
 			Role: structs.ACLRole{
 				Name:           "test",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOO"},
 			},
 			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
@@ -1195,7 +1209,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 		getReq := structs.ACLRoleGetRequest{
 			Datacenter:     "dc1",
 			RoleName:       "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOo"},
 			QueryOptions:   structs.QueryOptions{Token: fooACLWrite.SecretID},
 		}
 
@@ -1269,6 +1283,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1280,7 +1295,7 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 	require.NoError(t, err)
 
 	fooRole, err := upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
-		role.Namespace = "foo"
+		role.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
@@ -1331,7 +1346,7 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 			Datacenter:     "dc1",
 			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
 			RoleID:         fooRole.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
 		resp := ""
@@ -1355,6 +1370,7 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1407,7 +1423,7 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 		req := structs.ACLRoleListRequest{
 			Datacenter:     "dc1",
 			QueryOptions:   structs.QueryOptions{Token: "root"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
 		resp := structs.ACLRoleListResponse{}
@@ -1424,6 +1440,7 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 // will be done here but rather the ACLResolver will have enterprise specific tests.
 
 func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1435,7 +1452,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 	require.NoError(t, err)
 
 	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
-		method.Namespace = "foo"
+		method.Namespace = "fOo"
 	})
 	require.NoError(t, err)
 
@@ -1475,7 +1492,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 			Datacenter:     "dc1",
 			AuthMethodName: fooMethod.Name,
 			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
 		resp := structs.ACLAuthMethodResponse{}
@@ -1487,6 +1504,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1539,7 +1557,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 			AuthMethod: structs.ACLAuthMethod{
 				Name:           "foo",
 				Type:           "testing",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			},
 			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
@@ -1583,6 +1601,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1645,7 +1664,7 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 			Datacenter:     "dc1",
 			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
 			AuthMethodName: fooMethod.Name,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
 		resp := false
@@ -1669,6 +1688,7 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1721,7 +1741,7 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 		req := structs.ACLAuthMethodListRequest{
 			Datacenter:     "dc1",
 			QueryOptions:   structs.QueryOptions{Token: "root"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
 		resp := structs.ACLAuthMethodListResponse{}
@@ -1734,6 +1754,7 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1753,7 +1774,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindName = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
-		rule.Namespace = "foo"
+		rule.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
@@ -1793,7 +1814,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 			Datacenter:     "dc1",
 			BindingRuleID:  fooRule.ID,
 			QueryOptions:   structs.QueryOptions{Token: fooACLRead.SecretID},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Foo"},
 		}
 
 		resp := structs.ACLBindingRuleResponse{}
@@ -1805,6 +1826,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 
 }
 func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -1889,7 +1911,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 				BindName:       "foo",
 				BindType:       structs.BindingRuleBindTypeService,
 				AuthMethod:     fooMethod.Name,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOO"},
 			},
 			WriteRequest: structs.WriteRequest{Token: fooACLWrite.SecretID},
 		}
@@ -1904,7 +1926,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 		getReq := structs.ACLBindingRuleGetRequest{
 			Datacenter:     "dc1",
 			BindingRuleID:  fooRule.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			QueryOptions:   structs.QueryOptions{Token: "root"},
 		}
 
@@ -1942,6 +1964,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 	})
 }
 func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -2012,7 +2035,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 			Datacenter:     "dc1",
 			WriteRequest:   structs.WriteRequest{Token: fooACLWrite.SecretID},
 			BindingRuleID:  fooRule.ID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
 		resp := false
@@ -2035,6 +2058,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	})
 }
 func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -2103,7 +2127,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 		req := structs.ACLBindingRuleListRequest{
 			Datacenter:     "dc1",
 			QueryOptions:   structs.QueryOptions{Token: "root"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FoO"},
 		}
 
 		resp := structs.ACLBindingRuleListResponse{}
@@ -2116,6 +2140,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -2148,7 +2173,7 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 			AuthMethod:     fooMethod.Name,
 			BearerToken:    "token1",
 			Meta:           map[string]string{"foo": "bar"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 		},
 	}
 
@@ -2184,7 +2209,7 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 		TokenID:        token.AccessorID,
 		TokenIDType:    structs.ACLTokenAccessor,
 		QueryOptions:   structs.QueryOptions{Token: "root"},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 	}
 
 	resp := structs.ACLTokenResponse{}
