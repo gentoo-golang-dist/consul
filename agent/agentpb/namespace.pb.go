@@ -294,6 +294,54 @@ func (m *NamespacesResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_NamespacesResponse proto.InternalMessageInfo
 
+type NamespaceDeletionStatusUpdate struct {
+	// Name is the namespace name this update is for
+	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	// UpdatedDatacenter is the datacenter name that this update is for.
+	UpdatedDatacenter string `protobuf:"bytes,2,opt,name=UpdatedDatacenter,proto3" json:"UpdatedDatacenter,omitempty"`
+	// Status is the deletion status for this datacenter
+	Status NamespaceDatacenterDeletionStatus `protobuf:"bytes,3,opt,name=Status,proto3" json:"Status"`
+	// TargetDatacenter represents the datacenter where the RPC should
+	// be performed. It should always be set to the Primary Datacenter.
+	TargetDatacenter `protobuf:"bytes,4,opt,name=TargetDatacenter,proto3,embedded=TargetDatacenter" json:"TargetDatacenter"`
+	// WriteRequest is basically a container for the Token which
+	// we implemented some interfaces on to enable RPC routing.
+	WriteRequest `protobuf:"bytes,5,opt,name=WriteRequest,proto3,embedded=WriteRequest" json:"WriteRequest"`
+}
+
+func (m *NamespaceDeletionStatusUpdate) Reset()         { *m = NamespaceDeletionStatusUpdate{} }
+func (m *NamespaceDeletionStatusUpdate) String() string { return proto.CompactTextString(m) }
+func (*NamespaceDeletionStatusUpdate) ProtoMessage()    {}
+func (*NamespaceDeletionStatusUpdate) Descriptor() ([]byte, []int) {
+	return fileDescriptor_ecb1e126f615f5dd, []int{6}
+}
+func (m *NamespaceDeletionStatusUpdate) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *NamespaceDeletionStatusUpdate) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_NamespaceDeletionStatusUpdate.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalTo(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *NamespaceDeletionStatusUpdate) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_NamespaceDeletionStatusUpdate.Merge(m, src)
+}
+func (m *NamespaceDeletionStatusUpdate) XXX_Size() int {
+	return m.Size()
+}
+func (m *NamespaceDeletionStatusUpdate) XXX_DiscardUnknown() {
+	xxx_messageInfo_NamespaceDeletionStatusUpdate.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_NamespaceDeletionStatusUpdate proto.InternalMessageInfo
+
 // NamespaceRaftWriteRequest is intended for internal use for sending
 // multiple write requests through Raft.
 type NamespaceRaftWriteRequest struct {
@@ -312,7 +360,7 @@ func (m *NamespaceRaftWriteRequest) Reset()         { *m = NamespaceRaftWriteReq
 func (m *NamespaceRaftWriteRequest) String() string { return proto.CompactTextString(m) }
 func (*NamespaceRaftWriteRequest) ProtoMessage()    {}
 func (*NamespaceRaftWriteRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_ecb1e126f615f5dd, []int{6}
+	return fileDescriptor_ecb1e126f615f5dd, []int{7}
 }
 func (m *NamespaceRaftWriteRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -358,7 +406,7 @@ func (m *NamespaceRaftDeleteRequest) Reset()         { *m = NamespaceRaftDeleteR
 func (m *NamespaceRaftDeleteRequest) String() string { return proto.CompactTextString(m) }
 func (*NamespaceRaftDeleteRequest) ProtoMessage()    {}
 func (*NamespaceRaftDeleteRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_ecb1e126f615f5dd, []int{7}
+	return fileDescriptor_ecb1e126f615f5dd, []int{8}
 }
 func (m *NamespaceRaftDeleteRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -387,6 +435,48 @@ func (m *NamespaceRaftDeleteRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_NamespaceRaftDeleteRequest proto.InternalMessageInfo
 
+type NamespaceRaftDeletionStatusUpdate struct {
+	// Name is the namespace name this update is for
+	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	// UpdatedDatacenter is the datacenter name that this update is for.
+	UpdatedDatacenter string `protobuf:"bytes,2,opt,name=UpdatedDatacenter,proto3" json:"UpdatedDatacenter,omitempty"`
+	// Status is the deletion status for this datacenter
+	Status NamespaceDatacenterDeletionStatus `protobuf:"bytes,3,opt,name=Status,proto3" json:"Status"`
+}
+
+func (m *NamespaceRaftDeletionStatusUpdate) Reset()         { *m = NamespaceRaftDeletionStatusUpdate{} }
+func (m *NamespaceRaftDeletionStatusUpdate) String() string { return proto.CompactTextString(m) }
+func (*NamespaceRaftDeletionStatusUpdate) ProtoMessage()    {}
+func (*NamespaceRaftDeletionStatusUpdate) Descriptor() ([]byte, []int) {
+	return fileDescriptor_ecb1e126f615f5dd, []int{9}
+}
+func (m *NamespaceRaftDeletionStatusUpdate) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *NamespaceRaftDeletionStatusUpdate) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_NamespaceRaftDeletionStatusUpdate.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalTo(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *NamespaceRaftDeletionStatusUpdate) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_NamespaceRaftDeletionStatusUpdate.Merge(m, src)
+}
+func (m *NamespaceRaftDeletionStatusUpdate) XXX_Size() int {
+	return m.Size()
+}
+func (m *NamespaceRaftDeletionStatusUpdate) XXX_DiscardUnknown() {
+	xxx_messageInfo_NamespaceRaftDeletionStatusUpdate.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_NamespaceRaftDeletionStatusUpdate proto.InternalMessageInfo
+
 // Namespace is the definition of a Namespace
 type Namespace struct {
 	// Name is the name of the Namespace. It must be unique and
@@ -413,7 +503,7 @@ func (m *Namespace) Reset()         { *m = Namespace{} }
 func (m *Namespace) String() string { return proto.CompactTextString(m) }
 func (*Namespace) ProtoMessage()    {}
 func (*Namespace) Descriptor() ([]byte, []int) {
-	return fileDescriptor_ecb1e126f615f5dd, []int{8}
+	return fileDescriptor_ecb1e126f615f5dd, []int{10}
 }
 func (m *Namespace) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -442,6 +532,92 @@ func (m *Namespace) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_Namespace proto.InternalMessageInfo
 
+type NamespaceDeletionStatus struct {
+	// Name is the name of the Namespace being deleted.
+	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	// DeletedAt is the time when the Namespace was marked for deletion
+	// This is nullable so that we can omit if empty when encoding in JSON
+	DeletedAt *time.Time `protobuf:"bytes,2,opt,name=DeletedAt,proto3,stdtime" json:"DeletedAt,omitempty"`
+	// Statuses is a map of datacenter name to deletion status for that
+	// datacenter.
+	Statuses map[string]*NamespaceDatacenterDeletionStatus `protobuf:"bytes,3,rep,name=Statuses,proto3" json:"Statuses,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+	// CreateIndex is the Raft index at which the Namespace was created
+	CreateIndex uint64 `protobuf:"varint,4,opt,name=CreateIndex,proto3" json:"CreateIndex,omitempty" bexpr:"-"`
+	// ModifyIndex is the latest Raft index at which the Namespace was modified.
+	ModifyIndex uint64 `protobuf:"varint,5,opt,name=ModifyIndex,proto3" json:"ModifyIndex,omitempty" bexpr:"-"`
+}
+
+func (m *NamespaceDeletionStatus) Reset()         { *m = NamespaceDeletionStatus{} }
+func (m *NamespaceDeletionStatus) String() string { return proto.CompactTextString(m) }
+func (*NamespaceDeletionStatus) ProtoMessage()    {}
+func (*NamespaceDeletionStatus) Descriptor() ([]byte, []int) {
+	return fileDescriptor_ecb1e126f615f5dd, []int{11}
+}
+func (m *NamespaceDeletionStatus) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *NamespaceDeletionStatus) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_NamespaceDeletionStatus.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalTo(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *NamespaceDeletionStatus) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_NamespaceDeletionStatus.Merge(m, src)
+}
+func (m *NamespaceDeletionStatus) XXX_Size() int {
+	return m.Size()
+}
+func (m *NamespaceDeletionStatus) XXX_DiscardUnknown() {
+	xxx_messageInfo_NamespaceDeletionStatus.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_NamespaceDeletionStatus proto.InternalMessageInfo
+
+type NamespaceDatacenterDeletionStatus struct {
+	// Complete indicates where the deletion is finished
+	Complete bool `protobuf:"varint,1,opt,name=Complete,proto3" json:"Complete,omitempty"`
+}
+
+func (m *NamespaceDatacenterDeletionStatus) Reset()         { *m = NamespaceDatacenterDeletionStatus{} }
+func (m *NamespaceDatacenterDeletionStatus) String() string { return proto.CompactTextString(m) }
+func (*NamespaceDatacenterDeletionStatus) ProtoMessage()    {}
+func (*NamespaceDatacenterDeletionStatus) Descriptor() ([]byte, []int) {
+	return fileDescriptor_ecb1e126f615f5dd, []int{12}
+}
+func (m *NamespaceDatacenterDeletionStatus) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *NamespaceDatacenterDeletionStatus) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_NamespaceDatacenterDeletionStatus.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalTo(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *NamespaceDatacenterDeletionStatus) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_NamespaceDatacenterDeletionStatus.Merge(m, src)
+}
+func (m *NamespaceDatacenterDeletionStatus) XXX_Size() int {
+	return m.Size()
+}
+func (m *NamespaceDatacenterDeletionStatus) XXX_DiscardUnknown() {
+	xxx_messageInfo_NamespaceDatacenterDeletionStatus.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_NamespaceDatacenterDeletionStatus proto.InternalMessageInfo
+
 // NamespaceACLConfig is the Namespace specific ACL configuration container
 type NamespaceACLConfig struct {
 	// PolicyDefaults is the list of policies that should be used for the parent authorizer
@@ -456,7 +632,7 @@ func (m *NamespaceACLConfig) Reset()         { *m = NamespaceACLConfig{} }
 func (m *NamespaceACLConfig) String() string { return proto.CompactTextString(m) }
 func (*NamespaceACLConfig) ProtoMessage()    {}
 func (*NamespaceACLConfig) Descriptor() ([]byte, []int) {
-	return fileDescriptor_ecb1e126f615f5dd, []int{9}
+	return fileDescriptor_ecb1e126f615f5dd, []int{13}
 }
 func (m *NamespaceACLConfig) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -492,56 +668,72 @@ func init() {
 	proto.RegisterType((*NamespaceListRequest)(nil), "agentpb.NamespaceListRequest")
 	proto.RegisterType((*NamespaceResponse)(nil), "agentpb.NamespaceResponse")
 	proto.RegisterType((*NamespacesResponse)(nil), "agentpb.NamespacesResponse")
+	proto.RegisterType((*NamespaceDeletionStatusUpdate)(nil), "agentpb.NamespaceDeletionStatusUpdate")
 	proto.RegisterType((*NamespaceRaftWriteRequest)(nil), "agentpb.NamespaceRaftWriteRequest")
 	proto.RegisterType((*NamespaceRaftDeleteRequest)(nil), "agentpb.NamespaceRaftDeleteRequest")
+	proto.RegisterType((*NamespaceRaftDeletionStatusUpdate)(nil), "agentpb.NamespaceRaftDeletionStatusUpdate")
 	proto.RegisterType((*Namespace)(nil), "agentpb.Namespace")
+	proto.RegisterType((*NamespaceDeletionStatus)(nil), "agentpb.NamespaceDeletionStatus")
+	proto.RegisterMapType((map[string]*NamespaceDatacenterDeletionStatus)(nil), "agentpb.NamespaceDeletionStatus.StatusesEntry")
+	proto.RegisterType((*NamespaceDatacenterDeletionStatus)(nil), "agentpb.NamespaceDatacenterDeletionStatus")
 	proto.RegisterType((*NamespaceACLConfig)(nil), "agentpb.NamespaceACLConfig")
 }
 
 func init() { proto.RegisterFile("namespace.proto", fileDescriptor_ecb1e126f615f5dd) }
 
 var fileDescriptor_ecb1e126f615f5dd = []byte{
-	// 635 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xbc, 0x54, 0xc1, 0x6e, 0xd3, 0x4c,
-	0x10, 0xce, 0xa6, 0x69, 0xff, 0x7a, 0xdb, 0x1f, 0xca, 0xaa, 0x45, 0x6e, 0x90, 0x9c, 0xc8, 0xa7,
-	0x5e, 0x70, 0x50, 0x91, 0x38, 0xf4, 0x50, 0xc9, 0x71, 0x2e, 0x95, 0x5c, 0x0a, 0x56, 0x25, 0xce,
-	0x1b, 0x67, 0x62, 0x59, 0x38, 0x5e, 0x63, 0x6f, 0x44, 0x7b, 0x42, 0x48, 0x3c, 0x40, 0x0f, 0x1c,
-	0x78, 0x08, 0x1e, 0x02, 0x71, 0xea, 0xb1, 0x47, 0x4e, 0x05, 0x1a, 0xf1, 0x02, 0x3c, 0x01, 0xf2,
-	0x3a, 0xde, 0xac, 0xdb, 0x80, 0x50, 0x0b, 0xdc, 0xd6, 0x33, 0xdf, 0x37, 0xfb, 0x7d, 0x3b, 0x9e,
-	0xc1, 0xb7, 0x63, 0x3a, 0x82, 0x2c, 0xa1, 0x3e, 0x58, 0x49, 0xca, 0x38, 0x23, 0xff, 0xd1, 0x00,
-	0x62, 0x9e, 0xf4, 0x9b, 0xad, 0x80, 0xb1, 0x20, 0x82, 0x8e, 0x08, 0xf7, 0xc7, 0xc3, 0x0e, 0x0f,
-	0x47, 0x90, 0x71, 0x3a, 0x4a, 0x0a, 0x64, 0x73, 0x3d, 0x60, 0x01, 0x13, 0xc7, 0x4e, 0x7e, 0x9a,
-	0x46, 0x57, 0x7d, 0x36, 0x1a, 0xb1, 0x78, 0xfa, 0xa5, 0x51, 0x3f, 0x2a, 0x8e, 0xe6, 0x37, 0x84,
-	0x37, 0x1e, 0x97, 0x97, 0x3d, 0x4b, 0x43, 0x0e, 0x1e, 0xbc, 0x18, 0x43, 0xc6, 0xc9, 0x23, 0xac,
-	0xc9, 0x84, 0x8e, 0xda, 0x68, 0x6b, 0x65, 0x9b, 0x58, 0x53, 0x19, 0x96, 0xcc, 0x74, 0x1b, 0xa7,
-	0xe7, 0xad, 0x9a, 0x37, 0x83, 0x92, 0x03, 0xbc, 0x76, 0x48, 0xd3, 0x00, 0x78, 0x8f, 0x72, 0xea,
-	0x43, 0xcc, 0x21, 0xd5, 0xeb, 0x82, 0xbe, 0x29, 0xe9, 0x97, 0x01, 0xdd, 0xe5, 0xbc, 0xca, 0xd9,
-	0x79, 0x0b, 0x79, 0x57, 0xc8, 0xc4, 0xc1, 0xab, 0xaa, 0x30, 0x7d, 0x41, 0x14, 0xdb, 0x90, 0xc5,
-	0xd4, 0xa4, 0x52, 0xa8, 0x42, 0x32, 0x3f, 0x20, 0xbc, 0x2e, 0x35, 0x7a, 0x40, 0x07, 0xa5, 0x4d,
-	0x82, 0x1b, 0x79, 0x5c, 0x38, 0xd4, 0x3c, 0x71, 0xfe, 0x2b, 0x16, 0x9e, 0x8e, 0x21, 0x3d, 0x3e,
-	0x48, 0x78, 0xc8, 0xe2, 0xec, 0x8a, 0x05, 0x35, 0xa9, 0x5a, 0x50, 0xe3, 0xe6, 0x47, 0x84, 0xef,
-	0x4a, 0x0b, 0x3d, 0x88, 0x60, 0xd6, 0xab, 0x7f, 0x65, 0xe2, 0xe6, 0x7d, 0x78, 0xaf, 0xf6, 0xc1,
-	0x0d, 0x33, 0x5e, 0x5a, 0x98, 0x27, 0x17, 0xfd, 0xc9, 0x37, 0xaf, 0x5f, 0xe7, 0xcd, 0x5f, 0x23,
-	0x7c, 0x47, 0xf9, 0x6d, 0xb2, 0x84, 0xc5, 0x19, 0x90, 0x07, 0xbf, 0x35, 0x1a, 0xea, 0x50, 0xec,
-	0x60, 0x4d, 0xd4, 0xdd, 0x07, 0x4e, 0xa7, 0x4a, 0x48, 0x55, 0x49, 0x9e, 0x51, 0x64, 0xcc, 0xe0,
-	0xe6, 0x1b, 0x84, 0x89, 0xac, 0x94, 0x49, 0x11, 0xdb, 0x18, 0xcf, 0xa2, 0x3a, 0x6a, 0x2f, 0xfc,
-	0x44, 0x85, 0x82, 0xba, 0x91, 0x8c, 0x57, 0x78, 0x73, 0x56, 0x94, 0x0e, 0x79, 0x65, 0x59, 0x5c,
-	0x47, 0x8c, 0x85, 0x89, 0x1d, 0x45, 0xec, 0xe5, 0x7e, 0x98, 0x65, 0x61, 0x1c, 0xd8, 0x8e, 0xbb,
-	0xd7, 0x2b, 0xda, 0xb4, 0xec, 0xcd, 0xc9, 0x98, 0xdb, 0xb8, 0x59, 0x11, 0x50, 0x1d, 0x81, 0x75,
-	0xbc, 0x28, 0xb2, 0xe2, 0x72, 0xcd, 0x2b, 0x3e, 0xcc, 0xb7, 0x75, 0xa5, 0x55, 0x73, 0xc7, 0xa4,
-	0x8d, 0x57, 0x7a, 0x90, 0xf9, 0x69, 0x28, 0x3a, 0x2e, 0xae, 0xd7, 0x3c, 0x35, 0x44, 0x3a, 0xb8,
-	0x61, 0x3b, 0x6e, 0x39, 0xb4, 0xf7, 0xae, 0xba, 0xb2, 0x1d, 0xd7, 0x61, 0xf1, 0x30, 0x0c, 0x3c,
-	0x01, 0x24, 0xbb, 0x58, 0x2b, 0xb4, 0x0d, 0x6c, 0xae, 0x37, 0x04, 0xab, 0x69, 0x15, 0x7b, 0xdb,
-	0x2a, 0xf7, 0xb6, 0x75, 0x58, 0xee, 0xed, 0x6e, 0xe3, 0xe4, 0x73, 0xfe, 0xd2, 0x92, 0x42, 0x3a,
-	0x78, 0xc5, 0x49, 0x81, 0x72, 0xd8, 0x8b, 0x07, 0x70, 0xa4, 0x2f, 0xb6, 0xd1, 0x56, 0xa3, 0xfb,
-	0xff, 0xf7, 0xf3, 0x96, 0xd6, 0x87, 0xa3, 0x24, 0xdd, 0x31, 0xef, 0x9b, 0x9e, 0x8a, 0xc8, 0x09,
-	0xfb, 0x6c, 0x10, 0x0e, 0x8f, 0x0b, 0xc2, 0xd2, 0x5c, 0x82, 0x82, 0x30, 0x4f, 0xd4, 0x5f, 0x4a,
-	0xca, 0x27, 0xbb, 0xf8, 0xd6, 0x13, 0x16, 0x85, 0xfe, 0x71, 0x0f, 0x86, 0x74, 0x1c, 0xf1, 0xb2,
-	0x93, 0x6b, 0xd2, 0xb3, 0xed, 0xb8, 0x6e, 0x18, 0x3f, 0x9f, 0x6e, 0xfd, 0x4b, 0x68, 0xb2, 0x83,
-	0x57, 0x3d, 0x16, 0x81, 0x64, 0xd7, 0x7f, 0xc9, 0xae, 0x60, 0xbb, 0xed, 0xd3, 0xaf, 0x46, 0xed,
-	0xf4, 0xc2, 0x40, 0x67, 0x17, 0x06, 0xfa, 0x72, 0x61, 0xa0, 0x93, 0x89, 0x51, 0x7b, 0x37, 0x31,
-	0x6a, 0x67, 0x13, 0xa3, 0xf6, 0x69, 0x62, 0xd4, 0xfa, 0x4b, 0xe2, 0xed, 0x1e, 0xfe, 0x08, 0x00,
-	0x00, 0xff, 0xff, 0xa0, 0x76, 0x2b, 0x97, 0x1d, 0x07, 0x00, 0x00,
+	// 813 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xcc, 0x55, 0xcd, 0x6e, 0xd3, 0x58,
+	0x14, 0x8e, 0xf3, 0xd3, 0x89, 0x4f, 0xdb, 0x99, 0xf6, 0xaa, 0x9d, 0x49, 0x33, 0x1a, 0x27, 0xe3,
+	0xd5, 0x68, 0x34, 0xe3, 0x8c, 0x3a, 0xd2, 0x68, 0x94, 0x45, 0x21, 0x71, 0x90, 0x28, 0x4a, 0x29,
+	0x98, 0x22, 0xd6, 0x37, 0xc9, 0x8d, 0x65, 0xd5, 0xf1, 0x35, 0xf6, 0x0d, 0x34, 0x2b, 0x84, 0xd4,
+	0x07, 0xe8, 0x82, 0x05, 0x0f, 0x81, 0xc4, 0x2b, 0x00, 0xab, 0x2e, 0xbb, 0x64, 0x55, 0xa0, 0x11,
+	0x2f, 0xc0, 0x13, 0x20, 0xff, 0xe6, 0x3a, 0x71, 0x81, 0xfe, 0x80, 0xd8, 0x5d, 0x9f, 0x73, 0xbe,
+	0xe3, 0xef, 0x9c, 0xf3, 0x9d, 0x7b, 0xe1, 0x27, 0x0b, 0x0f, 0x88, 0x6b, 0xe3, 0x2e, 0x51, 0x6c,
+	0x87, 0x32, 0x8a, 0x7e, 0xc0, 0x3a, 0xb1, 0x98, 0xdd, 0x29, 0x57, 0x74, 0x4a, 0x75, 0x93, 0xd4,
+	0x7c, 0x73, 0x67, 0xd8, 0xaf, 0x31, 0x63, 0x40, 0x5c, 0x86, 0x07, 0x76, 0x10, 0x59, 0x5e, 0xd1,
+	0xa9, 0x4e, 0xfd, 0x63, 0xcd, 0x3b, 0x85, 0xd6, 0x85, 0x2e, 0x1d, 0x0c, 0xa8, 0x15, 0x7e, 0x89,
+	0xb8, 0x6b, 0x06, 0x47, 0xf9, 0xbd, 0x00, 0xab, 0x37, 0xa3, 0x9f, 0xdd, 0x73, 0x0c, 0x46, 0x34,
+	0x72, 0x7f, 0x48, 0x5c, 0x86, 0xfe, 0x03, 0x31, 0x76, 0x94, 0x84, 0xaa, 0xf0, 0xc7, 0xfc, 0x3a,
+	0x52, 0x42, 0x1a, 0x4a, 0xec, 0x69, 0xe6, 0x0f, 0x8f, 0x2b, 0x19, 0x6d, 0x12, 0x8a, 0xb6, 0x61,
+	0x69, 0x07, 0x3b, 0x3a, 0x61, 0x2d, 0xcc, 0x70, 0x97, 0x58, 0x8c, 0x38, 0xa5, 0xac, 0x0f, 0x5f,
+	0x8b, 0xe1, 0xd3, 0x01, 0xcd, 0xa2, 0x97, 0xe5, 0xe8, 0xb8, 0x22, 0x68, 0x33, 0x60, 0xa4, 0xc2,
+	0x02, 0x4f, 0xac, 0x94, 0xf3, 0x93, 0xad, 0xc6, 0xc9, 0x78, 0x27, 0x97, 0x28, 0x01, 0x92, 0x5f,
+	0x08, 0xb0, 0x12, 0x73, 0xd4, 0x08, 0xee, 0x45, 0x65, 0x22, 0xc8, 0x7b, 0x76, 0xbf, 0x42, 0x51,
+	0xf3, 0xcf, 0x5f, 0xa5, 0x84, 0xdb, 0x43, 0xe2, 0x8c, 0xb6, 0x6d, 0x66, 0x50, 0xcb, 0x9d, 0x29,
+	0x81, 0x77, 0xf2, 0x25, 0xf0, 0x76, 0xf9, 0x95, 0x00, 0x3f, 0xc7, 0x25, 0xb4, 0x88, 0x49, 0x26,
+	0xb3, 0xfa, 0x56, 0x45, 0x5c, 0x7c, 0x0e, 0xcf, 0xf8, 0x39, 0xb4, 0x0d, 0x97, 0x45, 0x25, 0xa4,
+	0xd1, 0x15, 0x2e, 0xb3, 0xe7, 0xd9, 0xf3, 0xf4, 0xfc, 0xb1, 0x00, 0xcb, 0x9c, 0x6c, 0x5c, 0x9b,
+	0x5a, 0x2e, 0x41, 0xff, 0x7c, 0xd1, 0x6a, 0xf0, 0x4b, 0x51, 0x07, 0xd1, 0xcf, 0xbb, 0x45, 0x18,
+	0x0e, 0x99, 0xa0, 0x24, 0x13, 0xcf, 0xc3, 0xd1, 0x98, 0x84, 0xcb, 0xfb, 0x02, 0xa0, 0x38, 0x93,
+	0x1b, 0x93, 0x58, 0x07, 0x98, 0x58, 0x4b, 0x42, 0x35, 0x77, 0x0a, 0x0b, 0x2e, 0xea, 0x42, 0x34,
+	0x5e, 0x66, 0xe1, 0xb7, 0xa4, 0xfc, 0x0c, 0x6a, 0xdd, 0x61, 0x98, 0x0d, 0xdd, 0xbb, 0x76, 0x0f,
+	0x33, 0x92, 0xaa, 0xc2, 0xbf, 0x60, 0x39, 0xf0, 0xf6, 0xa6, 0x64, 0x28, 0x6a, 0xb3, 0x0e, 0x74,
+	0x1d, 0xe6, 0x82, 0x8c, 0xa1, 0xb8, 0xfe, 0x9c, 0xad, 0x67, 0x12, 0x9d, 0xe4, 0x10, 0x5e, 0x44,
+	0x21, 0x3e, 0x55, 0x4e, 0xf9, 0xcb, 0x54, 0x7f, 0xe1, 0x3c, 0xea, 0x7f, 0x04, 0x6b, 0x93, 0xc1,
+	0xe0, 0x3e, 0x4b, 0x5c, 0xb8, 0xe7, 0x19, 0xa8, 0x02, 0xa8, 0x61, 0x9a, 0xf4, 0xe1, 0x96, 0xe1,
+	0xba, 0x86, 0xa5, 0x37, 0xd4, 0xf6, 0x66, 0x2b, 0x90, 0x7a, 0x51, 0x4b, 0xf1, 0xc8, 0xeb, 0x50,
+	0x4e, 0x10, 0x48, 0x5e, 0x23, 0x2b, 0x50, 0xf0, 0xbd, 0xfe, 0xcf, 0x45, 0x2d, 0xf8, 0x90, 0x9f,
+	0x0b, 0xf0, 0xfb, 0x2c, 0xe8, 0x3b, 0x1e, 0xbe, 0xfc, 0x24, 0xcb, 0x2d, 0x68, 0x2a, 0xb3, 0x2a,
+	0xcc, 0xb7, 0x88, 0xdb, 0x75, 0x0c, 0x7f, 0xcf, 0x43, 0x4e, 0xbc, 0x09, 0xd5, 0x20, 0xdf, 0x50,
+	0xdb, 0x11, 0x97, 0x5f, 0x67, 0xb9, 0x34, 0xd4, 0xb6, 0x4a, 0xad, 0xbe, 0xa1, 0x6b, 0x7e, 0x20,
+	0xda, 0x00, 0x31, 0xe8, 0x66, 0xaf, 0xc1, 0x42, 0xa9, 0x95, 0x95, 0xe0, 0xb5, 0x56, 0xa2, 0xd7,
+	0x5a, 0xd9, 0x89, 0x5e, 0xeb, 0x66, 0xfe, 0xe0, 0x8d, 0xb7, 0x5f, 0x31, 0x04, 0xd5, 0x60, 0x5e,
+	0x75, 0x08, 0x66, 0x64, 0xd3, 0xea, 0x91, 0x3d, 0x5f, 0x5f, 0xf9, 0xe6, 0xe2, 0x87, 0xe3, 0x8a,
+	0xd8, 0x21, 0x7b, 0xb6, 0x53, 0x97, 0xff, 0x96, 0x35, 0x3e, 0xc2, 0x03, 0x6c, 0xd1, 0x9e, 0xd1,
+	0x1f, 0x05, 0x80, 0xb9, 0x54, 0x00, 0x17, 0x21, 0xef, 0xe7, 0xe0, 0x97, 0x53, 0x36, 0x38, 0xb5,
+	0x49, 0x89, 0x8a, 0xb2, 0x67, 0xaf, 0xe8, 0x06, 0x14, 0x83, 0xec, 0xc4, 0x6b, 0xa3, 0x27, 0x67,
+	0x25, 0x65, 0xa4, 0x09, 0x1e, 0x4a, 0x04, 0xb8, 0x66, 0x31, 0x67, 0xa4, 0xc5, 0xf8, 0xe9, 0xee,
+	0xe4, 0xcf, 0xda, 0x9d, 0xc2, 0xe7, 0xba, 0x53, 0xd6, 0x61, 0x31, 0xf1, 0x73, 0xb4, 0x04, 0xb9,
+	0x5d, 0x32, 0x0a, 0x3b, 0xe2, 0x1d, 0xd1, 0x55, 0x28, 0x3c, 0xc0, 0xe6, 0x90, 0x84, 0xcd, 0x38,
+	0x83, 0x40, 0xb5, 0x00, 0x58, 0xcf, 0xfe, 0x2f, 0xc8, 0x57, 0xb8, 0x75, 0x3a, 0x2d, 0x1e, 0x95,
+	0xa1, 0xa8, 0xd2, 0x81, 0xed, 0xb5, 0xd2, 0x67, 0x50, 0xd4, 0xe2, 0x6f, 0xf9, 0x80, 0x7f, 0x10,
+	0x62, 0x19, 0xa2, 0x0d, 0xf8, 0xf1, 0x16, 0x35, 0x8d, 0xee, 0xa8, 0x45, 0xfa, 0x78, 0x68, 0xb2,
+	0xe8, 0x0e, 0x59, 0x8a, 0x69, 0x36, 0xd4, 0x76, 0xdb, 0xb0, 0x76, 0xc3, 0x6d, 0x99, 0x8a, 0x46,
+	0x75, 0x58, 0xd0, 0xa8, 0x49, 0x62, 0x74, 0xf6, 0x93, 0xe8, 0x44, 0x6c, 0xb3, 0x7a, 0xf8, 0x4e,
+	0xca, 0x1c, 0x9e, 0x48, 0xc2, 0xd1, 0x89, 0x24, 0xbc, 0x3d, 0x91, 0x84, 0x83, 0xb1, 0x94, 0x79,
+	0x3a, 0x96, 0x32, 0x47, 0x63, 0x29, 0xf3, 0x7a, 0x2c, 0x65, 0x3a, 0x73, 0xbe, 0x62, 0xfe, 0xfd,
+	0x18, 0x00, 0x00, 0xff, 0xff, 0x1f, 0x74, 0x84, 0xc4, 0xdb, 0x0a, 0x00, 0x00,
 }
 
 func (m *NamespaceWriteRequest) Marshal() (dAtA []byte, err error) {
@@ -774,6 +966,60 @@ func (m *NamespacesResponse) MarshalTo(dAtA []byte) (int, error) {
 	return i, nil
 }
 
+func (m *NamespaceDeletionStatusUpdate) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalTo(dAtA)
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *NamespaceDeletionStatusUpdate) MarshalTo(dAtA []byte) (int, error) {
+	var i int
+	_ = i
+	var l int
+	_ = l
+	if len(m.Name) > 0 {
+		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
+		i += copy(dAtA[i:], m.Name)
+	}
+	if len(m.UpdatedDatacenter) > 0 {
+		dAtA[i] = 0x12
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.UpdatedDatacenter)))
+		i += copy(dAtA[i:], m.UpdatedDatacenter)
+	}
+	dAtA[i] = 0x1a
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.Status.Size()))
+	n13, err := m.Status.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n13
+	dAtA[i] = 0x22
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.TargetDatacenter.Size()))
+	n14, err := m.TargetDatacenter.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n14
+	dAtA[i] = 0x2a
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.WriteRequest.Size()))
+	n15, err := m.WriteRequest.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n15
+	return i, nil
+}
+
 func (m *NamespaceRaftWriteRequest) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
@@ -847,6 +1093,44 @@ func (m *NamespaceRaftDeleteRequest) MarshalTo(dAtA []byte) (int, error) {
 	return i, nil
 }
 
+func (m *NamespaceRaftDeletionStatusUpdate) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalTo(dAtA)
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *NamespaceRaftDeletionStatusUpdate) MarshalTo(dAtA []byte) (int, error) {
+	var i int
+	_ = i
+	var l int
+	_ = l
+	if len(m.Name) > 0 {
+		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
+		i += copy(dAtA[i:], m.Name)
+	}
+	if len(m.UpdatedDatacenter) > 0 {
+		dAtA[i] = 0x12
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.UpdatedDatacenter)))
+		i += copy(dAtA[i:], m.UpdatedDatacenter)
+	}
+	dAtA[i] = 0x1a
+	i++
+	i = encodeVarintNamespace(dAtA, i, uint64(m.Status.Size()))
+	n16, err := m.Status.MarshalTo(dAtA[i:])
+	if err != nil {
+		return 0, err
+	}
+	i += n16
+	return i, nil
+}
+
 func (m *Namespace) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
@@ -878,21 +1162,21 @@ func (m *Namespace) MarshalTo(dAtA []byte) (int, error) {
 		dAtA[i] = 0x1a
 		i++
 		i = encodeVarintNamespace(dAtA, i, uint64(m.ACLs.Size()))
-		n13, err := m.ACLs.MarshalTo(dAtA[i:])
+		n17, err := m.ACLs.MarshalTo(dAtA[i:])
 		if err != nil {
 			return 0, err
 		}
-		i += n13
+		i += n17
 	}
 	if m.DeletedAt != nil {
 		dAtA[i] = 0x22
 		i++
 		i = encodeVarintNamespace(dAtA, i, uint64(github_com_gogo_protobuf_types.SizeOfStdTime(*m.DeletedAt)))
-		n14, err := github_com_gogo_protobuf_types.StdTimeMarshalTo(*m.DeletedAt, dAtA[i:])
+		n18, err := github_com_gogo_protobuf_types.StdTimeMarshalTo(*m.DeletedAt, dAtA[i:])
 		if err != nil {
 			return 0, err
 		}
-		i += n14
+		i += n18
 	}
 	if m.CreateIndex != 0 {
 		dAtA[i] = 0x28
@@ -903,6 +1187,106 @@ func (m *Namespace) MarshalTo(dAtA []byte) (int, error) {
 		dAtA[i] = 0x30
 		i++
 		i = encodeVarintNamespace(dAtA, i, uint64(m.ModifyIndex))
+	}
+	return i, nil
+}
+
+func (m *NamespaceDeletionStatus) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalTo(dAtA)
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *NamespaceDeletionStatus) MarshalTo(dAtA []byte) (int, error) {
+	var i int
+	_ = i
+	var l int
+	_ = l
+	if len(m.Name) > 0 {
+		dAtA[i] = 0xa
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(len(m.Name)))
+		i += copy(dAtA[i:], m.Name)
+	}
+	if m.DeletedAt != nil {
+		dAtA[i] = 0x12
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(github_com_gogo_protobuf_types.SizeOfStdTime(*m.DeletedAt)))
+		n19, err := github_com_gogo_protobuf_types.StdTimeMarshalTo(*m.DeletedAt, dAtA[i:])
+		if err != nil {
+			return 0, err
+		}
+		i += n19
+	}
+	if len(m.Statuses) > 0 {
+		for k, _ := range m.Statuses {
+			dAtA[i] = 0x1a
+			i++
+			v := m.Statuses[k]
+			msgSize := 0
+			if v != nil {
+				msgSize = v.Size()
+				msgSize += 1 + sovNamespace(uint64(msgSize))
+			}
+			mapSize := 1 + len(k) + sovNamespace(uint64(len(k))) + msgSize
+			i = encodeVarintNamespace(dAtA, i, uint64(mapSize))
+			dAtA[i] = 0xa
+			i++
+			i = encodeVarintNamespace(dAtA, i, uint64(len(k)))
+			i += copy(dAtA[i:], k)
+			if v != nil {
+				dAtA[i] = 0x12
+				i++
+				i = encodeVarintNamespace(dAtA, i, uint64(v.Size()))
+				n20, err := v.MarshalTo(dAtA[i:])
+				if err != nil {
+					return 0, err
+				}
+				i += n20
+			}
+		}
+	}
+	if m.CreateIndex != 0 {
+		dAtA[i] = 0x20
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(m.CreateIndex))
+	}
+	if m.ModifyIndex != 0 {
+		dAtA[i] = 0x28
+		i++
+		i = encodeVarintNamespace(dAtA, i, uint64(m.ModifyIndex))
+	}
+	return i, nil
+}
+
+func (m *NamespaceDatacenterDeletionStatus) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalTo(dAtA)
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *NamespaceDatacenterDeletionStatus) MarshalTo(dAtA []byte) (int, error) {
+	var i int
+	_ = i
+	var l int
+	_ = l
+	if m.Complete {
+		dAtA[i] = 0x8
+		i++
+		if m.Complete {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i++
 	}
 	return i, nil
 }
@@ -1052,6 +1436,29 @@ func (m *NamespacesResponse) Size() (n int) {
 	return n
 }
 
+func (m *NamespaceDeletionStatusUpdate) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Name)
+	if l > 0 {
+		n += 1 + l + sovNamespace(uint64(l))
+	}
+	l = len(m.UpdatedDatacenter)
+	if l > 0 {
+		n += 1 + l + sovNamespace(uint64(l))
+	}
+	l = m.Status.Size()
+	n += 1 + l + sovNamespace(uint64(l))
+	l = m.TargetDatacenter.Size()
+	n += 1 + l + sovNamespace(uint64(l))
+	l = m.WriteRequest.Size()
+	n += 1 + l + sovNamespace(uint64(l))
+	return n
+}
+
 func (m *NamespaceRaftWriteRequest) Size() (n int) {
 	if m == nil {
 		return 0
@@ -1085,6 +1492,25 @@ func (m *NamespaceRaftDeleteRequest) Size() (n int) {
 	return n
 }
 
+func (m *NamespaceRaftDeletionStatusUpdate) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Name)
+	if l > 0 {
+		n += 1 + l + sovNamespace(uint64(l))
+	}
+	l = len(m.UpdatedDatacenter)
+	if l > 0 {
+		n += 1 + l + sovNamespace(uint64(l))
+	}
+	l = m.Status.Size()
+	n += 1 + l + sovNamespace(uint64(l))
+	return n
+}
+
 func (m *Namespace) Size() (n int) {
 	if m == nil {
 		return 0
@@ -1112,6 +1538,54 @@ func (m *Namespace) Size() (n int) {
 	}
 	if m.ModifyIndex != 0 {
 		n += 1 + sovNamespace(uint64(m.ModifyIndex))
+	}
+	return n
+}
+
+func (m *NamespaceDeletionStatus) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Name)
+	if l > 0 {
+		n += 1 + l + sovNamespace(uint64(l))
+	}
+	if m.DeletedAt != nil {
+		l = github_com_gogo_protobuf_types.SizeOfStdTime(*m.DeletedAt)
+		n += 1 + l + sovNamespace(uint64(l))
+	}
+	if len(m.Statuses) > 0 {
+		for k, v := range m.Statuses {
+			_ = k
+			_ = v
+			l = 0
+			if v != nil {
+				l = v.Size()
+				l += 1 + sovNamespace(uint64(l))
+			}
+			mapEntrySize := 1 + len(k) + sovNamespace(uint64(len(k))) + l
+			n += mapEntrySize + 1 + sovNamespace(uint64(mapEntrySize))
+		}
+	}
+	if m.CreateIndex != 0 {
+		n += 1 + sovNamespace(uint64(m.CreateIndex))
+	}
+	if m.ModifyIndex != 0 {
+		n += 1 + sovNamespace(uint64(m.ModifyIndex))
+	}
+	return n
+}
+
+func (m *NamespaceDatacenterDeletionStatus) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Complete {
+		n += 2
 	}
 	return n
 }
@@ -1965,6 +2439,222 @@ func (m *NamespacesResponse) Unmarshal(dAtA []byte) error {
 	}
 	return nil
 }
+func (m *NamespaceDeletionStatusUpdate) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowNamespace
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: NamespaceDeletionStatusUpdate: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: NamespaceDeletionStatusUpdate: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Name = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field UpdatedDatacenter", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.UpdatedDatacenter = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Status", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Status.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TargetDatacenter", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.TargetDatacenter.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WriteRequest", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.WriteRequest.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipNamespace(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
 func (m *NamespaceRaftWriteRequest) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -2132,6 +2822,156 @@ func (m *NamespaceRaftDeleteRequest) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.Names = append(m.Names, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipNamespace(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *NamespaceRaftDeletionStatusUpdate) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowNamespace
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: NamespaceRaftDeletionStatusUpdate: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: NamespaceRaftDeletionStatusUpdate: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Name = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field UpdatedDatacenter", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.UpdatedDatacenter = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Status", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Status.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -2360,6 +3200,367 @@ func (m *Namespace) Unmarshal(dAtA []byte) error {
 					break
 				}
 			}
+		default:
+			iNdEx = preIndex
+			skippy, err := skipNamespace(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *NamespaceDeletionStatus) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowNamespace
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: NamespaceDeletionStatus: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: NamespaceDeletionStatus: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Name = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field DeletedAt", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.DeletedAt == nil {
+				m.DeletedAt = new(time.Time)
+			}
+			if err := github_com_gogo_protobuf_types.StdTimeUnmarshal(m.DeletedAt, dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Statuses", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Statuses == nil {
+				m.Statuses = make(map[string]*NamespaceDatacenterDeletionStatus)
+			}
+			var mapkey string
+			var mapvalue *NamespaceDatacenterDeletionStatus
+			for iNdEx < postIndex {
+				entryPreIndex := iNdEx
+				var wire uint64
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return ErrIntOverflowNamespace
+					}
+					if iNdEx >= l {
+						return io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					wire |= uint64(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+				fieldNum := int32(wire >> 3)
+				if fieldNum == 1 {
+					var stringLenmapkey uint64
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflowNamespace
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						stringLenmapkey |= uint64(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					intStringLenmapkey := int(stringLenmapkey)
+					if intStringLenmapkey < 0 {
+						return ErrInvalidLengthNamespace
+					}
+					postStringIndexmapkey := iNdEx + intStringLenmapkey
+					if postStringIndexmapkey < 0 {
+						return ErrInvalidLengthNamespace
+					}
+					if postStringIndexmapkey > l {
+						return io.ErrUnexpectedEOF
+					}
+					mapkey = string(dAtA[iNdEx:postStringIndexmapkey])
+					iNdEx = postStringIndexmapkey
+				} else if fieldNum == 2 {
+					var mapmsglen int
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflowNamespace
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						mapmsglen |= int(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					if mapmsglen < 0 {
+						return ErrInvalidLengthNamespace
+					}
+					postmsgIndex := iNdEx + mapmsglen
+					if postmsgIndex < 0 {
+						return ErrInvalidLengthNamespace
+					}
+					if postmsgIndex > l {
+						return io.ErrUnexpectedEOF
+					}
+					mapvalue = &NamespaceDatacenterDeletionStatus{}
+					if err := mapvalue.Unmarshal(dAtA[iNdEx:postmsgIndex]); err != nil {
+						return err
+					}
+					iNdEx = postmsgIndex
+				} else {
+					iNdEx = entryPreIndex
+					skippy, err := skipNamespace(dAtA[iNdEx:])
+					if err != nil {
+						return err
+					}
+					if skippy < 0 {
+						return ErrInvalidLengthNamespace
+					}
+					if (iNdEx + skippy) > postIndex {
+						return io.ErrUnexpectedEOF
+					}
+					iNdEx += skippy
+				}
+			}
+			m.Statuses[mapkey] = mapvalue
+			iNdEx = postIndex
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CreateIndex", wireType)
+			}
+			m.CreateIndex = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.CreateIndex |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModifyIndex", wireType)
+			}
+			m.ModifyIndex = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ModifyIndex |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := skipNamespace(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthNamespace
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *NamespaceDatacenterDeletionStatus) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowNamespace
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: NamespaceDatacenterDeletionStatus: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: NamespaceDatacenterDeletionStatus: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Complete", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowNamespace
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Complete = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := skipNamespace(dAtA[iNdEx:])

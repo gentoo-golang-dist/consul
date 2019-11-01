@@ -296,6 +296,53 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 		})
 }
 
+func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpdate, reply *struct{}) error {
+	// ensure all namespace deletion status updates go to the primary DC
+	req.Datacenter = n.srv.config.PrimaryDatacenter
+
+	if done, err := n.srv.forward("Namespace.UpdateDeletionStatus", req, req, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
+
+	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+		return err
+	} else if rule != nil && rule.NamespaceWrite(req.Name, nil) != acl.Allow {
+		return acl.ErrPermissionDenied
+	}
+
+	state := n.srv.fsm.State()
+	_, existing, err := state.NamespaceDeletionStatus(nil, req.Name)
+	if err != nil {
+		return err
+	}
+
+	// no longer being deleted for whatever reason so we are not tracking the statuses.
+	// in practice this shouldn't happen but we don't want to segfault if it were to
+	// happen.
+	if existing == nil {
+		return nil
+	}
+
+	raftReq := agentpb.NamespaceRaftDeletionStatusUpdate{
+		Name:              req.Name,
+		UpdatedDatacenter: req.UpdatedDatacenter,
+		Status:            req.Status,
+	}
+
+	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceDeletionStatusRequestType, &raftReq)
+	if err != nil {
+		return fmt.Errorf("Failed to apply Namespace deletion progress update request: %v", err)
+	}
+
+	if respErr, ok := respRaw.(error); ok {
+		return respErr
+	}
+
+	return nil
+}
+
 func validateNamespaceWrite(name string) error {
 	switch name {
 	case "system", "universal", "consul", "operator":

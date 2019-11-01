@@ -15,6 +15,7 @@ func init() {
 	registerRestorer(structs.AreaRequestType, restoreArea)
 	registerRestorer(structs.LicenseRequestType, restoreLicense)
 	registerRestorer(structs.NamespaceWriteRequestType, restoreNamespace)
+	registerRestorer(structs.NamespaceDeletionStatusRequestType, restoreNamespaceDeletion)
 }
 
 func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) error {
@@ -102,6 +103,19 @@ func (s *snapshot) persistNamespaces(sink raft.SnapshotSink, encoder *codec.Enco
 			return err
 		}
 	}
+
+	statuses, err := s.state.NamespaceDeletionStatuses()
+	if err != nil {
+		return err
+	}
+
+	for status := statuses.Next(); status != nil; status = statuses.Next() {
+		sink.Write([]byte{byte(structs.NamespaceDeletionStatusRequestType)})
+		// here we are relying on the BinaryMarshaler interface to protobuf encode the contents
+		if err := encoder.Encode(status); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -115,5 +129,17 @@ func restoreNamespace(header *snapshotHeader, restore *state.Restore, decoder *c
 		return err
 	}
 
+	return nil
+}
+
+func restoreNamespaceDeletion(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+	var status agentpb.NamespaceDeletionStatus
+
+	if err := decoder.Decode(&status); err != nil {
+		return err
+	}
+	if err := restore.NamespaceDeletionStatus(&status); err != nil {
+		return err
+	}
 	return nil
 }

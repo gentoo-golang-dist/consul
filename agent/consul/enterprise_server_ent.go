@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
+	"golang.org/x/time/rate"
 )
 
 var (
@@ -40,6 +41,15 @@ type EnterpriseServer struct {
 
 	// Replicator for Namespaces
 	namespaceReplicator *Replicator
+
+	// this rate limiter is used by the namespace replication routines
+	// to periodically re-send the deletion completion status updates
+	// when the primary has yet to fully remove a namespace. This
+	// is needed because the RPC to update the status could fail
+	// during deferred deletion and we need to ensure that  the
+	// updates are seen at some point or else the primary may
+	// never delete the namespace.
+	namespaceDeletionStatusLimiter *rate.Limiter
 }
 
 func (s *Server) initEnterprise() error {
@@ -60,6 +70,14 @@ func (s *Server) initEnterprise() error {
 	if err := s.initNamespaceReplicator(); err != nil {
 		return err
 	}
+
+	// only allow 5 updates per minute (burst to 10) - under normal
+	// circumstances the RPCs limited with this are completely unnecessary
+	// as the deferred deletion routine has already notified the
+	// primary datacenter about the deletions completion. Only in
+	// failure scenarios when those RPCs were failing should we actually
+	// need to perform these so its fine that the rate is very low.
+	s.namespaceDeletionStatusLimiter = rate.NewLimiter(5.0/60.0, 10)
 	return nil
 }
 
@@ -122,12 +140,14 @@ func (s *Server) establishEnterpriseLeadership() error {
 		return err
 	}
 
+	s.startNamespaceDeferredDeletion()
 	s.startNamespaceReplication()
 	return nil
 }
 
 func (s *Server) revokeEnterpriseLeadership() error {
 	s.stopNamespaceReplication()
+	s.stopNamespaceDeferredDeletion()
 	return nil
 }
 

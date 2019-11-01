@@ -2,12 +2,18 @@
 
 package consul
 
+import "golang.org/x/time/rate"
+
 const (
 	defaultNamespaceReplicationRate       = 1 // rpcs / sec
 	defaultNamespaceReplicationBurst      = 5
 	defaultNamespaceReplicationApplyLimit = 100 // ops / sec
 )
 
+// NOTE: At this time none of these configurations are exposed to users. These
+// are configurable and not just constants so that they can be overridden during
+// testing to make things converge faster and prevent the tests from taking overly
+// long.
 type EnterpriseConfig struct {
 	// NamespaceReplicationRate is the max number of replication rounds that can
 	// be run per second.
@@ -15,12 +21,28 @@ type EnterpriseConfig struct {
 
 	// NamespaceReplicationBurst is how many replication rounds can be bursted after a
 	// period of idleness
+	//
+	// Note: Do not set this to zero or it will never run.
 	NamespaceReplicationBurst int
 
 	// NamespaceReplicationApply limit is the max number of replication-related
 	// apply operations that we allow during a one second period. This is
 	// used to limit the amount of Raft bandwidth used for replication.
 	NamespaceReplicationApplyLimit int
+
+	// NamespaceDeletionRoundRate is the number of deletion rounds per-second that may
+	// be run to handle deferred namespace deletions
+	NamespaceDeletionRoundRate rate.Limit
+
+	// NamespaceDeletionRoundBurst is the number of deletion rounds that may be bursted
+	// after a period of idleness
+	//
+	// Note: Do not set this to zero or it will never run.
+	NamespaceDeletionRoundBurst int
+
+	// NamespaceDeletionApplyRate is the number of raft applies per second that may be
+	// issued to process through deleting namespaces and their associated data
+	NamespaceDeletionApplyRate rate.Limit
 }
 
 func DefaultEnterpriseConfig() *EnterpriseConfig {
@@ -28,5 +50,8 @@ func DefaultEnterpriseConfig() *EnterpriseConfig {
 		NamespaceReplicationRate:       defaultNamespaceReplicationRate,
 		NamespaceReplicationBurst:      defaultNamespaceReplicationBurst,
 		NamespaceReplicationApplyLimit: defaultNamespaceReplicationApplyLimit,
+		NamespaceDeletionRoundRate:     defaultNamespaceDeletionRoundRate,
+		NamespaceDeletionRoundBurst:    defaultNamespaceDeletionRoundBurst,
+		NamespaceDeletionApplyRate:     defaultNamespaceDeletionApplyRate,
 	}
 }
