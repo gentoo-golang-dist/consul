@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/sentinel"
 )
 
 // Enterprise-only
@@ -83,5 +84,15 @@ func (m *EnterpriseMeta) InitDefault() {
 func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 	if m != nil && m.Namespace != "" {
 		ctx.Namespace = strings.ToLower(m.Namespace)
+	}
+}
+
+func (d *DirEntry) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+
+	ctx.Scope = func() map[string]interface{} {
+		return sentinel.ScopeKVUpsert(d.Key, d.Value, d.Flags)
 	}
 }
