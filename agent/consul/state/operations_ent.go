@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/agent/agentpb"
-
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
 )

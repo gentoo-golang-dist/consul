@@ -41,6 +41,7 @@ type ConfigEntry interface {
 	CanRead(acl.Authorizer) bool
 	CanWrite(acl.Authorizer) bool
 
+	GetEnterpriseMeta() *EnterpriseMeta
 	GetRaftIndex() *RaftIndex
 }
 
@@ -61,6 +62,7 @@ type ServiceConfigEntry struct {
 	//
 	// Connect ConnectConfiguration
 
+	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	RaftIndex
 }
 
@@ -107,6 +109,14 @@ func (e *ServiceConfigEntry) GetRaftIndex() *RaftIndex {
 	return &e.RaftIndex
 }
 
+func (e *ServiceConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
+	if e == nil {
+		return nil
+	}
+
+	return &e.EnterpriseMeta
+}
+
 type ConnectConfiguration struct {
 	SidecarProxy bool
 }
@@ -119,6 +129,7 @@ type ProxyConfigEntry struct {
 	MeshGateway MeshGatewayConfig `json:",omitempty"`
 	Expose      ExposeConfig      `json:",omitempty"`
 
+	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	RaftIndex
 }
 
@@ -154,7 +165,7 @@ func (e *ProxyConfigEntry) Validate() error {
 		return fmt.Errorf("invalid name (%q), only %q is supported", e.Name, ProxyConfigGlobal)
 	}
 
-	return nil
+	return e.validateEnterpriseMeta()
 }
 
 func (e *ProxyConfigEntry) CanRead(rule acl.Authorizer) bool {
@@ -171,6 +182,14 @@ func (e *ProxyConfigEntry) GetRaftIndex() *RaftIndex {
 	}
 
 	return &e.RaftIndex
+}
+
+func (e *ProxyConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
+	if e == nil {
+		return nil
+	}
+
+	return &e.EnterpriseMeta
 }
 
 func (e *ProxyConfigEntry) MarshalBinary() (data []byte, err error) {
@@ -459,6 +478,7 @@ type ConfigEntryQuery struct {
 	Name       string
 	Datacenter string
 
+	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	QueryOptions
 }
 

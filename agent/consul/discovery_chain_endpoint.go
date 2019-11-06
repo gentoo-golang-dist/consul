@@ -58,7 +58,7 @@ func (c *DiscoveryChain) Get(args *structs.DiscoveryChainRequest, reply *structs
 		&args.QueryOptions,
 		&reply.QueryMeta,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			index, entries, err := state.ReadDiscoveryChainConfigEntries(ws, args.Name)
+			index, entries, err := state.ReadDiscoveryChainConfigEntries(ws, args.Name, &args.EnterpriseMeta)
 			if err != nil {
 				return err
 			}

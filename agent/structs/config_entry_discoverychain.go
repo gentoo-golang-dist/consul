@@ -38,6 +38,7 @@ type ServiceRouterConfigEntry struct {
 	// the default service.
 	Routes []ServiceRoute
 
+	EnterpriseMeta
 	RaftIndex
 }
 
@@ -218,6 +219,14 @@ func (e *ServiceRouterConfigEntry) ListRelatedServices() []string {
 	return out
 }
 
+func (e *ServiceRouterConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
+	if e == nil {
+		return nil
+	}
+
+	return &e.EnterpriseMeta
+}
+
 // ServiceRoute is a single routing rule that routes traffic to the destination
 // when the match criteria applies.
 type ServiceRoute struct {
@@ -386,6 +395,7 @@ type ServiceSplitterConfigEntry struct {
 	// to the FIRST split.
 	Splits []ServiceSplit
 
+	EnterpriseMeta
 	RaftIndex
 }
 
@@ -493,6 +503,14 @@ func (e *ServiceSplitterConfigEntry) GetRaftIndex() *RaftIndex {
 	return &e.RaftIndex
 }
 
+func (e *ServiceSplitterConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
+	if e == nil {
+		return nil
+	}
+
+	return &e.EnterpriseMeta
+}
+
 func (e *ServiceSplitterConfigEntry) ListRelatedServices() []string {
 	found := make(map[string]struct{})
 
@@ -598,6 +616,7 @@ type ServiceResolverConfigEntry struct {
 	// to this service.
 	ConnectTimeout time.Duration `json:",omitempty"`
 
+	EnterpriseMeta
 	RaftIndex
 }
 
@@ -780,6 +799,14 @@ func (e *ServiceResolverConfigEntry) GetRaftIndex() *RaftIndex {
 	}
 
 	return &e.RaftIndex
+}
+
+func (e *ServiceResolverConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
+	if e == nil {
+		return nil
+	}
+
+	return &e.EnterpriseMeta
 }
 
 func (e *ServiceResolverConfigEntry) ListRelatedServices() []string {
@@ -1062,6 +1089,7 @@ type DiscoveryChainRequest struct {
 	OverrideConnectTimeout time.Duration
 
 	Datacenter string // where to route the RPC
+	EnterpriseMeta
 	QueryOptions
 }
 

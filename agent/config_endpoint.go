@@ -30,6 +30,7 @@ func (s *HTTPServer) configGet(resp http.ResponseWriter, req *http.Request) (int
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
+	s.parseEntMeta(req, &args.EnterpriseMeta)
 	pathArgs := strings.SplitN(strings.TrimPrefix(req.URL.Path, "/v1/config/"), "/", 2)
 
 	switch len(pathArgs) {
@@ -85,6 +86,11 @@ func (s *HTTPServer) configDelete(resp http.ResponseWriter, req *http.Request) (
 		return nil, nil
 	}
 	args.Entry = entry
+	// Parse enterprise meta.
+	meta := args.Entry.GetEnterpriseMeta()
+	if meta.Namespace == "" {
+		s.parseEntMeta(req, meta)
+	}
 
 	var reply struct{}
 	if err := s.agent.RPC("ConfigEntry.Delete", &args, &reply); err != nil {
@@ -111,6 +117,12 @@ func (s *HTTPServer) ConfigApply(resp http.ResponseWriter, req *http.Request) (i
 		args.Entry = entry
 	} else {
 		return nil, BadRequestError{Reason: fmt.Sprintf("Request decoding failed: %v", err)}
+	}
+
+	// Parse enterprise meta.
+	meta := args.Entry.GetEnterpriseMeta()
+	if meta.Namespace == "" {
+		s.parseEntMeta(req, meta)
 	}
 
 	// Check for cas value
