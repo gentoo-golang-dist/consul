@@ -2,6 +2,7 @@ package ca
 
 import (
 	"crypto/x509"
+	"log"
 )
 
 //go:generate mockery -name Provider -inpkg
@@ -10,9 +11,33 @@ import (
 // an external CA that provides leaf certificate signing for
 // given SpiffeIDServices.
 type Provider interface {
-	// Configure initializes the provider based on the given cluster ID, root status
-	// and configuration values.
-	Configure(clusterId string, isRoot bool, rawConfig map[string]interface{}) error
+	// Configure initializes the provider based on the given cluster ID, root
+	// status and configuration values. rawConfig contains the user-provided
+	// Config. State contains a the State the same provider last persisted on a
+	// restart or reconfiguration. The provider must not modify `rawConfig` or
+	// `state` maps directly as it may be being read from other goroutines.
+	Configure(clusterID string, isRoot bool, rawConfig map[string]interface{}, state map[string]string) error
+
+	// State returns the current provider state. If the provider doesn't need to
+	// store anything other than what the user configured this can return nil. It
+	// is called after any config change before the new active config is stored in
+	// the state store and the most recent value returned by the provider is given
+	// in subsequent `Configure` calls provided that the current provider is the
+	// same type as the new provider instance being configured. This provides a
+	// simple way for providers to persist information like UUIDs of resources
+	// they manage. This state is visible to anyone with operator:read via the API
+	// so it's not intended for storing secrets like root private keys. Only
+	// strings are permitted since this has to pass through msgpack and so
+	// interface values will end up mangled in many cases which is ugly for all
+	// provider code to have to remember to reason about.
+	//
+	// Note that the map returned will be accessed (read-only) in other goroutines
+	// - for example passed to Configure in the Connect CA Config RPC endpoint -
+	// so it must not just be a pointer to a map that may internally be modified.
+	// If the Provider only writes to it during Configure it's safe to return
+	// as-is, but otherwise it's assumed the map returned is a copy of the state
+	// in the Provider struct so it won't change after being returned.
+	State() (map[string]string, error)
 
 	// GenerateRoot causes the creation of a new root certificate for this provider.
 	// This can also be a no-op if a root certificate already exists for the given
@@ -59,18 +84,36 @@ type Provider interface {
 	// of 0 to ensure that the certificate cannot be used to generate further CA certs.
 	SignIntermediate(*x509.CertificateRequest) (string, error)
 
-	// CrossSignCA must accept a CA certificate from another CA provider
-	// and cross sign it exactly as it is such that it forms a chain back the the
+	// CrossSignCA must accept a CA certificate from another CA provider and cross
+	// sign it exactly as it is such that it forms a chain back the the
 	// CAProvider's current root. Specifically, the Distinguished Name, Subject
 	// Alternative Name, SubjectKeyID and other relevant extensions must be kept.
 	// The resulting certificate must have a distinct Serial Number and the
 	// AuthorityKeyID set to the CAProvider's current signing key as well as the
 	// Issuer related fields changed as necessary. The resulting certificate is
 	// returned as a PEM formatted string.
+	//
+	// If the CA provider does not support this operation, it may return an error
+	// provided `SupportsCrossSigning` also returns false.
 	CrossSignCA(*x509.Certificate) (string, error)
+
+	// SupportsCrossSigning should indicate whether the CA provider supports
+	// cross-signing an external root to provide a seamless rotation. If the CA
+	// does not support this, the user will have to force an upgrade when that CA
+	// provider is the current CA as the upgrade may cause interruptions to
+	// connectivity during the rollout.
+	SupportsCrossSigning() (bool, error)
 
 	// Cleanup performs any necessary cleanup that should happen when the provider
 	// is shut down permanently, such as removing a temporary PKI backend in Vault
 	// created for an intermediate CA.
 	Cleanup() error
+}
+
+// NeedsLogger is an optional interface that allows a CA provider to use the
+// Consul logger to output diagnostic messages.
+type NeedsLogger interface {
+	// SetLogger will pass a configured Logger to the provider.
+	// TODO(hclog) convert this to an hclog.Logger.
+	SetLogger(logger *log.Logger)
 }

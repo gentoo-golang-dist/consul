@@ -83,8 +83,8 @@ func TestConsulCAProvider_Bootstrap(t *testing.T) {
 	conf := testConsulCAConfig()
 	delegate := newMockDelegate(t, conf)
 
-	provider := &ConsulProvider{Delegate: delegate}
-	require.NoError(provider.Configure(conf.ClusterID, true, conf.Config))
+	provider := TestConsulProvider(t, delegate)
+	require.NoError(provider.Configure(conf.ClusterID, true, conf.Config, nil))
 	require.NoError(provider.GenerateRoot())
 
 	root, err := provider.ActiveRoot()
@@ -116,8 +116,8 @@ func TestConsulCAProvider_Bootstrap_WithCert(t *testing.T) {
 	}
 	delegate := newMockDelegate(t, conf)
 
-	provider := &ConsulProvider{Delegate: delegate}
-	require.NoError(provider.Configure(conf.ClusterID, true, conf.Config))
+	provider := TestConsulProvider(t, delegate)
+	require.NoError(provider.Configure(conf.ClusterID, true, conf.Config, nil))
 	require.NoError(provider.GenerateRoot())
 
 	root, err := provider.ActiveRoot()
@@ -138,12 +138,12 @@ func TestConsulCAProvider_SignLeaf(t *testing.T) {
 			conf.Config["PrivateKeyBits"] = tc.KeyBits
 			delegate := newMockDelegate(t, conf)
 
-			provider := &ConsulProvider{Delegate: delegate}
-			require.NoError(provider.Configure(conf.ClusterID, true, conf.Config))
+			provider := TestConsulProvider(t, delegate)
+			require.NoError(provider.Configure(conf.ClusterID, true, conf.Config, nil))
 			require.NoError(provider.GenerateRoot())
 
 			spiffeService := &connect.SpiffeIDService{
-				Host:       "node1",
+				Host:       connect.TestClusterID + ".consul",
 				Namespace:  "default",
 				Datacenter: "dc1",
 				Service:    "foo",
@@ -161,8 +161,8 @@ func TestConsulCAProvider_SignLeaf(t *testing.T) {
 
 				parsed, err := connect.ParseCert(cert)
 				require.NoError(err)
-				require.Equal(parsed.URIs[0], spiffeService.URI())
-				require.Equal(parsed.Subject.CommonName, "foo")
+				require.Equal(spiffeService.URI(), parsed.URIs[0])
+				require.Equal(connect.ServiceCN("foo", connect.TestClusterID), parsed.Subject.CommonName)
 				require.Equal(uint64(2), parsed.SerialNumber.Uint64())
 				requireNotEncoded(t, parsed.SubjectKeyId)
 				requireNotEncoded(t, parsed.AuthorityKeyId)
@@ -187,8 +187,8 @@ func TestConsulCAProvider_SignLeaf(t *testing.T) {
 
 				parsed, err := connect.ParseCert(cert)
 				require.NoError(err)
-				require.Equal(parsed.URIs[0], spiffeService.URI())
-				require.Equal(parsed.Subject.CommonName, "bar")
+				require.Equal(spiffeService.URI(), parsed.URIs[0])
+				require.Equal(connect.ServiceCN("bar", connect.TestClusterID), parsed.Subject.CommonName)
 				require.Equal(parsed.SerialNumber.Uint64(), uint64(2))
 				requireNotEncoded(t, parsed.SubjectKeyId)
 				requireNotEncoded(t, parsed.AuthorityKeyId)
@@ -199,7 +199,7 @@ func TestConsulCAProvider_SignLeaf(t *testing.T) {
 			}
 
 			spiffeAgent := &connect.SpiffeIDAgent{
-				Host:       "node1",
+				Host:       connect.TestClusterID + ".consul",
 				Datacenter: "dc1",
 				Agent:      "uuid",
 			}
@@ -216,7 +216,7 @@ func TestConsulCAProvider_SignLeaf(t *testing.T) {
 				parsed, err := connect.ParseCert(cert)
 				require.NoError(err)
 				require.Equal(spiffeAgent.URI(), parsed.URIs[0])
-				require.Equal("uuid", parsed.Subject.CommonName)
+				require.Equal(connect.AgentCN("uuid", connect.TestClusterID), parsed.Subject.CommonName)
 				require.Equal(uint64(2), parsed.SerialNumber.Uint64())
 				requireNotEncoded(t, parsed.SubjectKeyId)
 				requireNotEncoded(t, parsed.AuthorityKeyId)
@@ -242,19 +242,19 @@ func TestConsulCAProvider_CrossSignCA(t *testing.T) {
 
 			conf1 := testConsulCAConfig()
 			delegate1 := newMockDelegate(t, conf1)
-			provider1 := &ConsulProvider{Delegate: delegate1}
+			provider1 := TestConsulProvider(t, delegate1)
 			conf1.Config["PrivateKeyType"] = tc.SigningKeyType
 			conf1.Config["PrivateKeyBits"] = tc.SigningKeyBits
-			require.NoError(provider1.Configure(conf1.ClusterID, true, conf1.Config))
+			require.NoError(provider1.Configure(conf1.ClusterID, true, conf1.Config, nil))
 			require.NoError(provider1.GenerateRoot())
 
 			conf2 := testConsulCAConfig()
 			conf2.CreateIndex = 10
 			delegate2 := newMockDelegate(t, conf2)
-			provider2 := &ConsulProvider{Delegate: delegate2}
+			provider2 := TestConsulProvider(t, delegate2)
 			conf2.Config["PrivateKeyType"] = tc.CSRKeyType
 			conf2.Config["PrivateKeyBits"] = tc.CSRKeyBits
-			require.NoError(provider2.Configure(conf2.ClusterID, true, conf2.Config))
+			require.NoError(provider2.Configure(conf2.ClusterID, true, conf2.Config, nil))
 			require.NoError(provider2.GenerateRoot())
 
 			testCrossSignProviders(t, provider1, provider2)
@@ -297,7 +297,11 @@ func testCrossSignProviders(t *testing.T, provider1, provider2 Provider) {
 	requireNotEncoded(t, oldRoot.AuthorityKeyId)
 
 	// AuthorityKeyID should now be the signing root's, SubjectKeyId should be kept.
-	require.Equal(oldRoot.AuthorityKeyId, xc.AuthorityKeyId)
+	require.Equal(oldRoot.SubjectKeyId, xc.AuthorityKeyId,
+		"newSKID=%x\nnewAKID=%x\noldSKID=%x\noldAKID=%x\nxcSKID=%x\nxcAKID=%x",
+		newRoot.SubjectKeyId, newRoot.AuthorityKeyId,
+		oldRoot.SubjectKeyId, oldRoot.AuthorityKeyId,
+		xc.SubjectKeyId, xc.AuthorityKeyId)
 	require.Equal(newRoot.SubjectKeyId, xc.SubjectKeyId)
 
 	// Subject name should not have changed.
@@ -308,7 +312,7 @@ func testCrossSignProviders(t *testing.T, provider1, provider2 Provider) {
 
 	// Get a leaf cert so we can verify against the cross-signed cert.
 	spiffeService := &connect.SpiffeIDService{
-		Host:       "node1",
+		Host:       connect.TestClusterID + ".consul",
 		Namespace:  "default",
 		Datacenter: "dc1",
 		Service:    "foo",
@@ -356,19 +360,19 @@ func TestConsulProvider_SignIntermediate(t *testing.T) {
 
 			conf1 := testConsulCAConfig()
 			delegate1 := newMockDelegate(t, conf1)
-			provider1 := &ConsulProvider{Delegate: delegate1}
+			provider1 := TestConsulProvider(t, delegate1)
 			conf1.Config["PrivateKeyType"] = tc.SigningKeyType
 			conf1.Config["PrivateKeyBits"] = tc.SigningKeyBits
-			require.NoError(provider1.Configure(conf1.ClusterID, true, conf1.Config))
+			require.NoError(provider1.Configure(conf1.ClusterID, true, conf1.Config, nil))
 			require.NoError(provider1.GenerateRoot())
 
 			conf2 := testConsulCAConfig()
 			conf2.CreateIndex = 10
 			delegate2 := newMockDelegate(t, conf2)
-			provider2 := &ConsulProvider{Delegate: delegate2}
+			provider2 := TestConsulProvider(t, delegate2)
 			conf2.Config["PrivateKeyType"] = tc.CSRKeyType
 			conf2.Config["PrivateKeyBits"] = tc.CSRKeyBits
-			require.NoError(provider2.Configure(conf2.ClusterID, false, conf2.Config))
+			require.NoError(provider2.Configure(conf2.ClusterID, false, conf2.Config, nil))
 
 			testSignIntermediateCrossDC(t, provider1, provider2)
 		})
@@ -396,7 +400,7 @@ func testSignIntermediateCrossDC(t *testing.T, provider1, provider2 Provider) {
 
 	// Have provider2 sign a leaf cert and make sure the chain is correct.
 	spiffeService := &connect.SpiffeIDService{
-		Host:       "node1",
+		Host:       connect.TestClusterID + ".consul",
 		Namespace:  "default",
 		Datacenter: "dc1",
 		Service:    "foo",
@@ -447,8 +451,8 @@ func TestConsulCAProvider_MigrateOldID(t *testing.T) {
 	require.NoError(err)
 	require.NotNil(providerState)
 
-	provider := &ConsulProvider{Delegate: delegate}
-	require.NoError(provider.Configure(conf.ClusterID, true, conf.Config))
+	provider := TestConsulProvider(t, delegate)
+	require.NoError(provider.Configure(conf.ClusterID, true, conf.Config, nil))
 	require.NoError(provider.GenerateRoot())
 
 	// After running Configure, the old ID entry should be gone.
