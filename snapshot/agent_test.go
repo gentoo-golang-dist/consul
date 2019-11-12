@@ -16,7 +16,7 @@ import (
 )
 
 func TestAgent(t *testing.T) {
-	s, err := testutil.NewTestServerConfigT(t, nil)
+	s, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestAgent(t *testing.T) {
 }
 
 func TestAgent_Leader_Election(t *testing.T) {
-	s, err := testutil.NewTestServerConfigT(t, nil)
+	s, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 }
 
 func TestAgentRotationDisabled(t *testing.T) {
-	s, err := testutil.NewTestServerConfigT(t, nil)
+	s, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

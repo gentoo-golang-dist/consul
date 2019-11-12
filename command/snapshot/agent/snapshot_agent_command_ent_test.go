@@ -53,7 +53,7 @@ func TestSnapshotAgentCommand_Validation(t *testing.T) {
 }
 
 func run(t *testing.T, args []string) {
-	srv, err := testutil.NewTestServer()
+	srv, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
