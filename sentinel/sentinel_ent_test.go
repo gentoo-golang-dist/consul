@@ -55,6 +55,11 @@ func TestSentinelRules(t *testing.T) {
 			expectedResult: true,
 			injectedData:   map[string]interface{}{"tags": map[string]string{"foo": "bar"}},
 		},
+		{
+			policy:         "\nimport \"http\" \nmain = rule { true } \n",
+			desc:           "HTTP import disabled",
+			expectedResult: false,
+		},
 	}
 
 	for _, test := range tests {
