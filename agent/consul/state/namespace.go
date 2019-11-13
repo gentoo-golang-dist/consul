@@ -442,6 +442,10 @@ func (s *Store) namespaceDeleteTxn(tx *memdb.Txn, idx uint64, name string) error
 }
 
 func (s *Store) validateNamespaceExistence(tx *memdb.Txn, name string) error {
+	if name == agentpb.NamespaceDefaultName {
+		return nil
+	}
+
 	_, ns, err := s.namespaceReadTxn(tx, nil, name)
 	if err != nil {
 		return err

@@ -64,6 +64,10 @@ func (m *EnterpriseMeta) Normalize() {
 	}
 }
 
+func WildcardEnterpriseMeta() *EnterpriseMeta {
+	return wildcardEnterpriseMeta
+}
+
 func ReplicationEnterpriseMeta() *EnterpriseMeta {
 	return wildcardEnterpriseMeta
 }
