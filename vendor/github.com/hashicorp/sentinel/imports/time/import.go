@@ -1,7 +1,4 @@
 // Package time contains a Sentinel plugin for serving time information.
-//
-// Docs will come soon, a big TODO. For now please see the source below
-// which isn't too difficult to follow.
 package time
 
 import (
@@ -180,11 +177,20 @@ type rootNamespace struct {
 	reference time.Time
 }
 
+// framework.New impl.
+func (r *rootNamespace) New(data map[string]interface{}) (framework.Namespace, error) {
+	val, err := parseTimeInput(data)
+	if err != nil {
+		return nil, err
+	}
+	return &fixedTimespace{fixedTime: val}, nil
+}
+
 // framework.Namespace impl.
-func (m *rootNamespace) Get(key string) (interface{}, error) {
+func (r *rootNamespace) Get(key string) (interface{}, error) {
 	switch key {
 	case "now":
-		return &fixedTimespace{fixedTime: m.reference}, nil
+		return &fixedTimespace{fixedTime: r.reference}, nil
 
 	case "nanosecond":
 		return time.Nanosecond, nil

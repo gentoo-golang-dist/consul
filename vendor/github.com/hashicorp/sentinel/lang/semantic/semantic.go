@@ -36,6 +36,10 @@ var defaultChecks = []Checker{
 	&CheckImportSelector{},
 	&CheckImportAssignment{},
 	&CheckBreak{},
+	&CheckAppend{},
+	&CheckParamDefault{},
+	&CheckParamImportConflicts{},
+	&CheckParamPredeclared{},
 }
 
 func matchCheck(checkers []Checker, match Checker) bool {

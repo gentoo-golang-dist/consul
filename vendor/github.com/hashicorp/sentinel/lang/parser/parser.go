@@ -58,6 +58,9 @@ type parser struct {
 	pkgScope   *ast.Scope   // pkgScope.Outer == nil
 	topScope   *ast.Scope   // top-most scope; may be pkgScope
 	unresolved []*ast.Ident // unresolved identifiers
+
+	// Binary expression state
+	nextNeg bool // the next binary op should be negated
 }
 
 func (p *parser) init(fset *token.FileSet, filename string, src []byte, mode Mode) {
@@ -500,7 +503,7 @@ func (p *parser) parseStmtList() (list []ast.Stmt) {
 		defer un(trace(p, "StatementList"))
 	}
 
-	for p.tok != token.RBRACE && p.tok != token.EOF {
+	for p.tok != token.WHEN && p.tok != token.ELSE && p.tok != token.RBRACE && p.tok != token.EOF {
 		list = append(list, p.parseStmt())
 	}
 
@@ -574,6 +577,8 @@ func (p *parser) parseStmt() (s ast.Stmt) {
 		s = p.parseIfStmt()
 	case token.FOR:
 		s = p.parseForStmt()
+	case token.CASE:
+		s = p.parseCaseStmt()
 	case token.SEMICOLON:
 		// Is it ever possible to have an implicit semicolon
 		// producing an empty statement in a valid program?
@@ -680,6 +685,79 @@ func (p *parser) parseForStmt() *ast.ForStmt {
 	p.expectSemi()
 
 	return &ast.ForStmt{For: pos, Expr: x, Name: name, Name2: name2, Body: body}
+}
+
+func (p *parser) parseExprList() (list []ast.Expr) {
+	if p.trace {
+		defer un(trace(p, "ExpressionList"))
+	}
+
+	list = append(list, p.parseExpr(false))
+	for p.tok == token.COMMA {
+		p.next()
+		list = append(list, p.parseExpr(false))
+	}
+
+	return
+}
+
+func (p *parser) parseCaseWhenClause() *ast.CaseWhenClause {
+	if p.trace {
+		defer un(trace(p, "CaseWhenClause"))
+	}
+
+	pos := p.pos
+
+	var x []ast.Expr
+	if p.tok == token.WHEN {
+		p.next()
+		x = p.parseExprList()
+	} else {
+		p.expect(token.ELSE)
+	}
+
+	c := p.expect(token.COLON)
+	p.openScope()
+	list := p.parseStmtList()
+	p.closeScope()
+
+	return &ast.CaseWhenClause{TokPos: pos, Expr: x, Colon: c, List: list}
+}
+
+func (p *parser) parseCaseStmt() *ast.CaseStmt {
+	if p.trace {
+		defer un(trace(p, "CaseStmt"))
+	}
+
+	pos := p.expect(token.CASE)
+	// although a scope is created, it is cannot be used due to
+	// case only supporting expressions. However, by adding it we can
+	// future proof features of case for little overhead.
+	p.openScope()
+	defer p.closeScope()
+
+	var x ast.Expr
+	// if we have an expression, the current token will not be LBRACE
+	if p.tok != token.LBRACE {
+		// An expression to switch on
+		prevLev := p.exprLev
+		p.exprLev = -1
+		x = p.parseExpr(false)
+		p.exprLev = prevLev
+	}
+
+	lbrace := p.expect(token.LBRACE)
+	var list []ast.Stmt
+	for p.tok != token.RBRACE && p.tok != token.EOF {
+		list = append(list, p.parseCaseWhenClause())
+	}
+	rbrace := p.expect(token.RBRACE)
+
+	block := &ast.BlockStmt{Lbrace: lbrace, List: list, Rbrace: rbrace}
+
+	p.expectSemi()
+
+	return &ast.CaseStmt{Case: pos, Expr: x, Block: block}
 }
 
 func (p *parser) parseBranchStmt(tok token.Token) *ast.BranchStmt {
@@ -874,9 +952,8 @@ func (p *parser) parseBinaryExpr(lhs bool, prec1 int) ast.Expr {
 	x := p.parseUnaryExpr(lhs)
 
 	// Determine if we're negating an operator
-	neg := false
 	if p.tok == token.NOTSTR {
-		neg = true
+		p.nextNeg = true
 		p.next()
 	}
 
@@ -889,11 +966,16 @@ func (p *parser) parseBinaryExpr(lhs bool, prec1 int) ast.Expr {
 			}
 			pos := p.expect(op)
 
-			// If we're negating, it must be a specific operator that we find
-			if neg {
+			// Set local negation state from global parser state, if set.
+			// Also validate if the operators are correct if we are
+			// expecting a negated operator.
+			neg := false
+			if p.nextNeg {
 				switch op {
 				case token.CONTAINS, token.MATCHES, token.IN:
 					// Okay
+					neg = true
+					p.nextNeg = false
 
 				default:
 					p.errorExpected(pos, "contains, matches, or in")
@@ -1241,13 +1323,43 @@ func (p *parser) parseImportSpec() *ast.ImportSpec {
 		ident = p.parseIdent(false)
 	}
 
-	p.expectSemi() // call before accessing p.linecomment
+	p.expectSemi() // call before accessing p.lineComment
 
 	// collect imports
 	spec := &ast.ImportSpec{
 		Doc:     doc,
 		Name:    ident,
 		Path:    &ast.BasicLit{ValuePos: pos, Kind: token.STRING, Value: path},
+		Comment: p.lineComment,
+	}
+
+	return spec
+}
+
+func (p *parser) parseParamSpec() *ast.ParamSpec {
+	if p.trace {
+		defer un(trace(p, "ParamSpec"))
+	}
+
+	doc := p.leadComment
+
+	// Expect param
+	p.expect(token.PARAM)
+
+	ident := p.parseIdent(false)
+
+	var def ast.Expr
+	if p.tok == token.DEFAULT {
+		p.next()
+		def = p.parseExpr(false)
+	}
+
+	p.expectSemi() // call before accessing p.lineComment
+
+	spec := &ast.ParamSpec{
+		Doc:     doc,
+		Name:    ident,
+		Default: def,
 		Comment: p.lineComment,
 	}
 
@@ -1292,6 +1404,12 @@ func (p *parser) parseFile() *ast.File {
 		imports = append(imports, p.parseImportSpec())
 	}
 
+	// parameter decls (must appear immediately after imports)
+	var params []*ast.ParamSpec
+	for p.tok == token.PARAM {
+		params = append(params, p.parseParamSpec())
+	}
+
 	// rest of the source file which is a statement list
 	for p.tok != token.EOF {
 		stmts = append(stmts, p.parseStmt())
@@ -1316,6 +1434,7 @@ func (p *parser) parseFile() *ast.File {
 		Doc:        doc,
 		Scope:      p.pkgScope,
 		Imports:    imports,
+		Params:     params,
 		Stmts:      stmts,
 		Unresolved: p.unresolved[0:i],
 		Comments:   p.comments,

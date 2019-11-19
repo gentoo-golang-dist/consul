@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/sentinel/lang/semantic"
 	"github.com/mitchellh/hashstructure"
 )
 
@@ -36,6 +37,10 @@ type Sentinel struct {
 	// cancelFunc is the function that should be called to stop any background
 	// tasks running.
 	cancelFunc context.CancelFunc
+
+	// TODO this is only required for testing purposes and will be removed
+	// in future versions
+	skipCheckers []semantic.Checker
 }
 
 // Config is the configuration for creating a Sentinel structure with New.

@@ -11,8 +11,9 @@
 // `time.load()` function to create a new timespace from the specified value.
 // See the documentation for available actions on timespaces.
 //
-// Times specified as the reference time or via the `time.load()` function can
-// be specified in a `timeish` fashion. This is either one of:
+// Times specified as the reference time to functions (i.e. as a value to
+// `time.before()`, `time.load()`, etc.) can be specified in a `timeish`
+// fashion. This is either one of:
 //
 // * The number of seconds since the Unix epoch (Thursday, 1 January 1970,
 // 00:00:00 UTC),
@@ -40,7 +41,7 @@ import "time"
 timespace = time.now
 
 // Create a timespace using the given value. Please see the import
-// documentation for valid values for "timeish".
+// documentation overview above for valid values for "timeish".
 timespace = time.load(timeish)
 
 // A nanosecond duration unit for use with the `add` timespace function.

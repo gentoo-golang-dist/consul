@@ -83,9 +83,11 @@ const (
 
 	operator_end
 
-	IMPORT // import
-	AS     // as
-	WHEN   // when
+	IMPORT  // import
+	PARAM   // param
+	AS      // as
+	DEFAULT // default
+	WHEN    // when
 
 	FUNC     // func
 	RULE     // rule
@@ -97,6 +99,8 @@ const (
 	ANY // any
 	ALL // all
 	FOR // for
+
+	CASE // case
 
 	keyword_end
 )
@@ -158,9 +162,11 @@ var tokens = [...]string{
 	IS:       "is",
 	ISNOT:    "is not",
 
-	IMPORT: "import",
-	AS:     "as",
-	WHEN:   "when",
+	IMPORT:  "import",
+	PARAM:   "param",
+	AS:      "as",
+	DEFAULT: "default",
+	WHEN:    "when",
 
 	FUNC:     "func",
 	RULE:     "rule",
@@ -173,6 +179,8 @@ var tokens = [...]string{
 	ANY:  "any",
 	ALL:  "all",
 	FOR:  "for",
+
+	CASE: "case",
 }
 
 // String returns the string corresponding to the token tok.
