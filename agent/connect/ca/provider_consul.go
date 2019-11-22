@@ -28,7 +28,7 @@ type ConsulProvider struct {
 	config    *structs.ConsulCAProviderConfig
 	id        string
 	clusterID string
-	isRoot    bool
+	isPrimary bool
 	spiffeID  *connect.SpiffeIDSigning
 	logger    *log.Logger
 
@@ -49,21 +49,21 @@ type ConsulProviderStateDelegate interface {
 }
 
 // Configure sets up the provider using the given configuration.
-func (c *ConsulProvider) Configure(clusterID string, isRoot bool, rawConfig map[string]interface{}, state map[string]string) error {
+func (c *ConsulProvider) Configure(cfg ProviderConfig) error {
 	// Parse the raw config and update our ID.
-	config, err := ParseConsulCAConfig(rawConfig)
+	config, err := ParseConsulCAConfig(cfg.RawConfig)
 	if err != nil {
 		return err
 	}
 	c.config = config
-	hash := sha256.Sum256([]byte(fmt.Sprintf("%s,%s,%v", config.PrivateKey, config.RootCert, isRoot)))
+	hash := sha256.Sum256([]byte(fmt.Sprintf("%s,%s,%v", config.PrivateKey, config.RootCert, cfg.IsPrimary)))
 	c.id = connect.HexString(hash[:])
-	c.clusterID = clusterID
-	c.isRoot = isRoot
-	c.spiffeID = connect.SpiffeIDSigningForCluster(&structs.CAConfiguration{ClusterID: clusterID})
+	c.clusterID = cfg.ClusterID
+	c.isPrimary = cfg.IsPrimary
+	c.spiffeID = connect.SpiffeIDSigningForCluster(&structs.CAConfiguration{ClusterID: c.clusterID})
 
 	// Passthrough test state for state handling tests. See testState doc.
-	c.parseTestState(rawConfig)
+	c.parseTestState(cfg.RawConfig, cfg.State)
 
 	// Exit early if the state store has an entry for this provider's config.
 	_, providerState, err := c.Delegate.State().CAProviderState(c.id)
@@ -119,8 +119,8 @@ func (c *ConsulProvider) Configure(clusterID string, isRoot bool, rawConfig map[
 		return err
 	}
 
-	c.logger.Printf("[DEBUG] consul CA provider configured ID=%s isRoot=%v",
-		c.id, c.isRoot)
+	c.logger.Printf("[DEBUG] consul CA provider configured ID=%s IsPrimary=%v",
+		c.id, c.isPrimary)
 
 	return nil
 }
@@ -152,7 +152,7 @@ func (c *ConsulProvider) GenerateRoot() error {
 		return err
 	}
 
-	if !c.isRoot {
+	if !c.isPrimary {
 		return fmt.Errorf("provider is not the root certificate authority")
 	}
 	if providerState.RootCert != "" {
@@ -202,7 +202,7 @@ func (c *ConsulProvider) GenerateIntermediateCSR() (string, error) {
 		return "", err
 	}
 
-	if c.isRoot {
+	if c.isPrimary {
 		return "", fmt.Errorf("provider is the root certificate authority, " +
 			"cannot generate an intermediate CSR")
 	}
@@ -217,7 +217,7 @@ func (c *ConsulProvider) GenerateIntermediateCSR() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cn := connect.CACN("consul", uid, c.clusterID, c.isRoot)
+	cn := connect.CACN("consul", uid, c.clusterID, c.isPrimary)
 
 	csr, err := connect.CreateCACSR(c.spiffeID, cn, signer)
 	if err != nil {
@@ -246,7 +246,7 @@ func (c *ConsulProvider) SetIntermediate(intermediatePEM, rootPEM string) error 
 		return err
 	}
 
-	if c.isRoot {
+	if c.isPrimary {
 		return fmt.Errorf("cannot set an intermediate using another root in the primary datacenter")
 	}
 
@@ -277,7 +277,7 @@ func (c *ConsulProvider) SetIntermediate(intermediatePEM, rootPEM string) error 
 // We aren't maintaining separate root/intermediate CAs for the builtin
 // provider, so just return the root.
 func (c *ConsulProvider) ActiveIntermediate() (string, error) {
-	if c.isRoot {
+	if c.isPrimary {
 		return c.ActiveRoot()
 	}
 
@@ -426,18 +426,9 @@ func (c *ConsulProvider) SignIntermediate(csr *x509.CertificateRequest) (string,
 		return "", err
 	}
 
-	if uriCount := len(csr.URIs); uriCount != 1 {
-		return "", fmt.Errorf("incoming CSR has unexpected number of URIs: %d", uriCount)
-	}
-	certURI, err := connect.ParseCertURI(csr.URIs[0])
+	err = validateSignIntermediate(csr, c.spiffeID)
 	if err != nil {
 		return "", err
-	}
-
-	// Verify that the trust domain is valid.
-	if !c.spiffeID.CanSign(certURI) {
-		return "", fmt.Errorf("incoming CSR domain %q is not valid for our domain %q",
-			certURI.URI().String(), c.spiffeID.URI().String())
 	}
 
 	// Get the signing private key.
@@ -633,7 +624,7 @@ func (c *ConsulProvider) generateCA(privateKey string, sn uint64) (string, error
 	if err != nil {
 		return "", err
 	}
-	cn := connect.CACN("consul", uid, c.clusterID, c.isRoot)
+	cn := connect.CACN("consul", uid, c.clusterID, c.isPrimary)
 	serialNum := &big.Int{}
 	serialNum.SetUint64(sn)
 	template := x509.Certificate{
@@ -671,7 +662,7 @@ func (c *ConsulProvider) SetLogger(logger *log.Logger) {
 	c.logger = logger
 }
 
-func (c *ConsulProvider) parseTestState(rawConfig map[string]interface{}) {
+func (c *ConsulProvider) parseTestState(rawConfig map[string]interface{}, state map[string]string) {
 	c.testState = nil
 	if rawTestState, ok := rawConfig["test_state"]; ok {
 		if ts, ok := rawTestState.(map[string]string); ok {
@@ -680,11 +671,12 @@ func (c *ConsulProvider) parseTestState(rawConfig map[string]interface{}) {
 		}
 
 		// Secondary's config takes a trip through the state store before Configure
-		// is called unlike primaries. This means we end up with map[string]string
-		// encoded as map[string]interface{}. Just handle that case and ignore the
-		// rest as this is test-only code and we'd rather not leave a way to error
-		// CA setup and leave cluster unavailable in prod by accidentally setting a
-		// bad test_state config.
+		// is called and RPC calls that msgpack encode also have the same effect. It
+		// means we end up with map[string]string encoded as map[string]interface{}.
+		// We just handle that case. There is no struct error handling because this
+		// is test-only code (undocumented config key) and we'd rather not leave a
+		// way to error CA setup and leave cluster unavailable in prod by
+		// accidentally setting a bad test_state config.
 		if ts, ok := rawTestState.(map[string]interface{}); ok {
 			c.testState = make(map[string]string)
 			for k, v := range ts {
@@ -693,5 +685,12 @@ func (c *ConsulProvider) parseTestState(rawConfig map[string]interface{}) {
 				}
 			}
 		}
+	}
+	// If config didn't explicitly specify test_state to return, but there is some
+	// actual state from a previous provider. Just use that since that is expected
+	// behavior that providers with state would preserve the state they are passed
+	// in the common case.
+	if len(state) > 0 && c.testState == nil {
+		c.testState = state
 	}
 }
