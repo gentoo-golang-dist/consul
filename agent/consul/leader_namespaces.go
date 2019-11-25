@@ -5,6 +5,7 @@ package consul
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/consul/api"
 	"sort"
 	"time"
 
@@ -395,6 +396,18 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
+	// delete the namespaced KV entries
+	if err := s.deleteNamespacedKVS(ctx, limiter, name); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove KV entries for namespace %q: %v", name, err)
+		return
+	}
+
+	// delete the namespaced Sessions
+	if err := s.deleteNamespacedSessions(ctx, limiter, name); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove Sessions for namespace %q: %v", name, err)
+		return
+	}
+
 	// global data still remains - must defer namespace deletion for longer
 	if !canDelete {
 		return
@@ -460,7 +473,7 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 	roundLimiter := rate.NewLimiter(s.config.NamespaceDeletionRoundRate, s.config.NamespaceDeletionRoundBurst)
 
 	// This limiter's purpose is to control the rate of raft applies caused by the deferred deletion
-	// process. This includes deletion of the namespaces themsevles in addition to any namespaced data
+	// process. This includes deletion of the namespaces themselves in addition to any namespaced data
 	raftLimiter := rate.NewLimiter(s.config.NamespaceDeletionApplyRate, int(s.config.NamespaceDeletionApplyRate))
 	for {
 		if err := roundLimiter.Wait(ctx); err != nil {
@@ -729,4 +742,119 @@ func (s *Server) deleteNamespacedACLAuthMethods(ctx context.Context, limiter *ra
 			return nil
 		}
 	}
+}
+
+func (s *Server) deleteNamespacedKVS(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	// Same as ACL batch upsert size
+	kvBatchSizeBytes := 256 * 1024
+
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+	_, keys, err := s.fsm.State().KVSList(nil, "", &entMeta)
+	if err != nil {
+		return err
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		var ops structs.TxnOps
+		for batchSize := 0; batchSize < kvBatchSizeBytes && i < len(keys); i++ {
+			entry := *keys[i]
+
+			op := structs.TxnOp{
+				KV: &structs.TxnKVOp{
+					Verb:   api.KVDelete,
+					DirEnt: entry,
+				},
+			}
+			ops = append(ops, &op)
+
+			// Add entries to the transaction until it reaches the max batch size
+			batchSize += len(entry.Value)
+		}
+
+		// Send each batch as a TXN Req to avoid sending one at a time
+		req := structs.TxnRequest{
+			Datacenter: s.config.Datacenter,
+			Ops:        ops,
+		}
+		if len(req.Ops) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+		} else {
+			break
+		}
+	}
+
+	// TODO (namespaces) decide what do to about tombstones
+
+	return nil
+}
+
+func (s *Server) deleteNamespacedSessions(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	// Same as ACL batch size
+	sessionBatchDeleteSize := 4096
+
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+	_, sessions, err := s.fsm.State().SessionList(nil, &entMeta)
+	if err != nil {
+		return err
+	}
+	if len(sessions) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		var ops structs.TxnOps
+		for batchSize := 0; batchSize < sessionBatchDeleteSize && i < len(sessions); i++ {
+			session := *sessions[i]
+
+			op := structs.TxnOp{
+				Session: &structs.TxnSessionOp{
+					Verb:    api.SessionDelete,
+					Session: session,
+				},
+			}
+			ops = append(ops, &op)
+			batchSize++
+		}
+
+		// Send each batch as a TXN Req to avoid sending one at a time
+		req := structs.TxnRequest{
+			Datacenter: s.config.Datacenter,
+			Ops:        ops,
+		}
+		if len(req.Ops) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+		} else {
+			break
+		}
+	}
+
+	// Delete namespace key from lock delay map
+	s.fsm.State().DeleteLockDelayNamespace(ns)
+
+	return nil
 }

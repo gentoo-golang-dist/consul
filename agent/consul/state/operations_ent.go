@@ -10,6 +10,10 @@ import (
 	"github.com/hashicorp/go-memdb"
 )
 
+func (s *Store) DeleteLockDelayNamespace(ns string) {
+	s.lockDelay.DeleteNamespaceKey(ns)
+}
+
 func firstWithTxn(tx *memdb.Txn,
 	table, index, idxVal string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 

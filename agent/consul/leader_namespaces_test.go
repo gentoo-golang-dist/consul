@@ -3,9 +3,14 @@
 package consul
 
 import (
+	"context"
+	"crypto/rand"
 	"fmt"
+	"github.com/hashicorp/consul/agent/structs"
+	"golang.org/x/time/rate"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -157,4 +162,178 @@ func TestReplication_Namespaces(t *testing.T) {
 		// all the deleted namespaces should be removed
 		checkSame(r, 1)
 	})
+}
+
+func TestKVSessionDeletion_Namespaces(t *testing.T) {
+	t.Parallel()
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.7.0"
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+
+	store := s1.fsm.State()
+
+	err := store.NamespaceWrite(42, &agentpb.Namespace{Name: "foo"}, false)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	entries := []structs.DirEntry{
+		{
+			Key:            "foo/bar",
+			Value:          []byte("abc"),
+			EnterpriseMeta: fooMeta,
+		},
+		{
+			Key:            "foo/bar/zop",
+			Value:          []byte("def"),
+			EnterpriseMeta: fooMeta,
+		},
+		{
+			Key:   "foo/bar",
+			Value: []byte("ged"),
+		},
+		{
+			Key:   "other/value",
+			Value: []byte("asd"),
+		},
+		{
+			Key:            "zip/zop",
+			Value:          []byte("rqe"),
+			EnterpriseMeta: fooMeta,
+		},
+	}
+
+	var idx uint64
+	for i := 0; i < len(entries); i++ {
+		idx++
+		if err := store.KVSSet(idx, &entries[i]); err != nil {
+			t.Fatalf("err: %s", err)
+		}
+	}
+
+	// Delete some entries to create tombstones
+	idx++
+	if err := s1.fsm.State().KVSDelete(idx, "other/value", nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	idx++
+	if err := s1.fsm.State().KVSDelete(idx, "foo/bar/zop", &fooMeta); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create some sessions
+	node := &structs.Node{Node: "node1"}
+	if err := store.EnsureNode(idx, node); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	session1 := testUUID()
+	sessions := structs.Sessions{
+		&structs.Session{
+			ID:       session1,
+			Node:     "node1",
+			Behavior: structs.SessionKeysDelete,
+			TTL:      "1.5s",
+		},
+		&structs.Session{
+			ID:             testUUID(),
+			Node:           "node1",
+			Behavior:       structs.SessionKeysDelete,
+			EnterpriseMeta: fooMeta,
+		},
+		&structs.Session{
+			ID:             testUUID(),
+			Node:           "node1",
+			Behavior:       structs.SessionKeysRelease,
+			LockDelay:      10 * time.Second,
+			EnterpriseMeta: fooMeta,
+		},
+	}
+	for i := 0; i < len(sessions); i++ {
+		idx++
+		if err := store.SessionCreate(idx, sessions[i]); err != nil {
+			t.Fatalf("err: %s", err)
+		}
+	}
+
+	limiter := rate.NewLimiter(s1.config.NamespaceDeletionApplyRate, int(s1.config.NamespaceDeletionApplyRate))
+
+	// Delete the KV entries
+	if err := s1.deleteNamespacedKVS(context.Background(), limiter, fooMeta.Namespace); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	retry.Run(t, func(r *retry.R) {
+		_, ents, err := store.KVSList(nil, "", &fooMeta)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if len(ents) != 0 {
+			r.Fatalf("expected no entries in foo ns")
+		}
+
+		index, ents, err := store.KVSList(nil, "", nil)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		// Should not pickup tombstone index (7), since Tombstones should get reaped during ns delete
+		if index != 6 {
+			r.Fatalf("should have gotten table index 6 from KVSList, got %d", index)
+		}
+		if len(ents) != 1 {
+			r.Fatalf("no entries should have been deleted from default ns")
+		}
+		if ents[0].Key != "foo/bar" {
+			r.Fatalf("wrong session found in default ns, expected %s, got %s", session1, ents[0].Key)
+		}
+	})
+
+	// Delete the sessions next
+	if err := s1.deleteNamespacedSessions(context.Background(), limiter, fooMeta.Namespace); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	retry.Run(t, func(r *retry.R) {
+		_, sessions, err := store.SessionList(nil, &fooMeta)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if len(sessions) != 0 {
+			r.Fatalf("expected no sessions in foo ns")
+		}
+
+		_, sessions, err = store.SessionList(nil, nil)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if len(sessions) != 1 {
+			r.Fatalf("no sessions should have been deleted from default ns")
+		}
+		if sessions[0].ID != session1 {
+			r.Fatalf("wrong session found in default ns, expected %s, got %s", session1, sessions[0].ID)
+		}
+	})
+}
+
+func testUUID() string {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		panic(fmt.Errorf("failed to read random bytes: %v", err))
+	}
+
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%12x",
+		buf[0:4],
+		buf[4:6],
+		buf[6:8],
+		buf[8:10],
+		buf[10:16])
 }

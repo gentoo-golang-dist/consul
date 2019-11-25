@@ -99,4 +99,5 @@ func (d *DirEntry) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 	ctx.Scope = func() map[string]interface{} {
 		return sentinel.ScopeKVUpsert(d.Key, d.Value, d.Flags)
 	}
+	d.EnterpriseMeta.FillAuthzContext(ctx)
 }

@@ -1077,7 +1077,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 	}
 
 	// Key should be unlocked.
-	idx, d2, err := s.KVSGet(nil, "/foo")
+	idx, d2, err := s.KVSGet(nil, "/foo", &entMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1095,7 +1095,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 	}
 
 	// Key should have a lock delay.
-	expires := s.KVSLockDelay("/foo")
+	expires := s.KVSLockDelay("/foo", &entMeta)
 	if expires.Before(time.Now().Add(30 * time.Millisecond)) {
 		t.Fatalf("Bad: %v", expires)
 	}
@@ -1172,7 +1172,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 	}
 
 	// Key should be deleted.
-	idx, d2, err := s.KVSGet(nil, "/bar")
+	idx, d2, err := s.KVSGet(nil, "/bar", &entMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1184,7 +1184,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 	}
 
 	// Key should have a lock delay.
-	expires := s.KVSLockDelay("/bar")
+	expires := s.KVSLockDelay("/bar", &entMeta)
 	if expires.Before(time.Now().Add(30 * time.Millisecond)) {
 		t.Fatalf("Bad: %v", expires)
 	}

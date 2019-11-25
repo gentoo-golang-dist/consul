@@ -24,19 +24,16 @@ func sessionIndexer() *memdb.CompoundIndex {
 	}
 }
 
-func (s *Store) collectNodeSessions(sessions memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Sessions {
-	ns := entMeta.NamespaceOrDefault()
-	ns = strings.ToLower(ns)
-
-	// Go over all of the sessions and return the ones matching the namespace selector as a slice
-	var result structs.Sessions
-	for session := sessions.Next(); session != nil; session = sessions.Next() {
-		sess := session.(*structs.Session)
-		if ns == agentpb.NamespaceWildcardName || sess.Namespace == ns {
-			result = append(result, session.(*structs.Session))
-		}
+func nodeSessionsIndexer() *memdb.CompoundMultiIndex {
+	return &memdb.CompoundMultiIndex{
+		Indexes: []memdb.Indexer{
+			&NamespaceMultiIndex{},
+			&memdb.StringFieldIndex{
+				Field:     "Node",
+				Lowercase: true,
+			},
+		},
 	}
-	return result
 }
 
 func (s *Store) sessionDeleteWithSession(tx *memdb.Txn, session *structs.Session, idx uint64) error {
@@ -103,6 +100,28 @@ func (s *Store) insertSessionTxn(tx *memdb.Txn, session *structs.Session, idx ui
 	}
 
 	return nil
+}
+
+// This wrapper is so that from catalog.go we can fetch all sessions in a node across all namespaces
+// without referencing the ent-only agentpb.NamespaceWildcardName
+func (s *Store) allNodeSessionsTxn(tx *memdb.Txn, node string) (structs.Sessions, error) {
+	return s.nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName})
+}
+
+func (s *Store) nodeSessionsTxn(tx *memdb.Txn,
+	ws memdb.WatchSet, node string, entMeta *structs.EnterpriseMeta) (structs.Sessions, error) {
+
+	sessions, err := tx.Get("sessions", "node", entMeta.NamespaceOrDefault(), node)
+	if err != nil {
+		return nil, fmt.Errorf("failed session lookup: %s", err)
+	}
+	ws.Add(sessions.WatchCh())
+
+	var result structs.Sessions
+	for session := sessions.Next(); session != nil; session = sessions.Next() {
+		result = append(result, session.(*structs.Session))
+	}
+	return result, nil
 }
 
 func (s *Store) sessionMaxIndex(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) uint64 {
