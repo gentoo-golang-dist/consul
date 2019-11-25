@@ -200,6 +200,9 @@ jobs:
       - checkout
       - attach_workspace:
           at: .
+      - restore_cache: # restore cache from earlier job
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - run: mkdir -p $TEST_RESULTS_DIR
       - run:
           name: merge coverage reports
