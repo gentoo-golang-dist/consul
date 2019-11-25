@@ -34,6 +34,11 @@ Options:n
                                  
    -r | --ref         GITREF     Local Git Ref to compare.
                                  Defaults to HEAD.
+                                 
+   -d | --dry-run                Do not copy anything. Just
+                                 print what would be done.
+                                 
+   -c | --commit      COMMIT     Just process a single commit.                                 
    
    -h | --help                   Print this help text.
 EOF
@@ -50,6 +55,8 @@ function main {
    declare ddir=""
    declare localBranch="HEAD"
    declare branch="origin/master"
+   declare dryrun=0
+   declare commit=""
    
    while test $# -gt 0
    do
@@ -57,6 +64,19 @@ function main {
          -h | --help )
             usage
             return 0
+            ;;
+         -d | --dry-run)
+            dryrun=1
+            shift
+            ;;
+         -c | --commit )
+            if test -z "$2"
+            then
+               err_usage "ERROR: option -c/--commit requires an argument"
+               return 1
+            fi
+            commit="$2"
+            shift 2
             ;;
          -s | --source )
             if test -z "$2"
@@ -120,39 +140,87 @@ function main {
    fi
    
    pushd "$sdir" > /dev/null
-   for fname in $(git diff --name-only ${localBranch} ${branch})
+   
+   
+   declare diffContent=""
+   if test -n "${commit}"
+   then
+      parentCommit=$(git rev-list --parents -n 1 ${commit} | cut -d " " -f 2)
+      diffContent=$(git diff --name-status ${parentCommit} ${commit} | grep -v "vendor/")
+   else
+      diffContent=$(git diff --name-status ${localBranch} ${branch} )
+      commit="${localBranch}"
+   fi
+   
+   IFS=$'\n'
+   for fmod in ${diffContent}
    do
-      if ! test "go" == "${fname##*\.}"
+      status=$(cut -c 1 <<< "${fmod}")
+      fname=$(awk '{print $2}' <<< "${fmod}" )
+      
+      if ! test "go" == "${fname##*\.}" -o "proto" == "${fname##*\.}" && ! grep -q -c "website/" <<< "${fname}"
       then
-         err "File: ${fname} differs but is not Go source - will not process"
+         err "File: ${fname} differs but is not Go or website source - will not process"
          continue
       fi
       
-      if test -f "${fname}"
-      then   
-         if grep -q -c "// +build consulent" "${fname}"
-         then
-            debug "File: ${fname} is Consul Enterprise only - updated"
-         else
-            status "File: ${fname} canonical location is in OSS - updating"
-            cp "${fname}" "${ddir}/${fname}"
-         fi
-      else
-         if test -f "${ddir}/${fname}"
-         then
-            status "File: ${fname} canonical location is in OSS - deleting"
-            rm "${ddir}/${fname}"
-         else
-            debug "File: ${fname} is Consul Enterprise only - deleted"
-         fi
-      fi
+      case "$status" in
+         "A" | "M" )
+            content=$(git show "${commit}:${fname}")
+            if grep -q -c "// +build consulent" <<< "${content}"
+            then 
+               debug "File: ${fname} is Consul Enterprise only - updating"
+            else
+               status "File: ${fname} canonical location is in OSS - updating"
+               if ! is_set "${dryrun}"
+               then
+                  echo "${content}" > "${ddir}/${fname}"
+               fi
+            fi
+            ;;
+         "R" )
+            renamed=$(awk '{print $3}' <<< "${fmod}")
+            content=$(git show "${commit}:${renamed}")
+            if grep -q -c "// +build consulent" <<< "${content}"
+            then 
+               debug "File: ${fname} is Consul Enterprise only - renamed to ${renamed}"
+            else
+               status "File: ${fname} canonical location is in OSS - renaming to ${renamed}"
+               if ! is_set "${dryrun}"
+               then
+                  echo "${content}" > "${ddir}/${fname}"
+                  rm "${ddir}/${renamed}"
+               fi
+            fi
+            ;;
+         "D" )
+            previousContent=$(git show "${commit}:${fname}")
+            if grep -q -c "// +build consulent" <<< "${content}"
+            then
+               debug "File: ${fname} was Consul Enterprise only - deleted"
+            else
+               status "File: ${fname} canonical location was in OSS - deleting"
+               if ! is_set "${dryrun}"
+               then
+                  rm "${ddir}/${fname}"
+               fi
+            fi
+            ;;
+         *)
+            err "File: ${fname} has unknown git status ${status} - needs manual syncing"
+            continue
+            ;;
+      esac
    done
   
    popd > /dev/null
-   pushd "$ddir" > /dev/null
-   git add -A
-   git status
-   popd > /dev/null
+   if ! is_set "${dryrun}"
+   then 
+      pushd "$ddir" > /dev/null
+      git add -A
+      git status
+      popd > /dev/null
+   fi
    
    return 0
 }
