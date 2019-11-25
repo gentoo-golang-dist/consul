@@ -15,6 +15,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/connect/ca"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
@@ -33,6 +34,7 @@ var (
 	ErrConnectNotEnabled    = errors.New("Connect must be enabled in order to use this endpoint")
 	ErrRateLimited          = errors.New("Rate limit reached, try again later")
 	ErrNotPrimaryDatacenter = errors.New("not the primary datacenter")
+	ErrStateReadOnly        = errors.New("CA Provider State is read-only")
 )
 
 const (
@@ -162,6 +164,13 @@ func (s *ConnectCA) ConfigurationSet(
 		return err
 	}
 
+	// Don't allow state changes. Either it needs to be empty or the same to allow
+	// read-modify-write loops that don't touch the State field.
+	if len(args.Config.State) > 0 &&
+		!reflect.DeepEqual(args.Config.State, config.State) {
+		return ErrStateReadOnly
+	}
+
 	// Don't allow users to change the ClusterID.
 	args.Config.ClusterID = config.ClusterID
 	if args.Config.Provider == config.Provider && reflect.DeepEqual(args.Config.Config, config.Config) {
@@ -186,8 +195,15 @@ func (s *ConnectCA) ConfigurationSet(
 	if err != nil {
 		return fmt.Errorf("could not initialize provider: %v", err)
 	}
-	if err := newProvider.Configure(args.Config.ClusterID, true,
-		args.Config.Config, args.Config.State); err != nil {
+	pCfg := ca.ProviderConfig{
+		ClusterID:  args.Config.ClusterID,
+		Datacenter: s.srv.config.Datacenter,
+		// This endpoint can be called in a secondary DC too so set this correctly.
+		IsPrimary: s.srv.config.Datacenter == s.srv.config.PrimaryDatacenter,
+		RawConfig: args.Config.Config,
+		State:     args.Config.State,
+	}
+	if err := newProvider.Configure(pCfg); err != nil {
 		return fmt.Errorf("error configuring provider: %v", err)
 	}
 	if err := newProvider.GenerateRoot(); err != nil {
@@ -511,6 +527,9 @@ func (s *ConnectCA) Sign(
 
 	// All seems to be in order, actually sign it.
 	pem, err := provider.Sign(csr)
+	if err == ca.ErrRateLimited {
+		return ErrRateLimited
+	}
 	if err != nil {
 		return err
 	}
