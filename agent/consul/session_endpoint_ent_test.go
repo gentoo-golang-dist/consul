@@ -1,9 +1,9 @@
 // +build consulent
 
-// TODO (namespaces) (acls) ACL related tests
 package consul
 
 import (
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"os"
 	"testing"
@@ -449,5 +449,284 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 		if s.Namespace != entMeta.Namespace && s.Namespace != agentpb.NamespaceDefaultName {
 			t.Fatalf("expected namespace foo, got %s", s.Namespace)
 		}
+	}
+}
+
+func TestSession_Apply_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+		c.ACLEnforceVersion8 = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
+	insertTestNamespaces(t, s1)
+
+	// Session is "foo" because what we are actually entering is the node-name
+	var testDefaultNSRule = `
+namespace "default" {
+	session "foo" {
+		policy = "write"
+	}
+}
+`
+	defaultToken, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testDefaultNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	var testFooNSRule = `
+namespace "foo" {
+	session "foo" {
+		policy = "write"
+	}
+}
+`
+	fooToken, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testFooNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Add a node directly
+	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"})
+
+	// Try to create session with a token for the wrong namespace
+	arg := structs.SessionRequest{
+		Datacenter: "dc1",
+		Op:         structs.SessionCreate,
+		Session: structs.Session{
+			Node: "foo",
+			Name: "my-session",
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Namespace: "foo",
+			},
+		},
+		WriteRequest: structs.WriteRequest{
+			Token: defaultToken.SecretID,
+		},
+	}
+	var id string
+	err = msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &id)
+	if !acl.IsErrPermissionDenied(err) {
+		t.Fatalf("err: %v", err)
+	}
+
+	arg.WriteRequest.Token = fooToken.SecretID
+	err = msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &id)
+	if acl.IsErrPermissionDenied(err) {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Do a delete on the first session with the wrong token and it should fail
+	arg.Op = structs.SessionDestroy
+	arg.Token = defaultToken.SecretID
+	arg.Session.ID = id
+
+	var out string
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &out); !acl.IsErrPermissionDenied(err) {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Now set the right token and it should go through
+	arg.Token = fooToken.SecretID
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &out); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+}
+
+func TestSession_Get_List_NodeSessions_ACLFilter_Namespaced(t *testing.T) {
+	t.Parallel()
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+		c.ACLEnforceVersion8 = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
+	insertTestNamespaces(t, s1)
+
+	var testFooNSRule = `
+namespace "foo" {
+	session "foo" {
+		policy = "read"
+	}
+}
+`
+	fooToken, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testFooNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create a node
+	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"})
+	arg := structs.SessionRequest{
+		Datacenter: "dc1",
+		Op:         structs.SessionCreate,
+		Session: structs.Session{
+			Node: "foo",
+			Name: "my-session",
+		},
+		WriteRequest: structs.WriteRequest{Token: "root"},
+	}
+
+	// Create a session in default and foo  namespaces
+	var defaultID string
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &defaultID); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	var fooID string
+	arg.Session.EnterpriseMeta = structs.EnterpriseMeta{Namespace: "foo"}
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &fooID); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	//  Perform read operation in foo ns
+	getR := structs.SessionSpecificRequest{
+		Datacenter:     "dc1",
+		SessionID:      fooID,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
+	}
+	{
+		var sessions structs.IndexedSessions
+		if err := msgpackrpc.CallWithCodec(codec, "Session.Get", &getR, &sessions); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(sessions.Sessions) != 1 {
+			t.Fatalf("bad: %v", sessions.Sessions)
+		}
+		if sessions.Sessions[0].ID != fooID {
+			t.Fatalf("bad id: %s", sessions.Sessions[0].ID)
+		}
+		if sessions.Sessions[0].Namespace != "foo" {
+			t.Fatalf("bad Namespace: %s", sessions.Sessions[0].Namespace)
+		}
+	}
+
+	//  Session and node list operations with wildcard namespace should only return session in foo ns
+	listR := structs.SessionSpecificRequest{
+		Datacenter:     "dc1",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
+	}
+	{
+		var sessions structs.IndexedSessions
+		if err := msgpackrpc.CallWithCodec(codec, "Session.List", &listR, &sessions); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(sessions.Sessions) != 1 {
+			t.Fatalf("bad: %v", sessions.Sessions)
+		}
+		if sessions.Sessions[0].ID != fooID {
+			t.Fatalf("bad id: %s", sessions.Sessions[0].ID)
+		}
+		if sessions.Sessions[0].Namespace != "foo" {
+			t.Fatalf("bad Namespace: %s", sessions.Sessions[0].Namespace)
+		}
+	}
+	nodeR := structs.NodeSpecificRequest{
+		Datacenter:     "dc1",
+		Node:           "foo",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
+	}
+	{
+		var sessions structs.IndexedSessions
+		if err := msgpackrpc.CallWithCodec(codec, "Session.NodeSessions", &nodeR, &sessions); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(sessions.Sessions) != 1 {
+			t.Fatalf("bad: %v", sessions.Sessions)
+		}
+		if sessions.Sessions[0].ID != fooID {
+			t.Fatalf("bad id: %s", sessions.Sessions[0].ID)
+		}
+		if sessions.Sessions[0].Namespace != "foo" {
+			t.Fatalf("bad Namespace: %s", sessions.Sessions[0].Namespace)
+		}
+	}
+}
+
+func TestSession_Renew_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+		c.ACLEnforceVersion8 = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
+	insertTestNamespaces(t, s1)
+
+	var testFooNSRule = `
+namespace "foo" {
+	session "foo" {
+		policy = "read"
+	}
+}
+`
+	fooToken, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testFooNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Add a node.
+	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"})
+
+	arg := structs.SessionRequest{
+		Datacenter: "dc1",
+		Op:         structs.SessionCreate,
+		Session: structs.Session{
+			Node:           "foo",
+			Name:           "my-session",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		},
+		WriteRequest: structs.WriteRequest{Token: "root"},
+	}
+
+	// Create a session in foo ns
+	var fooID string
+	arg.Session.EnterpriseMeta = structs.EnterpriseMeta{Namespace: "foo"}
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &fooID); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Renew without token should fail
+	renewR := structs.SessionSpecificRequest{
+		Datacenter: "dc1",
+		SessionID:  fooID,
+	}
+	var session structs.IndexedSessions
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Renew", &renewR, &session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// With token it should succeed
+	renewR.Token = fooToken.SecretID
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Renew", &renewR, &session); err != nil {
+		t.Fatalf("err: %v", err)
 	}
 }

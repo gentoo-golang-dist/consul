@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestAPI_SessionCreateDestroy(t *testing.T) {
@@ -322,7 +320,18 @@ func TestAPI_SessionInfo(t *testing.T) {
 		LockDelay: 15 * time.Second,
 		Behavior:  SessionBehaviorRelease,
 	}
-	verify.Values(t, "", info, want)
+	if info.ID != want.ID {
+		t.Fatalf("bad ID: %s", info.ID)
+	}
+	if info.Node != want.Node {
+		t.Fatalf("bad Node: %s", info.Node)
+	}
+	if info.LockDelay != want.LockDelay {
+		t.Fatalf("bad LockDelay: %d", info.LockDelay)
+	}
+	if info.Behavior != want.Behavior {
+		t.Fatalf("bad Behavior: %s", info.Behavior)
+	}
 }
 
 func TestAPI_SessionInfo_NoChecks(t *testing.T) {
@@ -362,7 +371,18 @@ func TestAPI_SessionInfo_NoChecks(t *testing.T) {
 		LockDelay: 15 * time.Second,
 		Behavior:  SessionBehaviorRelease,
 	}
-	verify.Values(t, "", info, want)
+	if info.ID != want.ID {
+		t.Fatalf("bad ID: %s", info.ID)
+	}
+	if info.Node != want.Node {
+		t.Fatalf("bad Node: %s", info.Node)
+	}
+	if info.LockDelay != want.LockDelay {
+		t.Fatalf("bad LockDelay: %d", info.LockDelay)
+	}
+	if info.Behavior != want.Behavior {
+		t.Fatalf("bad Behavior: %s", info.Behavior)
+	}
 }
 
 func TestAPI_SessionNode(t *testing.T) {
