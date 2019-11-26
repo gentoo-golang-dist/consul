@@ -46,10 +46,14 @@ func TestAPI_Namespaces(t *testing.T) {
 	t.Run("Create", func(t *testing.T) {
 		ns, _, err := namespaces.Create(&Namespace{
 			Name: "foo",
+			Meta: map[string]string{
+				"foo": "bar",
+			},
 		}, nil)
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Name)
+		require.Len(t, ns.Meta, 1)
 		require.Nil(t, ns.ACLs)
 
 		ns, _, err = namespaces.Create(&Namespace{

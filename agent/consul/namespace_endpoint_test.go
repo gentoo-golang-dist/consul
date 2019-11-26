@@ -176,6 +176,9 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 			&agentpb.Namespace{
 				Name:        "foo",
 				Description: "foo",
+				Meta: map[string]string{
+					"foo": "bar",
+				},
 			},
 			&agentpb.Namespace{
 				Name:        "bar",
@@ -245,6 +248,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 
 		require.Equal(t, "foo", out.Namespace.Name)
 		require.Equal(t, "foo", out.Namespace.Description)
+		require.Contains(t, out.Namespace.Meta, "foo")
 		require.Nil(t, out.Namespace.ACLs)
 	})
 

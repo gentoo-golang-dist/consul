@@ -159,7 +159,10 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 
 	t.Run("Create", func(t *testing.T) {
 		ns := &agentpb.Namespace{
-			Name:        "foo",
+			Name: "foo",
+			Meta: map[string]string{
+				"foo": "bar",
+			},
 			Description: "newly created namespace",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
@@ -188,6 +191,9 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 		ns, ok := nsRaw.(*agentpb.Namespace)
 		require.True(t, ok)
 		require.NotNil(t, ns)
+		require.Len(t, ns.Meta, 1)
+		require.Contains(t, ns.Meta, "foo")
+		require.Equal(t, ns.Meta["foo"], "bar")
 		require.Equal(t, "foo", ns.Name)
 		require.Equal(t, "newly created namespace", ns.Description)
 		require.NotNil(t, ns.ACLs)

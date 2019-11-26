@@ -195,17 +195,20 @@ message Namespace {
    // own struct so that we can add more to it in the future.
    // This is nullable so that we can omit if empty when encoding in JSON
    NamespaceACLConfig ACLs = 3;
+   
+   // Meta is a mapping of some string value to any other string value
+   map<string, string> Meta = 4;
 
    // DeletedAt is the time when the Namespace was marked for deletion
    // This is nullable so that we can omit if empty when encoding in JSON
-   google.protobuf.Timestamp DeletedAt = 4 [(gogoproto.stdtime) = true];
+   google.protobuf.Timestamp DeletedAt = 5 [(gogoproto.stdtime) = true];
 
    // CreateIndex is the Raft index at which the Namespace was created
-   uint64 CreateIndex = 5
+   uint64 CreateIndex = 6
       [(gogoproto.moretags) = "bexpr:\"-\""];
       
    // ModifyIndex is the latest Raft index at which the Namespace was modified.
-   uint64 ModifyIndex = 6
+   uint64 ModifyIndex = 7
       [(gogoproto.moretags) = "bexpr:\"-\""];
 }
 
