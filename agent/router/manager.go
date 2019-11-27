@@ -148,18 +148,6 @@ func (m *Manager) AddServer(s *metadata.Server) {
 	m.saveServerList(l)
 }
 
-// UpdateTLS updates the TLS setting for the servers in this manager
-func (m *Manager) UpdateTLS(useTLS bool) {
-	m.listLock.Lock()
-	defer m.listLock.Unlock()
-
-	list := m.getServerList()
-	for _, server := range list.servers {
-		server.UseTLS = useTLS
-	}
-	m.saveServerList(list)
-}
-
 // cycleServers returns a new list of servers that has dequeued the first
 // server and enqueued it at the end of the list.  cycleServers assumes the
 // caller is holding the listLock.  cycleServer does not test or ping
