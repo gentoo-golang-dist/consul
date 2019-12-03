@@ -3,12 +3,12 @@
 package agent
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/lib"
 )
 
 func (s *HTTPServer) NamespaceCRUD(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
@@ -116,7 +116,7 @@ func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request,
 		return nil, BadRequestError{Reason: "The Namespace definition must be provided in the body"}
 	}
 
-	if err := json.NewDecoder(req.Body).Decode(&args.Namespace); err != nil {
+	if err := lib.DecodeJSON(req.Body, &args.Namespace); err != nil {
 		return nil, BadRequestError{Reason: fmt.Sprintf("Namespace decoding failed: %v", err)}
 	}
 

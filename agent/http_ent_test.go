@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -32,10 +31,10 @@ func TestParseEntMeta(t *testing.T) {
 			expect: "eng",
 		},
 		{
-			name:   "use default if neither are present",
+			name:   "use none if neither are present",
 			header: map[string][]string{"foo": {"bar"}},
 			url:    "localhost:8500/v1/session/create",
-			expect: agentpb.NamespaceDefaultName,
+			expect: "",
 		},
 	}
 
