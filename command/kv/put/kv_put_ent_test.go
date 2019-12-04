@@ -4,7 +4,7 @@ package put
 
 import (
 	"bytes"
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
 	"strconv"
 	"strings"
 	"testing"
@@ -109,6 +109,8 @@ func TestKVPutCommand_AcquireRelease_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	client := a.Client()
 
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
 	ns := client.Namespaces()
 	if _, _, err := ns.Create(&api.Namespace{Name: "foo"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
@@ -118,26 +120,9 @@ func TestKVPutCommand_AcquireRelease_Namespaced(t *testing.T) {
 	c := New(ui)
 
 	// Create a node and a session
-	catalog := client.Catalog()
-	cr := api.CatalogRegistration{
-		Node:    "consul",
-		Address: "127.0.0.2",
-		Checks: api.HealthChecks{
-			{
-				Node:    "consul",
-				CheckID: string(structs.SerfCheckID),
-				Status:  api.HealthPassing,
-			},
-		},
-	}
-	_, err := catalog.Register(&cr, nil)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
 	session := client.Session()
 	wOpts := api.WriteOptions{Namespace: "foo"}
-	id, _, err := session.Create(&api.SessionEntry{Name: "test", Node: "consul"}, &wOpts)
+	id, _, err := session.Create(&api.SessionEntry{Name: "test", Node: a.Config.NodeName}, &wOpts)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
