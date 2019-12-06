@@ -102,7 +102,3 @@ Meta {
     
 - `Meta` `(map<string|string>: <optional>)` - Specifies arbitrary KV metadata to associate with
   this namespace.
-
-
-
-
