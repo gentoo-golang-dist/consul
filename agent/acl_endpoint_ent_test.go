@@ -1803,3 +1803,185 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, acl.ErrNotFound, err)
 }
+
+func TestACL_Enterprise_Authorize(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	policyReq := structs.ACLPolicySetRequest{
+		Policy: structs.ACLPolicy{
+			Name:  "test",
+			Rules: `namespace "foo" { service_prefix "" { policy = "read" } } namespace "bar" { key_prefix "" { policy = "write" }}`,
+		},
+		Datacenter:   "dc1",
+		WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+	}
+	var policy structs.ACLPolicy
+	require.NoError(t, a.RPC("ACL.PolicySet", &policyReq, &policy))
+
+	tokenReq := structs.ACLTokenSetRequest{
+		ACLToken: structs.ACLToken{
+			Policies: []structs.ACLTokenPolicyLink{
+				structs.ACLTokenPolicyLink{
+					ID: policy.ID,
+				},
+			},
+		},
+		Datacenter:   "dc1",
+		WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+	}
+
+	var token structs.ACLToken
+	require.NoError(t, a.RPC("ACL.TokenSet", &tokenReq, &token))
+
+	t.Run("master-token", func(t *testing.T) {
+		request := []structs.ACLAuthorizationRequest{
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "read",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "read",
+			},
+		}
+
+		req, _ := http.NewRequest("POST", "/v1/internal/acl/authorize", jsonBody(request))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		recorder := httptest.NewRecorder()
+		raw, err := a.srv.ACLAuthorize(recorder, req)
+		require.NoError(t, err)
+		responses, ok := raw.([]structs.ACLAuthorizationResponse)
+		require.True(t, ok)
+		require.Len(t, responses, len(request))
+
+		for idx, req := range request {
+			resp := responses[idx]
+
+			require.Equal(t, req, resp.ACLAuthorizationRequest)
+			require.True(t, resp.Allow, "should have allowed all access for master token")
+		}
+	})
+
+	t.Run("custom-token", func(t *testing.T) {
+		request := []structs.ACLAuthorizationRequest{
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "read",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "read",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "baz",
+				Access:   "read",
+			},
+		}
+
+		expected := []bool{
+			false, // key:read:foo
+			true,  // key:read:bar
+			false, // key:write:foo
+			true,  // key:write:bar
+			false, // namespace:write
+			false, // namespace:write
+			true,  // namespace:read
+			true,  // namespace:read
+			false, // namespace:read other ns
+		}
+
+		req, _ := http.NewRequest("POST", "/v1/internal/acl/authorize", jsonBody(request))
+		req.Header.Add("X-Consul-Token", token.SecretID)
+		recorder := httptest.NewRecorder()
+		raw, err := a.srv.ACLAuthorize(recorder, req)
+		require.NoError(t, err)
+		responses, ok := raw.([]structs.ACLAuthorizationResponse)
+		require.True(t, ok)
+		require.Len(t, responses, len(request))
+		require.Len(t, responses, len(expected))
+
+		for idx, req := range request {
+			resp := responses[idx]
+
+			require.Equal(t, req, resp.ACLAuthorizationRequest)
+			require.Equal(t, expected[idx], resp.Allow, "request %d - %+v returned unexpected response", idx, resp.ACLAuthorizationRequest)
+		}
+	})
+}
