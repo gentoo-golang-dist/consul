@@ -304,7 +304,7 @@ func (s *Store) aclPolicyGetByID(tx *memdb.Txn, id string, entMeta *structs.Ente
 		return nil, nil, err
 	}
 
-	if entMeta == nil {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -431,7 +431,7 @@ func (s *Store) aclTokenGetFromIndex(tx *memdb.Txn, id string, index string, ent
 		return nil, nil, err
 	}
 
-	if entMeta == nil {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -598,7 +598,7 @@ func (s *Store) aclRoleGetByID(tx *memdb.Txn, id string, entMeta *structs.Enterp
 		return nil, nil, err
 	}
 
-	if entMeta == nil {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -737,7 +737,7 @@ func (s *Store) aclBindingRuleGetByID(tx *memdb.Txn, id string, entMeta *structs
 		return nil, nil, err
 	}
 
-	if entMeta == nil {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
 		return watchCh, raw, nil
 	}
 

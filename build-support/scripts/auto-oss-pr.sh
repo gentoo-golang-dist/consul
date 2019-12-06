@@ -148,8 +148,13 @@ function main {
       parentCommit=$(git rev-list --parents -n 1 ${commit} | cut -d " " -f 2)
       diffContent=$(git diff --name-status ${parentCommit} ${commit} | grep -v "vendor/")
    else
-      diffContent=$(git diff --name-status ${localBranch} ${branch} )
+      diffContent=$(git diff --name-status ${branch} ${localBranch})
       commit="${localBranch}"
+   fi
+   
+   if is_set "${BUILD_DEBUG}"
+   then
+      echo "$diffContent"
    fi
    
    IFS=$'\n'
@@ -174,6 +179,7 @@ function main {
                status "File: ${fname} canonical location is in OSS - updating"
                if ! is_set "${dryrun}"
                then
+                  mkdir -p "$(dirname "${ddir}/${fname}")"
                   echo "${content}" > "${ddir}/${fname}"
                fi
             fi
@@ -188,8 +194,9 @@ function main {
                status "File: ${fname} canonical location is in OSS - renaming to ${renamed}"
                if ! is_set "${dryrun}"
                then
-                  echo "${content}" > "${ddir}/${fname}"
-                  rm "${ddir}/${renamed}"
+                  mkdir -p "$(dirname "${ddir}/${renamed}")"
+                  echo "${content}" > "${ddir}/${renamed}"
+                  rm "${ddir}/${fname}"
                fi
             fi
             ;;

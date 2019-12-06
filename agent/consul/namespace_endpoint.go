@@ -90,6 +90,10 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		return err
 	}
 
+	if err := structs.ValidateMetadata(req.Namespace.Meta, false); err != nil {
+		return err
+	}
+
 	state := n.srv.fsm.State()
 	_, existing, err := state.NamespaceRead(nil, req.Namespace.Name)
 	if err != nil {
