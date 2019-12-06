@@ -3,11 +3,10 @@
 package sentinel
 
 import (
-	"log"
-	"os"
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/stretchr/testify/require"
 )
@@ -29,8 +28,9 @@ EOF
 			EnterpriseRule: acl.EnterpriseRule{Sentinel: acl.Sentinel{Code: "\t\timport \"time\"\n\t\tmain = rule { has_suffix(key,\"svc\") }\n"}},
 		}}}}
 
-	logger := log.New(os.Stderr, "", log.LstdFlags)
+	logger := testutil.TestLogger(t)
 	validator := sentinel.New(logger)
+	defer validator.Close()
 	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.EnterpriseACLConfig{Sentinel: validator}, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)

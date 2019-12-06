@@ -5,10 +5,11 @@ package agent
 import (
 	"net/http"
 
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func (s *HTTPServer) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
 	ns := ""
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
 		ns = headerNS
@@ -16,7 +17,21 @@ func (s *HTTPServer) parseEntMeta(req *http.Request, entMeta *structs.Enterprise
 	if queryNS := req.URL.Query().Get("ns"); queryNS != "" {
 		ns = queryNS
 	}
+	return ns
+}
+
+func (s *HTTPServer) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+	ns := s.parseEntMetaNS(req)
+	if ns == agentpb.NamespaceWildcardName {
+		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
+	}
+
 	entMeta.Namespace = ns
+	return nil
+}
+
+func (s *HTTPServer) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+	entMeta.Namespace = s.parseEntMetaNS(req)
 	return nil
 }
 

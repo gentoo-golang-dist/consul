@@ -20,6 +20,11 @@ func TestAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
+
+	// these need to happen before we can do much of anything
+	s.WaitForLeader(t)
+	s.WaitForSerfCheck(t)
+
 	defer s.Stop()
 
 	clientConfig := api.DefaultConfig()

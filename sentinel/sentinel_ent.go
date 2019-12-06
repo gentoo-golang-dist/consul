@@ -142,6 +142,10 @@ func (se *SentinelEvaluator) evalInternal(ps []*sentinel.Policy, injectedData ma
 	return nil
 }
 
+func (se *SentinelEvaluator) Close() {
+	se.sentinel.Close()
+}
+
 func md5Hash(policy string, enforcementLevel string) string {
 	hasher := md5.New()
 	hasher.Write([]byte(policy))

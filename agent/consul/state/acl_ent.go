@@ -277,22 +277,20 @@ func policyNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-policies.%s", ns)
 }
 
-func (s *Store) aclPolicyInsert(tx *memdb.Txn, policy *structs.ACLPolicy, updateIndexes bool) error {
+func (s *Store) aclPolicyInsert(tx *memdb.Txn, policy *structs.ACLPolicy) error {
 	// insert the policy into memdb
 	if err := tx.Insert("acl-policies", policy); err != nil {
 		return fmt.Errorf("failed inserting acl policy: %v", err)
 	}
 
-	if updateIndexes {
-		// update the overall acl-policies index
-		if err := tx.Insert("index", &IndexEntry{"acl-policies", policy.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl policies index: %v", err)
-		}
+	// update the overall acl-policies index
+	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, "acl-policies"); err != nil {
+		return fmt.Errorf("failed updating acl policies index: %v", err)
+	}
 
-		// udpate the per-namespace acl-policies index
-		if err := tx.Insert("index", &IndexEntry{policyNamespaceIndexName(policy.NamespaceOrDefault()), policy.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl policies index: %v", err)
-		}
+	// udpate the per-namespace acl-policies index
+	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, policyNamespaceIndexName(policy.NamespaceOrDefault())); err != nil {
+		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
 	return nil
@@ -346,12 +344,12 @@ func (s *Store) aclPolicyDeleteWithPolicy(tx *memdb.Txn, policy *structs.ACLPoli
 	}
 
 	// update the overall acl-policies index
-	if err := tx.Insert("index", &IndexEntry{"acl-policies", idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, "acl-policies"); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
 	// update the per-namespace acl-policies index
-	if err := tx.Insert("index", &IndexEntry{policyNamespaceIndexName(policy.EnterpriseMeta.NamespaceOrDefault()), idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, policyNamespaceIndexName(policy.NamespaceOrDefault())); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 	return nil
@@ -379,10 +377,6 @@ func (s *Store) aclPolicyUpsertValidateEnterprise(tx *memdb.Txn, policy *structs
 		}
 	}
 
-	ns := policy.EnterpriseMeta.NamespaceOrDefault()
-	if agentpb.NamespaceDefaultName == ns {
-		return nil
-	}
 	return s.validateNamespaceExistence(tx, policy.EnterpriseMeta.NamespaceOrDefault())
 }
 
@@ -404,22 +398,20 @@ func tokenNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-tokens.%s", ns)
 }
 
-func (s *Store) aclTokenInsert(tx *memdb.Txn, token *structs.ACLToken, updateIndexes bool) error {
+func (s *Store) aclTokenInsert(tx *memdb.Txn, token *structs.ACLToken) error {
 	// insert the token into memdb
 	if err := tx.Insert("acl-tokens", token); err != nil {
 		return fmt.Errorf("failed inserting acl token: %v", err)
 	}
 
-	if updateIndexes {
-		// update the overall acl-tokens index
-		if err := tx.Insert("index", &IndexEntry{"acl-tokens", token.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl tokens index: %v", err)
-		}
+	// update the overall acl-tokens index
+	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, "acl-tokens"); err != nil {
+		return fmt.Errorf("failed updating acl tokens index: %v", err)
+	}
 
-		// udpate the per-namespace acl-tokens index
-		if err := tx.Insert("index", &IndexEntry{tokenNamespaceIndexName(token.NamespaceOrDefault()), token.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl tokens index: %v", err)
-		}
+	// udpate the per-namespace acl-tokens index
+	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, tokenNamespaceIndexName(token.NamespaceOrDefault())); err != nil {
+		return fmt.Errorf("failed updating acl tokens index: %v", err)
 	}
 
 	return nil
@@ -514,12 +506,12 @@ func (s *Store) aclTokenDeleteWithToken(tx *memdb.Txn, token *structs.ACLToken, 
 	}
 
 	// update the overall acl-tokens index
-	if err := tx.Insert("index", &IndexEntry{"acl-tokens", idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, "acl-tokens"); err != nil {
 		return fmt.Errorf("failed updating acl tokens index: %v", err)
 	}
 
 	// update the per-namespace acl-tokens index
-	if err := tx.Insert("index", &IndexEntry{tokenNamespaceIndexName(token.EnterpriseMeta.NamespaceOrDefault()), idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tokenNamespaceIndexName(token.NamespaceOrDefault())); err != nil {
 		return fmt.Errorf("failed updating acl tokens index: %v", err)
 	}
 	return nil
@@ -546,10 +538,6 @@ func (s *Store) aclTokenUpsertValidateEnterprise(tx *memdb.Txn, token *structs.A
 		}
 	}
 
-	ns := token.EnterpriseMeta.NamespaceOrDefault()
-	if agentpb.NamespaceDefaultName == ns {
-		return nil
-	}
 	return s.validateNamespaceExistence(tx, token.EnterpriseMeta.NamespaceOrDefault())
 }
 
@@ -571,22 +559,20 @@ func roleNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-roles.%s", ns)
 }
 
-func (s *Store) aclRoleInsert(tx *memdb.Txn, role *structs.ACLRole, updateIndexes bool) error {
+func (s *Store) aclRoleInsert(tx *memdb.Txn, role *structs.ACLRole) error {
 	// insert the role into memdb
 	if err := tx.Insert("acl-roles", role); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
 	}
 
-	if updateIndexes {
-		// update the overall acl-roles index
-		if err := tx.Insert("index", &IndexEntry{"acl-roles", role.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl roles index: %v", err)
-		}
+	// update the overall acl-roles index
+	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, "acl-roles"); err != nil {
+		return fmt.Errorf("failed updating acl roles index: %v", err)
+	}
 
-		// udpate the per-namespace acl-roles index
-		if err := tx.Insert("index", &IndexEntry{roleNamespaceIndexName(role.NamespaceOrDefault()), role.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl roles index: %v", err)
-		}
+	// udpate the per-namespace acl-roles index
+	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, roleNamespaceIndexName(role.NamespaceOrDefault())); err != nil {
+		return fmt.Errorf("failed updating acl roles index: %v", err)
 	}
 
 	return nil
@@ -653,12 +639,12 @@ func (s *Store) aclRoleDeleteWithRole(tx *memdb.Txn, role *structs.ACLRole, idx 
 	}
 
 	// update the overall acl-roles index
-	if err := tx.Insert("index", &IndexEntry{"acl-roles", idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, "acl-roles"); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
 	// update the per-namespace acl-roles index
-	if err := tx.Insert("index", &IndexEntry{roleNamespaceIndexName(role.EnterpriseMeta.NamespaceOrDefault()), idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, roleNamespaceIndexName(role.NamespaceOrDefault())); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 	return nil
@@ -686,11 +672,7 @@ func (s *Store) aclRoleUpsertValidateEnterprise(tx *memdb.Txn, role *structs.ACL
 		}
 	}
 
-	ns := role.EnterpriseMeta.NamespaceOrDefault()
-	if agentpb.NamespaceDefaultName == ns {
-		return nil
-	}
-	return s.validateNamespaceExistence(tx, ns)
+	return s.validateNamespaceExistence(tx, role.NamespaceOrDefault())
 }
 
 func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
@@ -710,22 +692,20 @@ func bindingRuleNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-binding-rules.%s", ns)
 }
 
-func (s *Store) aclBindingRuleInsert(tx *memdb.Txn, rule *structs.ACLBindingRule, updateIndexes bool) error {
+func (s *Store) aclBindingRuleInsert(tx *memdb.Txn, rule *structs.ACLBindingRule) error {
 	// insert the role into memdb
 	if err := tx.Insert("acl-binding-rules", rule); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
 	}
 
-	if updateIndexes {
-		// update the overall acl-binding-rules index
-		if err := tx.Insert("index", &IndexEntry{"acl-binding-rules", rule.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl binding rules index: %v", err)
-		}
+	// update the overall acl-binding-rules index
+	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, "acl-binding-rules"); err != nil {
+		return fmt.Errorf("failed updating acl binding rules index: %v", err)
+	}
 
-		// udpate the per-namespace acl-binding-rules index
-		if err := tx.Insert("index", &IndexEntry{bindingRuleNamespaceIndexName(rule.NamespaceOrDefault()), rule.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl binding rules index: %v", err)
-		}
+	// udpate the per-namespace acl-binding-rules index
+	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, bindingRuleNamespaceIndexName(rule.NamespaceOrDefault())); err != nil {
+		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 
 	return nil
@@ -786,12 +766,12 @@ func (s *Store) aclBindingRuleDeleteWithRule(tx *memdb.Txn, rule *structs.ACLBin
 	}
 
 	// update the overall acl-binding-rules index
-	if err := tx.Insert("index", &IndexEntry{"acl-binding-rules", idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, "acl-binding-rules"); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 
 	// update the per-namespace acl-binding-rules index
-	if err := tx.Insert("index", &IndexEntry{bindingRuleNamespaceIndexName(rule.EnterpriseMeta.NamespaceOrDefault()), idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, bindingRuleNamespaceIndexName(rule.NamespaceOrDefault())); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 	return nil
@@ -818,11 +798,7 @@ func (s *Store) aclBindingRuleUpsertValidateEnterprise(tx *memdb.Txn, rule *stru
 		}
 	}
 
-	ns := rule.EnterpriseMeta.NamespaceOrDefault()
-	if agentpb.NamespaceDefaultName == ns {
-		return nil
-	}
-	return s.validateNamespaceExistence(tx, ns)
+	return s.validateNamespaceExistence(tx, rule.EnterpriseMeta.NamespaceOrDefault())
 }
 
 func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
@@ -842,22 +818,20 @@ func authMethodNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-auth-methods.%s", ns)
 }
 
-func (s *Store) aclAuthMethodInsert(tx *memdb.Txn, method *structs.ACLAuthMethod, updateIndexes bool) error {
+func (s *Store) aclAuthMethodInsert(tx *memdb.Txn, method *structs.ACLAuthMethod) error {
 	// insert the auth method into memdb
 	if err := tx.Insert("acl-auth-methods", method); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
 	}
 
-	if updateIndexes {
-		// update the overall acl-auth-methods index
-		if err := tx.Insert("index", &IndexEntry{"acl-auth-methods", method.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl auth methods index: %v", err)
-		}
+	// update the overall acl-auth-methods index
+	if err := indexUpdateMaxTxn(tx, method.ModifyIndex, "acl-auth-methods"); err != nil {
+		return fmt.Errorf("failed updating acl auth methods index: %v", err)
+	}
 
-		// udpate the per-namespace acl-auth-methods index
-		if err := tx.Insert("index", &IndexEntry{authMethodNamespaceIndexName(method.NamespaceOrDefault()), method.ModifyIndex}); err != nil {
-			return fmt.Errorf("failed updating acl auth methods index: %v", err)
-		}
+	// udpate the per-namespace acl-auth-methods index
+	if err := indexUpdateMaxTxn(tx, method.ModifyIndex, authMethodNamespaceIndexName(method.NamespaceOrDefault())); err != nil {
+		return fmt.Errorf("failed updating acl auth methods index: %v", err)
 	}
 
 	return nil
@@ -885,12 +859,12 @@ func (s *Store) aclAuthMethodDeleteWithMethod(tx *memdb.Txn, method *structs.ACL
 	}
 
 	// update the overall acl-auth-methods index
-	if err := tx.Insert("index", &IndexEntry{"acl-auth-methods", idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, "acl-auth-methods"); err != nil {
 		return fmt.Errorf("failed updating acl auth methods index: %v", err)
 	}
 
 	// update the per-namespace acl-auth-methods index
-	if err := tx.Insert("index", &IndexEntry{authMethodNamespaceIndexName(method.EnterpriseMeta.NamespaceOrDefault()), idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, authMethodNamespaceIndexName(method.NamespaceOrDefault())); err != nil {
 		return fmt.Errorf("failed updating acl auth methods index: %v", err)
 	}
 	return nil
@@ -913,12 +887,7 @@ func (s *Store) aclAuthMethodMaxIndex(tx *memdb.Txn, method *structs.ACLAuthMeth
 func (s *Store) aclAuthMethodUpsertValidateEnterprise(tx *memdb.Txn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
 	// since auth methods have no ids its impossible to attempt to change their namespace
 	// instead it would be just creating a new one.
-
-	ns := method.EnterpriseMeta.NamespaceOrDefault()
-	if agentpb.NamespaceDefaultName == ns {
-		return nil
-	}
-	return s.validateNamespaceExistence(tx, ns)
+	return s.validateNamespaceExistence(tx, method.EnterpriseMeta.NamespaceOrDefault())
 }
 
 func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMethod, existing *structs.ACLAuthMethod) error {

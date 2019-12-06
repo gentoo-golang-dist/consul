@@ -762,7 +762,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "KeyReadDenied", prefix: "football", check: checkDenyKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
 				{name: "KeyWriteDenied", prefix: "football", check: checkDenyKeyWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
 
-				{name: "NodeWriteDenied", prefix: "invalid", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
+				{name: "NodeWriteDefault", prefix: "invalid", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
 				{name: "NodeReadPrefixAllowed", prefix: "aa", check: checkAllowNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
 				{name: "NodeReadPrefixDenied", prefix: "bb", check: checkDenyNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
 				{name: "NodeReadAllowed", prefix: "ba", check: checkAllowNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "foot"}},
@@ -1018,7 +1018,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-empty.acl:read.allowed", prefix: "foo", check: checkAllowACLRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.node:read.allowed", prefix: "foo", check: checkAllowNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
-				{name: "read-empty.node:write.denied", prefix: "foo", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
+				{name: "read-empty.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-empty"}},
@@ -1038,7 +1038,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-empty.acl:read.denied", prefix: "foo", check: checkDenyACLRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.node:read.denied", prefix: "foo", check: checkDenyNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
-				{name: "deny-empty.node:write.denied", prefix: "foo", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
+				{name: "deny-empty.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-empty"}},
@@ -1049,7 +1049,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-deny.acl:read.denied", prefix: "foo", check: checkDenyACLRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.node:read.denied", prefix: "foo", check: checkDenyNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
-				{name: "read-deny.node:write.denied", prefix: "foo", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
+				{name: "read-deny.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-deny"}},
@@ -1069,7 +1069,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-read.acl:read.allowed", prefix: "foo", check: checkAllowACLRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.node:read.allowed", prefix: "foo", check: checkAllowNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
-				{name: "deny-read.node:write.denied", prefix: "foo", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
+				{name: "deny-read.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-read"}},
@@ -1080,7 +1080,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-prefix.acl:read.allowed", prefix: "foo", check: checkAllowACLRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.node:read.allowed", prefix: "foo", check: checkAllowNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
-				{name: "read-prefix.node:write.denied", prefix: "foo", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
+				{name: "read-prefix.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "read-prefix"}},
@@ -1100,7 +1100,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.acl:read.denied", prefix: "foo", check: checkDenyACLRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.node:read.denied", prefix: "foo", check: checkDenyNodeRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
-				{name: "deny-prefix.node:write.denied", prefix: "foo", check: checkDenyNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
+				{name: "deny-prefix.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &EnterpriseAuthorizerContext{Namespace: "deny-prefix"}},
@@ -1126,9 +1126,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 					check := check
 					t.Parallel()
 
+					evaluator := sentinel.New(testutil.TestLogger(t))
+					defer evaluator.Close()
 					entConf := &EnterpriseACLConfig{
 						DefaultNamespaceName: "default",
-						Sentinel:             sentinel.New(testutil.TestLogger(t)),
+						Sentinel:             evaluator,
 					}
 
 					// Ideally we would only create this once and execute all the checks on it.

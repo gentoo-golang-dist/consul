@@ -642,9 +642,12 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
+			evaluator := sentinel.New(testutil.TestLogger(t))
+			defer evaluator.Close()
+
 			entConf := &EnterpriseACLConfig{
 				DefaultNamespaceName: "default",
-				Sentinel:             sentinel.New(testutil.TestLogger(t)),
+				Sentinel:             evaluator,
 			}
 			var entMeta *EnterprisePolicyMeta
 			if tc.PolicyNamespace != "" {

@@ -117,14 +117,11 @@ func TestAPI_Namespaces(t *testing.T) {
 		require.NoError(t, err)
 
 		// due to deferred deletion the namespace might still exist
-		// this checks that either it is in fact gone and we get a 404 or
-		// that the namespace is still there but marked for deletion
+		// this checks that we get a nil return or that the obj has
+		// the deletion mark
 		ns, _, err := namespaces.Read("foo", nil)
-		if err != nil {
-			require.Contains(t, err.Error(), "Unexpected response code: 404")
-			require.Nil(t, ns)
-		} else {
-			require.NotNil(t, ns)
+		require.NoError(t, err)
+		if ns != nil {
 			require.NotNil(t, ns.DeletedAt)
 			require.False(t, ns.DeletedAt.IsZero())
 		}
