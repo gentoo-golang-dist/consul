@@ -4,16 +4,16 @@ package acl
 
 import (
 	"fmt"
-	"log"
-	"os"
 	"testing"
 
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
 )
 
 func TestIsSentinelValid(t *testing.T) {
-	logger := log.New(os.Stderr, "", log.LstdFlags)
+	logger := testutil.TestLogger(t)
 	evaluator := sentinel.New(logger)
+	defer evaluator.Close()
 
 	tests := []struct {
 		aclPolicy        string

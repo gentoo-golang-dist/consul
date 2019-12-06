@@ -90,6 +90,12 @@ func (p *NamespaceRule) Validate(conf *EnterpriseACLConfig, partialNamespaceName
 	// namespace names are case insensitive and the canonical form is lowercase
 	p.Namespace = strings.ToLower(p.Namespace)
 
+	// all rules should be allowed in the default namespace - but not a ns prefix that happens
+	// to start with the default name
+	if !partialNamespaceName && p.Namespace == conf.GetDefaultNamespaceName() {
+		return nil
+	}
+
 	// Do all the normal rule validations - this will include Sentinel policy validation
 	if err := p.PolicyRules.Validate(conf); err != nil {
 		return err

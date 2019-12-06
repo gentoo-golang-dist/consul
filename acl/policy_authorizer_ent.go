@@ -451,7 +451,20 @@ func (n *namespaceAuthorizer) KeyringWrite(ctx *EnterpriseAuthorizerContext) Enf
 
 // NodeRead checks for permission to read (discover) a given node.
 func (n *namespaceAuthorizer) NodeRead(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	ns := n.targetNamespace(ctx)
+
+	// When a wildcard NS is requested we check if any of the per-NS authorizers would grant NodeRead
+	// If none do we return Default. The exception to this is if there is a namespace_prefix "" rule
+	// that denies access. In that case when no other rule exists to grant access we will Deny it
+	// instead of returning Default. In default-deny cases this should be pretty much the same
+	// thing but if you are using default-allow then there is a difference.
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.NodeRead(name, ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.NodeRead(name, ctx); decision != Default {
 			return decision
@@ -468,10 +481,8 @@ func (n *namespaceAuthorizer) NodeRead(name string, ctx *EnterpriseAuthorizerCon
 
 // NodeWrite checks for permission to create or update (register) given node.
 func (n *namespaceAuthorizer) NodeWrite(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
-	if n.targetNamespace(ctx) != n.config.GetDefaultNamespaceName() {
-		// write access is denied within non-default Namespaces
-		return Deny
-	}
+	// NodeWrite can only be granted in the default namespace but we allow other namespaces to be set in the
+	// ctx because its likely that the same ctx could also be used for validating access to write to a service
 
 	// check only the default namespace (no prefix match) for node write. node:write cannot be granted to
 	// a namespace prefix rule.
@@ -620,7 +631,6 @@ func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *EnterpriseAuthorizer
 		return false
 	})
 	return decision
-
 }
 
 // NamespaceWrite checks for permissions to create, update or delete namespaces

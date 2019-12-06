@@ -38,3 +38,9 @@ func (c *EnterpriseACLConfig) GetWildcardNamespaceName() string {
 	}
 	return c.WildcardNamespaceName
 }
+
+func (c *EnterpriseACLConfig) Close() {
+	if c != nil && c.Sentinel != nil {
+		c.Sentinel.Close()
+	}
+}
