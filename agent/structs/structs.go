@@ -111,6 +111,10 @@ const (
 	lockDelayMinThreshold = 1000
 )
 
+var (
+	NodeMaintCheckID = NewCheckID(NodeMaint, nil)
+)
+
 // metaKeyFormat checks if a metadata key string is valid
 var metaKeyFormat = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString
 

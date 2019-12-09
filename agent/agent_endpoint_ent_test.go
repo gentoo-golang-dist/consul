@@ -1,0 +1,936 @@
+// +build consulent
+
+package agent
+
+import (
+	"bytes"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/types"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAgent_Enterprise_Services(t *testing.T) {
+	maybeSkipEntTest(t)
+
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	srv1 := &structs.NodeService{
+		ID:      "mysql",
+		Service: "mysql",
+		Tags:    []string{"master"},
+		Meta: map[string]string{
+			"foo": "bar",
+		},
+		Port:           5000,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+	require.NoError(t, a.State.AddService(srv1, ""))
+
+	srv2 := &structs.NodeService{
+		ID:      "redis",
+		Service: "redis",
+		Tags:    []string{"master"},
+		Meta: map[string]string{
+			"foo": "bar",
+		},
+		Port:           5000,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	}
+	require.NoError(t, a.State.AddService(srv2, ""))
+
+	srv3 := &structs.NodeService{
+		ID:      "mysql",
+		Service: "mysql",
+		Tags:    []string{"master"},
+		Meta: map[string]string{
+			"foo": "bar",
+		},
+		Port:           5000,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	}
+	require.NoError(t, a.State.AddService(srv3, ""))
+
+	req, _ := http.NewRequest("GET", "/v1/agent/services", nil)
+	obj, err := a.srv.AgentServices(nil, req)
+	require.NoError(t, err)
+	val, ok := obj.(map[string]*api.AgentService)
+	require.True(t, ok, "value not a map[string]*api.AgentService but is %T", obj)
+	require.Len(t, val, 0)
+
+	// re-issue the request looking in the correct namespace
+	req, _ = http.NewRequest("GET", "/v1/agent/services", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	obj, err = a.srv.AgentServices(nil, req)
+	require.NoError(t, err)
+	val, ok = obj.(map[string]*api.AgentService)
+	require.True(t, ok, "value not a map[string]*api.AgentService but is %T", obj)
+	require.Len(t, val, 1)
+	require.Contains(t, val, "mysql")
+	require.Equal(t, 5000, val["mysql"].Port)
+	require.Equal(t, srv1.Meta, val["mysql"].Meta)
+	require.Equal(t, "foo", val["mysql"].Namespace)
+
+	// now look in the bar namespace
+	req, _ = http.NewRequest("GET", "/v1/agent/services", nil)
+	req.Header.Add("X-Consul-Namespace", "bar")
+	obj, err = a.srv.AgentServices(nil, req)
+	require.NoError(t, err)
+	val, ok = obj.(map[string]*api.AgentService)
+	require.True(t, ok, "value not a map[string]*api.AgentService but is %T", obj)
+	require.Len(t, val, 2)
+	require.Contains(t, val, "mysql")
+	require.Equal(t, 5000, val["mysql"].Port)
+	require.Equal(t, srv1.Meta, val["mysql"].Meta)
+	require.Equal(t, "bar", val["mysql"].Namespace)
+	require.Contains(t, val, "redis")
+	require.Equal(t, 5000, val["redis"].Port)
+	require.Equal(t, srv1.Meta, val["redis"].Meta)
+	require.Equal(t, "bar", val["redis"].Namespace)
+
+	req, _ = http.NewRequest("GET", "/v1/agent/services", nil)
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	obj, err = a.srv.AgentServices(nil, req)
+	require.Nil(t, obj)
+	bad, ok := err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+}
+
+func TestAgent_Enterprise_Services_ACLFilter(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfig())
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+	srv1 := &structs.NodeService{
+		ID:             "mysql",
+		Service:        "mysql",
+		Tags:           []string{"master"},
+		Port:           5000,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+	a.State.AddService(srv1, "")
+
+	t.Run("no token", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/agent/services?ns=foo", nil)
+		obj, err := a.srv.AgentServices(nil, req)
+		require.NoError(t, err)
+		val, ok := obj.(map[string]*api.AgentService)
+		require.True(t, ok)
+		require.Len(t, val, 0)
+	})
+
+	t.Run("root token", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/agent/services?ns=foo&token=root", nil)
+		obj, err := a.srv.AgentServices(nil, req)
+		require.NoError(t, err)
+		val, ok := obj.(map[string]*api.AgentService)
+		require.True(t, ok)
+		require.Len(t, val, 1)
+	})
+}
+
+func TestAgent_Enterprise_Service(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil)+`
+	services {
+		name = "web"
+		port = 8181
+		namespace = "foo"
+	}
+	services {
+		name = "web"
+		port = 8182
+		namespace = "bar"
+	}
+	services {
+		name = "api"
+		port = 8183
+		namespace = "bar"
+	}
+	`)
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	webReadFoo, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
+	require.NoError(t, err)
+	svcReadBar, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "api" { policy = "read" }  service "web" { policy = "read" } }`)
+	require.NoError(t, err)
+
+	// get the web service from ns foo
+	req, err := http.NewRequest("GET", "/v1/agent/service/web?ns=foo", nil)
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Token", webReadFoo.SecretID)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.AgentService(resp, req)
+	require.NoError(t, err)
+	svc, ok := raw.(*api.AgentService)
+	require.True(t, ok, "could not coerce %[1]+v of type %[1]T to an api.AgentService", raw)
+	require.Equal(t, "web", svc.Service)
+	require.Equal(t, "foo", svc.Namespace)
+	require.Equal(t, 8181, svc.Port)
+
+	// attempt to get the api service from ns foo - 404 as its in ns bar
+	req, err = http.NewRequest("GET", "/v1/agent/service/api?ns=foo", nil)
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentService(resp, req)
+	require.NoError(t, err)
+	require.Nil(t, raw)
+	res := resp.Result()
+	require.Equal(t, 404, res.StatusCode)
+
+	// attempt to get the web service from ns bar with a token to read from ns foo
+	req, err = http.NewRequest("GET", "/v1/agent/service/web?ns=bar", nil)
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Token", webReadFoo.SecretID)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.AgentService(resp, req)
+	require.Equal(t, err, acl.ErrPermissionDenied)
+
+	// retrieve the web service from ns bar with the right token
+	req, err = http.NewRequest("GET", "/v1/agent/service/web?ns=bar", nil)
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Token", svcReadBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentService(resp, req)
+	require.NoError(t, err)
+	svc, ok = raw.(*api.AgentService)
+	require.True(t, ok)
+	require.Equal(t, "web", svc.Service)
+	require.Equal(t, "bar", svc.Namespace)
+	require.Equal(t, 8182, svc.Port)
+
+	// get the api service from the bar ns with an adequate token
+	req, err = http.NewRequest("GET", "/v1/agent/service/api?ns=bar", nil)
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Token", svcReadBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentService(resp, req)
+	require.NoError(t, err)
+	svc, ok = raw.(*api.AgentService)
+	require.True(t, ok)
+	require.Equal(t, "api", svc.Service)
+	require.Equal(t, "bar", svc.Namespace)
+	require.Equal(t, 8183, svc.Port)
+
+	req, err = http.NewRequest("GET", "/v1/agent/service/web", nil)
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", svcReadBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentService(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok := err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+}
+
+func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	webWriteFoo, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
+	require.NoError(t, err)
+	webWriteBar, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
+	require.NoError(t, err)
+	defer a.Shutdown()
+
+	args := api.AgentServiceRegistration{
+		Name: "web",
+		Port: 1234,
+		Connect: &api.AgentServiceConnect{
+			SidecarService: &api.AgentServiceRegistration{},
+		},
+		Check: &api.AgentServiceCheck{
+			CheckID: "web:health",
+			Name:    "web:health",
+			TTL:     "30s",
+		},
+	}
+
+	// ensure wildcard meta cannot be used
+	req, err := http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.AgentRegisterService(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok := err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+
+	// now register the service
+	req, err = http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterService(resp, req)
+	require.NoError(t, err)
+	require.Nil(t, raw)
+
+	verifyWebService := func(t *testing.T, nsName string, exists bool) {
+		t.Helper()
+		// now check that the service was registered
+		entMeta := structs.EnterpriseMeta{Namespace: nsName}
+		webID := structs.NewServiceID("web", &entMeta)
+		ns := a.State.Service(webID)
+
+		if exists {
+			require.NotNil(t, ns)
+			require.Equal(t, nsName, ns.Namespace)
+			require.Equal(t, "web", ns.ID)
+			require.Equal(t, "web", ns.Service)
+		} else {
+			require.Nil(t, ns)
+		}
+
+		// now check that the sidecar was registered
+		sidecarID := structs.NewServiceID("web-sidecar-proxy", &entMeta)
+		ns = a.State.Service(sidecarID)
+		if exists {
+			require.NotNil(t, ns)
+			require.Equal(t, nsName, ns.Namespace)
+			require.Equal(t, "web-sidecar-proxy", ns.ID)
+			require.Equal(t, "web-sidecar-proxy", ns.Service)
+		} else {
+			require.Nil(t, ns)
+		}
+
+		// verify that the check was registered and in the correct namespace
+		checkID := structs.NewCheckID("web:health", &entMeta)
+		chk := a.State.Check(checkID)
+		if exists {
+			require.NotNil(t, chk)
+			require.Equal(t, nsName, chk.Namespace)
+			require.Equal(t, types.CheckID("web:health"), chk.CheckID)
+			require.Equal(t, "web", chk.ServiceID)
+		} else {
+			require.Nil(t, chk)
+		}
+	}
+
+	verifyWebService(t, "foo", true)
+
+	// register the service again but in a different namespace
+	req, err = http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "bar")
+	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterService(resp, req)
+	require.NoError(t, err)
+	require.Nil(t, raw)
+
+	verifyWebService(t, "bar", true)
+	// make sure the service in ns foo is still there
+	verifyWebService(t, "foo", true)
+
+	// attempt to register the service without permissions
+	req, err = http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "baz")
+	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterService(resp, req)
+	require.Error(t, err)
+	require.Nil(t, raw)
+	require.Equal(t, err, acl.ErrPermissionDenied)
+
+	// ensure wildcard meta cannot be used
+	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentDeregisterService(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok = err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+
+	// now deregister without permissions
+	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
+	req.Header.Add("X-Consul-Namespace", "bar")
+	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentDeregisterService(resp, req)
+	require.Error(t, err)
+	require.Nil(t, raw)
+	require.Equal(t, err, acl.ErrPermissionDenied)
+
+	// now deregister with permissions
+	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
+	req.Header.Add("X-Consul-Namespace", "bar")
+	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentDeregisterService(resp, req)
+	require.NoError(t, err)
+	require.Nil(t, raw)
+
+	// the service in ns bar should be gone
+	verifyWebService(t, "bar", false)
+
+	// but the service in ns foo should still be there
+	verifyWebService(t, "foo", true)
+}
+
+func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	webWriteFoo, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
+	require.NoError(t, err)
+	webWriteBar, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
+	require.NoError(t, err)
+	defer a.Shutdown()
+
+	svcFoo := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+
+	svcBar := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	}
+
+	// initialize some services
+	require.NoError(t, a.State.AddService(&svcFoo, webWriteFoo.SecretID))
+	require.NoError(t, a.State.AddService(&svcBar, webWriteBar.SecretID))
+
+	verifyServiceState := func(t *testing.T, nsName string, maintEnabled bool) {
+		t.Helper()
+
+		// now check that the service was registered
+		entMeta := structs.EnterpriseMeta{Namespace: nsName}
+		webID := structs.NewServiceID("web", &entMeta)
+		ns := a.State.Service(webID)
+
+		require.NotNil(t, ns)
+		require.Equal(t, nsName, ns.Namespace)
+		require.Equal(t, "web", ns.ID)
+		require.Equal(t, "web", ns.Service)
+
+		// verify that the check was registered and in the correct namespace
+		checkID := serviceMaintCheckID(webID)
+		chk := a.State.Check(checkID)
+
+		if maintEnabled {
+			require.NotNil(t, chk)
+			require.Equal(t, nsName, chk.Namespace)
+			require.Equal(t, types.CheckID("_service_maintenance:web"), chk.CheckID)
+			require.Equal(t, "web", chk.ServiceID)
+		} else {
+			require.Nil(t, chk)
+		}
+	}
+
+	verifyServiceState(t, "foo", false)
+	verifyServiceState(t, "bar", false)
+
+	// ensure wildcard meta cannot be used
+	req, err := http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.AgentServiceMaintenance(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok := err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+
+	verifyServiceState(t, "foo", false)
+	verifyServiceState(t, "bar", false)
+
+	// acl failure
+	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.Nil(t, raw)
+
+	verifyServiceState(t, "foo", false)
+	verifyServiceState(t, "bar", false)
+
+	// now put the one in ns foo into maintenance
+	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+
+	verifyServiceState(t, "foo", true)
+	verifyServiceState(t, "bar", false)
+
+	// now put the one in ns bar into maintenance
+	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	req.Header.Add("X-Consul-Namespace", "bar")
+	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+
+	verifyServiceState(t, "foo", true)
+	verifyServiceState(t, "bar", true)
+
+	// now bring the one in ns foo out of maintenance
+	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=false", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+
+	verifyServiceState(t, "foo", false)
+	// shouldn't have affected the one in bar
+	verifyServiceState(t, "bar", true)
+}
+
+func TestAgent_Enterprise_Checks(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	webWriteFoo, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
+	require.NoError(t, err)
+	webWriteBar, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
+	require.NoError(t, err)
+	defer a.Shutdown()
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	svcFoo := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: fooMeta,
+	}
+	svcFoo2 := structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		EnterpriseMeta: fooMeta,
+	}
+	fooChk1 := structs.HealthCheck{
+		Node:           a.config.NodeName,
+		CheckID:        "web:health:1",
+		Name:           "web:health",
+		ServiceID:      "web",
+		ServiceName:    "web",
+		EnterpriseMeta: fooMeta,
+	}
+	fooChk2 := structs.HealthCheck{
+		Node:           a.config.NodeName,
+		CheckID:        "web:health:2",
+		Name:           "web:health",
+		ServiceID:      "web",
+		ServiceName:    "web",
+		EnterpriseMeta: fooMeta,
+	}
+	fooChk3 := structs.HealthCheck{
+		Node:           a.config.NodeName,
+		CheckID:        "api:health",
+		Name:           "api:health",
+		ServiceID:      "api",
+		ServiceName:    "api",
+		EnterpriseMeta: fooMeta,
+	}
+
+	svcBar := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	}
+	barChk1 := structs.HealthCheck{
+		Node:           a.config.NodeName,
+		CheckID:        "web:health:1",
+		Name:           "web:health",
+		ServiceID:      "web",
+		ServiceName:    "web",
+		EnterpriseMeta: barMeta,
+	}
+	barChk2 := structs.HealthCheck{
+		Node:           a.config.NodeName,
+		CheckID:        "web:health:2",
+		Name:           "web:health",
+		ServiceID:      "web",
+		ServiceName:    "web",
+		EnterpriseMeta: barMeta,
+	}
+
+	// initialize some services
+	require.NoError(t, a.State.AddService(&svcFoo, webWriteFoo.SecretID))
+	require.NoError(t, a.State.AddService(&svcBar, webWriteBar.SecretID))
+	require.NoError(t, a.State.AddService(&svcFoo2, TestDefaultMasterToken))
+
+	// initialize some checks
+	require.NoError(t, a.State.AddCheck(&fooChk1, webWriteFoo.SecretID))
+	require.NoError(t, a.State.AddCheck(&fooChk2, webWriteFoo.SecretID))
+	require.NoError(t, a.State.AddCheck(&fooChk3, TestDefaultMasterToken))
+	require.NoError(t, a.State.AddCheck(&barChk1, webWriteBar.SecretID))
+	require.NoError(t, a.State.AddCheck(&barChk2, webWriteBar.SecretID))
+
+	// ensure wildcard meta cannot be used
+	req, err := http.NewRequest("GET", "/v1/agent/checks", nil)
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.AgentChecks(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok := err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+
+	verifyCheckInMap := func(t *testing.T, m map[types.CheckID]*structs.HealthCheck, nsName string, checkID types.CheckID, exists bool) {
+		check, ok := m[checkID]
+		require.Equal(t, exists, ok)
+		if exists {
+			require.Equal(t, nsName, check.Namespace)
+		}
+	}
+
+	// real request - no acl filter
+	req, err = http.NewRequest("GET", "/v1/agent/checks", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentChecks(resp, req)
+	require.NoError(t, err)
+	require.NotNil(t, raw)
+	checks, ok := raw.(map[types.CheckID]*structs.HealthCheck)
+	require.True(t, ok)
+	require.Len(t, checks, 3)
+	verifyCheckInMap(t, checks, "foo", "api:health", true)
+	verifyCheckInMap(t, checks, "foo", "web:health:1", true)
+	verifyCheckInMap(t, checks, "foo", "web:health:2", true)
+
+	req, err = http.NewRequest("GET", "/v1/agent/checks", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentChecks(resp, req)
+	require.NoError(t, err)
+	require.NotNil(t, raw)
+	checks, ok = raw.(map[types.CheckID]*structs.HealthCheck)
+	require.True(t, ok)
+	require.Len(t, checks, 2)
+	verifyCheckInMap(t, checks, "foo", "api:health", false)
+	verifyCheckInMap(t, checks, "foo", "web:health:1", true)
+	verifyCheckInMap(t, checks, "foo", "web:health:2", true)
+
+	req, err = http.NewRequest("GET", "/v1/agent/checks", nil)
+	req.Header.Add("X-Consul-Namespace", "bar")
+	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentChecks(resp, req)
+	require.NoError(t, err)
+	require.NotNil(t, raw)
+	checks, ok = raw.(map[types.CheckID]*structs.HealthCheck)
+	require.True(t, ok)
+	require.Len(t, checks, 2)
+	verifyCheckInMap(t, checks, "bar", "api:health", false)
+	verifyCheckInMap(t, checks, "bar", "web:health:1", true)
+	verifyCheckInMap(t, checks, "bar", "web:health:2", true)
+}
+
+func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	svcWriteFoo, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	require.NoError(t, err)
+	svcWriteBar, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	require.NoError(t, err)
+	defer a.Shutdown()
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	svcFoo := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: fooMeta,
+	}
+	svcFoo2 := structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		EnterpriseMeta: fooMeta,
+	}
+
+	svcBar := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: barMeta,
+	}
+
+	// initialize some services for registering checks with
+	require.NoError(t, a.State.AddService(&svcFoo, svcWriteFoo.SecretID))
+	require.NoError(t, a.State.AddService(&svcBar, svcWriteBar.SecretID))
+	require.NoError(t, a.State.AddService(&svcFoo2, TestDefaultMasterToken))
+
+	args := &api.AgentCheckRegistration{
+		ID:                "api:health",
+		Name:              "api:health",
+		ServiceID:         "api",
+		AgentServiceCheck: api.AgentServiceCheck{TTL: "30s"},
+	}
+
+	// attempt to register check in the wildcard ns
+	req, err := http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.AgentRegisterCheck(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok := err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+
+	// now register in a real ns with the service missing
+	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "bar")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterCheck(resp, req)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "ServiceID \"bar/api\" does not exist")
+
+	// now register but without the correct ACLs
+	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", svcWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterCheck(resp, req)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.Nil(t, raw)
+
+	// now register in the correct ns
+	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", svcWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterCheck(resp, req)
+	require.NoError(t, err)
+	require.Nil(t, raw)
+
+	// quick check to ensure it made it into the local state
+	chk := a.State.Check(structs.NewCheckID("api:health", &structs.EnterpriseMeta{Namespace: "foo"}))
+	require.NotNil(t, chk)
+	require.Equal(t, "foo", chk.Namespace)
+
+	// attempt to register a node level check in a non-default ns
+	args = &api.AgentCheckRegistration{
+		ID:                "node:health",
+		Name:              "node:health",
+		AgentServiceCheck: api.AgentServiceCheck{TTL: "30s"},
+	}
+
+	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentRegisterCheck(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "Node level check cannot be defined in a non-default namespace")
+
+	// attempt to deregister check with a wildcard ns
+	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
+	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentDeregisterCheck(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	bad, ok = err.(BadRequestError)
+	require.True(t, ok)
+	require.Equal(t, "Cannot use a wildcard namespace with this endpoint", bad.Reason)
+
+	// attempt to deregister without perms in the right ns
+	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", svcWriteBar.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentDeregisterCheck(resp, req)
+	require.Nil(t, raw)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrPermissionDenied, err)
+
+	// now actually deregister
+	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", svcWriteFoo.SecretID)
+	resp = httptest.NewRecorder()
+	raw, err = a.srv.AgentDeregisterCheck(resp, req)
+	require.Nil(t, raw)
+	require.NoError(t, err)
+
+	require.Nil(t, a.State.Check(structs.NewCheckID("api:health", &structs.EnterpriseMeta{Namespace: "foo"})))
+}
+
+func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	svcWriteFoo, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	require.NoError(t, err)
+	svcWriteBar, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	require.NoError(t, err)
+	defer a.Shutdown()
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	svcFoo := structs.NodeService{
+		ID:             "web",
+		Service:        "web",
+		EnterpriseMeta: fooMeta,
+	}
+
+	// initialize some services for registering checks with
+	require.NoError(t, a.State.AddService(&svcFoo, svcWriteFoo.SecretID))
+
+	// initialize the TTL check - we cannot just add it to the state like we do for the service
+	// because we need it to also setup the TTL check tracking etc. We could mimic all those things
+	// but in this case its just easier to make the HTTP request and let it do its thing.
+	args := &api.AgentCheckRegistration{
+		ID:                "web:health",
+		Name:              "web:health",
+		ServiceID:         "web",
+		AgentServiceCheck: api.AgentServiceCheck{TTL: "30s"},
+	}
+	req, err := http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	require.NoError(t, err)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp := httptest.NewRecorder()
+	raw, err := a.srv.AgentRegisterCheck(resp, req)
+	require.Nil(t, raw)
+	require.NoError(t, err)
+
+	wildcardNotAccepted := func(t *testing.T, method, part string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+		t.Helper()
+		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
+		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		raw, err := exec(a.srv, resp, req)
+		require.Nil(t, raw)
+		require.Equal(t, BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}, err)
+	}
+
+	permissionDenied := func(t *testing.T, method, part string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+		t.Helper()
+		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
+		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", svcWriteBar.SecretID)
+		resp := httptest.NewRecorder()
+
+		raw, err := exec(a.srv, resp, req)
+		require.Nil(t, raw)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+	}
+
+	wrongNamespace := func(t *testing.T, method, part string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+		t.Helper()
+		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
+		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		req.Header.Add("X-Consul-Token", svcWriteBar.SecretID)
+		resp := httptest.NewRecorder()
+
+		raw, err := exec(a.srv, resp, req)
+		require.Nil(t, raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Unknown check \"bar/web:health\"")
+	}
+
+	updateSuccess := func(t *testing.T, method, part, status string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+		t.Helper()
+		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
+		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "`+status+`"}`)))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", svcWriteFoo.SecretID)
+		resp := httptest.NewRecorder()
+
+		raw, err := exec(a.srv, resp, req)
+		require.Nil(t, raw)
+		require.NoError(t, err)
+
+		chk := a.State.Check(structs.NewCheckID("web:health", &fooMeta))
+		require.NotNil(t, chk)
+		require.Equal(t, status, chk.Status)
+	}
+
+	// no wildcard meta allowed
+	wildcardNotAccepted(t, "GET", "pass", (*HTTPServer).AgentCheckPass)
+	wildcardNotAccepted(t, "GET", "warn", (*HTTPServer).AgentCheckWarn)
+	wildcardNotAccepted(t, "GET", "fail", (*HTTPServer).AgentCheckFail)
+	wildcardNotAccepted(t, "PUT", "update", (*HTTPServer).AgentCheckUpdate)
+
+	// namespaced acls enforced properly
+	permissionDenied(t, "GET", "pass", (*HTTPServer).AgentCheckPass)
+	permissionDenied(t, "GET", "warn", (*HTTPServer).AgentCheckWarn)
+	permissionDenied(t, "GET", "fail", (*HTTPServer).AgentCheckFail)
+	permissionDenied(t, "PUT", "update", (*HTTPServer).AgentCheckUpdate)
+
+	// attempt to update the TTL check status for check in another namespace
+	wrongNamespace(t, "GET", "pass", (*HTTPServer).AgentCheckPass)
+	wrongNamespace(t, "GET", "warn", (*HTTPServer).AgentCheckWarn)
+	wrongNamespace(t, "GET", "fail", (*HTTPServer).AgentCheckFail)
+	wrongNamespace(t, "PUT", "update", (*HTTPServer).AgentCheckUpdate)
+
+	// successful updates
+	updateSuccess(t, "GET", "pass", "passing", (*HTTPServer).AgentCheckPass)
+	updateSuccess(t, "GET", "warn", "warning", (*HTTPServer).AgentCheckWarn)
+	updateSuccess(t, "GET", "fail", "critical", (*HTTPServer).AgentCheckFail)
+	updateSuccess(t, "PUT", "update", "passing", (*HTTPServer).AgentCheckUpdate)
+}

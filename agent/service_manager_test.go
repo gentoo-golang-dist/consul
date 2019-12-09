@@ -6,7 +6,6 @@ import (
 	"io/ioutil"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -48,7 +47,7 @@ func TestServiceManager_RegisterService(t *testing.T) {
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
 	// Verify both the service and sidecar.
-	redisService := a.State.Service("redis")
+	redisService := a.State.Service(structs.NewServiceID("redis", nil))
 	require.NotNil(redisService)
 	require.Equal(&structs.NodeService{
 		ID:      "redis",
@@ -114,7 +113,7 @@ func TestServiceManager_RegisterSidecar(t *testing.T) {
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
 	// Verify sidecar got global config loaded
-	sidecarService := a.State.Service("web-sidecar-proxy")
+	sidecarService := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
 	require.NotNil(sidecarService)
 	require.Equal(&structs.NodeService{
 		Kind:    structs.ServiceKindConnectProxy,
@@ -182,7 +181,7 @@ func TestServiceManager_RegisterMeshGateway(t *testing.T) {
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
 	// Verify gateway got global config loaded
-	gateway := a.State.Service("mesh-gateway")
+	gateway := a.State.Service(structs.NewServiceID("mesh-gateway", nil))
 	require.NotNil(gateway)
 	require.Equal(&structs.NodeService{
 		Kind:    structs.ServiceKindMeshGateway,
@@ -328,7 +327,7 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 	}, nil)
 
 	// Service config file is sane.
-	expectJSONFile(t, configFile, persistedServiceConfig{
+	pcfg := persistedServiceConfig{
 		ServiceID: "web-sidecar-proxy",
 		Defaults: &structs.ServiceConfigResponse{
 			ProxyConfig: map[string]interface{}{
@@ -341,11 +340,13 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 				},
 			},
 		},
-	}, resetDefaultsQueryMeta)
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+	}
+	expectJSONFile(t, configFile, pcfg, resetDefaultsQueryMeta)
 
 	// Verify in memory state.
 	{
-		sidecarService := a.State.Service("web-sidecar-proxy")
+		sidecarService := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
 		require.NotNil(sidecarService)
 		require.Equal(expectState, sidecarService)
 	}
@@ -364,7 +365,7 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 	}, nil)
 
 	// Service config file is the same.
-	expectJSONFile(t, configFile, persistedServiceConfig{
+	pcfg = persistedServiceConfig{
 		ServiceID: "web-sidecar-proxy",
 		Defaults: &structs.ServiceConfigResponse{
 			ProxyConfig: map[string]interface{}{
@@ -377,12 +378,14 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 				},
 			},
 		},
-	}, resetDefaultsQueryMeta)
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+	}
+	expectJSONFile(t, configFile, pcfg, resetDefaultsQueryMeta)
 
 	// Verify in memory state.
 	expectState.Proxy.LocalServicePort = 8001
 	{
-		sidecarService := a.State.Service("web-sidecar-proxy")
+		sidecarService := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
 		require.NotNil(sidecarService)
 		require.Equal(expectState, sidecarService)
 	}
@@ -398,13 +401,13 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 	defer a2.Shutdown()
 
 	{
-		restored := a.State.Service("web-sidecar-proxy")
+		restored := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
 		require.NotNil(restored)
 		require.Equal(expectState, restored)
 	}
 
 	// Now remove it.
-	require.NoError(a2.RemoveService("web-sidecar-proxy"))
+	require.NoError(a2.RemoveService(structs.NewServiceID("web-sidecar-proxy", nil)))
 	requireFileIsAbsent(t, svcFile)
 	requireFileIsAbsent(t, configFile)
 }
@@ -413,8 +416,6 @@ func TestServiceManager_PersistService_ConfigFiles(t *testing.T) {
 	// This is the ServiceManager version of TestAgent_PersistService  and
 	// TestAgent_PurgeService but for config files.
 	t.Parallel()
-
-	require := require.New(t)
 
 	// Launch a server to manage the config entries.
 	serverAgent := NewTestAgent(t, t.Name(), `enable_central_service_config = true`)
@@ -478,7 +479,7 @@ func TestServiceManager_PersistService_ConfigFiles(t *testing.T) {
 	_, err := a.JoinLAN([]string{
 		fmt.Sprintf("127.0.0.1:%d", serverAgent.Config.SerfPortLAN),
 	})
-	require.NoError(err)
+	require.NoError(t, err)
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
@@ -521,13 +522,11 @@ func TestServiceManager_PersistService_ConfigFiles(t *testing.T) {
 	retry.Run(t, func(r *retry.R) {
 		a.stateLock.Lock()
 		defer a.stateLock.Unlock()
-		current := a.State.Service("web-sidecar-proxy")
+		current := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
 		if current == nil {
 			r.Fatalf("service is missing")
 		}
-		if !reflect.DeepEqual(expectState, current) {
-			r.Fatalf("expected: %#v\nactual  :%#v", expectState, current)
-		}
+		require.Equal(r, expectState, current)
 	})
 
 	svcFile := filepath.Join(a.Config.DataDir, servicesDir, stringHash(svcID))
@@ -551,13 +550,14 @@ func TestServiceManager_PersistService_ConfigFiles(t *testing.T) {
 				},
 			},
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}, resetDefaultsQueryMeta)
 
 	// Verify in memory state.
 	{
-		sidecarService := a.State.Service("web-sidecar-proxy")
-		require.NotNil(sidecarService)
-		require.Equal(expectState, sidecarService)
+		sidecarService := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
+		require.NotNil(t, sidecarService)
+		require.Equal(t, expectState, sidecarService)
 	}
 
 	// Kill the agent to restart it.
@@ -571,13 +571,13 @@ func TestServiceManager_PersistService_ConfigFiles(t *testing.T) {
 	defer a2.Shutdown()
 
 	{
-		restored := a.State.Service("web-sidecar-proxy")
-		require.NotNil(restored)
-		require.Equal(expectState, restored)
+		restored := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
+		require.NotNil(t, restored)
+		require.Equal(t, expectState, restored)
 	}
 
 	// Now remove it.
-	require.NoError(a2.RemoveService("web-sidecar-proxy"))
+	require.NoError(t, a2.RemoveService(structs.NewServiceID("web-sidecar-proxy", nil)))
 	requireFileIsAbsent(t, svcFile)
 	requireFileIsAbsent(t, configFile)
 }
@@ -634,7 +634,7 @@ func TestServiceManager_Disabled(t *testing.T) {
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
 	// Verify sidecar got global config loaded
-	sidecarService := a.State.Service("web-sidecar-proxy")
+	sidecarService := a.State.Service(structs.NewServiceID("web-sidecar-proxy", nil))
 	require.NotNil(sidecarService)
 	require.Equal(&structs.NodeService{
 		Kind:    structs.ServiceKindConnectProxy,
