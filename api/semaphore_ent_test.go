@@ -80,6 +80,8 @@ func TestAPI_SemaphoreForceInvalidate_Namespaced(t *testing.T) {
 	c, s := makeClient(t)
 	defer s.Stop()
 
+	s.WaitForSerfCheck(t)
+
 	ns := c.Namespaces()
 	if _, _, err := ns.Create(&Namespace{Name: "foo"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
@@ -118,6 +120,8 @@ func TestAPI_SemaphoreDeleteKey_Namespaced(t *testing.T) {
 	c, s := makeClient(t)
 	defer s.Stop()
 
+	s.WaitForSerfCheck(t)
+
 	ns := c.Namespaces()
 	if _, _, err := ns.Create(&Namespace{Name: "foo"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
@@ -154,6 +158,8 @@ func TestAPI_SemaphoreDestroy_Namespaced(t *testing.T) {
 	t.Parallel()
 	c, s := makeClient(t)
 	defer s.Stop()
+
+	s.WaitForSerfCheck(t)
 
 	ns := c.Namespaces()
 	if _, _, err := ns.Create(&Namespace{Name: "foo"}, nil); err != nil {
