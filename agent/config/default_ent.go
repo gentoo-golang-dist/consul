@@ -10,6 +10,10 @@ func DefaultEnterpriseSource() Source {
 		Format: "hcl",
 		Data: `
 		disable_update_check = true
+		
+		dns_config {
+			prefer_namespace = false
+		}
 		`,
 	}
 }

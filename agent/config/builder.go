@@ -910,6 +910,12 @@ func (b *Builder) Build() (rt RuntimeConfig, err error) {
 		Watches:                          c.Watches,
 	}
 
+	if entCfg, err := b.BuildEnterpriseRuntimeConfig(&c); err != nil {
+		return RuntimeConfig{}, err
+	} else {
+		rt.EnterpriseRuntimeConfig = entCfg
+	}
+
 	if rt.BootstrapExpect == 1 {
 		rt.Bootstrap = true
 		rt.BootstrapExpect = 0
