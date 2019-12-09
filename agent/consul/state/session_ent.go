@@ -4,10 +4,14 @@ package state
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/agent/agentpb"
+	"reflect"
 	"strings"
 
+	"github.com/hashicorp/consul/types"
+
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-memdb"
 )
 
@@ -32,6 +36,19 @@ func nodeSessionsIndexer() *memdb.CompoundMultiIndex {
 				Field:     "Node",
 				Lowercase: true,
 			},
+		},
+	}
+}
+
+func nodeChecksIndexer() *memdb.CompoundIndex {
+	return &memdb.CompoundIndex{
+		Indexes: []memdb.Indexer{
+			&CheckNamespaceIndex{},
+			&memdb.StringFieldIndex{
+				Field:     "Node",
+				Lowercase: true,
+			},
+			&CheckIDIndex{},
 		},
 	}
 }
@@ -67,12 +84,53 @@ func (s *Store) insertSessionTxn(tx *memdb.Txn, session *structs.Session, idx ui
 		return err
 	}
 
-	// Insert the check mappings
-	for _, checkID := range session.Checks {
+	// Deprecated Checks field does not support namespaces outside of the default
+	for _, id := range session.Checks {
 		mapping := &sessionCheck{
-			Node:    session.Node,
-			CheckID: checkID,
-			Session: session.ID,
+			Node: session.Node,
+			CheckID: structs.CheckID{
+				ID:             id,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceDefaultName},
+			},
+			Session:        session.ID,
+			EnterpriseMeta: session.EnterpriseMeta,
+		}
+		if err := tx.Insert("session_checks", mapping); err != nil {
+			return fmt.Errorf("failed inserting session check mapping: %s", err)
+		}
+	}
+
+	// Since nodes are not namespaced, node checks also are associated with default ns
+	for _, id := range session.NodeChecks {
+		mapping := &sessionCheck{
+			Node: session.Node,
+			CheckID: structs.CheckID{
+				ID:             types.CheckID(id),
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceDefaultName},
+			},
+			Session:        session.ID,
+			EnterpriseMeta: session.EnterpriseMeta,
+		}
+		if err := tx.Insert("session_checks", mapping); err != nil {
+			return fmt.Errorf("failed inserting session check mapping: %s", err)
+		}
+	}
+
+	// Insert ServiceChecks in their determined ns
+	for _, check := range session.ServiceChecks {
+		ns := check.Namespace
+		if ns == "" {
+			ns = session.Namespace
+		}
+
+		mapping := &sessionCheck{
+			Node: session.Node,
+			CheckID: structs.CheckID{
+				ID:             types.CheckID(check.ID),
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: ns},
+			},
+			Session:        session.ID,
+			EnterpriseMeta: session.EnterpriseMeta,
 		}
 		if err := tx.Insert("session_checks", mapping); err != nil {
 			return fmt.Errorf("failed inserting session check mapping: %s", err)
@@ -135,4 +193,154 @@ func (s *Store) sessionMaxIndex(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) 
 
 func sessionNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("sessions.%s", ns)
+}
+
+func (s *Store) validateSessionChecksTxn(tx *memdb.Txn, session *structs.Session) error {
+	// Go over the session checks and ensure they exist.
+	for _, checkID := range session.Checks {
+		// first check for a check within the sessions namespace
+		_, check, err := firstWatchCompoundWithTxn(tx, "checks", "id", &session.EnterpriseMeta, session.Node, string(checkID))
+		if err != nil {
+			return fmt.Errorf("failed check lookup: %s", err)
+		}
+
+		if check == nil {
+			// fallback to looking for a node check
+			_, raw, err := firstWatchCompoundWithTxn(tx, "checks", "id", structs.DefaultEnterpriseMeta(), session.Node, string(checkID))
+			if err != nil {
+				return fmt.Errorf("failed check lookup: %s", err)
+			}
+
+			nodeCheck, ok := raw.(*structs.HealthCheck)
+			if ok && nodeCheck != nil && nodeCheck.ServiceID == "" && nodeCheck.ServiceName == "" {
+				check = nodeCheck
+			}
+		}
+
+		if check == nil {
+			return fmt.Errorf("Missing check '%s' registration for node %s", checkID, session.Node)
+		}
+
+		// Verify that the check is not in critical state
+		status := check.(*structs.HealthCheck).Status
+		if status == api.HealthCritical {
+			return fmt.Errorf("Check '%s' is in %s state", checkID, status)
+		}
+	}
+
+	// Go over the service checks and ensure they exist.
+	for _, serviceCheck := range session.ServiceChecks {
+		// Use namespace of session if none was provided
+		ns := serviceCheck.Namespace
+		if ns == "" {
+			ns = session.Namespace
+		}
+		entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+		_, check, err := firstWatchCompoundWithTxn(tx, "checks", "id", &entMeta, session.Node, serviceCheck.ID)
+		if err != nil {
+			return fmt.Errorf("failed check lookup: %s", err)
+		}
+		if check == nil {
+			return fmt.Errorf("Missing check '%s' registration for node %s", serviceCheck.ID, session.Node)
+		}
+
+		// Verify that the check is not in critical state
+		status := check.(*structs.HealthCheck).Status
+		if status == api.HealthCritical {
+			return fmt.Errorf("Check '%s' is in %s state", serviceCheck.ID, status)
+		}
+	}
+
+	// Go over the node checks and ensure they exist.
+	for _, checkID := range session.NodeChecks {
+		_, raw, err := firstWatchCompoundWithTxn(tx, "checks", "id", structs.DefaultEnterpriseMeta(), session.Node, string(checkID))
+		if err != nil {
+			return fmt.Errorf("failed check lookup: %s", err)
+		}
+		if raw == nil {
+			return fmt.Errorf("Missing check '%s' registration for node %s", checkID, session.Node)
+		}
+
+		nodeCheck, ok := raw.(*structs.HealthCheck)
+		if !ok {
+			return fmt.Errorf("retrieved bad check type: %T", raw)
+		}
+
+		// Skip if this is actually a service check
+		if nodeCheck.ServiceID != "" && nodeCheck.ServiceName != "" {
+			continue
+		}
+
+		// Verify that the check is not in critical state
+		if nodeCheck.Status == api.HealthCritical {
+			return fmt.Errorf("Check '%s' is in %s state", checkID, nodeCheck.Status)
+		}
+	}
+	return nil
+}
+
+type CheckNamespaceIndex struct {
+}
+
+func (index *CheckNamespaceIndex) FromObject(obj interface{}) (bool, []byte, error) {
+	v := reflect.ValueOf(obj)
+	v = reflect.Indirect(v) // Dereference the pointer if any
+
+	fv := v.FieldByName("CheckID")
+	isPtr := fv.Kind() == reflect.Ptr
+	fv = reflect.Indirect(fv)
+	if !isPtr && !fv.IsValid() || !fv.CanInterface() {
+		return false, nil,
+			fmt.Errorf("field 'EnterpriseMeta' for %#v is invalid %v ", obj, isPtr)
+	}
+
+	checkID, ok := fv.Interface().(structs.CheckID)
+	if !ok {
+		return false, nil, fmt.Errorf("Field 'EnterpriseMeta' is not of type structs.EnterpriseMeta")
+	}
+
+	entMeta := checkID.EnterpriseMeta
+
+	ns := entMeta.Namespace
+	if ns == "" {
+		ns = agentpb.NamespaceDefaultName
+	}
+
+	// ensure it's lowercase
+	ns = strings.ToLower(ns)
+
+	// Add the null character as a terminator
+	ns += "\x00"
+	return true, []byte(ns), nil
+}
+
+func (index *CheckNamespaceIndex) FromArgs(args ...interface{}) ([]byte, error) {
+	if len(args) != 1 {
+		return nil, fmt.Errorf("must provide only a single argument")
+	}
+	arg, ok := args[0].(string)
+	if !ok {
+		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
+	}
+
+	arg = strings.ToLower(arg)
+
+	// Add the null character as a terminator
+	arg += "\x00"
+	return []byte(arg), nil
+}
+
+func (index *CheckNamespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
+	val, err := index.FromArgs(args...)
+	if err != nil {
+		return nil, err
+	}
+
+	// Strip the null terminator, the rest is a prefix
+	n := len(val)
+	if n > 0 {
+		return val[:n-1], nil
+	}
+	return val, nil
 }

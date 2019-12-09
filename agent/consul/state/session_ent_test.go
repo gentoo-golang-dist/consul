@@ -127,6 +127,8 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 	}, false)
 	require.NoError(t, err)
 
+	prodMeta := structs.EnterpriseMeta{Namespace: "product"}
+
 	// SessionGet returns nil if the session doesn't exist
 	ws := memdb.NewWatchSet()
 	idx, session, err := s.SessionGet(ws, testUUID(), structs.DefaultEnterpriseMeta())
@@ -142,7 +144,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: prodMeta,
 	}
 	if err := s.SessionCreate(2, sess); err != nil {
 		t.Fatalf("err: %s", err)
@@ -156,7 +158,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 
 	// Retrieve the session again
 	ws = memdb.NewWatchSet()
-	idx, session, err = s.SessionGet(ws, sess.ID, &structs.EnterpriseMeta{Namespace: "product"})
+	idx, session, err = s.SessionGet(ws, sess.ID, &prodMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -170,7 +172,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		ID:             sess.ID,
 		Behavior:       structs.SessionKeysRelease,
 		Node:           "node1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: prodMeta,
 		RaftIndex: structs.RaftIndex{
 			CreateIndex: 2,
 			ModifyIndex: 2,
@@ -183,7 +185,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		ID:             testUUID(),
 		Node:           "node1",
 		Checks:         []types.CheckID{"check1"},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: prodMeta,
 	}
 	err = s.SessionCreate(3, sess)
 	if err == nil || !strings.Contains(err.Error(), "Missing check") {
@@ -200,18 +202,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		t.Fatalf("bad")
 	}
 
-	// Register a session against two checks.
-	testRegisterCheck(t, s, 5, "node1", "", "check2", api.HealthPassing)
-	sess2 := &structs.Session{
-		ID:             testUUID(),
-		Node:           "node1",
-		Checks:         []types.CheckID{"check1", "check2"},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
-	}
-	if err := s.SessionCreate(6, sess2); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
+	// TODO (namespaces) (freddy) This test fails if the Txn is started after registering check2, not sure why
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -225,23 +216,49 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 			t.Fatalf("missing session check")
 		}
 		expectCheck := &sessionCheck{
-			Node:    "node1",
-			CheckID: "check1",
-			Session: sess.ID,
+			Node: "node1",
+			CheckID: structs.CheckID{
+				ID:             "check1",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			Session:        sess.ID,
+			EnterpriseMeta: prodMeta,
 		}
 		if actual := check.(*sessionCheck); !reflect.DeepEqual(actual, expectCheck) {
 			t.Fatalf("expected %#v, got: %#v", expectCheck, actual)
 		}
 	}
+
+	tx.Abort()
+
+	// Register a session against two checks.
+	testRegisterCheck(t, s, 5, "node1", "", "check2", api.HealthPassing)
+	sess2 := &structs.Session{
+		ID:             testUUID(),
+		Node:           "node1",
+		Checks:         []types.CheckID{"check1", "check2"},
+		EnterpriseMeta: prodMeta,
+	}
+	if err := s.SessionCreate(6, sess2); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	tx = s.db.Txn(false)
+	defer tx.Abort()
+
 	checks, err := tx.Get("session_checks", "session", sess2.ID)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	for i, check := 0, checks.Next(); check != nil; i, check = i+1, checks.Next() {
 		expectCheck := &sessionCheck{
-			Node:    "node1",
-			CheckID: types.CheckID(fmt.Sprintf("check%d", i+1)),
-			Session: sess2.ID,
+			Node: "node1",
+			CheckID: structs.CheckID{
+				ID:             types.CheckID(fmt.Sprintf("check%d", i+1)),
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			Session:        sess2.ID,
+			EnterpriseMeta: prodMeta,
 		}
 		if actual := check.(*sessionCheck); !reflect.DeepEqual(actual, expectCheck) {
 			t.Fatalf("expected %#v, got: %#v", expectCheck, actual)
@@ -760,9 +777,13 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 			t.Fatalf("missing session check")
 		}
 		expectCheck := &sessionCheck{
-			Node:    "node1",
-			CheckID: "check1",
-			Session: session1,
+			Node: "node1",
+			CheckID: structs.CheckID{
+				ID:             "check1",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			Session:        session1,
+			EnterpriseMeta: entMeta,
 		}
 		if actual := check.(*sessionCheck); !reflect.DeepEqual(actual, expectCheck) {
 			t.Fatalf("expected %#v, got: %#v", expectCheck, actual)

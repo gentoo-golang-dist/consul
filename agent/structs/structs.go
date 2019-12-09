@@ -1911,25 +1911,50 @@ type Sessions []*Session
 // Session is used to represent an open session in the KV store.
 // This issued to associate node checks with acquired locks.
 type Session struct {
-	ID        string
-	Name      string
-	Node      string
-	Checks    []types.CheckID
-	LockDelay time.Duration
-	Behavior  SessionBehavior // What to do when session is invalidated
-	TTL       string
+	ID            string
+	Name          string
+	Node          string
+	LockDelay     time.Duration
+	Behavior      SessionBehavior // What to do when session is invalidated
+	TTL           string
+	NodeChecks    []string
+	ServiceChecks []ServiceCheck
+
+	// Deprecated for Consul Enterprise in v1.7.0. This field is not compatible with namespaced service checks.
+	// Use NodeChecks and ServiceChecks instead.
+	Checks []types.CheckID
 
 	EnterpriseMeta
 	RaftIndex
 }
 
-func (t *Session) UnmarshalJSON(data []byte) (err error) {
+type ServiceCheck struct {
+	ID        string
+	Namespace string
+}
+
+// CheckIDs returns the IDs for all checks associated with a session, regardless of type
+func (s *Session) CheckIDs() []types.CheckID {
+	// Merge all check IDs into a single slice, since they will be handled the same way
+	checks := make([]types.CheckID, len(s.Checks)+len(s.NodeChecks)+len(s.ServiceChecks))
+	copy(checks, s.Checks)
+
+	for _, c := range s.NodeChecks {
+		checks = append(checks, types.CheckID(c))
+	}
+	for _, c := range s.ServiceChecks {
+		checks = append(checks, types.CheckID(c.ID))
+	}
+	return checks
+}
+
+func (s *Session) UnmarshalJSON(data []byte) (err error) {
 	type Alias Session
 	aux := &struct {
 		LockDelay interface{}
 		*Alias
 	}{
-		Alias: (*Alias)(t),
+		Alias: (*Alias)(s),
 	}
 	if err = json.Unmarshal(data, &aux); err != nil {
 		return err
@@ -1948,7 +1973,7 @@ func (t *Session) UnmarshalJSON(data []byte) (err error) {
 		if dur < lockDelayMinThreshold {
 			dur = dur * time.Second
 		}
-		t.LockDelay = dur
+		s.LockDelay = dur
 	}
 	return nil
 }

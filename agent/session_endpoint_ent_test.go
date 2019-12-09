@@ -117,7 +117,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 		raw := map[string]interface{}{
 			"Name":      "my-cool-session",
 			"Node":      a.Config.NodeName,
-			"Checks":    []types.CheckID{structs.SerfCheckID, "foo-svc"},
+			"Checks":    []types.CheckID{"foo-svc"},
 			"LockDelay": "20s",
 		}
 		enc.Encode(raw)
@@ -133,7 +133,8 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			ID:             obj.(sessionCreateResponse).ID,
 			Name:           "my-cool-session",
 			Node:           a.Config.NodeName,
-			Checks:         []types.CheckID{structs.SerfCheckID, "foo-svc"},
+			Checks:         []types.CheckID{"foo-svc"},
+			NodeChecks:     []string{string(structs.SerfCheckID)},
 			LockDelay:      20 * time.Second,
 			Behavior:       structs.SessionKeysRelease,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
@@ -146,10 +147,11 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 		body := bytes.NewBuffer(nil)
 		enc := json.NewEncoder(body)
 		raw := map[string]interface{}{
-			"Name":      "my-default-ns-session",
-			"Node":      a.Config.NodeName,
-			"Checks":    []types.CheckID{structs.SerfCheckID, "consul"},
-			"LockDelay": "20s",
+			"Name":       "my-default-ns-session",
+			"Node":       a.Config.NodeName,
+			"Checks":     []types.CheckID{"consul"},
+			"NodeChecks": []string{string(structs.SerfCheckID)},
+			"LockDelay":  "20s",
 		}
 		enc.Encode(raw)
 
@@ -164,7 +166,8 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			ID:             obj.(sessionCreateResponse).ID,
 			Name:           "my-default-ns-session",
 			Node:           a.Config.NodeName,
-			Checks:         []types.CheckID{structs.SerfCheckID, "consul"},
+			Checks:         []types.CheckID{"consul"},
+			NodeChecks:     []string{string(structs.SerfCheckID)},
 			LockDelay:      20 * time.Second,
 			Behavior:       structs.SessionKeysRelease,
 			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),

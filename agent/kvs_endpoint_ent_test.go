@@ -49,7 +49,7 @@ func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
 	buf := bytes.NewBuffer([]byte("test"))
 	req, _ := http.NewRequest("PUT", "/v1/kv/zip?ns=*", buf)
 	resp := httptest.NewRecorder()
-	obj, err := a.srv.KVSEndpoint(resp, req)
+	_, err := a.srv.KVSEndpoint(resp, req)
 	if err == nil && !strings.Contains(err.Error(), "invalid namespace") {
 		t.Fatalf("err: %v", err)
 	}
@@ -73,9 +73,9 @@ func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
 	// Should not be able to delete entries with wildcard ns, so key should be present later
 	req, _ = http.NewRequest("DELETE", "/v1/kv/bar?ns=*", nil)
 	resp = httptest.NewRecorder()
-	obj, err = a.srv.KVSEndpoint(resp, req)
-	if err != nil {
-		t.Fatalf("err: %v", err)
+	_, err = a.srv.KVSEndpoint(resp, req)
+	if err == nil {
+		t.Fatalf("should have failed")
 	}
 
 	// All keys should be present
@@ -105,11 +105,8 @@ func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
 	// Should not be able to get single key with wildcard ns
 	req, _ = http.NewRequest("GET", "/v1/kv/bar?ns=*", nil)
 	resp = httptest.NewRecorder()
-	obj, err = a.srv.KVSEndpoint(resp, req)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if obj != nil {
+	_, err = a.srv.KVSEndpoint(resp, req)
+	if err == nil {
 		t.Fatalf("should not work")
 	}
 

@@ -223,7 +223,7 @@ func TestAPI_SessionInfo_Namespaced(t *testing.T) {
 	want := &SessionEntry{
 		ID:        id,
 		Node:      s.Config.NodeName,
-		Checks:    []string{"serfHealth"},
+		NodeChecks:    []string{"serfHealth"},
 		LockDelay: 15 * time.Second,
 		Behavior:  SessionBehaviorRelease,
 		Namespace: "foo",
@@ -363,5 +363,192 @@ func TestAPI_SessionList_Namespaced(t *testing.T) {
 				t.Fatalf("bad session id: %v", sess.ID)
 			}
 		}
+	}
+}
+
+func TestAPI_SessionServiceChecks_Namespaced(t *testing.T) {
+	t.Parallel()
+	c, s := makeClient(t)
+	defer s.Stop()
+
+	s.WaitForSerfCheck(t)
+
+	ns := c.Namespaces()
+	if _, _, err := ns.Create(&Namespace{Name: "foo"}, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Register a new service with a check
+	cr := CatalogRegistration{
+		Datacenter:     "dc1",
+		Node:           s.Config.NodeName,
+		SkipNodeUpdate: true,
+		Service: &AgentService{
+			Kind:    ServiceKindTypical,
+			ID:      "redisV2",
+			Service: "redis",
+			Port:    1235,
+			Address: "198.18.1.2",
+		},
+		Checks: HealthChecks{
+			&HealthCheck{
+				Node:        s.Config.NodeName,
+				CheckID:     "redis:alive",
+				Status:      HealthPassing,
+				ServiceID:   "redisV2",
+			},
+		},
+	}
+	catalog := c.Catalog()
+
+	w := WriteOptions{Namespace: "foo"}
+	if _, err := catalog.Register(&cr, &w); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	session := c.Session()
+
+	// Service check that doesn't exist in the namespace provided should yield error on creation
+	se := SessionEntry{
+		ServiceChecks: []ServiceCheck{
+			{"redis:alive", "bar"},
+		},
+	}
+
+	id, _, err := session.Create(&se, &w)
+	if err == nil {
+		t.Fatalf("should have failed")
+	}
+
+	// Service check that does exist in the namespace should be allowed
+	se.ServiceChecks[0] = ServiceCheck{"redis:alive", "foo"}
+	id, _, err = session.Create(&se, &w)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer session.Destroy(id, &w)
+
+	q := QueryOptions{Namespace: "foo"}
+	info, qm, err := session.Info(id, &q)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if qm.LastIndex == 0 {
+		t.Fatalf("bad: %v", qm)
+	}
+	if !qm.KnownLeader {
+		t.Fatalf("bad: %v", qm)
+	}
+	if info.CreateIndex == 0 {
+		t.Fatalf("bad: %v", info)
+	}
+	info.CreateIndex = 0
+
+	want := &SessionEntry{
+		ID:        id,
+		Node:      s.Config.NodeName,
+		ServiceChecks: []ServiceCheck{{"redis:alive", "foo"}},
+		NodeChecks: []string{"serfHealth"},
+		LockDelay: 15 * time.Second,
+		Behavior:  SessionBehaviorRelease,
+		Namespace: "foo",
+	}
+	assert.Equal(t, want, info)
+}
+
+func TestAPI_SessionServiceChecks_InvalidateCheck_Namespaced(t *testing.T) {
+	t.Parallel()
+	c, s := makeClient(t)
+	defer s.Stop()
+
+	s.WaitForSerfCheck(t)
+
+	ns := c.Namespaces()
+	if _, _, err := ns.Create(&Namespace{Name: "foo"}, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Register a new service with a check into the default namespace
+	cr := CatalogRegistration{
+		Datacenter:     "dc1",
+		Node:           s.Config.NodeName,
+		SkipNodeUpdate: true,
+		Service: &AgentService{
+			Kind:    ServiceKindTypical,
+			ID:      "redisV2",
+			Service: "redis",
+			Port:    1235,
+			Address: "198.18.1.2",
+		},
+		Checks: HealthChecks{
+			&HealthCheck{
+				Node:        s.Config.NodeName,
+				CheckID:     "redis:alive",
+				Status:      HealthPassing,
+				ServiceID:   "redisV2",
+			},
+		},
+	}
+	catalog := c.Catalog()
+
+	if _, err := catalog.Register(&cr, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	session := c.Session()
+
+	// Associate a session with a check that exists in a different namespace
+	se := SessionEntry{
+		ServiceChecks: []ServiceCheck{
+			{"redis:alive", "default"},
+		},
+	}
+
+	w := WriteOptions{Namespace: "foo"}
+	id, _, err := session.Create(&se, &w)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer session.Destroy(id, &w)
+
+	q := QueryOptions{Namespace: "foo"}
+	info, qm, err := session.Info(id, &q)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if qm.LastIndex == 0 {
+		t.Fatalf("bad: %v", qm)
+	}
+	if !qm.KnownLeader {
+		t.Fatalf("bad: %v", qm)
+	}
+	if info.CreateIndex == 0 {
+		t.Fatalf("bad: %v", info)
+	}
+	info.CreateIndex = 0
+
+	want := &SessionEntry{
+		ID:        id,
+		Node:      s.Config.NodeName,
+		ServiceChecks: []ServiceCheck{{"redis:alive", "default"}},
+		NodeChecks: []string{"serfHealth"},
+		LockDelay: 15 * time.Second,
+		Behavior:  SessionBehaviorRelease,
+		Namespace: "foo",
+	}
+	assert.Equal(t, want, info)
+
+	// Deregistering the check should lead to deleting the session
+	_, err = catalog.Deregister(&CatalogDeregistration{Node: s.Config.NodeName, CheckID: "redis:alive"}, nil)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	info, qm, err = session.Info(id, &q)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if info != nil {
+		t.Fatalf("session should be gone")
 	}
 }

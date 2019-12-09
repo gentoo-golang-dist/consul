@@ -1438,22 +1438,16 @@ func (s *Store) ensureCheckTxn(tx *memdb.Txn, idx uint64, hc *structs.HealthChec
 	}
 
 	// Delete any sessions for this check if the health is critical.
-	// TODO (namespaces) fix this to use the enterprise meta for the session lookup
 	if hc.Status == api.HealthCritical {
-		mappings, err := tx.Get("session_checks", "node_check", hc.Node, string(hc.CheckID))
+		sessions, err := checkSessionsTxn(tx, hc)
 		if err != nil {
-			return fmt.Errorf("failed session checks lookup: %s", err)
-		}
-
-		var ids []string
-		for mapping := mappings.Next(); mapping != nil; mapping = mappings.Next() {
-			ids = append(ids, mapping.(*sessionCheck).Session)
+			return err
 		}
 
 		// Delete the session in a separate loop so we don't trash the
 		// iterator.
-		for _, id := range ids {
-			if err := s.deleteSessionTxn(tx, idx, id, &hc.EnterpriseMeta); err != nil {
+		for _, sess := range sessions {
+			if err := s.deleteSessionTxn(tx, idx, sess.Session, &sess.EnterpriseMeta); err != nil {
 				return fmt.Errorf("failed deleting session: %s", err)
 			}
 		}
@@ -1745,21 +1739,14 @@ func (s *Store) deleteCheckTxn(tx *memdb.Txn, idx uint64, node string, checkID t
 	}
 
 	// Delete any sessions for this check.
-	// TODO (namespaces) fixup this once this gets merged with the namespacing of sessions - also refactor
-	// to a common func with the other location we do the same thing
-	mappings, err := tx.Get("session_checks", "node_check", node, string(checkID))
+	sessions, err := checkSessionsTxn(tx, existing)
 	if err != nil {
-		return fmt.Errorf("failed session checks lookup: %s", err)
-	}
-	var ids []string
-	for mapping := mappings.Next(); mapping != nil; mapping = mappings.Next() {
-		ids = append(ids, mapping.(*sessionCheck).Session)
+		return err
 	}
 
 	// Do the delete in a separate loop so we don't trash the iterator.
-	for _, id := range ids {
-		// TODO (namespaces): Update when structs.HealthCheck supports Namespaces (&hc.EnterpriseMeta)
-		if err := s.deleteSessionTxn(tx, idx, id, nil); err != nil {
+	for _, sess := range sessions {
+		if err := s.deleteSessionTxn(tx, idx, sess.Session, &sess.EnterpriseMeta); err != nil {
 			return fmt.Errorf("failed deleting session: %s", err)
 		}
 	}
@@ -2143,4 +2130,18 @@ func (s *Store) parseNodes(tx *memdb.Txn, ws memdb.WatchSet, idx uint64,
 		results = append(results, dump)
 	}
 	return idx, results, nil
+}
+
+// checkSessionsTxn returns the IDs of all sessions associated with a health check
+func checkSessionsTxn(tx *memdb.Txn, hc *structs.HealthCheck) ([]*sessionCheck, error) {
+	mappings, err := getCompoundWithTxn(tx, "session_checks", "node_check", &hc.EnterpriseMeta, hc.Node, string(hc.CheckID))
+	if err != nil {
+		return nil, fmt.Errorf("failed session checks lookup: %s", err)
+	}
+
+	var sessions []*sessionCheck
+	for mapping := mappings.Next(); mapping != nil; mapping = mappings.Next() {
+		sessions = append(sessions, mapping.(*sessionCheck))
+	}
+	return sessions, nil
 }
