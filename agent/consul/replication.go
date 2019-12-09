@@ -40,15 +40,18 @@ type ReplicatorConfig struct {
 	MaxRetryWait time.Duration
 	// Where to send our logs
 	Logger *log.Logger
+	// Function to use for determining if an error should be suppressed
+	SuppressErrorLog func(err error) bool
 }
 
 type Replicator struct {
-	name            string
-	limiter         *rate.Limiter
-	waiter          *lib.RetryWaiter
-	delegate        ReplicatorDelegate
-	logger          *log.Logger
-	lastRemoteIndex uint64
+	name             string
+	limiter          *rate.Limiter
+	waiter           *lib.RetryWaiter
+	delegate         ReplicatorDelegate
+	logger           *log.Logger
+	lastRemoteIndex  uint64
+	suppressErrorLog func(err error) bool
 }
 
 func NewReplicator(config *ReplicatorConfig) (*Replicator, error) {
@@ -74,11 +77,12 @@ func NewReplicator(config *ReplicatorConfig) (*Replicator, error) {
 	}
 	waiter := lib.NewRetryWaiter(minFailures, 0*time.Second, maxWait, lib.NewJitterRandomStagger(10))
 	return &Replicator{
-		name:     config.Name,
-		limiter:  limiter,
-		waiter:   waiter,
-		delegate: config.Delegate,
-		logger:   config.Logger,
+		name:             config.Name,
+		limiter:          limiter,
+		waiter:           waiter,
+		delegate:         config.Delegate,
+		logger:           config.Logger,
+		suppressErrorLog: config.SuppressErrorLog,
 	}, nil
 }
 
@@ -104,7 +108,10 @@ func (r *Replicator) Run(ctx context.Context) error {
 			// reset the lastRemoteIndex when there is an RPC failure. This should cause a full sync to be done during
 			// the next round of replication
 			atomic.StoreUint64(&r.lastRemoteIndex, 0)
-			r.logger.Printf("[WARN] replication: %s replication error (will retry if still leader): %v", r.name, err)
+
+			if r.suppressErrorLog != nil && !r.suppressErrorLog(err) {
+				r.logger.Printf("[WARN] replication: %s replication error (will retry if still leader): %v", r.name, err)
+			}
 		} else {
 			atomic.StoreUint64(&r.lastRemoteIndex, index)
 			r.logger.Printf("[DEBUG] replication: %s replication completed through remote index %d", r.name, index)

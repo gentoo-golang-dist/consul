@@ -5,10 +5,12 @@ package consul
 import (
 	"net"
 	"sync"
+	"sync/atomic"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-version"
@@ -50,6 +52,12 @@ type EnterpriseServer struct {
 	// updates are seen at some point or else the primary may
 	// never delete the namespace.
 	namespaceDeletionStatusLimiter *rate.Limiter
+
+	// dcSupportsNamespaces is used to determine whether we can
+	// replicate namespaced data or not. All servers in the local
+	// DC must be on a version of Consul enterprise supporting Namespaces
+	// before this will get enabled.
+	dcSupportsNamespaces int32
 }
 
 func (s *Server) initEnterprise() error {
@@ -135,6 +143,73 @@ func (s *Server) handleEnterpriseLeave() {
 	}
 }
 
+type serversNamespaceState struct {
+	// supported indicates whether every processed server supports namespaces
+	supported bool
+
+	// found indicates that at least one server was processed
+	found bool
+}
+
+func (s *serversNamespaceState) update(srv *metadata.Server) bool {
+	if srv.Status != serf.StatusAlive && srv.Status != serf.StatusFailed {
+		// they are left or something so regardless we treat these servers as meeting
+		// the version requirement
+		return true
+	}
+
+	// mark that we processed at least one server
+	s.found = true
+
+	if enabled, ok := srv.FeatureFlags["ns"]; ok && enabled == 1 {
+		return true
+	}
+
+	// mark that at least one server does not support namespaces
+	s.supported = false
+
+	// prevent continuing server evaluation
+	return false
+}
+
+func (s *Server) DatacenterSupportsNamespaces() bool {
+	if atomic.LoadInt32(&s.dcSupportsNamespaces) != 0 {
+		return true
+	}
+
+	// not licensed so don't attempt to do anything namespace related
+	if s.FeatureCheck(license.FeatureNamespaces, false, false) != nil {
+		return false
+	}
+
+	state := serversNamespaceState{
+		supported: true,
+		found:     false,
+	}
+
+	// check if they are supported in the primary dc
+	if s.config.PrimaryDatacenter != s.config.Datacenter {
+		s.router.CheckServers(s.config.PrimaryDatacenter, state.update)
+
+		if !state.supported || !state.found {
+			s.logger.Printf("[DEBUG] namespace: namespaces are not enabled in the primary dc")
+			return false
+		}
+	}
+
+	// check the servers in the local DC
+	s.router.CheckServers(s.config.Datacenter, state.update)
+
+	// Only enable this once we are licensed
+	if state.supported && state.found {
+		atomic.StoreInt32(&s.dcSupportsNamespaces, 1)
+		return true
+	}
+
+	s.logger.Printf("[DEBUG] namespace: namespaces are not enabled in: %s", s.config.Datacenter)
+	return false
+}
+
 func (s *Server) establishEnterpriseLeadership() error {
 	if err := s.initLeaderNamespaces(); err != nil {
 		return err
@@ -142,6 +217,7 @@ func (s *Server) establishEnterpriseLeadership() error {
 
 	s.startNamespaceDeferredDeletion()
 	s.startNamespaceReplication()
+
 	return nil
 }
 
@@ -158,4 +234,8 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 		}
 	}
 	return nil
+}
+
+func (s *Server) addEnterpriseSerfTags(tags map[string]string) {
+	tags["ft_ns"] = "1"
 }

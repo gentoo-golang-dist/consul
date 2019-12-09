@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -26,12 +27,24 @@ var (
 	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
 )
 
+const (
+	namespacesNotEnabledMessage = "Namespaces are currently disabled until all servers in the datacenter supports the feature"
+)
+
+var (
+	namespacesNotEnabled = errors.New(namespacesNotEnabledMessage)
+)
+
 func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
 	// Only warn for expiration of a read request
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
 	if done, err := n.srv.forward("Namespace.Read", req, req, reply); done {
 		return err
+	}
+
+	if !n.srv.DatacenterSupportsNamespaces() {
+		return namespacesNotEnabled
 	}
 
 	defer metrics.MeasureSince([]string{"namespace", "read"}, time.Now())
@@ -73,6 +86,10 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 
 	if done, err := n.srv.forward("Namespace.Write", req, req, reply); done {
 		return err
+	}
+
+	if !n.srv.DatacenterSupportsNamespaces() {
+		return namespacesNotEnabled
 	}
 
 	defer metrics.MeasureSince([]string{"namespace", "write"}, time.Now())
@@ -221,6 +238,10 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 		return err
 	}
 
+	if !n.srv.DatacenterSupportsNamespaces() {
+		return namespacesNotEnabled
+	}
+
 	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
 
 	nsName := strings.ToLower(req.Name)
@@ -280,6 +301,10 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 
 	if done, err := n.srv.forward("Namespace.List", req, req, reply); done {
 		return err
+	}
+
+	if !n.srv.DatacenterSupportsNamespaces() {
+		return namespacesNotEnabled
 	}
 
 	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())

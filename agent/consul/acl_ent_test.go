@@ -169,6 +169,10 @@ func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(name stri
 	return testNamespaceForName(name)
 }
 
+func (_ *EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool {
+	return true
+}
+
 func (d *EnterpriseACLResolverTestDelegate) RPC(method string, args interface{}, reply interface{}) (bool, error) {
 	switch method {
 	case "Namespace.Read":

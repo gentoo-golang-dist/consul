@@ -3,6 +3,8 @@
 package consul
 
 import (
+	"sync/atomic"
+
 	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/serf/serf"
 )
@@ -15,6 +17,12 @@ type EnterpriseClient struct {
 	// it should poll for the new license soon rather than later
 	// when it receive a serf user event
 	licenseUpdateCh chan bool
+
+	// dcSupportsNamespaces is used to determine whether we can
+	// replicate namespaced data or not. All servers in the local
+	// DC must be on a version of Consul enterprise supporting Namespaces
+	// before this will get enabled.
+	dcSupportsNamespaces int32
 }
 
 func (c *Client) initEnterprise() error {
@@ -49,4 +57,36 @@ func (c *Client) enterpriseStats() map[string]map[string]string {
 	}
 
 	return stats
+}
+
+func (c *Client) DatacenterSupportsNamespaces() bool {
+	if atomic.LoadInt32(&c.dcSupportsNamespaces) != 0 {
+		return true
+	}
+
+	// not licensed so don't attempt to do anything namespace related
+	if c.FeatureCheck(license.FeatureNamespaces, false, false) != nil {
+		return false
+	}
+
+	state := serversNamespaceState{
+		supported: true,
+		found:     false,
+	}
+
+	// check the servers in the local DC
+	c.routers.CheckServers(state.update)
+
+	// Only enable this once we are licensed
+	if state.supported && state.found {
+		atomic.StoreInt32(&c.dcSupportsNamespaces, 1)
+		return true
+	}
+
+	c.logger.Printf("[DEBUG] namespace: namespaces are not enabled in the local dc")
+	return false
+}
+
+func (c *Client) addEnterpriseSerfTags(tags map[string]string) {
+	tags["ft_ns"] = "1"
 }

@@ -16,11 +16,11 @@ import (
 )
 
 func (s *Server) fillReplicationEnterpriseMeta(entMeta *structs.EnterpriseMeta) {
-	// TODO (namespaces) - ensure all servers in local DC support namespaces prior to
-	// replicating any data from a non-default namespace - in particular we should
-	// only replicate data from the default namespace or we could just not set a namespace
-	// at all
-	entMeta.Namespace = agentpb.NamespaceWildcardName
+	if s.DatacenterSupportsNamespaces() {
+		entMeta.Namespace = agentpb.NamespaceWildcardName
+	} else {
+		entMeta.Namespace = agentpb.NamespaceDefaultName
+	}
 }
 
 type NamespaceNotFoundError struct {
@@ -52,6 +52,7 @@ func IsNamespaceRPCMissingError(err error) bool {
 // EnterpriseACLResolverDelegate stub
 type EnterpriseACLResolverDelegate interface {
 	ResolveEnterpriseNamespace(name string) (bool, *agentpb.Namespace, error)
+	DatacenterSupportsNamespaces() bool
 }
 
 func newEnterpriseACLConfig(logger *log.Logger) *acl.EnterpriseACLConfig {
@@ -121,6 +122,10 @@ func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
 
 func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLIdentity) (acl.Authorizer, error) {
 	var lastErr error
+
+	if !r.delegate.DatacenterSupportsNamespaces() {
+		return nil, nil
+	}
 
 	meta := identity.EnterpriseMetadata()
 

@@ -5,14 +5,15 @@ package consul
 import (
 	"context"
 	"fmt"
-	"github.com/hashicorp/consul/api"
 	"sort"
+	"strings"
 	"time"
+
+	"github.com/hashicorp/consul/api"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/go-version"
 	"golang.org/x/time/rate"
 )
 
@@ -24,15 +25,23 @@ const (
 	namespaceBatchWriteSize         = 128 // number of namespace writes to batch into a single request
 	namespaceReplicationRoutineName = "namespace replication"
 	namespaceDeletionRoutineName    = "namespace deferred deletion"
+
+	namespacesNotSupportedMessage = "Not all servers in the datacenter support namespaces - preventing replication"
 )
 
 var (
-	// TODO (namespaces) change this to 1.7.0 later on. If we do it now
-	// then we wont be able to actually use namespaces. We should really
-	// change how we set versions to have the authoritative value in
-	// version.go and not linked in from the output of git describe.
-	minNamespaceVersion = version.Must(version.NewVersion("1.6.1"))
+	namespacesNotSupported = namespacesNotSupportedError{}
 )
+
+type namespacesNotSupportedError struct{}
+
+func (e namespacesNotSupportedError) Error() string {
+	return namespacesNotSupportedMessage
+}
+
+func isNamespaceNotSupportedError(err error) bool {
+	return strings.Contains(err.Error(), namespacesNotSupportedMessage)
+}
 
 func (s *Server) initLeaderNamespaces() error {
 	// we only inject Namespaces in the primary datacenter
@@ -40,7 +49,7 @@ func (s *Server) initLeaderNamespaces() error {
 		return nil
 	}
 
-	if !ServersMeetMinimumVersion(s.LANMembers(), minNamespaceVersion) {
+	if !s.DatacenterSupportsNamespaces() {
 		s.logger.Printf("[WARN] consul: not initializing the %q namespace - server versions not new enough", agentpb.NamespaceDefaultName)
 		return nil
 	}
@@ -109,9 +118,10 @@ func (s *Server) initNamespaceReplicator() error {
 			Delegate: &NamespaceIndexReplicator{srv: s},
 			Logger:   s.logger,
 		},
-		Rate:   s.config.NamespaceReplicationRate,
-		Burst:  s.config.NamespaceReplicationBurst,
-		Logger: s.logger,
+		Rate:             s.config.NamespaceReplicationRate,
+		Burst:            s.config.NamespaceReplicationBurst,
+		Logger:           s.logger,
+		SuppressErrorLog: isNamespaceNotSupportedError,
 	}
 
 	var err error
@@ -139,6 +149,10 @@ func (r *NamespaceIndexReplicator) MetricName() string {
 }
 
 func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, interface{}, uint64, error) {
+	if !r.srv.DatacenterSupportsNamespaces() {
+		return 0, nil, 0, namespacesNotSupported
+	}
+
 	req := agentpb.NamespaceListRequest{
 		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: r.srv.config.PrimaryDatacenter},
 		QueryOptions: agentpb.QueryOptions{
