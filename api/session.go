@@ -28,7 +28,7 @@ type SessionEntry struct {
 	LockDelay   time.Duration
 	Behavior    string
 	TTL         string
-	Namespace string
+  Namespace   string `json:",omitempty"`
 
 	// Deprecated for Consul Enterprise in v1.7.0.
 	Checks      []string
