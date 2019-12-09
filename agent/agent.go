@@ -410,13 +410,7 @@ func (a *Agent) Start() error {
 	// waiting to discover a consul server
 	consulCfg.ServerUp = a.sync.SyncFull.Trigger
 
-	// Setup the callback to use if the agent needs to be shutdown
-	consulCfg.Shutdown = func() {
-		if a.config.LeaveOnTerm {
-			a.Leave()
-		}
-		a.ShutdownAgent()
-	}
+	a.initEnterprise(consulCfg)
 
 	tlsConfigurator, err := tlsutil.NewConfigurator(c.ToTLSUtilConfig(), a.logger)
 	if err != nil {
