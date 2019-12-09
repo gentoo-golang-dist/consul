@@ -3,11 +3,13 @@
 package structs
 
 import (
+	"fmt"
 	"hash"
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -65,6 +67,17 @@ func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	return strings.ToLower(m.Namespace)
 }
 
+func (m *EnterpriseMeta) MergeEnterpriseMeta(other *EnterpriseMeta) {
+	if m == nil || other == nil {
+		return
+	}
+
+	// ovewrite the namespace if its empty
+	if m.Namespace == "" {
+		m.Namespace = other.Namespace
+	}
+}
+
 func (m *EnterpriseMeta) Normalize() {
 	if m == nil {
 		return
@@ -74,7 +87,25 @@ func (m *EnterpriseMeta) Normalize() {
 		m.Namespace = agentpb.NamespaceDefaultName
 	} else {
 		m.Namespace = strings.ToLower(m.Namespace)
+
 	}
+}
+func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
+	ns := m.NamespaceOrDefault()
+
+	if ns == agentpb.NamespaceWildcardName {
+		return true
+	}
+
+	return ns == other.NamespaceOrDefault()
+}
+
+func (m *EnterpriseMeta) IsSame(other *EnterpriseMeta) bool {
+	return m.NamespaceOrDefault() == other.NamespaceOrDefault()
+}
+
+func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
+	return m.NamespaceOrDefault() < other.NamespaceOrDefault()
 }
 
 func ReplicationEnterpriseMeta() *EnterpriseMeta {
@@ -109,4 +140,157 @@ func (d *DirEntry) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 		return sentinel.ScopeKVUpsert(d.Key, d.Value, d.Flags)
 	}
 	d.EnterpriseMeta.FillAuthzContext(ctx)
+}
+
+func (r *RegisterRequest) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+	node := &api.Node{
+		ID:              string(r.ID),
+		Node:            r.Node,
+		Address:         r.Address,
+		Datacenter:      r.Datacenter,
+		TaggedAddresses: r.TaggedAddresses,
+		Meta:            r.NodeMeta,
+	}
+
+	var service *api.AgentService
+	if r.Service != nil {
+		// TODO (namespaces) include namespace in the service
+		service = &api.AgentService{
+			ID:                r.Service.ID,
+			Service:           r.Service.Service,
+			Tags:              r.Service.Tags,
+			Meta:              r.Service.Meta,
+			Address:           r.Service.Address,
+			Port:              r.Service.Port,
+			EnableTagOverride: r.Service.EnableTagOverride,
+		}
+
+		r.Service.FillAuthzContext(ctx)
+	} else if r.Check != nil {
+		r.Check.FillAuthzContext(ctx)
+	}
+
+	ctx.Scope = func() map[string]interface{} {
+		return sentinel.ScopeCatalogUpsert(node, service)
+	}
+}
+
+func (r *RegisterRequest) GetEnterpriseMeta() *EnterpriseMeta {
+	// service meta takes precedence
+	if r.Service != nil && r.Service.EnterpriseMeta.Namespace != "" {
+		return &r.Service.EnterpriseMeta
+	}
+
+	// then check meta
+	if r.Check != nil && r.Check.EnterpriseMeta.Namespace != "" {
+		return &r.Check.EnterpriseMeta
+	}
+
+	for _, chk := range r.Checks {
+		if chk.EnterpriseMeta.Namespace != "" {
+			return &chk.EnterpriseMeta
+		}
+	}
+
+	// then the overall request meta
+	if r.EnterpriseMeta.Namespace != "" {
+		return &r.EnterpriseMeta
+	}
+
+	return defaultEnterpriseMeta
+}
+
+func (op *TxnNodeOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+
+	node := op.Node
+
+	n := &api.Node{
+		Node:            node.Node,
+		ID:              string(node.ID),
+		Address:         node.Address,
+		Datacenter:      node.Datacenter,
+		TaggedAddresses: node.TaggedAddresses,
+		Meta:            node.Meta,
+	}
+
+	ctx.Namespace = agentpb.NamespaceDefaultName
+
+	ctx.Scope = func() map[string]interface{} {
+		return sentinel.ScopeCatalogUpsert(n, nil)
+	}
+}
+
+func (op *TxnServiceOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+
+	service := op.Service
+
+	// fill in namespace
+	service.FillAuthzContext(ctx)
+
+	// Sentinel doesn't apply to deletes, only creates/updates, so we don't need the scopeFn.
+	if op.Verb != api.ServiceDelete && op.Verb != api.ServiceDeleteCAS {
+		n := &api.Node{Node: op.Node}
+		svc := &api.AgentService{
+			ID:                service.ID,
+			Service:           service.Service,
+			Tags:              service.Tags,
+			Meta:              service.Meta,
+			Address:           service.Address,
+			Port:              service.Port,
+			EnableTagOverride: service.EnableTagOverride,
+			Namespace:         service.NamespaceOrDefault(),
+		}
+
+		ctx.Scope = func() map[string]interface{} {
+			return sentinel.ScopeCatalogUpsert(n, svc)
+		}
+	}
+}
+
+func (op *TxnCheckOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+
+	// fill in the namespace
+	op.Check.FillAuthzContext(ctx)
+
+	// Sentinel doesn't apply to deletes, only creates/updates, so we don't need the scopeFn.
+	if op.Verb != api.CheckDelete && op.Verb != api.CheckDeleteCAS {
+		n := &api.Node{Node: op.Check.Node}
+		svc := &api.AgentService{
+			ID:        op.Check.ServiceID,
+			Service:   op.Check.ServiceID,
+			Tags:      op.Check.ServiceTags,
+			Namespace: op.Check.NamespaceOrDefault(),
+		}
+		ctx.Scope = func() map[string]interface{} {
+			return sentinel.ScopeCatalogUpsert(n, svc)
+		}
+	}
+}
+
+func ServiceIDString(id string, entMeta *EnterpriseMeta) string {
+	return fmt.Sprintf("%s/%s", entMeta.NamespaceOrDefault(), id)
+}
+
+func (sid *ServiceID) String() string {
+	return ServiceIDString(sid.ID, &sid.EnterpriseMeta)
+}
+
+func (cid *CheckID) String() string {
+	return fmt.Sprintf("%s/%s", cid.NamespaceOrDefault(), cid.ID)
+}
+
+func (hc *HealthCheck) Validate() error {
+	if hc.ServiceID == "" && hc.ServiceName == "" && hc.EnterpriseMeta.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+		return fmt.Errorf("Node level check cannot be defined in a non-default namespace")
+	}
+	return nil
 }

@@ -40,9 +40,10 @@ func TestServiceManager_RegisterService(t *testing.T) {
 
 	// Now register a service locally with no sidecar, it should be a no-op.
 	svc := &structs.NodeService{
-		ID:      "redis",
-		Service: "redis",
-		Port:    8000,
+		ID:             "redis",
+		Service:        "redis",
+		Port:           8000,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
@@ -57,6 +58,7 @@ func TestServiceManager_RegisterService(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}, redisService)
 }
 
@@ -107,6 +109,7 @@ func TestServiceManager_RegisterSidecar(t *testing.T) {
 				},
 			},
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
@@ -141,6 +144,7 @@ func TestServiceManager_RegisterSidecar(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}, sidecarService)
 }
 
@@ -168,10 +172,11 @@ func TestServiceManager_RegisterMeshGateway(t *testing.T) {
 
 	// Now register a mesh-gateway.
 	svc := &structs.NodeService{
-		Kind:    structs.ServiceKindMeshGateway,
-		ID:      "mesh-gateway",
-		Service: "mesh-gateway",
-		Port:    443,
+		Kind:           structs.ServiceKindMeshGateway,
+		ID:             "mesh-gateway",
+		Service:        "mesh-gateway",
+		Port:           443,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
@@ -194,6 +199,7 @@ func TestServiceManager_RegisterMeshGateway(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}, gateway)
 }
 
@@ -267,6 +273,7 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 				},
 			},
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	expectState := &structs.NodeService{
@@ -297,6 +304,7 @@ func TestServiceManager_PersistService_API(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	svcFile := filepath.Join(a.Config.DataDir, servicesDir, stringHash(svc.ID))
@@ -506,6 +514,7 @@ func TestServiceManager_PersistService_ConfigFiles(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	// Now wait until we've re-registered using central config updated data.
@@ -620,6 +629,7 @@ func TestServiceManager_Disabled(t *testing.T) {
 				},
 			},
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	require.NoError(a.AddService(svc, nil, false, "", ConfigSourceLocal))
 
@@ -649,6 +659,7 @@ func TestServiceManager_Disabled(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}, sidecarService)
 }
 

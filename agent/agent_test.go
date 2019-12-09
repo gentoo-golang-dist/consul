@@ -362,11 +362,12 @@ func testAgent_AddService(t *testing.T, extraHCL string) {
 		{
 			"one check",
 			&structs.NodeService{
-				ID:      "svcid1",
-				Service: "svcname1",
-				Tags:    []string{"tag1"},
-				Weights: nil, // nil weights...
-				Port:    8100,
+				ID:             "svcid1",
+				Service:        "svcname1",
+				Tags:           []string{"tag1"},
+				Weights:        nil, // nil weights...
+				Port:           8100,
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 			},
 			// ... should be populated to avoid "IsSame" returning true during AE.
 			func(ns *structs.NodeService) {
@@ -385,15 +386,16 @@ func testAgent_AddService(t *testing.T, extraHCL string) {
 			},
 			map[string]*structs.HealthCheck{
 				"check1": &structs.HealthCheck{
-					Node:        "node1",
-					CheckID:     "check1",
-					Name:        "name1",
-					Status:      "critical",
-					Notes:       "note1",
-					ServiceID:   "svcid1",
-					ServiceName: "svcname1",
-					ServiceTags: []string{"tag1"},
-					Type:        "ttl",
+					Node:           "node1",
+					CheckID:        "check1",
+					Name:           "name1",
+					Status:         "critical",
+					Notes:          "note1",
+					ServiceID:      "svcid1",
+					ServiceName:    "svcname1",
+					ServiceTags:    []string{"tag1"},
+					Type:           "ttl",
+					EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 				},
 			},
 		},
@@ -406,8 +408,9 @@ func testAgent_AddService(t *testing.T, extraHCL string) {
 					Passing: 2,
 					Warning: 1,
 				},
-				Tags: []string{"tag2"},
-				Port: 8200,
+				Tags:           []string{"tag2"},
+				Port:           8200,
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 			},
 			nil, // No change expected
 			[]*structs.CheckType{
@@ -431,45 +434,49 @@ func testAgent_AddService(t *testing.T, extraHCL string) {
 			},
 			map[string]*structs.HealthCheck{
 				"check1": &structs.HealthCheck{
-					Node:        "node1",
-					CheckID:     "check1",
-					Name:        "name1",
-					Status:      "critical",
-					Notes:       "note1",
-					ServiceID:   "svcid2",
-					ServiceName: "svcname2",
-					ServiceTags: []string{"tag2"},
-					Type:        "ttl",
+					Node:           "node1",
+					CheckID:        "check1",
+					Name:           "name1",
+					Status:         "critical",
+					Notes:          "note1",
+					ServiceID:      "svcid2",
+					ServiceName:    "svcname2",
+					ServiceTags:    []string{"tag2"},
+					Type:           "ttl",
+					EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 				},
 				"check-noname": &structs.HealthCheck{
-					Node:        "node1",
-					CheckID:     "check-noname",
-					Name:        "Service 'svcname2' check",
-					Status:      "critical",
-					ServiceID:   "svcid2",
-					ServiceName: "svcname2",
-					ServiceTags: []string{"tag2"},
-					Type:        "ttl",
+					Node:           "node1",
+					CheckID:        "check-noname",
+					Name:           "Service 'svcname2' check",
+					Status:         "critical",
+					ServiceID:      "svcid2",
+					ServiceName:    "svcname2",
+					ServiceTags:    []string{"tag2"},
+					Type:           "ttl",
+					EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 				},
 				"service:svcid2:3": &structs.HealthCheck{
-					Node:        "node1",
-					CheckID:     "service:svcid2:3",
-					Name:        "check-noid",
-					Status:      "critical",
-					ServiceID:   "svcid2",
-					ServiceName: "svcname2",
-					ServiceTags: []string{"tag2"},
-					Type:        "ttl",
+					Node:           "node1",
+					CheckID:        "service:svcid2:3",
+					Name:           "check-noid",
+					Status:         "critical",
+					ServiceID:      "svcid2",
+					ServiceName:    "svcname2",
+					ServiceTags:    []string{"tag2"},
+					Type:           "ttl",
+					EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 				},
 				"service:svcid2:4": &structs.HealthCheck{
-					Node:        "node1",
-					CheckID:     "service:svcid2:4",
-					Name:        "Service 'svcname2' check",
-					Status:      "critical",
-					ServiceID:   "svcid2",
-					ServiceName: "svcname2",
-					ServiceTags: []string{"tag2"},
-					Type:        "ttl",
+					Node:           "node1",
+					CheckID:        "service:svcid2:4",
+					Name:           "Service 'svcname2' check",
+					Status:         "critical",
+					ServiceID:      "svcid2",
+					ServiceName:    "svcname2",
+					ServiceTags:    []string{"tag2"},
+					Type:           "ttl",
+					EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 				},
 			},
 		},
@@ -829,26 +836,27 @@ func testAgent_RemoveServiceRemovesAllChecks(t *testing.T, extraHCL string) {
 		node_name = "node1"
 	`+extraHCL)
 	defer a.Shutdown()
-
-	svc := &structs.NodeService{ID: "redis", Service: "redis", Port: 8000}
+	svc := &structs.NodeService{ID: "redis", Service: "redis", Port: 8000, EnterpriseMeta: *structs.DefaultEnterpriseMeta()}
 	chk1 := &structs.CheckType{CheckID: "chk1", Name: "chk1", TTL: time.Minute}
 	chk2 := &structs.CheckType{CheckID: "chk2", Name: "chk2", TTL: 2 * time.Minute}
 	hchk1 := &structs.HealthCheck{
-		Node:        "node1",
-		CheckID:     "chk1",
-		Name:        "chk1",
-		Status:      "critical",
-		ServiceID:   "redis",
-		ServiceName: "redis",
-		Type:        "ttl",
+		Node:           "node1",
+		CheckID:        "chk1",
+		Name:           "chk1",
+		Status:         "critical",
+		ServiceID:      "redis",
+		ServiceName:    "redis",
+		Type:           "ttl",
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	hchk2 := &structs.HealthCheck{Node: "node1",
-		CheckID:     "chk2",
-		Name:        "chk2",
-		Status:      "critical",
-		ServiceID:   "redis",
-		ServiceName: "redis",
-		Type:        "ttl",
+		CheckID:        "chk2",
+		Name:           "chk2",
+		Status:         "critical",
+		ServiceID:      "redis",
+		ServiceName:    "redis",
+		Type:           "ttl",
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	// register service with chk1
@@ -1903,11 +1911,12 @@ func testAgent_persistedService_compat(t *testing.T, extraHCL string) {
 	defer a.Shutdown()
 
 	svc := &structs.NodeService{
-		ID:      "redis",
-		Service: "redis",
-		Tags:    []string{"foo"},
-		Port:    8000,
-		Weights: &structs.Weights{Passing: 1, Warning: 1},
+		ID:             "redis",
+		Service:        "redis",
+		Tags:           []string{"foo"},
+		Port:           8000,
+		Weights:        &structs.Weights{Passing: 1, Warning: 1},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	// Encode the NodeService directly. This is what previous versions
@@ -2201,22 +2210,26 @@ func TestAgent_PurgeCheckOnDuplicate(t *testing.T) {
 	t.Parallel()
 	nodeID := NodeID()
 	dataDir := testutil.TempDir(t, "agent")
-	a := NewTestAgent(t, t.Name(), `
-	    node_id = "`+nodeID+`"
-	    node_name = "Node `+nodeID+`"
-		data_dir = "`+dataDir+`"
+	a := NewTestAgentWithFields(t, true, TestAgent{
+		Name:    t.Name(),
+		DataDir: dataDir,
+		HCL: `
+	    node_id = "` + nodeID + `"
+	    node_name = "Node ` + nodeID + `"
+		data_dir = "` + dataDir + `"
 		server = false
 		bootstrap = false
 		enable_script_checks = true
-	`)
+	`})
 	defer os.RemoveAll(dataDir)
 	defer a.Shutdown()
 
 	check1 := &structs.HealthCheck{
-		Node:    a.Config.NodeName,
-		CheckID: "mem",
-		Name:    "memory check",
-		Status:  api.HealthPassing,
+		Node:           a.Config.NodeName,
+		CheckID:        "mem",
+		Name:           "memory check",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
 	// First persist the check
@@ -2226,10 +2239,13 @@ func TestAgent_PurgeCheckOnDuplicate(t *testing.T) {
 	a.Shutdown()
 
 	// Start again with the check registered in config
-	a2 := NewTestAgent(t, t.Name()+"-a2", `
-	    node_id = "`+nodeID+`"
-	    node_name = "Node `+nodeID+`"
-		data_dir = "`+dataDir+`"
+	a2 := NewTestAgentWithFields(t, true, TestAgent{
+		Name:    t.Name() + "-a2",
+		DataDir: dataDir,
+		HCL: `
+	    node_id = "` + nodeID + `"
+	    node_name = "Node ` + nodeID + `"
+		data_dir = "` + dataDir + `"
 		server = false
 		bootstrap = false
 		enable_script_checks = true
@@ -2240,7 +2256,7 @@ func TestAgent_PurgeCheckOnDuplicate(t *testing.T) {
 			args = ["/bin/check-redis.py"]
 			interval = "30s"
 		}
-	`)
+	`})
 	defer a2.Shutdown()
 
 	file := filepath.Join(dataDir, checksDir, checkIDHash(check1.CheckID))
@@ -2252,11 +2268,12 @@ func TestAgent_PurgeCheckOnDuplicate(t *testing.T) {
 		t.Fatalf("missing check registration")
 	}
 	expected := &structs.HealthCheck{
-		Node:    a2.Config.NodeName,
-		CheckID: "mem",
-		Name:    "memory check",
-		Status:  api.HealthCritical,
-		Notes:   "my cool notes",
+		Node:           a2.Config.NodeName,
+		CheckID:        "mem",
+		Name:           "memory check",
+		Status:         api.HealthCritical,
+		Notes:          "my cool notes",
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	if got, want := result, expected; !verify.Values(t, "", got, want) {
 		t.FailNow()

@@ -17,6 +17,7 @@ func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
 	if queryNS := req.URL.Query().Get("ns"); queryNS != "" {
 		ns = queryNS
 	}
+
 	return ns
 }
 

@@ -2180,6 +2180,8 @@ func (a *Agent) AddService(service *structs.NodeService, chkTypes []*structs.Che
 func (a *Agent) addServiceLocked(req *addServiceRequest) error {
 	req.fixupForAddServiceLocked()
 
+	req.service.EnterpriseMeta.Normalize()
+
 	if err := a.validateService(req.service, req.chkTypes); err != nil {
 		return err
 	}
@@ -2280,15 +2282,16 @@ func (a *Agent) addServiceInternal(req *addServiceRequest) error {
 			name = fmt.Sprintf("Service '%s' check", service.Service)
 		}
 		check := &structs.HealthCheck{
-			Node:        a.config.NodeName,
-			CheckID:     types.CheckID(checkID),
-			Name:        name,
-			Status:      api.HealthCritical,
-			Notes:       chkType.Notes,
-			ServiceID:   service.ID,
-			ServiceName: service.Service,
-			ServiceTags: service.Tags,
-			Type:        chkType.Type(),
+			Node:           a.config.NodeName,
+			CheckID:        types.CheckID(checkID),
+			Name:           name,
+			Status:         api.HealthCritical,
+			Notes:          chkType.Notes,
+			ServiceID:      service.ID,
+			ServiceName:    service.Service,
+			ServiceTags:    service.Tags,
+			Type:           chkType.Type(),
+			EnterpriseMeta: service.EnterpriseMeta,
 		}
 		if chkType.Status != "" {
 			check.Status = chkType.Status
@@ -2563,6 +2566,8 @@ func (a *Agent) AddCheck(check *structs.HealthCheck, chkType *structs.CheckType,
 
 func (a *Agent) addCheckLocked(check *structs.HealthCheck, chkType *structs.CheckType, persist bool, token string, source configSource) error {
 	var service *structs.NodeService
+
+	check.EnterpriseMeta.Normalize()
 
 	if check.ServiceID != "" {
 		service = a.State.Service(check.ServiceID)

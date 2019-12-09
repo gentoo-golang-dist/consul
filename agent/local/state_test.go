@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"reflect"
 	"testing"
 	"time"
 
@@ -47,6 +46,7 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv1, "")
 	args.Service = srv1
@@ -64,6 +64,7 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 			Passing: 1,
 			Warning: 0,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv2, "")
 
@@ -85,6 +86,7 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv3, "")
 
@@ -98,6 +100,7 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 			Passing: 1,
 			Warning: 0,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	args.Service = srv4
 	if err := a.RPC("Catalog.Register", args, &out); err != nil {
@@ -115,6 +118,7 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv5, "")
 
@@ -136,6 +140,7 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 			Passing: 1,
 			Warning: 0,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.SetServiceState(&local.ServiceState{
 		Service: srv6,
@@ -175,25 +180,15 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 		serv.CreateIndex, serv.ModifyIndex = 0, 0
 		switch id {
 		case "mysql":
-			if !reflect.DeepEqual(serv, srv1) {
-				t.Fatalf("bad: %v %v", serv, srv1)
-			}
+			require.Equal(t, srv1, serv)
 		case "redis":
-			if !reflect.DeepEqual(serv, srv2) {
-				t.Fatalf("bad: %#v %#v", serv, srv2)
-			}
+			require.Equal(t, srv2, serv)
 		case "web":
-			if !reflect.DeepEqual(serv, srv3) {
-				t.Fatalf("bad: %v %v", serv, srv3)
-			}
+			require.Equal(t, srv3, serv)
 		case "api":
-			if !reflect.DeepEqual(serv, srv5) {
-				t.Fatalf("bad: %v %v", serv, srv5)
-			}
+			require.Equal(t, srv5, serv)
 		case "cache":
-			if !reflect.DeepEqual(serv, srv6) {
-				t.Fatalf("bad: %v %v", serv, srv6)
-			}
+			require.Equal(t, srv6, serv)
 		case structs.ConsulServiceID:
 			// ignore
 		default:
@@ -226,21 +221,13 @@ func TestAgentAntiEntropy_Services(t *testing.T) {
 		serv.CreateIndex, serv.ModifyIndex = 0, 0
 		switch id {
 		case "mysql":
-			if !reflect.DeepEqual(serv, srv1) {
-				t.Fatalf("bad: %v %v", serv, srv1)
-			}
+			require.Equal(t, srv1, serv)
 		case "redis":
-			if !reflect.DeepEqual(serv, srv2) {
-				t.Fatalf("bad: %#v %#v", serv, srv2)
-			}
+			require.Equal(t, srv2, serv)
 		case "web":
-			if !reflect.DeepEqual(serv, srv3) {
-				t.Fatalf("bad: %v %v", serv, srv3)
-			}
+			require.Equal(t, srv3, serv)
 		case "cache":
-			if !reflect.DeepEqual(serv, srv6) {
-				t.Fatalf("bad: %v %v", serv, srv6)
-			}
+			require.Equal(t, srv6, serv)
 		case structs.ConsulServiceID:
 			// ignore
 		default:
@@ -280,6 +267,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv1, "")
 	args.Service = srv1
@@ -296,6 +284,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 			Passing: 1,
 			Warning: 0,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv2, "")
 
@@ -316,6 +305,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv3, "")
 
@@ -330,6 +320,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 			Passing: 1,
 			Warning: 0,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	args.Service = srv4
 	assert.Nil(a.RPC("Catalog.Register", args, &out))
@@ -345,6 +336,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.SetServiceState(&local.ServiceState{
 		Service: srv5,
@@ -608,6 +600,7 @@ func TestAgentAntiEntropy_EnableTagOverride(t *testing.T) {
 						Passing: 1,
 						Warning: 1,
 					},
+					EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 				}
 				assert.Equal(r, want, got)
 			case "svc_id2":
@@ -840,9 +833,7 @@ func TestAgentAntiEntropy_Services_ACLDeny(t *testing.T) {
 			case "mysql":
 				t.Fatalf("should not be permitted")
 			case "api":
-				if !reflect.DeepEqual(serv, srv2) {
-					t.Fatalf("bad: %#v %#v", serv, srv2)
-				}
+				require.Equal(t, srv2, serv)
 			case structs.ConsulServiceID:
 				// ignore
 			default:
@@ -922,10 +913,11 @@ func TestAgentAntiEntropy_Checks(t *testing.T) {
 	// Exists both, same (noop)
 	var out struct{}
 	chk1 := &structs.HealthCheck{
-		Node:    a.Config.NodeName,
-		CheckID: "mysql",
-		Name:    "mysql",
-		Status:  api.HealthPassing,
+		Node:           a.Config.NodeName,
+		CheckID:        "mysql",
+		Name:           "mysql",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddCheck(chk1, "")
 	args.Check = chk1
@@ -935,10 +927,11 @@ func TestAgentAntiEntropy_Checks(t *testing.T) {
 
 	// Exists both, different (update)
 	chk2 := &structs.HealthCheck{
-		Node:    a.Config.NodeName,
-		CheckID: "redis",
-		Name:    "redis",
-		Status:  api.HealthPassing,
+		Node:           a.Config.NodeName,
+		CheckID:        "redis",
+		Name:           "redis",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddCheck(chk2, "")
 
@@ -952,19 +945,21 @@ func TestAgentAntiEntropy_Checks(t *testing.T) {
 
 	// Exists local (create)
 	chk3 := &structs.HealthCheck{
-		Node:    a.Config.NodeName,
-		CheckID: "web",
-		Name:    "web",
-		Status:  api.HealthPassing,
+		Node:           a.Config.NodeName,
+		CheckID:        "web",
+		Name:           "web",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddCheck(chk3, "")
 
 	// Exists remote (delete)
 	chk4 := &structs.HealthCheck{
-		Node:    a.Config.NodeName,
-		CheckID: "lb",
-		Name:    "lb",
-		Status:  api.HealthPassing,
+		Node:           a.Config.NodeName,
+		CheckID:        "lb",
+		Name:           "lb",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	args.Check = chk4
 	if err := a.RPC("Catalog.Register", args, &out); err != nil {
@@ -973,10 +968,11 @@ func TestAgentAntiEntropy_Checks(t *testing.T) {
 
 	// Exists local, in sync, remote missing (create)
 	chk5 := &structs.HealthCheck{
-		Node:    a.Config.NodeName,
-		CheckID: "cache",
-		Name:    "cache",
-		Status:  api.HealthPassing,
+		Node:           a.Config.NodeName,
+		CheckID:        "cache",
+		Name:           "cache",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.SetCheckState(&local.CheckState{
 		Check:  chk5,
@@ -1008,21 +1004,13 @@ func TestAgentAntiEntropy_Checks(t *testing.T) {
 		chk.CreateIndex, chk.ModifyIndex = 0, 0
 		switch chk.CheckID {
 		case "mysql":
-			if !reflect.DeepEqual(chk, chk1) {
-				t.Fatalf("bad: %v %v", chk, chk1)
-			}
+			require.Equal(t, chk, chk1)
 		case "redis":
-			if !reflect.DeepEqual(chk, chk2) {
-				t.Fatalf("bad: %v %v", chk, chk2)
-			}
+			require.Equal(t, chk, chk2)
 		case "web":
-			if !reflect.DeepEqual(chk, chk3) {
-				t.Fatalf("bad: %v %v", chk, chk3)
-			}
+			require.Equal(t, chk, chk3)
 		case "cache":
-			if !reflect.DeepEqual(chk, chk5) {
-				t.Fatalf("bad: %v %v", chk, chk5)
-			}
+			require.Equal(t, chk, chk5)
 		case "serfHealth":
 			// ignore
 		default:
@@ -1076,17 +1064,11 @@ func TestAgentAntiEntropy_Checks(t *testing.T) {
 		chk.CreateIndex, chk.ModifyIndex = 0, 0
 		switch chk.CheckID {
 		case "mysql":
-			if !reflect.DeepEqual(chk, chk1) {
-				t.Fatalf("bad: %v %v", chk, chk1)
-			}
+			require.Equal(t, chk1, chk)
 		case "web":
-			if !reflect.DeepEqual(chk, chk3) {
-				t.Fatalf("bad: %v %v", chk, chk3)
-			}
+			require.Equal(t, chk3, chk)
 		case "cache":
-			if !reflect.DeepEqual(chk, chk5) {
-				t.Fatalf("bad: %v %v", chk, chk5)
-			}
+			require.Equal(t, chk5, chk)
 		case "serfHealth":
 			// ignore
 		default:
@@ -1142,6 +1124,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv1, "root")
 	srv2 := &structs.NodeService{
@@ -1153,6 +1136,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny(t *testing.T) {
 			Passing: 1,
 			Warning: 1,
 		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddService(srv2, "root")
 
@@ -1184,13 +1168,9 @@ func TestAgentAntiEntropy_Checks_ACLDeny(t *testing.T) {
 			serv.CreateIndex, serv.ModifyIndex = 0, 0
 			switch id {
 			case "mysql":
-				if !reflect.DeepEqual(serv, srv1) {
-					t.Fatalf("bad: %#v %#v", serv, srv1)
-				}
+				require.Equal(t, srv1, serv)
 			case "api":
-				if !reflect.DeepEqual(serv, srv2) {
-					t.Fatalf("bad: %#v %#v", serv, srv2)
-				}
+				require.Equal(t, srv2, serv)
 			case structs.ConsulServiceID:
 				// ignore
 			default:
@@ -1205,25 +1185,27 @@ func TestAgentAntiEntropy_Checks_ACLDeny(t *testing.T) {
 
 	// This check won't be allowed.
 	chk1 := &structs.HealthCheck{
-		Node:        a.Config.NodeName,
-		ServiceID:   "mysql",
-		ServiceName: "mysql",
-		ServiceTags: []string{"master"},
-		CheckID:     "mysql-check",
-		Name:        "mysql",
-		Status:      api.HealthPassing,
+		Node:           a.Config.NodeName,
+		ServiceID:      "mysql",
+		ServiceName:    "mysql",
+		ServiceTags:    []string{"master"},
+		CheckID:        "mysql-check",
+		Name:           "mysql",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddCheck(chk1, token)
 
 	// This one will be allowed.
 	chk2 := &structs.HealthCheck{
-		Node:        a.Config.NodeName,
-		ServiceID:   "api",
-		ServiceName: "api",
-		ServiceTags: []string{"foo"},
-		CheckID:     "api-check",
-		Name:        "api",
-		Status:      api.HealthPassing,
+		Node:           a.Config.NodeName,
+		ServiceID:      "api",
+		ServiceName:    "api",
+		ServiceTags:    []string{"foo"},
+		CheckID:        "api-check",
+		Name:           "api",
+		Status:         api.HealthPassing,
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 	a.State.AddCheck(chk2, token)
 
@@ -1256,9 +1238,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny(t *testing.T) {
 		case "mysql-check":
 			t.Fatalf("should not be permitted")
 		case "api-check":
-			if !reflect.DeepEqual(chk, chk2) {
-				t.Fatalf("bad: %v %v", chk, chk2)
-			}
+			require.Equal(t, chk, chk2)
 		case "serfHealth":
 			// ignore
 		default:
@@ -1621,11 +1601,9 @@ func TestAgentAntiEntropy_NodeInfo(t *testing.T) {
 	addrs := services.NodeServices.Node.TaggedAddresses
 	meta := services.NodeServices.Node.Meta
 	delete(meta, structs.MetaSegmentKey) // Added later, not in config.
-	if id != a.Config.NodeID ||
-		!reflect.DeepEqual(addrs, a.Config.TaggedAddresses) ||
-		!reflect.DeepEqual(meta, a.Config.NodeMeta) {
-		t.Fatalf("bad: %v", services.NodeServices.Node)
-	}
+	require.Equal(t, a.Config.NodeID, id)
+	require.Equal(t, a.Config.TaggedAddresses, addrs)
+	require.Equal(t, a.Config.NodeMeta, meta)
 
 	// Blow away the catalog version of the node info
 	if err := a.RPC("Catalog.Register", args, &out); err != nil {
@@ -1646,11 +1624,9 @@ func TestAgentAntiEntropy_NodeInfo(t *testing.T) {
 		addrs := services.NodeServices.Node.TaggedAddresses
 		meta := services.NodeServices.Node.Meta
 		delete(meta, structs.MetaSegmentKey) // Added later, not in config.
-		if id != nodeID ||
-			!reflect.DeepEqual(addrs, a.Config.TaggedAddresses) ||
-			!reflect.DeepEqual(meta, nodeMeta) {
-			t.Fatalf("bad: %v", services.NodeServices.Node)
-		}
+		require.Equal(t, nodeID, id)
+		require.Equal(t, a.Config.TaggedAddresses, addrs)
+		require.Equal(t, nodeMeta, meta)
 	}
 }
 
@@ -1791,9 +1767,9 @@ func TestAgent_AddCheckFailure(t *testing.T) {
 		Status:    api.HealthPassing,
 	}
 	wantErr := errors.New(`Check "redis:1" refers to non-existent service "redis"`)
-	if got, want := l.AddCheck(chk, ""), wantErr; !reflect.DeepEqual(got, want) {
-		t.Fatalf("got error %q want %q", got, want)
-	}
+
+	got := l.AddCheck(chk, "")
+	require.Equal(t, wantErr, got)
 }
 
 func TestAgent_AliasCheck(t *testing.T) {

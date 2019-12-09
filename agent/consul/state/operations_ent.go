@@ -3,8 +3,9 @@
 package state
 
 import (
-	"github.com/hashicorp/consul/agent/agentpb"
 	"strings"
+
+	"github.com/hashicorp/consul/agent/agentpb"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
@@ -20,16 +21,19 @@ func firstWithTxn(tx *memdb.Txn,
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
-	return tx.First(table, index, ns, idxVal)
+	return tx.First(table, index, entMeta.NamespaceOrDefault(), idxVal)
 }
 
 func firstWatchWithTxn(tx *memdb.Txn,
 	table, index, idxVal string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+	return tx.FirstWatch(table, index, entMeta.NamespaceOrDefault(), idxVal)
+}
 
-	ns := entMeta.NamespaceOrDefault()
-	ns = strings.ToLower(ns)
-
-	return tx.FirstWatch(table, index, ns, idxVal)
+func firstWatchCompoundWithTxn(tx *memdb.Txn,
+	table, index string, entMeta *structs.EnterpriseMeta, idxVals ...interface{}) (<-chan struct{}, interface{}, error) {
+	args := []interface{}{entMeta.NamespaceOrDefault()}
+	args = append(args, idxVals...)
+	return tx.FirstWatch(table, index, args...)
 }
 
 // This should only be called when multiple values are expected, like when listing items
@@ -44,4 +48,11 @@ func getWithTxn(tx *memdb.Txn,
 		return tx.Get(table, index, idxVal)
 	}
 	return tx.Get(table, index, ns, idxVal)
+}
+
+func getCompoundWithTxn(tx *memdb.Txn, table, index string,
+	entMeta *structs.EnterpriseMeta, idxVals ...interface{}) (memdb.ResultIterator, error) {
+	args := []interface{}{entMeta.NamespaceOrDefault()}
+	args = append(args, idxVals...)
+	return tx.Get(table, index, args...)
 }

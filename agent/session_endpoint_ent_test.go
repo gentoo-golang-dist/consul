@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func insertTestNamespace(t *testing.T, a *TestAgent, ns string) {
@@ -64,10 +65,38 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
+	insertTestNamespace(t, a, "foo")
+
 	node := &structs.RegisterRequest{
 		Datacenter: "dc1",
 		Node:       a.Config.NodeName,
 		Address:    "127.0.0.1",
+		Service: &structs.NodeService{
+			ID:             "foo-svc",
+			Service:        "foo-svc",
+			Port:           1234,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		},
+		Check: &structs.HealthCheck{
+			CheckID:        "foo-svc",
+			Node:           a.Config.NodeName,
+			Name:           "foo-svc",
+			ServiceID:      "foo-svc",
+			Status:         api.HealthPassing,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		},
+	}
+
+	var out struct{}
+	if err := a.RPC("Catalog.Register", node, &out); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	svc2 := &structs.RegisterRequest{
+		Datacenter:     "dc1",
+		Node:           a.Config.NodeName,
+		Address:        "127.0.0.1",
+		SkipNodeUpdate: true,
 		Check: &structs.HealthCheck{
 			CheckID:   "consul",
 			Node:      a.Config.NodeName,
@@ -77,11 +106,9 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 		},
 	}
 
-	var out struct{}
-	if err := a.RPC("Catalog.Register", node, &out); err != nil {
+	if err := a.RPC("Catalog.Register", svc2, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	insertTestNamespace(t, a, "foo")
 
 	// Create a session in a custom namespace
 	retry.Run(t, func(r *retry.R) {
@@ -90,7 +117,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 		raw := map[string]interface{}{
 			"Name":      "my-cool-session",
 			"Node":      a.Config.NodeName,
-			"Checks":    []types.CheckID{structs.SerfCheckID, "consul"},
+			"Checks":    []types.CheckID{structs.SerfCheckID, "foo-svc"},
 			"LockDelay": "20s",
 		}
 		enc.Encode(raw)
@@ -106,7 +133,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			ID:             obj.(sessionCreateResponse).ID,
 			Name:           "my-cool-session",
 			Node:           a.Config.NodeName,
-			Checks:         []types.CheckID{structs.SerfCheckID, "consul"},
+			Checks:         []types.CheckID{structs.SerfCheckID, "foo-svc"},
 			LockDelay:      20 * time.Second,
 			Behavior:       structs.SessionKeysRelease,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
@@ -158,9 +185,7 @@ func TestSessionDestroy_Namespaced(t *testing.T) {
 	req, _ := http.NewRequest("PUT", "/v1/session/destroy/"+id+"?ns=foo", nil)
 	resp := httptest.NewRecorder()
 	obj, err := a.srv.SessionDestroy(resp, req)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	if resp := obj.(bool); !resp {
 		t.Fatalf("should succeed")
 	}
@@ -476,6 +501,8 @@ func TestSessionsForNode_Namespaced(t *testing.T) {
 // }
 
 func makeTestNamespacedSession(t *testing.T, srv *HTTPServer, ns string) string {
+	t.Helper()
+
 	url := "/v1/session/create"
 	if ns != "" && ns != agentpb.NamespaceDefaultName {
 		url += fmt.Sprintf("?ns=%s", ns)
@@ -483,9 +510,8 @@ func makeTestNamespacedSession(t *testing.T, srv *HTTPServer, ns string) string 
 	req, _ := http.NewRequest("PUT", url, nil)
 	resp := httptest.NewRecorder()
 	obj, err := srv.SessionCreate(resp, req)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
+
 	sessResp := obj.(sessionCreateResponse)
 	return sessResp.ID
 }

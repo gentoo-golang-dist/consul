@@ -167,12 +167,27 @@ func (s *Store) sessionCreateTxn(tx *memdb.Txn, idx uint64, sess *structs.Sessio
 
 	// Go over the session checks and ensure they exist.
 	for _, checkID := range sess.Checks {
-		check, err := tx.First("checks", "id", sess.Node, string(checkID))
+		// first check for a check within the sessions namespace
+		_, check, err := firstWatchCompoundWithTxn(tx, "checks", "id", &sess.EnterpriseMeta, sess.Node, string(checkID))
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}
+
 		if check == nil {
-			return fmt.Errorf("Missing check '%s' registration", checkID)
+			// fallback to looking for a node check
+			_, raw, err := firstWatchCompoundWithTxn(tx, "checks", "id", structs.DefaultEnterpriseMeta(), sess.Node, string(checkID))
+			if err != nil {
+				return fmt.Errorf("failed check lookup: %s", err)
+			}
+
+			nodeCheck, ok := raw.(*structs.HealthCheck)
+			if ok && nodeCheck != nil && nodeCheck.ServiceID == "" && nodeCheck.ServiceName == "" {
+				check = nodeCheck
+			}
+		}
+
+		if check == nil {
+			return fmt.Errorf("Missing check '%s' registration for node %s", checkID, sess.Node)
 		}
 
 		// Check that the check is not in critical state

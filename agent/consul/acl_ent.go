@@ -15,11 +15,11 @@ import (
 	"github.com/hashicorp/consul/sentinel"
 )
 
-func (s *Server) fillReplicationEnterpriseMeta(entMeta *structs.EnterpriseMeta) {
+func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
 	if s.DatacenterSupportsNamespaces() {
-		entMeta.Namespace = agentpb.NamespaceWildcardName
+		return structs.ReplicationEnterpriseMeta()
 	} else {
-		entMeta.Namespace = agentpb.NamespaceDefaultName
+		return structs.DefaultEnterpriseMeta()
 	}
 }
 
