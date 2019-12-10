@@ -163,7 +163,7 @@ function main {
       status=$(cut -c 1 <<< "${fmod}")
       fname=$(awk '{print $2}' <<< "${fmod}" )
       
-      if ! test "go" == "${fname##*\.}" -o "proto" == "${fname##*\.}" && ! grep -q -c "website/" <<< "${fname}"
+      if ! test "go" == "${fname##*\.}" -o "proto" == "${fname##*\.}" && ! grep -q -c "website/" <<< "${fname}" && ! grep -q -c "ui-v2/" <<< "${fname}"
       then
          err "File: ${fname} differs but is not Go or website source - will not process"
          continue
