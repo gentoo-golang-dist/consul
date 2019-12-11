@@ -52,9 +52,11 @@ func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.Names
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+	if identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceRead(nsName, nil) != acl.Allow {
+	} else if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName {
+		// allow access for a token to read its own namespace
+	} else if authz != nil && authz.NamespaceRead(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -97,9 +99,9 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 	// ensure all Namespace names are lower case
 	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
-	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceWrite(req.Namespace.Name, nil) != acl.Allow {
+	} else if authz != nil && authz.NamespaceWrite(req.Namespace.Name, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -246,9 +248,9 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 
 	nsName := strings.ToLower(req.Name)
 
-	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceWrite(nsName, nil) != acl.Allow {
+	} else if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -309,7 +311,7 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 
 	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())
 
-	rule, err := n.srv.ResolveToken(req.Token)
+	identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}
@@ -325,7 +327,10 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 
 			filtered := make([]*agentpb.Namespace, 0, len(namespaces))
 			for _, ns := range namespaces {
-				if rule == nil || rule.NamespaceRead(ns.Name, nil) == acl.Allow {
+				if (identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == ns.Name) ||
+					authz == nil ||
+					authz.NamespaceRead(ns.Name, nil) == acl.Allow {
+
 					filtered = append(filtered, ns)
 				}
 			}
@@ -346,9 +351,9 @@ func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpd
 
 	nsName := strings.ToLower(req.Name)
 
-	if rule, err := n.srv.ResolveToken(req.Token); err != nil {
+	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
-	} else if rule != nil && rule.NamespaceWrite(nsName, nil) != acl.Allow {
+	} else if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 

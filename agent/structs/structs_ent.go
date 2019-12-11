@@ -67,7 +67,7 @@ func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	return strings.ToLower(m.Namespace)
 }
 
-func (m *EnterpriseMeta) MergeEnterpriseMeta(other *EnterpriseMeta) {
+func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 	if m == nil || other == nil {
 		return
 	}
@@ -126,9 +126,10 @@ func DefaultEnterpriseMeta() *EnterpriseMeta {
 // scope can define this Function on the type that embeds the EnterpriseMeta and in that implmentation it
 // can ask the embedded EnterpriseMeta to fill in its own bits.
 func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.AuthorizerContext) {
-	if m != nil {
-		ctx.Namespace = strings.ToLower(m.Namespace)
+	if ctx == nil {
+		return
 	}
+	ctx.Namespace = m.NamespaceOrDefault()
 }
 
 func (d *DirEntry) FillAuthzContext(ctx *acl.AuthorizerContext) {

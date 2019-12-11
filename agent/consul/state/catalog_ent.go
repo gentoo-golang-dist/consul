@@ -487,7 +487,7 @@ func (s *Store) validateRegisterRequestTxn(tx *memdb.Txn, args *structs.Register
 
 	namespaces := make(map[string]*structs.EnterpriseMeta)
 	if args.Service != nil {
-		args.Service.MergeEnterpriseMeta(&args.EnterpriseMeta)
+		args.Service.Merge(&args.EnterpriseMeta)
 		args.Service.EnterpriseMeta.Normalize()
 
 		ns := args.Service.NamespaceOrDefault()
@@ -500,7 +500,7 @@ func (s *Store) validateRegisterRequestTxn(tx *memdb.Txn, args *structs.Register
 	}
 
 	if args.Check != nil {
-		args.Check.MergeEnterpriseMeta(&args.EnterpriseMeta)
+		args.Check.Merge(&args.EnterpriseMeta)
 		args.Check.EnterpriseMeta.Normalize()
 
 		ns := args.Check.NamespaceOrDefault()
@@ -518,7 +518,7 @@ func (s *Store) validateRegisterRequestTxn(tx *memdb.Txn, args *structs.Register
 	}
 
 	for _, chk := range args.Checks {
-		chk.MergeEnterpriseMeta(&args.EnterpriseMeta)
+		chk.Merge(&args.EnterpriseMeta)
 		chk.EnterpriseMeta.Normalize()
 		ns := chk.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists

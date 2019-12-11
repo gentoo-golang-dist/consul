@@ -3,11 +3,13 @@
 package consul
 
 import (
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
@@ -729,4 +731,120 @@ namespace "foo" {
 	if err := msgpackrpc.CallWithCodec(codec, "Session.Renew", &renewR, &session); err != nil {
 		t.Fatalf("err: %v", err)
 	}
+}
+
+func TestSessions_Enterprise_InferNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+
+	dir, srv := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = masterToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+
+	codec := rpcClient(t, srv)
+
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	waitForLeaderEstablishment(t, srv)
+
+	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{
+			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+		}
+	})
+	require.NoError(t, err)
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	var sessionID string
+
+	t.Run("Apply", func(t *testing.T) {
+		request := structs.SessionRequest{
+			Datacenter: "dc1",
+			Op:         structs.SessionCreate,
+			Session: structs.Session{
+				Node: srv.config.NodeName,
+				Name: "infer",
+				TTL:  "20s",
+			},
+			WriteRequest: structs.WriteRequest{Token: fooToken.SecretID},
+		}
+
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.Apply", &request, &sessionID))
+
+		_, sess, err := srv.fsm.State().SessionGet(nil, sessionID, &fooMeta)
+		require.NoError(t, err)
+		require.NotNil(t, sess)
+		require.Equal(t, "foo", sess.Namespace)
+	})
+
+	t.Run("Get", func(t *testing.T) {
+		request := structs.SessionSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+			SessionID:    sessionID,
+		}
+
+		var out structs.IndexedSessions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.Get", &request, &out))
+		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
+		require.Equal(t, "infer", out.Sessions[0].Name)
+		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("List", func(t *testing.T) {
+		request := structs.SessionSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var out structs.IndexedSessions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.List", &request, &out))
+		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
+		require.Equal(t, "infer", out.Sessions[0].Name)
+		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("NodeSessions", func(t *testing.T) {
+		request := structs.NodeSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+			Node:         srv.config.NodeName,
+		}
+
+		var out structs.IndexedSessions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.NodeSessions", &request, &out))
+		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
+		require.Equal(t, "infer", out.Sessions[0].Name)
+		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("Renew", func(t *testing.T) {
+		request := structs.SessionSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+			SessionID:    sessionID,
+		}
+
+		var out structs.IndexedSessions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.Renew", &request, &out))
+		// the validation here is pretty thin and we are relying on the fact that the Sessions
+		// field only gets set when the session was found (meaning that the ent meta was matched)
+		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
+		require.Equal(t, "infer", out.Sessions[0].Name)
+		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+	})
 }
