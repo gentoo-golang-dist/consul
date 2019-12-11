@@ -8,10 +8,10 @@ const (
 	ResourceNamespace Resource = "namespace"
 )
 
-// EnterpriseAuthorizerContext contains extra information that can be
+// AuthorizerContext contains extra information that can be
 // used in the determination of an ACL enforcement decision but
 // specific to Consul Enterprise features
-type EnterpriseAuthorizerContext struct {
+type AuthorizerContext struct {
 	Scope     sentinel.ScopeFn
 	Namespace string
 }
@@ -20,11 +20,11 @@ type EnterpriseAuthorizerContext struct {
 // that an Authorizer must implement for Consul Enterprise specific
 // features.
 type EnterpriseAuthorizer interface {
-	NamespaceRead(string, *EnterpriseAuthorizerContext) EnforcementDecision
-	NamespaceWrite(string, *EnterpriseAuthorizerContext) EnforcementDecision
+	NamespaceRead(string, *AuthorizerContext) EnforcementDecision
+	NamespaceWrite(string, *AuthorizerContext) EnforcementDecision
 }
 
-func EnforceEnterprise(authz Authorizer, rsc Resource, segment string, access string, ctx *EnterpriseAuthorizerContext) (bool, EnforcementDecision, error) {
+func EnforceEnterprise(authz Authorizer, rsc Resource, segment string, access string, ctx *AuthorizerContext) (bool, EnforcementDecision, error) {
 	switch rsc {
 	case ResourceNamespace:
 		switch access {

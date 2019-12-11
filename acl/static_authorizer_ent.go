@@ -2,14 +2,14 @@
 
 package acl
 
-func (s *StaticAuthorizer) NamespaceRead(string, *EnterpriseAuthorizerContext) EnforcementDecision {
+func (s *StaticAuthorizer) NamespaceRead(string, *AuthorizerContext) EnforcementDecision {
 	if s.defaultAllow {
 		return Allow
 	}
 	return Deny
 }
 
-func (s *StaticAuthorizer) NamespaceWrite(string, *EnterpriseAuthorizerContext) EnforcementDecision {
+func (s *StaticAuthorizer) NamespaceWrite(string, *AuthorizerContext) EnforcementDecision {
 	if s.defaultAllow {
 		return Allow
 	}

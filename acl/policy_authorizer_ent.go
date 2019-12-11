@@ -21,7 +21,7 @@ func (authz *enterprisePolicyAuthorizer) init(conf *EnterpriseACLConfig) {
 	}
 }
 
-func (authz *enterprisePolicyAuthorizer) enforce(rule *EnterpriseRule, entCtx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (authz *enterprisePolicyAuthorizer) enforce(rule *EnterpriseRule, entCtx *AuthorizerContext) EnforcementDecision {
 	var scopeFn sentinel.ScopeFn
 	if entCtx != nil {
 		scopeFn = entCtx.Scope
@@ -60,18 +60,18 @@ func (authz *enterprisePolicyAuthorizer) executeCodePolicy(rule *EnterpriseRule,
 	return Deny
 }
 
-func (p *policyAuthorizer) NamespaceRead(string, *EnterpriseAuthorizerContext) EnforcementDecision {
+func (p *policyAuthorizer) NamespaceRead(string, *AuthorizerContext) EnforcementDecision {
 	// This should never be hit but just in case we want to enforce operator:read access which
 	// would be slightly more strict than allowing operator:read OR any read access within the namespace
 	return enforce(p.operatorRule.access, AccessRead)
 }
 
-func (p *policyAuthorizer) NamespaceWrite(string, *EnterpriseAuthorizerContext) EnforcementDecision {
+func (p *policyAuthorizer) NamespaceWrite(string, *AuthorizerContext) EnforcementDecision {
 	return enforce(p.operatorRule.access, AccessWrite)
 }
 
 type namespaceAuthorizer struct {
-	// defaultNamespace to use when the EnterpriseAuthorizerContext hasn't set the Namespace field
+	// defaultNamespace to use when the AuthorizerContext hasn't set the Namespace field
 	config *EnterpriseACLConfig
 	// namespaces contains the embedded policyAuthorizers for individual namespaces
 	namespaces *radix.Tree
@@ -147,7 +147,7 @@ func newNamespaceAuthorizer(policies []*Policy, entConfig *EnterpriseACLConfig) 
 	return authz, nil
 }
 
-func (n *namespaceAuthorizer) targetNamespace(ctx *EnterpriseAuthorizerContext) string {
+func (n *namespaceAuthorizer) targetNamespace(ctx *AuthorizerContext) string {
 	if ctx != nil && ctx.Namespace != "" {
 		return ctx.Namespace
 	}
@@ -236,7 +236,7 @@ func (n *namespaceAuthorizer) anyAllowed(auth func(Authorizer) EnforcementDecisi
 }
 
 // ACLRead checks for permission to list all the ACLs
-func (n *namespaceAuthorizer) ACLRead(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecision {
 	ns := n.targetNamespace(ctx)
 
 	// When a wildcard NS is requested we check if any of the per-NS authorizers would grant ACLRead
@@ -265,7 +265,7 @@ func (n *namespaceAuthorizer) ACLRead(ctx *EnterpriseAuthorizerContext) Enforcem
 }
 
 // ACLWrite checks for permission to manipulate ACLs
-func (n *namespaceAuthorizer) ACLWrite(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) ACLWrite(ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ACLWrite(ctx); decision != Default {
@@ -282,7 +282,7 @@ func (n *namespaceAuthorizer) ACLWrite(ctx *EnterpriseAuthorizerContext) Enforce
 
 // AgentRead checks for permission to read from agent endpoints for a
 // given node.
-func (n *namespaceAuthorizer) AgentRead(node string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) AgentRead(node string, ctx *AuthorizerContext) EnforcementDecision {
 	// agent rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -293,7 +293,7 @@ func (n *namespaceAuthorizer) AgentRead(node string, ctx *EnterpriseAuthorizerCo
 
 // AgentWrite checks for permission to make changes via agent endpoints
 // for a given node.
-func (n *namespaceAuthorizer) AgentWrite(node string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) AgentWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
 	// agent rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -303,7 +303,7 @@ func (n *namespaceAuthorizer) AgentWrite(node string, ctx *EnterpriseAuthorizerC
 }
 
 // EventRead determines if a specific event can be queried.
-func (n *namespaceAuthorizer) EventRead(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) EventRead(name string, ctx *AuthorizerContext) EnforcementDecision {
 	// event rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -313,7 +313,7 @@ func (n *namespaceAuthorizer) EventRead(name string, ctx *EnterpriseAuthorizerCo
 }
 
 // EventWrite determines if a specific event may be fired.
-func (n *namespaceAuthorizer) EventWrite(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) EventWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
 	// event rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -324,13 +324,13 @@ func (n *namespaceAuthorizer) EventWrite(name string, ctx *EnterpriseAuthorizerC
 
 // IntentionDefaultAllow determines the default authorized behavior
 // when no intentions match a Connect request.
-func (n *namespaceAuthorizer) IntentionDefaultAllow(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) IntentionDefaultAllow(ctx *AuthorizerContext) EnforcementDecision {
 	// this only makes sense to defer to some default root policy
 	return Default
 }
 
 // IntentionRead determines if a specific intention can be read.
-func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionRead(prefix, ctx); decision != Default {
@@ -347,7 +347,7 @@ func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *EnterpriseAuthor
 
 // IntentionWrite determines if a specific intention can be
 // created, modified, or deleted.
-func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionWrite(prefix, ctx); decision != Default {
@@ -363,7 +363,7 @@ func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *EnterpriseAutho
 }
 
 // KeyList checks for permission to list keys under a prefix
-func (n *namespaceAuthorizer) KeyList(keyPrefix string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) KeyList(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyList(keyPrefix, ctx); decision != Default {
@@ -379,7 +379,7 @@ func (n *namespaceAuthorizer) KeyList(keyPrefix string, ctx *EnterpriseAuthorize
 }
 
 // KeyRead checks for permission to read a given key
-func (n *namespaceAuthorizer) KeyRead(key string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) KeyRead(key string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyRead(key, ctx); decision != Default {
@@ -395,7 +395,7 @@ func (n *namespaceAuthorizer) KeyRead(key string, ctx *EnterpriseAuthorizerConte
 }
 
 // KeyWrite checks for permission to write a given key
-func (n *namespaceAuthorizer) KeyWrite(key string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) KeyWrite(key string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyWrite(key, ctx); decision != Default {
@@ -413,7 +413,7 @@ func (n *namespaceAuthorizer) KeyWrite(key string, ctx *EnterpriseAuthorizerCont
 // KeyWritePrefix checks for permission to write to an
 // entire key prefix. This means there must be no sub-policies
 // that deny a write.
-func (n *namespaceAuthorizer) KeyWritePrefix(keyPrefix string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) KeyWritePrefix(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyWritePrefix(keyPrefix, ctx); decision != Default {
@@ -430,7 +430,7 @@ func (n *namespaceAuthorizer) KeyWritePrefix(keyPrefix string, ctx *EnterpriseAu
 
 // KeyringRead determines if the encryption keyring used in
 // the gossip layer can be read.
-func (n *namespaceAuthorizer) KeyringRead(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) KeyringRead(ctx *AuthorizerContext) EnforcementDecision {
 	// keyring rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -440,7 +440,7 @@ func (n *namespaceAuthorizer) KeyringRead(ctx *EnterpriseAuthorizerContext) Enfo
 }
 
 // KeyringWrite determines if the keyring can be manipulated
-func (n *namespaceAuthorizer) KeyringWrite(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) KeyringWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// keyring rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -450,7 +450,7 @@ func (n *namespaceAuthorizer) KeyringWrite(ctx *EnterpriseAuthorizerContext) Enf
 }
 
 // NodeRead checks for permission to read (discover) a given node.
-func (n *namespaceAuthorizer) NodeRead(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) NodeRead(name string, ctx *AuthorizerContext) EnforcementDecision {
 	ns := n.targetNamespace(ctx)
 
 	// When a wildcard NS is requested we check if any of the per-NS authorizers would grant NodeRead
@@ -480,7 +480,7 @@ func (n *namespaceAuthorizer) NodeRead(name string, ctx *EnterpriseAuthorizerCon
 }
 
 // NodeWrite checks for permission to create or update (register) given node.
-func (n *namespaceAuthorizer) NodeWrite(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
 	// NodeWrite can only be granted in the default namespace but we allow other namespaces to be set in the
 	// ctx because its likely that the same ctx could also be used for validating access to write to a service
 
@@ -494,7 +494,7 @@ func (n *namespaceAuthorizer) NodeWrite(name string, ctx *EnterpriseAuthorizerCo
 }
 
 // OperatorRead determines if the read-only Consul operator functions can be used.
-func (n *namespaceAuthorizer) OperatorRead(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDecision {
 	// operator rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -504,7 +504,7 @@ func (n *namespaceAuthorizer) OperatorRead(ctx *EnterpriseAuthorizerContext) Enf
 }
 
 // OperatorWrite determines if the state-changing Consul operator functions can be used.
-func (n *namespaceAuthorizer) OperatorWrite(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// operator rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -516,7 +516,7 @@ func (n *namespaceAuthorizer) OperatorWrite(ctx *EnterpriseAuthorizerContext) En
 
 // PreparedQueryRead determines if a specific prepared query can be read
 // to show its contents (this is not used for execution).
-func (n *namespaceAuthorizer) PreparedQueryRead(query string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) PreparedQueryRead(query string, ctx *AuthorizerContext) EnforcementDecision {
 	// prepared query rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -527,7 +527,7 @@ func (n *namespaceAuthorizer) PreparedQueryRead(query string, ctx *EnterpriseAut
 
 // PreparedQueryWrite determines if a specific prepared query can be
 // created, modified, or deleted.
-func (n *namespaceAuthorizer) PreparedQueryWrite(query string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerContext) EnforcementDecision {
 	// prepared query rules are only allowed in the default namespace
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
@@ -538,7 +538,7 @@ func (n *namespaceAuthorizer) PreparedQueryWrite(query string, ctx *EnterpriseAu
 }
 
 // ServiceRead checks for permission to read a given service
-func (n *namespaceAuthorizer) ServiceRead(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceRead(name, ctx); decision != Default {
@@ -555,7 +555,7 @@ func (n *namespaceAuthorizer) ServiceRead(name string, ctx *EnterpriseAuthorizer
 
 // ServiceWrite checks for permission to create or update a given
 // service
-func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceWrite(name, ctx); decision != Default {
@@ -571,7 +571,7 @@ func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *EnterpriseAuthorize
 }
 
 // SessionRead checks for permission to read sessions for a given node.
-func (n *namespaceAuthorizer) SessionRead(node string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) SessionRead(node string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.SessionRead(node, ctx); decision != Default {
@@ -587,7 +587,7 @@ func (n *namespaceAuthorizer) SessionRead(node string, ctx *EnterpriseAuthorizer
 }
 
 // SessionWrite checks for permission to create sessions for a given node.
-func (n *namespaceAuthorizer) SessionWrite(node string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) SessionWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.SessionWrite(node, ctx); decision != Default {
@@ -603,7 +603,7 @@ func (n *namespaceAuthorizer) SessionWrite(node string, ctx *EnterpriseAuthorize
 }
 
 // Snapshot checks for permission to take and restore snapshots.
-func (n *namespaceAuthorizer) Snapshot(ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecision {
 	// Snapshotting still requires acl:write because it will contain token secrets
 	// We cannot just call n.ACLWrite because ACLs can be namespaced where Snapshotting happens
 	// universally. Therefore we only consider ACL permissions defined within the default Namespace.
@@ -615,7 +615,7 @@ func (n *namespaceAuthorizer) Snapshot(ctx *EnterpriseAuthorizerContext) Enforce
 }
 
 // NamespaceRead checks for permissions to read or list namespaces
-func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) EnforcementDecision {
 	// default to the OperatorRead access
 	decision := n.OperatorRead(ctx)
 
@@ -634,6 +634,6 @@ func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *EnterpriseAuthorizer
 }
 
 // NamespaceWrite checks for permissions to create, update or delete namespaces
-func (n *namespaceAuthorizer) NamespaceWrite(ns string, ctx *EnterpriseAuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) EnforcementDecision {
 	return n.OperatorWrite(ctx)
 }

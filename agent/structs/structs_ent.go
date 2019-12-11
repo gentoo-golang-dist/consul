@@ -120,18 +120,18 @@ func DefaultEnterpriseMeta() *EnterpriseMeta {
 	return defaultEnterpriseMeta
 }
 
-// FillAuthzContext is used to fill in bits of the ACL EnterpriseAuthorizerContext. This fills in values
+// FillAuthzContext is used to fill in bits of the ACL AuthorizerContext. This fills in values
 // in an existing struct instead of allocating and returning a new one to avoid lots of extra allocations
 // during ACL enforcement. It also will be easier to layer these up so that data that needs a Sentinel
 // scope can define this Function on the type that embeds the EnterpriseMeta and in that implmentation it
 // can ask the embedded EnterpriseMeta to fill in its own bits.
-func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if m != nil {
 		ctx.Namespace = strings.ToLower(m.Namespace)
 	}
 }
 
-func (d *DirEntry) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+func (d *DirEntry) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
 	}
@@ -142,7 +142,7 @@ func (d *DirEntry) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 	d.EnterpriseMeta.FillAuthzContext(ctx)
 }
 
-func (r *RegisterRequest) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	node := &api.Node{
 		ID:              string(r.ID),
 		Node:            r.Node,
@@ -200,7 +200,7 @@ func (r *RegisterRequest) GetEnterpriseMeta() *EnterpriseMeta {
 	return defaultEnterpriseMeta
 }
 
-func (op *TxnNodeOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
 	}
@@ -223,7 +223,7 @@ func (op *TxnNodeOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 	}
 }
 
-func (op *TxnServiceOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+func (op *TxnServiceOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
 	}
@@ -253,7 +253,7 @@ func (op *TxnServiceOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
 	}
 }
 
-func (op *TxnCheckOp) FillAuthzContext(ctx *acl.EnterpriseAuthorizerContext) {
+func (op *TxnCheckOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
 	}

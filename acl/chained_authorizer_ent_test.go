@@ -4,11 +4,11 @@ package acl
 
 import "testing"
 
-func (authz testAuthorizer) NamespaceRead(string, *EnterpriseAuthorizerContext) EnforcementDecision {
+func (authz testAuthorizer) NamespaceRead(string, *AuthorizerContext) EnforcementDecision {
 	return EnforcementDecision(authz)
 }
 
-func (authz testAuthorizer) NamespaceWrite(string, *EnterpriseAuthorizerContext) EnforcementDecision {
+func (authz testAuthorizer) NamespaceWrite(string, *AuthorizerContext) EnforcementDecision {
 	return EnforcementDecision(authz)
 }
 
