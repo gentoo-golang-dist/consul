@@ -358,7 +358,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "deny"
-			config.EnterpriseConfig = &acl.EnterpriseACLConfig{DefaultNamespaceName: "default"}
+			config.EnterpriseConfig = &acl.Config{DefaultNamespaceName: "default"}
 		})
 
 		authz, err := r.ResolveToken("foo-token")
@@ -541,7 +541,7 @@ func newTestACLFilter(t *testing.T, authz acl.Authorizer) *aclFilter {
 	return newACLFilter(authz, testutil.TestLogger(t), true)
 }
 
-func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.EnterpriseACLConfig) acl.Authorizer {
+func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {
 	policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
 	require.NoError(t, err)
 
@@ -551,7 +551,7 @@ func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.EnterpriseACL
 	return authz
 }
 
-func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.EnterpriseACLConfig) *aclFilter {
+func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.Config) *aclFilter {
 	return newTestACLFilter(t, buildAuthz(t, rules, nsName, aclConfig))
 }
 

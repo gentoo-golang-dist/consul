@@ -55,8 +55,8 @@ type EnterpriseACLResolverDelegate interface {
 	DatacenterSupportsNamespaces() bool
 }
 
-func newEnterpriseACLConfig(logger *log.Logger) *acl.EnterpriseACLConfig {
-	return &acl.EnterpriseACLConfig{
+func newEnterpriseACLConfig(logger *log.Logger) *acl.Config {
+	return &acl.Config{
 		DefaultNamespaceName:  agentpb.NamespaceDefaultName,
 		WildcardNamespaceName: agentpb.NamespaceWildcardName,
 		Sentinel:              sentinel.New(logger),

@@ -15,7 +15,7 @@ type enterprisePolicyAuthorizer struct {
 	sentinel sentinel.Evaluator
 }
 
-func (authz *enterprisePolicyAuthorizer) init(conf *EnterpriseACLConfig) {
+func (authz *enterprisePolicyAuthorizer) init(conf *Config) {
 	if conf != nil {
 		authz.sentinel = conf.Sentinel
 	}
@@ -72,7 +72,7 @@ func (p *policyAuthorizer) NamespaceWrite(string, *AuthorizerContext) Enforcemen
 
 type namespaceAuthorizer struct {
 	// defaultNamespace to use when the AuthorizerContext hasn't set the Namespace field
-	config *EnterpriseACLConfig
+	config *Config
 	// namespaces contains the embedded policyAuthorizers for individual namespaces
 	namespaces *radix.Tree
 }
@@ -86,7 +86,7 @@ type namespaceAuthorizerRadixLeaf struct {
 	prefixNSRead bool
 }
 
-func newNamespaceAuthorizer(policies []*Policy, entConfig *EnterpriseACLConfig) (Authorizer, error) {
+func newNamespaceAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
 	authz := &namespaceAuthorizer{
 		config:     entConfig,
 		namespaces: radix.New(),
@@ -189,13 +189,13 @@ func (n *namespaceAuthorizer) insertNamespaceIntoRadix(ns string, authz Authoriz
 }
 
 // NewPolicyAuthorizer merges the policies and returns an Authorizer that will enforce them
-func NewPolicyAuthorizer(policies []*Policy, entConfig *EnterpriseACLConfig) (Authorizer, error) {
+func NewPolicyAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
 	return newNamespaceAuthorizer(policies, entConfig)
 }
 
 // NewPolicyAuthorizerWithDefaults will actually created a ChainedAuthorizer with
 // the policies compiled into one Authorizer and the backup policy of the defaultAuthz
-func NewPolicyAuthorizerWithDefaults(defaultAuthz Authorizer, policies []*Policy, entConfig *EnterpriseACLConfig) (Authorizer, error) {
+func NewPolicyAuthorizerWithDefaults(defaultAuthz Authorizer, policies []*Policy, entConfig *Config) (Authorizer, error) {
 	authz, err := newNamespaceAuthorizer(policies, entConfig)
 	if err != nil {
 		return nil, err

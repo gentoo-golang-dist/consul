@@ -16,15 +16,15 @@ type AuthorizerContext struct {
 	Namespace string
 }
 
-// EnterpriseAuthorizer contains the extra enforcement methods
+// enterpriseAuthorizer contains the extra enforcement methods
 // that an Authorizer must implement for Consul Enterprise specific
 // features.
-type EnterpriseAuthorizer interface {
+type enterpriseAuthorizer interface {
 	NamespaceRead(string, *AuthorizerContext) EnforcementDecision
 	NamespaceWrite(string, *AuthorizerContext) EnforcementDecision
 }
 
-func EnforceEnterprise(authz Authorizer, rsc Resource, segment string, access string, ctx *AuthorizerContext) (bool, EnforcementDecision, error) {
+func enforceEnterprise(authz Authorizer, rsc Resource, segment string, access string, ctx *AuthorizerContext) (bool, EnforcementDecision, error) {
 	switch rsc {
 	case ResourceNamespace:
 		switch access {

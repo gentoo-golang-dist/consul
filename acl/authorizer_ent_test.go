@@ -19,7 +19,7 @@ func (m *mockAuthorizer) NamespaceWrite(segment string, ctx *AuthorizerContext) 
 	return ret.Get(0).(EnforcementDecision)
 }
 
-func TestACL_EnforceEnterprise(t *testing.T) {
+func TestACL_enforceEnterprise(t *testing.T) {
 	t.Parallel()
 
 	type testCase struct {

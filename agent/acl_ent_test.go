@@ -58,7 +58,7 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (acl.Authorizer, err
 	return func(token string) (acl.Authorizer, error) {
 		evaluator := sentinel.New(testutil.TestLogger(t))
 		defer evaluator.Close()
-		aclConfig := &acl.EnterpriseACLConfig{
+		aclConfig := &acl.Config{
 			DefaultNamespaceName:  agentpb.NamespaceDefaultName,
 			WildcardNamespaceName: agentpb.NamespaceWildcardName,
 			Sentinel:              evaluator,
