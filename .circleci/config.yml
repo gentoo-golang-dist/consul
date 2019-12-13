@@ -82,15 +82,13 @@ jobs:
                 exit 1
             fi
       - run:
-          command: go vet -tags 'consulent' ./...
+          command: go vet -tags 'consulent' ./... && \
+            (cd api && go vet ./...) && \
+            (cd sdk && go vet ./...)
       - run:
           command: go vet -tags 'consulent consulprem' ./...
       - run:
           command: go vet -tags 'consulent consulpro' ./...
-      - run:
-          command: |
-            (cd api && go vet ./...) && \
-            (cd sdk && go vet ./...)
     environment:
       <<: *ENVIRONMENT
 
