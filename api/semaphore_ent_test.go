@@ -29,7 +29,7 @@ func createTestEntSemaphore(t *testing.T, c *Client, prefix string, limit int, n
 		Session:     id,
 		SessionName: se.Name,
 		SessionTTL:  se.TTL,
-		Namespace: ns,
+		Namespace:   ns,
 	}
 	sema, err := c.SemaphoreOpts(opts)
 	if err != nil {
@@ -271,7 +271,7 @@ func TestAPI_SemaphoreOneShot_Namespaced(t *testing.T) {
 		Prefix:           "test/sema/.lock",
 		Limit:            2,
 		SemaphoreTryOnce: true,
-		Namespace: "foo",
+		Namespace:        "foo",
 	}
 	sema, err := c.SemaphoreOpts(opts)
 	if err != nil {
