@@ -624,22 +624,33 @@ jobs:
             git checkout -b "${git_merge_branch}"
             latest_oss_commit="$(git rev-parse --short oss/master)"
 
+            echo "Trying to merge the latest oss commit - ${latest_oss_commit}"
             if ! errors=$(git merge -m "Merge Consul OSS branch 'master' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
-              printf "oss/master merge into ent/master failed because git was unable to auto-merge!\n${errors}"
-              curl -X POST -H 'Content-type: application/json' \
-              --data \
-              "{ \
-                \"attachments\": [ \
-                  { \
-                    \"fallback\": \"oss/master merge into ent/master failed because git was unable to auto-merge!\", \
-                    \"text\": \"*oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
-                    \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
-                    \"ts\": \"$(date +%s)\", \
-                    \"color\": \"danger\" \
-                  } \
-                ] \
-              }" ${CONSUL_SLACK_WEBHOOK_URL}
-              exit 1
+              # Check if there is only one merge conflict in 'agent/bindata_assetfs.go'.
+              # If it is, take the oss one and merge. This is the only merge conflict
+              # we can automatically fix
+              conflicts=$(git diff --name-only --diff-filter=U)
+              if [[ $(echo "$conflicts" | wc -l) -eq 1 ]] && echo "$conflicts" | grep agent/bindata_assetfs.go; then
+                git checkout --theirs agent/bindata_assetfs.go
+                git add agent/bindata_assetfs.go
+                git commit --no-edit
+              else
+                printf "oss/master merge into ent/master failed because git was unable to auto-merge!\n${errors}"
+                curl -X POST -H 'Content-type: application/json' \
+                --data \
+                "{ \
+                  \"attachments\": [ \
+                    { \
+                      \"fallback\": \"oss/master merge into ent/master failed because git was unable to auto-merge!\", \
+                      \"text\": \"*oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
+                      \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
+                      \"ts\": \"$(date +%s)\", \
+                      \"color\": \"danger\" \
+                    } \
+                  ] \
+                }" ${CONSUL_SLACK_WEBHOOK_URL}
+                exit 1
+              fi
             fi
 
             # check that there are actually changes to merge by comparing the
