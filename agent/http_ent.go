@@ -43,5 +43,4 @@ func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
 
 func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) {
 	vars["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
-	vars["NamespaceUndefinedName"] = agentpb.NamespaceDefaultName
 }
