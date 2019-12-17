@@ -29,7 +29,7 @@ func createTestEntLock(t *testing.T, c *Client, key string, ns string) (*Lock, *
 		Session:     id,
 		SessionName: se.Name,
 		SessionTTL:  se.TTL,
-		Namespace: ns,
+		Namespace:   ns,
 	}
 	lock, err := c.LockOpts(opts)
 	if err != nil {
@@ -277,7 +277,7 @@ func TestAPI_LockOneShot_Namespaced(t *testing.T) {
 	opts := &LockOptions{
 		Key:         "test/lock",
 		LockTryOnce: true,
-		Namespace: "foo",
+		Namespace:   "foo",
 	}
 	lock, err := c.LockOpts(opts)
 	if err != nil {

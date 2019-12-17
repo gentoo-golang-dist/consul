@@ -221,12 +221,12 @@ func TestAPI_SessionInfo_Namespaced(t *testing.T) {
 	info.CreateIndex = 0
 
 	want := &SessionEntry{
-		ID:        id,
-		Node:      s.Config.NodeName,
-		NodeChecks:    []string{"serfHealth"},
-		LockDelay: 15 * time.Second,
-		Behavior:  SessionBehaviorRelease,
-		Namespace: "foo",
+		ID:         id,
+		Node:       s.Config.NodeName,
+		NodeChecks: []string{"serfHealth"},
+		LockDelay:  15 * time.Second,
+		Behavior:   SessionBehaviorRelease,
+		Namespace:  "foo",
 	}
 	assert.Equal(t, want, info)
 }
@@ -392,10 +392,10 @@ func TestAPI_SessionServiceChecks_Namespaced(t *testing.T) {
 		},
 		Checks: HealthChecks{
 			&HealthCheck{
-				Node:        s.Config.NodeName,
-				CheckID:     "redis:alive",
-				Status:      HealthPassing,
-				ServiceID:   "redisV2",
+				Node:      s.Config.NodeName,
+				CheckID:   "redis:alive",
+				Status:    HealthPassing,
+				ServiceID: "redisV2",
 			},
 		},
 	}
@@ -445,13 +445,13 @@ func TestAPI_SessionServiceChecks_Namespaced(t *testing.T) {
 	info.CreateIndex = 0
 
 	want := &SessionEntry{
-		ID:        id,
-		Node:      s.Config.NodeName,
+		ID:            id,
+		Node:          s.Config.NodeName,
 		ServiceChecks: []ServiceCheck{{"redis:alive", "foo"}},
-		NodeChecks: []string{"serfHealth"},
-		LockDelay: 15 * time.Second,
-		Behavior:  SessionBehaviorRelease,
-		Namespace: "foo",
+		NodeChecks:    []string{"serfHealth"},
+		LockDelay:     15 * time.Second,
+		Behavior:      SessionBehaviorRelease,
+		Namespace:     "foo",
 	}
 	assert.Equal(t, want, info)
 }
@@ -482,10 +482,10 @@ func TestAPI_SessionServiceChecks_InvalidateCheck_Namespaced(t *testing.T) {
 		},
 		Checks: HealthChecks{
 			&HealthCheck{
-				Node:        s.Config.NodeName,
-				CheckID:     "redis:alive",
-				Status:      HealthPassing,
-				ServiceID:   "redisV2",
+				Node:      s.Config.NodeName,
+				CheckID:   "redis:alive",
+				Status:    HealthPassing,
+				ServiceID: "redisV2",
 			},
 		},
 	}
@@ -528,13 +528,13 @@ func TestAPI_SessionServiceChecks_InvalidateCheck_Namespaced(t *testing.T) {
 	info.CreateIndex = 0
 
 	want := &SessionEntry{
-		ID:        id,
-		Node:      s.Config.NodeName,
+		ID:            id,
+		Node:          s.Config.NodeName,
 		ServiceChecks: []ServiceCheck{{"redis:alive", "default"}},
-		NodeChecks: []string{"serfHealth"},
-		LockDelay: 15 * time.Second,
-		Behavior:  SessionBehaviorRelease,
-		Namespace: "foo",
+		NodeChecks:    []string{"serfHealth"},
+		LockDelay:     15 * time.Second,
+		Behavior:      SessionBehaviorRelease,
+		Namespace:     "foo",
 	}
 	assert.Equal(t, want, info)
 

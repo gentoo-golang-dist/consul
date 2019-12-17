@@ -102,7 +102,7 @@ func TestAPI_ClientList_DeleteRecurse_Namespaced(t *testing.T) {
 	value := []byte("test")
 	for i, key := range keys {
 		opts := WriteOptions{}
-		if i % 2 == 0 {
+		if i%2 == 0 {
 			opts.Namespace = "foo"
 		}
 

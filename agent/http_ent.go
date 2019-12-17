@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -38,4 +39,8 @@ func (s *HTTPServer) parseEntMeta(req *http.Request, entMeta *structs.Enterprise
 
 func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
 	return err
+}
+
+func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) {
+	vars["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
 }
