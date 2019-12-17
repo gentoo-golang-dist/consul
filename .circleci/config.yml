@@ -84,12 +84,18 @@ jobs:
       - run:
           command: |
             go vet -tags 'consulent' ./... && \
-              (cd api && go vet ./...) && \
-              (cd sdk && go vet ./...)
+              (cd api && go vet -tags 'consulent' ./...) && \
+              (cd sdk && go vet -tags 'consulent' ./...)
       - run:
-          command: go vet -tags 'consulent consulprem' ./...
+          command: |
+            go vet -tags 'consulent consulprem' ./... && \
+              (cd api && go vet -tags 'consulent consulprem' ./...) && \
+              (cd sdk && go vet -tags 'consulent consulprem' ./...)
       - run:
-          command: go vet -tags 'consulent consulpro' ./...
+          command: |
+            go vet -tags 'consulent consulpro' ./... && \
+              (cd api && go vet -tags 'consulent consulpro' ./...) && \
+              (cd sdk && go vet -tags 'consulent consulpro' ./...)
     environment:
       <<: *ENVIRONMENT
 
