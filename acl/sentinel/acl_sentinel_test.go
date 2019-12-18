@@ -31,7 +31,7 @@ EOF
 	logger := testutil.TestLogger(t)
 	validator := sentinel.New(logger)
 	defer validator.Close()
-	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.EnterpriseACLConfig{Sentinel: validator}, nil)
+	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.Config{Sentinel: validator}, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

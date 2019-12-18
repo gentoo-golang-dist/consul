@@ -297,30 +297,30 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "bar"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "bar"}))
 	})
 
 	runTwiceAndReset("Default Policy", func(t *testing.T) {
 		authz, err := r.ResolveToken("baz-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.EnterpriseAuthorizerContext{Namespace: "fake"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.EnterpriseAuthorizerContext{Namespace: "baz"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "baz"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "foo"}))
 	})
 
 	runTwiceAndReset("Default Role", func(t *testing.T) {
 		authz, err := r.ResolveToken("bazrole-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.EnterpriseAuthorizerContext{Namespace: "fake"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.EnterpriseAuthorizerContext{Namespace: "bazrole"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.EnterpriseAuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
 	})
 }
 
@@ -358,7 +358,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "deny"
-			config.EnterpriseConfig = &acl.EnterpriseACLConfig{DefaultNamespaceName: "default"}
+			config.EnterpriseConfig = &acl.Config{DefaultNamespaceName: "default"}
 		})
 
 		authz, err := r.ResolveToken("foo-token")
@@ -417,7 +417,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", true, "not present")
 
@@ -425,7 +425,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz2)
 		require.NotEqual(t, authz, authz2)
-		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", false, "not present")
 	})
@@ -450,7 +450,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", true, "not present")
 
@@ -458,7 +458,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz2)
 		require.NotEqual(t, authz, authz2)
-		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", false, "not present")
 	})
@@ -483,7 +483,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", true, "not present")
 
@@ -491,7 +491,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz)
 		verifyAuthorizerChain(t, authz, authz2)
-		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", true, "not present")
 	})
@@ -516,7 +516,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		requireIdentityCached(t, r, "namespace:foo", true, "not present")
 
@@ -524,7 +524,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz)
 		verifyAuthorizerChain(t, authz, authz2)
-		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.EnterpriseAuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
 		retry.Run(t, func(t *retry.R) {
 			authz3, err := r.ResolveToken("foo-token")
@@ -541,7 +541,7 @@ func newTestACLFilter(t *testing.T, authz acl.Authorizer) *aclFilter {
 	return newACLFilter(authz, testutil.TestLogger(t), true)
 }
 
-func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.EnterpriseACLConfig) acl.Authorizer {
+func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {
 	policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
 	require.NoError(t, err)
 
@@ -551,7 +551,7 @@ func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.EnterpriseACL
 	return authz
 }
 
-func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.EnterpriseACLConfig) *aclFilter {
+func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.Config) *aclFilter {
 	return newTestACLFilter(t, buildAuthz(t, rules, nsName, aclConfig))
 }
 

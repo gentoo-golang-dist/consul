@@ -645,7 +645,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			evaluator := sentinel.New(testutil.TestLogger(t))
 			defer evaluator.Close()
 
-			entConf := &EnterpriseACLConfig{
+			entConf := &Config{
 				DefaultNamespaceName: "default",
 				Sentinel:             evaluator,
 			}

@@ -5,8 +5,11 @@ package agent
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
@@ -17,6 +20,207 @@ import (
 	"github.com/hashicorp/consul/types"
 	"github.com/stretchr/testify/require"
 )
+
+func TestAgent_Enterprise_InferNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
+
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Rules = `service_prefix "" { policy = "write" }`
+		policy.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	tok, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(tok *structs.ACLToken) {
+		tok.Policies = []structs.ACLTokenPolicyLink{
+			structs.ACLTokenPolicyLink{ID: policy.ID},
+		}
+		tok.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	newRequest := func(t *testing.T, method string, url string, payload io.Reader) (*http.Request, *httptest.ResponseRecorder) {
+		req, err := http.NewRequest(method, url, payload)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", tok.SecretID)
+		resp := httptest.NewRecorder()
+		return req, resp
+	}
+
+	svcRegistered := t.Run("AgentRegisterService", func(t *testing.T) {
+		registration := api.AgentServiceRegistration{
+			ID:   "my-service",
+			Name: "my-service",
+			Port: 1234,
+		}
+
+		req, resp := newRequest(t, "PUT", "/v1/agent/service/register", jsonBody(&registration))
+		_, err := a.srv.AgentRegisterService(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, a.State.Service(structs.NewServiceID("my-service", &fooMeta)))
+	})
+
+	// future tests will require that this ran properly
+	checkRegistered := t.Run("AgentRegisterCheck", func(t *testing.T) {
+		if !svcRegistered {
+			require.Fail(t, "AgentRegisterService subtest failed")
+		}
+		registration := api.AgentCheckRegistration{
+			ID:        "my-service:ttl",
+			Name:      "my-service:ttl",
+			ServiceID: "my-service",
+			AgentServiceCheck: api.AgentServiceCheck{
+				TTL:    "30s",
+				Status: "passing",
+			},
+		}
+
+		req, resp := newRequest(t, "PUT", "/v1/agent/check/register", jsonBody(&registration))
+		_, err := a.srv.AgentRegisterCheck(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, a.State.Check(structs.NewCheckID("my-service:ttl", &fooMeta)))
+	})
+
+	t.Run("AgentServices", func(t *testing.T) {
+		if !svcRegistered {
+			require.Fail(t, "AgentRegisterService subtest failed")
+		}
+		req, _ := newRequest(t, "GET", "/v1/agent/services", nil)
+		obj, err := a.srv.AgentServices(nil, req)
+		require.NoError(t, err)
+		val, ok := obj.(map[string]*api.AgentService)
+		require.True(t, ok, "value not a map[string]*api.AgentService but is %T", obj)
+		require.Len(t, val, 1)
+		require.Contains(t, val, "my-service")
+		require.Equal(t, "foo", val["my-service"].Namespace)
+	})
+
+	t.Run("AgentService", func(t *testing.T) {
+		if !svcRegistered {
+			require.Fail(t, "AgentRegisterService subtest failed")
+		}
+		req, resp := newRequest(t, "GET", "/v1/agent/service/my-service", nil)
+		obj, err := a.srv.AgentService(resp, req)
+		require.NoError(t, err)
+		val, ok := obj.(*api.AgentService)
+		require.True(t, ok, "value not a *api.AgentService but is %T", obj)
+		require.Equal(t, "foo", val.Namespace)
+	})
+
+	t.Run("AgentChecks", func(t *testing.T) {
+		if !checkRegistered {
+			require.Fail(t, "AgentRegisterCheck subtest failed")
+		}
+		req, resp := newRequest(t, "GET", "/v1/agent/checks", nil)
+		obj, err := a.srv.AgentChecks(resp, req)
+		require.NoError(t, err)
+		val, ok := obj.(map[types.CheckID]*structs.HealthCheck)
+		require.True(t, ok, "value not a map[types.Checkid]*structs.HealthCheck but is %T", obj)
+		require.Len(t, val, 1)
+		require.Contains(t, val, types.CheckID("my-service:ttl"))
+		require.Equal(t, "foo", val["my-service:ttl"].Namespace)
+	})
+
+	t.Run("AgentCheckFail", func(t *testing.T) {
+		if !checkRegistered {
+			require.Fail(t, "AgentRegisterCheck subtest failed")
+		}
+
+		req, resp := newRequest(t, "GET", "/v1/agent/check/fail/my-service:ttl", nil)
+		_, err := a.srv.AgentCheckFail(resp, req)
+		require.NoError(t, err)
+		check := a.State.Check(structs.NewCheckID("my-service:ttl", &fooMeta))
+		require.NotNil(t, check)
+		require.Equal(t, "critical", check.Status)
+	})
+
+	t.Run("AgentCheckWarn", func(t *testing.T) {
+		if !checkRegistered {
+			require.Fail(t, "AgentRegisterCheck subtest failed")
+		}
+
+		req, resp := newRequest(t, "GET", "/v1/agent/check/warn/my-service:ttl", nil)
+		_, err := a.srv.AgentCheckWarn(resp, req)
+		require.NoError(t, err)
+		check := a.State.Check(structs.NewCheckID("my-service:ttl", &fooMeta))
+		require.NotNil(t, check)
+		require.Equal(t, "warning", check.Status)
+	})
+
+	t.Run("AgentCheckPass", func(t *testing.T) {
+		if !checkRegistered {
+			require.Fail(t, "AgentRegisterCheck subtest failed")
+		}
+
+		req, resp := newRequest(t, "GET", "/v1/agent/check/pass/my-service:ttl", nil)
+		_, err := a.srv.AgentCheckPass(resp, req)
+		require.NoError(t, err)
+		check := a.State.Check(structs.NewCheckID("my-service:ttl", &fooMeta))
+		require.NotNil(t, check)
+		require.Equal(t, "passing", check.Status)
+	})
+
+	t.Run("AgentCheckUpdate", func(t *testing.T) {
+		if !checkRegistered {
+			require.Fail(t, "AgentRegisterCheck subtest failed")
+		}
+
+		req, resp := newRequest(t, "PUT", "/v1/agent/check/update/my-service:ttl", strings.NewReader(`{"Status": "warning"}`))
+		_, err := a.srv.AgentCheckUpdate(resp, req)
+		require.NoError(t, err)
+		check := a.State.Check(structs.NewCheckID("my-service:ttl", &fooMeta))
+		require.NotNil(t, check)
+		require.Equal(t, "warning", check.Status)
+	})
+
+	t.Run("AgentServiceMaintenance", func(t *testing.T) {
+		if !svcRegistered {
+			require.Fail(t, "AgentRegisterService subtest failed")
+		}
+
+		req, resp := newRequest(t, "PUT", "/v1/agent/service/maintenance/my-service?enable=true", nil)
+		_, err := a.srv.AgentServiceMaintenance(resp, req)
+		require.NoError(t, err)
+		result := resp.Result()
+		body, _ := ioutil.ReadAll(result.Body)
+		require.Equal(t, 200, result.StatusCode, string(body))
+		require.NotNil(t, a.State.Check(serviceMaintCheckID(structs.NewServiceID("my-service", &fooMeta))))
+	})
+
+	t.Run("AgentDeregisterCheck", func(t *testing.T) {
+		if !checkRegistered {
+			require.Fail(t, "AgentRegisterCheck subtest failed")
+		}
+
+		req, resp := newRequest(t, "PUT", "/v1/agent/check/deregister/my-service:ttl", nil)
+		_, err := a.srv.AgentDeregisterCheck(resp, req)
+		require.NoError(t, err)
+		require.Nil(t, a.State.Check(structs.NewCheckID("my-service:ttl", &fooMeta)))
+	})
+
+	t.Run("AgentDeregisterService", func(t *testing.T) {
+		if !svcRegistered {
+			require.Fail(t, "AgentRegisterService subtest failed")
+		}
+
+		req, resp := newRequest(t, "PUT", "/v1/agent/service/deregister/my-service", nil)
+		_, err := a.srv.AgentDeregisterService(resp, req)
+		require.NoError(t, err)
+		require.Nil(t, a.State.Service(structs.NewServiceID("my-service", &fooMeta)))
+	})
+}
 
 func TestAgent_Enterprise_Services(t *testing.T) {
 	maybeSkipEntTest(t)

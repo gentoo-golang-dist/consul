@@ -3,19 +3,23 @@
 package consul
 
 import (
+	"os"
+	"testing"
+	"time"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/assert"
-	"os"
-	"testing"
-	"time"
+	"github.com/stretchr/testify/require"
 )
 
 func TestKVS_Apply_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -98,6 +102,8 @@ func TestKVS_Apply_Namespaced(t *testing.T) {
 }
 
 func TestKVS_Apply_ACLDeny_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -256,6 +262,8 @@ func TestKVS_Get_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_List_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -392,6 +400,8 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -510,6 +520,8 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_List_ACLDeny_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -655,6 +667,8 @@ namespace "default" {
 }
 
 func TestKVSEndpoint_ListKeys_ACLDeny_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -798,6 +812,8 @@ namespace "default" {
 }
 
 func TestKVS_Apply_LockDelay_Namespaced(t *testing.T) {
+	maybeSkipEntTest(t)
+
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -896,4 +912,104 @@ func TestKVS_Apply_LockDelay_Namespaced(t *testing.T) {
 	if out != true {
 		t.Fatalf("should acquire")
 	}
+}
+
+func TestKVS_Enterprise_InferNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+
+	dir, srv := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = masterToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+
+	codec := rpcClient(t, srv)
+
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	waitForLeaderEstablishment(t, srv)
+
+	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{
+			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+		}
+	})
+	require.NoError(t, err)
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	t.Run("Apply", func(t *testing.T) {
+		request := structs.KVSRequest{
+			Datacenter: "dc1",
+			Op:         api.KVSet,
+			DirEnt: structs.DirEntry{
+				Key:   "infer",
+				Value: []byte("bar"),
+			},
+			WriteRequest: structs.WriteRequest{Token: fooToken.SecretID},
+		}
+
+		var out bool
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.Apply", &request, &out))
+
+		_, entry, err := srv.fsm.State().KVSGet(nil, "infer", &fooMeta)
+		require.NoError(t, err)
+		require.NotNil(t, entry)
+		require.Equal(t, []byte("bar"), entry.Value)
+		require.Equal(t, "foo", entry.Namespace)
+	})
+
+	t.Run("Get", func(t *testing.T) {
+		request := structs.KeyRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+			Key:          "infer",
+		}
+
+		var out structs.IndexedDirEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.Get", &request, &out))
+		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
+		require.Equal(t, "infer", out.Entries[0].Key)
+		require.Equal(t, []byte("bar"), out.Entries[0].Value)
+		require.Equal(t, "foo", out.Entries[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("List", func(t *testing.T) {
+		request := structs.KeyRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var out structs.IndexedDirEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.List", &request, &out))
+		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
+		require.Equal(t, "infer", out.Entries[0].Key)
+		require.Equal(t, []byte("bar"), out.Entries[0].Value)
+		require.Equal(t, "foo", out.Entries[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("ListKeys", func(t *testing.T) {
+		request := structs.KeyListRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var out structs.IndexedKeyList
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.ListKeys", &request, &out))
+		require.Len(t, out.Keys, 1)
+		require.Equal(t, "infer", out.Keys[0])
+	})
+
 }

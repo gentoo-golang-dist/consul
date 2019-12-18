@@ -42,7 +42,7 @@ type EnterpriseRule struct {
 	Sentinel Sentinel `hcl:"sentinel"`
 }
 
-func (r *EnterpriseRule) Validate(policy string, conf *EnterpriseACLConfig) error {
+func (r *EnterpriseRule) Validate(policy string, conf *Config) error {
 	if conf == nil {
 		return nil
 	}
@@ -54,7 +54,7 @@ type EnterprisePolicyRules struct {
 	NamespacePrefixes []*NamespaceRule `hcl:"namespace_prefix,expand"`
 }
 
-func (r *EnterprisePolicyRules) Validate(conf *EnterpriseACLConfig) error {
+func (r *EnterprisePolicyRules) Validate(conf *Config) error {
 	for _, nsp := range r.Namespaces {
 		if err := nsp.Validate(conf, false); err != nil {
 			return err
@@ -76,7 +76,7 @@ type NamespaceRule struct {
 	PolicyRules `hcl:",squash"`
 }
 
-func (p *NamespaceRule) Validate(conf *EnterpriseACLConfig, partialNamespaceName bool) error {
+func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error {
 	if partialNamespaceName {
 		if !validPartialNamespaceName.MatchString(p.Namespace) {
 			return fmt.Errorf("Invalid Namespace name prefix %q", p.Namespace)
@@ -278,7 +278,7 @@ func (p *PolicyRules) anyReadAccess() bool {
 	return false
 }
 
-func decodeRules(rules string, conf *EnterpriseACLConfig, meta *EnterprisePolicyMeta) (*Policy, error) {
+func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
 	p := &Policy{}
 
 	if err := hcl.Decode(p, rules); err != nil {

@@ -17,11 +17,12 @@ import (
 )
 
 const (
-	testPolicyOperatorReadID  = "43fed171-ad1d-4d3b-9df3-c99c1c835c37"
-	testPolicyOperatorWriteID = "cddb0821-e720-4411-bbdd-cc62ce417eac"
-	testPolicyACLReadID       = "70fe52a1-9e5f-4b66-8885-281a5413a1eb"
-	testPolicyACLWriteID      = "a31a7e3b-1b97-49d9-90b2-e36c10277fd0"
-	testPolicyACLDenyID       = "e50dddf0-046e-4a1f-989c-828c7fd66e70"
+	testPolicyOperatorReadID          = "43fed171-ad1d-4d3b-9df3-c99c1c835c37"
+	testPolicyOperatorWriteID         = "cddb0821-e720-4411-bbdd-cc62ce417eac"
+	testPolicyACLReadID               = "70fe52a1-9e5f-4b66-8885-281a5413a1eb"
+	testPolicyACLWriteID              = "a31a7e3b-1b97-49d9-90b2-e36c10277fd0"
+	testPolicyACLDenyID               = "e50dddf0-046e-4a1f-989c-828c7fd66e70"
+	testPolicyNamespacedServiceReadID = "935ea09d-c644-49ea-9769-0a21655a9bf1"
 
 	testRoleReadID  = "5e69a26a-0a77-412b-ba70-fb51f41dc314"
 	testRoleWriteID = "1ae79c3a-a4dd-4280-a1c4-8912f38b547c"
@@ -30,6 +31,7 @@ const (
 	testTokenOperatorWriteSecret = "91f90a41-0840-4afe-b615-68745f9e16c1"
 	testTokenACLReadSecret       = "bce83645-c70e-49a1-a5b5-68c500afe255"
 	testTokenACLDenySecret       = "fe18f342-402e-465c-83f4-7b6e72115805"
+	testTokenNSServiceReadSecret = "1176f698-fc74-43c1-bff7-266e554d461b"
 
 	testNamespaceRootToken = "a3482482-7cb1-416f-918d-e029f470f01f"
 )
@@ -68,6 +70,12 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				ID:     testPolicyACLWriteID,
 				Name:   "acl-write",
 				Rules:  `acl = "write"`,
+				Syntax: acl.SyntaxCurrent,
+			},
+			&structs.ACLPolicy{
+				ID:     testPolicyNamespacedServiceReadID,
+				Name:   "foo-service-ro",
+				Rules:  `namespace "foo" { service_prefix "" { policy = "read" } }`,
 				Syntax: acl.SyntaxCurrent,
 			},
 		},
@@ -153,6 +161,16 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				Policies: []structs.ACLTokenPolicyLink{
 					structs.ACLTokenPolicyLink{
 						ID: testPolicyACLDenyID,
+					},
+				},
+			},
+			&structs.ACLToken{
+				AccessorID:  "9d553898-d69b-4c5a-9c9b-e1dc091512fe",
+				SecretID:    testTokenNSServiceReadSecret,
+				Description: "foo-service-ro",
+				Policies: []structs.ACLTokenPolicyLink{
+					structs.ACLTokenPolicyLink{
+						ID: testPolicyNamespacedServiceReadID,
 					},
 				},
 			},
@@ -263,6 +281,19 @@ func TestNamespaceRPC_Read(t *testing.T) {
 
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("Allow Token Namespace", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceReadRequest{
+			Name:             "default",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLDenySecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+
+		require.NoError(t, err)
+		require.Equal(t, "default", out.Namespace.Name)
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {
@@ -752,19 +783,20 @@ func TestNamespaceRPC_List(t *testing.T) {
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
 		require.NoError(t, err)
-		// this token shouldn't have permissions on anything
-		require.Len(t, out.Namespaces, 0)
+		// this token shouldn't have permissions on anything - however a token always has
+		// implicit permissions to read/list its own namespace.
+		require.Len(t, out.Namespaces, 1)
 
 		out.Reset()
 		args = agentpb.NamespaceListRequest{
 			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLReadSecret},
+			QueryOptions:     agentpb.QueryOptions{Token: testTokenNSServiceReadSecret},
 		}
 		err = msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
 		require.NoError(t, err)
-		// policy has acl:read in the default namespace so the default namespace can be listed
-		require.Len(t, out.Namespaces, 1)
+		// policy has service:read in the foo namespace and exists in the default namespace
+		require.Len(t, out.Namespaces, 2)
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {
