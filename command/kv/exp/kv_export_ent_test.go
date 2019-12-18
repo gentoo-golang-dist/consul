@@ -49,7 +49,7 @@ func TestKVExportCommand_WildcardNamespace(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "*",
+		"-namespace", "*",
 		"",
 	}
 
@@ -123,7 +123,7 @@ func TestKVExportCommand_SingleNamespace(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"",
 	}
 

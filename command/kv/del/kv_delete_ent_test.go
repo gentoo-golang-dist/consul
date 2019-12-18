@@ -46,7 +46,7 @@ func TestKVDeleteCommand_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"foo",
 	}
 
@@ -125,7 +125,7 @@ func TestKVDeleteCommand_Recurse_Namespaced(t *testing.T) {
 	// Delete from foo ns
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-recurse",
 		"foo",
 	}
@@ -203,7 +203,7 @@ func TestKVDeleteCommand_CAS_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-cas",
 		"-modify-index", strconv.FormatUint(data.ModifyIndex, 10),
 		"foo",
@@ -226,7 +226,7 @@ func TestKVDeleteCommand_CAS_Namespaced(t *testing.T) {
 
 	args = []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-cas",
 		"-modify-index", strconv.FormatUint(data.ModifyIndex, 10),
 		"foo",

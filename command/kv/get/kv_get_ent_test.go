@@ -47,7 +47,7 @@ func TestKVGetCommand_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"foo",
 	}
 
@@ -97,7 +97,7 @@ func TestKVGetCommand_Base64_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-base64",
 		"foo",
 	}
@@ -141,7 +141,7 @@ func TestKVGetCommand_Detailed_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-detailed",
 		"test",
 	}
@@ -196,7 +196,7 @@ func TestKVGetCommand_Keys_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-keys",
 		"foo/",
 	}
@@ -301,7 +301,7 @@ func TestKVGetCommand_RecurseBase64_Namespaced(t *testing.T) {
 
 	args := []string{
 		"-http-addr=" + a.HTTPAddr(),
-		"-ns", "foo",
+		"-namespace", "foo",
 		"-recurse",
 		"-base64",
 		"foo",
