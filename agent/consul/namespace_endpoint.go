@@ -54,8 +54,8 @@ func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.Names
 
 	if identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
 		return err
-	} else if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName {
-		// allow access for a token to read its own namespace
+	} else if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName && identity.ID() != structs.ACLTokenAnonymousID {
+		// allow access for a token to read its own namespace - except for the anonymous token.
 	} else if authz != nil && authz.NamespaceRead(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
@@ -316,6 +316,12 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 		return err
 	}
 
+	identityNS := ""
+	// only want to allow listing the ns based on the token for non-anon tokens
+	if identity != nil && identity.ID() != structs.ACLTokenAnonymousID {
+		identityNS = identity.EnterpriseMetadata().NamespaceOrDefault()
+	}
+
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
 			index, namespaces, err := state.NamespaceList(ws)
@@ -327,7 +333,7 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 
 			filtered := make([]*agentpb.Namespace, 0, len(namespaces))
 			for _, ns := range namespaces {
-				if (identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == ns.Name) ||
+				if identityNS == ns.Name ||
 					authz == nil ||
 					authz.NamespaceRead(ns.Name, nil) == acl.Allow {
 

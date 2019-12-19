@@ -296,6 +296,18 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		require.Equal(t, "default", out.Namespace.Name)
 	})
 
+	t.Run("Disallow Anonymous Token", func(t *testing.T) {
+		var out agentpb.NamespaceResponse
+		args := agentpb.NamespaceReadRequest{
+			Name:             "default",
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
 	t.Run("ACL Not Found", func(t *testing.T) {
 		var out agentpb.NamespaceResponse
 		args := agentpb.NamespaceReadRequest{
@@ -797,6 +809,19 @@ func TestNamespaceRPC_List(t *testing.T) {
 		require.NoError(t, err)
 		// policy has service:read in the foo namespace and exists in the default namespace
 		require.Len(t, out.Namespaces, 2)
+	})
+
+	t.Run("Anonymous Token Disallowed", func(t *testing.T) {
+		var out agentpb.NamespacesResponse
+		args := agentpb.NamespaceListRequest{
+			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
+
+		require.NoError(t, err)
+		// this token shouldn't have permissions on anything - however a token always has
+		// implicit permissions to read/list its own namespace.
+		require.Len(t, out.Namespaces, 0)
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {

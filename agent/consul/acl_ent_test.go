@@ -160,6 +160,19 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 			CreateIndex: 1,
 			ModifyIndex: 2,
 		}, nil
+	case "default":
+		return true, &agentpb.Namespace{
+			Name: "default",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: "ns-discovery-policy",
+					},
+				},
+			},
+			CreateIndex: 1,
+			ModifyIndex: 2,
+		}, nil
 	default:
 		return true, nil, acl.ErrNotFound
 	}
@@ -320,6 +333,20 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
 		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
 		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
+	})
+
+	runTwiceAndReset("Anonymous", func(t *testing.T) {
+		identity, authz, err := r.ResolveTokenToIdentityAndAuthorizer("")
+		require.NoError(t, err)
+		// the policy assigned to the anon token should have operator read
+		require.Equal(t, acl.Allow, authz.NodeWrite("foo", &acl.AuthorizerContext{Namespace: "default"}), "Identity: %+v", identity)
+
+		// the defaults applied in the default namespace should not be used for the anonymous token
+		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
 		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
 	})
 }

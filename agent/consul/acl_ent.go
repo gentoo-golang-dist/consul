@@ -127,6 +127,11 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 		return nil, nil
 	}
 
+	// Exempt the anonymous token from using the namespace defaults.
+	if identity.ID() == structs.ACLTokenAnonymousID {
+		return nil, nil
+	}
+
 	meta := identity.EnterpriseMetadata()
 
 	for i := 0; i < tokenPolicyResolutionMaxRetries; i++ {
