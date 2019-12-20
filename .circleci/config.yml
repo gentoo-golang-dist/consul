@@ -948,12 +948,12 @@ workflows:
       - dockerfile-lint:
           filters:
             tags:
-              only: /^v\d+\.\d+\.\d+\+ent$/
+              only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
       - docker-build:
           requires:
             - dockerfile-lint
           filters:
             tags:
-              only: /^v\d+\.\d+\.\d+\+ent$/
+              only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
             branches:
               ignore: /.*/
