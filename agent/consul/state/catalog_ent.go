@@ -357,19 +357,23 @@ func (s *Store) catalogServiceLastExtinctionIndex(tx *memdb.Txn, entMeta *struct
 }
 
 func (s *Store) catalogMaxIndex(tx *memdb.Txn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+	return s.catalogMaxIndexWatch(tx, nil, entMeta, checks)
+}
+
+func (s *Store) catalogMaxIndexWatch(tx *memdb.Txn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
 		if checks {
-			return maxIndexTxn(tx, "nodes", "services", "checks")
+			return maxIndexWatchTxn(tx, ws, "nodes", "services", "checks")
 		}
-		return maxIndexTxn(tx, "nodes", "services")
+		return maxIndexWatchTxn(tx, ws, "nodes", "services")
 	} else {
 		// node.checks will be updated when checks not associated with services for a node are updated.
 		if checks {
-			return maxIndexTxn(tx, "nodes", namespacedIndexEntryName(ns, "services"), "node.checks", namespacedIndexEntryName(ns, "checks"))
+			return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, "services"), "node.checks", namespacedIndexEntryName(ns, "checks"))
 		}
-		return maxIndexTxn(tx, "nodes", namespacedIndexEntryName(ns, "services"))
+		return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, "services"))
 	}
 }
 

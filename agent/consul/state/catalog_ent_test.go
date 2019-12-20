@@ -623,13 +623,21 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		// all of these indexes should have been set
-		for _, index := range []string{"service_kind.typical", "namespace.foo:service_kind.typical", "services", "namespace.foo:services"} {
+		// all of these indexes should have been set - but not updated by the check registration
+		for _, index := range []string{"services", "namespace.foo:services"} {
 			require.Equal(t, uint64(9), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
 		}
 
-		// only these indices should be updated by the check registration.
-		for _, index := range []string{"checks", "namespace.foo:checks", "namespace.foo:service.web"} {
+		// all of these indexes should have been updated by the check registration
+		indexes := []string{
+			"checks",
+			"service_kind.typical",
+			"namespace.foo:service_kind.typical",
+			"namespace.foo:service.web",
+			"namespace.foo:checks",
+		}
+
+		for _, index := range indexes {
 			require.Equal(t, uint64(10), maxIndexTxn(tx, index), "index %s has the wrong value", index)
 		}
 		tx.Abort()
