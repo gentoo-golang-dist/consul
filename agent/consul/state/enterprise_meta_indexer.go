@@ -8,44 +8,49 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/agent/agentpb"
-	"github.com/hashicorp/consul/agent/structs"
 )
 
-type NamespaceIndex struct {
+type namespaceIndex struct {
+	fieldName string
 }
 
-func (index *NamespaceIndex) FromObject(obj interface{}) (bool, []byte, error) {
+func (index *namespaceIndex) FromObject(obj interface{}) (bool, []byte, error) {
 	v := reflect.ValueOf(obj)
 	v = reflect.Indirect(v) // Dereference the pointer if any
 
+	fieldName := "Namespace"
+	if index != nil && index.fieldName != "" {
+		fieldName = index.fieldName
+	}
+
 	// We embed the EnterpriseMeta struct in others
-	fv := v.FieldByName("EnterpriseMeta")
+	fv := v.FieldByName(fieldName)
 	isPtr := fv.Kind() == reflect.Ptr
 	fv = reflect.Indirect(fv)
-	if !isPtr && !fv.IsValid() || !fv.CanInterface() {
+	if !isPtr && !fv.IsValid() {
 		return false, nil,
-			fmt.Errorf("field 'EnterpriseMeta' for %#v is invalid %v ", obj, isPtr)
+			fmt.Errorf("field '%s' for %#v is invalid %v ", fieldName, obj, isPtr)
 	}
 
-	entMeta, ok := fv.Interface().(structs.EnterpriseMeta)
-	if !ok {
-		return false, nil, fmt.Errorf("Field 'EnterpriseMeta' is not of type structs.EnterpriseMeta")
+	// if its a pointer and nil then default it
+	ns := ""
+	if !isPtr || fv.IsValid() {
+		ns = fv.String()
 	}
 
-	ns := entMeta.Namespace
 	if ns == "" {
 		ns = agentpb.NamespaceDefaultName
+	} else {
+		// ensure its lower case - not needed for the default case as its already correct
+		ns = strings.ToLower(ns)
 	}
-
-	// ensure it's lowercase
-	ns = strings.ToLower(ns)
 
 	// Add the null character as a terminator
 	ns += "\x00"
 	return true, []byte(ns), nil
 }
 
-func (index *NamespaceIndex) FromArgs(args ...interface{}) ([]byte, error) {
+func (index *namespaceIndex) FromArgs(args ...interface{}) ([]byte, error) {
 	if len(args) != 1 {
 		return nil, fmt.Errorf("must provide only a single argument")
 	}
@@ -65,7 +70,7 @@ func (index *NamespaceIndex) FromArgs(args ...interface{}) ([]byte, error) {
 	return []byte(ns), nil
 }
 
-func (index *NamespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
+func (index *namespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
 	val, err := index.FromArgs(args...)
 	if err != nil {
 		return nil, err
@@ -79,12 +84,12 @@ func (index *NamespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, error)
 	return val, nil
 }
 
-type NamespaceMultiIndex struct {
-	*NamespaceIndex
+type namespaceMultiIndex struct {
+	*namespaceIndex
 }
 
-func (index *NamespaceMultiIndex) FromObject(raw interface{}) (bool, [][]byte, error) {
-	ok, val, err := index.NamespaceIndex.FromObject(raw)
+func (index *namespaceMultiIndex) FromObject(raw interface{}) (bool, [][]byte, error) {
+	ok, val, err := index.namespaceIndex.FromObject(raw)
 	if err != nil || !ok {
 		return false, nil, err
 	}
@@ -93,10 +98,10 @@ func (index *NamespaceMultiIndex) FromObject(raw interface{}) (bool, [][]byte, e
 	return true, [][]byte{val, []byte(agentpb.NamespaceWildcardName + "\x00")}, nil
 }
 
-func (index *NamespaceMultiIndex) FromArgs(args ...interface{}) ([]byte, error) {
-	return index.NamespaceIndex.FromArgs(args...)
+func (index *namespaceMultiIndex) FromArgs(args ...interface{}) ([]byte, error) {
+	return index.namespaceIndex.FromArgs(args...)
 }
 
-func (index *NamespaceMultiIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
-	return index.NamespaceIndex.PrefixFromArgs(args...)
+func (index *namespaceMultiIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
+	return index.namespaceIndex.PrefixFromArgs(args...)
 }

@@ -78,6 +78,17 @@ func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 	}
 }
 
+func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
+	if m == nil || other == nil {
+		return
+	}
+
+	// ovewrite the namespace if its empty and the new ns isn't the wildcard
+	if m.Namespace == "" && other.Namespace != agentpb.NamespaceWildcardName {
+		m.Namespace = other.Namespace
+	}
+}
+
 func (m *EnterpriseMeta) Normalize() {
 	if m == nil {
 		return

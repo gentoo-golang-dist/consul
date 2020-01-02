@@ -22,7 +22,7 @@ func servicesTableSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Node",
 							Lowercase: true,
@@ -49,7 +49,7 @@ func servicesTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "ServiceName",
 							Lowercase: true,
@@ -63,7 +63,7 @@ func servicesTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&IndexConnectService{},
 					},
 				},
@@ -74,7 +74,7 @@ func servicesTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceMultiIndex{},
+						&namespaceMultiIndex{},
 						&IndexServiceKind{},
 					},
 				},
@@ -96,7 +96,7 @@ func checksTableSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Node",
 							Lowercase: true,
@@ -114,7 +114,7 @@ func checksTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceMultiIndex{},
+						&namespaceMultiIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Status",
 							Lowercase: false,
@@ -128,7 +128,7 @@ func checksTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "ServiceName",
 							Lowercase: true,
@@ -151,7 +151,7 @@ func checksTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Node",
 							Lowercase: true,
@@ -168,7 +168,7 @@ func checksTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Node",
 							Lowercase: true,

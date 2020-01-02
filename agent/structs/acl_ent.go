@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
 )
 
 const (
@@ -68,10 +69,35 @@ namespace "%[1]s" {
 }`
 )
 
+type ACLAuthMethodEnterpriseMeta struct {
+	AuthMethodNamespace string
+}
+
+func (authMeta *ACLAuthMethodEnterpriseMeta) FillWithEnterpriseMeta(meta *EnterpriseMeta) {
+	authMeta.AuthMethodNamespace = meta.NamespaceOrDefault()
+}
+
+func (authMeta *ACLAuthMethodEnterpriseMeta) ToEnterpriseMeta() *EnterpriseMeta {
+	return &EnterpriseMeta{
+		Namespace: authMeta.AuthMethodNamespace,
+	}
+}
+
 func aclServiceIdentityRules(svc string, entMeta *EnterpriseMeta) string {
 	return fmt.Sprintf(aclPolicyTemplateServiceIdentity, entMeta.NamespaceOrDefault(), svc)
 }
 
 func (p *ACLPolicy) EnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
 	return &acl.EnterprisePolicyMeta{Namespace: p.NamespaceOrDefault()}
+}
+
+func (m *ACLAuthMethod) TargetEnterpriseMeta(desired *EnterpriseMeta) *EnterpriseMeta {
+	if m.EnterpriseMeta.NamespaceOrDefault() == agentpb.NamespaceDefaultName && desired != nil {
+		finalMeta := *desired
+		finalMeta.Merge(&m.EnterpriseMeta)
+
+		return &finalMeta
+	}
+
+	return &m.EnterpriseMeta
 }
