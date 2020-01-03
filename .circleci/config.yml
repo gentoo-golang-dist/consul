@@ -83,6 +83,11 @@ jobs:
             fi
       - run:
           command: |
+            go vet ./... && \
+              (cd api && go vet ./...) && \
+              (cd sdk && go vet ./...)
+      - run:
+          command: |
             go vet -tags 'consulent' ./... && \
               (cd api && go vet -tags 'consulent' ./...) && \
               (cd sdk && go vet -tags 'consulent' ./...)
