@@ -70,41 +70,47 @@ function main() {
    # change + to - since Docker tags don't support +, ex: 1.2.3+ent -> 1.2.3-ent
    DOCKER_TAG=${CURRENT_TAG_VERSION//+/-}
 
-   # trims the patch and +ent part of the git tag to compare
-   MINOR_VERSION=${CIRCLE_TAG%.[0-9]*+ent}
-   DOCKER_MINOR_TAG="${MINOR_VERSION#v}-ent"
-
-   LATEST_DOCKER_MINOR_VERSION=$(get_latest_docker_minor_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME" "$DOCKER_MINOR_TAG")
-   LATEST_DOCKER_VERSION=$(get_latest_docker_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME")
-
    # Login to Dockerhub
    docker login -u "$DOCKER_USER" -p "$DOCKER_PASS" || return 1
 
+   # every release (regardless of pre-release/not) gets it's own tagged image pushed
    # build current branch tag image
    docker build -t "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" --build-arg CONSUL_RELEASE="$CURRENT_TAG_VERSION" -f "$(pwd)"/build-support/docker/publish/Ent-Release.dockerfile "$(pwd)"/build-support/docker/publish || return 1
    docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" || return 1
 
-   # check to see if the current tag is higher than the latest minor version on dockerhub
-   HIGHER_MINOR_VERSION=$(higher_version "$CURRENT_TAG_VERSION" "$LATEST_DOCKER_MINOR_VERSION")
+   # If this is not a pre-release, we determine if any of the 'latest' images need to be updated
+   if [[ "${CIRCLE_TAG}" =~ \+ent$ ]]; then
+      # trims the patch and +ent part of the git tag to compare
+      MINOR_VERSION=${CIRCLE_TAG%.[0-9]*+ent}
+      DOCKER_MINOR_TAG="${MINOR_VERSION#v}-ent"
 
-   # if the higher version is the current tag, we tag the current image with the minor tag
-   if [ "$HIGHER_MINOR_VERSION" = "$CURRENT_TAG_VERSION" ]; then
-      echo "Tagging a new minor latest image"
-      docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG" || return 1
-      docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG" || return 1
-   fi
+      LATEST_DOCKER_MINOR_VERSION=$(get_latest_docker_minor_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME" "$DOCKER_MINOR_TAG")
+      LATEST_DOCKER_VERSION=$(get_latest_docker_version "$DOCKER_ORG" "$DOCKER_IMAGE_NAME")
 
-   # check to see if the current tag is higher than the latest version on dockerhub
-   HIGHER_LATEST_VERSION=$(higher_version "$CURRENT_TAG_VERSION" "$LATEST_DOCKER_VERSION")
 
-   # if:
-   #   * we didn't find a version from the 'latest' image, it means it doesn't exist
-   #   * or if the current tag version is higher than the latest docker one
-   # we build latest
-   if [ -z "$LATEST_DOCKER_VERSION" ] || [ "$HIGHER_LATEST_VERSION" = "$CURRENT_TAG_VERSION" ]; then
-      echo "Tagging a new latest docker image"
-      docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest || return 1
-      docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest || return 1
+
+      # check to see if the current tag is higher than the latest minor version on dockerhub
+      HIGHER_MINOR_VERSION=$(higher_version "$CURRENT_TAG_VERSION" "$LATEST_DOCKER_MINOR_VERSION")
+
+      # if the higher version is the current tag, we tag the current image with the minor tag
+      if [ "$HIGHER_MINOR_VERSION" = "$CURRENT_TAG_VERSION" ]; then
+         echo "Tagging a new minor latest image"
+         docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG" || return 1
+         docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_MINOR_TAG" || return 1
+      fi
+
+      # check to see if the current tag is higher than the latest version on dockerhub
+      HIGHER_LATEST_VERSION=$(higher_version "$CURRENT_TAG_VERSION" "$LATEST_DOCKER_VERSION")
+
+      # if:
+      #   * we didn't find a version from the 'latest' image, it means it doesn't exist
+      #   * or if the current tag version is higher than the latest docker one
+      # we build latest
+      if [ -z "$LATEST_DOCKER_VERSION" ] || [ "$HIGHER_LATEST_VERSION" = "$CURRENT_TAG_VERSION" ]; then
+         echo "Tagging a new latest docker image"
+         docker tag "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":"$DOCKER_TAG" "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest || return 1
+         docker push "$DOCKER_ORG"/"$DOCKER_IMAGE_NAME":latest || return 1
+      fi
    fi
 
    return 0
