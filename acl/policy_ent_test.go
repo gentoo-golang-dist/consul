@@ -646,8 +646,10 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			defer evaluator.Close()
 
 			entConf := &Config{
-				DefaultNamespaceName: "default",
-				Sentinel:             evaluator,
+				EnterpriseConfig: EnterpriseConfig{
+					DefaultNamespaceName: "default",
+					Sentinel:             evaluator,
+				},
 			}
 			var entMeta *EnterprisePolicyMeta
 			if tc.PolicyNamespace != "" {
