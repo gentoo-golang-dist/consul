@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/armon/go-radix"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/stretchr/testify/require"
@@ -1129,8 +1130,10 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 					evaluator := sentinel.New(testutil.TestLogger(t))
 					defer evaluator.Close()
 					entConf := &Config{
-						DefaultNamespaceName: "default",
-						Sentinel:             evaluator,
+						EnterpriseConfig: EnterpriseConfig{
+							DefaultNamespaceName: "default",
+							Sentinel:             evaluator,
+						},
 					}
 
 					// Ideally we would only create this once and execute all the checks on it.
@@ -1145,5 +1148,478 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			}
 		})
 
+	}
+}
+
+// test authorizer
+type anyAllAuthorizer struct {
+	access AccessLevel
+	staticAuthorizer
+}
+
+func (authz *anyAllAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	return enforce(authz.access, AccessRead)
+}
+
+func (authz *anyAllAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	return enforce(authz.access, AccessWrite)
+}
+
+func (authz *anyAllAuthorizer) NodeRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	return enforce(authz.access, AccessRead)
+}
+
+func (authz *anyAllAuthorizer) NodeWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	return enforce(authz.access, AccessWrite)
+}
+
+func TestAnyAllowedEnt(t *testing.T) {
+	t.Parallel()
+
+	type radixInsertion struct {
+		segment string
+		value   *namespaceAuthorizerRadixLeaf
+	}
+
+	type testCase struct {
+		insertions []radixInsertion
+
+		readEnforcement  EnforcementDecision
+		writeEnforcement EnforcementDecision
+	}
+
+	denyAuthz := &anyAllAuthorizer{
+		access: AccessDeny,
+		staticAuthorizer: staticAuthorizer{
+			allowManage:  false,
+			defaultAllow: false,
+		},
+	}
+
+	readAuthz := &anyAllAuthorizer{
+		access: AccessRead,
+		staticAuthorizer: staticAuthorizer{
+			allowManage:  false,
+			defaultAllow: true,
+		},
+	}
+
+	writeAuthz := &anyAllAuthorizer{
+		access: AccessWrite,
+		staticAuthorizer: staticAuthorizer{
+			allowManage:  false,
+			defaultAllow: true,
+		},
+	}
+
+	cases := map[string]testCase{
+		"no-rules-default": testCase{
+			readEnforcement:  Default,
+			writeEnforcement: Default,
+		},
+		"prefix-write-allowed": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				// this shouldn't affect whether anyAllowed returns things are allowed
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Allow,
+		},
+		"prefix-read-allowed": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: readAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Deny,
+		},
+		"prefix-deny": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Deny,
+			writeEnforcement: Deny,
+		},
+		"prefix-deny-other-write-prefix": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Allow,
+		},
+		"prefix-deny-other-write-exact": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						exact: writeAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Allow,
+		},
+		"prefix-deny-other-read-prefix": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: readAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Deny,
+		},
+		"prefix-deny-other-read-exact": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						exact: readAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Deny,
+		},
+		"prefix-deny-other-deny-prefix": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Deny,
+			writeEnforcement: Deny,
+		},
+		"prefix-deny-other-deny-exact": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						exact: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Deny,
+			writeEnforcement: Deny,
+		},
+	}
+
+	intentionRead := func(authz Authorizer) EnforcementDecision {
+		return authz.IntentionRead("*", nil)
+	}
+	intentionWrite := func(authz Authorizer) EnforcementDecision {
+		return authz.IntentionWrite("*", nil)
+	}
+	nodeRead := func(authz Authorizer) EnforcementDecision {
+		return authz.NodeRead("*", nil)
+	}
+	nodeWrite := func(authz Authorizer) EnforcementDecision {
+		return authz.NodeWrite("*", nil)
+	}
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			tree := radix.New()
+
+			for _, insertion := range tcase.insertions {
+				tree.Insert(insertion.segment, insertion.value)
+			}
+
+			authz := &namespaceAuthorizer{
+				namespaces: tree,
+			}
+
+			require.Equal(t, tcase.readEnforcement, authz.anyAllowed(nodeRead))
+			require.Equal(t, tcase.readEnforcement, authz.anyAllowed(intentionRead))
+			require.Equal(t, tcase.writeEnforcement, authz.anyAllowed(nodeWrite))
+			require.Equal(t, tcase.writeEnforcement, authz.anyAllowed(intentionWrite))
+		})
+	}
+}
+
+func TestAllAllowedEnt(t *testing.T) {
+	t.Parallel()
+
+	type radixInsertion struct {
+		segment string
+		value   *namespaceAuthorizerRadixLeaf
+	}
+
+	type testCase struct {
+		insertions []radixInsertion
+
+		readEnforcement  EnforcementDecision
+		writeEnforcement EnforcementDecision
+	}
+
+	denyAuthz := &anyAllAuthorizer{
+		access: AccessDeny,
+		staticAuthorizer: staticAuthorizer{
+			allowManage:  false,
+			defaultAllow: false,
+		},
+	}
+
+	readAuthz := &anyAllAuthorizer{
+		access: AccessRead,
+		staticAuthorizer: staticAuthorizer{
+			allowManage:  false,
+			defaultAllow: true,
+		},
+	}
+
+	writeAuthz := &anyAllAuthorizer{
+		access: AccessWrite,
+		staticAuthorizer: staticAuthorizer{
+			allowManage:  false,
+			defaultAllow: true,
+		},
+	}
+
+	cases := map[string]testCase{
+		"no-rules-default": testCase{
+			readEnforcement:  Default,
+			writeEnforcement: Default,
+		},
+		"prefix-write-allowed": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Allow,
+		},
+		"prefix-read-allowed": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: readAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Deny,
+		},
+		"prefix-deny": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Deny,
+			writeEnforcement: Deny,
+		},
+		"prefix-allow-other-write-prefix": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Allow,
+		},
+		"prefix-allow-other-write-exact": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						exact: writeAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Allow,
+		},
+		"prefix-allow-other-read-prefix": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: readAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Deny,
+		},
+		"prefix-allow-other-read-exact": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						exact: readAuthz,
+					},
+				},
+			},
+			readEnforcement:  Allow,
+			writeEnforcement: Deny,
+		},
+		"prefix-allow-other-deny-prefix": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Deny,
+			writeEnforcement: Deny,
+		},
+		"prefix-allow-other-deny-exact": testCase{
+			insertions: []radixInsertion{
+				radixInsertion{
+					segment: "",
+					value: &namespaceAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				radixInsertion{
+					segment: "foo",
+					value: &namespaceAuthorizerRadixLeaf{
+						exact: denyAuthz,
+					},
+				},
+			},
+			readEnforcement:  Deny,
+			writeEnforcement: Deny,
+		},
+	}
+
+	intentionRead := func(authz Authorizer) EnforcementDecision {
+		return authz.IntentionRead("*", nil)
+	}
+	intentionWrite := func(authz Authorizer) EnforcementDecision {
+		return authz.IntentionWrite("*", nil)
+	}
+	nodeRead := func(authz Authorizer) EnforcementDecision {
+		return authz.NodeRead("*", nil)
+	}
+	nodeWrite := func(authz Authorizer) EnforcementDecision {
+		return authz.NodeWrite("*", nil)
+	}
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			tree := radix.New()
+
+			for _, insertion := range tcase.insertions {
+				tree.Insert(insertion.segment, insertion.value)
+			}
+
+			authz := &namespaceAuthorizer{
+				namespaces: tree,
+			}
+
+			require.Equal(t, tcase.readEnforcement, authz.allAllowed(intentionRead))
+			require.Equal(t, tcase.readEnforcement, authz.allAllowed(nodeRead))
+			require.Equal(t, tcase.writeEnforcement, authz.allAllowed(intentionWrite))
+			require.Equal(t, tcase.writeEnforcement, authz.allAllowed(nodeWrite))
+		})
 	}
 }

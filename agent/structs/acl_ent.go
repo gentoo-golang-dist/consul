@@ -24,6 +24,7 @@ namespace_prefix "" {
 	}
 	service_prefix "" {
 		policy = "write"
+		intentions = "write"
 	}
 }
 `

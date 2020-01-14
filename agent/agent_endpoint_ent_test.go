@@ -11,9 +11,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testrpc"
@@ -1137,4 +1139,101 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	updateSuccess(t, "GET", "warn", "warning", (*HTTPServer).AgentCheckWarn)
 	updateSuccess(t, "GET", "fail", "critical", (*HTTPServer).AgentCheckFail)
 	updateSuccess(t, "PUT", "update", "passing", (*HTTPServer).AgentCheckUpdate)
+}
+
+func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	target := "db"
+	targetNS := "bar"
+
+	// Create an intention
+	var ixnId string
+	{
+		req := structs.IntentionRequest{
+			Datacenter:   "dc1",
+			Op:           structs.IntentionOpCreate,
+			Intention:    structs.TestIntention(t),
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		req.Intention.SourceNS = "foo"
+		req.Intention.SourceName = "web"
+		req.Intention.DestinationNS = targetNS
+		req.Intention.DestinationName = target
+		req.Intention.Action = structs.IntentionActionAllow
+
+		require.NoError(t, a.RPC("Intention.Apply", &req, &ixnId))
+	}
+
+	spiffeID := connect.TestSpiffeIDService(t, "web")
+	spiffeID.Namespace = "foo"
+
+	args := &structs.ConnectAuthorizeRequest{
+		Target:         target,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: targetNS},
+		ClientCertURI:  spiffeID.URI().String(),
+	}
+	req, _ := http.NewRequest("POST", "/v1/agent/connect/authorize", jsonReader(args))
+	resp := httptest.NewRecorder()
+	// use this token as it has service:read on everything
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	respRaw, err := a.srv.AgentConnectAuthorize(resp, req)
+	require.NoError(t, err)
+
+	obj := respRaw.(*connectAuthorizeResp)
+	require.True(t, obj.Authorized)
+	require.Contains(t, obj.Reason, "Matched")
+
+	// Change the intention
+	{
+		req := structs.IntentionRequest{
+			Datacenter:   "dc1",
+			Op:           structs.IntentionOpUpdate,
+			Intention:    structs.TestIntention(t),
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		req.Intention.ID = ixnId
+		req.Intention.SourceNS = "foo"
+		req.Intention.SourceName = "web"
+		req.Intention.DestinationNS = targetNS
+		req.Intention.DestinationName = target
+		req.Intention.Action = structs.IntentionActionDeny
+
+		require.NoError(t, a.RPC("Intention.Apply", &req, &ixnId))
+	}
+
+	// Short sleep lets the cache background refresh happen
+	time.Sleep(100 * time.Millisecond)
+
+	// Make the request again
+	{
+		req, _ := http.NewRequest("POST", "/v1/agent/connect/authorize", jsonReader(args))
+		resp := httptest.NewRecorder()
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		respRaw, err := a.srv.AgentConnectAuthorize(resp, req)
+		require.Nil(t, err)
+
+		obj := respRaw.(*connectAuthorizeResp)
+		require.False(t, obj.Authorized)
+		require.Contains(t, obj.Reason, "Matched")
+	}
+
+	// create a token that should not be able to perform the authorization
+	fooRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "read" } }`)
+	require.NoError(t, err)
+
+	// Make the request again
+	{
+		req, _ := http.NewRequest("POST", "/v1/agent/connect/authorize", jsonReader(args))
+		resp := httptest.NewRecorder()
+		req.Header.Add("X-Consul-Token", fooRead.SecretID)
+		respRaw, err := a.srv.AgentConnectAuthorize(resp, req)
+		require.Error(t, err)
+		require.True(t, acl.IsErrPermissionDenied(err))
+		require.Nil(t, respRaw)
+	}
 }

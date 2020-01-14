@@ -5,17 +5,15 @@ package acl
 import "github.com/hashicorp/consul/sentinel"
 
 const (
-	DefaultNamespaceName  = "default"
-	WildcardNamespaceName = "*"
+	DefaultNamespaceName = "default"
 )
 
 // Config contains common Consul Enterprise specific
 // data needed by the ACL system
-type Config struct {
+type EnterpriseConfig struct {
 	DefaultNamespaceName  string
 	WildcardNamespaceName string
-
-	Sentinel sentinel.Evaluator
+	Sentinel              sentinel.Evaluator
 }
 
 func (c *Config) GetSentinel() sentinel.Evaluator {
@@ -34,12 +32,12 @@ func (c *Config) GetDefaultNamespaceName() string {
 
 func (c *Config) GetWildcardNamespaceName() string {
 	if c == nil || c.WildcardNamespaceName == "" {
-		return WildcardNamespaceName
+		return c.GetWildcardName()
 	}
 	return c.WildcardNamespaceName
 }
 
-func (c *Config) Close() {
+func (c *EnterpriseConfig) Close() {
 	if c != nil && c.Sentinel != nil {
 		c.Sentinel.Close()
 	}

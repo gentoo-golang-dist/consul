@@ -205,34 +205,46 @@ func NewPolicyAuthorizerWithDefaults(defaultAuthz Authorizer, policies []*Policy
 }
 
 func (n *namespaceAuthorizer) anyAllowed(auth func(Authorizer) EnforcementDecision) EnforcementDecision {
-	decision := Default
+	return anyAllowed(n.namespaces, func(raw interface{}, prefixOnly bool) EnforcementDecision {
+		leaf := raw.(*namespaceAuthorizerRadixLeaf)
+		decision := Default
 
-	// special case for handling a catch-all namespace prefix rule. If the namespace_prefix "" rule would
-	// Deny access then our default decision should be to Deny, but this decision should still be overridable
-	// with other more specific rules.
-	if leafRaw, found := n.namespaces.Get(""); found {
-		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
 		if leaf.prefix != nil {
 			decision = auth(leaf.prefix)
-			if decision == Allow {
-				return Allow
-			}
 		}
-	}
 
-	n.namespaces.Walk(func(path string, leafRaw interface{}) bool {
-		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
-		if leaf.exact != nil && auth(leaf.exact) == Allow {
-			decision = Allow
-			return true
+		if prefixOnly || decision == Allow || leaf.exact == nil {
+			return decision
 		}
-		if leaf.prefix != nil && auth(leaf.prefix) == Allow {
-			decision = Allow
-			return true
-		}
-		return false
+
+		return auth(leaf.exact)
 	})
-	return decision
+}
+
+func (n *namespaceAuthorizer) allAllowed(auth func(Authorizer) EnforcementDecision) EnforcementDecision {
+	return allAllowed(n.namespaces, func(raw interface{}, prefixOnly bool) EnforcementDecision {
+		leaf := raw.(*namespaceAuthorizerRadixLeaf)
+		prefixDecision := Default
+
+		if leaf.prefix != nil {
+			prefixDecision = auth(leaf.prefix)
+		}
+
+		if prefixOnly || prefixDecision == Deny || leaf.exact == nil {
+			return prefixDecision
+		}
+
+		decision := auth(leaf.exact)
+
+		if decision == Default {
+			// basically this means defer to the prefix decision
+			// as the authorizer made no decision with an exact
+			// match rule.
+			return prefixDecision
+		}
+
+		return decision
+	})
 }
 
 // ACLRead checks for permission to list all the ACLs
@@ -331,7 +343,15 @@ func (n *namespaceAuthorizer) IntentionDefaultAllow(ctx *AuthorizerContext) Enfo
 
 // IntentionRead determines if a specific intention can be read.
 func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.IntentionRead(prefix, ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionRead(prefix, ctx); decision != Default {
 			return decision
@@ -348,7 +368,15 @@ func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContex
 // IntentionWrite determines if a specific intention can be
 // created, modified, or deleted.
 func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.allAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.IntentionWrite(prefix, ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionWrite(prefix, ctx); decision != Default {
 			return decision

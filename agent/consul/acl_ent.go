@@ -55,11 +55,14 @@ type EnterpriseACLResolverDelegate interface {
 	DatacenterSupportsNamespaces() bool
 }
 
-func newEnterpriseACLConfig(logger *log.Logger) *acl.Config {
+func newACLConfig(logger *log.Logger) *acl.Config {
 	return &acl.Config{
-		DefaultNamespaceName:  agentpb.NamespaceDefaultName,
-		WildcardNamespaceName: agentpb.NamespaceWildcardName,
-		Sentinel:              sentinel.New(logger),
+		WildcardName: structs.WildcardSpecifier,
+		EnterpriseConfig: acl.EnterpriseConfig{
+			DefaultNamespaceName:  agentpb.NamespaceDefaultName,
+			WildcardNamespaceName: agentpb.NamespaceWildcardName,
+			Sentinel:              sentinel.New(logger),
+		},
 	}
 }
 
@@ -155,7 +158,7 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 		policies, err := r.resolvePoliciesForIdentity(identity)
 		if err == nil {
 			if len(policies) > 0 {
-				return policies.Compile(r.cache, r.entConf)
+				return policies.Compile(r.cache, r.aclConf)
 			}
 			return nil, nil
 		}

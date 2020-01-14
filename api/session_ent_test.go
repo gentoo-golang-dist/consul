@@ -439,6 +439,9 @@ func TestAPI_SessionServiceChecks_Namespaced(t *testing.T) {
 	if !qm.KnownLeader {
 		t.Fatalf("bad: %v", qm)
 	}
+	if info == nil {
+		t.Fatalf("'info' is nil")
+	}
 	if info.CreateIndex == 0 {
 		t.Fatalf("bad: %v", info)
 	}

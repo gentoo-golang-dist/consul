@@ -105,9 +105,11 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity
 		evaluator := sentinel.New(testutil.TestLogger(t))
 		defer evaluator.Close()
 		aclConfig := &acl.Config{
-			DefaultNamespaceName:  agentpb.NamespaceDefaultName,
-			WildcardNamespaceName: agentpb.NamespaceWildcardName,
-			Sentinel:              evaluator,
+			EnterpriseConfig: acl.EnterpriseConfig{
+				DefaultNamespaceName:  agentpb.NamespaceDefaultName,
+				WildcardNamespaceName: agentpb.NamespaceWildcardName,
+				Sentinel:              evaluator,
+			},
 		}
 
 		identity, rules, err := nsCatalogRules(token)
