@@ -539,7 +539,7 @@ func (s *Server) sendNamespaceDeletionCompletion(name string) {
 func (s *Server) deleteNamespacedACLTokens(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 
-	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", &entMeta)
+	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", nil, &entMeta)
 	if err != nil {
 		return false, err
 	} else if len(tokens) == 0 {

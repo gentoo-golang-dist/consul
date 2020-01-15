@@ -44,3 +44,11 @@ func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
 func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) {
 	vars["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
 }
+
+func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMethodEnterpriseMeta) error {
+	if methodNS := req.URL.Query().Get("authmethod-ns"); methodNS != "" {
+		meta.AuthMethodNamespace = methodNS
+	}
+
+	return nil
+}

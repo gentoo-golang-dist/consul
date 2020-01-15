@@ -21,6 +21,11 @@ import (
 //
 // In general the tests in this file are meant to exercise consul enterprise specific functionality only.
 // These are not meant as a full replacement for the other acl tests in acl_endpoint_test.go
+//
+// Additionally in various places the Namespace name being passed through to an RPC will have the case of
+// one or more characters altered. This is to ensure that namespace name normalization happens prior to
+// retrieval within the state store. In general namespace names should always be normalized to their
+// canonical form (lowercase) before using them.
 
 type entACLEndpointServer struct {
 	srv   *Server
@@ -2701,4 +2706,98 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
 	require.NoError(t, err)
 	require.Nil(t, resp.Token)
+}
+
+func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+			// should still not map the namespace though since the auth method is not in the default namespace.
+			"MapNamespace": true,
+		}
+	})
+	require.NoError(t, err)
+
+	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "default"
+		method.Config = map[string]interface{}{
+			"SessionID":    testSessionID,
+			"MapNamespace": true,
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedRole(s.codec, "root", "dc1", func(role *structs.ACLRole) {
+		role.Name = "web-role"
+		role.Namespace = "foo"
+		role.ServiceIdentities = []*structs.ACLServiceIdentity{
+			&structs.ACLServiceIdentity{
+				ServiceName: "web",
+			},
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(s.codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = defaultMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeRole
+		rule.BindName = "web-role"
+		rule.Namespace = "default"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "default", "demo1", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token2", "foo", "demo2", "abc123")
+
+	loginReq := structs.ACLLoginRequest{
+		Datacenter: "dc1",
+		Auth: &structs.ACLLoginParams{
+			AuthMethod:     fooMethod.Name,
+			BearerToken:    "token1",
+			Meta:           map[string]string{"foo": "bar"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
+		},
+	}
+
+	token := structs.ACLToken{}
+
+	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq, &token))
+	// new token shouldn't have been allowed to go into the default namespace
+	require.Equal(t, "foo", token.Namespace)
+
+	loginReq2 := structs.ACLLoginRequest{
+		Datacenter: "dc1",
+		Auth: &structs.ACLLoginParams{
+			AuthMethod:     defaultMethod.Name,
+			BearerToken:    "token2",
+			Meta:           map[string]string{"foo": "bar"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		},
+	}
+
+	token2 := structs.ACLToken{}
+
+	// Note that we created the binding rule with a role name in the target namespace
+	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq2, &token2))
+	// new token should have been created in the foo namespace instead of default where the
+	// auth method resides.
+	require.Equal(t, "foo", token.Namespace)
 }

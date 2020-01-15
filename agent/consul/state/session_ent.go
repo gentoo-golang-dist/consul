@@ -31,7 +31,7 @@ func sessionIndexer() *memdb.CompoundIndex {
 func nodeSessionsIndexer() *memdb.CompoundMultiIndex {
 	return &memdb.CompoundMultiIndex{
 		Indexes: []memdb.Indexer{
-			&NamespaceMultiIndex{},
+			&namespaceMultiIndex{},
 			&memdb.StringFieldIndex{
 				Field:     "Node",
 				Lowercase: true,

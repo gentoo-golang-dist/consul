@@ -45,7 +45,7 @@ func tokensTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&TokenPoliciesIndex{},
 					},
 				},
@@ -56,7 +56,7 @@ func tokensTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&TokenRolesIndex{},
 					},
 				},
@@ -67,11 +67,12 @@ func tokensTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceMultiIndex{&namespaceIndex{fieldName: "Namespace"}},
 						&memdb.StringFieldIndex{
 							Field:     "AuthMethod",
 							Lowercase: false,
 						},
+						&namespaceIndex{fieldName: "AuthMethodNamespace"},
 					},
 				},
 			},
@@ -81,7 +82,7 @@ func tokensTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceMultiIndex{},
+						&namespaceMultiIndex{},
 						&memdb.ConditionalIndex{
 							Conditional: func(obj interface{}) (bool, error) {
 								if token, ok := obj.(*structs.ACLToken); ok {
@@ -97,7 +98,7 @@ func tokensTableSchema() *memdb.TableSchema {
 				Name:         "namespace",
 				AllowMissing: false,
 				Unique:       false,
-				Indexer:      &NamespaceIndex{},
+				Indexer:      &namespaceIndex{},
 			},
 			// Note: this index is only ever used internally for expired token
 			// reaping so its fine if the index doesn't take the namespace into account
@@ -157,7 +158,7 @@ func policiesTableSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Name",
 							Lowercase: true,
@@ -187,7 +188,7 @@ func rolesTableSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Name",
 							Lowercase: true,
@@ -202,7 +203,7 @@ func rolesTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&RolePoliciesIndex{},
 					},
 				},
@@ -229,7 +230,7 @@ func bindingRulesTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "AuthMethod",
 							Lowercase: true,
@@ -241,7 +242,7 @@ func bindingRulesTableSchema() *memdb.TableSchema {
 				Name:         "namespace",
 				AllowMissing: false,
 				Unique:       false,
-				Indexer:      &NamespaceIndex{},
+				Indexer:      &namespaceIndex{},
 			},
 		},
 	}
@@ -257,7 +258,7 @@ func authMethodsTableSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Name",
 							Lowercase: true,
@@ -488,15 +489,18 @@ func (s *Store) aclTokenListByRole(tx *memdb.Txn, role string, entMeta *structs.
 	return tx.Get("acl-tokens", "roles", entMeta.NamespaceOrDefault(), role)
 }
 
-func (s *Store) aclTokenListByAuthMethod(tx *memdb.Txn, authMethod string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
+func (s *Store) aclTokenListByAuthMethod(tx *memdb.Txn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+	methodNS := authMethodMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
-		// this just doesn't make sense as auth method must be in the same namespace as the token.
-		// so get the auth method and then make the token list request with the namespace of that auth method
+	if methodNS == agentpb.NamespaceWildcardName {
+		// An auth method is uniquely identified within a namespace. We do not allow wildcard ops where things my
+		// happen to have the same name but really are distinct unrelated resources. Note that we do allow the
+		// tokens namespace to be wildcarded because an auth method in the default namespace can create tokens
+		// in other namespaces.
 		return nil, fmt.Errorf("Cannot list tokens by auth method with the wildcard namespace specifier")
 	}
-	return tx.Get("acl-tokens", "authmethod", entMeta.NamespaceOrDefault(), authMethod)
+
+	return tx.Get("acl-tokens", "authmethod", entMeta.NamespaceOrDefault(), authMethod, authMethodMeta.NamespaceOrDefault())
 }
 
 func (s *Store) aclTokenDeleteWithToken(tx *memdb.Txn, token *structs.ACLToken, idx uint64) error {
