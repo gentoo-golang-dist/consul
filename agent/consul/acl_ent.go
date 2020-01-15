@@ -23,14 +23,6 @@ func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
 	}
 }
 
-func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
-	// TODO (namespaces) - ensure all servers in local DC support namespaces prior to
-	// replicating any data from a non-default namespace - in particular we should
-	// only replicate data from the default namespace or we could just not set a namespace
-	// at all
-	return structs.ReplicationEnterpriseMeta()
-}
-
 type NamespaceNotFoundError struct {
 	Name string
 }

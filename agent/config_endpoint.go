@@ -30,8 +30,15 @@ func (s *HTTPServer) configGet(resp http.ResponseWriter, req *http.Request) (int
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
-	s.parseEntMeta(req, &args.EnterpriseMeta)
 	pathArgs := strings.SplitN(strings.TrimPrefix(req.URL.Path, "/v1/config/"), "/", 2)
+
+	if len(pathArgs) == 2 {
+		if err := s.parseEntMetaNoWildcard(req, &args.EnterpriseMeta); err != nil {
+			return nil, err
+		}
+	} else if err := s.parseEntMeta(req, &args.EnterpriseMeta); err != nil {
+		return nil, err
+	}
 
 	switch len(pathArgs) {
 	case 2:
@@ -88,8 +95,8 @@ func (s *HTTPServer) configDelete(resp http.ResponseWriter, req *http.Request) (
 	args.Entry = entry
 	// Parse enterprise meta.
 	meta := args.Entry.GetEnterpriseMeta()
-	if meta.Namespace == "" {
-		s.parseEntMeta(req, meta)
+	if err := s.parseEntMetaNoWildcard(req, meta); err != nil {
+		return nil, err
 	}
 
 	var reply struct{}
@@ -121,8 +128,8 @@ func (s *HTTPServer) ConfigApply(resp http.ResponseWriter, req *http.Request) (i
 
 	// Parse enterprise meta.
 	meta := args.Entry.GetEnterpriseMeta()
-	if meta.Namespace == "" {
-		s.parseEntMeta(req, meta)
+	if err := s.parseEntMetaNoWildcard(req, meta); err != nil {
+		return nil, err
 	}
 
 	// Check for cas value

@@ -422,6 +422,12 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
+	// delete the namespaced Config entries
+	if err := s.deleteNamespacedConfigEntries(ctx, limiter, name); err != nil {
+		s.logger.Printf("[ERR] namespace: Failed to remove Config entries for namespace %q: %v", name, err)
+		return
+	}
+
 	// global data still remains - must defer namespace deletion for longer
 	if !canDelete {
 		return
@@ -869,6 +875,39 @@ func (s *Server) deleteNamespacedSessions(ctx context.Context, limiter *rate.Lim
 
 	// Delete namespace key from lock delay map
 	s.fsm.State().DeleteLockDelayNamespace(ns)
+
+	return nil
+}
+
+func (s *Server) deleteNamespacedConfigEntries(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+	_, entries, err := s.fsm.State().ConfigEntries(nil, &entMeta)
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		return nil
+	}
+
+	for _, entry := range entries {
+		if err := limiter.Wait(ctx); err != nil {
+			return err
+		}
+
+		req := structs.ConfigEntryRequest{
+			Op:         structs.ConfigEntryDelete,
+			Datacenter: s.config.Datacenter,
+			Entry:      entry,
+		}
+
+		resp, err := s.raftApplyMsgpack(structs.ConfigEntryRequestType, &req)
+		if err != nil {
+			return err
+		}
+		if respErr, ok := resp.(error); ok {
+			return respErr
+		}
+	}
 
 	return nil
 }

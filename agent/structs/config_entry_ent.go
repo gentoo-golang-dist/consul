@@ -9,7 +9,7 @@ import (
 )
 
 func (e *ProxyConfigEntry) validateEnterpriseMeta() error {
-	if e.Namespace != agentpb.NamespaceDefaultName {
+	if e.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
 		return fmt.Errorf("invalid namespace %q, proxy-defaults can only be set globally "+
 			"through the default namespace", e.Namespace)
 	}
