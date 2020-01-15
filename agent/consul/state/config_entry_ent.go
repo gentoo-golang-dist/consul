@@ -23,7 +23,7 @@ func configTableSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
-						&NamespaceIndex{},
+						&namespaceIndex{},
 						&memdb.StringFieldIndex{
 							Field:     "Kind",
 							Lowercase: true,
@@ -45,7 +45,7 @@ func configTableSchema() *memdb.TableSchema {
 							Field:     "Kind",
 							Lowercase: true,
 						},
-						&NamespaceIndex{},
+						&namespaceIndex{},
 					},
 				},
 			},
@@ -59,7 +59,7 @@ func configTableSchema() *memdb.TableSchema {
 				Name:         "namespace",
 				AllowMissing: false,
 				Unique:       false,
-				Indexer:      &NamespaceIndex{},
+				Indexer:      &namespaceIndex{},
 			},
 		},
 	}

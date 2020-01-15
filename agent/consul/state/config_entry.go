@@ -463,6 +463,9 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 	overrides map[structs.ConfigEntryKindName]structs.ConfigEntry,
 	entMeta *structs.EnterpriseMeta,
 ) (uint64, *structs.DiscoveryChainConfigEntries, error) {
+	// TODO (namespaces) all of the discovery chain is going to need lots of updates
+	// to use ServiceID types instead of strings in map keys
+
 	res := structs.NewDiscoveryChainConfigEntries()
 
 	// Note that below we always look up splitters and resolvers in pairs, even
@@ -503,7 +506,7 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 
 	if router != nil {
 		for _, svc := range router.ListRelatedServices() {
-			todoSplitters[svc] = struct{}{}
+			todoSplitters[svc.ID] = struct{}{}
 		}
 	} else {
 		// Next hop in the chain is the splitter.
@@ -543,7 +546,7 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 		for _, svc := range splitter.ListRelatedServices() {
 			// If there is no splitter, this will end up adding a resolver
 			// after another iteration.
-			todoSplitters[svc] = struct{}{}
+			todoSplitters[svc.ID] = struct{}{}
 		}
 	}
 
@@ -574,7 +577,7 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 		res.Resolvers[name] = resolver
 
 		for _, svc := range resolver.ListRelatedServices() {
-			todoResolvers[svc] = struct{}{}
+			todoResolvers[svc.ID] = struct{}{}
 		}
 	}
 

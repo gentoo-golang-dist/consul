@@ -38,7 +38,7 @@ type ServiceRouterConfigEntry struct {
 	// the default service.
 	Routes []ServiceRoute
 
-	EnterpriseMeta
+	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	RaftIndex
 }
 
@@ -75,6 +75,8 @@ func (e *ServiceRouterConfigEntry) Normalize() error {
 			httpMatch.Methods[j] = strings.ToUpper(httpMatch.Methods[j])
 		}
 	}
+
+	e.EnterpriseMeta.Normalize()
 
 	return nil
 }
@@ -195,15 +197,15 @@ func (e *ServiceRouterConfigEntry) GetRaftIndex() *RaftIndex {
 	return &e.RaftIndex
 }
 
-func (e *ServiceRouterConfigEntry) ListRelatedServices() []string {
-	found := make(map[string]struct{})
+func (e *ServiceRouterConfigEntry) ListRelatedServices() []ServiceID {
+	found := make(map[ServiceID]struct{})
 
 	// We always inject a default catch-all route to the same service as the router.
-	found[e.Name] = struct{}{}
+	found[NewServiceID(e.Name, &e.EnterpriseMeta)] = struct{}{}
 
 	for _, route := range e.Routes {
 		if route.Destination != nil && route.Destination.Service != "" {
-			found[route.Destination.Service] = struct{}{}
+			found[NewServiceID(route.Destination.Service, route.Destination.GetEnterpriseMeta())] = struct{}{}
 		}
 	}
 
@@ -211,11 +213,14 @@ func (e *ServiceRouterConfigEntry) ListRelatedServices() []string {
 		return nil
 	}
 
-	out := make([]string, 0, len(found))
+	out := make([]ServiceID, 0, len(found))
 	for svc, _ := range found {
 		out = append(out, svc)
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].EnterpriseMeta.LessThan(&out[j].EnterpriseMeta) ||
+			out[i].ID < out[j].ID
+	})
 	return out
 }
 
@@ -395,7 +400,7 @@ type ServiceSplitterConfigEntry struct {
 	// to the FIRST split.
 	Splits []ServiceSplit
 
-	EnterpriseMeta
+	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	RaftIndex
 }
 
@@ -426,6 +431,8 @@ func (e *ServiceSplitterConfigEntry) Normalize() error {
 			e.Splits[i].Weight = NormalizeServiceSplitWeight(split.Weight)
 		}
 	}
+
+	e.EnterpriseMeta.Normalize()
 
 	return nil
 }
@@ -511,12 +518,12 @@ func (e *ServiceSplitterConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
 	return &e.EnterpriseMeta
 }
 
-func (e *ServiceSplitterConfigEntry) ListRelatedServices() []string {
-	found := make(map[string]struct{})
+func (e *ServiceSplitterConfigEntry) ListRelatedServices() []ServiceID {
+	found := make(map[ServiceID]struct{})
 
 	for _, split := range e.Splits {
 		if split.Service != "" {
-			found[split.Service] = struct{}{}
+			found[NewServiceID(split.Service, split.GetEnterpriseMeta())] = struct{}{}
 		}
 	}
 
@@ -524,11 +531,14 @@ func (e *ServiceSplitterConfigEntry) ListRelatedServices() []string {
 		return nil
 	}
 
-	out := make([]string, 0, len(found))
+	out := make([]ServiceID, 0, len(found))
 	for svc, _ := range found {
 		out = append(out, svc)
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].EnterpriseMeta.LessThan(&out[j].EnterpriseMeta) ||
+			out[i].ID < out[j].ID
+	})
 	return out
 }
 
@@ -616,7 +626,7 @@ type ServiceResolverConfigEntry struct {
 	// to this service.
 	ConnectTimeout time.Duration `json:",omitempty"`
 
-	EnterpriseMeta
+	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	RaftIndex
 }
 
@@ -693,6 +703,8 @@ func (e *ServiceResolverConfigEntry) Normalize() error {
 	}
 
 	e.Kind = ServiceResolver
+
+	e.EnterpriseMeta.Normalize()
 
 	return nil
 }
@@ -809,19 +821,19 @@ func (e *ServiceResolverConfigEntry) GetEnterpriseMeta() *EnterpriseMeta {
 	return &e.EnterpriseMeta
 }
 
-func (e *ServiceResolverConfigEntry) ListRelatedServices() []string {
-	found := make(map[string]struct{})
+func (e *ServiceResolverConfigEntry) ListRelatedServices() []ServiceID {
+	found := make(map[ServiceID]struct{})
 
 	if e.Redirect != nil {
 		if e.Redirect.Service != "" {
-			found[e.Redirect.Service] = struct{}{}
+			found[NewServiceID(e.Redirect.Service, e.Redirect.GetEnterpriseMeta())] = struct{}{}
 		}
 	}
 
 	if len(e.Failover) > 0 {
 		for _, failover := range e.Failover {
 			if failover.Service != "" {
-				found[failover.Service] = struct{}{}
+				found[NewServiceID(failover.Service, failover.GetEnterpriseMeta())] = struct{}{}
 			}
 		}
 	}
@@ -830,11 +842,14 @@ func (e *ServiceResolverConfigEntry) ListRelatedServices() []string {
 		return nil
 	}
 
-	out := make([]string, 0, len(found))
+	out := make([]ServiceID, 0, len(found))
 	for svc, _ := range found {
 		out = append(out, svc)
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].EnterpriseMeta.LessThan(&out[j].EnterpriseMeta) ||
+			out[i].ID < out[j].ID
+	})
 	return out
 }
 
@@ -916,28 +931,34 @@ type discoveryChainConfigEntry interface {
 	ConfigEntry
 	// ListRelatedServices returns a list of other names of services referenced
 	// in this config entry.
-	ListRelatedServices() []string
+	ListRelatedServices() []ServiceID
 }
 
-func canReadDiscoveryChain(entry discoveryChainConfigEntry, rule acl.Authorizer) bool {
-	return rule.ServiceRead(entry.GetName(), nil) == acl.Allow
+func canReadDiscoveryChain(entry discoveryChainConfigEntry, authz acl.Authorizer) bool {
+	var authzContext acl.AuthorizerContext
+	entry.GetEnterpriseMeta().FillAuthzContext(&authzContext)
+	return authz.ServiceRead(entry.GetName(), &authzContext) == acl.Allow
 }
 
 func canWriteDiscoveryChain(entry discoveryChainConfigEntry, rule acl.Authorizer) bool {
+	var authzContext acl.AuthorizerContext
+	entry.GetEnterpriseMeta().FillAuthzContext(&authzContext)
+
 	name := entry.GetName()
 
-	if rule.ServiceWrite(name, nil) != acl.Allow {
+	if rule.ServiceWrite(name, &authzContext) != acl.Allow {
 		return false
 	}
 
 	for _, svc := range entry.ListRelatedServices() {
-		if svc == name {
+		if svc.ID == name {
 			continue
 		}
 
+		svc.FillAuthzContext(&authzContext)
 		// You only need read on related services to redirect traffic flow for
 		// your own service.
-		if rule.ServiceRead(svc, nil) != acl.Allow {
+		if rule.ServiceRead(svc.ID, &authzContext) != acl.Allow {
 			return false
 		}
 	}
@@ -1089,7 +1110,6 @@ type DiscoveryChainRequest struct {
 	OverrideConnectTimeout time.Duration
 
 	Datacenter string // where to route the RPC
-	EnterpriseMeta
 	QueryOptions
 }
 

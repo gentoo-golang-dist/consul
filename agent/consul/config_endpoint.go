@@ -32,6 +32,12 @@ func (c *ConfigEntry) Apply(args *structs.ConfigEntryRequest, reply *bool) error
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "apply"}, time.Now())
 
+	entMeta := args.Entry.GetEnterpriseMeta()
+	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, entMeta, nil)
+	if err != nil {
+		return err
+	}
+
 	// Normalize and validate the incoming config entry.
 	if err := args.Entry.Normalize(); err != nil {
 		return err
@@ -40,12 +46,7 @@ func (c *ConfigEntry) Apply(args *structs.ConfigEntryRequest, reply *bool) error
 		return err
 	}
 
-	// Fetch the ACL token, if any.
-	rule, err := c.srv.ResolveToken(args.Token)
-	if err != nil {
-		return err
-	}
-	if rule != nil && !args.Entry.CanWrite(rule) {
+	if authz != nil && !args.Entry.CanWrite(authz) {
 		return acl.ErrPermissionDenied
 	}
 
@@ -78,7 +79,7 @@ func (c *ConfigEntry) Get(args *structs.ConfigEntryQuery, reply *structs.ConfigE
 	defer metrics.MeasureSince([]string{"config_entry", "get"}, time.Now())
 
 	// Fetch the ACL token, if any.
-	rule, err := c.srv.ResolveToken(args.Token)
+	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, nil)
 	if err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func (c *ConfigEntry) Get(args *structs.ConfigEntryQuery, reply *structs.ConfigE
 	if err != nil {
 		return err
 	}
-	if rule != nil && !lookupEntry.CanRead(rule) {
+	if authz != nil && !lookupEntry.CanRead(authz) {
 		return acl.ErrPermissionDenied
 	}
 
@@ -124,7 +125,7 @@ func (c *ConfigEntry) List(args *structs.ConfigEntryQuery, reply *structs.Indexe
 	defer metrics.MeasureSince([]string{"config_entry", "list"}, time.Now())
 
 	// Fetch the ACL token, if any.
-	rule, err := c.srv.ResolveToken(args.Token)
+	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, nil)
 	if err != nil {
 		return err
 	}
@@ -145,7 +146,7 @@ func (c *ConfigEntry) List(args *structs.ConfigEntryQuery, reply *structs.Indexe
 			// Filter the entries returned by ACL permissions.
 			filteredEntries := make([]structs.ConfigEntry, 0, len(entries))
 			for _, entry := range entries {
-				if rule != nil && !entry.CanRead(rule) {
+				if authz != nil && !entry.CanRead(authz) {
 					continue
 				}
 				filteredEntries = append(filteredEntries, entry)
@@ -170,7 +171,7 @@ func (c *ConfigEntry) ListAll(args *structs.DCSpecificRequest, reply *structs.In
 	defer metrics.MeasureSince([]string{"config_entry", "listAll"}, time.Now())
 
 	// Fetch the ACL token, if any.
-	rule, err := c.srv.ResolveToken(args.Token)
+	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, nil)
 	if err != nil {
 		return err
 	}
@@ -187,7 +188,7 @@ func (c *ConfigEntry) ListAll(args *structs.DCSpecificRequest, reply *structs.In
 			// Filter the entries returned by ACL permissions.
 			filteredEntries := make([]structs.ConfigEntry, 0, len(entries))
 			for _, entry := range entries {
-				if rule != nil && !entry.CanRead(rule) {
+				if authz != nil && !entry.CanRead(authz) {
 					continue
 				}
 				filteredEntries = append(filteredEntries, entry)
@@ -214,17 +215,18 @@ func (c *ConfigEntry) Delete(args *structs.ConfigEntryRequest, reply *struct{}) 
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "delete"}, time.Now())
 
+	// Fetch the ACL token, if any.
+	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, args.Entry.GetEnterpriseMeta(), nil)
+	if err != nil {
+		return err
+	}
+
 	// Normalize the incoming entry.
 	if err := args.Entry.Normalize(); err != nil {
 		return err
 	}
 
-	// Fetch the ACL token, if any.
-	rule, err := c.srv.ResolveToken(args.Token)
-	if err != nil {
-		return err
-	}
-	if rule != nil && !args.Entry.CanWrite(rule) {
+	if authz != nil && !args.Entry.CanWrite(authz) {
 		return acl.ErrPermissionDenied
 	}
 
@@ -251,12 +253,12 @@ func (c *ConfigEntry) ResolveServiceConfig(args *structs.ServiceConfigRequest, r
 	defer metrics.MeasureSince([]string{"config_entry", "resolve_service_config"}, time.Now())
 
 	// Fetch the ACL token, if any.
-	rule, err := c.srv.ResolveToken(args.Token)
+	var authzContext acl.AuthorizerContext
+	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, &authzContext)
 	if err != nil {
 		return err
 	}
-	// TODO (namespaces) use actual ent authz context
-	if rule != nil && rule.ServiceRead(args.Name, nil) != acl.Allow {
+	if authz != nil && authz.ServiceRead(args.Name, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
