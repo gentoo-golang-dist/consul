@@ -19,6 +19,7 @@ function get_latest_docker_version {
    #   0 - success (consul version in the 'latest' container echoed)
    #   1 - 'latest' tag does not exist or label could not be found
 
+   docker pull "$1"/"$2":latest &> /dev/null
    docker_latest=$(docker inspect --format='{{ index .Config.Labels "consul.version" }}' "$1"/"$2":latest 2> /dev/null)
 
    if [ -z "$docker_latest" ]; then
@@ -38,6 +39,8 @@ function get_latest_docker_minor_version {
    # Returns:
    #   0 - success (consul version in the latest minor version container echoed)
    #   1 - tag does not exist or label could not be found
+
+   docker pull "$1"/"$2":"$3" &> /dev/null
    docker_latest_minor=$(docker inspect --format='{{ index .Config.Labels "consul.version" }}' "$1"/"$2":"$3" 2> /dev/null)
 
    if [ -z "$docker_latest_minor" ]; then
