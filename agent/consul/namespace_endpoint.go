@@ -109,7 +109,7 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		return err
 	}
 
-	if err := structs.ValidateMetadata(req.Namespace.Meta, false); err != nil {
+	if err := structs.ValidateNamespaceMetadata(req.Namespace.Meta, false); err != nil {
 		return err
 	}
 

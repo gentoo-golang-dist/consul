@@ -327,3 +327,9 @@ func (hc *HealthCheck) Validate() error {
 	}
 	return nil
 }
+
+// ValidateNamespaceMetadata validates a set of key/value pairs from the agent
+// config for use on a Namespace.
+func ValidateNamespaceMetadata(meta map[string]string, allowConsulPrefix bool) error {
+	return validateMetadata(meta, allowConsulPrefix, nil)
+}

@@ -60,7 +60,7 @@ func TestGossipEndpoint_GossipDialer(t *testing.T) {
 	defer s1.Shutdown()
 
 	dialer := &GossipDialer{pool: s1.connPool, tlsFunc: func(string) bool { return false }}
-	conn, err := dialer.DialTimeout("dc1", ln.Addr().String(), 1*time.Second)
+	conn, err := dialer.DialTimeout("dc1", "mynode", ln.Addr().String(), 1*time.Second)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

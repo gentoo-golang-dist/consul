@@ -16,7 +16,7 @@ import (
 
 type MockPool struct{}
 
-func (p *MockPool) DialTimeout(datacenter string, addr string, timeout time.Duration) (net.Conn, error) {
+func (p *MockPool) DialTimeout(datacenter, nodeName, addr string, timeout time.Duration) (net.Conn, error) {
 	return net.DialTimeout("tcp", addr, timeout)
 }
 
