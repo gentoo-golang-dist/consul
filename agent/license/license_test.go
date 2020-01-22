@@ -153,7 +153,8 @@ func TestLicense_json(t *testing.T) {
 		"Enhanced Read Scalability",
 		"Network Segments",
 		"Redundancy Zone",
-		"Advanced Network Federation"
+		"Advanced Network Federation",
+		"Namespaces"
 	],
 	"temporary": true
 }
