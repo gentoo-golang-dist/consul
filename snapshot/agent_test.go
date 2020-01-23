@@ -98,7 +98,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := log.New(os.Stderr, "", 0)
+	logger := testutil.TestLogger(t)
 	l1 := &testLibrarian{rotationEnabled: true}
 	l2 := &testLibrarian{rotationEnabled: true}
 
