@@ -2,51 +2,63 @@
 
 package structs
 
-// GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
-// fields in the ServiceRouteDestination (mainly the Namespace)
-func (dest *ServiceRouteDestination) GetEnterpriseMeta() *EnterpriseMeta {
-	if dest == nil {
-		return DefaultEnterpriseMeta()
+func mergeMeta(ns string, base *EnterpriseMeta) *EnterpriseMeta {
+	if ns == "" {
+		return base
 	}
 
-	return &EnterpriseMeta{Namespace: dest.Namespace}
+	return &EnterpriseMeta{Namespace: ns}
+}
+
+// GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
+// fields in the ServiceRouteDestination (mainly the Namespace)
+func (dest *ServiceRouteDestination) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
+	if dest == nil {
+		return base
+	}
+
+	return mergeMeta(dest.Namespace, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceSplit (mainly the Namespace)
-func (split *ServiceSplit) GetEnterpriseMeta() *EnterpriseMeta {
+func (split *ServiceSplit) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if split == nil {
-		return DefaultEnterpriseMeta()
+		return base
 	}
 
-	return &EnterpriseMeta{Namespace: split.Namespace}
+	return mergeMeta(split.Namespace, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverRedirect (mainly the Namespace)
-func (redir *ServiceResolverRedirect) GetEnterpriseMeta() *EnterpriseMeta {
+func (redir *ServiceResolverRedirect) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if redir == nil {
-		return DefaultEnterpriseMeta()
+		return base
 	}
 
-	return &EnterpriseMeta{Namespace: redir.Namespace}
+	return mergeMeta(redir.Namespace, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverFailover (mainly the Namespace)
-func (failover *ServiceResolverFailover) GetEnterpriseMeta() *EnterpriseMeta {
+func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if failover == nil {
-		return DefaultEnterpriseMeta()
+		return base
 	}
 
-	return &EnterpriseMeta{Namespace: failover.Namespace}
+	return mergeMeta(failover.Namespace, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the DiscoveryChainRequest (mainly the Namespace)
 func (req *DiscoveryChainRequest) GetEnterpriseMeta() *EnterpriseMeta {
 	if req == nil {
-		return DefaultEnterpriseMeta()
+		// we are purposefully not returning DefaultEnterpriseMeta() here because
+		// this will be defaulted for us in the RPC request based off the token
+		// or lack thereof. If we returned the default meta here it would
+		// prevent all that other logic from working properly
+		return &EnterpriseMeta{}
 	}
 
 	return &EnterpriseMeta{Namespace: req.EvaluateInNamespace}

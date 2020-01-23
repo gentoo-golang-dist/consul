@@ -4,25 +4,25 @@ package structs
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceRouteDestination
-func (dest *ServiceRouteDestination) GetEnterpriseMeta() *EnterpriseMeta {
+func (dest *ServiceRouteDestination) GetEnterpriseMeta(_ *EnterpriseMeta) *EnterpriseMeta {
 	return DefaultEnterpriseMeta()
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceSplit
-func (split *ServiceSplit) GetEnterpriseMeta() *EnterpriseMeta {
+func (split *ServiceSplit) GetEnterpriseMeta(_ *EnterpriseMeta) *EnterpriseMeta {
 	return DefaultEnterpriseMeta()
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverRedirect
-func (redir *ServiceResolverRedirect) GetEnterpriseMeta() *EnterpriseMeta {
+func (redir *ServiceResolverRedirect) GetEnterpriseMeta(_ *EnterpriseMeta) *EnterpriseMeta {
 	return DefaultEnterpriseMeta()
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverFailover
-func (failover *ServiceResolverFailover) GetEnterpriseMeta() *EnterpriseMeta {
+func (failover *ServiceResolverFailover) GetEnterpriseMeta(_ *EnterpriseMeta) *EnterpriseMeta {
 	return DefaultEnterpriseMeta()
 }
 

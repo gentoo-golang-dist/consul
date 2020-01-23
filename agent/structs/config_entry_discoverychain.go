@@ -208,7 +208,7 @@ func (e *ServiceRouterConfigEntry) ListRelatedServices() []ServiceID {
 
 	for _, route := range e.Routes {
 		if route.Destination != nil && route.Destination.Service != "" {
-			found[NewServiceID(route.Destination.Service, route.Destination.GetEnterpriseMeta())] = struct{}{}
+			found[NewServiceID(route.Destination.Service, route.Destination.GetEnterpriseMeta(&e.EnterpriseMeta))] = struct{}{}
 		}
 	}
 
@@ -529,7 +529,7 @@ func (e *ServiceSplitterConfigEntry) ListRelatedServices() []ServiceID {
 
 	for _, split := range e.Splits {
 		if split.Service != "" {
-			found[NewServiceID(split.Service, split.GetEnterpriseMeta())] = struct{}{}
+			found[NewServiceID(split.Service, split.GetEnterpriseMeta(&e.EnterpriseMeta))] = struct{}{}
 		}
 	}
 
@@ -832,14 +832,14 @@ func (e *ServiceResolverConfigEntry) ListRelatedServices() []ServiceID {
 
 	if e.Redirect != nil {
 		if e.Redirect.Service != "" {
-			found[NewServiceID(e.Redirect.Service, e.Redirect.GetEnterpriseMeta())] = struct{}{}
+			found[NewServiceID(e.Redirect.Service, e.Redirect.GetEnterpriseMeta(&e.EnterpriseMeta))] = struct{}{}
 		}
 	}
 
 	if len(e.Failover) > 0 {
 		for _, failover := range e.Failover {
 			if failover.Service != "" {
-				found[NewServiceID(failover.Service, failover.GetEnterpriseMeta())] = struct{}{}
+				found[NewServiceID(failover.Service, failover.GetEnterpriseMeta(&e.EnterpriseMeta))] = struct{}{}
 			}
 		}
 	}

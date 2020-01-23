@@ -711,9 +711,8 @@ func (c *compiler) getSplitterNode(sid structs.ServiceID) (*structs.DiscoveryGra
 		svc := defaultIfEmpty(split.Service, sid.ID)
 		splitID := structs.ServiceID{
 			ID:             svc,
-			EnterpriseMeta: *split.GetEnterpriseMeta(),
+			EnterpriseMeta: *split.GetEnterpriseMeta(&sid.EnterpriseMeta),
 		}
-		splitID.Merge(&sid.EnterpriseMeta)
 
 		// Check to see if the split is eligible for additional splitting.
 		if !splitID.Matches(&sid) && split.ServiceSubset == "" {
