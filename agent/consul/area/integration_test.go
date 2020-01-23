@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/ipaddr"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
 )
@@ -19,8 +21,9 @@ func (p *MockPool) DialTimeout(datacenter string, addr string, timeout time.Dura
 }
 
 type MockServer struct {
-	network *Network
-	ln      net.Listener
+	network  *Network
+	ln       net.Listener
+	returnFn func()
 }
 
 func NewMockServer(network *Network) *MockServer {
@@ -30,8 +33,16 @@ func NewMockServer(network *Network) *MockServer {
 }
 
 func (s *MockServer) Start() error {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ports := freeport.MustTake(1)
+	returnPorts := func() {
+		freeport.Return(ports)
+	}
+
+	listenAddr := ipaddr.FormatAddressPort("127.0.0.1", ports[0])
+
+	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {
+		returnPorts()
 		return err
 	}
 
@@ -50,11 +61,19 @@ func (s *MockServer) Start() error {
 	}()
 
 	s.ln = ln
+	s.returnFn = returnPorts
 	return nil
 }
 
 func (s *MockServer) Close() error {
-	return s.ln.Close()
+	err := s.ln.Close()
+
+	if s.returnFn != nil {
+		s.returnFn()
+		s.returnFn = nil
+	}
+
+	return err
 }
 
 func (s *MockServer) Addr() net.Addr {

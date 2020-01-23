@@ -11,6 +11,8 @@ import (
 
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/ipaddr"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -18,7 +20,13 @@ import (
 
 func TestGossipEndpoint_GossipDialer(t *testing.T) {
 	maybeSkipEntTest(t)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	listenAddr := ipaddr.FormatAddressPort("127.0.0.1", ports[0])
+
+	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
