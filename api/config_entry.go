@@ -88,6 +88,7 @@ type ExposePath struct {
 type ServiceConfigEntry struct {
 	Kind        string
 	Name        string
+	Namespace   string
 	Protocol    string            `json:",omitempty"`
 	MeshGateway MeshGatewayConfig `json:",omitempty"`
 	Expose      ExposeConfig      `json:",omitempty"`
@@ -115,6 +116,7 @@ func (s *ServiceConfigEntry) GetModifyIndex() uint64 {
 type ProxyConfigEntry struct {
 	Kind        string
 	Name        string
+	Namespace   string
 	Config      map[string]interface{} `json:",omitempty"`
 	MeshGateway MeshGatewayConfig      `json:",omitempty"`
 	Expose      ExposeConfig           `json:",omitempty"`

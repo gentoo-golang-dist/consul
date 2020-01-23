@@ -285,7 +285,8 @@ func (c *ConfigEntry) ResolveServiceConfig(args *structs.ServiceConfigRequest, r
 				}
 			}
 
-			// Use the default enterprise meta to look up the global proxy defaults.
+			// Use the default enterprise meta to look up the global proxy defaults. In the future we may allow per-namespace proxy-defaults
+			// but not yet.
 			_, proxyEntry, err := state.ConfigEntry(ws, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
 			if err != nil {
 				return err
@@ -332,9 +333,24 @@ func (c *ConfigEntry) ResolveServiceConfig(args *structs.ServiceConfigRequest, r
 				proxyConfGlobalProtocol = proxyConf.Config["protocol"]
 			}
 
-			// Apply the upstream protocols to the upstream configs
-			for _, upstream := range args.Upstreams {
-				_, upstreamEntry, err := state.ConfigEntry(ws, structs.ServiceDefaults, upstream, &args.EnterpriseMeta)
+			// map the legacy request structure using only service names
+			// to the new ServiceID type.
+			upstreamIDs := args.UpstreamIDs
+			legacyUpstreams := false
+
+			if len(upstreamIDs) == 0 {
+				legacyUpstreams = true
+
+				upstreamIDs = make([]structs.ServiceID, 0)
+				for _, upstream := range args.Upstreams {
+					upstreamIDs = append(upstreamIDs, structs.NewServiceID(upstream, &args.EnterpriseMeta))
+				}
+			}
+
+			usConfigs := make(map[structs.ServiceID]map[string]interface{})
+
+			for _, upstream := range upstreamIDs {
+				_, upstreamEntry, err := state.ConfigEntry(ws, structs.ServiceDefaults, upstream.ID, &upstream.EnterpriseMeta)
 				if err != nil {
 					return err
 				}
@@ -363,11 +379,30 @@ func (c *ConfigEntry) ResolveServiceConfig(args *structs.ServiceConfigRequest, r
 					continue
 				}
 
+				usConfigs[upstream] = map[string]interface{}{
+					"protocol": protocol,
+				}
+			}
+
+			// don't allocate the slices just to not fill them
+			if len(usConfigs) == 0 {
+				return nil
+			}
+
+			if legacyUpstreams {
 				if reply.UpstreamConfigs == nil {
 					reply.UpstreamConfigs = make(map[string]map[string]interface{})
 				}
-				reply.UpstreamConfigs[upstream] = map[string]interface{}{
-					"protocol": protocol,
+				for us, conf := range usConfigs {
+					reply.UpstreamConfigs[us.ID] = conf
+				}
+			} else {
+				if reply.UpstreamIDConfigs == nil {
+					reply.UpstreamIDConfigs = make(structs.UpstreamConfigs, 0, len(usConfigs))
+				}
+
+				for us, conf := range usConfigs {
+					reply.UpstreamIDConfigs = append(reply.UpstreamIDConfigs, structs.UpstreamConfig{Upstream: us, Config: conf})
 				}
 			}
 

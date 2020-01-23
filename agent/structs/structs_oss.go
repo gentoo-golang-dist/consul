@@ -89,8 +89,17 @@ func ServiceIDString(id string, _ *EnterpriseMeta) string {
 	return id
 }
 
+func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
+	return input, DefaultEnterpriseMeta()
+}
+
 func (sid *ServiceID) String() string {
 	return sid.ID
+}
+
+func ServiceIDFromString(input string) ServiceID {
+	id, _ := ParseServiceIDString(input)
+	return ServiceID{ID: id}
 }
 
 func (cid *CheckID) String() string {

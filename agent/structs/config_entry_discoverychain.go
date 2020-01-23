@@ -61,6 +61,8 @@ func (e *ServiceRouterConfigEntry) Normalize() error {
 
 	e.Kind = ServiceRouter
 
+	e.EnterpriseMeta.Normalize()
+
 	for _, route := range e.Routes {
 		if route.Match == nil || route.Match.HTTP == nil {
 			continue
@@ -74,9 +76,10 @@ func (e *ServiceRouterConfigEntry) Normalize() error {
 		for j := 0; j < len(httpMatch.Methods); j++ {
 			httpMatch.Methods[j] = strings.ToUpper(httpMatch.Methods[j])
 		}
+		if route.Destination != nil && route.Destination.Namespace == "" {
+			route.Destination.Namespace = e.EnterpriseMeta.NamespaceOrDefault()
+		}
 	}
-
-	e.EnterpriseMeta.Normalize()
 
 	return nil
 }
@@ -426,13 +429,16 @@ func (e *ServiceSplitterConfigEntry) Normalize() error {
 	// This slightly massages inputs to enforce that the smallest representable
 	// weight is 1/10000 or .01%
 
+	e.EnterpriseMeta.Normalize()
+
 	if len(e.Splits) > 0 {
 		for i, split := range e.Splits {
+			if split.Namespace == "" {
+				split.Namespace = e.EnterpriseMeta.NamespaceOrDefault()
+			}
 			e.Splits[i].Weight = NormalizeServiceSplitWeight(split.Weight)
 		}
 	}
-
-	e.EnterpriseMeta.Normalize()
 
 	return nil
 }
@@ -968,46 +974,46 @@ func canWriteDiscoveryChain(entry discoveryChainConfigEntry, rule acl.Authorizer
 // DiscoveryChainConfigEntries wraps just the raw cross-referenced config
 // entries. None of these are defaulted.
 type DiscoveryChainConfigEntries struct {
-	Routers     map[string]*ServiceRouterConfigEntry
-	Splitters   map[string]*ServiceSplitterConfigEntry
-	Resolvers   map[string]*ServiceResolverConfigEntry
-	Services    map[string]*ServiceConfigEntry
+	Routers     map[ServiceID]*ServiceRouterConfigEntry
+	Splitters   map[ServiceID]*ServiceSplitterConfigEntry
+	Resolvers   map[ServiceID]*ServiceResolverConfigEntry
+	Services    map[ServiceID]*ServiceConfigEntry
 	GlobalProxy *ProxyConfigEntry
 }
 
 func NewDiscoveryChainConfigEntries() *DiscoveryChainConfigEntries {
 	return &DiscoveryChainConfigEntries{
-		Routers:   make(map[string]*ServiceRouterConfigEntry),
-		Splitters: make(map[string]*ServiceSplitterConfigEntry),
-		Resolvers: make(map[string]*ServiceResolverConfigEntry),
-		Services:  make(map[string]*ServiceConfigEntry),
+		Routers:   make(map[ServiceID]*ServiceRouterConfigEntry),
+		Splitters: make(map[ServiceID]*ServiceSplitterConfigEntry),
+		Resolvers: make(map[ServiceID]*ServiceResolverConfigEntry),
+		Services:  make(map[ServiceID]*ServiceConfigEntry),
 	}
 }
 
-func (e *DiscoveryChainConfigEntries) GetRouter(name string) *ServiceRouterConfigEntry {
+func (e *DiscoveryChainConfigEntries) GetRouter(sid ServiceID) *ServiceRouterConfigEntry {
 	if e.Routers != nil {
-		return e.Routers[name]
+		return e.Routers[sid]
 	}
 	return nil
 }
 
-func (e *DiscoveryChainConfigEntries) GetSplitter(name string) *ServiceSplitterConfigEntry {
+func (e *DiscoveryChainConfigEntries) GetSplitter(sid ServiceID) *ServiceSplitterConfigEntry {
 	if e.Splitters != nil {
-		return e.Splitters[name]
+		return e.Splitters[sid]
 	}
 	return nil
 }
 
-func (e *DiscoveryChainConfigEntries) GetResolver(name string) *ServiceResolverConfigEntry {
+func (e *DiscoveryChainConfigEntries) GetResolver(sid ServiceID) *ServiceResolverConfigEntry {
 	if e.Resolvers != nil {
-		return e.Resolvers[name]
+		return e.Resolvers[sid]
 	}
 	return nil
 }
 
-func (e *DiscoveryChainConfigEntries) GetService(name string) *ServiceConfigEntry {
+func (e *DiscoveryChainConfigEntries) GetService(sid ServiceID) *ServiceConfigEntry {
 	if e.Services != nil {
-		return e.Services[name]
+		return e.Services[sid]
 	}
 	return nil
 }
@@ -1015,40 +1021,40 @@ func (e *DiscoveryChainConfigEntries) GetService(name string) *ServiceConfigEntr
 // AddRouters adds router configs. Convenience function for testing.
 func (e *DiscoveryChainConfigEntries) AddRouters(entries ...*ServiceRouterConfigEntry) {
 	if e.Routers == nil {
-		e.Routers = make(map[string]*ServiceRouterConfigEntry)
+		e.Routers = make(map[ServiceID]*ServiceRouterConfigEntry)
 	}
 	for _, entry := range entries {
-		e.Routers[entry.Name] = entry
+		e.Routers[NewServiceID(entry.Name, &entry.EnterpriseMeta)] = entry
 	}
 }
 
 // AddSplitters adds splitter configs. Convenience function for testing.
 func (e *DiscoveryChainConfigEntries) AddSplitters(entries ...*ServiceSplitterConfigEntry) {
 	if e.Splitters == nil {
-		e.Splitters = make(map[string]*ServiceSplitterConfigEntry)
+		e.Splitters = make(map[ServiceID]*ServiceSplitterConfigEntry)
 	}
 	for _, entry := range entries {
-		e.Splitters[entry.Name] = entry
+		e.Splitters[NewServiceID(entry.Name, entry.GetEnterpriseMeta())] = entry
 	}
 }
 
 // AddResolvers adds resolver configs. Convenience function for testing.
 func (e *DiscoveryChainConfigEntries) AddResolvers(entries ...*ServiceResolverConfigEntry) {
 	if e.Resolvers == nil {
-		e.Resolvers = make(map[string]*ServiceResolverConfigEntry)
+		e.Resolvers = make(map[ServiceID]*ServiceResolverConfigEntry)
 	}
 	for _, entry := range entries {
-		e.Resolvers[entry.Name] = entry
+		e.Resolvers[NewServiceID(entry.Name, entry.GetEnterpriseMeta())] = entry
 	}
 }
 
 // AddServices adds service configs. Convenience function for testing.
 func (e *DiscoveryChainConfigEntries) AddServices(entries ...*ServiceConfigEntry) {
 	if e.Services == nil {
-		e.Services = make(map[string]*ServiceConfigEntry)
+		e.Services = make(map[ServiceID]*ServiceConfigEntry)
 	}
 	for _, entry := range entries {
-		e.Services[entry.Name] = entry
+		e.Services[NewServiceID(entry.Name, entry.GetEnterpriseMeta())] = entry
 	}
 }
 

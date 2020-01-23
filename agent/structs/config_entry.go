@@ -526,7 +526,12 @@ func (r *ConfigEntryQuery) CacheInfo() cache.RequestInfo {
 type ServiceConfigRequest struct {
 	Name       string
 	Datacenter string
-	Upstreams  []string
+	// DEPRECATED
+	// Upstreams is a list of upstream service names to use for resolving the service config
+	// UpstreamIDs should be used instead which can encode more than just the name to
+	// uniquely identify a service.
+	Upstreams   []string
+	UpstreamIDs []ServiceID
 
 	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	QueryOptions
@@ -568,11 +573,29 @@ func (r *ServiceConfigRequest) CacheInfo() cache.RequestInfo {
 	return info
 }
 
+type UpstreamConfig struct {
+	Upstream ServiceID
+	Config   map[string]interface{}
+}
+
+type UpstreamConfigs []UpstreamConfig
+
+func (configs UpstreamConfigs) GetUpstreamConfig(sid ServiceID) (config map[string]interface{}, found bool) {
+	for _, usconf := range configs {
+		if usconf.Upstream.Matches(&sid) {
+			return usconf.Config, true
+		}
+	}
+
+	return nil, false
+}
+
 type ServiceConfigResponse struct {
-	ProxyConfig     map[string]interface{}
-	UpstreamConfigs map[string]map[string]interface{}
-	MeshGateway     MeshGatewayConfig `json:",omitempty"`
-	Expose          ExposeConfig      `json:",omitempty"`
+	ProxyConfig       map[string]interface{}
+	UpstreamConfigs   map[string]map[string]interface{}
+	UpstreamIDConfigs UpstreamConfigs
+	MeshGateway       MeshGatewayConfig `json:",omitempty"`
+	Expose            ExposeConfig      `json:",omitempty"`
 	QueryMeta
 }
 
@@ -623,6 +646,13 @@ func (r *ServiceConfigResponse) UnmarshalBinary(data []byte) error {
 	}
 	for k := range r.UpstreamConfigs {
 		r.UpstreamConfigs[k], err = lib.MapWalk(r.UpstreamConfigs[k])
+		if err != nil {
+			return err
+		}
+	}
+
+	for k := range r.UpstreamIDConfigs {
+		r.UpstreamIDConfigs[k].Config, err = lib.MapWalk(r.UpstreamIDConfigs[k].Config)
 		if err != nil {
 			return err
 		}

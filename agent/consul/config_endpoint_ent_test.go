@@ -424,3 +424,82 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 	require.True(ok)
 	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
 }
+
+func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
+	t.Parallel()
+	require := require.New(t)
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	insertTestNamespaces(t, s1)
+
+	// Create dummy proxy/service configs in the state store to look up.
+	state := s1.fsm.State()
+	require.NoError(state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+		Kind: structs.ProxyDefaults,
+		Name: structs.ProxyConfigGlobal,
+		Config: map[string]interface{}{
+			"foo": 1,
+		},
+	}, nil))
+	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
+		Kind:     structs.ServiceDefaults,
+		Name:     "foo",
+		Protocol: "http",
+	}, nil))
+	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "bar",
+		Protocol:       "http",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}, nil))
+	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "baz",
+		Protocol:       "grpc",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	}, nil))
+
+	upstreamSid := structs.NewServiceID("baz", &structs.EnterpriseMeta{Namespace: "bar"})
+
+	// Make a service request with one upstream in the namespace and one upstream outside it.
+	args := structs.ServiceConfigRequest{
+		Name:           "bar",
+		Datacenter:     s1.config.Datacenter,
+		UpstreamIDs:    []structs.ServiceID{upstreamSid},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+	var out structs.ServiceConfigResponse
+	require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
+
+	expected := structs.ServiceConfigResponse{
+		ProxyConfig: map[string]interface{}{
+			"foo":      int64(1),
+			"protocol": "http",
+		},
+		UpstreamIDConfigs: structs.UpstreamConfigs{
+			structs.UpstreamConfig{
+				Upstream: upstreamSid,
+				Config: map[string]interface{}{
+					"protocol": "grpc",
+				},
+			},
+		},
+		// Don't know what this is deterministically
+		QueryMeta: out.QueryMeta,
+	}
+	require.Equal(expected, out)
+
+	// Check the generated proxy config against the one from proxy-defaults.
+	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
+	require.NoError(err)
+	require.NotNil(entry)
+	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
+	require.True(ok)
+	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
+}

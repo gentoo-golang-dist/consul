@@ -500,6 +500,11 @@ func (s *Store) validateRegisterRequestTxn(tx *memdb.Txn, args *structs.Register
 			return nil, err
 		}
 
+		// ensure we don't allow registering mesh-gateway services in non-default namespaces
+		if ns != agentpb.NamespaceDefaultName && args.Service.Kind == structs.ServiceKindMeshGateway {
+			return nil, fmt.Errorf("Services with kind \"mesh-gateway\" can only be registered in the %q namespace", agentpb.NamespaceDefaultName)
+		}
+
 		namespaces[ns] = &args.Service.EnterpriseMeta
 	}
 

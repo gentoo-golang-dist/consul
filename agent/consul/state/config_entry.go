@@ -19,7 +19,7 @@ type discoveryChainConfigEntry interface {
 	structs.ConfigEntry
 	// ListRelatedServices returns a list of other names of services referenced
 	// in this config entry.
-	ListRelatedServices() []string
+	ListRelatedServices() []structs.ServiceID
 }
 
 func (s *ConfigEntryLinkIndex) FromObject(obj interface{}) (bool, [][]byte, error) {
@@ -42,7 +42,7 @@ func (s *ConfigEntryLinkIndex) FromObject(obj interface{}) (bool, [][]byte, erro
 
 	vals := make([][]byte, 0, numLinks)
 	for _, linkedService := range linkedServices {
-		vals = append(vals, []byte(linkedService+"\x00"))
+		vals = append(vals, []byte(linkedService.String()+"\x00"))
 	}
 
 	return true, vals, nil
@@ -52,13 +52,12 @@ func (s *ConfigEntryLinkIndex) FromArgs(args ...interface{}) ([]byte, error) {
 	if len(args) != 1 {
 		return nil, fmt.Errorf("must provide only a single argument")
 	}
-	arg, ok := args[0].(string)
+	arg, ok := args[0].(structs.ServiceID)
 	if !ok {
-		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
+		return nil, fmt.Errorf("argument must be a structs.ServiceID: %#v", args[0])
 	}
 	// Add the null character as a terminator
-	arg += "\x00"
-	return []byte(arg), nil
+	return []byte(arg.String() + "\x00"), nil
 }
 
 func (s *ConfigEntryLinkIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
@@ -313,6 +312,7 @@ func (s *Store) validateProposedConfigEntryInGraph(
 	next structs.ConfigEntry,
 	entMeta *structs.EnterpriseMeta,
 ) error {
+
 	validateAllChains := false
 
 	switch kind {
@@ -348,7 +348,7 @@ func (s *Store) validateProposedConfigEntryInServiceGraph(
 ) error {
 	// Collect all of the chains that could be affected by this change
 	// including our own.
-	checkChains := make(map[string]struct{})
+	checkChains := make(map[structs.ServiceID]struct{})
 
 	if validateAllChains {
 		// Must be proxy-defaults/global.
@@ -362,18 +362,19 @@ func (s *Store) validateProposedConfigEntryInServiceGraph(
 				return err
 			}
 			for _, entry := range entries {
-				checkChains[entry.GetName()] = struct{}{}
+				checkChains[structs.NewServiceID(entry.GetName(), entry.GetEnterpriseMeta())] = struct{}{}
 			}
 		}
 	} else {
 		// Must be a single chain.
 
-		checkChains[name] = struct{}{}
+		sid := structs.NewServiceID(name, entMeta)
+		checkChains[sid] = struct{}{}
 
-		iter, err := tx.Get(configTableName, "link", name)
+		iter, err := tx.Get(configTableName, "link", sid)
 		for raw := iter.Next(); raw != nil; raw = iter.Next() {
 			entry := raw.(structs.ConfigEntry)
-			checkChains[entry.GetName()] = struct{}{}
+			checkChains[structs.NewServiceID(entry.GetName(), entry.GetEnterpriseMeta())] = struct{}{}
 		}
 		if err != nil {
 			return err
@@ -384,8 +385,8 @@ func (s *Store) validateProposedConfigEntryInServiceGraph(
 		{Kind: kind, Name: name}: next,
 	}
 
-	for chainName, _ := range checkChains {
-		if err := s.testCompileDiscoveryChain(tx, nil, chainName, overrides, entMeta); err != nil {
+	for chain, _ := range checkChains {
+		if err := s.testCompileDiscoveryChain(tx, nil, chain.ID, overrides, &chain.EnterpriseMeta); err != nil {
 			return err
 		}
 	}
@@ -411,7 +412,7 @@ func (s *Store) testCompileDiscoveryChain(
 	// TODO(rb): we should thread a better value than "dc1" and the throwaway trust domain down here as that is going to sometimes show up in user facing errors
 	req := discoverychain.CompileRequest{
 		ServiceName:           chainName,
-		EvaluateInNamespace:   "default",
+		EvaluateInNamespace:   entMeta.NamespaceOrDefault(),
 		EvaluateInDatacenter:  "dc1",
 		EvaluateInTrustDomain: "b6fc9da3-03d4-4b5a-9134-c045e9b20152.consul",
 		UseInDatacenter:       "dc1",
@@ -463,9 +464,6 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 	overrides map[structs.ConfigEntryKindName]structs.ConfigEntry,
 	entMeta *structs.EnterpriseMeta,
 ) (uint64, *structs.DiscoveryChainConfigEntries, error) {
-	// TODO (namespaces) all of the discovery chain is going to need lots of updates
-	// to use ServiceID types instead of strings in map keys
-
 	res := structs.NewDiscoveryChainConfigEntries()
 
 	// Note that below we always look up splitters and resolvers in pairs, even
@@ -480,13 +478,15 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 	// the end of this function to indicate "no such entry".
 
 	var (
-		todoSplitters = make(map[string]struct{})
-		todoResolvers = make(map[string]struct{})
-		todoDefaults  = make(map[string]struct{})
+		todoSplitters = make(map[structs.ServiceID]struct{})
+		todoResolvers = make(map[structs.ServiceID]struct{})
+		todoDefaults  = make(map[structs.ServiceID]struct{})
 	)
 
+	sid := structs.NewServiceID(serviceName, entMeta)
+
 	// Grab the proxy defaults if they exist.
-	idx, proxy, err := s.getProxyConfigEntryTxn(tx, ws, structs.ProxyConfigGlobal, overrides, entMeta)
+	idx, proxy, err := s.getProxyConfigEntryTxn(tx, ws, structs.ProxyConfigGlobal, overrides, structs.DefaultEnterpriseMeta())
 	if err != nil {
 		return 0, nil, err
 	} else if proxy != nil {
@@ -494,136 +494,136 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 	}
 
 	// At every step we'll need service defaults.
-	todoDefaults[serviceName] = struct{}{}
+	todoDefaults[sid] = struct{}{}
 
 	// first fetch the router, of which we only collect 1 per chain eval
 	_, router, err := s.getRouterConfigEntryTxn(tx, ws, serviceName, overrides, entMeta)
 	if err != nil {
 		return 0, nil, err
 	} else if router != nil {
-		res.Routers[serviceName] = router
+		res.Routers[sid] = router
 	}
 
 	if router != nil {
 		for _, svc := range router.ListRelatedServices() {
-			todoSplitters[svc.ID] = struct{}{}
+			todoSplitters[svc] = struct{}{}
 		}
 	} else {
 		// Next hop in the chain is the splitter.
-		todoSplitters[serviceName] = struct{}{}
+		todoSplitters[sid] = struct{}{}
 	}
 
 	for {
-		name, ok := anyKey(todoSplitters)
+		splitID, ok := anyKey(todoSplitters)
 		if !ok {
 			break
 		}
-		delete(todoSplitters, name)
+		delete(todoSplitters, splitID)
 
-		if _, ok := res.Splitters[name]; ok {
+		if _, ok := res.Splitters[splitID]; ok {
 			continue // already fetched
 		}
 
 		// Yes, even for splitters.
-		todoDefaults[name] = struct{}{}
+		todoDefaults[splitID] = struct{}{}
 
-		_, splitter, err := s.getSplitterConfigEntryTxn(tx, ws, name, overrides, entMeta)
+		_, splitter, err := s.getSplitterConfigEntryTxn(tx, ws, splitID.ID, overrides, &splitID.EnterpriseMeta)
 		if err != nil {
 			return 0, nil, err
 		}
 
 		if splitter == nil {
-			res.Splitters[name] = nil
+			res.Splitters[splitID] = nil
 
 			// Next hop in the chain is the resolver.
-			todoResolvers[name] = struct{}{}
+			todoResolvers[splitID] = struct{}{}
 			continue
 		}
 
-		res.Splitters[name] = splitter
+		res.Splitters[splitID] = splitter
 
-		todoResolvers[name] = struct{}{}
+		todoResolvers[splitID] = struct{}{}
 		for _, svc := range splitter.ListRelatedServices() {
 			// If there is no splitter, this will end up adding a resolver
 			// after another iteration.
-			todoSplitters[svc.ID] = struct{}{}
+			todoSplitters[svc] = struct{}{}
 		}
 	}
 
 	for {
-		name, ok := anyKey(todoResolvers)
+		resolverID, ok := anyKey(todoResolvers)
 		if !ok {
 			break
 		}
-		delete(todoResolvers, name)
+		delete(todoResolvers, resolverID)
 
-		if _, ok := res.Resolvers[name]; ok {
+		if _, ok := res.Resolvers[resolverID]; ok {
 			continue // already fetched
 		}
 
 		// And resolvers, too.
-		todoDefaults[name] = struct{}{}
+		todoDefaults[resolverID] = struct{}{}
 
-		_, resolver, err := s.getResolverConfigEntryTxn(tx, ws, name, overrides, entMeta)
+		_, resolver, err := s.getResolverConfigEntryTxn(tx, ws, resolverID.ID, overrides, &resolverID.EnterpriseMeta)
 		if err != nil {
 			return 0, nil, err
 		}
 
 		if resolver == nil {
-			res.Resolvers[name] = nil
+			res.Resolvers[resolverID] = nil
 			continue
 		}
 
-		res.Resolvers[name] = resolver
+		res.Resolvers[resolverID] = resolver
 
 		for _, svc := range resolver.ListRelatedServices() {
-			todoResolvers[svc.ID] = struct{}{}
+			todoResolvers[svc] = struct{}{}
 		}
 	}
 
 	for {
-		name, ok := anyKey(todoDefaults)
+		svcID, ok := anyKey(todoDefaults)
 		if !ok {
 			break
 		}
-		delete(todoDefaults, name)
+		delete(todoDefaults, svcID)
 
-		if _, ok := res.Services[name]; ok {
+		if _, ok := res.Services[svcID]; ok {
 			continue // already fetched
 		}
 
-		_, entry, err := s.getServiceConfigEntryTxn(tx, ws, name, overrides, entMeta)
+		_, entry, err := s.getServiceConfigEntryTxn(tx, ws, svcID.ID, overrides, &svcID.EnterpriseMeta)
 		if err != nil {
 			return 0, nil, err
 		}
 
 		if entry == nil {
-			res.Services[name] = nil
+			res.Services[svcID] = nil
 			continue
 		}
 
-		res.Services[name] = entry
+		res.Services[svcID] = entry
 	}
 
 	// Strip nils now that they are no longer necessary.
-	for name, entry := range res.Routers {
+	for sid, entry := range res.Routers {
 		if entry == nil {
-			delete(res.Routers, name)
+			delete(res.Routers, sid)
 		}
 	}
-	for name, entry := range res.Splitters {
+	for sid, entry := range res.Splitters {
 		if entry == nil {
-			delete(res.Splitters, name)
+			delete(res.Splitters, sid)
 		}
 	}
-	for name, entry := range res.Resolvers {
+	for sid, entry := range res.Resolvers {
 		if entry == nil {
-			delete(res.Resolvers, name)
+			delete(res.Resolvers, sid)
 		}
 	}
-	for name, entry := range res.Services {
+	for sid, entry := range res.Services {
 		if entry == nil {
-			delete(res.Services, name)
+			delete(res.Services, sid)
 		}
 	}
 
@@ -632,14 +632,14 @@ func (s *Store) readDiscoveryChainConfigEntriesTxn(
 
 // anyKey returns any key from the provided map if any exist. Useful for using
 // a map as a simple work queue of sorts.
-func anyKey(m map[string]struct{}) (string, bool) {
+func anyKey(m map[structs.ServiceID]struct{}) (structs.ServiceID, bool) {
 	if len(m) == 0 {
-		return "", false
+		return structs.ServiceID{}, false
 	}
 	for k, _ := range m {
 		return k, true
 	}
-	return "", false
+	return structs.ServiceID{}, false
 }
 
 // getProxyConfigEntryTxn is a convenience method for fetching a

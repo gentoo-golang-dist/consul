@@ -292,8 +292,25 @@ func ServiceIDString(id string, entMeta *EnterpriseMeta) string {
 	return fmt.Sprintf("%s/%s", entMeta.NamespaceOrDefault(), id)
 }
 
+func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
+	parts := strings.SplitN(input, "/", 2)
+	if len(parts) == 2 {
+		return parts[1], &EnterpriseMeta{Namespace: parts[0]}
+	}
+
+	return input, DefaultEnterpriseMeta()
+}
+
 func (sid *ServiceID) String() string {
 	return ServiceIDString(sid.ID, &sid.EnterpriseMeta)
+}
+
+func ServiceIDFromString(input string) ServiceID {
+	id, meta := ParseServiceIDString(input)
+	return ServiceID{
+		ID:             id,
+		EnterpriseMeta: *meta,
+	}
 }
 
 func (cid *CheckID) String() string {

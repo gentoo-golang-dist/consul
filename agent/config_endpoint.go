@@ -127,10 +127,11 @@ func (s *HTTPServer) ConfigApply(resp http.ResponseWriter, req *http.Request) (i
 	}
 
 	// Parse enterprise meta.
-	meta := args.Entry.GetEnterpriseMeta()
-	if err := s.parseEntMetaNoWildcard(req, meta); err != nil {
+	var meta structs.EnterpriseMeta
+	if err := s.parseEntMetaNoWildcard(req, &meta); err != nil {
 		return nil, err
 	}
+	args.Entry.GetEnterpriseMeta().Merge(&meta)
 
 	// Check for cas value
 	if casStr := req.URL.Query().Get("cas"); casStr != "" {

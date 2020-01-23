@@ -71,6 +71,9 @@ function shouldProcess {
    elif test "proto" == "${extension}"
    then
       return 0
+   elif grep -q -c "test/integration/connect/envoy/" <<< "${fname}"
+   then
+      return 0
    elif grep -q -c "website/" <<< "${fname}"
    then
       return 0
@@ -83,7 +86,7 @@ function shouldProcess {
    return 1
 }
 
-function isEnterpriseFile {
+function isEnterpriseFileContent {
    if grep -q -c "// +build consulent" <<< "$1"
    then
       return 0
@@ -91,6 +94,15 @@ function isEnterpriseFile {
    then
       return 0
    elif grep -q -c "// +build consulprem" <<< "$1"
+   then
+      return 0
+   fi
+   
+   return 1
+}
+
+function isEnterpriseFilePath {
+   if grep -q -c "test/integration/connect/envoy/case-ent" <<< "$1"
    then
       return 0
    fi
@@ -106,7 +118,7 @@ function processFileCreationOrModification {
    
    # need to get the file content from the newRef and copy it
    content=$(git show "${gitRef}:${fname}")
-   if isEnterpriseFile "${content}"
+   if isEnterpriseFilePath "${fname}" || isEnterpriseFileContent "${content}"
    then 
       debug "File: ${fname} is Consul Enterprise only - updating"
    else
@@ -127,7 +139,9 @@ function processFileRenamed {
    local dryrun="$5"
    
    content=$(git show "${gitRef}:${newName}")
-   if isEnterpriseFile "${content}"
+   # if the original file path didn't indicate its ent nature then the new name shouldn't either
+   # in that case the files content must indicate oss or ent
+   if isEnterpriseFilePath "${originalName}" || isEnterpriseFileContent "${content}"
    then 
       debug "File: ${fname} is Consul Enterprise only - renamed to ${newName}"
    else
@@ -148,7 +162,7 @@ function processFileDeletion {
    local dryrun="$4"
    
    previousContent=$(git show "${gitRef}:${fname}")
-   if isEnterpriseFile "${content}"
+   if isEnterpriseFilePath "${fname}" || isEnterpriseFileContent "${content}"
    then
       debug "File: ${fname} was Consul Enterprise only - deleted"
    else
