@@ -124,13 +124,7 @@ func (s *ServiceHTTPChecksRequest) CacheInfo() cache.RequestInfo {
 		info.Key = strconv.FormatUint(v, 10)
 	}
 
-	return cache.RequestInfo{
-		Token:      "",
-		Key:        ServiceHTTPChecksName + ":" + s.ServiceID,
-		Datacenter: "",
-		MinIndex:   s.MinQueryIndex,
-		Timeout:    s.MaxQueryTime,
-	}
+	return info
 }
 
 func hashChecks(checks []structs.CheckType) (string, error) {
