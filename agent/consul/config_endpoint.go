@@ -78,7 +78,6 @@ func (c *ConfigEntry) Get(args *structs.ConfigEntryQuery, reply *structs.ConfigE
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "get"}, time.Now())
 
-	// Fetch the ACL token, if any.
 	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, nil)
 	if err != nil {
 		return err
@@ -124,7 +123,6 @@ func (c *ConfigEntry) List(args *structs.ConfigEntryQuery, reply *structs.Indexe
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "list"}, time.Now())
 
-	// Fetch the ACL token, if any.
 	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, nil)
 	if err != nil {
 		return err
@@ -170,7 +168,6 @@ func (c *ConfigEntry) ListAll(args *structs.DCSpecificRequest, reply *structs.In
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "listAll"}, time.Now())
 
-	// Fetch the ACL token, if any.
 	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, nil)
 	if err != nil {
 		return err
@@ -215,7 +212,6 @@ func (c *ConfigEntry) Delete(args *structs.ConfigEntryRequest, reply *struct{}) 
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "delete"}, time.Now())
 
-	// Fetch the ACL token, if any.
 	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, args.Entry.GetEnterpriseMeta(), nil)
 	if err != nil {
 		return err
@@ -252,7 +248,6 @@ func (c *ConfigEntry) ResolveServiceConfig(args *structs.ServiceConfigRequest, r
 	}
 	defer metrics.MeasureSince([]string{"config_entry", "resolve_service_config"}, time.Now())
 
-	// Fetch the ACL token, if any.
 	var authzContext acl.AuthorizerContext
 	authz, err := c.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, &authzContext)
 	if err != nil {

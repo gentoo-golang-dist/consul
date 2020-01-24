@@ -20,6 +20,11 @@ const (
 	minNamespaceNameLen       = 15
 )
 
+// trucateServiceAndNamespace will take a service name and namespace name and truncate
+// them appropriately so that they would fit within the space alloted for them in the
+// Common Name field of the x509 certificate. That field is capped at 64 characters
+// in length and there is other data that must be a part of the name too. This function
+// takes all of that into account.
 func truncateServiceAndNamespace(serviceName, namespace string) (string, string) {
 	svcLen := len(serviceName)
 	nsLen := len(namespace)
@@ -31,7 +36,7 @@ func truncateServiceAndNamespace(serviceName, namespace string) (string, string)
 	}
 
 	toRemove := totalLen - maxServiceAndNamespaceLen
-	// now we must figure out how to truncate each one, we need to ensure we don't remove all of either one. The
+	// now we must figure out how to truncate each one, we need to ensure we don't remove all of either one.
 	if svcLen <= minServiceNameLen {
 		// only remove bytes from the namespace
 		return serviceName, truncateTo(namespace, nsLen-toRemove)
