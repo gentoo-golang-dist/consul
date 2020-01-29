@@ -34,7 +34,7 @@ func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 	case structs.AreaDelete:
 		return c.state.AreaDelete(index, req.Area.ID)
 	default:
-		c.logger.Printf("[WARN] consul.fsm: Invalid Area operation '%s'", req.Op)
+		c.logger.Warn("Invalid Area operation", "operation", req.Op)
 		return fmt.Errorf("Invalid Area operation '%s'", req.Op)
 	}
 }

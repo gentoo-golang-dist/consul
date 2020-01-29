@@ -102,7 +102,8 @@ func nsCatalogRules(token string) (structs.ACLIdentity, string, error) {
 
 func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity, acl.Authorizer, error) {
 	return func(token string) (structs.ACLIdentity, acl.Authorizer, error) {
-		evaluator := sentinel.New(testutil.TestLogger(t))
+		logger := testutil.Logger(t)
+		evaluator := sentinel.New(logger)
 		defer evaluator.Close()
 		aclConfig := &acl.Config{
 			EnterpriseConfig: acl.EnterpriseConfig{

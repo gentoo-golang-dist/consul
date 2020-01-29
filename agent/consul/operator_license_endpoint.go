@@ -11,7 +11,7 @@ import (
 func (op *Operator) getLicense(reply *api.LicenseReply) error {
 	lic, err := op.srv.licenseManager.License()
 	if err != nil {
-		op.srv.logger.Printf("[ERR] license: failed to retrieve license from the license manager: %v", err)
+		op.logger.Error("failed to retrieve license from the license manager", "error", err)
 		return err
 	} else if lic != nil {
 		reply.Valid = true
@@ -108,7 +108,7 @@ func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *str
 
 	_, lic, err := op.srv.fsm.State().License(nil)
 	if err != nil {
-		op.srv.logger.Printf("[ERR] license: failed to retrieve the license from the state store: %v", err)
+		op.logger.Error("failed to retrieve the license from the state store", "error", err)
 		return err
 	} else if lic != nil {
 		*reply = *lic

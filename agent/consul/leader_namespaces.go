@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/logging"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
@@ -50,7 +51,7 @@ func (s *Server) initLeaderNamespaces() error {
 	}
 
 	if !s.DatacenterSupportsNamespaces() {
-		s.logger.Printf("[WARN] consul: not initializing the %q namespace - server versions not new enough", agentpb.NamespaceDefaultName)
+		s.logger.Warn("not initializing the namespace - server versions not new enough", "namespace", agentpb.NamespaceDefaultName)
 		return nil
 	}
 
@@ -84,7 +85,7 @@ func (s *Server) initLeaderNamespaces() error {
 		return fmt.Errorf("failed to create the builtin %q namespace: %v", agentpb.NamespaceDefaultName, err)
 	}
 
-	s.logger.Printf("[INFO] consul: Created the builtin namespace %q", agentpb.NamespaceDefaultName)
+	s.logger.Info("Created the builtin namespace", "namespace", agentpb.NamespaceDefaultName)
 
 	return nil
 }
@@ -113,10 +114,10 @@ func (s *Server) stopNamespaceDeferredDeletion() {
 
 func (s *Server) initNamespaceReplicator() error {
 	nsReplicatorConfig := ReplicatorConfig{
-		Name: "Namespace",
+		Name: logging.Namespace,
 		Delegate: &IndexReplicator{
 			Delegate: &NamespaceIndexReplicator{srv: s},
-			Logger:   s.logger,
+			Logger:   s.loggers.Named(logging.Replication).Named(logging.Namespace),
 		},
 		Rate:             s.config.NamespaceReplicationRate,
 		Burst:            s.config.NamespaceReplicationBurst,
@@ -368,63 +369,64 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 }
 
 func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, name string, inPrimaryDC bool) {
+	namespaceLogger := s.loggers.Named(logging.Namespace).With("namespace", name)
 	// we can delete the ns unless we have a good reason not to.
 	canDelete := true
 
 	// delete the namespaced ACL Tokens
 	if globalDataRemains, err := s.deleteNamespacedACLTokens(ctx, limiter, name, inPrimaryDC); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove ACL Tokens for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove ACL Tokens for namespace", "error", err)
 		return
 	} else if globalDataRemains {
-		s.logger.Printf("[DEBUG] namespace: Global ACL Tokens still exist for namespace: %q - deferring namespace deletion", name)
+		namespaceLogger.Debug("Global ACL Tokens still exist for namespace - deferring namespace deletion")
 		canDelete = false
 	}
 
 	// delete the namespaced ACL Roles
 	if globalDataRemains, err := s.deleteNamespacedACLRoles(ctx, limiter, name, inPrimaryDC); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove ACL Roles for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove ACL Roles for namespace", "error", err)
 		return
 	} else if globalDataRemains {
-		s.logger.Printf("[DEBUG] namespace: Global ACL Roles still exist for namespace: %q - deferring namespace deletion", name)
+		namespaceLogger.Debug("Global ACL Roles still exist for namespace - deferring namespace deletion")
 		canDelete = false
 	}
 
 	// delete the namespaced ACL Policies
 	if globalDataRemains, err := s.deleteNamespacedACLPolicies(ctx, limiter, name, inPrimaryDC); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove ACL Policies for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove ACL Policies for namespace", "error", err)
 		return
 	} else if globalDataRemains {
-		s.logger.Printf("[DEBUG] namespace: Global ACL Policies still exist for namespace: %q - deferring namespace deletion", name)
+		namespaceLogger.Debug("Global ACL Policies still exist for namespace - deferring namespace deletion")
 		canDelete = false
 	}
 
 	// delete the namespaced ACL BindingRules
 	if err := s.deleteNamespacedACLBindingRules(ctx, limiter, name); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove ACL Binding Rules for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove ACL Binding Rules for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced ACL AuthMethods
 	if err := s.deleteNamespacedACLAuthMethods(ctx, limiter, name); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove ACL Auth Methods for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove ACL Auth Methods for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced KV entries
 	if err := s.deleteNamespacedKVS(ctx, limiter, name); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove KV entries for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove KV entries for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced Sessions
 	if err := s.deleteNamespacedSessions(ctx, limiter, name); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove Sessions for namespace %q: %v", name, err)
+		namespaceLogger.Error("Failed to remove Sessions for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced Config entries
 	if err := s.deleteNamespacedConfigEntries(ctx, limiter, name); err != nil {
-		s.logger.Printf("[ERR] namespace: Failed to remove Config entries for namespace %q: %v", name, err)
+		s.logger.Error("Failed to remove Config entries for namespace", "namespace", name, "error", err)
 		return
 	}
 
@@ -437,7 +439,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		// ensure the Primary waits for all secondaries to complete their deletion
 		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, name)
 		if err != nil {
-			s.logger.Printf("[ERR] namespace: Failed to retrieve secondary datacenter deletion statuses for namespace %q: %v", name, err)
+			namespaceLogger.Error("Failed to retrieve secondary datacenter deletion statuses for namespace", "error", err)
 			return
 		}
 
@@ -454,7 +456,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 			}
 
 			if status, ok := status.Statuses[dc]; !ok || !status.Complete {
-				s.logger.Printf("[DEBUG] namespace: datacenter %s has yet to delete namespace %q - deferring deletion", dc, name)
+				namespaceLogger.Debug("datacenter has yet to delete namespace - deferring deletion", "datacenter", dc)
 				return
 			}
 		}
@@ -470,12 +472,12 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 
 	resp, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
 	if err != nil {
-		s.logger.Printf("[ERR] namespace: failed to apply full namespace deletion: %v", err)
+		namespaceLogger.Error("failed to apply full namespace deletion", "error", err)
 		return
 	}
 
 	if err, ok := resp.(error); ok {
-		s.logger.Printf("[ERR] namespace: failed to apply full namespace deletion: %v", err)
+		namespaceLogger.Error("failed to apply full namespace deletion", "error", err)
 		return
 	}
 
@@ -485,6 +487,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 }
 
 func (s *Server) runNamespaceDeletions(ctx context.Context) error {
+	namespaceLogger := s.loggers.Named(logging.Namespace)
+
 	inPrimaryDC := s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter
 
 	// This limiter's purpose is to control the rate of deletion rounds - this is to keep the utilization from
@@ -505,7 +509,7 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 		state := s.fsm.State()
 		_, namespaces, err := state.NamespaceListDeleted(ws)
 		if err != nil {
-			s.logger.Printf("[WARN] namespace: encountered an error while searching for deleted namespaces: %v", err)
+			namespaceLogger.Warn("encountered an error while searching for deleted namespaces", "error", err)
 			continue
 		}
 
@@ -525,6 +529,7 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 }
 
 func (s *Server) sendNamespaceDeletionCompletion(name string) {
+	namespaceLogger := s.loggers.Named(logging.Namespace).With("namespace", name)
 	// update the deletion status with the primary DC
 	req := agentpb.NamespaceDeletionStatusUpdate{
 		Name:              name,
@@ -538,7 +543,7 @@ func (s *Server) sendNamespaceDeletionCompletion(name string) {
 
 	var out struct{}
 	if err := s.forwardDC("Namespace.UpdateDeletionStatus", s.config.PrimaryDatacenter, &req, &out); err != nil {
-		s.logger.Printf("[ERR] namespace: failed to update deletion status with the primary datacenter: %v", err)
+		namespaceLogger.Error("failed to update deletion status with the primary datacenter", "error", err)
 	}
 }
 

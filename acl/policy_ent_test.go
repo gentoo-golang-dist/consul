@@ -642,7 +642,8 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			evaluator := sentinel.New(testutil.TestLogger(t))
+			logger := testutil.Logger(t)
+			evaluator := sentinel.New(logger)
 			defer evaluator.Close()
 
 			entConf := &Config{

@@ -4,18 +4,19 @@ package fsm
 
 import (
 	"bytes"
-	"os"
 	"testing"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	t.Parallel()
 	req := require.New(t)
-	fsm, err := New(nil, os.Stderr)
+	logger := testutil.Logger(t)
+	fsm, err := New(nil, logger)
 	req.NoError(err)
 
 	// Add some state
@@ -47,7 +48,7 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.NoError(snap.Persist(sink))
 
 	// Try to restore on a new FSM
-	fsm2, err := New(nil, os.Stderr)
+	fsm2, err := New(nil, logger)
 	req.NoError(err)
 
 	// Do a restore

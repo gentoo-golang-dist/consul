@@ -4,13 +4,13 @@ package snapshot
 
 import (
 	"fmt"
-	"log"
-	"sync"
-	"time"
-
 	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
+	"sync"
+	"time"
 )
 
 const (
@@ -68,7 +68,7 @@ type Agent struct {
 	config *AgentConfig
 
 	// logger is used to present information once the agent is running.
-	logger *log.Logger
+	logger hclog.Logger
 
 	// client is used to interact with Consul to take snapshots.
 	client *api.Client
@@ -86,7 +86,7 @@ type Agent struct {
 
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
-func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
+func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
 	// Override the temp license package for non-perpetual licenses to prevent running until the cluster is licensed
 	tmpPkg := ""
 	if !license.PerpetualTempLicense {
@@ -104,7 +104,7 @@ func NewAgent(config *AgentConfig, logger *log.Logger, client *api.Client, libra
 	}
 	agent := &Agent{
 		config:         config,
-		logger:         logger,
+		logger:         logger.Named(logging.Snapshot),
 		client:         client,
 		librarian:      librarian,
 		licenseManager: lmgr,
@@ -186,20 +186,22 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 }
 
 func (a *Agent) waitForLicense(shutdownCh chan struct{}) bool {
+	licenseLogger := a.logger.Named(logging.License)
 	// wait until we have a valid license
 	lastLog := time.Now()
-	a.logger.Printf("[INFO] license: Waiting for Automated Backups feature to become licensed")
+
+	licenseLogger.Info("Waiting for Automated Backups feature to become licensed")
 	wait := time.Millisecond
 	for {
 		select {
 		case <-time.After(wait):
 			if a.licenseManager.HasFeature(license.FeatureAutoBackups) {
-				a.logger.Printf("[INFO] license: Automated Backups feature is now licensed")
+				licenseLogger.Info("Automated Backups feature is now licensed")
 				return false
 			}
 			now := time.Now()
 			if now.Sub(lastLog) > time.Minute {
-				a.logger.Printf("[INFO] license: Waiting for Automated Backups feature to become licensed")
+				licenseLogger.Info("Waiting for Automated Backups feature to become licensed")
 				lastLog = now
 			}
 			wait = time.Second * 7
@@ -210,6 +212,7 @@ func (a *Agent) waitForLicense(shutdownCh chan struct{}) bool {
 }
 
 func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
+	licenseLogger := a.logger.Named(logging.License)
 	lastSigned := ""
 	op := a.client.Operator()
 	waitTime := time.Millisecond
@@ -218,13 +221,13 @@ func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
 		case <-time.After(waitTime):
 			signed, err := op.LicenseGetSigned(nil)
 			if err != nil {
-				a.logger.Printf("[ERR] license: Failed to get the license: %v", err)
+				licenseLogger.Error("Failed to get the license", "error", err)
 				waitTime = time.Minute
 			} else {
 				if signed != lastSigned {
 					_, err = a.licenseManager.SetLicense(signed)
 					if err != nil {
-						a.logger.Printf("[ERR] license: Failed to set the current license: %v", err)
+						licenseLogger.Error("Failed to set the current license", "error", err)
 					}
 				}
 
@@ -241,6 +244,7 @@ func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
 }
 
 func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
+	licenseLogger := a.logger.Named(logging.License)
 	lastLog := time.Now()
 	valid := true
 	for {
@@ -248,17 +252,17 @@ func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
 		case <-time.After(time.Second * 30):
 			if !a.licenseManager.HasFeature(license.FeatureAutoBackups) {
 				if valid {
-					a.logger.Printf("[ERR] license: Automated Backups feature is no longer licensed")
+					licenseLogger.Error("Automated Backups feature is no longer licensed")
 					valid = false
 				} else {
 					now := time.Now()
 					if now.Sub(lastLog) > time.Minute {
-						a.logger.Printf("[ERR] license: Automated Backups feature is not licensed")
+						licenseLogger.Error("Automated Backups feature is not licensed")
 						lastLog = now
 					}
 				}
 			} else if !valid {
-				a.logger.Printf("[INFO] license: Automated Backups are now licensed")
+				licenseLogger.Info("Automated Backups are now licensed")
 				valid = true
 			}
 		case <-shutdownCh:
@@ -279,15 +283,15 @@ func (a *Agent) runRegister(serviceID string, shutdownCh chan struct{}) {
 		case <-time.After(agentTTL):
 			services, err := a.client.Agent().Services()
 			if err != nil {
-				a.logger.Printf("[ERR] Failed to check services (will retry): %v", err)
+				a.logger.Error("Failed to check services (will retry)", "error", err)
 				time.Sleep(retryTime)
 				goto REGISTER_CHECK
 			}
 
 			if _, ok := services[serviceID]; !ok {
-				a.logger.Printf("[WARN] Service registration was lost, reregistering")
+				a.logger.Warn("Service registration was lost, reregistering")
 				if err := a.register(serviceID); err != nil {
-					a.logger.Printf("[ERR] Failed to reregister service (will retry): %v", err)
+					a.logger.Error("Failed to reregister service (will retry)", "error", err)
 					time.Sleep(retryTime)
 					goto REGISTER_CHECK
 				}
@@ -321,7 +325,7 @@ REGISTER:
 		},
 	}
 	if err := a.client.Agent().CheckRegister(check); err != nil {
-		a.logger.Printf("[ERR] Failed to register TTL check (will retry): %v", err)
+		a.logger.Error("Failed to register TTL check (will retry)", "error", err)
 		time.Sleep(retryTime)
 		goto REGISTER
 	}
@@ -334,7 +338,7 @@ REGISTER:
 
 		case <-time.After(agentTTL / 2):
 			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthPassing); err != nil {
-				a.logger.Printf("[ERR] Failed to refresh agent TTL check (will reregister): %v", err)
+				a.logger.Error("Failed to refresh agent TTL check (will reregister)", "error", err)
 				time.Sleep(retryTime)
 				goto REGISTER
 			}
@@ -368,17 +372,17 @@ LEADER_WAIT:
 	ttlID := fmt.Sprintf("%s:snapshot-ttl", serviceID)
 	if a.hasCheck(ttlID) {
 		if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
-			a.logger.Printf("[ERR] Failed to set agent TTL check to critical: %v", err)
+			a.logger.Error("Failed to set agent TTL check to critical", "error", err)
 		}
 	}
 
 	// Wait to get the leader lock before running snapshots.
-	a.logger.Printf("[INFO] Waiting to obtain leadership...")
+	a.logger.Info("Waiting to obtain leadership...")
 	if lock == nil {
 		var err error
 		lock, err = a.client.LockKey(a.config.LockKey)
 		if err != nil {
-			a.logger.Printf("[ERR] Error trying to create leader lock (will retry): %v", err)
+			a.logger.Error("Error trying to create leader lock (will retry)", "error", err)
 			time.Sleep(retryTime)
 			goto LEADER_WAIT
 		}
@@ -387,12 +391,12 @@ LEADER_WAIT:
 	leaderCh, err := lock.Lock(shutdownCh)
 	if err != nil {
 		if err == api.ErrLockHeld {
-			a.logger.Printf("[ERR] Unable to use leader lock that was held previously and presumed lost, giving up the lock (will retry): %v", err)
+			a.logger.Error("Unable to use leader lock that was held previously and presumed lost, giving up the lock (will retry)", "error", err)
 			lock.Unlock()
 			time.Sleep(retryTime)
 			goto LEADER_WAIT
 		} else {
-			a.logger.Printf("[ERR] Error trying to get leader lock (will retry): %v", err)
+			a.logger.Error("Error trying to get leader lock (will retry)", "error", err)
 			time.Sleep(retryTime)
 			goto LEADER_WAIT
 		}
@@ -402,7 +406,7 @@ LEADER_WAIT:
 		// we closed the shutdown channel.
 		return
 	}
-	a.logger.Printf("[INFO] Obtained leadership")
+	a.logger.Info("Obtained leadership")
 
 	// Install a leader check that is healthy as long as we are taking
 	// snapshots (we set this to 2X the interval). This also covers us if
@@ -422,7 +426,7 @@ LEADER_WAIT:
 			},
 		}
 		if err := a.client.Agent().CheckRegister(check); err != nil {
-			a.logger.Printf("[ERR] Failed to register TTL check (will give up leadership): %v", err)
+			a.logger.Error("Failed to register TTL check (will give up leadership)", "error", err)
 			lock.Unlock()
 			time.Sleep(retryTime)
 			goto LEADER_WAIT
@@ -434,13 +438,13 @@ LEADER_WAIT:
 	var failures uint
 	for {
 		// Try to take a snapshot.
-		a.logger.Printf("[DEBUG] Taking a snapshot...")
+		a.logger.Debug("Taking a snapshot...")
 		if err := a.snapshotAndRotate(); err != nil {
-			a.logger.Printf("[ERR] Snapshot failed (will retry at next interval): %v", err)
+			a.logger.Error("Snapshot failed (will retry at next interval)", "error", err)
 			failures++
 		} else {
 			if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthPassing); err != nil {
-				a.logger.Printf("[ERR] Failed to refresh agent TTL check: %v", err)
+				a.logger.Error("Failed to refresh agent TTL check", "error", err)
 				failures++
 			} else {
 				failures = 0
@@ -449,7 +453,7 @@ LEADER_WAIT:
 
 		// See if we have failed too many times.
 		if failures > a.config.MaxFailures {
-			a.logger.Printf("[WARN] Too many snapshot failures (will give up leadership)")
+			a.logger.Warn("Too many snapshot failures (will give up leadership)")
 			lock.Unlock()
 			time.Sleep(retryTime)
 			goto LEADER_WAIT
@@ -460,7 +464,7 @@ LEADER_WAIT:
 		case <-time.After(a.config.Interval):
 			// Loop and attempt a snapshot.
 		case <-leaderCh:
-			a.logger.Printf("[WARN] Lost leadership, stopping snapshots")
+			a.logger.Warn("Lost leadership, stopping snapshots")
 			goto LEADER_WAIT
 		case <-shutdownCh:
 			return
@@ -486,9 +490,9 @@ func (a *Agent) snapshotAndRotate() error {
 		return err
 	}
 	if a.librarian.RotationEnabled() {
-		a.logger.Printf("[INFO] Saved snapshot with id %d", id)
+		a.logger.Info("Saved snapshot", "id", id)
 	} else {
-		a.logger.Printf("[INFO] Saved snapshot")
+		a.logger.Info("Saved snapshot")
 	}
 
 	if a.config.Retain > 0 && a.librarian.RotationEnabled() {
@@ -497,7 +501,7 @@ func (a *Agent) snapshotAndRotate() error {
 		if err != nil {
 			return err
 		}
-		a.logger.Printf("[DEBUG] Rotated snapshots (deleted %d)", n)
+		a.logger.Debug("Rotated snapshots", "number_deleted", n)
 	}
 
 	return nil
@@ -508,7 +512,7 @@ func (a *Agent) snapshotAndRotate() error {
 func (a *Agent) hasCheck(checkID string) bool {
 	checks, err := a.client.Agent().Checks()
 	if err != nil {
-		a.logger.Printf("[ERR] Error trying to find existing check: %v", err)
+		a.logger.Error("Error trying to find existing check", "error", err)
 		return false
 	}
 

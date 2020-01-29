@@ -134,11 +134,11 @@ func (s *Server) handleEnterpriseLeave() {
 	for _, id := range s.gossipNetwork.ListAreas() {
 		serf, ok := s.gossipNetwork.GetArea(id)
 		if !ok {
-			s.logger.Printf("[DEBUG] consul: failed to get area %s", id)
+			s.logger.Debug("failed to get area", "area", id)
 			continue
 		}
 		if err := serf.Leave(); err != nil {
-			s.logger.Printf("[ERR] consul: failed to leave area %s: %v", id, err)
+			s.logger.Error("failed to leave area", "area", id, "error", err)
 		}
 	}
 }
@@ -192,7 +192,7 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 		s.router.CheckServers(s.config.PrimaryDatacenter, state.update)
 
 		if !state.supported || !state.found {
-			s.logger.Printf("[DEBUG] namespace: namespaces are not enabled in the primary dc")
+			s.logger.Debug("namespaces are not enabled in the primary dc")
 			return false
 		}
 	}
@@ -206,7 +206,7 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 		return true
 	}
 
-	s.logger.Printf("[DEBUG] namespace: namespaces are not enabled in: %s", s.config.Datacenter)
+	s.logger.Debug("namespaces are not enabled in this datacenter", "datacenter", s.config.Datacenter)
 	return false
 }
 

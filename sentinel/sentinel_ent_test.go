@@ -3,13 +3,13 @@
 package sentinel
 
 import (
-	"log"
-	"os"
 	"testing"
+
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func TestSentinelRules(t *testing.T) {
-	logger := log.New(os.Stderr, "", log.LstdFlags)
+	logger := testutil.Logger(t)
 	sentinel := New(logger)
 	enforcementLevel := "hard-mandatory"
 

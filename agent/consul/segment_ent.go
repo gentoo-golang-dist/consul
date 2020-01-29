@@ -98,8 +98,10 @@ func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string
 		}
 
 		s.segmentLAN[segment.Name] = mgr
-		s.logger.Printf("[INFO] consul: Started listener for LAN segment %q on %s:%d",
-			segment.Name, segment.Bind, segment.SerfConfig.MemberlistConfig.BindPort)
+		s.logger.Info("Started listener for LAN segment",
+			"name", segment.Name,
+			"address", fmt.Sprintf("%s:%d", segment.Bind, segment.SerfConfig.MemberlistConfig.BindPort),
+		)
 	}
 
 	return nil

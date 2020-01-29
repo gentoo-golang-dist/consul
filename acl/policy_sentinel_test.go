@@ -11,7 +11,7 @@ import (
 )
 
 func TestIsSentinelValid(t *testing.T) {
-	logger := testutil.TestLogger(t)
+	logger := testutil.Logger(t)
 	evaluator := sentinel.New(logger)
 	defer evaluator.Close()
 

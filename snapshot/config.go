@@ -12,7 +12,8 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/mitchellh/mapstructure"
 )
 
@@ -26,7 +27,7 @@ type Config struct {
 	CertFile      string
 	KeyFile       string
 	TLSServerName string
-	Logger        logger.Config
+	Logger        logging.Config
 	Agent         AgentConfig
 	Local         LocalLibrarianConfig
 	S3            S3LibrarianConfig
@@ -34,8 +35,8 @@ type Config struct {
 	GCS           GCSLibrarianConfig
 }
 
-func (c *Config) ClientConfig() *api.Config {
-	conf := api.DefaultConfig()
+func (c *Config) ClientConfig(logger hclog.Logger) *api.Config {
+	conf := api.DefaultConfigWithLogger(logger)
 
 	if c.HTTPAddr != "" {
 		conf.Address = c.HTTPAddr
@@ -83,6 +84,7 @@ type HumanConfig struct {
 	TLSServerName flags.StringValue `mapstructure:"tls_server_name"`
 	Log           struct {
 		Level          flags.StringValue `mapstructure:"level"`
+		LogJSON        flags.BoolValue   `mapstructure:"log_json"`
 		EnableSyslog   flags.BoolValue   `mapstructure:"enable_syslog"`
 		SyslogFacility flags.StringValue `mapstructure:"syslog_facility"`
 	} `mapstructure:"log"`
@@ -129,7 +131,7 @@ func DefaultConfig() *Config {
 
 	return &Config{
 		HTTPAddr: defaultHTTPAddr,
-		Logger: logger.Config{
+		Logger: logging.Config{
 			LogLevel:       "INFO",
 			SyslogFacility: "LOCAL0",
 		},
@@ -253,6 +255,7 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.KeyFile.Merge(&dst.KeyFile)
 	src.TLSServerName.Merge(&dst.TLSServerName)
 	src.Log.Level.Merge(&dst.Logger.LogLevel)
+	src.Log.LogJSON.Merge(&dst.Logger.LogJSON)
 	src.Log.EnableSyslog.Merge(&dst.Logger.EnableSyslog)
 	src.Log.SyslogFacility.Merge(&dst.Logger.SyslogFacility)
 	src.Snapshot.Interval.Merge(&dst.Agent.Interval)

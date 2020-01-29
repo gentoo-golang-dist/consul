@@ -4,8 +4,6 @@ package snapshot
 
 import (
 	"fmt"
-	"log"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +41,7 @@ func TestAgent(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := log.New(os.Stderr, "", 0)
+	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
 	agent, err := NewAgent(agentConfig, logger, client, librarian)
 	if err != nil {
@@ -98,7 +96,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := testutil.TestLogger(t)
+	logger := testutil.Logger(t)
 	l1 := &testLibrarian{rotationEnabled: true}
 	l2 := &testLibrarian{rotationEnabled: true}
 
@@ -201,7 +199,7 @@ func TestAgentRotationDisabled(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := log.New(os.Stderr, "", 0)
+	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: false}
 	agent, err := NewAgent(agentConfig, logger, client, librarian)
 	if err != nil {

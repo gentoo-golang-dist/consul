@@ -6,10 +6,10 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
 	"strconv"
 
 	"cloud.google.com/go/storage"
+	"github.com/hashicorp/go-hclog"
 	"google.golang.org/api/iterator"
 )
 
@@ -20,13 +20,13 @@ type GCSLibrarianConfig struct {
 type GCSLibrarian struct {
 	// config is the configuration of the librarian as given at create time.
 	config *GCSLibrarianConfig
-	logger *log.Logger
+	logger hclog.Logger
 }
 
 // NewGCSLibrarian returns an GCS librarian with the given configuration. See
 // GCSLibrarianConfig for details on where the GCS authentication information can
 // come from.
-func NewGCSLibrarian(config *GCSLibrarianConfig, logger *log.Logger) (*GCSLibrarian, error) {
+func NewGCSLibrarian(config *GCSLibrarianConfig, logger hclog.Logger) (*GCSLibrarian, error) {
 	return &GCSLibrarian{
 		config: config,
 		logger: logger,
