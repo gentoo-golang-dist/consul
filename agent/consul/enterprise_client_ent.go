@@ -83,7 +83,7 @@ func (c *Client) DatacenterSupportsNamespaces() bool {
 		return true
 	}
 
-	c.logger.Printf("[DEBUG] namespace: namespaces are not enabled in the local dc")
+	c.logger.Debug("namespaces are not enabled in the local dc")
 	return false
 }
 

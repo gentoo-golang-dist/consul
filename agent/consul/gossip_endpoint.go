@@ -58,9 +58,9 @@ func (s *Server) handleGossipConn(conn net.Conn) {
 			// treat unknown tag errors special and don't spam the
 			// logs.
 			if strings.Contains(err.Error(), "no area found for tag") {
-				s.logger.Printf("[DEBUG] consul.rpc: Ignored gossip message: %v %s", err, logConn(conn))
+				s.logger.Debug("Ignored gossip message", "conn", logConn(conn), "error", err)
 			} else {
-				s.logger.Printf("[ERR] consul.rpc: Gossip RPC error: %v %s", err, logConn(conn))
+				s.logger.Error("Gossip RPC error", "conn", logConn(conn), "error", err)
 			}
 		}
 	}()

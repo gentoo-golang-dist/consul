@@ -4,7 +4,6 @@ package consul
 
 import (
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sentinel"
+	"github.com/hashicorp/go-hclog"
 )
 
 func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
@@ -55,7 +55,7 @@ type EnterpriseACLResolverDelegate interface {
 	DatacenterSupportsNamespaces() bool
 }
 
-func newACLConfig(logger *log.Logger) *acl.Config {
+func newACLConfig(logger hclog.Logger) *acl.Config {
 	return &acl.Config{
 		WildcardName: structs.WildcardSpecifier,
 		EnterpriseConfig: acl.EnterpriseConfig{

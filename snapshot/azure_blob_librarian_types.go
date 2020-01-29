@@ -2,7 +2,9 @@
 
 package snapshot
 
-import "log"
+import (
+	"github.com/hashicorp/go-hclog"
+)
 
 // AzureBlobLibrarianConfig configures an AzureBlob librarian.
 type AzureBlobLibrarianConfig struct {
@@ -15,5 +17,5 @@ type AzureBlobLibrarianConfig struct {
 type AzureBlobLibrarian struct {
 	// config is the configuration of the librarian as given at create time.
 	config *AzureBlobLibrarianConfig
-	logger *log.Logger
+	logger hclog.Logger
 }

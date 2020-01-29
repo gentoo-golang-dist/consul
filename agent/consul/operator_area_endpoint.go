@@ -107,7 +107,7 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 	// Commit the area to the state store.
 	resp, err := op.srv.raftApply(structs.AreaRequestType, args)
 	if err != nil {
-		op.srv.logger.Printf("[ERR] consul.area: Apply failed %v", err)
+		op.logger.Error("Apply failed", "error", err)
 		return err
 	}
 	if respErr, ok := resp.(error); ok {

@@ -4,11 +4,12 @@ package autopilot_ent
 
 import (
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/raft"
 )
@@ -30,7 +31,7 @@ type FeatureChecker func(license.Features, bool, bool) error
 // AdvancedPromoter handles the advanced promotion logic for supporting enterprise
 // features like redundancy zones and upgrade migrations.
 type AdvancedPromoter struct {
-	logger   *log.Logger
+	logger   hclog.Logger
 	delegate autopilot.Delegate
 
 	// nodeMetaFunc is a function that returns the node meta tag/values for
@@ -43,9 +44,9 @@ type AdvancedPromoter struct {
 	lastUpgradeTagWarning time.Time
 }
 
-func NewAdvancedPromoter(logger *log.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error), featureCheck FeatureChecker) *AdvancedPromoter {
+func NewAdvancedPromoter(logger hclog.Logger, delegate autopilot.Delegate, nodeMetaFunc func(raft.ServerID) (map[string]string, error), featureCheck FeatureChecker) *AdvancedPromoter {
 	return &AdvancedPromoter{
-		logger:       logger,
+		logger:       logger.Named(logging.Autopilot),
 		delegate:     delegate,
 		nodeMetaFunc: nodeMetaFunc,
 		featureCheck: featureCheck,
@@ -73,7 +74,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 
 		meta, err := a.nodeMetaFunc(s.ID)
 		if err != nil {
-			a.logger.Printf("[ERR] autopilot: error getting node metadata for server id %q: %s", s.ID, err)
+			a.logger.Error("error getting node metadata for server", "id", s.ID, "error", err)
 		} else {
 			if conf.RedundancyZoneTag != "" {
 				a.featureCheck(license.FeatureRedundancyZone, true, true)
@@ -91,12 +92,12 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 				if exists {
 					version, err := version.NewVersion(raw)
 					if err != nil {
-						a.logger.Printf("[ERR] autopilot: error parsing version for server id %q: %s", s.ID, err)
+						a.logger.Error("error parsing version for server", "id", s.ID, "error", err)
 					} else {
 						server.version = version
 					}
 				} else {
-					a.logger.Printf("[ERR] autopilot: UpgradeVersionTag %s not found in config meta block", conf.UpgradeVersionTag)
+					a.logger.Error("UpgradeVersionTag not found in config meta block", "upgrade_version_tag", conf.UpgradeVersionTag)
 				}
 			}
 		}
@@ -142,7 +143,7 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
 			if now.Sub(a.lastUpgradeTagWarning) > UpgradeWarnInterval {
 				a.lastUpgradeTagWarning = now
-				a.logger.Printf("[WARN] autopilot: UpgradeVersionTag %q defined but not set for all servers, skipping migration check", conf.UpgradeVersionTag)
+				a.logger.Warn("UpgradeVersionTag defined but not set for all servers, skipping migration check", "upgrade_version_tag", conf.UpgradeVersionTag)
 			}
 		}
 	}

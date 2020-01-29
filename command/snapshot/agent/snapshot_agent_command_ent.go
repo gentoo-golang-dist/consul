@@ -5,13 +5,12 @@ package agent
 import (
 	"flag"
 	"fmt"
-	"log"
 	"path/filepath"
 	"strings"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/snapshot"
 	"github.com/mitchellh/cli"
 )
@@ -54,6 +53,7 @@ func (c *cmd) init() {
 
 	// Logging flags.
 	c.flags.Var(&c.cmdConfig.Log.Level, "log-level", "")
+	c.flags.Var(&c.cmdConfig.Log.LogJSON, "log-json", "")
 	c.flags.Var(&c.cmdConfig.Log.EnableSyslog, "syslog", "")
 	c.flags.Var(&c.cmdConfig.Log.SyslogFacility, "syslog-facility", "")
 
@@ -125,14 +125,13 @@ func (c *cmd) Run(args []string) int {
 
 	// Create the logger. This is shared with the Consul agent so logging
 	// will be similar.
-	_, gatedWriter, _, logOutput, ok := logger.Setup(&config.Logger, c.UI)
+	logger, gatedWriter, _, ok := logging.Setup(&config.Logger, c.UI)
 	if !ok {
 		return 1
 	}
-	logger := log.New(logOutput, "", log.LstdFlags)
 
 	// Create the HTTP client.
-	clientConf := config.ClientConfig()
+	clientConf := config.ClientConfig(logger)
 	c.http.MergeOntoConfig(clientConf)
 	client, err := api.NewClient(clientConf)
 	if err != nil {
@@ -221,13 +220,13 @@ func (c *cmd) Run(args []string) int {
 	shutdownCh := make(chan struct{})
 	go func() {
 		<-c.shutdownCh
-		logger.Printf("[INFO] Shutdown triggered, waiting for agent to clean up...")
+		logger.Info("Shutdown triggered, waiting for agent to clean up...")
 		close(shutdownCh)
 	}()
 
 	// Run the agent!
 	if err := agent.Run(shutdownCh); err != nil {
-		logger.Printf("[ERR] Snapshot agent error: %v", err)
+		logger.Error("Snapshot agent error", "error", err)
 		return 1
 	}
 
@@ -364,6 +363,8 @@ Agent Options:
                           are "TRACE", "DEBUG", "INFO", "WARN", "ERR". Defaults
                           to "INFO".
 
+  -log-json               Output logs in JSON format. Defaults to false.
+
   -service                The service name to used when registering the agent
                           with Consul. Registering helps monitor running agents
                           and the leader registers an additional health check to
@@ -432,5 +433,5 @@ Azure Blob Storage Options: (Note: Non-Solaris platforms only)
 
 // SnapshotAgentConfig allows configuring the agent via config files.
 type SnapshotAgentConfig struct {
-	log logger.Config
+	log logging.Config
 }

@@ -28,7 +28,7 @@ EOF
 			EnterpriseRule: acl.EnterpriseRule{Sentinel: acl.Sentinel{Code: "\t\timport \"time\"\n\t\tmain = rule { has_suffix(key,\"svc\") }\n"}},
 		}}}}
 
-	logger := testutil.TestLogger(t)
+	logger := testutil.Logger(t)
 	validator := sentinel.New(logger)
 	defer validator.Close()
 	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.Config{EnterpriseConfig: acl.EnterpriseConfig{Sentinel: validator}}, nil)

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/logging"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,6 +27,7 @@ func TestConfig(t *testing.T) {
     "tls_server_name": "server.consul",
     "log": {
         "level": "my-log-level",
+        "log_json": true,
         "enable_syslog": true,
         "syslog_facility": "my-syslog-facility"
     },
@@ -74,8 +75,9 @@ func TestConfig(t *testing.T) {
 		CertFile:      "cert.pem",
 		KeyFile:       "key.pem",
 		TLSServerName: "server.consul",
-		Logger: logger.Config{
+		Logger: logging.Config{
 			LogLevel:       "my-log-level",
+			LogJSON:        true,
 			EnableSyslog:   true,
 			SyslogFacility: "my-syslog-facility",
 		},

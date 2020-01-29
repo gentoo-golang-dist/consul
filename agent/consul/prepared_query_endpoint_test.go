@@ -3,7 +3,6 @@ package consul
 import (
 	"bytes"
 	"fmt"
-	"log"
 	"net/rpc"
 	"os"
 	"reflect"
@@ -19,7 +18,8 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/hashicorp/go-hclog"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/stretchr/testify/require"
 )
@@ -2968,10 +2968,10 @@ func TestPreparedQuery_Wrapper(t *testing.T) {
 
 	// Try all the operations on a real server via the wrapper.
 	wrapper := &queryServerWrapper{s1}
-	wrapper.GetLogger().Printf("[DEBUG] Test")
+	wrapper.GetLogger().Debug("Test")
 
 	ret, err := wrapper.GetOtherDatacentersByDistance()
-	wrapper.GetLogger().Println("Returned value: ", ret)
+	wrapper.GetLogger().Info("Returned value", "value", ret)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -2990,7 +2990,7 @@ type mockQueryServer struct {
 	DatacentersError error
 	QueryLog         []string
 	QueryFn          func(dc string, args interface{}, reply interface{}) error
-	Logger           *log.Logger
+	Logger           hclog.Logger
 	LogBuffer        *bytes.Buffer
 }
 
@@ -2998,10 +2998,15 @@ func (m *mockQueryServer) JoinQueryLog() string {
 	return strings.Join(m.QueryLog, "|")
 }
 
-func (m *mockQueryServer) GetLogger() *log.Logger {
+func (m *mockQueryServer) GetLogger() hclog.Logger {
 	if m.Logger == nil {
 		m.LogBuffer = new(bytes.Buffer)
-		m.Logger = log.New(m.LogBuffer, "", 0)
+
+		m.Logger = hclog.New(&hclog.LoggerOptions{
+			Name:   "mock_query",
+			Output: m.LogBuffer,
+			Level:  hclog.Debug,
+		})
 	}
 	return m.Logger
 }

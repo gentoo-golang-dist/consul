@@ -6,12 +6,12 @@ package snapshot
 import (
 	"context"
 	"fmt"
+	"github.com/Azure/azure-storage-blob-go/azblob"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"io"
-	"log"
 	"net/url"
 	"strconv"
-
-	"github.com/Azure/azure-storage-blob-go/azblob"
 )
 
 func makeConsulKey(l *AzureBlobLibrarian, id SnapshotID) *string {
@@ -20,8 +20,11 @@ func makeConsulKey(l *AzureBlobLibrarian, id SnapshotID) *string {
 }
 
 // NewAzureBlobLibrarian returns a new local librarian for the given path.
-func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger *log.Logger) (*AzureBlobLibrarian, error) {
-	return &AzureBlobLibrarian{config, logger}, nil
+func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger) (*AzureBlobLibrarian, error) {
+	return &AzureBlobLibrarian{
+		config: config,
+		logger: logger.Named(logging.Azure),
+	}, nil
 }
 
 func getBlockBlobURL(accountName string, accountKey string, containerName string, fileName string) (*azblob.BlockBlobURL, error) {
@@ -76,11 +79,11 @@ func (l *AzureBlobLibrarian) Create(id SnapshotID, snap io.Reader) error {
 		azblob.UploadStreamToBlockBlobOptions{BufferSize: bufferSize, MaxBuffers: maxBuffers})
 
 	if err != nil {
-		l.logger.Printf("[ERROR] Attempt to upload to Azure Blob failed - %s", err)
+		l.logger.Error("Attempt to upload to Azure Blob failed", "error", err)
 		return err
 	}
 
-	l.logger.Printf("[INFO] Upload of %s to Azure Blob Storage successful", *filename)
+	l.logger.Info("Upload of file to Azure Blob Storage successful", "filename", *filename)
 
 	return nil
 }
@@ -100,11 +103,11 @@ func (l *AzureBlobLibrarian) Delete(id SnapshotID) error {
 	_, err = blockBlobURL.Delete(ctx, azblob.DeleteSnapshotsOptionInclude, azblob.BlobAccessConditions{})
 
 	if err != nil {
-		l.logger.Printf("[ERROR] Attempt to delete Azure Blob failed - %s", err)
+		l.logger.Error("Attempt to delete Azure Blob failed", "error", err)
 		return err
 	}
 
-	l.logger.Printf("[INFO] Deletion of older snapshot %s in Azure Blob storage successful", *filename)
+	l.logger.Info("Deletion of older snapshot in Azure Blob storage successful", "filename", *filename)
 
 	return nil
 }
