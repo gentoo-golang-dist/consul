@@ -241,7 +241,7 @@ func TestSession_List_Namespaced(t *testing.T) {
 
 func TestSession_Renew_Namespaced(t *testing.T) {
 	// Timing test, do not run in Parallel
-	ttl := 50 * time.Millisecond
+	ttl := 100 * time.Millisecond
 	TTL := ttl.String()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
