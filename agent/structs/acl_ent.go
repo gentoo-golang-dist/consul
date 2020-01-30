@@ -48,6 +48,7 @@ session_prefix "" {
 
 service_prefix "" {
 	policy = "write"
+	intentions = "write"
 }
 `
 	// aclPolicyTemplateServiceIdentity is the template used for synthesizing

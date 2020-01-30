@@ -63,6 +63,16 @@ func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, er
 			},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bazrole"},
 		}, nil
+	case "nsmanager":
+		return true, &structs.ACLToken{
+			AccessorID: "cbbb89de-9d25-48e2-b565-fcefd46ee438",
+			SecretID:   "nsmanager",
+			Policies: []structs.ACLTokenPolicyLink{
+				structs.ACLTokenPolicyLink{
+					ID: "namespace-management",
+				},
+			},
+		}, nil
 	default:
 		return true, nil, acl.ErrNotFound
 	}
@@ -88,6 +98,14 @@ func testPolicyForIDEnterprise(policyID string) (bool, *structs.ACLPolicy, error
 			Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
 			Syntax:      acl.SyntaxCurrent,
 			RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+		}, nil
+	case "namespace-management":
+		return true, &structs.ACLPolicy{
+			ID:             "namespace-management",
+			Name:           "namespace-management",
+			Rules:          structs.ACLPolicyNamespaceManagement,
+			RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		}, nil
 	default:
 		return true, nil, acl.ErrNotFound
@@ -348,6 +366,12 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
 		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
 		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
+	})
+
+	runTwiceAndReset("Namespace Manager", func(t *testing.T) {
+		authz, err := r.ResolveToken("nsmanager")
+		require.NoError(t, err)
+		require.Equal(t, acl.Allow, authz.IntentionWrite("web", &acl.AuthorizerContext{Namespace: "foo"}))
 	})
 }
 
