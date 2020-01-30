@@ -119,6 +119,10 @@ func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
 	return m.NamespaceOrDefault() < other.NamespaceOrDefault()
 }
 
+func EnterpriseMetaInitializer(ns string) EnterpriseMeta {
+	return EnterpriseMeta{Namespace: ns}
+}
+
 func ReplicationEnterpriseMeta() *EnterpriseMeta {
 	return wildcardEnterpriseMeta
 }

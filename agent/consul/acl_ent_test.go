@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
@@ -606,7 +607,7 @@ func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.Config) *
 	return newTestACLFilter(t, buildAuthz(t, rules, nsName, aclConfig))
 }
 
-var serviceACLPolicyTpl = template.Must(template.New("Service ACL Policy").Parse(`
+var aclRulesTpl = template.Must(template.New("ACL Rules").Parse(`
 {{range .}}
 	{{if ne .Name ""}}
 		namespace "{{ .Name }}" {
@@ -651,7 +652,7 @@ func serviceReadPolicyWithParams(t *testing.T, nsName, node, service string) str
 		rules = append(rules, ruleInfo{Resource: "service", Segment: service, Policy: "read"})
 	}
 
-	err := serviceACLPolicyTpl.Execute(&buf, []nsRules{nsRules{Name: nsName, Rules: rules}})
+	err := aclRulesTpl.Execute(&buf, []nsRules{nsRules{Name: nsName, Rules: rules}})
 	require.NoError(t, err)
 
 	return buf.String()
@@ -1224,7 +1225,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 
 	rules := func(t *testing.T, rules []nsRules) string {
 		var buf bytes.Buffer
-		err := serviceACLPolicyTpl.Execute(&buf, rules)
+		err := aclRulesTpl.Execute(&buf, rules)
 		require.NoError(t, err)
 		return buf.String()
 	}
@@ -1525,7 +1526,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 
 	rules := func(t *testing.T, rules []nsRules) string {
 		var buf bytes.Buffer
-		err := serviceACLPolicyTpl.Execute(&buf, rules)
+		err := aclRulesTpl.Execute(&buf, rules)
 		require.NoError(t, err)
 		return buf.String()
 	}
@@ -1678,4 +1679,94 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			require.Equal(t, tcase.err, vetDeregisterWithACL(authz, req, ns, hc))
 		})
 	}
+}
+
+func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
+	logger := testutil.Logger(t)
+	aclConfig := newACLConfig(logger)
+	defer aclConfig.Close()
+
+	svcAuthz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
+	nodeAuthz := buildAuthz(t, `node_prefix "" { policy = "write" }`, "", aclConfig)
+
+	t.Run("allowed", func(t *testing.T) {
+		svcCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				ServiceName:    "web",
+				ServiceID:      "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+			},
+		}
+		nodeCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				Node:           "test",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("default"),
+			},
+		}
+		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
+		require.NoError(t, err)
+		err = vetCheckTxnOp(nodeCheckOp, nodeAuthz)
+		require.NoError(t, err)
+	})
+
+	t.Run("denied", func(t *testing.T) {
+		svcCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				ServiceName:    "web",
+				ServiceID:      "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("bar"),
+			},
+		}
+		nodeCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				Node:           "test",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+			},
+		}
+		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+		// node:write ignores the namespace and checks if its granted in the default so
+		// we need to use the other authz to get it to fail
+		err = vetCheckTxnOp(nodeCheckOp, svcAuthz)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+	})
+}
+
+func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
+	logger := testutil.Logger(t)
+	aclConfig := newACLConfig(logger)
+	defer aclConfig.Close()
+
+	authz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
+
+	t.Run("allowed", func(t *testing.T) {
+		op := &structs.TxnServiceOp{
+			Service: structs.NodeService{
+				Service:        "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+			},
+		}
+
+		err := vetServiceTxnOp(op, authz)
+		require.NoError(t, err)
+	})
+
+	t.Run("denied", func(t *testing.T) {
+		op := &structs.TxnServiceOp{
+			Service: structs.NodeService{
+				Service:        "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("bar"),
+			},
+		}
+
+		err := vetServiceTxnOp(op, authz)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+	})
 }
