@@ -252,6 +252,9 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	joinLAN(t, s2, s1)
 
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc1")
+
 	setVersion := func(version string, server *Server) {
 		state := s1.fsm.State()
 		node := &structs.Node{
