@@ -1,0 +1,356 @@
+// +build consulent
+
+package proxycfg
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/mitchellh/go-testing-interface"
+	"github.com/stretchr/testify/require"
+)
+
+// TestCerts_Enterprise generates a CA and Leaf suitable for returning as mock CA
+// root/leaf cache requests.
+func TestCerts_Enterprise(t testing.T) (*structs.IndexedCARoots, *structs.IssuedCert) {
+	t.Helper()
+
+	ca := connect.TestCA(t, nil)
+	roots := &structs.IndexedCARoots{
+		ActiveRootID: ca.ID,
+		TrustDomain:  fmt.Sprintf("%s.consul", connect.TestClusterID),
+		Roots:        []*structs.CARoot{ca},
+	}
+	return roots, TestLeafForCA_Enterprise(t, ca)
+}
+
+// TestLeafForCA generates new Leaf suitable for returning as mock CA
+// leaf cache response, signed by an existing CA.
+func TestLeafForCA_Enterprise(t testing.T, ca *structs.CARoot) *structs.IssuedCert {
+	leafPEM, pkPEM := connect.TestLeafWithNamespace(t, "web", "foo", ca)
+
+	leafCert, err := connect.ParseCert(leafPEM)
+	require.NoError(t, err)
+
+	return &structs.IssuedCert{
+		SerialNumber:   connect.EncodeSerialNumber(leafCert.SerialNumber),
+		CertPEM:        leafPEM,
+		PrivateKeyPEM:  pkPEM,
+		Service:        "web",
+		ServiceURI:     leafCert.URIs[0].String(),
+		ValidAfter:     leafCert.NotBefore,
+		ValidBefore:    leafCert.NotAfter,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+}
+
+// TestUpstreamNodes returns a sample service discovery result useful to
+// mocking service discovery cache results.
+func TestUpstreamNodes_Enterprise(t testing.T) structs.CheckServiceNodes {
+	return structs.CheckServiceNodes{
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "test1",
+				Node:       "test1",
+				Address:    "10.10.1.1",
+				Datacenter: "dc1",
+			},
+			Service: structs.TestNodeService_Enterprise(t),
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "test2",
+				Node:       "test2",
+				Address:    "10.10.1.2",
+				Datacenter: "dc1",
+			},
+			Service: structs.TestNodeService_Enterprise(t),
+		},
+	}
+}
+
+func TestUpstreamNodesAlternate_Enterprise(t testing.T) structs.CheckServiceNodes {
+	return structs.CheckServiceNodes{
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "alt-test1",
+				Node:       "alt-test1",
+				Address:    "10.20.1.1",
+				Datacenter: "dc1",
+			},
+			Service: structs.TestNodeService_Enterprise(t),
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "alt-test2",
+				Node:       "alt-test2",
+				Address:    "10.20.1.2",
+				Datacenter: "dc1",
+			},
+			Service: structs.TestNodeService_Enterprise(t),
+		},
+	}
+}
+
+// TestConfigSnapshot returns a fully populated snapshot
+func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
+	roots, leaf := TestCerts_Enterprise(t)
+
+	// no entries implies we'll get a default chain
+	dbChain := discoverychain.TestCompileConfigEntries(
+		t, "db", "bar", "dc1",
+		connect.TestClusterID+".consul", "dc1", nil)
+
+	return &ConfigSnapshot{
+		Kind:    structs.ServiceKindConnectProxy,
+		Service: "web-sidecar-proxy",
+		ProxyID: structs.NewServiceID("web-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		Address: "0.0.0.0",
+		Port:    9999,
+		Proxy: structs.ConnectProxyConfig{
+			DestinationServiceID:   "web",
+			DestinationServiceName: "web",
+			LocalServiceAddress:    "127.0.0.1",
+			LocalServicePort:       8080,
+			Config: map[string]interface{}{
+				"foo": "bar",
+			},
+			Upstreams: structs.TestUpstreams_Enterprise(t),
+		},
+		Roots: roots,
+		ConnectProxy: configSnapshotConnectProxy{
+			Leaf: leaf,
+			DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+				"bar/db": dbChain,
+			},
+			WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+				"bar/db": map[string]structs.CheckServiceNodes{
+					"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+				},
+			},
+		},
+		Datacenter: "dc1",
+	}
+}
+
+func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceNodes {
+	return structs.CheckServiceNodes{
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "web-node-1",
+				Node:       "web-node-1",
+				Address:    "10.1.1.1",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "web-sidecar-proxy",
+				Address: "172.16.1.3",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "1",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "web-node-2",
+				Node:       "web-node-2",
+				Address:    "10.1.1.2",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "web-sidecar-proxy",
+				Address: "172.16.1.4",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "1",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "web-node-3",
+				Node:       "web-node-3",
+				Address:    "10.1.1.3",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "web-sidecar-proxy",
+				Address: "172.16.1.5",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "2",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "web-node-4",
+				Node:       "web-node-4",
+				Address:    "10.1.1.7",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "web-sidecar-proxy",
+				Address: "172.16.1.9",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "2",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			Checks: structs.HealthChecks{
+				&structs.HealthCheck{
+					Node:           "web-node-4",
+					ServiceName:    "web-sidecar-proxy",
+					Name:           "proxy-alive",
+					Status:         "warning",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				},
+			},
+		},
+	}
+}
+
+func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceNodes {
+	return structs.CheckServiceNodes{
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "bar-node-1",
+				Node:       "bar-node-1",
+				Address:    "10.1.1.4",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "bar-sidecar-proxy",
+				Address: "172.16.1.6",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "1",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "bar",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "bar-node-2",
+				Node:       "bar-node-2",
+				Address:    "10.1.1.5",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "bar-sidecar-proxy",
+				Address: "172.16.1.7",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "1",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "bar",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+		},
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "bar-node-3",
+				Node:       "bar-node-3",
+				Address:    "10.1.1.6",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				Service: "bar-sidecar-proxy",
+				Address: "172.16.1.8",
+				Port:    2222,
+				Meta: map[string]string{
+					"version": "2",
+				},
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "bar",
+					Upstreams:              structs.TestUpstreams(t),
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+		},
+	}
+}
+
+func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
+	roots, _ := TestCerts_Enterprise(t)
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	return &ConfigSnapshot{
+		Kind:    structs.ServiceKindMeshGateway,
+		Service: "mesh-gateway",
+		ProxyID: structs.NewServiceID("mesh-gateway", nil),
+		Address: "1.2.3.4",
+		Port:    8443,
+		Proxy: structs.ConnectProxyConfig{
+			Config: map[string]interface{}{},
+		},
+		TaggedAddresses: map[string]structs.ServiceAddress{
+			structs.TaggedAddressLAN: structs.ServiceAddress{
+				Address: "1.2.3.4",
+				Port:    8443,
+			},
+			structs.TaggedAddressWAN: structs.ServiceAddress{
+				Address: "198.18.0.1",
+				Port:    443,
+			},
+		},
+		Roots:      roots,
+		Datacenter: "dc1",
+		MeshGateway: configSnapshotMeshGateway{
+			WatchedServices: map[structs.ServiceID]context.CancelFunc{
+				structs.NewServiceID("web", &fooMeta): nil,
+				structs.NewServiceID("api", &barMeta): nil,
+			},
+			WatchedServicesSet: true,
+			WatchedDatacenters: map[string]context.CancelFunc{
+				"dc2": nil,
+			},
+			ServiceGroups: map[structs.ServiceID]structs.CheckServiceNodes{
+				structs.NewServiceID("web", &fooMeta): TestGatewayServiceGroupWebDC1_Enterprise(t),
+				structs.NewServiceID("api", &barMeta): TestGatewayServiceGroupApiDC1_Enterprise(t),
+			},
+			GatewayGroups: map[string]structs.CheckServiceNodes{
+				"dc2": TestGatewayNodesDC2(t),
+			},
+		},
+	}
+}
