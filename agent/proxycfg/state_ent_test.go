@@ -1,0 +1,465 @@
+// +build consulent
+
+package proxycfg
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/hashicorp/consul/agent/cache"
+	cachetype "github.com/hashicorp/consul/agent/cache-types"
+	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/stretchr/testify/require"
+)
+
+func genVerifyLeafWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.ConnectCALeafName, cacheType)
+
+		reqReal, ok := request.(*cachetype.ConnectCALeafRequest)
+		require.True(t, ok)
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+		require.Equal(t, expectedService, reqReal.Service)
+		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+	}
+}
+
+func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.IntentionMatchName, cacheType)
+
+		reqReal, ok := request.(*structs.IntentionQueryRequest)
+		require.True(t, ok)
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+		require.NotNil(t, reqReal.Match)
+		require.Equal(t, structs.IntentionMatchDestination, reqReal.Match.Type)
+		require.Len(t, reqReal.Match.Entries, 1)
+		require.Equal(t, expectedNamespace, reqReal.Match.Entries[0].Namespace)
+		require.Equal(t, expectedService, reqReal.Match.Entries[0].Name)
+	}
+}
+
+func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, expectedCacheType, cacheType)
+
+		reqReal, ok := request.(*structs.ServiceSpecificRequest)
+		require.True(t, ok)
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+		require.Equal(t, expectedService, reqReal.ServiceName)
+		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+		require.Equal(t, expectedFilter, reqReal.QueryOptions.Filter)
+		require.Equal(t, connect, reqReal.Connect)
+	}
+}
+
+func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
+	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedNamespace, expectedDatacenter, connect)
+}
+
+// This test is mostly duplicate of TestState_WatchesAndUpdates but sets services in alternative namespaces
+// to ensure that all the watches and snapshot modifications happen with the correct namespaces.
+func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
+	t.Parallel()
+
+	indexedRoots, issuedCert := TestCerts(t)
+
+	rootWatchEvent := func() cache.UpdateEvent {
+		return cache.UpdateEvent{
+			CorrelationID: rootsWatchID,
+			Result:        indexedRoots,
+			Err:           nil,
+		}
+	}
+
+	type verificationStage struct {
+		requiredWatches map[string]verifyWatchRequest
+		events          []cache.UpdateEvent
+		verifySnapshot  func(t testing.TB, snap *ConfigSnapshot)
+	}
+
+	type testCase struct {
+		// the state to operate on. the logger, source, cache,
+		// ctx and cancel fields will be filled in by the test
+		ns       structs.NodeService
+		sourceDC string
+		stages   []verificationStage
+	}
+
+	newConnectProxyCase := func(meshGatewayProxyConfigValue structs.MeshGatewayMode) testCase {
+		ns := structs.NodeService{
+			Kind:           structs.ServiceKindConnectProxy,
+			ID:             "web-sidecar-proxy",
+			Service:        "web-sidecar-proxy",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			Address:        "10.0.1.1",
+			Port:           443,
+			Proxy: structs.ConnectProxyConfig{
+				DestinationServiceName: "web",
+				Upstreams: structs.Upstreams{
+					structs.Upstream{
+						DestinationType: structs.UpstreamDestTypePreparedQuery,
+						DestinationName: "query",
+						LocalBindPort:   10001,
+					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api",
+						DestinationNamespace: "bar",
+						LocalBindPort:        10002,
+					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-failover-remote",
+						DestinationNamespace: "bar",
+						Datacenter:           "dc2",
+						LocalBindPort:        10003,
+						MeshGateway: structs.MeshGatewayConfig{
+							Mode: structs.MeshGatewayModeRemote,
+						},
+					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-failover-local",
+						DestinationNamespace: "bar",
+						Datacenter:           "dc2",
+						LocalBindPort:        10004,
+						MeshGateway: structs.MeshGatewayConfig{
+							Mode: structs.MeshGatewayModeLocal,
+						},
+					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-failover-direct",
+						DestinationNamespace: "bar",
+						Datacenter:           "dc2",
+						LocalBindPort:        10005,
+						MeshGateway: structs.MeshGatewayConfig{
+							Mode: structs.MeshGatewayModeNone,
+						},
+					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-dc2",
+						DestinationNamespace: "bar",
+						LocalBindPort:        10006,
+					},
+				},
+			},
+		}
+
+		if meshGatewayProxyConfigValue != structs.MeshGatewayModeDefault {
+			ns.Proxy.MeshGateway.Mode = meshGatewayProxyConfigValue
+		}
+
+		stage0 := verificationStage{
+			requiredWatches: map[string]verifyWatchRequest{
+				rootsWatchID:                    genVerifyRootsWatch("dc1"),
+				leafWatchID:                     genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
+				intentionsWatchID:               genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
+				"upstream:prepared_query:query": genVerifyPreparedQueryWatch("query", "dc1"),
+				"discovery-chain:bar/api": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api",
+					EvaluateInDatacenter: "dc1",
+					EvaluateInNamespace:  "bar",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: meshGatewayProxyConfigValue,
+					},
+				}),
+				"discovery-chain:bar/api-failover-remote?dc=dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-failover-remote",
+					EvaluateInDatacenter: "dc2",
+					EvaluateInNamespace:  "bar",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: structs.MeshGatewayModeRemote,
+					},
+				}),
+				"discovery-chain:bar/api-failover-local?dc=dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-failover-local",
+					EvaluateInDatacenter: "dc2",
+					EvaluateInNamespace:  "bar",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: structs.MeshGatewayModeLocal,
+					},
+				}),
+				"discovery-chain:bar/api-failover-direct?dc=dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-failover-direct",
+					EvaluateInDatacenter: "dc2",
+					EvaluateInNamespace:  "bar",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: structs.MeshGatewayModeNone,
+					},
+				}),
+				"discovery-chain:bar/api-dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-dc2",
+					EvaluateInDatacenter: "dc1",
+					EvaluateInNamespace:  "bar",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: meshGatewayProxyConfigValue,
+					},
+				}),
+			},
+			events: []cache.UpdateEvent{
+				rootWatchEvent(),
+				cache.UpdateEvent{
+					CorrelationID: leafWatchID,
+					Result:        issuedCert,
+					Err:           nil,
+				},
+				cache.UpdateEvent{
+					CorrelationID: "discovery-chain:bar/api",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "dc1", "trustdomain.consul", "dc1",
+							func(req *discoverychain.CompileRequest) {
+								req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+							}),
+					},
+					Err: nil,
+				},
+				cache.UpdateEvent{
+					CorrelationID: "discovery-chain:bar/api-failover-remote?dc=dc2",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "dc2", "trustdomain.consul", "dc1",
+							func(req *discoverychain.CompileRequest) {
+								req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
+							}),
+					},
+					Err: nil,
+				},
+				cache.UpdateEvent{
+					CorrelationID: "discovery-chain:bar/api-failover-local?dc=dc2",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "dc2", "trustdomain.consul", "dc1",
+							func(req *discoverychain.CompileRequest) {
+								req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
+							}),
+					},
+					Err: nil,
+				},
+				cache.UpdateEvent{
+					CorrelationID: "discovery-chain:bar/api-failover-direct?dc=dc2",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "dc2", "trustdomain.consul", "dc1",
+							func(req *discoverychain.CompileRequest) {
+								req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
+							}),
+					},
+					Err: nil,
+				},
+				cache.UpdateEvent{
+					CorrelationID: "discovery-chain:bar/api-dc2",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "dc1", "trustdomain.consul", "dc1",
+							func(req *discoverychain.CompileRequest) {
+								req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+							},
+							&structs.ServiceResolverConfigEntry{
+								Kind: structs.ServiceResolver,
+								Name: "api-dc2",
+								Redirect: &structs.ServiceResolverRedirect{
+									Service:    "api",
+									Namespace:  "bar",
+									Datacenter: "dc2",
+								},
+								EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+							},
+						),
+					},
+					Err: nil,
+				},
+			},
+			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+				require.True(t, snap.Valid())
+				require.True(t, snap.MeshGateway.IsEmpty())
+				require.Equal(t, indexedRoots, snap.Roots)
+
+				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
+				require.Len(t, snap.ConnectProxy.DiscoveryChain, 5, "%+v", snap.ConnectProxy.DiscoveryChain)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 5, "%+v", snap.ConnectProxy.WatchedUpstreams)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 5, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
+				require.Len(t, snap.ConnectProxy.WatchedGateways, 5, "%+v", snap.ConnectProxy.WatchedGateways)
+				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 5, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
+
+				require.Len(t, snap.ConnectProxy.WatchedServiceChecks, 0, "%+v", snap.ConnectProxy.WatchedServiceChecks)
+				require.Len(t, snap.ConnectProxy.PreparedQueryEndpoints, 0, "%+v", snap.ConnectProxy.PreparedQueryEndpoints)
+			},
+		}
+
+		stage1 := verificationStage{
+			requiredWatches: map[string]verifyWatchRequest{
+				"upstream-target:api.bar.dc1:bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "bar", "dc1", true),
+				"upstream-target:api-failover-remote.bar.dc2:bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
+				"upstream-target:api-failover-local.bar.dc2:bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
+				"upstream-target:api-failover-direct.bar.dc2:bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
+				"mesh-gateway:dc2:bar/api-failover-remote?dc=dc2":                            genVerifyGatewayWatch("dc2"),
+				"mesh-gateway:dc1:bar/api-failover-local?dc=dc2":                             genVerifyGatewayWatch("dc1"),
+			},
+			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+				require.True(t, snap.Valid())
+				require.True(t, snap.MeshGateway.IsEmpty())
+				require.Equal(t, indexedRoots, snap.Roots)
+
+				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
+				require.Len(t, snap.ConnectProxy.DiscoveryChain, 5, "%+v", snap.ConnectProxy.DiscoveryChain)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 5, "%+v", snap.ConnectProxy.WatchedUpstreams)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 5, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
+				require.Len(t, snap.ConnectProxy.WatchedGateways, 5, "%+v", snap.ConnectProxy.WatchedGateways)
+				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 5, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
+
+				require.Len(t, snap.ConnectProxy.WatchedServiceChecks, 0, "%+v", snap.ConnectProxy.WatchedServiceChecks)
+				require.Len(t, snap.ConnectProxy.PreparedQueryEndpoints, 0, "%+v", snap.ConnectProxy.PreparedQueryEndpoints)
+			},
+		}
+
+		if meshGatewayProxyConfigValue == structs.MeshGatewayModeLocal {
+			stage1.requiredWatches["mesh-gateway:dc1:bar/api-dc2"] = genVerifyGatewayWatch("dc1")
+		}
+
+		return testCase{
+			ns:       ns,
+			sourceDC: "dc1",
+			stages:   []verificationStage{stage0, stage1},
+		}
+	}
+
+	cases := map[string]testCase{
+		"initial-gateway": testCase{
+			ns: structs.NodeService{
+				Kind:    structs.ServiceKindMeshGateway,
+				ID:      "mesh-gateway",
+				Service: "mesh-gateway",
+				Address: "10.0.1.1",
+				Port:    443,
+			},
+			sourceDC: "dc1",
+			stages: []verificationStage{
+				verificationStage{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:       genVerifyRootsWatch("dc1"),
+						serviceListWatchID: genVerifyListServicesWatch("dc1"),
+						datacentersWatchID: verifyDatacentersWatch,
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.False(t, snap.Valid(), "gateway without root is not valid")
+						require.True(t, snap.ConnectProxy.IsEmpty())
+					},
+				},
+				verificationStage{
+					events: []cache.UpdateEvent{
+						rootWatchEvent(),
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.False(t, snap.Valid(), "gateway without services is valid")
+						require.True(t, snap.ConnectProxy.IsEmpty())
+						require.Equal(t, indexedRoots, snap.Roots)
+						require.Empty(t, snap.MeshGateway.WatchedServices)
+						require.False(t, snap.MeshGateway.WatchedServicesSet)
+						require.Empty(t, snap.MeshGateway.WatchedDatacenters)
+						require.Empty(t, snap.MeshGateway.ServiceGroups)
+						require.Empty(t, snap.MeshGateway.ServiceResolvers)
+						require.Empty(t, snap.MeshGateway.GatewayGroups)
+					},
+				},
+				verificationStage{
+					events: []cache.UpdateEvent{
+						cache.UpdateEvent{
+							CorrelationID: serviceListWatchID,
+							Result: &structs.IndexedServiceList{
+								Services: make(structs.ServiceList, 0),
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid(), "gateway with empty service list is vaild")
+						require.True(t, snap.ConnectProxy.IsEmpty())
+						require.Equal(t, indexedRoots, snap.Roots)
+						require.Empty(t, snap.MeshGateway.WatchedServices)
+						require.True(t, snap.MeshGateway.WatchedServicesSet)
+						require.Empty(t, snap.MeshGateway.WatchedDatacenters)
+						require.Empty(t, snap.MeshGateway.ServiceGroups)
+						require.Empty(t, snap.MeshGateway.ServiceResolvers)
+						require.Empty(t, snap.MeshGateway.GatewayGroups)
+					},
+				},
+			},
+		},
+		"connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
+		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			state, err := newState(&tc.ns, "")
+
+			// verify building the initial state worked
+			require.NoError(t, err)
+			require.NotNil(t, state)
+
+			// setup the test logger to use the t.Log
+			state.logger = testutil.Logger(t)
+
+			// setup a new testing cache notifier
+			cn := newTestCacheNotifier()
+			state.cache = cn
+
+			// setup the local datacenter information
+			state.source = &structs.QuerySource{
+				Datacenter: tc.sourceDC,
+			}
+
+			// setup the ctx as initWatches expects this to be there
+			state.ctx, state.cancel = context.WithCancel(context.Background())
+
+			// ensure the initial watch setup did not error
+			require.NoError(t, state.initWatches())
+
+			// get the initial configuration snapshot
+			snap := state.initialConfigSnapshot()
+
+			//--------------------------------------------------------------------
+			//
+			// All the nested subtests here are to make failures easier to
+			// correlate back with the test table
+			//
+			//--------------------------------------------------------------------
+
+			for idx, stage := range tc.stages {
+				require.True(t, t.Run(fmt.Sprintf("stage-%d", idx), func(t *testing.T) {
+					for correlationId, verifier := range stage.requiredWatches {
+						require.True(t, t.Run(correlationId, func(t *testing.T) {
+							// verify that the watch was initiated
+							cacheType, request := cn.verifyWatch(t, correlationId)
+
+							// run the verifier if any
+							if verifier != nil {
+								verifier(t, cacheType, request)
+							}
+						}))
+					}
+
+					// the state is not currently executing the run method in a goroutine
+					// therefore we just tell it about the updates
+					for eveIdx, event := range stage.events {
+						require.True(t, t.Run(fmt.Sprintf("update-%d", eveIdx), func(t *testing.T) {
+							require.NoError(t, state.handleUpdate(event, &snap))
+						}))
+					}
+
+					// verify the snapshot
+					if stage.verifySnapshot != nil {
+						stage.verifySnapshot(t, &snap)
+					}
+				}))
+			}
+		})
+	}
+}
