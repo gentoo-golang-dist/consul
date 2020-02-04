@@ -31,11 +31,13 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 	}
 
 	// Operator write access is required in order to update the license
-	rule, err := op.srv.ResolveToken(args.Token)
+	identity, rule, err := op.srv.ResolveTokenToIdentityAndAuthorizer(args.Token)
 	if err != nil {
 		return err
 	}
-
+	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+		return err
+	}
 	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
@@ -62,11 +64,13 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 	}
 
 	// Operator write access is required in order to update the license
-	rule, err := op.srv.ResolveToken(args.Token)
+	identity, rule, err := op.srv.ResolveTokenToIdentityAndAuthorizer(args.Token)
 	if err != nil {
 		return err
 	}
-
+	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+		return err
+	}
 	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
@@ -89,11 +93,13 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	rule, err := op.srv.ResolveToken(args.Token)
+	identity, rule, err := op.srv.ResolveTokenToIdentityAndAuthorizer(args.Token)
 	if err != nil {
 		return err
 	}
-
+	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+		return err
+	}
 	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}

@@ -1,0 +1,47 @@
+// +build consulent
+
+package token
+
+import (
+	"crypto/subtle"
+	"github.com/hashicorp/consul/agent/structs"
+)
+
+type enterpriseTokens struct {
+	// serviceProviderTokens are special tokens loaded from config
+	// that provide cluster management access to managed service providers.
+	// This map maps the secret ID to accessor ID to facilitate accessor ID lookups.
+	serviceProviderTokens []structs.ServiceProviderToken
+}
+
+// UpdateServiceProviderTokens replaces the current service provider tokens in the store
+func (t *Store) UpdateServiceProviderTokens(tokens []structs.ServiceProviderToken) {
+	t.l.Lock()
+	t.serviceProviderTokens = tokens
+	t.l.Unlock()
+}
+
+// ServiceProviderToken returns the managed service provider token.
+func (t *Store) ServiceProviderTokens() []structs.ServiceProviderToken {
+	t.l.RLock()
+	defer t.l.RUnlock()
+
+	return t.serviceProviderTokens
+}
+
+// GetServiceProviderToken fetches an MSP token by secret ID
+func (t *Store) GetServiceProviderToken(token string) *structs.ServiceProviderToken {
+	t.l.RLock()
+	defer t.l.RUnlock()
+
+	if token == "" {
+		return nil
+	}
+
+	for _, spToken := range t.serviceProviderTokens {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(spToken.SecretID)) == 1 {
+			return &spToken
+		}
+	}
+	return nil
+}

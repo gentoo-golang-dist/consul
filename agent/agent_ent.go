@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -26,4 +27,8 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) {
 		}
 		a.ShutdownAgent()
 	}
+}
+
+func (a *Agent) loadEnterpriseTokens(conf *config.RuntimeConfig) {
+	a.tokens.UpdateServiceProviderTokens(conf.ACLServiceProviderTokens)
 }

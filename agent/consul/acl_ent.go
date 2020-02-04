@@ -123,6 +123,44 @@ func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
 	return &structs.EnterpriseMeta{Namespace: n.Namespace.Name}
 }
 
+// serviceProviderACLIdentity is a synthetic identity used to assert against its ID
+type serviceProviderACLIdentity struct {
+	accessor string
+	token    string
+}
+
+func (n *serviceProviderACLIdentity) ID() string {
+	return string(structs.ACLTokenServiceProvider) + ":" + n.accessor
+}
+
+func (n *serviceProviderACLIdentity) SecretToken() string {
+	return n.token
+}
+
+func (n *serviceProviderACLIdentity) PolicyIDs() []string {
+	return nil
+}
+
+func (n *serviceProviderACLIdentity) RoleIDs() []string {
+	return nil
+}
+
+func (n *serviceProviderACLIdentity) EmbeddedPolicy() *structs.ACLPolicy {
+	return nil
+}
+
+func (n *serviceProviderACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdentity {
+	return nil
+}
+
+func (n *serviceProviderACLIdentity) IsExpired(asOf time.Time) bool {
+	return false
+}
+
+func (n *serviceProviderACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
+	return structs.DefaultEnterpriseMeta()
+}
+
 func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLIdentity) (acl.Authorizer, error) {
 	var lastErr error
 

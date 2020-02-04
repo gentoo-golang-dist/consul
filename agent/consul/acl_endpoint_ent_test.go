@@ -142,6 +142,37 @@ func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 	require.Equal(t, agentpb.NamespaceDefaultName, out.EnterpriseMeta.Namespace)
 }
 
+func TestACLEndpoint_BootstrapTokens_MSPActive(t *testing.T) {
+	t.Parallel()
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// Add MSP tokens
+	tokens := []structs.ServiceProviderToken{
+		{
+			AccessorID: "operator",
+			SecretID:   "14ee403c-c2e3-476b-8a54-516ca0f0ec2b",
+		},
+	}
+	s1.tokens.UpdateServiceProviderTokens(tokens)
+
+	arg := structs.DCSpecificRequest{
+		Datacenter: "dc1",
+	}
+	var out structs.ACLToken
+
+	// Bootstrapping ACLs should still be possible when the managed service provider tokens are active
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
+}
+
 func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()

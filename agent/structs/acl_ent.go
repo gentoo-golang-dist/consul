@@ -10,6 +10,8 @@ import (
 )
 
 const (
+	ACLTokenServiceProvider ACLTokenIDType = "managed-service-provider"
+
 	EnterpriseACLPolicyGlobalManagement = `
 namespace_prefix "" {
 	acl = "write"
@@ -69,6 +71,11 @@ namespace "%[1]s" {
 	}
 }`
 )
+
+type ServiceProviderToken struct {
+	AccessorID string `json:"accessor_id,omitempty" hcl:"accessor_id" mapstructure:"accessor_id"`
+	SecretID   string `json:"secret_id,omitempty" hcl:"secret_id" mapstructure:"secret_id"`
+}
 
 type ACLAuthMethodEnterpriseMeta struct {
 	AuthMethodNamespace string
