@@ -65,6 +65,30 @@ func upsertDelegatedACLManagementToken(codec rpc.ClientCodec, token, datacenter 
 	})
 }
 
+func upsertTestNamespacedPolicyWithRules(codec rpc.ClientCodec, token, datacenter, namespace, rules string) (*structs.ACLPolicy, error) {
+	return upsertTestCustomizedPolicy(codec, token, datacenter, func(policy *structs.ACLPolicy) {
+		policy.Rules = rules
+		policy.Namespace = namespace
+	})
+}
+
+func upsertTestNamespacedTokenWithPolicyRules(codec rpc.ClientCodec, secret, datacenter, namespace, rules string) (*structs.ACLToken, error) {
+	policy, err := upsertTestNamespacedPolicyWithRules(codec, secret, datacenter, namespace, rules)
+	if err != nil {
+		return nil, err
+	}
+
+	token, err := upsertTestToken(codec, secret, datacenter, func(token *structs.ACLToken) {
+		token.Namespace = namespace
+		token.Policies = []structs.ACLTokenPolicyLink{{ID: policy.ID}}
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return token, nil
+}
+
 func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
 	success := false
 
