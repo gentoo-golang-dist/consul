@@ -1,0 +1,131 @@
+// +build consulent
+
+package consul
+
+import (
+	"os"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+)
+
+// The only differences to the RPC endpoint for enterprise are that
+// the EvaluateInNamespace argument is now taken into account doing
+// ACL enforcement and that the namespace gets defaulted here now
+// if unset in the original request. Therefore this test will only
+// exercise those feature. Full RPC endpoint test will be done
+// for the shared OSS tests and other discovery chain tests
+// will be handled in the Compiler tests.
+func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir1, s1 := testACLServerWithConfig(t, nil, false)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	waitForLeaderEstablishment(t, s1)
+
+	// initialize the foo & bar namespaces
+	_, err := upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "bar", nil)
+	require.NoError(t, err)
+
+	// create the foo and bar tokens.
+	denyToken, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", "bar", `service_prefix "" { policy = "read" }`)
+	require.NoError(t, err)
+	allowToken, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", "foo", `service_prefix "" { policy = "read" }`)
+	require.NoError(t, err)
+
+	getChain := func(args *structs.DiscoveryChainRequest) (*structs.DiscoveryChainResponse, error) {
+		resp := structs.DiscoveryChainResponse{}
+		err := msgpackrpc.CallWithCodec(codec, "DiscoveryChain.Get", &args, &resp)
+		if err != nil {
+			return nil, err
+		}
+		// clear fields that we don't care about
+		resp.QueryMeta = structs.QueryMeta{}
+		return &resp, nil
+	}
+
+	newTarget := func(service, serviceSubset, namespace, datacenter string) *structs.DiscoveryTarget {
+		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, datacenter)
+		t.SNI = connect.TargetSNI(t, connect.TestClusterID+".consul")
+		t.Name = t.SNI
+		return t
+	}
+
+	expected := &structs.DiscoveryChainResponse{
+		Chain: &structs.CompiledDiscoveryChain{
+			ServiceName: "web",
+			Namespace:   "foo",
+			Datacenter:  "dc1",
+			Protocol:    "tcp",
+			StartNode:   "resolver:web.foo.dc1",
+			Nodes: map[string]*structs.DiscoveryGraphNode{
+				"resolver:web.foo.dc1": &structs.DiscoveryGraphNode{
+					Type: structs.DiscoveryGraphNodeTypeResolver,
+					Name: "web.foo.dc1",
+					Resolver: &structs.DiscoveryResolver{
+						Default:        true,
+						ConnectTimeout: 5 * time.Second,
+						Target:         "web.foo.dc1",
+					},
+				},
+			},
+			Targets: map[string]*structs.DiscoveryTarget{
+				"web.foo.dc1": newTarget("web", "", "foo", "dc1"),
+			},
+		},
+	}
+
+	t.Run("permission-denied", func(t *testing.T) {
+		_, err := getChain(&structs.DiscoveryChainRequest{
+			Name:                 "web",
+			EvaluateInNamespace:  "foo",
+			EvaluateInDatacenter: "dc1",
+			Datacenter:           "dc1",
+			QueryOptions:         structs.QueryOptions{Token: denyToken.SecretID},
+		})
+
+		require.Error(t, err)
+		require.True(t, acl.IsErrPermissionDenied(err))
+	})
+
+	t.Run("allowed", func(t *testing.T) {
+		resp, err := getChain(&structs.DiscoveryChainRequest{
+			Name:                 "web",
+			EvaluateInNamespace:  "foo",
+			EvaluateInDatacenter: "dc1",
+			Datacenter:           "dc1",
+			QueryOptions:         structs.QueryOptions{Token: allowToken.SecretID},
+		})
+
+		require.NoError(t, err)
+		require.Equal(t, expected, resp)
+	})
+
+	t.Run("ns-inference", func(t *testing.T) {
+		resp, err := getChain(&structs.DiscoveryChainRequest{
+			Name: "web",
+			// explicitly not setting the EvaluateInNamespace field so
+			// that the RPC endpoint can default it for us from the token.
+			EvaluateInDatacenter: "dc1",
+			Datacenter:           "dc1",
+			QueryOptions:         structs.QueryOptions{Token: allowToken.SecretID},
+		})
+
+		require.NoError(t, err)
+		require.Equal(t, expected, resp)
+	})
+}

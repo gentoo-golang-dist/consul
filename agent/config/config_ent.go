@@ -10,7 +10,7 @@ type EnterpriseMeta struct {
 }
 
 func (entMeta *EnterpriseMeta) ToStructs() structs.EnterpriseMeta {
-	base := *structs.DefaultEnterpriseMeta()
+	base := structs.EnterpriseMeta{}
 
 	if entMeta != nil && entMeta.Namespace != nil {
 		base.Namespace = *(entMeta.Namespace)

@@ -4,6 +4,7 @@ package state
 
 import (
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
@@ -473,5 +474,439 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 		_, entries, err = s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "product"})
 		require.NoError(err)
 		require.Equal([]structs.ConfigEntry{entry2}, entries)
+	}
+}
+
+func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
+	type tcase struct {
+		entries        []structs.ConfigEntry
+		op             func(t *testing.T, s *Store) error
+		expectErr      string
+		expectGraphErr bool
+	}
+
+	// defaultMeta := structs.EnterpriseMeta{Namespace: "default"}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	// barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	type resolverOpt func(res *structs.ServiceResolverConfigEntry)
+
+	genResolver := func(service, namespace string, opts ...resolverOpt) *structs.ServiceResolverConfigEntry {
+		entry := &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			ConnectTimeout: 33 * time.Second,
+		}
+
+		for _, opt := range opts {
+			opt(entry)
+		}
+
+		return entry
+	}
+
+	versionedSubsetsOpt := func() resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Subsets = map[string]structs.ServiceResolverSubset{
+				"v1": structs.ServiceResolverSubset{
+					Filter: "Service.Meta.version == v1",
+				},
+				"v2": structs.ServiceResolverSubset{
+					Filter: "Service.Meta.version == v2",
+				},
+			}
+		}
+	}
+
+	failoverOpt := func(service, namespace, subset string) resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Failover = map[string]structs.ServiceResolverFailover{
+				"*": structs.ServiceResolverFailover{
+					Service:       service,
+					Namespace:     namespace,
+					ServiceSubset: subset,
+				},
+			}
+		}
+	}
+
+	redirectOpt := func(service, namespace, subset string) resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Redirect = &structs.ServiceResolverRedirect{
+				Service:       service,
+				Namespace:     namespace,
+				ServiceSubset: subset,
+			}
+		}
+	}
+
+	serviceDefaults := func(service, namespace, protocol string) *structs.ServiceConfigEntry {
+		return &structs.ServiceConfigEntry{
+			Kind:           structs.ServiceDefaults,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			Protocol:       protocol,
+		}
+	}
+
+	serviceSplitter := func(service, namespace string, mod func(*structs.ServiceSplitterConfigEntry)) *structs.ServiceSplitterConfigEntry {
+		splitter := &structs.ServiceSplitterConfigEntry{
+			Kind:           structs.ServiceSplitter,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+		}
+
+		if mod != nil {
+			mod(splitter)
+		}
+
+		return splitter
+	}
+
+	setupSubsetSplit := func(splitter *structs.ServiceSplitterConfigEntry) {
+		splitter.Splits = []structs.ServiceSplit{
+			{Weight: 90, ServiceSubset: "v1"},
+			{Weight: 10, ServiceSubset: "v2"},
+		}
+	}
+
+	proxyConfig := func(protocol string) *structs.ProxyConfigEntry {
+		return &structs.ProxyConfigEntry{
+			Kind: structs.ProxyDefaults,
+			Name: structs.ProxyConfigGlobal,
+			Config: map[string]interface{}{
+				"protocol": protocol,
+			},
+		}
+	}
+
+	serviceRouter := func(service, namespace string, routes ...structs.ServiceRoute) *structs.ServiceRouterConfigEntry {
+		entry := &structs.ServiceRouterConfigEntry{
+			Kind:           structs.ServiceRouter,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			Routes:         routes,
+		}
+		return entry
+	}
+
+	serviceHTTPPathRoute := func(path string, dest *structs.ServiceRouteDestination) structs.ServiceRoute {
+		return structs.ServiceRoute{
+			Match: &structs.ServiceRouteMatch{
+				HTTP: &structs.ServiceRouteHTTPMatch{
+					PathExact: path,
+				},
+			},
+			Destination: dest,
+		}
+	}
+
+	routeToSubset := func(subset string) *structs.ServiceRouteDestination {
+		return &structs.ServiceRouteDestination{
+			ServiceSubset: subset,
+		}
+	}
+
+	routeToNamespace := func(namespace string) *structs.ServiceRouteDestination {
+		return &structs.ServiceRouteDestination{
+			Namespace: namespace,
+		}
+	}
+
+	cases := map[string]tcase{
+		// ensures we don't pickup the default proto for the same named
+		// service in the default namespace
+		"splitter fails without default protocol": tcase{
+			entries: []structs.ConfigEntry{
+				// this is in the wrong ns and wont count
+				serviceDefaults("main", "default", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", setupSubsetSplit)
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// ensures that we do find the service config and use it from our own ns
+		"splitter works with http protocol": tcase{
+			entries: []structs.ConfigEntry{
+				// loses out to service-defaults
+				proxyConfig("tcp"),
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", setupSubsetSplit)
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+		},
+		// basic test for namespaced defaults/splitter/resolver
+		"splitter works with http protocol (from proxy-defaults)": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", setupSubsetSplit)
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+		},
+		// ensures that validating the router finds the correct
+		// service defaults and fails it.
+		"router fails with tcp protocol": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "tcp"),
+				serviceDefaults("main", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// ensures that we pickup on the inconsistent protocols when resolving
+		// the route destinations across namespaces.
+		"router fails with inconsistent protocol of destination": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				serviceDefaults("main", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		// ensures that splitter in namespace X that "links" to a service/resolver
+		// in namespace Y prevents removal of the service defaults entry that types
+		// the traffic as http. This change would disable the advanced routing
+		"cannot remove default protocol after splitter created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "bar", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 90, Service: "main", Namespace: "foo", ServiceSubset: "v1"},
+						{Weight: 10, Service: "main", Namespace: "foo", ServiceSubset: "v2"},
+					}
+				}),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ServiceDefaults, "main", &fooMeta)
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// ensures that the global proxy defaults cannot be removed when a splitter is relying
+		// on that for the protocol to gain advanced routing features
+		"cannot remove global default protocol after splitter created": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "foo", setupSubsetSplit),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		"can remove global default protocol after splitter created if service default overrides it": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "foo", setupSubsetSplit),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, nil)
+			},
+		},
+		"cannot change to tcp protocol after splitter created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "foo", setupSubsetSplit),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceDefaults("main", "foo", "tcp")
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		"cannot remove default protocol after router created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceRouter("main", "foo", serviceHTTPPathRoute("/v1", routeToSubset("v1"))),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ServiceDefaults, "main", &fooMeta)
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		"cannot change to tcp protocol after router created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceRouter("main", "foo", serviceHTTPPathRoute("/v1", routeToSubset("v1"))),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceDefaults("main", "foo", "tcp")
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"cannot split to a service using tcp": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				serviceDefaults("other", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 90},
+						{Weight: 10, Service: "other", Namespace: "bar"},
+					}
+				})
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		"cannot route to a service using tcp": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				serviceDefaults("main", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"cannot failover to a service using a different protocol": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "grpc"),
+				serviceDefaults("other", "bar", "tcp"),
+				genResolver("main", "foo"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", failoverOpt("other", "bar", ""))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		"cannot redirect to a service using a different protocol": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "grpc"),
+				serviceDefaults("other", "foo", "grpc"),
+				serviceDefaults("other", "bar", "tcp"),
+				genResolver("main", "foo"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"redirect to a subset that does exist is fine": tcase{
+			entries: []structs.ConfigEntry{
+				genResolver("other", "bar", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v2"))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+		},
+		"cannot redirect to a subset that does not exist": tcase{
+			entries: []structs.ConfigEntry{
+				genResolver("other", "bar", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v3"))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      `does not have a subset named "v3"`,
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"cannot introduce circular resolver redirect": tcase{
+			entries: []structs.ConfigEntry{
+				genResolver("other", "bar", redirectOpt("main", "foo", "")),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      `detected circular resolver redirect`,
+			expectGraphErr: true,
+		},
+		"cannot introduce circular split": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				serviceSplitter("other", "bar", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 100, Service: "main", Namespace: "foo"},
+					}
+				}),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 100, Service: "other", Namespace: "bar"},
+					}
+				})
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      `detected circular reference`,
+			expectGraphErr: true,
+		},
+	}
+
+	for name, tc := range cases {
+		name := name
+		tc := tc
+
+		t.Run(name, func(t *testing.T) {
+			s := testStateStore(t)
+			require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, false))
+			require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "bar"}, false))
+
+			for _, entry := range tc.entries {
+				// ensure we normalize the entries - this would normally be done in RPC code
+				require.NoError(t, entry.Normalize())
+				require.NoError(t, s.EnsureConfigEntry(1, entry, entry.GetEnterpriseMeta()))
+			}
+
+			err := tc.op(t, s)
+			if tc.expectErr != "" {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), tc.expectErr)
+				_, ok := err.(*structs.ConfigEntryGraphError)
+				if tc.expectGraphErr {
+					require.True(t, ok, "%T is not a *ConfigEntryGraphError", err)
+				} else {
+					require.False(t, ok, "did not expect a *ConfigEntryGraphError here: %v", err)
+				}
+			} else {
+				require.NoError(t, err)
+			}
+		})
 	}
 }

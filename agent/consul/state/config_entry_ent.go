@@ -4,8 +4,6 @@ package state
 
 import (
 	"fmt"
-	"reflect"
-	"strings"
 
 	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
@@ -78,18 +76,11 @@ func (s *Store) firstWatchConfigEntryWithTxn(tx *memdb.Txn,
 }
 
 func (s *Store) insertConfigEntryWithTxn(tx *memdb.Txn, conf structs.ConfigEntry) error {
-	entMeta := conf.GetEnterpriseMeta()
-
 	if conf == nil {
 		return fmt.Errorf("cannot insert nil config entry")
 	}
 
-	// Normalize the namespace value using reflect, since there are many different config entry types.
-	ps := reflect.ValueOf(conf)
-	entry := ps.Elem()
-	nsField := entry.FieldByName("Namespace")
-	ns := strings.ToLower(entMeta.NamespaceOrDefault())
-	nsField.SetString(ns)
+	ns := conf.GetEnterpriseMeta().NamespaceOrDefault()
 
 	if err := s.validateNamespaceExistence(tx, ns); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
