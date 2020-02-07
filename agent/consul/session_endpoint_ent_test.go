@@ -4,18 +4,20 @@ package consul
 
 import (
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/sdk/testutil/retry"
-	"github.com/stretchr/testify/require"
-
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/types"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSession_ApplyGet_Namespaced(t *testing.T) {
@@ -31,26 +33,63 @@ func TestSession_ApplyGet_Namespaced(t *testing.T) {
 	insertTestNamespaces(t, s1)
 
 	// Just add a node
-	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"})
+	if err := s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
 
+	// Register node and service checks to attach to session
 	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	arg := structs.SessionRequest{
+	svcReq := structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       "foo",
+		Address:    "127.0.0.1",
+		Service: &structs.NodeService{
+			Service:        "db",
+			Tags:           []string{"master"},
+			Port:           8000,
+			EnterpriseMeta: entMeta,
+		},
+		Checks: structs.HealthChecks{
+			&structs.HealthCheck{
+				Node:    "foo",
+				CheckID: "node-check",
+				Status:  api.HealthPassing,
+			},
+			&structs.HealthCheck{
+				CheckID:        types.CheckID("db-check"),
+				ServiceID:      "db",
+				EnterpriseMeta: entMeta,
+				Status:         api.HealthPassing,
+			},
+		},
+	}
+
+	var svcResp struct{}
+	err := msgpackrpc.CallWithCodec(codec, "Catalog.Register", &svcReq, &svcResp)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Register session with existing node/service checks
+	sessReq := structs.SessionRequest{
 		Datacenter: "dc1",
 		Op:         structs.SessionCreate,
 		Session: structs.Session{
 			Node:           "foo",
 			Name:           "my-session",
+			NodeChecks:     []string{"node-check"},
+			ServiceChecks:  []structs.ServiceCheck{{ID: "db-check", Namespace: entMeta.Namespace}},
 			EnterpriseMeta: entMeta,
 		},
 	}
-	var out string
-	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &out); err != nil {
+	var sessResp string
+	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &sessReq, &sessResp); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
 	// Verify session is visible
 	state := s1.fsm.State()
-	_, s, err := state.SessionGet(nil, out, &arg.Session.EnterpriseMeta)
+	_, s, err := state.SessionGet(nil, sessResp, &sessReq.Session.EnterpriseMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -66,14 +105,11 @@ func TestSession_ApplyGet_Namespaced(t *testing.T) {
 	if s.Namespace != entMeta.Namespace {
 		t.Fatalf("expected namespace %s, got %s", entMeta.Namespace, s.Namespace)
 	}
-
-	// Verify session in namespace foo is not visible to requests for namespace bar
-	_, s, err = state.SessionGet(nil, out, &structs.EnterpriseMeta{Namespace: "bar"})
-	if err != nil {
-		t.Fatalf("err: %v", err)
+	if !reflect.DeepEqual(sessReq.Session.NodeChecks, s.NodeChecks) {
+		t.Fatalf("expected checks: %+v, got %+v", sessReq.Session.NodeChecks, s.NodeChecks)
 	}
-	if s != nil {
-		t.Fatalf("there should not be any sessions in this namespace")
+	if !reflect.DeepEqual(sessReq.Session.ServiceChecks, s.ServiceChecks) {
+		t.Fatalf("expected checks: %+v, got %+v", sessReq.Session.ServiceChecks, s.ServiceChecks)
 	}
 }
 

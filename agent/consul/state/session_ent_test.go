@@ -202,7 +202,6 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		t.Fatalf("bad")
 	}
 
-	// TODO (namespaces) (freddy) This test fails if the Txn is started after registering check2, not sure why
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -229,8 +228,6 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		}
 	}
 
-	tx.Abort()
-
 	// Register a session against two checks.
 	testRegisterCheck(t, s, 5, "node1", "", "check2", api.HealthPassing)
 	sess2 := &structs.Session{
@@ -242,9 +239,6 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 	if err := s.SessionCreate(6, sess2); err != nil {
 		t.Fatalf("err: %s", err)
 	}
-
-	tx = s.db.Txn(false)
-	defer tx.Abort()
 
 	checks, err := tx.Get("session_checks", "session", sess2.ID)
 	if err != nil {
@@ -844,189 +838,638 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 	}
 }
 
-// TODO (namespaces) (freddy):Update and enable once health checks support Namespaces
-// func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
-// 	s := testStateStore(t)
-//
-// // Create custom namespaces before associating new sessions
-// err := s.NamespaceWrite(3, &agentpb.Namespace{
-// Name: "product",
-// }, false)
-// require.NoError(t, err)
-//
-// 	// Set up our test environment.
-// 	if err := s.EnsureNode(11, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if err := s.EnsureService(12, "foo", &structs.NodeService{ID: "api", Service: "api", Tags: nil, Address: "", Port: 5000}); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	check := &structs.HealthCheck{
-// 		Node:      "foo",
-// 		CheckID:   "api",
-// 		Name:      "Can connect",
-// 		Status:    api.HealthPassing,
-// 		ServiceID: "api",
-// 	}
-// 	if err := s.EnsureCheck(13, check); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-//
-// 	entMeta := structs.EnterpriseMeta{Namespace: "product"}
-// 	session := &structs.Session{
-// 		ID:     testUUID(),
-// 		Node:   "foo",
-// 		Checks: []types.CheckID{"api"},
-// 		EnterpriseMeta: entMeta,
-// 	}
-// 	if err := s.SessionCreate(14, session); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-//
-// 	// Delete the service and make sure the watch fires.
-// 	ws := memdb.NewWatchSet()
-// 	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if err := s.DeleteService(15, "foo", "api"); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if !watchFired(ws) {
-// 		t.Fatalf("bad")
-// 	}
-//
-// 	// Lookup by ID, should be nil.
-// 	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if s2 != nil {
-// 		t.Fatalf("session should be invalidated")
-// 	}
-// 	if idx != 15 {
-// 		t.Fatalf("bad index: %d", idx)
-// 	}
-// }
+func TestStateStore_SessionChecks_Namespaced(t *testing.T) {
+	s := testStateStore(t)
 
-// TODO (namespaces) (freddy):Update and enable once health checks support Namespaces
-// func TestStateStore_Session_Invalidate_Critical_Check_Namespaced(t *testing.T) {
-// 	s := testStateStore(t)
-//
-// 	// Set up our test environment.
-// 	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	check := &structs.HealthCheck{
-// 		Node:    "foo",
-// 		CheckID: "bar",
-// 		Status:  api.HealthPassing,
-// 	}
-// 	if err := s.EnsureCheck(13, check); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	entMeta := structs.EnterpriseMeta{Namespace: "product"}
-// 	session := &structs.Session{
-// 		ID:     testUUID(),
-// 		Node:   "foo",
-// 		Checks: []types.CheckID{"bar"},
-// 		EnterpriseMeta: entMeta,
-// 	}
-// 	if err := s.SessionCreate(14, session); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-//
-// 	// Invalidate the check and make sure the watches fire.
-// 	ws := memdb.NewWatchSet()
-// 	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	check.Status = api.HealthCritical
-// 	if err := s.EnsureCheck(15, check); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if !watchFired(ws) {
-// 		t.Fatalf("bad")
-// 	}
-//
-// 	// Lookup by ID, should be nil.
-// 	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if s2 != nil {
-// 		t.Fatalf("session should be invalidated")
-// 	}
-// 	if idx != 15 {
-// 		t.Fatalf("bad index: %d", idx)
-// 	}
-// }
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(3, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
 
-// TODO (namespaces) (freddy):Update and enable once health checks support Namespaces
-// func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
-// 	s := testStateStore(t)
-//
-// 	// Set up our test environment.
-// 	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	check := &structs.HealthCheck{
-// 		Node:    "foo",
-// 		CheckID: "bar",
-// 		Status:  api.HealthPassing,
-// 	}
-// 	if err := s.EnsureCheck(13, check); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-//
-// 	entMeta := structs.EnterpriseMeta{Namespace: "product"}
-// 	session := &structs.Session{
-// 		ID:     testUUID(),
-// 		Node:   "foo",
-// 		Checks: []types.CheckID{"bar"},
-// 		EnterpriseMeta: entMeta,
-// 	}
-// 	if err := s.SessionCreate(14, session); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-//
-// 	// Delete the check and make sure the watches fire.
-// 	ws := memdb.NewWatchSet()
-// 	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if err := s.DeleteCheck(15, "foo", "bar"); err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if !watchFired(ws) {
-// 		t.Fatalf("bad")
-// 	}
-//
-// 	// Lookup by ID, should be nil.
-// 	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if s2 != nil {
-// 		t.Fatalf("session should be invalidated")
-// 	}
-// 	if idx != 15 {
-// 		t.Fatalf("bad index: %d", idx)
-// 	}
-//
-// 	// Manually make sure the session checks mapping is clear.
-// 	tx := s.db.Txn(false)
-// 	mapping, err := tx.First("session_checks", "session", session.ID)
-// 	if err != nil {
-// 		t.Fatalf("err: %s", err)
-// 	}
-// 	if mapping != nil {
-// 		t.Fatalf("unexpected session check")
-// 	}
-// 	tx.Abort()
-// }
+	// Set up our test node with a node check
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	if err := s.EnsureNode(12, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create api service and check in product namespace
+	svc := &structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		Tags:           nil,
+		Address:        "",
+		Port:           5000,
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.EnsureService(13, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Attempting to create session tied to check that doesn't exist yet should fail
+	session := &structs.Session{
+		ID:   testUUID(),
+		Node: "foo",
+		ServiceChecks: []structs.ServiceCheck{
+			{
+				ID:        "api",
+				Namespace: entMeta.Namespace,
+			},
+		},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(14, session); err == nil {
+		t.Fatalf("should not be able to attach session to non-existing check")
+	}
+
+	check := &structs.HealthCheck{
+		Node:           "foo",
+		CheckID:        "api",
+		Name:           "Can connect",
+		Status:         api.HealthPassing,
+		ServiceID:      "api",
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.EnsureCheck(15, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Once check exists, creation should pass
+	if err := s.SessionCreate(16, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Session in default namespace should not have been invalidated
+	idx, s1, err := s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if idx != 16 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	require.Equal(t, session, s1)
+}
+
+func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
+	s := testStateStore(t)
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(3, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
+	// Set up our test node.
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	if err := s.EnsureNode(11, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	// Create api service and check in product namespace
+	svc := &structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		Tags:           nil,
+		Address:        "",
+		Port:           5000,
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.EnsureService(12, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	check := &structs.HealthCheck{
+		Node:           "foo",
+		CheckID:        "api",
+		Name:           "Can connect",
+		Status:         api.HealthPassing,
+		ServiceID:      "api",
+		ServiceName:    "api",
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.EnsureCheck(13, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	// Create identical service and check in default namespace
+	defaultMeta := *structs.DefaultEnterpriseMeta()
+	svc = &structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		Tags:           nil,
+		Address:        "",
+		Port:           5000,
+		EnterpriseMeta: defaultMeta,
+	}
+	if err := s.EnsureService(14, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	check = &structs.HealthCheck{
+		Node:           "foo",
+		CheckID:        "api",
+		Name:           "Can connect",
+		Status:         api.HealthPassing,
+		ServiceID:      "api",
+		ServiceName:    "api",
+		Notes:          "duplicate",
+		EnterpriseMeta: defaultMeta,
+	}
+	if err := s.EnsureCheck(15, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	// Tie session to check in product namespace
+	session := &structs.Session{
+		ID:   testUUID(),
+		Node: "foo",
+		ServiceChecks: []structs.ServiceCheck{
+			{
+				ID:        "api",
+				Namespace: entMeta.Namespace,
+			},
+		},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(16, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	// Deleting the service in default namespace should not affect the session
+	ws := memdb.NewWatchSet()
+	idx, s1, err := s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := s.DeleteService(17, "foo", "api", &defaultMeta); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if watchFired(ws) {
+		t.Fatalf("bad")
+	}
+	idx, s1, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s1 == nil {
+		t.Fatalf("session should not be invalidated")
+	}
+	if idx != 16 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	// Delete the service in correct namespace and session should be invalidated
+	ws = memdb.NewWatchSet()
+	idx, s1, err = s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := s.DeleteService(18, "foo", "api", &entMeta); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+	idx, s1, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s1 != nil {
+		t.Fatalf("session should be invalidated")
+	}
+	if idx != 18 {
+		t.Fatalf("bad index: %d", idx)
+	}
+}
+
+func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T) {
+	s := testStateStore(t)
+
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(3, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
+
+	// Set up our test node with a node check
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	if err := s.EnsureNode(12, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	check := &structs.HealthCheck{
+		Node:    "foo",
+		CheckID: "bar",
+		Status:  api.HealthPassing,
+	}
+	if err := s.EnsureCheck(13, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create api service and check in product namespace
+	svc := &structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		Tags:           nil,
+		Address:        "",
+		Port:           5000,
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.EnsureService(14, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	check = &structs.HealthCheck{
+		Node:           "foo",
+		CheckID:        "api",
+		Name:           "Can connect",
+		Status:         api.HealthPassing,
+		ServiceID:      "api",
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.EnsureCheck(15, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Tie session in product namespace to check in same namespace
+	sid := testUUID()
+	session := &structs.Session{
+		ID:   sid,
+		Node: "foo",
+		ServiceChecks: []structs.ServiceCheck{
+			{
+				ID:        "api",
+				Namespace: entMeta.Namespace,
+			},
+		},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(16, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Tie a session in default namespace to node check
+	session = &structs.Session{
+		ID:             sid,
+		Node:           "foo",
+		NodeChecks:     []string{"bar"},
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+	}
+	if err := s.SessionCreate(17, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Delete the service in product namespace and session should be invalidated
+	ws := memdb.NewWatchSet()
+	idx, s1, err := s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := s.DeleteService(18, "foo", "api", &entMeta); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	idx, s1, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s1 != nil {
+		t.Fatalf("session should be invalidated")
+	}
+	if idx != 18 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Session in default namespace should not have been invalidated
+	idx, s1, err = s.SessionGet(nil, session.ID, structs.DefaultEnterpriseMeta())
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s1 == nil {
+		t.Fatalf("session should not be invalidated")
+	}
+	if idx != 17 {
+		t.Fatalf("bad index: %d", idx)
+	}
+}
+
+func TestStateStore_Session_Invalidate_Critical_NodeCheck_Namespaced(t *testing.T) {
+	s := testStateStore(t)
+
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(2, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
+
+	// Set up our test environment.
+	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	check := &structs.HealthCheck{
+		Node:    "foo",
+		CheckID: "bar",
+		Status:  api.HealthPassing,
+	}
+	if err := s.EnsureCheck(4, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	session := &structs.Session{
+		ID:             testUUID(),
+		Node:           "foo",
+		NodeChecks:     []string{"bar"},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(5, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Invalidate the check and make sure the watches fire.
+	ws := memdb.NewWatchSet()
+	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	check.Status = api.HealthCritical
+	if err := s.EnsureCheck(6, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// Namespaced session should be deleted
+	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s2 != nil {
+		t.Fatalf("session should be invalidated")
+	}
+	if idx != 6 {
+		t.Fatalf("bad index: %d", idx)
+	}
+}
+
+func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Namespaced(t *testing.T) {
+	s := testStateStore(t)
+
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(2, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
+
+	// Set up our test environment.
+	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create api service and check in default namespace
+	svc := &structs.NodeService{
+		ID:      "api",
+		Service: "api",
+		Tags:    nil,
+		Address: "",
+		Port:    5000,
+	}
+	if err := s.EnsureService(4, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	check := &structs.HealthCheck{
+		Node:      "foo",
+		CheckID:   "api",
+		Name:      "Can connect",
+		Status:    api.HealthPassing,
+		ServiceID: "api",
+	}
+	if err := s.EnsureCheck(5, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create session in different namespace
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	session := &structs.Session{
+		ID:   testUUID(),
+		Node: "foo",
+		ServiceChecks: []structs.ServiceCheck{
+			{
+				ID:        "api",
+				Namespace: agentpb.NamespaceDefaultName,
+			},
+		},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(6, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Invalidate the check in default namespace and check in product namespace should be invalidated
+	ws := memdb.NewWatchSet()
+	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	check.Status = api.HealthCritical
+	if err := s.EnsureCheck(7, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// Lookup by ID, should be nil.
+	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s2 != nil {
+		t.Fatalf("session should be invalidated")
+	}
+	if idx != 7 {
+		t.Fatalf("bad index: %d", idx)
+	}
+}
+
+func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
+	s := testStateStore(t)
+
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(2, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
+
+	// Set up our test environment.
+	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create api service and check in default namespace
+	svc := &structs.NodeService{
+		ID:      "api",
+		Service: "api",
+		Tags:    nil,
+		Address: "",
+		Port:    5000,
+	}
+	if err := s.EnsureService(4, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	check := &structs.HealthCheck{
+		Node:      "foo",
+		CheckID:   "api",
+		Name:      "Can connect",
+		Status:    api.HealthPassing,
+		ServiceID: "api",
+	}
+	if err := s.EnsureCheck(5, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create session in different namespace
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	session := &structs.Session{
+		ID:   testUUID(),
+		Node: "foo",
+		ServiceChecks: []structs.ServiceCheck{
+			{
+				ID:        "api",
+				Namespace: agentpb.NamespaceDefaultName,
+			},
+		},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(6, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Invalidate the check in default namespace and check in product namespace should be invalidated
+	ws := memdb.NewWatchSet()
+	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMeta()); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// Lookup by ID, should be nil.
+	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s2 != nil {
+		t.Fatalf("session should be invalidated")
+	}
+	if idx != 7 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Manually make sure the session checks mapping is clear.
+	tx := s.db.Txn(false)
+	mapping, err := tx.First("session_checks", "session", session.ID)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if mapping != nil {
+		t.Fatalf("unexpected session check")
+	}
+	tx.Abort()
+}
+
+func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
+	s := testStateStore(t)
+
+	// Create custom namespaces before associating new sessions
+	err := s.NamespaceWrite(2, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(t, err)
+
+	// Set up our test environment.
+	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create api service and check in default namespace
+	svc := &structs.NodeService{
+		ID:      "api",
+		Service: "api",
+		Tags:    nil,
+		Address: "",
+		Port:    5000,
+	}
+	if err := s.EnsureService(4, "foo", svc); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	check := &structs.HealthCheck{
+		Node:      "foo",
+		CheckID:   "api",
+		Name:      "Can connect",
+		Status:    api.HealthPassing,
+		ServiceID: "api",
+	}
+	if err := s.EnsureCheck(5, check); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Create session in different namespace
+	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	session := &structs.Session{
+		ID:   testUUID(),
+		Node: "foo",
+		ServiceChecks: []structs.ServiceCheck{
+			{
+				ID:        "api",
+				Namespace: agentpb.NamespaceDefaultName,
+			},
+		},
+		EnterpriseMeta: entMeta,
+	}
+	if err := s.SessionCreate(6, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Invalidate the check in default namespace and check in product namespace should be invalidated
+	ws := memdb.NewWatchSet()
+	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMeta()); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// Lookup by ID, should be nil.
+	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if s2 != nil {
+		t.Fatalf("session should be invalidated")
+	}
+	if idx != 7 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Manually make sure the session checks mapping is clear.
+	tx := s.db.Txn(false)
+	mapping, err := tx.First("session_checks", "session", session.ID)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if mapping != nil {
+		t.Fatalf("unexpected session check")
+	}
+	tx.Abort()
+}
 
 func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing.T) {
 	s := testStateStore(t)

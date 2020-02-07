@@ -66,6 +66,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	insertTestNamespace(t, a, "foo")
+	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
 	node := &structs.RegisterRequest{
 		Datacenter: "dc1",
@@ -75,15 +76,20 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			ID:             "foo-svc",
 			Service:        "foo-svc",
 			Port:           1234,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: entMeta,
 		},
-		Check: &structs.HealthCheck{
-			CheckID:        "foo-svc",
-			Node:           a.Config.NodeName,
-			Name:           "foo-svc",
-			ServiceID:      "foo-svc",
-			Status:         api.HealthPassing,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		Checks: structs.HealthChecks{
+			&structs.HealthCheck{
+				Node:    a.config.NodeName,
+				CheckID: "foo-node",
+				Status:  api.HealthPassing,
+			},
+			&structs.HealthCheck{
+				CheckID:        types.CheckID("foo-svc"),
+				ServiceID:      "foo-svc",
+				Status:         api.HealthPassing,
+				EnterpriseMeta: entMeta,
+			},
 		},
 	}
 
@@ -115,10 +121,11 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 		body := bytes.NewBuffer(nil)
 		enc := json.NewEncoder(body)
 		raw := map[string]interface{}{
-			"Name":      "my-cool-session",
-			"Node":      a.Config.NodeName,
-			"Checks":    []types.CheckID{"foo-svc"},
-			"LockDelay": "20s",
+			"Name":          "my-cool-session",
+			"Node":          a.Config.NodeName,
+			"ServiceChecks": []structs.ServiceCheck{{ID: "foo-svc", Namespace: entMeta.Namespace}},
+			"NodeChecks":    []string{"foo-node"},
+			"LockDelay":     "20s",
 		}
 		enc.Encode(raw)
 
@@ -133,11 +140,11 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			ID:             obj.(sessionCreateResponse).ID,
 			Name:           "my-cool-session",
 			Node:           a.Config.NodeName,
-			Checks:         []types.CheckID{"foo-svc"},
-			NodeChecks:     []string{string(structs.SerfCheckID)},
+			ServiceChecks:  []structs.ServiceCheck{{ID: "foo-svc", Namespace: entMeta.Namespace}},
+			NodeChecks:     []string{"foo-node"},
 			LockDelay:      20 * time.Second,
 			Behavior:       structs.SessionKeysRelease,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: entMeta,
 		}
 		verifyNamespacedSession(t, r, a, want)
 	})
@@ -167,7 +174,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			Name:           "my-default-ns-session",
 			Node:           a.Config.NodeName,
 			Checks:         []types.CheckID{"consul"},
-			NodeChecks:     []string{string(structs.SerfCheckID)},
+			NodeChecks:     []string{string(structs.SerfCheckID)}, // Serf check is attached if none was provided
 			LockDelay:      20 * time.Second,
 			Behavior:       structs.SessionKeysRelease,
 			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
@@ -460,48 +467,58 @@ func TestSessionsForNode_Namespaced(t *testing.T) {
 	})
 }
 
-// TODO (namespaces) (freddy):bring back when KV supports namespaces
-// func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
-// 	t.Parallel()
-// 	a := NewTestAgent(t, t.Name(), "")
-// 	defer a.Shutdown()
-// 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-//
-// 	id := makeTestNamespacedSessionDelete(t, a.srv, "foo")
-//
-// 	// now create a new key for the session and acquire it
-// 	buf := bytes.NewBuffer([]byte("test"))
-// 	req, _ := http.NewRequest("PUT", "/v1/kv/ephemeral?acquire="+id+"&ns=foo", buf)
-// 	resp := httptest.NewRecorder()
-// 	obj, err := a.srv.KVSEndpoint(resp, req)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-//
-// 	if res := obj.(bool); !res {
-// 		t.Fatalf("should work")
-// 	}
-//
-// 	// now destroy the session, this should delete the key created above
-// 	req, _ = http.NewRequest("PUT", "/v1/session/destroy/"+id+"?ns=foo", nil)
-// 	resp = httptest.NewRecorder()
-// 	obj, err = a.srv.SessionDestroy(resp, req)
-// 	if err != nil {
-// 		t.Fatalf("err: %v", err)
-// 	}
-// 	if resp := obj.(bool); !resp {
-// 		t.Fatalf("should succeed")
-// 	}
-//
-// 	// Verify that the key is gone
-// 	req, _ = http.NewRequest("GET", "/v1/kv/ephemeral?ns=foo", nil)
-// 	resp = httptest.NewRecorder()
-// 	obj, _ = a.srv.KVSEndpoint(resp, req)
-// 	res, found := obj.(structs.DirEntries)
-// 	if found || len(res) != 0 {
-// 		t.Fatalf("expected empty response, got %+v", res)
-// 	}
-// }
+func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	insertTestNamespace(t, a, "foo")
+
+	id := makeTestNamespacedSessionDelete(t, a.srv, "foo")
+
+	// Try to acquire the session from a key in a different namespace (default)
+	buf := bytes.NewBuffer([]byte("test"))
+	req, _ := http.NewRequest("PUT", "/v1/kv/ephemeral?acquire="+id, buf)
+	resp := httptest.NewRecorder()
+	obj, err := a.srv.KVSEndpoint(resp, req)
+	if err == nil {
+		t.Fatalf("should not be able to acquire session in different namespace from key")
+	}
+
+	// Try to acquire the session from a key in the correct namespace (foo)
+	buf = bytes.NewBuffer([]byte("test"))
+	req, _ = http.NewRequest("PUT", "/v1/kv/ephemeral?acquire="+id+"&ns=foo", buf)
+	resp = httptest.NewRecorder()
+	obj, err = a.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	if res := obj.(bool); !res {
+		t.Fatalf("should work")
+	}
+
+	// now destroy the session, this should delete the key created above
+	req, _ = http.NewRequest("PUT", "/v1/session/destroy/"+id+"?ns=foo", nil)
+	resp = httptest.NewRecorder()
+	obj, err = a.srv.SessionDestroy(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if resp := obj.(bool); !resp {
+		t.Fatalf("should succeed")
+	}
+
+	// Verify that the key is gone
+	req, _ = http.NewRequest("GET", "/v1/kv/ephemeral?ns=foo", nil)
+	resp = httptest.NewRecorder()
+	obj, _ = a.srv.KVSEndpoint(resp, req)
+	res, found := obj.(structs.DirEntries)
+	if found || len(res) != 0 {
+		t.Fatalf("expected empty response, got %+v", res)
+	}
+}
 
 func makeTestNamespacedSession(t *testing.T, srv *HTTPServer, ns string) string {
 	t.Helper()
