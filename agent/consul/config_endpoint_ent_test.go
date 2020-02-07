@@ -786,7 +786,7 @@ namespace "default" {
 	{
 		args := structs.ConfigEntryRequest{
 			Datacenter: "dc1",
-			Entry:      &structs.ServiceConfigEntry{
+			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
 				EnterpriseMeta: fooMeta,
 			},
@@ -820,7 +820,7 @@ namespace "default" {
 	{
 		args := structs.ConfigEntryRequest{
 			Datacenter: "dc1",
-			Entry:      &structs.ServiceConfigEntry{
+			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
 				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 			},
