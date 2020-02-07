@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"github.com/hashicorp/consul/acl"
 	"os"
 	"testing"
 
@@ -80,6 +81,89 @@ func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 	require.Equal(t, structs.ServiceDefaults, serviceConf.Kind)
 }
 
+func TestConfigEntry_Apply_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	insertTestNamespaces(t, s1)
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	var testNSRule = `
+namespace "default" {
+	service "foo" {
+		policy = "write"
+	}
+}
+`
+
+	token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// Try a write to default ns, where our token is valid
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Try a write in a different ns
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: fooMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Getting the original entry from the default namespace should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+}
+
 func TestConfigEntry_Get_Namespaced(t *testing.T) {
 	t.Parallel()
 
@@ -116,6 +200,85 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 	require.True(ok)
 	require.Equal("foo", serviceConf.Name)
 	require.Equal(structs.ServiceDefaults, serviceConf.Kind)
+}
+
+func TestConfigEntry_Get_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	insertTestNamespaces(t, s1)
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	var testNSRule = `
+namespace "default" {
+	service "foo" {
+		policy = "write"
+	}
+}
+`
+
+	token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// Write to default ns, where our token is valid
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+
+	// Getting that entry from the default namespace should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Get with foo ns in request should fail
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: fooMeta,
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v, %v", err, out.Entry)
+		}
+	}
 }
 
 func TestConfigEntry_List_Namespaced(t *testing.T) {
@@ -215,6 +378,116 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 	}
 }
 
+func TestConfigEntry_List_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	insertTestNamespaces(t, s1)
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	var testNSRule = `
+namespace "default" {
+	service "foo" {
+		policy = "write"
+	}
+	service "bar" {
+		policy = "write"
+	}
+}
+`
+
+	token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// Create some config entries.
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "bar",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "baz",
+				EnterpriseMeta: fooMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+
+	// Listing entries in the default namespace should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.IndexedConfigEntries
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+		require.Len(t, out.Entries, 2)
+		require.Equal(t, "bar", out.Entries[0].GetName())
+		require.Equal(t, "foo", out.Entries[1].GetName())
+	}
+
+	// List with foo namespace should return nothing
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: fooMeta,
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.IndexedConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
+		require.Len(t, out.Entries, 0)
+	}
+}
+
 func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 	t.Parallel()
 
@@ -306,6 +579,115 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 	}
 }
 
+func TestConfigEntry_ListAll_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	insertTestNamespaces(t, s1)
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	var testNSRule = `
+namespace "default" {
+	service "foo" {
+		policy = "write"
+	}
+	service "bar" {
+		policy = "write"
+	}
+}
+`
+
+	token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// Create some config entries.
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "bar",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "baz",
+				EnterpriseMeta: fooMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+	}
+
+	// Listing entries in the default namespace should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.IndexedGenericConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
+		require.Len(t, out.Entries, 2)
+		require.Equal(t, "bar", out.Entries[0].GetName())
+		require.Equal(t, "foo", out.Entries[1].GetName())
+	}
+
+	// Listing entries using the wildcard should only return foo/bar
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.IndexedGenericConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
+		require.Len(t, out.Entries, 2)
+		require.Equal(t, "bar", out.Entries[0].GetName())
+		require.Equal(t, "foo", out.Entries[1].GetName())
+	}
+}
+
 func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 	t.Parallel()
 
@@ -349,6 +731,124 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 	_, existing, err = s1.fsm.State().ConfigEntry(nil, structs.ServiceDefaults, "foo", entry.GetEnterpriseMeta())
 	require.NoError(t, err)
 	require.Nil(t, existing)
+}
+
+func TestConfigEntry_Delete_ACLDeny_Namespaced(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	insertTestNamespaces(t, s1)
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	var testNSRule = `
+namespace "default" {
+	service "foo" {
+		policy = "write"
+	}
+}
+`
+
+	token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", testNSRule)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// Try a write to default ns, where our token is valid
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		out := false
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// A delete on the entry in another ns should fail.
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry:      &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: fooMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		var out struct{}
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// The original entry should still be present.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+		require.NotNil(t, out.Entry)
+	}
+
+	// Delete the original entry.
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry:      &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+			WriteRequest: structs.WriteRequest{Token: token.SecretID},
+		}
+		var out struct{}
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// The original entry should be gone.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+		require.Nil(t, out.Entry)
+	}
 }
 
 func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
@@ -502,4 +1002,111 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
 	require.True(ok)
 	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
+}
+
+func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+
+	dir, srv := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = masterToken
+		c.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+
+	codec := rpcClient(t, srv)
+
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	waitForLeaderEstablishment(t, srv)
+
+	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{
+			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+		}
+	})
+	require.NoError(t, err)
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	t.Run("Apply", func(t *testing.T) {
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:     "foo",
+				Protocol: "http",
+			},
+			WriteRequest: structs.WriteRequest{Token: fooToken.SecretID},
+		}
+		out := false
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
+		require.True(t, out)
+
+		state := srv.fsm.State()
+		_, entry, err := state.ConfigEntry(nil, structs.ServiceDefaults, "foo", &fooMeta)
+		require.NoError(t, err)
+
+		serviceConf, ok := entry.(*structs.ServiceConfigEntry)
+		require.True(t, ok)
+		require.Equal(t, "foo", serviceConf.Name)
+		require.Equal(t, structs.ServiceDefaults, serviceConf.Kind)
+		require.Equal(t, "http", serviceConf.Protocol)
+	})
+
+	t.Run("Get", func(t *testing.T) {
+		args := structs.ConfigEntryQuery{
+			Kind:         structs.ServiceDefaults,
+			Name:         "foo",
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
+
+		serviceConf, ok := out.Entry.(*structs.ServiceConfigEntry)
+		require.True(t, ok)
+		require.Equal(t, "foo", serviceConf.Name)
+		require.Equal(t, structs.ServiceDefaults, serviceConf.Kind)
+	})
+
+	t.Run("List", func(t *testing.T) {
+		args := structs.DCSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+		var out structs.IndexedGenericConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
+		require.Len(t, out.Entries, 1, "Config Entries: %+v", out.Entries)
+		require.Equal(t, "foo", out.Entries[0].GetName())
+		require.Equal(t, structs.ServiceDefaults, out.Entries[0].GetKind())
+	})
+
+	t.Run("Delete", func(t *testing.T) {
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:     "foo",
+				Protocol: "http",
+			},
+			WriteRequest: structs.WriteRequest{Token: fooToken.SecretID},
+		}
+		var out struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out))
+
+		// Verify the entry was deleted.
+		_, existing, err := srv.fsm.State().ConfigEntry(nil, structs.ServiceDefaults, "foo", &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, existing)
+	})
 }
