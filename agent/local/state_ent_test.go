@@ -226,8 +226,8 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 
 	var services structs.IndexedNodeServiceList
 	req := structs.NodeSpecificRequest{
-		Datacenter: "dc1",
-		Node:       a.Config.NodeName,
+		Datacenter:     "dc1",
+		Node:           a.Config.NodeName,
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
 	}
 
@@ -424,8 +424,8 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 
 	var services structs.IndexedNodeServiceList
 	req := structs.NodeSpecificRequest{
-		Datacenter: "dc1",
-		Node:       a.Config.NodeName,
+		Datacenter:     "dc1",
+		Node:           a.Config.NodeName,
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
 	}
 	assert.Nil(a.RPC("Catalog.NodeServiceList", &req, &services))
@@ -990,9 +990,9 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	}
 
 	svc := structs.NodeService{
-		ID: "web",
-		Service: "web",
-		Address: "127.0.0.1",
+		ID:             "web",
+		Service:        "web",
+		Address:        "127.0.0.1",
 		EnterpriseMeta: fooMeta,
 	}
 	if err := a.State.AddService(&svc, ""); err != nil {
@@ -1009,7 +1009,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		CheckID:        "http",
 		Name:           "http",
 		ServiceID:      "web",
-		ServiceName: "web",
+		ServiceName:    "web",
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
@@ -1024,8 +1024,8 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		Node:           a.Config.NodeName,
 		CheckID:        "tcp",
 		Name:           "tcp",
-		ServiceID: "web",
-		ServiceName: "web",
+		ServiceID:      "web",
+		ServiceName:    "web",
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
@@ -1044,8 +1044,8 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		Node:           a.Config.NodeName,
 		CheckID:        "ttl",
 		Name:           "ttl",
-		ServiceID: "web",
-		ServiceName: "web",
+		ServiceID:      "web",
+		ServiceName:    "web",
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
@@ -1056,8 +1056,8 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		Node:           a.Config.NodeName,
 		CheckID:        "docker",
 		Name:           "docker",
-		ServiceID: 		"web",
-		ServiceName: "web",
+		ServiceID:      "web",
+		ServiceName:    "web",
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
@@ -1071,8 +1071,8 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		Node:           a.Config.NodeName,
 		CheckID:        "script",
 		Name:           "script",
-		ServiceID: "web",
-		ServiceName: "web",
+		ServiceID:      "web",
+		ServiceName:    "web",
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
@@ -1086,8 +1086,8 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	}
 
 	req := structs.ServiceSpecificRequest{
-		Datacenter: "dc1",
-		ServiceName:       "web",
+		Datacenter:     "dc1",
+		ServiceName:    "web",
 		EnterpriseMeta: fooMeta,
 	}
 	var checks structs.IndexedHealthChecks
@@ -1126,8 +1126,8 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	// Make sure we sent along our node info addresses when we synced.
 	{
 		req := structs.NodeSpecificRequest{
-			Datacenter: "dc1",
-			Node:       a.Config.NodeName,
+			Datacenter:     "dc1",
+			Node:           a.Config.NodeName,
 			EnterpriseMeta: fooMeta,
 		}
 		var services structs.IndexedNodeServices
@@ -1203,11 +1203,11 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	// Exists remote (delete)
 	svcID := "deleted-check-service"
 	srv := &structs.NodeService{
-		ID:      svcID,
-		Service: "echo",
-		Tags:    []string{},
-		Address: "127.0.0.1",
-		Port:    8080,
+		ID:             svcID,
+		Service:        "echo",
+		Tags:           []string{},
+		Address:        "127.0.0.1",
+		Port:           8080,
 		EnterpriseMeta: fooMeta,
 	}
 	args.Service = srv
@@ -1236,8 +1236,8 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 
 	var services structs.IndexedNodeServiceList
 	req := structs.NodeSpecificRequest{
-		Datacenter: "dc1",
-		Node:       a.Config.NodeName,
+		Datacenter:     "dc1",
+		Node:           a.Config.NodeName,
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
 	}
 
@@ -1892,11 +1892,11 @@ func TestAgent_CheckCriticalTime_Namespaced(t *testing.T) {
 	cid := structs.NewCheckID(checkID, &fooMeta)
 
 	chk := &structs.HealthCheck{
-		Node:      "node",
-		CheckID:   checkID,
-		Name:      "redis:1",
-		ServiceID: "redis",
-		Status:    api.HealthPassing,
+		Node:           "node",
+		CheckID:        checkID,
+		Name:           "redis:1",
+		ServiceID:      "redis",
+		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
 	l.AddCheck(chk, "")
