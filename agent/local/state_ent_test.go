@@ -32,11 +32,11 @@ var testNSRegisterRules = `
 	service "api" {
 		policy = "write"
 	}
-	
-	service "consul" {
-		policy = "write"
-	} 
-}
+ }
+
+ service "consul" {
+	policy = "write"
+ } 
  `
 
 func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token string) {
@@ -56,6 +56,40 @@ func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token stri
 	if err := a.RPC("Namespace.Write", req, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
+}
+
+func upsertTestTokenWithPolicyRules(agent *agent.TestAgent, masterToken string, datacenter string, rules string) (structs.ACLToken, error) {
+	policyReq := structs.ACLPolicySetRequest{
+		Policy: structs.ACLPolicy{
+			Name:  "test",
+			Rules: rules,
+		},
+		Datacenter:   datacenter,
+		WriteRequest: structs.WriteRequest{Token: masterToken},
+	}
+
+	var policy structs.ACLPolicy
+	if err := agent.RPC("ACL.PolicySet", &policyReq, &policy); err != nil {
+		return structs.ACLToken{}, err
+	}
+
+	tokenReq := structs.ACLTokenSetRequest{
+		ACLToken: structs.ACLToken{
+			Policies: []structs.ACLTokenPolicyLink{
+				{
+					ID: policy.ID,
+				},
+			},
+		},
+		Datacenter:   datacenter,
+		WriteRequest: structs.WriteRequest{Token: masterToken},
+	}
+
+	var userToken structs.ACLToken
+	if err := agent.RPC("ACL.TokenSet", &tokenReq, &userToken); err != nil {
+		return structs.ACLToken{}, err
+	}
+	return userToken, nil
 }
 
 func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
@@ -792,7 +826,6 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 	}
 }
 
-// TODO(namespaces) This test is failing due to ACLs
 func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 	t.Parallel()
 	a := agent.NewTestAgent(t, t.Name(), `
@@ -807,20 +840,8 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
 	// Create the ACL
-	arg := structs.ACLRequest{
-		Datacenter: "dc1",
-		Op:         structs.ACLSet,
-		ACL: structs.ACL{
-			Name:  "User token",
-			Type:  structs.ACLTokenTypeClient,
-			Rules: testNSRegisterRules,
-		},
-		WriteRequest: structs.WriteRequest{
-			Token: "root",
-		},
-	}
-	var token string
-	if err := a.RPC("ACL.Apply", &arg, &token); err != nil {
+	userToken, err := upsertTestTokenWithPolicyRules(a, "root", "dc1", testNSRegisterRules)
+	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -836,7 +857,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddService(srv1, token); err != nil {
+	if err := a.State.AddService(srv1, userToken.SecretID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -852,7 +873,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddService(srv2, token); err != nil {
+	if err := a.State.AddService(srv2, userToken.SecretID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1243,7 +1264,6 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	}
 }
 
-// TODO(namespaces) This test is failing due to ACLs
 func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 	t.Parallel()
 	dc := "dc1"
@@ -1263,20 +1283,8 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
 	// Create the ACL
-	arg := structs.ACLRequest{
-		Datacenter: dc,
-		Op:         structs.ACLSet,
-		ACL: structs.ACL{
-			Name:  "User token",
-			Type:  structs.ACLTokenTypeClient,
-			Rules: testNSRegisterRules,
-		},
-		WriteRequest: structs.WriteRequest{
-			Token: "root",
-		},
-	}
-	var token string
-	if err := a.RPC("ACL.Apply", &arg, &token); err != nil {
+	userToken, err := upsertTestTokenWithPolicyRules(a, "root", "dc1", testNSRegisterRules)
+	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1361,7 +1369,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddCheck(chk1, token); err != nil {
+	if err := a.State.AddCheck(chk1, userToken.SecretID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1376,7 +1384,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		Status:         api.HealthPassing,
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddCheck(chk2, token); err != nil {
+	if err := a.State.AddCheck(chk2, userToken.SecretID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
