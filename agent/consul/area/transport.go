@@ -9,6 +9,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/memberlist"
 )
@@ -82,7 +83,7 @@ func (t *Transport) WriteTo(b []byte, addr string) (time.Time, error) {
 		Type: Packet,
 		Addr: t.addr,
 	}
-	enc := codec.NewEncoder(conn, &codec.MsgpackHandle{})
+	enc := codec.NewEncoder(conn, structs.MsgpackHandle)
 	if err := enc.Encode(&header); err != nil {
 		return time.Time{}, fmt.Errorf("failed to encode header: %v", err)
 	}
@@ -116,7 +117,7 @@ func (t *Transport) DialTimeout(addr string, timeout time.Duration) (net.Conn, e
 		Type: Stream,
 		Addr: t.addr,
 	}
-	enc := codec.NewEncoder(conn, &codec.MsgpackHandle{})
+	enc := codec.NewEncoder(conn, structs.MsgpackHandle)
 	if err := enc.Encode(&header); err != nil {
 		return nil, fmt.Errorf("failed to encode header: %v", err)
 	}

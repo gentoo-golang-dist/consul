@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/serf/serf"
@@ -102,7 +103,7 @@ func (n *Network) Dispatch(conn net.Conn) error {
 
 	// Decode the stream header.
 	var header Header
-	dec := codec.NewDecoder(conn, &codec.MsgpackHandle{})
+	dec := codec.NewDecoder(conn, structs.MsgpackHandle)
 	if err := dec.Decode(&header); err != nil {
 		n.RUnlock()
 		return fmt.Errorf("failed to decode request: %v", err)
