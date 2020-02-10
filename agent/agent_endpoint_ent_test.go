@@ -1237,3 +1237,62 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 		require.Nil(t, respRaw)
 	}
 }
+
+func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	testrpc.WaitForActiveCARoot(t, a.RPC, "dc1", nil)
+
+	// CA already setup by default by NewTestAgent but force a new one so we can
+	// verify it was signed easily.
+	ca1 := connect.TestCAConfigSet(t, a, nil)
+
+	nsReq := agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name:        "foo",
+			Description: "foo",
+		},
+	}
+	var fooNS agentpb.Namespace
+	require.NoError(t, a.RPC("Namespace.Write", &nsReq, &fooNS))
+
+	// Register a local service
+	args := &structs.ServiceDefinition{
+		ID:      "testLeaf",
+		Name:    "test",
+		Address: "127.0.0.1",
+		Port:    8000,
+		Check: structs.CheckType{
+			TTL: 15 * time.Second,
+		},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	}
+	req, _ := http.NewRequest("PUT", "/v1/agent/service/register", jsonReader(args))
+	resp := httptest.NewRecorder()
+	_, err := a.srv.AgentRegisterService(resp, req)
+	require.NoError(t, err)
+
+	req, _ = http.NewRequest("GET", "/v1/agent/connect/ca/leaf/test", nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp = httptest.NewRecorder()
+	obj, err := a.srv.AgentConnectCALeafCert(resp, req)
+	require.NoError(t, err)
+
+	// Get the issued cert
+	issued, ok := obj.(*structs.IssuedCert)
+	require.True(t, ok)
+
+	// Verify that the cert is signed by the CA
+	requireLeafValidUnderCA(t, issued, ca1)
+
+	require.Equal(t, "foo", issued.EnterpriseMeta.Namespace)
+
+	uri, err := connect.ParseCertURIFromString(issued.ServiceURI)
+	require.NoError(t, err)
+	uriService, ok := uri.(*connect.SpiffeIDService)
+	require.True(t, ok)
+	require.Equal(t, "foo", uriService.Namespace)
+}

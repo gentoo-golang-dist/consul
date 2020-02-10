@@ -225,8 +225,6 @@ func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespa
 
 	ns.ModifyIndex = idx
 
-	// TODO (namespaces) - maybe detect that the namespace hasn't changed and ignore the write
-
 	if err := s.resolveNamespaceACLLinks(tx, ns, allowMissingPolicyAndRoleIDs); err != nil {
 		return fmt.Errorf("failed validating namespace: %v", err)
 	}
@@ -461,10 +459,6 @@ func (s *Store) validateNamespaceExistence(tx *memdb.Txn, name string) error {
 }
 
 func (s *Store) allowNamespaceDelete(ns *agentpb.Namespace) error {
-	// TODO (namespaces) add checks to ensure we don't actually delete a
-	// namespace that has data associated with it. When we do this ensure
-	// that we have tests for this function
-
 	if ns.DeletedAt == nil || ns.DeletedAt.IsZero() {
 		return fmt.Errorf("Cannot delete a namespace without first marking for deletion")
 	}

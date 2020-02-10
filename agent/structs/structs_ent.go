@@ -170,7 +170,6 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 
 	var service *api.AgentService
 	if r.Service != nil {
-		// TODO (namespaces) include namespace in the service
 		service = &api.AgentService{
 			ID:                r.Service.ID,
 			Service:           r.Service.Service,
@@ -179,6 +178,7 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 			Address:           r.Service.Address,
 			Port:              r.Service.Port,
 			EnableTagOverride: r.Service.EnableTagOverride,
+			Namespace:         r.NamespaceOrDefault(),
 		}
 
 		r.Service.FillAuthzContext(ctx)

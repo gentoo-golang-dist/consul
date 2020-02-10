@@ -32,7 +32,7 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 	waitForLeaderEstablishment(t, s1)
 
 	// initialize the foo & bar namespaces
