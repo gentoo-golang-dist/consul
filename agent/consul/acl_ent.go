@@ -161,16 +161,16 @@ func (n *serviceProviderACLIdentity) EnterpriseMetadata() *structs.EnterpriseMet
 	return structs.DefaultEnterpriseMeta()
 }
 
-func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLIdentity) (acl.Authorizer, error) {
+func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {
 	var lastErr error
 
 	if !r.delegate.DatacenterSupportsNamespaces() {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	// Exempt the anonymous token from using the namespace defaults.
 	if identity.ID() == structs.ACLTokenAnonymousID {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	meta := identity.EnterpriseMetadata()
@@ -181,40 +181,102 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 		if err != nil {
 			if IsNamespaceRPCMissingError(err) {
 				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
-				return nil, nil
+				return nil, nil, nil
 			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == agentpb.NamespaceDefaultName {
 				// the default namespace always implicitly exists
-				return nil, nil
+				return nil, nil, nil
 			}
-			return nil, err
+			return nil, nil, err
 		} else if identity == nil {
 			// this shouldn't be possible as we should get a NamespaceNotFound or another ACL error
 			// in the cases where the Namespace would have been nil, regardless - fail closed
-			return nil, acl.ErrNotFound
+			return nil, nil, acl.ErrNotFound
 		}
 
-		policies, err := r.resolvePoliciesForIdentity(identity)
+		roles, err := r.resolveRolesForIdentity(identity)
 		if err == nil {
-			if len(policies) > 0 {
-				return policies.Compile(r.cache, r.aclConf)
-			}
-			return nil, nil
+			return identity, roles, nil
 		}
+
 		lastErr = err
 
 		if tokenErr, ok := err.(*policyOrRoleTokenError); ok {
 			if acl.IsErrNotFound(err) && tokenErr.token == identity.SecretToken() {
 				// token was deleted while resolving policies
-				return nil, acl.ErrNotFound
+				return nil, nil, acl.ErrNotFound
 			}
-
 			// other types of policyOrRoleTokenErrors should cause retrying the namespace resolution process
 		} else {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
-	return nil, lastErr
+	return nil, nil, lastErr
+}
+
+func (r *ACLResolver) resolveEnterpriseIdentityAndPolicies(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLPolicies, error) {
+	var lastErr error
+
+	if !r.delegate.DatacenterSupportsNamespaces() {
+		return nil, nil, nil
+	}
+
+	// Exempt the anonymous token from using the namespace defaults.
+	if identity.ID() == structs.ACLTokenAnonymousID {
+		return nil, nil, nil
+	}
+
+	meta := identity.EnterpriseMetadata()
+
+	for i := 0; i < tokenPolicyResolutionMaxRetries; i++ {
+		// Resolve the token to an ACLIdentity
+		identity, err := r.resolveIdentityFromNamespaceWithToken(meta.NamespaceOrDefault(), identity.SecretToken())
+		if err != nil {
+			if IsNamespaceRPCMissingError(err) {
+				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
+				return nil, nil, nil
+			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == agentpb.NamespaceDefaultName {
+				// the default namespace always implicitly exists
+				return nil, nil, nil
+			}
+			return nil, nil, err
+		} else if identity == nil {
+			// this shouldn't be possible as we should get a NamespaceNotFound or another ACL error
+			// in the cases where the Namespace would have been nil, regardless - fail closed
+			return nil, nil, acl.ErrNotFound
+		}
+
+		policies, err := r.resolvePoliciesForIdentity(identity)
+		if err == nil {
+			return identity, policies, nil
+		}
+
+		lastErr = err
+
+		if tokenErr, ok := err.(*policyOrRoleTokenError); ok {
+			if acl.IsErrNotFound(err) && tokenErr.token == identity.SecretToken() {
+				// token was deleted while resolving policies
+				return nil, nil, acl.ErrNotFound
+			}
+			// other types of policyOrRoleTokenErrors should cause retrying the namespace resolution process
+		} else {
+			return nil, nil, err
+		}
+	}
+
+	return nil, nil, lastErr
+}
+
+func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLIdentity) (acl.Authorizer, error) {
+	_, policies, err := r.resolveEnterpriseIdentityAndPolicies(identity)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(policies) > 0 {
+		return policies.Compile(r.cache, r.aclConf)
+	}
+	return nil, nil
 }
 
 func cachedNamespaceOrNotFound(nsName string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
