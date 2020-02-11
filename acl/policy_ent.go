@@ -102,27 +102,22 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 	}
 
 	if len(p.PolicyRules.Agents) > 0 || len(p.PolicyRules.AgentPrefixes) > 0 {
-		// TODO (namespaces) Better error maybe?
 		return fmt.Errorf("Invalid namespace acl policy: agent rules are not allowed in namespaced policies")
 	}
 
 	if len(p.PolicyRules.Events) > 0 || len(p.PolicyRules.EventPrefixes) > 0 {
-		// TODO (namespaces) Better error maybe?
 		return fmt.Errorf("Invalid namespace acl policy: event rules are not allowed in namespaced policies")
 	}
 
 	if len(p.PolicyRules.PreparedQueries) > 0 || len(p.PolicyRules.PreparedQueryPrefixes) > 0 {
-		// TODO (namespaces) Better error maybe?
 		return fmt.Errorf("Invalid namespace acl policy: prepared query rules are not allowed in namespaced policies")
 	}
 
 	if p.PolicyRules.Keyring != "" {
-		// TODO (namespaces) Better error maybe?
 		return fmt.Errorf("Invalid namespace acl policy: keyring rules are not allowed in namespaced policies")
 	}
 
 	if p.PolicyRules.Operator != "" {
-		// TODO (namespaces) Better error maybe?
 		return fmt.Errorf("Invalid namespace acl policy: operator rules are not allowed in namespaced policies")
 	}
 
