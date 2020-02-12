@@ -94,9 +94,10 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		QueryOptions: structs.QueryOptions{Token: "my-token"},
 	})
 	leafCacheKey := testGenCacheKey(&cachetype.ConnectCALeafRequest{
-		Datacenter: "dc1",
-		Token:      "my-token",
-		Service:    "web",
+		Datacenter:     "dc1",
+		Token:          "my-token",
+		Service:        "web",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	})
 	intentionCacheKey := testGenCacheKey(&structs.IntentionQueryRequest{
 		Datacenter:   "dc1",
