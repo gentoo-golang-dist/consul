@@ -217,7 +217,7 @@ cov: other-consul dev-build
 	cd api && go test -tags '$(GOTAGS)' ./... -coverprofile=../coverage.api.part
 	grep -h -v "mode: set" coverage.{sdk,api}.part >> coverage.out
 	rm -f coverage.{sdk,api}.part
-	go tool cover -html=coverage.out
+	GOFLAGS='-tags=consulent,consulprem' go tool cover -html=coverage.out
 
 test: other-consul dev-build vet test-internal
 
