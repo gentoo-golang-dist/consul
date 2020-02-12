@@ -249,6 +249,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
+      GOFLAGS: '-tags=consulent,consulprem'
     steps:
       - checkout
       - attach_workspace:
