@@ -3,7 +3,7 @@ version: 2
 
 references:
   images:
-    go: &GOLANG_IMAGE circleci/golang:1.12.16
+    go: &GOLANG_IMAGE circleci/golang:1.13.7
     middleman: &MIDDLEMAN_IMAGE hashicorp/middleman-hashicorp:0.3.40
     ember: &EMBER_IMAGE circleci/node:8-browsers
 
@@ -23,11 +23,14 @@ references:
     S3_ARTIFACT_BUCKET: consul-dev-artifacts
     BASH_ENV: .circleci/bash_env.sh
     VAULT_BINARY_VERSION: 1.2.2
+    GOPRIVATE: github.com/hashicorp
 
 jobs:
   build-go-cache:
     docker:
       - image: *GOLANG_IMAGE
+    environment:
+      <<: *ENVIRONMENT
     steps:
       - add_ssh_keys:
           fingerprints:
@@ -50,6 +53,8 @@ jobs:
   lint-consul-retry:
     docker:
       - image: *GOLANG_IMAGE
+    environment:
+      <<: *ENVIRONMENT
     steps:
       - add_ssh_keys:
           fingerprints:
@@ -61,7 +66,12 @@ jobs:
   go-fmt-and-vet:
     docker:
       - image: *GOLANG_IMAGE
+    environment:
+      <<: *ENVIRONMENT
     steps:
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - checkout
       - restore_cache:
           keys:
@@ -101,8 +111,6 @@ jobs:
             go vet -tags 'consulent consulpro' ./... && \
               (cd api && go vet -tags 'consulent consulpro' ./...) && \
               (cd sdk && go vet -tags 'consulent consulpro' ./...)
-    environment:
-      <<: *ENVIRONMENT
 
   # checks vendor directory is correct
   check-vendor:
@@ -193,6 +201,40 @@ jobs:
       # save coverage report parts
       - persist_to_workspace:
           root: ./api
+          paths:
+            - cov_*.part
+
+      - store_test_results:
+          path: *TEST_RESULTS_DIR
+      - store_artifacts:
+          path: *TEST_RESULTS_DIR
+
+  # split off a job for the SDK package since it is separate
+  go-test-sdk:
+    docker:
+      - image: *GOLANG_IMAGE
+    environment:
+      <<: *ENVIRONMENT
+      GOTAGS: "consulent" # No tags for OSS but there are for enterprise
+    steps:
+      - checkout
+      - restore_cache: # restore cache from dev-build job
+          keys:
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
+      - attach_workspace:
+          at: /go/bin
+      - run: mkdir -p $TEST_RESULTS_DIR
+      - run:
+          working_directory: sdk
+          command: |
+            PACKAGE_NAMES=$(go list -tags "$GOTAGS" ./... | circleci tests split --split-by=timings --timings-type=classname)
+            echo "Running $(echo $PACKAGE_NAMES | wc -w) packages"
+            echo $PACKAGE_NAMES
+            gotestsum --format=short-verbose --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- -tags=$GOTAGS -cover -coverprofile=cov_sdk.part $PACKAGE_NAMES
+
+      # save coverage report parts
+      - persist_to_workspace:
+          root: ./sdk
           paths:
             - cov_*.part
 
@@ -855,7 +897,7 @@ jobs:
       - checkout
       - restore_cache:
           keys:
-            - consul-modcache-v1-{{ checksum "go.mod" }}
+            - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       # Run go tests
       - run: make test-vault-ca-provider
       - store_test_results:
@@ -879,10 +921,12 @@ workflows:
           requires:
             - dev-build
       - go-test-api: *go-test
+      - go-test-sdk: *go-test
       - coverage-merge:
           requires:
             - go-test
             - go-test-api
+            - go-test-sdk
   build-distros:
     jobs:
       - build-go-cache
