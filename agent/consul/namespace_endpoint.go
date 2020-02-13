@@ -209,7 +209,15 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		}
 
 		if respErr, ok := raw.(error); ok {
-			return fmt.Errorf("failed to create namespace-management policy: %v", respErr)
+			// suppress errors regarding namespace-management ACL policy injection. If two requests to create
+			// a namespace are issued at the same time its possible that the second request will attempt
+			// to inject the policy but fail due to name collisions (the UUIDs will be different). In that case
+			// we don't want to error in the RPC. I probably should have originally made this a single transaction
+			// but now that namespaces have been released making it be that way would be backwards incompatible.
+			// For now this is the best we can do.
+			if !strings.Contains(respErr.Error(), "A policy with name \"namespace-management\" already exists") {
+				return fmt.Errorf("failed to create namespace-management policy: %v", respErr)
+			}
 		}
 	}
 
