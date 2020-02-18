@@ -249,7 +249,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
-      GOFLAGS: '-tags=consulent,consulprem'
+      GOFLAGS: "-tags=consulent,consulprem"
     steps:
       - checkout
       - attach_workspace:
@@ -911,7 +911,15 @@ workflows:
             branches:
               ignore:
                 - stable-website
-      - lint-consul-retry
+                - /^docs\/.*/
+                - /^ui\/.*/
+      - lint-consul-retry:
+          filters:
+            branches:
+              ignore:
+                - stable-website
+                - /^docs\/.*/
+                - /^ui\/.*/
       - go-fmt-and-vet:
           requires:
             - check-vendor
@@ -928,7 +936,16 @@ workflows:
             - go-test-sdk
   build-distros:
     jobs:
-      - build-go-cache
+      - check-vendor:
+          filters:
+            branches:
+              ignore:
+                - stable-website
+                - /^docs\/.*/
+                - /^ui\/.*/
+      - build-go-cache:
+          requires:
+            - check-vendor
       - build-386: &require-go-cache
           requires:
             - build-go-cache
@@ -947,6 +964,8 @@ workflows:
             branches:
               ignore:
                 - stable-website
+                - /^docs\/.*/
+                - /^ui\/.*/
       - dev-upload-s3: &dev-upload
           requires:
             - dev-build
@@ -991,6 +1010,7 @@ workflows:
             branches:
               ignore:
                 - stable-website
+                - /^docs\/.*/
       - ember-build:
           requires:
             - frontend-cache
