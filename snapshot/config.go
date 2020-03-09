@@ -1,3 +1,5 @@
+// +build consulent
+
 package snapshot
 
 import (
@@ -10,7 +12,8 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/mitchellh/mapstructure"
 )
 
@@ -24,14 +27,16 @@ type Config struct {
 	CertFile      string
 	KeyFile       string
 	TLSServerName string
-	Logger        logger.Config
+	Logger        logging.Config
 	Agent         AgentConfig
 	Local         LocalLibrarianConfig
 	S3            S3LibrarianConfig
+	AzureBlob     AzureBlobLibrarianConfig
+	GCS           GCSLibrarianConfig
 }
 
-func (c *Config) ClientConfig() *api.Config {
-	conf := api.DefaultConfig()
+func (c *Config) ClientConfig(logger hclog.Logger) *api.Config {
+	conf := api.DefaultConfigWithLogger(logger)
 
 	if c.HTTPAddr != "" {
 		conf.Address = c.HTTPAddr
@@ -79,6 +84,7 @@ type HumanConfig struct {
 	TLSServerName flags.StringValue `mapstructure:"tls_server_name"`
 	Log           struct {
 		Level          flags.StringValue `mapstructure:"level"`
+		LogJSON        flags.BoolValue   `mapstructure:"log_json"`
 		EnableSyslog   flags.BoolValue   `mapstructure:"enable_syslog"`
 		SyslogFacility flags.StringValue `mapstructure:"syslog_facility"`
 	} `mapstructure:"log"`
@@ -106,6 +112,14 @@ type HumanConfig struct {
 		EnableKMS            flags.BoolValue   `mapstructure:"s3_enable_kms"`
 		KMSKey               flags.StringValue `mapstructure:"s3_kms_key"`
 	} `mapstructure:"aws_storage"`
+	AzureBlob struct {
+		AccountName   flags.StringValue `mapstructure:"account_name"`
+		AccountKey    flags.StringValue `mapstructure:"account_key"`
+		ContainerName flags.StringValue `mapstructure:"container_name"`
+	} `mapstructure:"azure_blob_storage"`
+	GCS struct {
+		Bucket flags.StringValue `mapstructure:"bucket"`
+	} `mapstructure:"google_storage"`
 }
 
 // DefaultConfig returns a default configuration for the snapshot agent.
@@ -117,7 +131,7 @@ func DefaultConfig() *Config {
 
 	return &Config{
 		HTTPAddr: defaultHTTPAddr,
-		Logger: logger.Config{
+		Logger: logging.Config{
 			LogLevel:       "INFO",
 			SyslogFacility: "LOCAL0",
 		},
@@ -136,6 +150,8 @@ func DefaultConfig() *Config {
 			KeyPrefix: "consul-snapshot",
 			Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
 		},
+		AzureBlob: AzureBlobLibrarianConfig{},
+		GCS:       GCSLibrarianConfig{},
 	}
 }
 
@@ -239,6 +255,7 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.KeyFile.Merge(&dst.KeyFile)
 	src.TLSServerName.Merge(&dst.TLSServerName)
 	src.Log.Level.Merge(&dst.Logger.LogLevel)
+	src.Log.LogJSON.Merge(&dst.Logger.LogJSON)
 	src.Log.EnableSyslog.Merge(&dst.Logger.EnableSyslog)
 	src.Log.SyslogFacility.Merge(&dst.Logger.SyslogFacility)
 	src.Snapshot.Interval.Merge(&dst.Agent.Interval)
@@ -259,4 +276,8 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.S3.ServerSideEncryption.Merge(&dst.S3.ServerSideEncryption)
 	src.S3.EnableKMS.Merge(&dst.S3.EnableKMS)
 	src.S3.KMSKey.Merge(&dst.S3.KMSKey)
+	src.AzureBlob.AccountName.Merge(&dst.AzureBlob.AccountName)
+	src.AzureBlob.AccountKey.Merge(&dst.AzureBlob.AccountKey)
+	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
+	src.GCS.Bucket.Merge(&dst.GCS.Bucket)
 }

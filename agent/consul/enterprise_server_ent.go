@@ -1,15 +1,27 @@
-// +build ent
+// +build consulent
 
 package consul
 
 import (
 	"net"
 	"sync"
+	"sync/atomic"
 
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
+	"golang.org/x/time/rate"
+)
+
+var (
+	// minMultiDCConnectVersion is the minimum version in order to support multi-DC Connect
+	// features.
+	minMultiDCConnectVersion = version.Must(version.NewVersion("1.4.0"))
 )
 
 type EnterpriseServer struct {
@@ -28,6 +40,24 @@ type EnterpriseServer struct {
 	// State for whether this datacenter is acting as a secondary CA.
 	enterpriseActingSecondaryCA   bool
 	enterpriseActingSecondaryLock sync.RWMutex
+
+	// Replicator for Namespaces
+	namespaceReplicator *Replicator
+
+	// this rate limiter is used by the namespace replication routines
+	// to periodically re-send the deletion completion status updates
+	// when the primary has yet to fully remove a namespace. This
+	// is needed because the RPC to update the status could fail
+	// during deferred deletion and we need to ensure that  the
+	// updates are seen at some point or else the primary may
+	// never delete the namespace.
+	namespaceDeletionStatusLimiter *rate.Limiter
+
+	// dcSupportsNamespaces is used to determine whether we can
+	// replicate namespaced data or not. All servers in the local
+	// DC must be on a version of Consul enterprise supporting Namespaces
+	// before this will get enabled.
+	dcSupportsNamespaces int32
 }
 
 func (s *Server) initEnterprise() error {
@@ -44,6 +74,18 @@ func (s *Server) initEnterprise() error {
 	if err := s.initLicensing(); err != nil {
 		return err
 	}
+
+	if err := s.initNamespaceReplicator(); err != nil {
+		return err
+	}
+
+	// only allow 5 updates per minute (burst to 10) - under normal
+	// circumstances the RPCs limited with this are completely unnecessary
+	// as the deferred deletion routine has already notified the
+	// primary datacenter about the deletions completion. Only in
+	// failure scenarios when those RPCs were failing should we actually
+	// need to perform these so its fine that the rate is very low.
+	s.namespaceDeletionStatusLimiter = rate.NewLimiter(5.0/60.0, 10)
 	return nil
 }
 
@@ -86,4 +128,114 @@ func (s *Server) enterpriseStats() map[string]map[string]string {
 	}
 
 	return stats
+}
+
+func (s *Server) handleEnterpriseLeave() {
+	for _, id := range s.gossipNetwork.ListAreas() {
+		serf, ok := s.gossipNetwork.GetArea(id)
+		if !ok {
+			s.logger.Debug("failed to get area", "area", id)
+			continue
+		}
+		if err := serf.Leave(); err != nil {
+			s.logger.Error("failed to leave area", "area", id, "error", err)
+		}
+	}
+}
+
+type serversNamespaceState struct {
+	// supported indicates whether every processed server supports namespaces
+	supported bool
+
+	// found indicates that at least one server was processed
+	found bool
+}
+
+func (s *serversNamespaceState) update(srv *metadata.Server) bool {
+	if srv.Status != serf.StatusAlive && srv.Status != serf.StatusFailed {
+		// they are left or something so regardless we treat these servers as meeting
+		// the version requirement
+		return true
+	}
+
+	// mark that we processed at least one server
+	s.found = true
+
+	if enabled, ok := srv.FeatureFlags["ns"]; ok && enabled == 1 {
+		return true
+	}
+
+	// mark that at least one server does not support namespaces
+	s.supported = false
+
+	// prevent continuing server evaluation
+	return false
+}
+
+func (s *Server) DatacenterSupportsNamespaces() bool {
+	if atomic.LoadInt32(&s.dcSupportsNamespaces) != 0 {
+		return true
+	}
+
+	// not licensed so don't attempt to do anything namespace related
+	if s.FeatureCheck(license.FeatureNamespaces, false, false) != nil {
+		return false
+	}
+
+	state := serversNamespaceState{
+		supported: true,
+		found:     false,
+	}
+
+	// check if they are supported in the primary dc
+	if s.config.PrimaryDatacenter != s.config.Datacenter {
+		s.router.CheckServers(s.config.PrimaryDatacenter, state.update)
+
+		if !state.supported || !state.found {
+			s.logger.Debug("namespaces are not enabled in the primary dc")
+			return false
+		}
+	}
+
+	// check the servers in the local DC
+	s.router.CheckServers(s.config.Datacenter, state.update)
+
+	// Only enable this once we are licensed
+	if state.supported && state.found {
+		atomic.StoreInt32(&s.dcSupportsNamespaces, 1)
+		return true
+	}
+
+	s.logger.Debug("namespaces are not enabled in this datacenter", "datacenter", s.config.Datacenter)
+	return false
+}
+
+func (s *Server) establishEnterpriseLeadership() error {
+	if err := s.initLeaderNamespaces(); err != nil {
+		return err
+	}
+
+	s.startNamespaceDeferredDeletion()
+	s.startNamespaceReplication()
+
+	return nil
+}
+
+func (s *Server) revokeEnterpriseLeadership() error {
+	s.stopNamespaceReplication()
+	s.stopNamespaceDeferredDeletion()
+	return nil
+}
+
+func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
+	if entMeta.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+		if err := s.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Server) addEnterpriseSerfTags(tags map[string]string) {
+	tags["ft_ns"] = "1"
 }

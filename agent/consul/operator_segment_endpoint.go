@@ -1,3 +1,5 @@
+// +build consulent
+
 package consul
 
 import (
@@ -22,7 +24,7 @@ func (op *Operator) SegmentList(args *structs.DCSpecificRequest, reply *[]string
 	if err != nil {
 		return err
 	}
-	if rule != nil && !rule.OperatorRead() {
+	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 

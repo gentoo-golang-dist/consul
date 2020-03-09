@@ -1,20 +1,21 @@
+// +build consulent
+
 package agent
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"fmt"
-
-	"github.com/hashicorp/consul/lib/freeport"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/pascaldekloe/goe/verify"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
 	t.Parallel()
 	t.Run("only default segment", func(t *testing.T) {
-		a := NewTestAgent(t.Name(), "")
+		a := NewTestAgent(t, t.Name(), "")
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)
@@ -36,7 +37,10 @@ func TestOperator_SegmentList(t *testing.T) {
 		}
 		verify.Values(t, "", r, []string{""})
 	})
-	ports := freeport.GetT(t, 2)
+
+	ports := freeport.MustTake(2)
+	defer freeport.Return(ports)
+
 	hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"
@@ -56,7 +60,7 @@ func TestOperator_SegmentList(t *testing.T) {
 	                                  port = ` + fmt.Sprintf("%d", ports[1]) + `} ]`
 
 	t.Run("several areas", func(t *testing.T) {
-		a := NewTestAgent(t.Name(), hclConfig)
+		a := NewTestAgent(t, t.Name(), hclConfig)
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/segment", nil)

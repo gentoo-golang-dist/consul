@@ -1,0 +1,333 @@
+// +build consulent
+
+package structs
+
+import (
+	"bytes"
+	"fmt"
+	"testing"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/stretchr/testify/require"
+)
+
+func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
+	// This test tests both of these because they are related functions.
+	t.Parallel()
+
+	newServiceACL := func(t *testing.T, canRead, canWrite []ServiceID) acl.Authorizer {
+		t.Helper()
+		var buf bytes.Buffer
+		for _, s := range canRead {
+			buf.WriteString(fmt.Sprintf("namespace %q {service %q { policy = \"read\" }}\n", s.NamespaceOrDefault(), s.ID))
+		}
+		for _, s := range canWrite {
+			buf.WriteString(fmt.Sprintf("namespace %q {service %q { policy = \"write\" }}\n", s.NamespaceOrDefault(), s.ID))
+		}
+
+		policy, err := acl.NewPolicyFromSource("", 0, buf.String(), acl.SyntaxCurrent, nil, nil)
+		require.NoError(t, err)
+
+		authorizer, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
+		require.NoError(t, err)
+		return authorizer
+	}
+
+	type createAuthorizerFn func(t *testing.T) acl.Authorizer
+
+	type testACL struct {
+		name     string
+		create   createAuthorizerFn
+		canRead  bool
+		canWrite bool
+	}
+
+	fooMeta := EnterpriseMeta{Namespace: "foo"}
+	barMeta := EnterpriseMeta{Namespace: "bar"}
+	testFoo := NewServiceID("test", &fooMeta)
+	testBar := NewServiceID("test", &barMeta)
+	otherFoo := NewServiceID("other", &fooMeta)
+	otherBar := NewServiceID("other", &barMeta)
+
+	defaultDenyTestCase := testACL{
+		name:     "deny",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, nil) },
+		canRead:  false,
+		canWrite: false,
+	}
+
+	wrongNamespaceReadDeniedTestCase := testACL{
+		name:     "wrong-namespace",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, []ServiceID{testBar}, nil) },
+		canRead:  false,
+		canWrite: false,
+	}
+
+	readAllowedTestCase := testACL{
+		name:     "read-only",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, []ServiceID{testFoo}, nil) },
+		canRead:  true,
+		canWrite: false,
+	}
+
+	writeNoLinkTestCase := testACL{
+		name:     "write-without-links-allowed",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo}) },
+		canRead:  true,
+		canWrite: true,
+	}
+	writeWithLinksDeniedTestCase := testACL{
+		name:     "write-with-links-denied",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo, otherFoo}) },
+		canRead:  true,
+		canWrite: false,
+	}
+
+	writeWithLinksAllowedTestCase := testACL{
+		name:     "write-with-links-allowed",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo, otherBar}) },
+		canRead:  true,
+		canWrite: true,
+	}
+
+	writeWithLinksImpliedServiceDeniedTestCase := testACL{
+		name:     "write-with-links-svc-implied-denied",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo, otherBar}) },
+		canRead:  true,
+		canWrite: false,
+	}
+
+	writeWithLinksImpliedServiceAllowedTestCase := testACL{
+		name:     "write-with-links-svc-implied-allowed",
+		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo, testBar}) },
+		canRead:  true,
+		canWrite: true,
+	}
+
+	type tcase struct {
+		entry          discoveryChainConfigEntry
+		expectServices []ServiceID
+		expectACLs     []testACL
+	}
+
+	cases := map[string]tcase{
+		"resolver no links": tcase{
+			entry: &ServiceResolverConfigEntry{
+				Kind:           ServiceResolver,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+			},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeNoLinkTestCase,
+			},
+		},
+		"resolver with redirect links": tcase{
+			entry: &ServiceResolverConfigEntry{
+				Kind:           ServiceResolver,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Redirect: &ServiceResolverRedirect{
+					Service:   "other",
+					Namespace: "bar",
+				},
+			},
+			expectServices: []ServiceID{otherBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeWithLinksDeniedTestCase,
+				writeWithLinksAllowedTestCase,
+			},
+		},
+		"resolver with failover links": tcase{
+			entry: &ServiceResolverConfigEntry{
+				Kind:           ServiceResolver,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Failover: map[string]ServiceResolverFailover{
+					"*": ServiceResolverFailover{
+						Service:   "other",
+						Namespace: "bar",
+					},
+				},
+			},
+			expectServices: []ServiceID{otherBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeWithLinksDeniedTestCase,
+				writeWithLinksAllowedTestCase,
+			},
+		},
+		"resolver with failover links implied service": tcase{
+			entry: &ServiceResolverConfigEntry{
+				Kind:           ServiceResolver,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Failover: map[string]ServiceResolverFailover{
+					"*": ServiceResolverFailover{
+						Namespace: "bar",
+					},
+				},
+			},
+			expectServices: []ServiceID{testBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				readAllowedTestCase,
+				writeWithLinksImpliedServiceDeniedTestCase,
+				writeWithLinksImpliedServiceAllowedTestCase,
+			},
+		},
+		"splitter no links": tcase{
+			entry: &ServiceSplitterConfigEntry{
+				Kind:           ServiceSplitter,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Splits: []ServiceSplit{
+					ServiceSplit{
+						Weight: 100.0,
+					},
+				},
+			},
+			expectServices: []ServiceID{},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeNoLinkTestCase,
+			},
+		},
+		"splitter with links": tcase{
+			entry: &ServiceSplitterConfigEntry{
+				Kind:           ServiceSplitter,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Splits: []ServiceSplit{
+					ServiceSplit{
+						Weight:    100.0,
+						Service:   "other",
+						Namespace: "bar",
+					},
+				},
+			},
+			expectServices: []ServiceID{otherBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeWithLinksDeniedTestCase,
+				writeWithLinksAllowedTestCase,
+			},
+		},
+		"splitter with links implied service": tcase{
+			entry: &ServiceSplitterConfigEntry{
+				Kind:           ServiceSplitter,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Splits: []ServiceSplit{
+					ServiceSplit{
+						Weight:    100.0,
+						Namespace: "bar",
+					},
+				},
+			},
+			expectServices: []ServiceID{testBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				readAllowedTestCase,
+				writeWithLinksImpliedServiceDeniedTestCase,
+				writeWithLinksImpliedServiceAllowedTestCase,
+			},
+		},
+		"router no links": tcase{
+			entry: &ServiceRouterConfigEntry{
+				Kind:           ServiceRouter,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+			},
+			expectServices: []ServiceID{testFoo},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeNoLinkTestCase,
+			},
+		},
+		"router with links": tcase{
+			entry: &ServiceRouterConfigEntry{
+				Kind:           ServiceRouter,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Routes: []ServiceRoute{
+					{
+						Match: &ServiceRouteMatch{HTTP: &ServiceRouteHTTPMatch{
+							PathPrefix: "/other",
+						}},
+						Destination: &ServiceRouteDestination{
+							Service:   "other",
+							Namespace: "bar",
+						},
+					},
+				},
+			},
+			expectServices: []ServiceID{testFoo, otherBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeWithLinksDeniedTestCase,
+				writeWithLinksAllowedTestCase,
+			},
+		},
+		"router with links implied service": tcase{
+			entry: &ServiceRouterConfigEntry{
+				Kind:           ServiceRouter,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Routes: []ServiceRoute{
+					{
+						Match: &ServiceRouteMatch{HTTP: &ServiceRouteHTTPMatch{
+							PathPrefix: "/other",
+						}},
+						Destination: &ServiceRouteDestination{
+							Namespace: "bar",
+						},
+					},
+				},
+			},
+			expectServices: []ServiceID{testFoo, testBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				readAllowedTestCase,
+				writeWithLinksImpliedServiceDeniedTestCase,
+				writeWithLinksImpliedServiceAllowedTestCase,
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			// sanity check inputs
+			require.NoError(t, tc.entry.Normalize())
+			require.NoError(t, tc.entry.Validate())
+
+			got := tc.entry.ListRelatedServices()
+			require.ElementsMatch(t, tc.expectServices, got)
+
+			for _, a := range tc.expectACLs {
+				a := a
+				t.Run(a.name, func(t *testing.T) {
+					authz := a.create(t)
+					require.Equal(t, a.canRead, tc.entry.CanRead(authz))
+					require.Equal(t, a.canWrite, tc.entry.CanWrite(authz))
+				})
+			}
+		})
+	}
+}

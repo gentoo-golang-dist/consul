@@ -1,3 +1,5 @@
+// +build consulent
+
 package agent
 
 import (
@@ -5,8 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/hashicorp/consul/logger"
 )
 
 func TestHTTPAPI_MethodNotAllowed_Ent(t *testing.T) {
@@ -19,8 +19,7 @@ func TestHTTPAPI_MethodNotAllowed_Ent(t *testing.T) {
 		{"GET", "/v1/operator/segment"},
 	}
 
-	a := NewTestAgent(t.Name(), `acl_datacenter = "dc1"`)
-	a.Agent.LogWriter = logger.NewLogWriter(512)
+	a := NewTestAgent(t, t.Name(), `acl_datacenter = "dc1"`)
 	defer a.Shutdown()
 
 	all := []string{"GET", "PUT", "POST", "DELETE", "HEAD"}

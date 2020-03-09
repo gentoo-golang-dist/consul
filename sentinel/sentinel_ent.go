@@ -1,4 +1,4 @@
-// +build ent
+// +build consulent
 
 package sentinel
 
@@ -6,34 +6,35 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"fmt"
-	"log"
-	"time"
-
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/sentinel/sentinel"
+	"time"
 )
 
 type SentinelEvaluator struct {
 	sentinel *sentinel.Sentinel
-	logger   *log.Logger
+	logger   hclog.Logger
 }
 
 const evalTimeout = 1 * time.Minute
 
-func New(logger *log.Logger) Evaluator {
+func New(logger hclog.Logger) Evaluator {
 	return NewSentinelEvaluator(evalTimeout, logger)
 }
 
-func NewSentinelEvaluator(evalTimeout time.Duration, logger *log.Logger) *SentinelEvaluator {
+func NewSentinelEvaluator(evalTimeout time.Duration, logger hclog.Logger) *SentinelEvaluator {
 
 	// Grab all of the standard library imports, this includes time/string etc
-	stdlib := sentinel.StdImports()
+	stdlib := sentinel.ImportsMap(sentinel.StdImports())
+	stdlib.Blacklist([]string{"http"})
 
 	sentinel := sentinel.New(&sentinel.Config{
 		EvalTimeout: evalTimeout,
 		Imports:     stdlib,
 	})
 
-	return &SentinelEvaluator{sentinel, logger}
+	return &SentinelEvaluator{sentinel, logger.Named(logging.Sentinel)}
 }
 
 // Implements the CodePolicyValidator interface
@@ -63,9 +64,11 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 		if err != nil {
 			// We validate policies on write, so this shouldn't happen.
 			// We log this too since this is a definite error.
-			se.logger.Printf(
-				"[ERR] consul.sentinel: failed to parse policy %q after write: %s",
-				policy, err)
+			se.logger.Error(
+				"failed to parse policy after write",
+				"policy", policy,
+				"error", err,
+			)
 			p.Unlock()
 			return false
 		}
@@ -77,13 +80,13 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 		if isValidEnforcementLevel(enforcementLevel) {
 			p.SetLevel(sentinel.EnforcementLevel(enforcementLevel))
 		} else {
-			se.logger.Printf("[ERR] consul.sentinel: unknown enforcement level :%v", enforcementLevel)
+			se.logger.Error("unknown enforcement level", "level", enforcementLevel)
 			return false
 		}
 
 		// Set ready, check for errors since this will validate the policy
 		if err := p.SetReady(); err != nil {
-			se.logger.Printf("[ERR] consul.sentinel: Error when preparing sentinel policy :%v", err)
+			se.logger.Error("Error when preparing sentinel policy", "error", err)
 			return false
 		}
 
@@ -99,7 +102,7 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 	}
 	err := se.evalInternal(ps, injectedData, enforcementLevel)
 	if err != nil {
-		se.logger.Printf("Sentinel policy evaluation error:%v", err)
+		se.logger.Error("Sentinel policy evaluation error", "error", err)
 		return false
 	}
 	return true
@@ -139,6 +142,10 @@ func (se *SentinelEvaluator) evalInternal(ps []*sentinel.Policy, injectedData ma
 	}
 
 	return nil
+}
+
+func (se *SentinelEvaluator) Close() {
+	se.sentinel.Close()
 }
 
 func md5Hash(policy string, enforcementLevel string) string {

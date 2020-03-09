@@ -1,3 +1,5 @@
+// +build consulent
+
 package consul
 
 import (
@@ -9,11 +11,11 @@ import (
 func (op *Operator) getLicense(reply *api.LicenseReply) error {
 	lic, err := op.srv.licenseManager.License()
 	if err != nil {
-		op.srv.logger.Printf("[ERR] license: failed to retrieve license from the license manager: %v", err)
+		op.logger.Error("failed to retrieve license from the license manager", "error", err)
 		return err
 	} else if lic != nil {
 		reply.Valid = true
-		reply.License = lic
+		reply.License = lic.ToAPILicense()
 		reply.Warnings = []string{}
 	} else {
 		reply.Valid = false
@@ -29,12 +31,14 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 	}
 
 	// Operator write access is required in order to update the license
-	rule, err := op.srv.ResolveToken(args.Token)
+	identity, rule, err := op.srv.ResolveTokenToIdentityAndAuthorizer(args.Token)
 	if err != nil {
 		return err
 	}
-
-	if rule != nil && !rule.OperatorWrite() {
+	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+		return err
+	}
+	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -46,10 +50,42 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 		return nil
 	} else {
 		reply.Valid = true
-		reply.License = lic
+		reply.License = lic.ToAPILicense()
 		reply.Warnings = []string{}
 		return nil
 	}
+}
+
+// LicenseReset will reset the license to the builtin one if it is still valid.
+// If the builtin license is invalid, the current license stays active.
+func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.LicenseReply) error {
+	if done, err := op.srv.forward("Operator.LicenseReset", args, args, reply); done {
+		return err
+	}
+
+	// Operator write access is required in order to update the license
+	identity, rule, err := op.srv.ResolveTokenToIdentityAndAuthorizer(args.Token)
+	if err != nil {
+		return err
+	}
+	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+		return err
+	}
+	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
+		return acl.ErrPermissionDenied
+	}
+
+	lic, err := op.srv.licenseManager.ResetLicense()
+	if err != nil {
+		reply.Valid = false
+		reply.License = nil
+		reply.Warnings = append(reply.Warnings, err.Error())
+	} else {
+		reply.Valid = true
+		reply.License = lic.ToAPILicense()
+		reply.Warnings = []string{}
+	}
+	return nil
 }
 
 func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.LicenseReply) error {
@@ -57,12 +93,14 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	rule, err := op.srv.ResolveToken(args.Token)
+	identity, rule, err := op.srv.ResolveTokenToIdentityAndAuthorizer(args.Token)
 	if err != nil {
 		return err
 	}
-
-	if rule != nil && !rule.OperatorRead() {
+	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+		return err
+	}
+	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -76,7 +114,7 @@ func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *str
 
 	_, lic, err := op.srv.fsm.State().License(nil)
 	if err != nil {
-		op.srv.logger.Printf("[ERR] license: failed to retrieve the license from the state store: %v", err)
+		op.logger.Error("failed to retrieve the license from the state store", "error", err)
 		return err
 	} else if lic != nil {
 		*reply = *lic

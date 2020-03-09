@@ -1,3 +1,5 @@
+// +build consulent
+
 package fsm
 
 import (
@@ -5,12 +7,16 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
 func init() {
 	registerCommand(structs.AreaRequestType, (*FSM).applyAreaOperation)
 	registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
+	registerCommand(structs.NamespaceWriteRequestType, (*FSM).applyNamespaceWrite)
+	registerCommand(structs.NamespaceDeleteRequestType, (*FSM).applyNamespaceDelete)
+	registerCommand(structs.NamespaceDeletionStatusRequestType, (*FSM).applyNamespaceDeletionStatusUpdate)
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -28,7 +34,7 @@ func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 	case structs.AreaDelete:
 		return c.state.AreaDelete(index, req.Area.ID)
 	default:
-		c.logger.Printf("[WARN] consul.fsm: Invalid Area operation '%s'", req.Op)
+		c.logger.Warn("Invalid Area operation", "operation", req.Op)
 		return fmt.Errorf("Invalid Area operation '%s'", req.Op)
 	}
 }
@@ -49,4 +55,40 @@ func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
 		return act
 	}
 	return c.state.LicenseSet(index, req.License)
+}
+
+func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {
+	var req agentpb.NamespaceRaftWriteRequest
+	if err := structs.DecodeProto(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode namespace write request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "write"}})
+
+	return c.state.NamespaceBatchWrite(index, req.Namespaces, req.AllowMissingACLIDs)
+}
+
+func (c *FSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
+	var req agentpb.NamespaceRaftDeleteRequest
+	if err := structs.DecodeProto(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode namespace delete request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "delete"}})
+
+	return c.state.NamespaceBatchDelete(index, req.Names)
+}
+
+func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) interface{} {
+	var req agentpb.NamespaceRaftDeletionStatusUpdate
+	if err := structs.DecodeProto(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode namespace delete request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "deletion-status-update"}})
+
+	return c.state.NamespaceDeletionStatusUpdate(index, req.Name, req.UpdatedDatacenter, &req.Status)
 }

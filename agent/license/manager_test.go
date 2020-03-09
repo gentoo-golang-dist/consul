@@ -1,13 +1,14 @@
+// +build consulent
+
 package license
 
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"log"
-	"os"
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-licensing"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ed25519"
@@ -16,7 +17,6 @@ import (
 var (
 	testingPublicKey  ed25519.PublicKey
 	testingPrivateKey ed25519.PrivateKey
-	testingLogger     *log.Logger
 )
 
 func init() {
@@ -27,11 +27,6 @@ func init() {
 	testingPublicKey = publicKey
 	testingPrivateKey = privateKey
 	builtinPublicKeys = append(builtinPublicKeys, base64.StdEncoding.EncodeToString(testingPublicKey))
-
-	f, err := os.OpenFile(os.DevNull, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err == nil {
-		testingLogger = log.New(f, "", log.LstdFlags)
-	}
 }
 
 func genLicenseAll(t *testing.T, licenseId, customerId, installId, product, pkg string, issue, validFrom, validTo time.Time, temp bool) string {
@@ -59,28 +54,30 @@ func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom,
 }
 
 func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
-	mgr, err := NewLicenseManager(testingLogger, cfg)
+	logger := testutil.NewDiscardLogger()
+	mgr, err := NewLicenseManager(logger, cfg)
 	require.NoError(t, err)
 	return mgr
 }
 
 func TestManager_Temporary(t *testing.T) {
-	switch temporaryLicensePackage {
-	case "premium", "pro":
+	if PerpetualTempLicense {
 		t.Skip("test is irrelevant for premium or pro")
-		return
 	}
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+
+	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: false})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
 	require.True(t, mgr.HasFeature(FeatureAdvancedFederation))
+
+	// ensure servers are given 6 hour temp licenses
+	mgr = newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: true})
+	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
 }
 
 func TestManager_TemporaryAltPackage(t *testing.T) {
-	switch temporaryLicensePackage {
-	case "premium", "pro":
+	if PerpetualTempLicense {
 		t.Skip("test is irrelevant for premium or pro")
-		return
 	}
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, TemporaryLicensePackage: "pro"})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)

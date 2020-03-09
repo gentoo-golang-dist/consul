@@ -1,4 +1,4 @@
-// +build ent
+// +build consulent
 
 package config
 
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/consul/testutil"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func TestSegments(t *testing.T) {

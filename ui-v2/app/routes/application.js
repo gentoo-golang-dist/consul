@@ -1,36 +1,37 @@
 import Route from '@ember/routing/route';
 import { inject as service } from '@ember/service';
 import { hash } from 'rsvp';
-import { get } from '@ember/object';
 import { next } from '@ember/runloop';
 import { Promise } from 'rsvp';
+
 import WithBlockingActions from 'consul-ui/mixins/with-blocking-actions';
-const $html = document.documentElement;
-const removeLoading = function() {
-  return $html.classList.remove('ember-loading');
+
+const removeLoading = function($from) {
+  return $from.classList.remove('ember-loading');
 };
 export default Route.extend(WithBlockingActions, {
-  init: function() {
-    this._super(...arguments);
-  },
+  dom: service('dom'),
+  nspacesRepo: service('repository/nspace/disabled'),
   repo: service('repository/dc'),
   settings: service('settings'),
   actions: {
     loading: function(transition, originRoute) {
+      const $root = this.dom.root();
       let dc = null;
       if (originRoute.routeName !== 'dc') {
         const model = this.modelFor('dc') || { dcs: null, dc: { Name: null } };
-        dc = get(this, 'repo').getActive(model.dc.Name, model.dcs);
+        dc = this.repo.getActive(model.dc.Name, model.dcs);
       }
       hash({
-        loading: !$html.classList.contains('ember-loading'),
+        loading: !$root.classList.contains('ember-loading'),
         dc: dc,
+        nspace: this.nspacesRepo.getActive(),
       }).then(model => {
         next(() => {
           const controller = this.controllerFor('application');
           controller.setProperties(model);
           transition.promise.finally(function() {
-            removeLoading();
+            removeLoading($root);
             controller.setProperties({
               loading: false,
               dc: model.dc,
@@ -50,6 +51,8 @@ export default Route.extend(WithBlockingActions, {
         error = e.errors[0];
         error.message = error.title || error.detail || 'Error';
       }
+      // Try and get the currently attempted dc, whereever that may be
+      const model = this.modelFor('dc') || this.modelFor('nspace.dc');
       // TODO: Unfortunately ember will not maintain the correct URL
       // for you i.e. when this happens the URL in your browser location bar
       // will be the URL where you clicked on the link to come here
@@ -61,37 +64,40 @@ export default Route.extend(WithBlockingActions, {
       // 403 page
       // To note: Consul only gives you back a 403 if a non-existent token has been sent in the header
       // if a token has not been sent at all, it just gives you a 200 with an empty dataset
-      const model = this.modelFor('dc');
       if (error.status === '403') {
-        return get(this, 'feedback').execute(() => {
-          return get(this, 'settings')
-            .delete('token')
-            .then(() => {
-              return Promise.reject(this.transitionTo('dc.acls.tokens', model.dc.Name));
-            });
+        return this.feedback.execute(() => {
+          return this.settings.delete('token').then(() => {
+            return Promise.reject(this.transitionTo('dc.acls.tokens', model.dc.Name));
+          });
         }, 'authorize');
       }
       if (error.status === '') {
         error.message = 'Error';
       }
+      const $root = this.dom.root();
       hash({
         error: error,
+        nspace: this.nspacesRepo.getActive(),
         dc:
           error.status.toString().indexOf('5') !== 0
-            ? get(this, 'repo').getActive()
+            ? this.repo.getActive()
             : model && model.dc
-              ? model.dc
-              : { Name: 'Error' },
+            ? model.dc
+            : { Name: 'Error' },
         dcs: model && model.dcs ? model.dcs : [],
       })
-        .then(model => {
-          removeLoading();
+        .then(model => Promise.all([model, this.repo.clearActive()]))
+        .then(([model]) => {
+          removeLoading($root);
+          model.nspaces = [model.nspace];
+          // we can't use setupController as we received an error
+          // so we do it manually instead
           next(() => {
             this.controllerFor('error').setProperties(model);
           });
         })
         .catch(e => {
-          removeLoading();
+          removeLoading($root);
           next(() => {
             this.controllerFor('error').setProperties({ error: error });
           });

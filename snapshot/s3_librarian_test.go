@@ -1,3 +1,5 @@
+// +build consulent
+
 package snapshot
 
 import (
@@ -57,19 +59,19 @@ func (s *testS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutp
 }
 
 // See s3iface.S3API.
-func (s *testS3) ListObjectVersionsPaginated(input *s3.ListObjectVersionsInput) ([]*s3.ListObjectVersionsOutput, error) {
+func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObjectsOutput, error) {
 	if *input.Bucket != s.bucket {
 		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
 	}
-	var paginatedResponse []*s3.ListObjectVersionsOutput
-	var ret s3.ListObjectVersionsOutput
+	var paginatedResponse []*s3.ListObjectsOutput
+	var ret s3.ListObjectsOutput
 	ret.IsTruncated = new(bool)
 	for key, _ := range s.store {
 		if strings.HasPrefix(key, *input.Prefix) {
-			var version s3.ObjectVersion
-			version.Key = new(string)
-			*version.Key = key
-			ret.Versions = append(ret.Versions, &version)
+			var object s3.Object
+			object.Key = new(string)
+			*object.Key = key
+			ret.Contents = append(ret.Contents, &object)
 		}
 	}
 	paginatedResponse = append(paginatedResponse, &ret)

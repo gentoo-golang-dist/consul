@@ -9,9 +9,8 @@ import (
 
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/logger"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/consul/testutil"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
 )
@@ -19,11 +18,12 @@ import (
 func parseCloneOutput(t *testing.T, output string) *api.ACLToken {
 	// This will only work for non-legacy tokens
 	re := regexp.MustCompile("Token cloned successfully.\n" +
-		"AccessorID:   ([a-zA-Z0-9\\-]{36})\n" +
-		"SecretID:     ([a-zA-Z0-9\\-]{36})\n" +
-		"Description:  ([^\n]*)\n" +
-		"Local:        (true|false)\n" +
-		"Create Time:  ([^\n]+)\n" +
+		"AccessorID:       ([a-zA-Z0-9\\-]{36})\n" +
+		"SecretID:         ([a-zA-Z0-9\\-]{36})\n" +
+		"(?:Namespace:        default\n)?" +
+		"Description:      ([^\n]*)\n" +
+		"Local:            (true|false)\n" +
+		"Create Time:      ([^\n]+)\n" +
 		"Policies:\n" +
 		"(   [a-zA-Z0-9\\-]{36} - [^\n]+\n)*")
 
@@ -65,7 +65,7 @@ func TestTokenCloneCommand(t *testing.T) {
 	testDir := testutil.TempDir(t, "acl")
 	defer os.RemoveAll(testDir)
 
-	a := agent.NewTestAgent(t.Name(), `
+	a := agent.NewTestAgent(t, t.Name(), `
    primary_datacenter = "dc1"
    acl {
       enabled = true
@@ -73,8 +73,6 @@ func TestTokenCloneCommand(t *testing.T) {
          master = "root"
       }
    }`)
-
-	a.Agent.LogWriter = logger.NewLogWriter(512)
 
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")

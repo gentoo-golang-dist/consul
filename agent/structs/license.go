@@ -11,6 +11,11 @@ type LicenseSetRequest struct {
 	CAS     bool
 }
 
+type LicenseResetRequest struct {
+	Datacenter string
+	WriteRequest
+}
+
 type LicenseGetRequest struct {
 	Datacenter string
 	QueryOptions
@@ -28,5 +33,9 @@ type LicensePutRequest struct {
 }
 
 func (req *LicensePutRequest) RequestDatacenter() string {
+	return req.Datacenter
+}
+
+func (req *LicenseResetRequest) RequestDatacenter() string {
 	return req.Datacenter
 }

@@ -1,23 +1,28 @@
+// +build consulent
+
 package snapshot
 
 import (
 	"fmt"
-	"log"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/testutil"
-	"github.com/hashicorp/consul/testutil/retry"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
 func TestAgent(t *testing.T) {
-	s, err := testutil.NewTestServer()
+	s, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
+
+	// these need to happen before we can do much of anything
+	s.WaitForLeader(t)
+	s.WaitForSerfCheck(t)
+
 	defer s.Stop()
 
 	clientConfig := api.DefaultConfig()
@@ -36,7 +41,7 @@ func TestAgent(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := log.New(os.Stderr, "", 0)
+	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
 	agent, err := NewAgent(agentConfig, logger, client, librarian)
 	if err != nil {
@@ -69,7 +74,7 @@ func TestAgent(t *testing.T) {
 }
 
 func TestAgent_Leader_Election(t *testing.T) {
-	s, err := testutil.NewTestServer()
+	s, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -91,7 +96,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := log.New(os.Stderr, "", 0)
+	logger := testutil.Logger(t)
 	l1 := &testLibrarian{rotationEnabled: true}
 	l2 := &testLibrarian{rotationEnabled: true}
 
@@ -170,11 +175,13 @@ func TestAgent_Leader_Election(t *testing.T) {
 }
 
 func TestAgentRotationDisabled(t *testing.T) {
-	s, err := testutil.NewTestServer()
+	s, err := testutil.NewTestServerT(t)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	defer s.Stop()
+
+	s.WaitForLeader(t)
 
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
@@ -192,7 +199,7 @@ func TestAgentRotationDisabled(t *testing.T) {
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
 	}
-	logger := log.New(os.Stderr, "", 0)
+	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: false}
 	agent, err := NewAgent(agentConfig, logger, client, librarian)
 	if err != nil {

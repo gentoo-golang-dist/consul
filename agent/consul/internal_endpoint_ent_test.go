@@ -1,0 +1,272 @@
+// +build consulent
+
+package consul
+
+import (
+	"os"
+	"testing"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+)
+
+func TestInternal_InferNamespace(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir, srv := testACLServerWithConfig(t, nil, false)
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+
+	codec := rpcClient(t, srv)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	waitForLeaderEstablishment(t, srv)
+
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
+
+	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{
+			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+		}
+	})
+	require.NoError(t, err)
+
+	t.Run("node-dump", func(t *testing.T) {
+		req := structs.DCSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var reply structs.IndexedNodeDump
+
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.NodeDump", &req, &reply))
+
+		nodes := reply.Dump
+		require.Len(t, nodes, 2)
+
+		nodeMap := make(map[string]*structs.NodeInfo)
+		for _, node := range nodes {
+			nodeMap[node.Node] = node
+		}
+
+		require.Contains(t, nodeMap, "test-node")
+		require.Contains(t, nodeMap, srv.config.NodeName)
+
+		// the test agents node doesn't have any services in
+		// the foo namespace
+		require.Empty(t, nodeMap[srv.config.NodeName].Services)
+
+		// foo/web, foo/api, foo/api-sidecar-proxy
+		require.Len(t, nodeMap["test-node"].Services, 3)
+
+		expected := []structs.ServiceID{
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		}
+
+		var actual []structs.ServiceID
+		for _, svc := range nodeMap["test-node"].Services {
+			actual = append(actual, svc.CompoundServiceID())
+		}
+
+		require.ElementsMatch(t, expected, actual)
+	})
+
+	t.Run("node-info", func(t *testing.T) {
+		req := structs.NodeSpecificRequest{
+			Datacenter:   "dc1",
+			Node:         "test-node",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var reply structs.IndexedNodeDump
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.NodeInfo", &req, &reply))
+
+		nodes := reply.Dump
+		require.Len(t, nodes, 1)
+
+		testNode := nodes[0]
+		require.Equal(t, "test-node", testNode.Node)
+
+		// foo/web, foo/api, foo/api-sidecar-proxy
+		require.Len(t, testNode.Services, 3)
+
+		expected := []structs.ServiceID{
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		}
+
+		var actual []structs.ServiceID
+		for _, svc := range testNode.Services {
+			actual = append(actual, svc.CompoundServiceID())
+		}
+
+		require.ElementsMatch(t, expected, actual)
+	})
+
+	t.Run("service-dump", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var reply structs.IndexedCheckServiceNodes
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+
+		// inserted node and the test agent
+		require.Len(t, reply.Nodes, 3)
+
+		expected := []structs.ServiceID{
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		}
+
+		var actual []structs.ServiceID
+		for _, csn := range reply.Nodes {
+			actual = append(actual, csn.Service.CompoundServiceID())
+		}
+
+		require.ElementsMatch(t, expected, actual)
+	})
+}
+
+func TestInternal_Enterprise_ACLs(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir, srv := testACLServerWithConfig(t, nil, false)
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+
+	codec := rpcClient(t, srv)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	waitForLeaderEstablishment(t, srv)
+
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
+
+	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{
+			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+		}
+	})
+	require.NoError(t, err)
+
+	t.Run("node-dump", func(t *testing.T) {
+		req := structs.DCSpecificRequest{
+			Datacenter:     "dc1",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var reply structs.IndexedNodeDump
+
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.NodeDump", &req, &reply))
+
+		nodes := reply.Dump
+		require.Len(t, nodes, 2)
+
+		nodeMap := make(map[string]*structs.NodeInfo)
+		for _, node := range nodes {
+			nodeMap[node.Node] = node
+		}
+
+		require.Contains(t, nodeMap, "test-node")
+		require.Contains(t, nodeMap, srv.config.NodeName)
+
+		// the test agents node doesn't have any services in
+		// the foo namespace and the services in other namespaces
+		// will be filtered by ACLs
+		require.Empty(t, nodeMap[srv.config.NodeName].Services)
+
+		// foo/web, foo/api, foo/api-sidecar-proxy
+		// the bar/web service is filtered by ACLs
+		require.Len(t, nodeMap["test-node"].Services, 3)
+
+		expected := []structs.ServiceID{
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		}
+
+		var actual []structs.ServiceID
+		for _, svc := range nodeMap["test-node"].Services {
+			actual = append(actual, svc.CompoundServiceID())
+		}
+
+		require.ElementsMatch(t, expected, actual)
+	})
+
+	t.Run("node-info", func(t *testing.T) {
+		req := structs.NodeSpecificRequest{
+			Datacenter:     "dc1",
+			Node:           "test-node",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var reply structs.IndexedNodeDump
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.NodeInfo", &req, &reply))
+
+		nodes := reply.Dump
+		require.Len(t, nodes, 1)
+
+		testNode := nodes[0]
+		require.Equal(t, "test-node", testNode.Node)
+
+		// foo/web, foo/api, foo/api-sidecar-proxy
+		// bar/web will be filtered by ACLs
+		require.Len(t, testNode.Services, 3)
+
+		expected := []structs.ServiceID{
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		}
+
+		var actual []structs.ServiceID
+		for _, svc := range testNode.Services {
+			actual = append(actual, svc.CompoundServiceID())
+		}
+
+		require.ElementsMatch(t, expected, actual)
+	})
+
+	t.Run("service-dump", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter:     "dc1",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
+		}
+
+		var reply structs.IndexedCheckServiceNodes
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+
+		// 1 CheckServiceNode for each of the 3 services that exist in the foo namespace
+		// the bar/web service will not exist in here and is filtered out due to ACLs
+		require.Len(t, reply.Nodes, 3)
+
+		expected := []structs.ServiceID{
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		}
+
+		var actual []structs.ServiceID
+		for _, csn := range reply.Nodes {
+			actual = append(actual, csn.Service.CompoundServiceID())
+		}
+
+		require.ElementsMatch(t, expected, actual)
+	})
+}

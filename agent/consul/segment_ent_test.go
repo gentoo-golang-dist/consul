@@ -1,4 +1,4 @@
-// +build ent
+// +build consulent
 
 package consul
 
@@ -10,9 +10,9 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/consul/testutil/retry"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
 func makeSegment(name string) NetworkSegment {
@@ -32,6 +32,7 @@ func makeSegment(name string) NetworkSegment {
 }
 
 func TestSegment_KeyringOperation(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	key1 := "H1dfkSZOVnP/JUnaBfTzXg=="
@@ -84,6 +85,7 @@ func TestSegment_KeyringOperation(t *testing.T) {
 }
 
 func TestSegment_JoinSegment_Flood(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	// Set up two servers with segments.
@@ -123,6 +125,7 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 }
 
 func TestSegment_Reconcile(t *testing.T) {
+	maybeSkipEntTest(t)
 	t.Parallel()
 
 	configFn := func(c *Config) {

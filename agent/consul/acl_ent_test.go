@@ -1,0 +1,1772 @@
+// +build consulent
+
+package consul
+
+import (
+	"bytes"
+	"html/template"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/consul/types"
+	"github.com/stretchr/testify/require"
+)
+
+func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, error) {
+	switch token {
+	case "foo-token":
+		return true, &structs.ACLToken{
+			AccessorID: "a3b5ae84-708f-4502-b7d5-49914b73ea70",
+			SecretID:   "foo-token",
+			Policies: []structs.ACLTokenPolicyLink{
+				structs.ACLTokenPolicyLink{
+					ID: "foo-policy",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}, nil
+	case "bar-token":
+		return true, &structs.ACLToken{
+			AccessorID: "9beeb445-b6d2-4da5-9f80-05f33908fd2e",
+			SecretID:   "bar-token",
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "bar",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		}, nil
+	case "baz-token":
+		return true, &structs.ACLToken{
+			AccessorID: "ed0d35a3-b8cb-4e20-bc96-d6051314a32a",
+			SecretID:   "baz-token",
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "baz",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+		}, nil
+	case "bazrole-token":
+		return true, &structs.ACLToken{
+			AccessorID: "8b750e6f-c566-476a-a7c9-6ebcd8b59e6e",
+			SecretID:   "bazrole-token",
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "bazrole",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bazrole"},
+		}, nil
+	case "nsmanager":
+		return true, &structs.ACLToken{
+			AccessorID: "cbbb89de-9d25-48e2-b565-fcefd46ee438",
+			SecretID:   "nsmanager",
+			Policies: []structs.ACLTokenPolicyLink{
+				structs.ACLTokenPolicyLink{
+					ID: "namespace-management",
+				},
+			},
+		}, nil
+	default:
+		return true, nil, acl.ErrNotFound
+	}
+}
+
+func testPolicyForIDEnterprise(policyID string) (bool, *structs.ACLPolicy, error) {
+	switch policyID {
+	case "foo-policy":
+		return true, &structs.ACLPolicy{
+			ID:             "foo-policy",
+			Name:           "foo-policy",
+			Description:    "foo-policy",
+			Rules:          `key_prefix "foo" { policy = "write" }`,
+			Syntax:         acl.SyntaxCurrent,
+			RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}, nil
+	case "ns-discovery-policy":
+		return true, &structs.ACLPolicy{
+			ID:          "ns-baz-policy",
+			Name:        "ns-baz-policy",
+			Description: "ns-baz-policy",
+			Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
+			Syntax:      acl.SyntaxCurrent,
+			RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+		}, nil
+	case "namespace-management":
+		return true, &structs.ACLPolicy{
+			ID:             "namespace-management",
+			Name:           "namespace-management",
+			Rules:          structs.ACLPolicyNamespaceManagement,
+			RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}, nil
+	default:
+		return true, nil, acl.ErrNotFound
+	}
+}
+
+func testRoleForIDEnterprise(roleID string) (bool, *structs.ACLRole, error) {
+	switch roleID {
+	case "ns-discovery-role":
+		return true, &structs.ACLRole{
+			ID:          "ns-discovery-role",
+			Name:        "ns-discovery-role",
+			Description: "ns-discovery-role",
+			Policies: []structs.ACLRolePolicyLink{
+				structs.ACLRolePolicyLink{
+					ID: "ns-discovery-policy",
+				},
+			},
+			RaftIndex: structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+		}, nil
+	default:
+		return true, nil, acl.ErrNotFound
+	}
+}
+
+type EnterpriseACLResolverTestDelegate struct {
+	localNamespaces    bool
+	namespaceCached    bool
+	namespaceResolveFn func(*agentpb.NamespaceReadRequest, *agentpb.NamespaceResponse) error
+}
+
+func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
+	switch name {
+	// normal namespace with no ACL policies
+	case "foo":
+		return true, &agentpb.Namespace{
+			Name:        "foo",
+			CreateIndex: 1,
+			ModifyIndex: 2,
+		}, nil
+	// present but deleted
+	case "bar":
+		// it's the delegate's responsibility to translate the deleted namespaces
+		// into a not found error
+		return true, nil, acl.ErrNotFound
+	// has policy defaults
+	case "baz":
+		return true, &agentpb.Namespace{
+			Name: "baz",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: "ns-discovery-policy",
+					},
+				},
+			},
+			CreateIndex: 1,
+			ModifyIndex: 2,
+		}, nil
+	case "bazrole":
+		return true, &agentpb.Namespace{
+			Name: "baz",
+			ACLs: &agentpb.NamespaceACLConfig{
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: "ns-discovery-role",
+					},
+				},
+			},
+			CreateIndex: 1,
+			ModifyIndex: 2,
+		}, nil
+	case "default":
+		return true, &agentpb.Namespace{
+			Name: "default",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{
+						ID: "ns-discovery-policy",
+					},
+				},
+			},
+			CreateIndex: 1,
+			ModifyIndex: 2,
+		}, nil
+	default:
+		return true, nil, acl.ErrNotFound
+	}
+}
+
+func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(name string) (bool, *agentpb.Namespace, error) {
+	if !d.localNamespaces {
+		return false, nil, nil
+	}
+
+	return testNamespaceForName(name)
+}
+
+func (_ *EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool {
+	return true
+}
+
+func (d *EnterpriseACLResolverTestDelegate) RPC(method string, args interface{}, reply interface{}) (bool, error) {
+	switch method {
+	case "Namespace.Read":
+		if d.namespaceResolveFn != nil {
+			return true, d.namespaceResolveFn(args.(*agentpb.NamespaceReadRequest), reply.(*agentpb.NamespaceResponse))
+		}
+		// unlike the OSS ones we have to have some default implementation here so that the general/oss tests can run
+		// with an enterprise build
+		resp := reply.(*agentpb.NamespaceResponse)
+		req := args.(*agentpb.NamespaceReadRequest)
+		if req.Name == agentpb.NamespaceDefaultName {
+			resp.Namespace = &agentpb.Namespace{
+				Name: agentpb.NamespaceDefaultName,
+			}
+		} else {
+			resp.Namespace = nil
+		}
+		resp.Index = 1
+		return true, nil
+	}
+	return false, nil
+}
+
+func (d *EnterpriseACLResolverTestDelegate) Reset() {
+	d.namespaceCached = false
+}
+
+func (d *EnterpriseACLResolverTestDelegate) defaultNamespaceReadFn(errAfterCached error) func(args *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+	return func(args *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+		if !d.namespaceCached {
+			err := d.plainNamespaceReadFn(args, reply)
+			d.namespaceCached = true
+			return err
+		}
+		return errAfterCached
+	}
+}
+
+func (d *EnterpriseACLResolverTestDelegate) plainNamespaceReadFn(args *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+	_, ns, err := testNamespaceForName(args.Name)
+	if ns != nil {
+		reply.Namespace = ns
+	}
+	return err
+}
+
+func TestACLResolver_Enterprise_LocalNamespaces(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	delegate := &ACLResolverTestDelegate{
+		enabled:                           true,
+		datacenter:                        "dc1",
+		legacy:                            false,
+		localTokens:                       true,
+		localPolicies:                     true,
+		localRoles:                        true,
+		EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{localNamespaces: true},
+	}
+
+	testACLResolver_enterprise_variousTokens(t, delegate)
+}
+
+func TestACLResolver_Enterprise_RemoteNamespaces(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	delegate := &ACLResolverTestDelegate{
+		enabled:       true,
+		datacenter:    "dc1",
+		legacy:        false,
+		localTokens:   true,
+		localPolicies: true,
+		localRoles:    true,
+		EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
+			localNamespaces: false,
+		},
+	}
+	delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.EnterpriseACLResolverTestDelegate.plainNamespaceReadFn
+
+	testACLResolver_enterprise_variousTokens(t, delegate)
+}
+
+func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolverTestDelegate) {
+	t.Helper()
+
+	r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+		config.Config.ACLTokenTTL = 600 * time.Second
+		config.Config.ACLPolicyTTL = 30 * time.Millisecond
+		config.Config.ACLRoleTTL = 30 * time.Millisecond
+		config.Config.ACLDownPolicy = "extend-cache"
+	})
+
+	reset := func() {
+		// prevent subtest bleedover
+		r.cache.Purge()
+		delegate.Reset()
+		delegate.EnterpriseACLResolverTestDelegate.Reset()
+	}
+
+	runTwiceAndReset := func(name string, f func(t *testing.T)) {
+		t.Helper()
+		defer reset() // reset the stateful resolve AND blow away the cache
+
+		t.Run(name+" (no-cache)", f)
+		delegate.Reset() // allow the stateful resolve functions to reset
+		t.Run(name+" (cached)", f)
+	}
+
+	runTwiceAndReset("Deleted Namespace", func(t *testing.T) {
+		authz, err := r.ResolveToken("bar-token")
+		require.Nil(t, authz)
+		require.Error(t, err)
+		require.True(t, acl.IsErrNotFound(err))
+	})
+
+	runTwiceAndReset("No Default ACLs", func(t *testing.T) {
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "bar"}))
+	})
+
+	runTwiceAndReset("Default Policy", func(t *testing.T) {
+		authz, err := r.ResolveToken("baz-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "baz"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "foo"}))
+	})
+
+	runTwiceAndReset("Default Role", func(t *testing.T) {
+		authz, err := r.ResolveToken("bazrole-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
+	})
+
+	runTwiceAndReset("Anonymous", func(t *testing.T) {
+		identity, authz, err := r.ResolveTokenToIdentityAndAuthorizer("")
+		require.NoError(t, err)
+		// the policy assigned to the anon token should have operator read
+		require.Equal(t, acl.Allow, authz.NodeWrite("foo", &acl.AuthorizerContext{Namespace: "default"}), "Identity: %+v", identity)
+
+		// the defaults applied in the default namespace should not be used for the anonymous token
+		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
+	})
+
+	runTwiceAndReset("Namespace Manager", func(t *testing.T) {
+		authz, err := r.ResolveToken("nsmanager")
+		require.NoError(t, err)
+		require.Equal(t, acl.Allow, authz.IntentionWrite("web", &acl.AuthorizerContext{Namespace: "foo"}))
+	})
+}
+
+func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	requireIdentityCached := func(t *testing.T, r *ACLResolver, token string, present bool, msg string) {
+		t.Helper()
+
+		cacheVal := r.cache.GetIdentity(token)
+		require.NotNil(t, cacheVal)
+		if present {
+			require.NotNil(t, cacheVal.Identity, msg)
+		} else {
+			require.Nil(t, cacheVal.Identity, msg)
+		}
+	}
+
+	t.Run("Deny", func(t *testing.T) {
+		delegate := &ACLResolverTestDelegate{
+			enabled:       true,
+			datacenter:    "dc1",
+			legacy:        false,
+			localTokens:   true,
+			localPolicies: true,
+			localRoles:    true,
+			EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
+				localNamespaces: false,
+				namespaceResolveFn: func(*agentpb.NamespaceReadRequest, *agentpb.NamespaceResponse) error {
+					return errRPC
+				},
+			},
+		}
+
+		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+			config.Config.ACLDownPolicy = "deny"
+			config.ACLConfig = &acl.Config{EnterpriseConfig: acl.EnterpriseConfig{DefaultNamespaceName: "default"}}
+		})
+
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, authz, acl.DenyAll())
+
+		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+	})
+
+	t.Run("Allow", func(t *testing.T) {
+		delegate := &ACLResolverTestDelegate{
+			enabled:       true,
+			datacenter:    "dc1",
+			legacy:        false,
+			localTokens:   true,
+			localPolicies: true,
+			localRoles:    true,
+			EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
+				localNamespaces: false,
+				namespaceResolveFn: func(*agentpb.NamespaceReadRequest, *agentpb.NamespaceResponse) error {
+					return errRPC
+				},
+			},
+		}
+
+		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+			config.Config.ACLDownPolicy = "allow"
+		})
+
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, authz, acl.AllowAll())
+
+		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+	})
+
+	t.Run("Expired-Namespace", func(t *testing.T) {
+		delegate := &ACLResolverTestDelegate{
+			enabled:       true,
+			datacenter:    "dc1",
+			legacy:        false,
+			localTokens:   true,
+			localPolicies: true,
+			localRoles:    true,
+		}
+
+		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
+
+		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+			config.Config.ACLDownPolicy = "deny"
+			config.Config.ACLTokenTTL = 0
+		})
+
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+
+		authz2, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz2)
+		require.NotEqual(t, authz, authz2)
+		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+	})
+
+	t.Run("Expired-Namespace", func(t *testing.T) {
+		delegate := &ACLResolverTestDelegate{
+			enabled:       true,
+			datacenter:    "dc1",
+			legacy:        false,
+			localTokens:   true,
+			localPolicies: true,
+			localRoles:    true,
+		}
+
+		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
+
+		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+			config.Config.ACLDownPolicy = "deny"
+			config.Config.ACLTokenTTL = 0
+		})
+
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+
+		authz2, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz2)
+		require.NotEqual(t, authz, authz2)
+		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+	})
+
+	t.Run("Extend-Cache-Namespace", func(t *testing.T) {
+		delegate := &ACLResolverTestDelegate{
+			enabled:       true,
+			datacenter:    "dc1",
+			legacy:        false,
+			localTokens:   true,
+			localPolicies: true,
+			localRoles:    true,
+		}
+
+		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
+
+		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+			config.Config.ACLDownPolicy = "extend-cache"
+			config.Config.ACLTokenTTL = 0
+		})
+
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+
+		authz2, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		verifyAuthorizerChain(t, authz, authz2)
+		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+	})
+
+	t.Run("Async-Cache-Namespace", func(t *testing.T) {
+		delegate := &ACLResolverTestDelegate{
+			enabled:       true,
+			datacenter:    "dc1",
+			legacy:        false,
+			localTokens:   true,
+			localPolicies: true,
+			localRoles:    true,
+		}
+
+		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(nil)
+
+		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+			config.Config.ACLDownPolicy = "async-cache"
+			config.Config.ACLTokenTTL = 0
+		})
+
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+
+		authz2, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		verifyAuthorizerChain(t, authz, authz2)
+		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+
+		retry.Run(t, func(t *retry.R) {
+			authz3, err := r.ResolveToken("foo-token")
+			require.Error(t, err)
+			require.Equal(t, NamespaceNotFoundError{Name: "foo"}, err)
+			require.Nil(t, authz3)
+		})
+
+		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+	})
+}
+
+func newTestACLFilter(t *testing.T, authz acl.Authorizer) *aclFilter {
+	return newACLFilter(authz, testutil.Logger(t), true)
+}
+
+func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {
+	policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
+	require.NoError(t, err)
+
+	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, aclConfig)
+	require.NoError(t, err)
+
+	return authz
+}
+
+func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.Config) *aclFilter {
+	return newTestACLFilter(t, buildAuthz(t, rules, nsName, aclConfig))
+}
+
+var aclRulesTpl = template.Must(template.New("ACL Rules").Parse(`
+{{range .}}
+	{{if ne .Name ""}}
+		namespace "{{ .Name }}" {
+	{{end}}
+
+	{{range .Rules}}
+		{{if ne .Segment "" }}
+			{{ .Resource }} "{{ .Segment }}" { 
+				policy = "{{ .Policy }}" 
+			}
+		{{else}}
+			{{ .Resource }} = "{{ .Policy }}"
+		{{end}}
+	{{end}}
+
+	{{if ne .Name ""}}
+		}
+	{{end}}
+{{end}}
+`))
+
+type ruleInfo struct {
+	Resource string
+	Segment  string
+	Policy   string
+}
+
+type nsRules struct {
+	Name  string
+	Rules []ruleInfo
+}
+
+func serviceReadPolicyWithParams(t *testing.T, nsName, node, service string) string {
+	var buf bytes.Buffer
+
+	var rules []ruleInfo
+
+	if node != "" {
+		rules = append(rules, ruleInfo{Resource: "node", Segment: node, Policy: "read"})
+	}
+	if service != "" {
+		rules = append(rules, ruleInfo{Resource: "service", Segment: service, Policy: "read"})
+	}
+
+	err := aclRulesTpl.Execute(&buf, []nsRules{nsRules{Name: nsName, Rules: rules}})
+	require.NoError(t, err)
+
+	return buf.String()
+}
+
+func TestACL_Enterprise_filterHealthChecks(t *testing.T) {
+	t.Parallel()
+	// Create some health checks.
+	fill := func() structs.HealthChecks {
+		return structs.HealthChecks{
+			&structs.HealthCheck{
+				Node:           "node1",
+				CheckID:        "check1",
+				ServiceName:    "web",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+		}
+	}
+
+	rules := func(t *testing.T, node, service bool) string {
+		nodeStr := ""
+		serviceStr := ""
+
+		if node {
+			nodeStr = "node1"
+		}
+		if service {
+			serviceStr = "web"
+		}
+		return serviceReadPolicyWithParams(t, "", nodeStr, serviceStr)
+	}
+
+	// Try permissive filtering.
+	t.Run("AllowAll", func(t *testing.T) {
+		hc := fill()
+		filt := newTestACLFilter(t, acl.AllowAll())
+		filt.filterHealthChecks(&hc)
+		require.Len(t, hc, 1, "missing health check")
+	})
+
+	// Try restrictive filtering.
+	t.Run("DenyAll", func(t *testing.T) {
+		hc := fill()
+		filt := newTestACLFilter(t, acl.DenyAll())
+		filt.filterHealthChecks(&hc)
+		require.Empty(t, hc, "shouldn't have any health check")
+	})
+
+	// has service but not node privileges should be filtered
+	t.Run("no-node-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
+		hc := fill()
+		filt.filterHealthChecks(&hc)
+		require.Empty(t, hc, "should have filtered the check")
+	})
+
+	// has node but not service privileges should be filtered
+	t.Run("no-service-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
+		hc := fill()
+		filt.filterHealthChecks(&hc)
+		require.Empty(t, hc, "should have filtered the check")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("wrong-ns", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
+		hc := fill()
+		filt.filterHealthChecks(&hc)
+		require.Empty(t, hc, "should have filtered the check")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("not-filtered", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
+		hc := fill()
+		filt.filterHealthChecks(&hc)
+		require.Len(t, hc, 1, "should not have filtered the check")
+	})
+}
+
+func TestACL_Enterprise_filterServices(t *testing.T) {
+	t.Parallel()
+	// Create some services
+	fill := func() structs.Services {
+		return structs.Services{
+			"service1": []string{},
+			"service2": []string{},
+			"consul":   []string{},
+		}
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// Try permissive filtering.
+	t.Run("AllowAll", func(t *testing.T) {
+		filt := newTestACLFilter(t, acl.AllowAll())
+		services := fill()
+		filt.filterServices(services, &fooMeta)
+		require.Len(t, services, 3)
+	})
+
+	// Try restrictive filtering.
+	t.Run("DenyAll", func(t *testing.T) {
+		filt := newTestACLFilter(t, acl.DenyAll())
+		services := fill()
+		filt.filterServices(services, &fooMeta)
+		require.Empty(t, services)
+	})
+
+	// Try restrictive filtering with version 8 enforcement.
+	t.Run("wrong-ns", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, `service_prefix "service" { policy = "read" }`, "bar", aclConfig)
+		services := fill()
+		filt.filterServices(services, &fooMeta)
+		require.Empty(t, services)
+	})
+
+	t.Run("good", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, `service_prefix "service" { policy = "read" }`, "foo", aclConfig)
+		services := fill()
+		filt.filterServices(services, &fooMeta)
+		require.Len(t, services, 2, "should have filtered only `consul")
+	})
+}
+
+func TestACL_Enterprise_filterServiceNodes(t *testing.T) {
+	t.Parallel()
+	// Create some service nodes.
+	fill := func() structs.ServiceNodes {
+		return structs.ServiceNodes{
+			&structs.ServiceNode{
+				Node:           "node1",
+				ServiceName:    "web",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+		}
+	}
+
+	rules := func(t *testing.T, node, service bool) string {
+		nodeStr := ""
+		serviceStr := ""
+
+		if node {
+			nodeStr = "node1"
+		}
+		if service {
+			serviceStr = "web"
+		}
+		return serviceReadPolicyWithParams(t, "", nodeStr, serviceStr)
+	}
+
+	// Try permissive filtering.
+	t.Run("AllowAll", func(t *testing.T) {
+		serviceNodes := fill()
+		filt := newTestACLFilter(t, acl.AllowAll())
+		filt.filterServiceNodes(&serviceNodes)
+		require.Len(t, serviceNodes, 1, "missing service node")
+	})
+
+	// Try restrictive filtering.
+	t.Run("DenyAll", func(t *testing.T) {
+		serviceNodes := fill()
+		filt := newTestACLFilter(t, acl.DenyAll())
+		filt.filterServiceNodes(&serviceNodes)
+		require.Empty(t, serviceNodes, "shouldn't have any health service node")
+	})
+
+	// has service but not node privileges should be filtered
+	t.Run("no-node-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
+		serviceNodes := fill()
+		filt.filterServiceNodes(&serviceNodes)
+		require.Empty(t, serviceNodes, "should have filtered the service node")
+	})
+
+	// has node but not service privileges should be filtered
+	t.Run("no-service-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
+		serviceNodes := fill()
+		filt.filterServiceNodes(&serviceNodes)
+		require.Empty(t, serviceNodes, "should have filtered the service node")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("wrong-ns", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
+		serviceNodes := fill()
+		filt.filterServiceNodes(&serviceNodes)
+		require.Empty(t, serviceNodes, "should have filtered the service node")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("not-filtered", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
+		serviceNodes := fill()
+		filt.filterServiceNodes(&serviceNodes)
+		require.Len(t, serviceNodes, 1, "should not have filtered the service node")
+	})
+}
+
+func TestACL_Enterprise_filterNodeServices(t *testing.T) {
+	t.Parallel()
+	// Create some node services.
+	fill := func() *structs.NodeServices {
+		return &structs.NodeServices{
+			Node: &structs.Node{
+				Node: "node1",
+			},
+			Services: map[string]*structs.NodeService{
+				"web": &structs.NodeService{
+					ID:             "web",
+					Service:        "web",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				},
+			},
+		}
+	}
+
+	rules := func(t *testing.T, node, service bool) string {
+		nodeStr := ""
+		serviceStr := ""
+
+		if node {
+			nodeStr = "node1"
+		}
+		if service {
+			serviceStr = "web"
+		}
+		return serviceReadPolicyWithParams(t, "", nodeStr, serviceStr)
+	}
+
+	// Try permissive filtering.
+	t.Run("AllowAll", func(t *testing.T) {
+		nodeServices := fill()
+		filt := newTestACLFilter(t, acl.AllowAll())
+		filt.filterNodeServices(&nodeServices)
+		require.NotNil(t, nodeServices)
+		require.Len(t, nodeServices.Services, 1, "missing node service")
+	})
+
+	// Try restrictive filtering.
+	t.Run("DenyAll", func(t *testing.T) {
+		nodeServices := fill()
+		filt := newTestACLFilter(t, acl.DenyAll())
+		filt.filterNodeServices(&nodeServices)
+		require.Nil(t, nodeServices)
+	})
+
+	// has service but not node privileges - whole thing should be nullified
+	t.Run("no-node-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
+		nodeServices := fill()
+		filt.filterNodeServices(&nodeServices)
+		require.Nil(t, nodeServices)
+	})
+
+	// has node but not service privileges, only the service should be filtered
+	t.Run("no-service-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
+		nodeServices := fill()
+		filt.filterNodeServices(&nodeServices)
+		require.NotNil(t, nodeServices)
+		require.Empty(t, nodeServices.Services, "should have filtered the node service")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("wrong-ns", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
+		nodeServices := fill()
+		filt.filterNodeServices(&nodeServices)
+		// because of node:read in the bar namespace the node will still be returned
+		require.NotNil(t, nodeServices)
+		// but all the services will be filtered
+		require.Empty(t, nodeServices.Services, "should have filtered the node service")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("not-filtered", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
+		nodeServices := fill()
+		filt.filterNodeServices(&nodeServices)
+		require.NotNil(t, nodeServices)
+		require.Len(t, nodeServices.Services, 1, "should not have filtered the node service")
+	})
+}
+
+func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
+	t.Parallel()
+	// Create some nodes.
+	fill := func() structs.CheckServiceNodes {
+		return structs.CheckServiceNodes{
+			structs.CheckServiceNode{
+				Node: &structs.Node{
+					Node: "node1",
+				},
+				Service: &structs.NodeService{
+					ID:             "web",
+					Service:        "web",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				},
+				Checks: structs.HealthChecks{
+					&structs.HealthCheck{
+						Node:           "node1",
+						CheckID:        "check1",
+						ServiceName:    "web",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					},
+				},
+			},
+		}
+	}
+
+	rules := func(t *testing.T, node, service bool) string {
+		nodeStr := ""
+		serviceStr := ""
+
+		if node {
+			nodeStr = "node1"
+		}
+		if service {
+			serviceStr = "web"
+		}
+		return serviceReadPolicyWithParams(t, "", nodeStr, serviceStr)
+	}
+
+	// Try permissive filtering.
+	t.Run("AllowAll", func(t *testing.T) {
+		checkServiceNodes := fill()
+		filt := newTestACLFilter(t, acl.AllowAll())
+		filt.filterCheckServiceNodes(&checkServiceNodes)
+		require.Len(t, checkServiceNodes, 1, "missing check service node")
+	})
+
+	// Try restrictive filtering.
+	t.Run("DenyAll", func(t *testing.T) {
+		checkServiceNodes := fill()
+		filt := newTestACLFilter(t, acl.DenyAll())
+		filt.filterCheckServiceNodes(&checkServiceNodes)
+		require.Empty(t, checkServiceNodes)
+	})
+
+	// has service but not node privileges - whole thing should be nullified
+	t.Run("no-node-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
+		checkServiceNodes := fill()
+		filt.filterCheckServiceNodes(&checkServiceNodes)
+		require.Empty(t, checkServiceNodes, "should have filtered it")
+	})
+
+	// has node but not service privileges, only the service should be filtered
+	t.Run("no-service-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
+		checkServiceNodes := fill()
+		filt.filterCheckServiceNodes(&checkServiceNodes)
+		require.Empty(t, checkServiceNodes, "should have filtered the check service node")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("wrong-ns", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
+		checkServiceNodes := fill()
+		filt.filterCheckServiceNodes(&checkServiceNodes)
+		require.Empty(t, checkServiceNodes, "should have filtered the check service node")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("not-filtered", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
+		checkServiceNodes := fill()
+		filt.filterCheckServiceNodes(&checkServiceNodes)
+		require.Len(t, checkServiceNodes, 1, "should not have filtered the check service node")
+	})
+}
+
+func TestACL_Enterprise_filterNodeDump(t *testing.T) {
+	t.Parallel()
+	// Create a node dump.
+	fill := func() structs.NodeDump {
+		return structs.NodeDump{
+			&structs.NodeInfo{
+				Node: "node1",
+				Services: []*structs.NodeService{
+					&structs.NodeService{
+						ID:             "web",
+						Service:        "web",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					},
+				},
+				Checks: []*structs.HealthCheck{
+					&structs.HealthCheck{
+						Node:           "node1",
+						CheckID:        "check1",
+						ServiceName:    "web",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					},
+				},
+			},
+		}
+	}
+
+	rules := func(t *testing.T, node, service bool) string {
+		nodeStr := ""
+		serviceStr := ""
+
+		if node {
+			nodeStr = "node1"
+		}
+		if service {
+			serviceStr = "web"
+		}
+		return serviceReadPolicyWithParams(t, "", nodeStr, serviceStr)
+	}
+
+	// Try permissive filtering.
+	t.Run("AllowAll", func(t *testing.T) {
+		nd := fill()
+		filt := newTestACLFilter(t, acl.AllowAll())
+		filt.filterNodeDump(&nd)
+		require.Len(t, nd, 1, "missing check service node")
+	})
+
+	// Try restrictive filtering.
+	t.Run("DenyAll", func(t *testing.T) {
+		nd := fill()
+		filt := newTestACLFilter(t, acl.DenyAll())
+		filt.filterNodeDump(&nd)
+		require.Empty(t, nd)
+	})
+
+	// has service but not node privileges - whole thing should be nullified
+	t.Run("no-node-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
+		nd := fill()
+		filt.filterNodeDump(&nd)
+		require.Empty(t, nd, "should have filtered it")
+	})
+
+	// has node but not service privileges, only the service should be filtered
+	t.Run("no-service-privs", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
+		nd := fill()
+		filt.filterNodeDump(&nd)
+		require.Len(t, nd, 1, "should not have filtered the node")
+		require.Empty(t, nd[0].Services, "should have filtered the services")
+		require.Empty(t, nd[0].Checks, "should have filtered the checks")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("wrong-ns", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
+		nd := fill()
+		filt.filterNodeDump(&nd)
+		// can still se the node because having node:read in any ns allows it
+		require.Len(t, nd, 1, "should not have filtered the node")
+		require.Empty(t, nd[0].Services, "should have filtered the services")
+		require.Empty(t, nd[0].Checks, "should have filtered the checks")
+	})
+
+	// has service & node privs but in the wrong namespace
+	t.Run("not-filtered", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		aclConfig := newACLConfig(logger)
+		defer aclConfig.Close()
+
+		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
+		nd := fill()
+		filt.filterNodeDump(&nd)
+		require.Len(t, nd, 1, "should not have filtered the node")
+		require.Len(t, nd[0].Services, 1, "should not have filtere the services")
+		require.Len(t, nd[0].Checks, 1, "should not have filtere the checks")
+	})
+}
+
+func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
+	t.Parallel()
+
+	testGoodNS := "foo"
+	testBadNS := "bar"
+	testNodeName := "tnode"
+	testServiceID := "3be7e7ea-88ab-4865-a9fa-d77190ff9c25"
+	testServiceName := "svc1"
+	testCheckServiceID := "3eb8d4e2-4a5b-4048-8155-6c9a6db3cba9"
+	testCheckServiceName := "svc2"
+	testOtherServiceName := "svc3"
+
+	rules := func(t *testing.T, rules []nsRules) string {
+		var buf bytes.Buffer
+		err := aclRulesTpl.Execute(&buf, rules)
+		require.NoError(t, err)
+		return buf.String()
+	}
+
+	fill := func(modify bool, nodeCheck bool) (*structs.RegisterRequest, *structs.NodeServices) {
+		address := "198.18.9.11"
+		modifiedAddress := address
+
+		if modify {
+			modifiedAddress = "198.18.9.12"
+		}
+		reg := structs.RegisterRequest{
+			ID:      "30664b69-b671-45a4-9d1c-c1c46ac36e6e",
+			Node:    testNodeName,
+			Address: modifiedAddress,
+			Service: &structs.NodeService{
+				ID:             testServiceID,
+				Service:        testServiceName,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+			},
+			Checks: []*structs.HealthCheck{
+				&structs.HealthCheck{
+					Node:           testNodeName,
+					CheckID:        "some-check",
+					Name:           "some-check",
+					ServiceID:      testCheckServiceID,
+					ServiceName:    testCheckServiceName,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+				},
+			},
+		}
+
+		if nodeCheck {
+			reg.Checks = append(reg.Checks, &structs.HealthCheck{
+				Node:           testNodeName,
+				CheckID:        "some-node-check",
+				Name:           "some-node-check",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			})
+		}
+
+		ns := structs.NodeServices{
+			Node: &structs.Node{
+				ID:      "30664b69-b671-45a4-9d1c-c1c46ac36e6e",
+				Node:    testNodeName,
+				Address: address,
+			},
+			Services: map[string]*structs.NodeService{
+				testServiceID: &structs.NodeService{
+					ID:             testServiceID,
+					Service:        testOtherServiceName,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+				},
+				testCheckServiceID: &structs.NodeService{
+					ID:             testCheckServiceID,
+					Service:        testCheckServiceName,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+				},
+			},
+		}
+
+		return &reg, &ns
+	}
+
+	type testCase struct {
+		rules     []nsRules
+		modify    bool
+		nodeCheck bool
+		err       error
+	}
+
+	nodeRead := ruleInfo{Resource: "node", Segment: testNodeName, Policy: "read"}
+	nodeWrite := ruleInfo{Resource: "node", Segment: testNodeName, Policy: "write"}
+	serviceWrite := ruleInfo{Resource: "service", Segment: testServiceName, Policy: "write"}
+	otherServiceWrite := ruleInfo{Resource: "service", Segment: testOtherServiceName, Policy: "write"}
+	checkServiceWrite := ruleInfo{Resource: "service", Segment: testCheckServiceName, Policy: "write"}
+
+	cases := map[string]testCase{
+		"no-node-write": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						// not granting node:write
+						nodeRead,
+						serviceWrite,
+						otherServiceWrite,
+						checkServiceWrite,
+					},
+				},
+			},
+			modify:    true,
+			nodeCheck: true,
+			err:       acl.ErrPermissionDenied,
+		},
+		"node-write-not-needed": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						// not granting node:write
+						nodeRead,
+						serviceWrite,
+						otherServiceWrite,
+						checkServiceWrite,
+					},
+				},
+			},
+			modify:    false,
+			nodeCheck: false,
+			err:       nil,
+		},
+		"no-service-write": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						// not granting service:write at all
+						//serviceWrite,
+						otherServiceWrite,
+						checkServiceWrite,
+					},
+				},
+			},
+			modify: true,
+			err:    acl.ErrPermissionDenied,
+		},
+		"no-service-write-wrong-ns": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						otherServiceWrite,
+						checkServiceWrite,
+					},
+				},
+				nsRules{
+					Name: testBadNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						serviceWrite,
+					},
+				},
+			},
+			modify: true,
+			err:    acl.ErrPermissionDenied,
+		},
+		"no-service-write-other": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						serviceWrite,
+						// not granting service:write on existing service
+						// otherServiceWrite,
+						checkServiceWrite,
+					},
+				},
+			},
+			modify: true,
+			err:    acl.ErrPermissionDenied,
+		},
+		"no-service-write-other-wrong-ns": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						serviceWrite,
+						checkServiceWrite,
+					},
+				},
+				nsRules{
+					Name: testBadNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						otherServiceWrite,
+					},
+				},
+			},
+			modify: true,
+			err:    acl.ErrPermissionDenied,
+		},
+		"no-service-write-other-check": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						serviceWrite,
+						otherServiceWrite,
+						// not granting service:write on existing check service
+						// checkServiceWrite,
+					},
+				},
+			},
+			modify: true,
+			err:    acl.ErrPermissionDenied,
+		},
+		"no-service-write-check-wrong-ns": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						serviceWrite,
+						otherServiceWrite,
+						// not granting service:write on existing check service
+						// checkServiceWrite,
+					},
+				},
+				nsRules{
+					Name: testBadNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						checkServiceWrite,
+					},
+				},
+			},
+			modify: true,
+			err:    acl.ErrPermissionDenied,
+		},
+		"success": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+				nsRules{
+					Name: testGoodNS,
+					Rules: []ruleInfo{
+						nodeRead,
+						serviceWrite,
+						otherServiceWrite,
+						checkServiceWrite,
+					},
+				},
+			},
+			modify:    true,
+			nodeCheck: true,
+			err:       nil,
+		},
+	}
+
+	for name, tcase := range cases {
+		name := name
+		tcase := tcase
+
+		t.Run(name, func(t *testing.T) {
+			logger := testutil.Logger(t)
+			aclConfig := newACLConfig(logger)
+			defer aclConfig.Close()
+
+			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
+
+			reg, ns := fill(tcase.modify, tcase.nodeCheck)
+			require.Equal(t, tcase.err, vetRegisterWithACL(authz, reg, ns))
+		})
+	}
+}
+
+func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
+	t.Parallel()
+
+	testGoodNS := "foo"
+	testBadNS := "bar"
+	testNodeName := "tnode"
+	testServiceID := "3be7e7ea-88ab-4865-a9fa-d77190ff9c25"
+	testServiceName := "svc1"
+	testCheckServiceID := "3eb8d4e2-4a5b-4048-8155-6c9a6db3cba9"
+
+	rules := func(t *testing.T, rules []nsRules) string {
+		var buf bytes.Buffer
+		err := aclRulesTpl.Execute(&buf, rules)
+		require.NoError(t, err)
+		return buf.String()
+	}
+
+	type deregType int
+
+	const (
+		deregService deregType = iota
+		deregServiceCheck
+		deregNodeCheck
+	)
+
+	fill := func(typ deregType) (*structs.DeregisterRequest, *structs.NodeService, *structs.HealthCheck) {
+		reg := structs.DeregisterRequest{
+			Node:           testNodeName,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+		}
+
+		if typ == deregService {
+			reg.ServiceID = testServiceID
+		} else {
+			reg.CheckID = types.CheckID(testCheckServiceID)
+		}
+
+		ns := structs.NodeService{
+			ID:             testServiceID,
+			Service:        testServiceName,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+		}
+
+		hc := structs.HealthCheck{
+			Node:    testNodeName,
+			CheckID: "some-check",
+		}
+
+		if typ == deregServiceCheck {
+			hc.ServiceID = testServiceID
+			hc.ServiceName = testServiceName
+			hc.EnterpriseMeta.Namespace = testGoodNS
+		}
+
+		return &reg, &ns, &hc
+	}
+
+	type testCase struct {
+		rules []nsRules
+		typ   deregType
+		err   error
+	}
+
+	nodeWrite := ruleInfo{Resource: "node", Segment: testNodeName, Policy: "write"}
+	serviceRead := ruleInfo{Resource: "service", Segment: testServiceName, Policy: "read"}
+	serviceWrite := ruleInfo{Resource: "service", Segment: testServiceName, Policy: "write"}
+
+	cases := map[string]testCase{
+		"node-write": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  agentpb.NamespaceDefaultName,
+					Rules: []ruleInfo{nodeWrite},
+				},
+			},
+			typ: deregService,
+			err: nil,
+		},
+		"no-svc-write": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testGoodNS,
+					Rules: []ruleInfo{serviceRead},
+				},
+			},
+			typ: deregService,
+			err: acl.ErrPermissionDenied,
+		},
+		"no-svc-write-check": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testGoodNS,
+					Rules: []ruleInfo{serviceRead},
+				},
+			},
+			typ: deregServiceCheck,
+			err: acl.ErrPermissionDenied,
+		},
+		"svc-write-wrong-ns": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testBadNS,
+					Rules: []ruleInfo{serviceWrite},
+				},
+			},
+			typ: deregService,
+			err: acl.ErrPermissionDenied,
+		},
+		"svc-write-check-wrong-ns": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testBadNS,
+					Rules: []ruleInfo{serviceWrite},
+				},
+			},
+			typ: deregServiceCheck,
+			err: acl.ErrPermissionDenied,
+		},
+		"svc-write": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testGoodNS,
+					Rules: []ruleInfo{serviceWrite},
+				},
+			},
+			typ: deregService,
+			err: nil,
+		},
+		"svc-write-check": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testGoodNS,
+					Rules: []ruleInfo{serviceWrite},
+				},
+			},
+			typ: deregServiceCheck,
+			err: nil,
+		},
+		"no-node-write": testCase{
+			rules: []nsRules{
+				nsRules{
+					Name:  testGoodNS,
+					Rules: []ruleInfo{serviceRead},
+				},
+			},
+			typ: deregNodeCheck,
+			err: acl.ErrPermissionDenied,
+		},
+	}
+
+	for name, tcase := range cases {
+		name := name
+		tcase := tcase
+
+		t.Run(name, func(t *testing.T) {
+			logger := testutil.Logger(t)
+			aclConfig := newACLConfig(logger)
+			defer aclConfig.Close()
+
+			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
+
+			req, ns, hc := fill(tcase.typ)
+			require.Equal(t, tcase.err, vetDeregisterWithACL(authz, req, ns, hc))
+		})
+	}
+}
+
+func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
+	logger := testutil.Logger(t)
+	aclConfig := newACLConfig(logger)
+	defer aclConfig.Close()
+
+	svcAuthz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
+	nodeAuthz := buildAuthz(t, `node_prefix "" { policy = "write" }`, "", aclConfig)
+
+	t.Run("allowed", func(t *testing.T) {
+		svcCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				ServiceName:    "web",
+				ServiceID:      "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+			},
+		}
+		nodeCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				Node:           "test",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("default"),
+			},
+		}
+		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
+		require.NoError(t, err)
+		err = vetCheckTxnOp(nodeCheckOp, nodeAuthz)
+		require.NoError(t, err)
+	})
+
+	t.Run("denied", func(t *testing.T) {
+		svcCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				ServiceName:    "web",
+				ServiceID:      "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("bar"),
+			},
+		}
+		nodeCheckOp := &structs.TxnCheckOp{
+			Verb: api.CheckGet,
+			Check: structs.HealthCheck{
+				Node:           "test",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+			},
+		}
+		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+		// node:write ignores the namespace and checks if its granted in the default so
+		// we need to use the other authz to get it to fail
+		err = vetCheckTxnOp(nodeCheckOp, svcAuthz)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+	})
+}
+
+func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
+	logger := testutil.Logger(t)
+	aclConfig := newACLConfig(logger)
+	defer aclConfig.Close()
+
+	authz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
+
+	t.Run("allowed", func(t *testing.T) {
+		op := &structs.TxnServiceOp{
+			Service: structs.NodeService{
+				Service:        "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+			},
+		}
+
+		err := vetServiceTxnOp(op, authz)
+		require.NoError(t, err)
+	})
+
+	t.Run("denied", func(t *testing.T) {
+		op := &structs.TxnServiceOp{
+			Service: structs.NodeService{
+				Service:        "web",
+				EnterpriseMeta: structs.EnterpriseMetaInitializer("bar"),
+			},
+		}
+
+		err := vetServiceTxnOp(op, authz)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrPermissionDenied, err)
+	})
+}

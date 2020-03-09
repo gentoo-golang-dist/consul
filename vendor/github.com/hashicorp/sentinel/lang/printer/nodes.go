@@ -16,6 +16,9 @@ func (p *printer) file(n *ast.File) {
 	if len(n.Imports) > 0 {
 		p.importList(n.Imports)
 	}
+	if len(n.Params) > 0 {
+		p.paramList(n.Params)
+	}
 
 	p.stmtList(n.Stmts, 0)
 }
@@ -41,6 +44,33 @@ func (p *printer) importSpec(impt *ast.ImportSpec) {
 	p.setComment(impt.Doc)
 	p.print(impt.Pos(), token.IMPORT, blank)
 	p.expr(impt.Path)
+}
+
+//-------------------------------------------------------------------
+// Imports
+
+func (p *printer) paramList(params []*ast.ParamSpec) {
+	var line int
+	for i, param := range params {
+		if len(p.output) > 0 {
+			// only print line break if we are not at the beginning of the output
+			// (i.e., we are not printing only a partial program)
+			p.linebreak(p.lineFor(param.Pos()), 1, ignore, i == 0 || p.linesFrom(line) > 0)
+		}
+
+		p.recordLine(&line)
+		p.paramSpec(param)
+	}
+}
+
+func (p *printer) paramSpec(param *ast.ParamSpec) {
+	p.setComment(param.Doc)
+	p.print(param.Pos(), token.PARAM, blank)
+	p.expr(param.Name)
+	if param.Default != nil {
+		p.print(param.Default.Pos(), blank, token.DEFAULT, blank)
+		p.expr(param.Default)
+	}
 }
 
 //-------------------------------------------------------------------
@@ -543,6 +573,32 @@ func (p *printer) stmt(stmt ast.Stmt) {
 			p.stmt(x.Else)
 		}
 
+	case *ast.CaseWhenClause:
+		kind := token.WHEN
+		if x.Expr == nil {
+			kind = token.ELSE
+		}
+		p.print(kind)
+		if kind == token.WHEN {
+			for i, exp := range x.Expr {
+				p.print(blank)
+				p.expr(exp)
+				if i < len(x.Expr)-1 {
+					p.print(token.COMMA)
+				}
+			}
+		}
+		p.print(token.COLON)
+		p.stmtList(x.List, 1)
+
+	case *ast.CaseStmt:
+		p.print(token.CASE, blank)
+		if x.Expr != nil {
+			p.expr(x.Expr)
+		}
+		p.print(blank)
+		p.block(x.Block, 1)
+
 	case *ast.ForStmt:
 		p.print(token.FOR, blank)
 		p.expr(x.Expr)
@@ -554,6 +610,9 @@ func (p *printer) stmt(stmt ast.Stmt) {
 		}
 		p.print(blank)
 		p.block(x.Body, 1)
+
+	case *ast.BranchStmt:
+		p.print(x.TokPos, x.Tok)
 
 	case *ast.ReturnStmt:
 		p.print(token.RETURN, blank)

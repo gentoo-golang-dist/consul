@@ -1,0 +1,271 @@
+// +build consulent
+
+package proxycfg
+
+import (
+	"testing"
+	"time"
+
+	"github.com/mitchellh/copystructure"
+	"github.com/stretchr/testify/require"
+
+	cachetype "github.com/hashicorp/consul/agent/cache-types"
+	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	"github.com/hashicorp/consul/agent/structs"
+)
+
+func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
+	// Create a bunch of common data for the various test cases.
+	roots, leaf := TestCerts_Enterprise(t)
+
+	dbDefaultChain := func() *structs.CompiledDiscoveryChain {
+		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", connect.TestClusterID+".consul", "dc1",
+			func(req *discoverychain.CompileRequest) {
+				// This is because structs.TestUpstreams uses an opaque config
+				// to override connect timeouts.
+				req.OverrideConnectTimeout = 1 * time.Second
+			},
+			&structs.ServiceResolverConfigEntry{
+				Kind:           structs.ServiceResolver,
+				Name:           "db",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+		)
+	}
+	dbSplitChain := func() *structs.CompiledDiscoveryChain {
+		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", "trustdomain.consul", "dc1",
+			func(req *discoverychain.CompileRequest) {
+				// This is because structs.TestUpstreams uses an opaque config
+				// to override connect timeouts.
+				req.OverrideConnectTimeout = 1 * time.Second
+			},
+			&structs.ProxyConfigEntry{
+				Kind: structs.ProxyDefaults,
+				Name: structs.ProxyConfigGlobal,
+				Config: map[string]interface{}{
+					"protocol": "http",
+				},
+			},
+			&structs.ServiceResolverConfigEntry{
+				Kind:           structs.ServiceResolver,
+				Name:           "db",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				Subsets: map[string]structs.ServiceResolverSubset{
+					"v1": {
+						Filter: "Service.Meta.version == v1",
+					},
+					"v2": {
+						Filter: "Service.Meta.version == v2",
+					},
+				},
+			},
+			&structs.ServiceSplitterConfigEntry{
+				Kind:           structs.ServiceSplitter,
+				Name:           "db",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				Splits: []structs.ServiceSplit{
+					{Weight: 60, ServiceSubset: "v1"},
+					{Weight: 40, ServiceSubset: "v2"},
+				},
+			},
+		)
+	}
+	webProxy := &structs.NodeService{
+		Kind:           structs.ServiceKindConnectProxy,
+		ID:             "web-sidecar-proxy",
+		Service:        "web-sidecar-proxy",
+		Port:           9999,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		Proxy: structs.ConnectProxyConfig{
+			DestinationServiceID:   "web",
+			DestinationServiceName: "web",
+			LocalServiceAddress:    "127.0.0.1",
+			LocalServicePort:       8080,
+			Config: map[string]interface{}{
+				"foo": "bar",
+			},
+			Upstreams: structs.TestUpstreams_Enterprise(t),
+		},
+	}
+
+	rootsCacheKey := testGenCacheKey(&structs.DCSpecificRequest{
+		Datacenter:   "dc1",
+		QueryOptions: structs.QueryOptions{Token: "my-token"},
+	})
+	leafCacheKey := testGenCacheKey(&cachetype.ConnectCALeafRequest{
+		Datacenter:     "dc1",
+		Token:          "my-token",
+		Service:        "web",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	})
+	intentionCacheKey := testGenCacheKey(&structs.IntentionQueryRequest{
+		Datacenter:   "dc1",
+		QueryOptions: structs.QueryOptions{Token: "my-token"},
+		Match: &structs.IntentionQueryMatch{
+			Type: structs.IntentionMatchDestination,
+			Entries: []structs.IntentionMatchEntry{
+				{
+					Namespace: "foo",
+					Name:      "web",
+				},
+			},
+		},
+	})
+
+	dbChainCacheKey := testGenCacheKey(&structs.DiscoveryChainRequest{
+		Name:                 "db",
+		EvaluateInDatacenter: "dc1",
+		EvaluateInNamespace:  "bar",
+		// This is because structs.TestUpstreams uses an opaque config
+		// to override connect timeouts.
+		OverrideConnectTimeout: 1 * time.Second,
+		Datacenter:             "dc1",
+		QueryOptions:           structs.QueryOptions{Token: "my-token"},
+	})
+
+	dbHealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
+		Datacenter:     "dc1",
+		QueryOptions:   structs.QueryOptions{Token: "my-token", Filter: ""},
+		ServiceName:    "db",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		Connect:        true,
+	})
+	db_v1_HealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
+		Datacenter: "dc1",
+		QueryOptions: structs.QueryOptions{Token: "my-token",
+			Filter: "Service.Meta.version == v1",
+		},
+		ServiceName:    "db",
+		Connect:        true,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	})
+	db_v2_HealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
+		Datacenter: "dc1",
+		QueryOptions: structs.QueryOptions{Token: "my-token",
+			Filter: "Service.Meta.version == v2",
+		},
+		ServiceName:    "db",
+		Connect:        true,
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	})
+
+	// Create test cases using some of the common data above.
+	tests := []*testcase_BasicLifecycle{
+		{
+			name: "simple-default-resolver",
+			setup: func(t *testing.T, types *TestCacheTypes) {
+				// Note that we deliberately leave the 'geo-cache' prepared query to time out
+				types.health.Set(dbHealthCacheKey, &structs.IndexedCheckServiceNodes{
+					Nodes: TestUpstreamNodes_Enterprise(t),
+				})
+				types.compiledChain.Set(dbChainCacheKey, &structs.DiscoveryChainResponse{
+					Chain: dbDefaultChain(),
+				})
+			},
+			expectSnap: &ConfigSnapshot{
+				Kind:            structs.ServiceKindConnectProxy,
+				Service:         webProxy.Service,
+				ProxyID:         webProxy.CompoundServiceID(),
+				Address:         webProxy.Address,
+				Port:            webProxy.Port,
+				Proxy:           webProxy.Proxy,
+				TaggedAddresses: make(map[string]structs.ServiceAddress),
+				Roots:           roots,
+				ConnectProxy: configSnapshotConnectProxy{
+					Leaf: leaf,
+					DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+						"bar/db": dbDefaultChain(),
+					},
+					WatchedUpstreams: nil, // Clone() clears this out
+					WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+						"bar/db": {
+							"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+						},
+					},
+					WatchedGateways: nil, // Clone() clears this out
+					WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
+						"bar/db": {},
+					},
+					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
+					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
+				},
+				Datacenter: "dc1",
+			},
+		},
+		{
+			name: "chain-resolver-with-version-split",
+			setup: func(t *testing.T, types *TestCacheTypes) {
+				// Note that we deliberately leave the 'geo-cache' prepared query to time out
+				types.health.Set(db_v1_HealthCacheKey, &structs.IndexedCheckServiceNodes{
+					Nodes: TestUpstreamNodes_Enterprise(t),
+				})
+				types.health.Set(db_v2_HealthCacheKey, &structs.IndexedCheckServiceNodes{
+					Nodes: TestUpstreamNodesAlternate_Enterprise(t),
+				})
+				types.compiledChain.Set(dbChainCacheKey, &structs.DiscoveryChainResponse{
+					Chain: dbSplitChain(),
+				})
+			},
+			expectSnap: &ConfigSnapshot{
+				Kind:            structs.ServiceKindConnectProxy,
+				Service:         webProxy.Service,
+				ProxyID:         webProxy.CompoundServiceID(),
+				Address:         webProxy.Address,
+				Port:            webProxy.Port,
+				Proxy:           webProxy.Proxy,
+				TaggedAddresses: make(map[string]structs.ServiceAddress),
+				Roots:           roots,
+				ConnectProxy: configSnapshotConnectProxy{
+					Leaf: leaf,
+					DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+						"bar/db": dbSplitChain(),
+					},
+					WatchedUpstreams: nil, // Clone() clears this out
+					WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+						"bar/db": {
+							"v1.db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+							"v2.db.bar.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+						},
+					},
+					WatchedGateways: nil, // Clone() clears this out
+					WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
+						"bar/db": {},
+					},
+					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
+					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
+				},
+				Datacenter: "dc1",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.NotNil(t, tt.setup)
+			require.NotNil(t, tt.expectSnap)
+
+			// Use a mocked cache to make life simpler
+			types := NewTestCacheTypes(t)
+
+			// Setup initial values
+			types.roots.Set(rootsCacheKey, roots)
+			types.leaf.Set(leafCacheKey, leaf)
+			types.intentions.Set(intentionCacheKey, TestIntentions(t))
+			tt.setup(t, types)
+
+			expectSnapCopy, err := copystructure.Copy(tt.expectSnap)
+			require.NoError(t, err)
+
+			webProxyCopy, err := copystructure.Copy(webProxy)
+			require.NoError(t, err)
+
+			testManager_BasicLifecycle(t, tt, types,
+				rootsCacheKey, leafCacheKey,
+				roots, leaf,
+				webProxyCopy.(*structs.NodeService),
+				expectSnapCopy.(*ConfigSnapshot),
+			)
+		})
+	}
+}

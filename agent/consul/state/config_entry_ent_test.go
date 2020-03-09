@@ -1,0 +1,912 @@
+// +build consulent
+
+package state
+
+import (
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
+	memdb "github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/require"
+)
+
+func TestStore_ConfigEntry_DefaultNamespace(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	entry := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "foo",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "invalid"},
+	}
+
+	// Shouldn't be able to create a config entry with invalid namespace.
+	require.Error(s.EnsureConfigEntry(0, entry, &entry.EnterpriseMeta), "cannot insert config entry into invalid namespace")
+
+	// Should be able to register with the default namespace.
+	entry.EnterpriseMeta = *structs.DefaultEnterpriseMeta()
+	err := s.EnsureConfigEntry(0, entry, &entry.EnterpriseMeta)
+	require.NoError(err)
+
+	// Retrieve the config entry and make sure it has the default namespace inferred.
+	_, result, err := s.ConfigEntry(nil, structs.ServiceDefaults, "foo", &entry.EnterpriseMeta)
+	require.NoError(err)
+
+	expected := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "foo",
+		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+	}
+	require.Equal(expected, result)
+}
+
+func TestStore_ConfigEntryCreateGetDelete_Namespaced(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create a custom namespace.
+	err := s.NamespaceWrite(0, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(err)
+
+	expected := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "foo",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+
+	// Should be able to register .
+	require.NoError(s.EnsureConfigEntry(1, expected, expected.GetEnterpriseMeta()))
+
+	// Retrieve the config entry and make sure it has the default namespace inferred.
+	idx, result, err := s.ConfigEntry(nil, structs.ServiceDefaults, "foo", expected.GetEnterpriseMeta())
+	require.NoError(err)
+	require.Equal(uint64(1), idx)
+	require.Equal(expected, result)
+
+	// Delete.
+	require.NoError(s.DeleteConfigEntry(2, structs.ServiceDefaults, "foo", expected.GetEnterpriseMeta()))
+
+	idx, result, err = s.ConfigEntry(nil, structs.ServiceDefaults, "foo", expected.GetEnterpriseMeta())
+	require.NoError(err)
+	require.Equal(uint64(2), idx)
+	require.Nil(result)
+}
+
+func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create a custom namespace.
+	err := s.NamespaceWrite(0, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(err)
+
+	// Set up a watch.
+	serviceConf := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "foo",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+	require.NoError(s.EnsureConfigEntry(1, serviceConf, serviceConf.GetEnterpriseMeta()))
+
+	ws := memdb.NewWatchSet()
+	_, _, err = s.ConfigEntry(ws, structs.ServiceDefaults, "foo", serviceConf.GetEnterpriseMeta())
+	require.NoError(err)
+
+	// Make an unrelated modification and make sure the watch doesn't fire.
+	unrelated := &structs.ProxyConfigEntry{
+		Kind: structs.ProxyDefaults,
+		Name: "global",
+		Config: map[string]interface{}{
+			"DestinationServiceName": "foo",
+		},
+	}
+	require.NoError(s.EnsureConfigEntry(2, unrelated, nil))
+	require.False(watchFired(ws))
+
+	// Update the watched config and make sure it fires.
+	serviceConf.Protocol = "http"
+	require.NoError(s.EnsureConfigEntry(3, serviceConf, serviceConf.GetEnterpriseMeta()))
+	require.True(watchFired(ws))
+
+	// Delete
+	require.NoError(s.DeleteConfigEntry(4, structs.ServiceDefaults, "foo", serviceConf.GetEnterpriseMeta()))
+}
+
+func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create a custom namespace.
+	err := s.NamespaceWrite(0, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(err)
+
+	// Create some config entries.
+	entry1 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test1",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+	entry2 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test2",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+	entry3 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test3",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+
+	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
+
+	// Get all entries from the custom namespace.
+	ws := memdb.NewWatchSet()
+	idx, entries, err := s.ConfigEntries(ws, &structs.EnterpriseMeta{Namespace: "product"})
+	require.NoError(err)
+	require.Equal(uint64(3), idx)
+	require.Equal([]structs.ConfigEntry{entry1, entry2, entry3}, entries)
+
+	// Watch should not have fired
+	require.False(watchFired(ws))
+
+	// Now make an update and make sure the watch fires.
+	require.NoError(s.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test2",
+		Protocol:       "tcp",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}, nil))
+	require.True(watchFired(ws))
+
+	// There should not be any entries in the default namespace
+	_, entries, err = s.ConfigEntries(ws, structs.DefaultEnterpriseMeta())
+	require.NoError(err)
+	require.Len(entries, 0)
+}
+
+func TestStore_ConfigEntries_AllNamespaces(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create custom namespaces.
+	err := s.NamespaceWrite(0, &agentpb.Namespace{
+		Name: "teamA",
+	}, false)
+	require.NoError(err)
+	err = s.NamespaceWrite(1, &agentpb.Namespace{
+		Name: "teamB",
+	}, false)
+	require.NoError(err)
+
+	// Create some config entries.
+	entry1 := &structs.ServiceConfigEntry{
+		Kind: structs.ServiceDefaults,
+		Name: "test1",
+	}
+	entry2 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test2",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+	}
+	entry3 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test3",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
+	}
+
+	require.NoError(s.EnsureConfigEntry(2, entry1, entry1.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(3, entry2, entry2.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(4, entry3, entry3.GetEnterpriseMeta()))
+
+	// Get all entries using the wildcard namespace.
+	idx, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "*"})
+	require.NoError(err)
+	require.Equal(uint64(4), idx)
+	require.Equal([]structs.ConfigEntry{entry1, entry2, entry3}, entries)
+
+	// Get the entry in the default namespace.
+	idx, entries, err = s.ConfigEntries(nil, structs.DefaultEnterpriseMeta())
+	require.NoError(err)
+	require.Equal(uint64(4), idx)
+	require.Equal([]structs.ConfigEntry{entry1}, entries)
+
+	// Get the entry in the teamA namespace.
+	idx, entries, err = s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "teamA"})
+	require.NoError(err)
+	require.Equal(uint64(4), idx)
+	require.Equal([]structs.ConfigEntry{entry2}, entries)
+
+	// Get the entry in the teamB namespace.
+	idx, entries, err = s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "teamB"})
+	require.NoError(err)
+	require.Equal(uint64(4), idx)
+	require.Equal([]structs.ConfigEntry{entry3}, entries)
+}
+
+func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create a custom namespace.
+	err := s.NamespaceWrite(0, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(err)
+
+	// Create some config entries.
+	entry1 := &structs.ProxyConfigEntry{
+		Kind:           structs.ProxyDefaults,
+		Name:           "global",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+	entry2 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test2",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+	entry3 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test3",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+
+	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
+
+	// Get all entries from the custom namespace.
+	ws := memdb.NewWatchSet()
+	idx, entries, err := s.ConfigEntriesByKind(ws, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "product"})
+	require.NoError(err)
+	require.Equal(uint64(3), idx)
+	require.Equal([]structs.ConfigEntry{entry2, entry3}, entries)
+
+	idx, entries, err = s.ConfigEntriesByKind(ws, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "product"})
+	require.NoError(err)
+	require.Equal(uint64(3), idx)
+	require.Equal([]structs.ConfigEntry{entry1}, entries)
+
+	// Watch should not have fired
+	require.False(watchFired(ws))
+
+	// Now make an update and make sure the watch fires.
+	require.NoError(s.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test2",
+		Protocol:       "tcp",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}, nil))
+	require.True(watchFired(ws))
+
+	// There should not be any entries in the default namespace
+	_, entries, err = s.ConfigEntriesByKind(ws, structs.ProxyDefaults, structs.DefaultEnterpriseMeta())
+	require.NoError(err)
+	require.Len(entries, 0)
+	_, entries, err = s.ConfigEntriesByKind(ws, structs.ServiceDefaults, structs.DefaultEnterpriseMeta())
+	require.NoError(err)
+	require.Len(entries, 0)
+}
+
+func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create custom namespaces.
+	err := s.NamespaceWrite(0, &agentpb.Namespace{
+		Name: "teamA",
+	}, false)
+	require.NoError(err)
+	err = s.NamespaceWrite(1, &agentpb.Namespace{
+		Name: "teamB",
+	}, false)
+	require.NoError(err)
+
+	// Create some config entries.
+	entry1 := &structs.ProxyConfigEntry{
+		Kind: structs.ProxyDefaults,
+		Name: "proxy1",
+	}
+	entry2 := &structs.ProxyConfigEntry{
+		Kind:           structs.ProxyDefaults,
+		Name:           "proxy2",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+	}
+	entry3 := &structs.ServiceConfigEntry{
+		Kind: structs.ServiceDefaults,
+		Name: "test1",
+	}
+	entry4 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test2",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+	}
+	entry5 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test3",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
+	}
+
+	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(4, entry4, entry4.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(5, entry5, entry5.GetEnterpriseMeta()))
+
+	// Get all entries using the wildcard namespace.
+	{
+		// Proxies
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "*"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
+
+		// Services
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "*"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry3, entry4, entry5}, entries)
+	}
+
+	// Get the entries in the default namespace.
+	{
+		// Proxies
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, structs.DefaultEnterpriseMeta())
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry1}, entries)
+
+		// Services
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, structs.DefaultEnterpriseMeta())
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry3}, entries)
+	}
+
+	// Get the entries in the teamA namespace.
+	{
+		// Proxies
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "teamA"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry2}, entries)
+
+		// Services
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "teamA"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry4}, entries)
+	}
+
+	// Get the entries in the teamB namespace.
+	{
+		// Proxies
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "teamB"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry(nil), entries)
+
+		// Services
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "teamB"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry5}, entries)
+	}
+}
+
+func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
+	require := require.New(t)
+	s := testStateStore(t)
+
+	// Create a custom namespace.
+	idx := uint64(1)
+	err := s.NamespaceWrite(idx, &agentpb.Namespace{
+		Name: "product",
+	}, false)
+	require.NoError(err)
+
+	// Create some config entries.
+	entry1 := &structs.ServiceConfigEntry{
+		Kind: structs.ProxyConfigGlobal,
+		Name: structs.ProxyDefaults,
+	}
+	entry2 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "foo",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+	}
+
+	// Should be able to register.
+	idx++
+	require.NoError(s.EnsureConfigEntry(idx, entry1, entry1.GetEnterpriseMeta()))
+	idx++
+	require.NoError(s.EnsureConfigEntry(idx, entry2, entry2.GetEnterpriseMeta()))
+
+	// Snapshot the config entry.
+	snap := s.Snapshot()
+	defer snap.Close()
+
+	// Alter the real state store.
+	idx++
+	require.NoError(s.DeleteConfigEntry(idx, structs.ServiceDefaults, "foo", entry2.GetEnterpriseMeta()))
+
+	// Verify the snapshot.
+	if index := snap.LastIndex(); index != idx-1 {
+		t.Fatalf("bad index: %d, expected %d", index, idx)
+	}
+	entries, err := snap.ConfigEntries()
+	require.NoError(err)
+	require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
+
+	// Restore onto a new state store and verify the entries.
+	{
+		s := testStateStore(t)
+		err := s.NamespaceWrite(1, &agentpb.Namespace{
+			Name: "product",
+		}, false)
+		require.NoError(err)
+
+		restore := s.Restore()
+		for _, entry := range entries {
+			if err := restore.ConfigEntry(entry); err != nil {
+				t.Fatalf("err: %s", err)
+			}
+		}
+		restore.Commit()
+
+		// Check that the index was updated.
+		if index := s.maxIndex(configTableName); index != idx-1 {
+			t.Fatalf("bad index: %d", index)
+		}
+
+		// Get all entries using the wildcard namespace.
+		_, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "*"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
+
+		// Get the entry in the default namespace.
+		_, entries, err = s.ConfigEntries(nil, structs.DefaultEnterpriseMeta())
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry1}, entries)
+
+		// Get the entry in the teamA namespace.
+		_, entries, err = s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "product"})
+		require.NoError(err)
+		require.Equal([]structs.ConfigEntry{entry2}, entries)
+	}
+}
+
+func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
+	type tcase struct {
+		entries        []structs.ConfigEntry
+		op             func(t *testing.T, s *Store) error
+		expectErr      string
+		expectGraphErr bool
+	}
+
+	// defaultMeta := structs.EnterpriseMeta{Namespace: "default"}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	// barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	type resolverOpt func(res *structs.ServiceResolverConfigEntry)
+
+	genResolver := func(service, namespace string, opts ...resolverOpt) *structs.ServiceResolverConfigEntry {
+		entry := &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			ConnectTimeout: 33 * time.Second,
+		}
+
+		for _, opt := range opts {
+			opt(entry)
+		}
+
+		return entry
+	}
+
+	versionedSubsetsOpt := func() resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Subsets = map[string]structs.ServiceResolverSubset{
+				"v1": structs.ServiceResolverSubset{
+					Filter: "Service.Meta.version == v1",
+				},
+				"v2": structs.ServiceResolverSubset{
+					Filter: "Service.Meta.version == v2",
+				},
+			}
+		}
+	}
+
+	failoverOpt := func(service, namespace, subset string) resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Failover = map[string]structs.ServiceResolverFailover{
+				"*": structs.ServiceResolverFailover{
+					Service:       service,
+					Namespace:     namespace,
+					ServiceSubset: subset,
+				},
+			}
+		}
+	}
+
+	redirectOpt := func(service, namespace, subset string) resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Redirect = &structs.ServiceResolverRedirect{
+				Service:       service,
+				Namespace:     namespace,
+				ServiceSubset: subset,
+			}
+		}
+	}
+
+	serviceDefaults := func(service, namespace, protocol string) *structs.ServiceConfigEntry {
+		return &structs.ServiceConfigEntry{
+			Kind:           structs.ServiceDefaults,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			Protocol:       protocol,
+		}
+	}
+
+	serviceSplitter := func(service, namespace string, mod func(*structs.ServiceSplitterConfigEntry)) *structs.ServiceSplitterConfigEntry {
+		splitter := &structs.ServiceSplitterConfigEntry{
+			Kind:           structs.ServiceSplitter,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+		}
+
+		if mod != nil {
+			mod(splitter)
+		}
+
+		return splitter
+	}
+
+	setupSubsetSplit := func(splitter *structs.ServiceSplitterConfigEntry) {
+		splitter.Splits = []structs.ServiceSplit{
+			{Weight: 90, ServiceSubset: "v1"},
+			{Weight: 10, ServiceSubset: "v2"},
+		}
+	}
+
+	proxyConfig := func(protocol string) *structs.ProxyConfigEntry {
+		return &structs.ProxyConfigEntry{
+			Kind: structs.ProxyDefaults,
+			Name: structs.ProxyConfigGlobal,
+			Config: map[string]interface{}{
+				"protocol": protocol,
+			},
+		}
+	}
+
+	serviceRouter := func(service, namespace string, routes ...structs.ServiceRoute) *structs.ServiceRouterConfigEntry {
+		entry := &structs.ServiceRouterConfigEntry{
+			Kind:           structs.ServiceRouter,
+			Name:           service,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			Routes:         routes,
+		}
+		return entry
+	}
+
+	serviceHTTPPathRoute := func(path string, dest *structs.ServiceRouteDestination) structs.ServiceRoute {
+		return structs.ServiceRoute{
+			Match: &structs.ServiceRouteMatch{
+				HTTP: &structs.ServiceRouteHTTPMatch{
+					PathExact: path,
+				},
+			},
+			Destination: dest,
+		}
+	}
+
+	routeToSubset := func(subset string) *structs.ServiceRouteDestination {
+		return &structs.ServiceRouteDestination{
+			ServiceSubset: subset,
+		}
+	}
+
+	routeToNamespace := func(namespace string) *structs.ServiceRouteDestination {
+		return &structs.ServiceRouteDestination{
+			Namespace: namespace,
+		}
+	}
+
+	cases := map[string]tcase{
+		// ensures we don't pickup the default proto for the same named
+		// service in the default namespace
+		"splitter fails without default protocol": tcase{
+			entries: []structs.ConfigEntry{
+				// this is in the wrong ns and wont count
+				serviceDefaults("main", "default", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", setupSubsetSplit)
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// ensures that we do find the service config and use it from our own ns
+		"splitter works with http protocol": tcase{
+			entries: []structs.ConfigEntry{
+				// loses out to service-defaults
+				proxyConfig("tcp"),
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", setupSubsetSplit)
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+		},
+		// basic test for namespaced defaults/splitter/resolver
+		"splitter works with http protocol (from proxy-defaults)": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", setupSubsetSplit)
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+		},
+		// ensures that validating the router finds the correct
+		// service defaults and fails it.
+		"router fails with tcp protocol": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "tcp"),
+				serviceDefaults("main", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// ensures that we pickup on the inconsistent protocols when resolving
+		// the route destinations across namespaces.
+		"router fails with inconsistent protocol of destination": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				serviceDefaults("main", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		// ensures that splitter in namespace X that "links" to a service/resolver
+		// in namespace Y prevents removal of the service defaults entry that types
+		// the traffic as http. This change would disable the advanced routing
+		"cannot remove default protocol after splitter created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "bar", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 90, Service: "main", Namespace: "foo", ServiceSubset: "v1"},
+						{Weight: 10, Service: "main", Namespace: "foo", ServiceSubset: "v2"},
+					}
+				}),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ServiceDefaults, "main", &fooMeta)
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// ensures that the global proxy defaults cannot be removed when a splitter is relying
+		// on that for the protocol to gain advanced routing features
+		"cannot remove global default protocol after splitter created": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "foo", setupSubsetSplit),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		"can remove global default protocol after splitter created if service default overrides it": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "foo", setupSubsetSplit),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, nil)
+			},
+		},
+		"cannot change to tcp protocol after splitter created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceSplitter("main", "foo", setupSubsetSplit),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceDefaults("main", "foo", "tcp")
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		"cannot remove default protocol after router created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceRouter("main", "foo", serviceHTTPPathRoute("/v1", routeToSubset("v1"))),
+			},
+			op: func(t *testing.T, s *Store) error {
+				return s.DeleteConfigEntry(0, structs.ServiceDefaults, "main", &fooMeta)
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		"cannot change to tcp protocol after router created": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),
+				serviceRouter("main", "foo", serviceHTTPPathRoute("/v1", routeToSubset("v1"))),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceDefaults("main", "foo", "tcp")
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "does not permit advanced routing or splitting behavior",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"cannot split to a service using tcp": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				serviceDefaults("other", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 90},
+						{Weight: 10, Service: "other", Namespace: "bar"},
+					}
+				})
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		"cannot route to a service using tcp": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "http"),
+				serviceDefaults("main", "bar", "tcp"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"cannot failover to a service using a different protocol": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "grpc"),
+				serviceDefaults("other", "bar", "tcp"),
+				genResolver("main", "foo"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", failoverOpt("other", "bar", ""))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		"cannot redirect to a service using a different protocol": tcase{
+			entries: []structs.ConfigEntry{
+				serviceDefaults("main", "foo", "grpc"),
+				serviceDefaults("other", "foo", "grpc"),
+				serviceDefaults("other", "bar", "tcp"),
+				genResolver("main", "foo"),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      "uses inconsistent protocols",
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"redirect to a subset that does exist is fine": tcase{
+			entries: []structs.ConfigEntry{
+				genResolver("other", "bar", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v2"))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+		},
+		"cannot redirect to a subset that does not exist": tcase{
+			entries: []structs.ConfigEntry{
+				genResolver("other", "bar", versionedSubsetsOpt()),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v3"))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      `does not have a subset named "v3"`,
+			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"cannot introduce circular resolver redirect": tcase{
+			entries: []structs.ConfigEntry{
+				genResolver("other", "bar", redirectOpt("main", "foo", "")),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      `detected circular resolver redirect`,
+			expectGraphErr: true,
+		},
+		"cannot introduce circular split": tcase{
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				serviceSplitter("other", "bar", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 100, Service: "main", Namespace: "foo"},
+					}
+				}),
+			},
+			op: func(t *testing.T, s *Store) error {
+				entry := serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
+					splitter.Splits = []structs.ServiceSplit{
+						{Weight: 100, Service: "other", Namespace: "bar"},
+					}
+				})
+				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+			},
+			expectErr:      `detected circular reference`,
+			expectGraphErr: true,
+		},
+	}
+
+	for name, tc := range cases {
+		name := name
+		tc := tc
+
+		t.Run(name, func(t *testing.T) {
+			s := testStateStore(t)
+			require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, false))
+			require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "bar"}, false))
+
+			for _, entry := range tc.entries {
+				// ensure we normalize the entries - this would normally be done in RPC code
+				require.NoError(t, entry.Normalize())
+				require.NoError(t, s.EnsureConfigEntry(1, entry, entry.GetEnterpriseMeta()))
+			}
+
+			err := tc.op(t, s)
+			if tc.expectErr != "" {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), tc.expectErr)
+				_, ok := err.(*structs.ConfigEntryGraphError)
+				if tc.expectGraphErr {
+					require.True(t, ok, "%T is not a *ConfigEntryGraphError", err)
+				} else {
+					require.False(t, ok, "did not expect a *ConfigEntryGraphError here: %v", err)
+				}
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}

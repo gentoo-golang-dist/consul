@@ -1,3 +1,5 @@
+// +build consulent
+
 package consul
 
 import (
@@ -8,13 +10,14 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
 func TestGossipSyncer_syncGossip(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -110,6 +113,7 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 }
 
 func TestGossipSyncer_updateArea(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -179,6 +183,7 @@ func TestGossipSyncer_updateArea(t *testing.T) {
 }
 
 func TestGossipSyncer_retryJoinArea(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()

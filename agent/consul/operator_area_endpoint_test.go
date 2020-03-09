@@ -1,3 +1,5 @@
+// +build consulent
+
 package consul
 
 import (
@@ -8,13 +10,14 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/consul/testutil/retry"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
 func TestOperator_AreaApply(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -105,6 +108,7 @@ func TestOperator_AreaApply(t *testing.T) {
 }
 
 func TestOperator_AreaApply_ACLDeny(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true
@@ -175,6 +179,7 @@ func TestOperator_AreaApply_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaList(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -220,6 +225,7 @@ func TestOperator_AreaList(t *testing.T) {
 }
 
 func TestOperator_AreaList_ACLDeny(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true
@@ -289,6 +295,7 @@ func TestOperator_AreaList_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaGet(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -335,6 +342,7 @@ func TestOperator_AreaGet(t *testing.T) {
 }
 
 func TestOperator_AreaGet_ACLDeny(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true
@@ -405,6 +413,7 @@ func TestOperator_AreaGet_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaMembers(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -452,6 +461,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 }
 
 func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true
@@ -523,6 +533,7 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaJoin(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -576,6 +587,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 }
 
 func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
 		c.ACLsEnabled = true

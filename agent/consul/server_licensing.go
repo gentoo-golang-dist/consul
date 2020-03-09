@@ -1,12 +1,16 @@
+// +build consulent
+
 package consul
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
+	"golang.org/x/time/rate"
 )
 
 func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
@@ -29,6 +33,7 @@ func (s *Server) License() (*license.License, error) {
 func (s *Server) initLicensing() error {
 	licenseConfig := license.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
+		IsServer:                true,
 		ErrorFn:                 s.licenseError,
 		PropagateFn:             s.propagateLicense,
 	}
@@ -57,12 +62,45 @@ func (s *Server) licenseStats() map[string]string {
 	return nil
 }
 
+type serverShutdownCtx struct {
+	srv *Server
+}
+
+func (ctx *serverShutdownCtx) Deadline() (deadline time.Time, ok bool) {
+	// zero value of time.Time and ok are what we want here
+	return
+}
+
+func (ctx *serverShutdownCtx) Done() <-chan struct{} {
+	return ctx.srv.shutdownCh
+}
+
+func (ctx *serverShutdownCtx) Err() error {
+	select {
+	case <-ctx.srv.shutdownCh:
+		return context.Canceled
+	default:
+		return nil
+	}
+}
+
+func (ctx *serverShutdownCtx) Value(key interface{}) interface{} {
+	return nil
+}
+
 func (s *Server) licenseMonitor() {
+	limiter := rate.NewLimiter(1, 1.0)
+	var ctx context.Context = &serverShutdownCtx{srv: s}
+
 	var lastLic string = ""
 	for {
+		if err := limiter.Wait(ctx); err != nil {
+			return
+		}
+
 		update, lic, err := s.waitForLicenseUpdate(lastLic)
 		if err != nil {
-			s.logger.Printf("[WARN] consul: License syncing error (will retry): %v", err)
+			s.logger.Warn("License syncing error (will retry)", "error", err)
 			select {
 			case <-s.shutdownCh:
 				return
@@ -73,7 +111,7 @@ func (s *Server) licenseMonitor() {
 		if update {
 			_, err := s.licenseManager.SetLicense(lic.Signed)
 			if err != nil {
-				s.logger.Printf("[ERR] license: failed to set the license: %v", err)
+				s.logger.Error("failed to set the license", "error", err)
 			} else {
 				lastLic = lic.Signed
 			}
@@ -164,7 +202,10 @@ func (s *Server) propagateLicense(lic *license.License, signedBlob string) error
 			// it was applied to raft and just the user event failed. The other clients/servers should
 			// pick up the new license the next time they poll
 			if err := segment.UserEvent(license.LicenseUpdateEvent, []byte{}, false); err != nil {
-				s.logger.Printf("[WARN] license: failed to broadcast new license event on segment %q: %v", name, err)
+				s.logger.Warn("failed to broadcast new license event on segment",
+					"segment", name,
+					"error", err,
+				)
 			}
 		}
 	}

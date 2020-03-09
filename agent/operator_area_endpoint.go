@@ -1,3 +1,5 @@
+// +build consulent
+
 package agent
 
 import (
@@ -26,7 +28,7 @@ func (s *HTTPServer) operatorAreaCreate(resp http.ResponseWriter, req *http.Requ
 	args.Op = structs.AreaCreate
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
-	if err := decodeBody(req, &args.Area, nil); err != nil {
+	if err := decodeBody(req.Body, &args.Area); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
 		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
 		return nil, nil
@@ -61,7 +63,7 @@ func (s *HTTPServer) operatorAreaUpdate(areaID types.AreaID, resp http.ResponseW
 	args.Op = structs.AreaUpdate
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
-	if err := decodeBody(req, &args.Area, nil); err != nil {
+	if err := decodeBody(req.Body, &args.Area); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
 		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
 		return nil, nil
@@ -181,7 +183,7 @@ func (s *HTTPServer) operatorAreaJoin(areaID types.AreaID, resp http.ResponseWri
 	args.ID = areaID
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
-	if err := decodeBody(req, &args.Join, nil); err != nil {
+	if err := decodeBody(req.Body, &args.Join); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
 		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
 		return nil, nil

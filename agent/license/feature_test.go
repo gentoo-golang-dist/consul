@@ -1,9 +1,12 @@
+// +build consulent
+
 package license
 
 import (
 	"encoding/json"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func Test_Features(t *testing.T) {
@@ -16,6 +19,7 @@ func Test_Features(t *testing.T) {
 		FeatureNetworkSegments,
 		FeatureRedundancyZone,
 		FeatureAdvancedFederation,
+		FeatureNamespaces,
 	}
 
 	for _, f := range expected_features {

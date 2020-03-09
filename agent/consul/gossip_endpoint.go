@@ -1,3 +1,5 @@
+// +build consulent
+
 // The gossip endpoint is a special non-RPC endpoint that supports virtual
 // "gossip networks" over Consul's stream handler. This is used to support
 // Consul's network areas and simplifies their operation by only requiring
@@ -30,12 +32,12 @@ func (g *GossipDialer) DialTimeout(datacenter string, addr string, timeout time.
 
 	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout, g.tlsFunc(datacenter))
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to %q: %v", addr, err)
+		return nil, err
 	}
 
 	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("failed to write stream type: %v", err)
+		return nil, err
 	}
 
 	return conn, nil
@@ -56,9 +58,9 @@ func (s *Server) handleGossipConn(conn net.Conn) {
 			// treat unknown tag errors special and don't spam the
 			// logs.
 			if strings.Contains(err.Error(), "no area found for tag") {
-				s.logger.Printf("[DEBUG] consul.rpc: Ignored gossip message: %v %s", err, logConn(conn))
+				s.logger.Debug("Ignored gossip message", "conn", logConn(conn), "error", err)
 			} else {
-				s.logger.Printf("[ERR] consul.rpc: Gossip RPC error: %v %s", err, logConn(conn))
+				s.logger.Error("Gossip RPC error", "conn", logConn(conn), "error", err)
 			}
 		}
 	}()

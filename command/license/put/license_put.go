@@ -1,4 +1,6 @@
-package get
+// +build consulent
+
+package put
 
 import (
 	"flag"

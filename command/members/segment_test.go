@@ -1,4 +1,4 @@
-// +build ent
+// +build consulent
 
 package members
 
@@ -8,13 +8,16 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/lib/freeport"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/mitchellh/cli"
 )
 
 func TestSegment_Members(t *testing.T) {
 	t.Parallel()
-	ports := freeport.GetT(t, 2)
+
+	ports := freeport.MustTake(2)
+	defer freeport.Return(ports)
+
 	hclConfig := `
 	bind_addr = "127.0.0.1"
 	advertise_addr = "127.0.0.1"
@@ -38,7 +41,7 @@ func TestSegment_Members(t *testing.T) {
 			port = ` + strconv.Itoa(ports[1]) + `
 		}
 	]`
-	a1 := agent.NewTestAgent(t.Name(), hclConfig)
+	a1 := agent.NewTestAgent(t, t.Name(), hclConfig)
 	defer a1.Shutdown()
 
 	// Not specifying a segment
@@ -114,7 +117,7 @@ func TestSegment_Members(t *testing.T) {
 		server = false
 		bootstrap = false
 		segment = "alpha"`
-	a2 := agent.NewTestAgent(t.Name(), clientHclConfig)
+	a2 := agent.NewTestAgent(t, t.Name(), clientHclConfig)
 	defer a2.Shutdown()
 
 	_, err := a2.JoinLAN([]string{a1.SegmentAddr("alpha")})

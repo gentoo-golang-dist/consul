@@ -1,4 +1,4 @@
-// +build ent
+// +build consulent
 
 package consul
 
@@ -10,6 +10,8 @@ import (
 	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 )
 
 const (
@@ -35,6 +37,7 @@ func (c *Client) License() (*license.License, error) {
 func (c *Client) initLicensing() error {
 	licenseConfig := license.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
+		IsServer:                false,
 		ErrorFn:                 c.licenseError,
 		PropagateFn:             nil,
 	}
@@ -62,19 +65,19 @@ func (c *Client) licenseStats() map[string]string {
 	return nil
 }
 
-func (c *Client) pollLicense(lastSigned string) string {
+func (c *Client) pollLicense(logger hclog.Logger, lastSigned string) string {
 	var args = structs.LicenseGetRequest{Datacenter: c.config.Datacenter}
 	var rpcReply structs.StoredLicense
 
 	if err := c.RPC("Operator.LicenseGetSigned", &args, &rpcReply); err != nil {
-		c.logger.Printf("[ERR] license: Failed to retrieve the current license: %v", err)
+		logger.Error("Failed to retrieve the current license", "error", err)
 		return lastSigned
 	}
 
 	if rpcReply.Signed != "" && rpcReply.Signed != lastSigned {
 		_, err := c.licenseManager.SetLicense(rpcReply.Signed)
 		if err != nil {
-			c.logger.Printf("[ERR] license: Failed to set the current license: %v", err)
+			logger.Error("Failed to set the current license", "error", err)
 			return lastSigned
 		}
 		return rpcReply.Signed
@@ -112,6 +115,7 @@ func (c *Client) calcPollTime(min, max time.Duration) time.Duration {
 }
 
 func (c *Client) licenseMonitor() {
+	licenseLogger := c.logger.Named(logging.License)
 	lastSigned := ""
 	for {
 		select {
@@ -119,7 +123,7 @@ func (c *Client) licenseMonitor() {
 		// in that case we get a little more aggressive and choose a
 		// random interval between 0 - <license expiration>
 		case <-time.After(c.calcPollTime(6*time.Hour, 24*time.Hour)):
-			lastSigned = c.pollLicense(lastSigned)
+			lastSigned = c.pollLicense(licenseLogger, lastSigned)
 		case <-c.licenseUpdateCh:
 			select {
 			// 0-1m jitter up until we have more nodes than scaleThreshold (64)
@@ -137,7 +141,7 @@ func (c *Client) licenseMonitor() {
 			// 20 minutes was chosen as a max time because our temporary licenses last 30 minutes and the
 			// goal was to ensure that the license propagated everywhere before the license could expire
 			case <-time.After(c.calcScaledInterval(time.Minute, time.Minute*20)):
-				lastSigned = c.pollLicense(lastSigned)
+				lastSigned = c.pollLicense(licenseLogger, lastSigned)
 			case <-c.shutdownCh:
 				return
 			}

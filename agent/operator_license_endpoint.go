@@ -1,3 +1,5 @@
+// +build consulent
+
 package agent
 
 import (
@@ -8,6 +10,23 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 )
+
+func (s *HTTPServer) operatorLicenseReset(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var args structs.LicenseResetRequest
+	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.Token)
+
+	var reply api.LicenseReply
+
+	if err := s.agent.RPC("Operator.LicenseReset", &args, &reply); err != nil {
+		return nil, err
+	}
+
+	if len(reply.Warnings) > 0 {
+		return nil, BadRequestError{reply.Warnings[0]}
+	}
+	return reply, nil
+}
 
 func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.LicensePutRequest
@@ -67,6 +86,8 @@ func (s *HTTPServer) OperatorLicenseGeneral(resp http.ResponseWriter, req *http.
 		return s.operatorLicensePut(resp, req)
 	case "GET":
 		return s.operatorLicenseGet(resp, req)
+	case "DELETE":
+		return s.operatorLicenseReset(resp, req)
 	default:
 		return nil, MethodNotAllowedError{req.Method, []string{"PUT", "GET"}}
 	}

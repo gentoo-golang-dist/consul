@@ -1,3 +1,5 @@
+// +build consulent
+
 package license
 
 import (
@@ -23,7 +25,7 @@ func (c *cmd) Help() string {
 	return flags.Usage(help, nil)
 }
 
-const synopsis = "Get/Put the Consul Enterprise license"
+const synopsis = "Get/Put/Reset the Consul Enterprise license"
 const help = `
 Usage: consul license <subcommand> [options] [args]
 
@@ -46,6 +48,10 @@ Usage: consul license <subcommand> [options] [args]
   Retrieve the current license:
 
       $ consul license get
+
+  Reset the current license:
+
+      $ consul license reset
 
   For more examples, ask for subcommand help or view the documentation.
 `

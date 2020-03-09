@@ -1,15 +1,15 @@
-// +build ent
+// +build consulent
 
 package sentinel
 
 import (
-	"log"
-	"os"
 	"testing"
+
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func TestSentinelRules(t *testing.T) {
-	logger := log.New(os.Stderr, "", log.LstdFlags)
+	logger := testutil.Logger(t)
 	sentinel := New(logger)
 	enforcementLevel := "hard-mandatory"
 
@@ -54,6 +54,11 @@ func TestSentinelRules(t *testing.T) {
 			desc:           "Map entry test",
 			expectedResult: true,
 			injectedData:   map[string]interface{}{"tags": map[string]string{"foo": "bar"}},
+		},
+		{
+			policy:         "\nimport \"http\" \nmain = rule { true } \n",
+			desc:           "HTTP import disabled",
+			expectedResult: false,
 		},
 	}
 

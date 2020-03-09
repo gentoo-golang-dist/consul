@@ -1,4 +1,5 @@
-// +build dev
+// +build consulent
+// +build consuldev
 
 package license
 

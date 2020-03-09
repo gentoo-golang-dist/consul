@@ -1,3 +1,5 @@
+// +build consulent
+
 package consul
 
 import (
@@ -7,13 +9,14 @@ import (
 
 	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/consul/testutil/retry"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/raft"
 )
 
 func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
+	maybeSkipEntTest(t)
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
@@ -66,6 +69,7 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -295,6 +299,7 @@ func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -485,6 +490,7 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -506,6 +512,9 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	joinLAN(t, s2, s1)
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc1")
 
 	setVersion := func(version string, server *Server) {
 		state := s1.fsm.State()
@@ -553,6 +562,7 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
+	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true

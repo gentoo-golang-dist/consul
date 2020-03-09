@@ -1,0 +1,84 @@
+// +build consulent
+
+package xds
+
+import (
+	"path"
+	"sort"
+	"testing"
+
+	"github.com/hashicorp/consul/agent/proxycfg"
+
+	envoy "github.com/envoyproxy/go-control-plane/envoy/api/v2"
+	"github.com/hashicorp/consul/sdk/testutil"
+	testinf "github.com/mitchellh/go-testing-interface"
+	"github.com/stretchr/testify/require"
+)
+
+func TestClustersFromSnapshot_Enterprise(t *testing.T) {
+	tests := []struct {
+		name   string
+		create func(t testinf.T) *proxycfg.ConfigSnapshot
+		// Setup is called before the test starts. It is passed the snapshot from
+		// create func and is allowed to modify it in any way to setup the
+		// test input.
+		setup              func(snap *proxycfg.ConfigSnapshot)
+		overrideGoldenName string
+	}{
+		{
+			name:   "enterprise-simple-namespaced",
+			create: proxycfg.TestConfigSnapshot_Enterprise,
+		},
+		{
+			name:   "enterprise-mesh-gateway",
+			create: proxycfg.TestConfigSnapshotMeshGateway_Enterprise,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require := require.New(t)
+
+			// Sanity check default with no overrides first
+			snap := tt.create(t)
+
+			if tt.setup != nil {
+				tt.setup(snap)
+			}
+
+			// We need to replace the TLS certs with deterministic ones to make golden
+			// files workable. Note we don't update these otherwise they'd change
+			// golden files for every test case and so not be any use!
+			if snap.ConnectProxy.Leaf != nil {
+				snap.ConnectProxy.Leaf.CertPEM = golden(t, "test-leaf-cert", "")
+				snap.ConnectProxy.Leaf.PrivateKeyPEM = golden(t, "test-leaf-key", "")
+			}
+			if snap.Roots != nil {
+				snap.Roots.Roots[0].RootCert = golden(t, "test-root-cert", "")
+			}
+
+			// Need server just for logger dependency
+			logger := testutil.Logger(t)
+			s := Server{
+				Logger: logger,
+			}
+
+			clusters, err := s.clustersFromSnapshot(snap, "my-token")
+			require.NoError(err)
+			sort.Slice(clusters, func(i, j int) bool {
+				return clusters[i].(*envoy.Cluster).Name < clusters[j].(*envoy.Cluster).Name
+			})
+			r, err := createResponse(ClusterType, "00000001", "00000001", clusters)
+			require.NoError(err)
+
+			gotJSON := responseToJSON(t, r)
+
+			gName := tt.name
+			if tt.overrideGoldenName != "" {
+				gName = tt.overrideGoldenName
+			}
+
+			require.JSONEq(golden(t, path.Join("clusters", gName), gotJSON), gotJSON)
+		})
+	}
+}

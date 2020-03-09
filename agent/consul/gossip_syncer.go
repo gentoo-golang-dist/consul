@@ -1,3 +1,5 @@
+// +build consulent
+
 // The gossip syncer is responsible for syncing the gossip network with the
 // areas defined in the state store.
 package consul
@@ -30,22 +32,26 @@ const gossipSyncWait = 30 * time.Second
 func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresses []string) {
 	ticker := time.NewTicker(s.config.SerfFloodInterval)
 	defer ticker.Stop()
-	defer s.logger.Printf("[DEBUG] consul: Retry join for area %q complete", areaID)
+	defer s.logger.Debug("Retry join for area complete", "area", areaID)
 
 	for {
 		for _, member := range cluster.Members() {
 			if ok, server := metadata.IsConsulServer(member); ok {
 				if server.Datacenter != s.config.Datacenter {
-					s.logger.Printf("[DEBUG] consul: Retry join for area %q found existing peer %q",
-						areaID, server.Name)
+					s.logger.Debug("Retry join for area found existing peer",
+						"area", areaID,
+						"peer", server.Name,
+					)
 					return
 				}
 			}
 		}
 
 		if n, _ := cluster.Join(addresses, true); n > 0 {
-			s.logger.Printf("[DEBUG] consul: Retry join for %q joined %d peers",
-				areaID, n)
+			s.logger.Debug("Retry join for area joined peers",
+				"area", areaID,
+				"num_peers", n,
+			)
 			return
 		}
 
@@ -65,7 +71,7 @@ func (s *Server) retryJoinArea(areaID types.AreaID, cluster *serf.Serf, addresse
 func (s *Server) syncGossip() {
 	for {
 		if err := s.syncGossipAreasAndBlock(); err != nil {
-			s.logger.Printf("[WARN] consul: Gossip area sync error (will retry): %v", err)
+			s.logger.Warn("Gossip area sync error (will retry)", "error", err)
 			select {
 			case <-s.shutdownCh:
 				return
@@ -185,7 +191,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 		if _, ok := index[areaID]; !ok {
 			if cluster, ok := s.gossipNetwork.GetArea(areaID); ok {
 				if err := cluster.Leave(); err != nil {
-					s.logger.Printf("[WARN] Could not leave area %q: %v", areaID, err)
+					s.logger.Warn("Could not leave area", "area", areaID, "error", err)
 				}
 
 				if err := s.gossipNetwork.RemoveArea(areaID); err != nil {
@@ -199,12 +205,15 @@ func (s *Server) syncGossipAreasAndBlock() error {
 				if !s.config.DevMode {
 					path := s.serfSnapshotPath(areaID)
 					if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-						s.logger.Printf("[WARN] Could not remove snapshot %q for area %q: %v",
-							path, areaID, err)
+						s.logger.Warn("Could not remove snapshot for area",
+							"snapshot", path,
+							"area", areaID,
+							"error", err,
+						)
 					}
 				}
 
-				s.logger.Printf("[DEBUG] Removed area %q from gossip network", areaID)
+				s.logger.Debug("Removed area from gossip network", "area", areaID)
 			}
 		}
 	}
@@ -249,7 +258,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 				go s.retryJoinArea(areaID, cluster, addresses)
 			}
 
-			s.logger.Printf("[DEBUG] Added area %q to gossip network", areaID)
+			s.logger.Debug("Added area to gossip network", "area", areaID)
 		} else {
 			// Area already exists, so update its config in the gossip network and router
 			if err := s.gossipNetwork.UpdateArea(areaID, area); err != nil {
@@ -260,7 +269,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 				return err
 			}
 
-			s.logger.Printf("[DEBUG] Updated area %q in gossip network", areaID)
+			s.logger.Debug("Updated area in gossip network", "area", areaID)
 		}
 	}
 

@@ -1,4 +1,4 @@
-// +build ent
+// +build consulent
 
 package agent
 
@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/consul/lib/freeport"
+	"github.com/hashicorp/consul/sdk/freeport"
 )
 
 func TestSegment_Keyring(t *testing.T) {
@@ -16,7 +16,9 @@ func TestSegment_Keyring(t *testing.T) {
 
 	// Should be no configured keyring file by default.
 	t.Run("no keys", func(t *testing.T) {
-		ports := freeport.GetT(t, 1)
+		ports := freeport.MustTake(1)
+		defer freeport.Return(ports)
+
 		hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"
@@ -29,8 +31,7 @@ func TestSegment_Keyring(t *testing.T) {
 			segments = [{ name = "alpha"
 	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
 
-		a1 := &TestAgent{Name: t.Name(), HCL: hclConfig}
-		a1.Start()
+		a1 := NewTestAgent(t, t.Name(), hclConfig)
 		defer a1.Shutdown()
 
 		c1 := a1.consulConfig()
@@ -57,7 +58,9 @@ func TestSegment_Keyring(t *testing.T) {
 	// Server should auto-load LAN and WAN keyring files, and apply the LAN
 	// key to the segment.
 	t.Run("server with keys", func(t *testing.T) {
-		ports := freeport.GetT(t, 1)
+		ports := freeport.MustTake(1)
+		defer freeport.Return(ports)
+
 		hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"
@@ -69,8 +72,7 @@ func TestSegment_Keyring(t *testing.T) {
 			}
 			segments = [{ name = "alpha"
 	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
-		a2 := &TestAgent{Name: t.Name(), HCL: hclConfig, Key: key}
-		a2.Start()
+		a2 := NewTestAgentWithFields(t, true, TestAgent{HCL: hclConfig, Key: key})
 		defer a2.Shutdown()
 
 		c2 := a2.consulConfig()

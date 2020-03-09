@@ -1,10 +1,11 @@
+// +build consulent
+
 package license
 
 import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/api"
 	"github.com/mitchellh/cli"
 )
@@ -35,7 +36,7 @@ func OutputLicenseReply(ui cli.Ui, resp *api.LicenseReply) int {
 	}
 }
 
-func outputLicenseInfo(ui cli.Ui, lic *license.License, expired bool) {
+func outputLicenseInfo(ui cli.Ui, lic *api.License, expired bool) {
 	ui.Output(fmt.Sprintf("License ID: %s", lic.LicenseID))
 	ui.Output(fmt.Sprintf("Customer ID: %s", lic.CustomerID))
 	if expired {
@@ -43,12 +44,13 @@ func outputLicenseInfo(ui cli.Ui, lic *license.License, expired bool) {
 	} else {
 		ui.Output(fmt.Sprintf("Expires At: %s", lic.ExpirationTime.String()))
 	}
+	ui.Output(fmt.Sprintf("Terminates At: %s", lic.TerminationTime.String()))
 	ui.Output(fmt.Sprintf("Datacenter: %s", lic.InstallationID))
 	if pkg, ok := lic.Flags["package"].(string); ok {
 		ui.Output(fmt.Sprintf("Package: %s", pkg))
 	}
 	ui.Output("Licensed Features:")
-	for _, f := range lic.Features.List() {
-		ui.Output(fmt.Sprintf("\t%s", f.String()))
+	for _, f := range lic.Features {
+		ui.Output(fmt.Sprintf("\t%s", f))
 	}
 }

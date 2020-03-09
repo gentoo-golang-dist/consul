@@ -1,13 +1,16 @@
+// +build consulent
+
 package license
 
 import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"log"
 	"sync/atomic"
 	"time"
 
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing"
 	"golang.org/x/crypto/ed25519"
 )
@@ -30,6 +33,9 @@ type licenseLog struct {
 }
 
 type LicenseManager struct {
+	// Initial license, potentially being used for later reset
+	initialLicenseString string
+
 	// Expanded/parsed License
 	license *License
 
@@ -56,7 +62,7 @@ type LicenseManager struct {
 	// Channel used for retrieving the current license in a safe way
 	licenseCh chan *License
 
-	logger *log.Logger
+	logger hclog.Logger
 
 	// channel for synchronizing license manager logging including checking
 	logCh chan *licenseLog
@@ -69,11 +75,12 @@ type LicensingConfig struct {
 	AdditionalPublicKeys    ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
+	IsServer                bool
 	ErrorFn                 func(*License, string)
 	PropagateFn             func(*License, string) error
 }
 
-func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
+func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string, error) {
 	if pkg == "" {
 		pkg = temporaryLicensePackage
 	}
@@ -83,7 +90,7 @@ func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
 		CustomerID:     temporaryLicenseID,
 		IssueTime:      now,
 		StartTime:      now.Add(temporaryLicenseStartOffset),
-		ExpirationTime: now.Add(temporaryLicenseDuration),
+		ExpirationTime: now.Add(duration),
 		Product:        productName,
 		InstallationID: "*",
 		Flags: map[string]interface{}{
@@ -105,17 +112,22 @@ func tempLicense(pkg string) (ed25519.PublicKey, string, error) {
 	return publicKey, signed, nil
 }
 
-func NewLicenseManager(logger *log.Logger, conf *LicensingConfig) (*LicenseManager, error) {
-	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage)
+func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseManager, error) {
+	duration := temporaryClientLicenseDuration
+	if conf.IsServer {
+		duration = temporaryServerLicenseDuration
+	}
+	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage, duration)
 
 	manager := &LicenseManager{
-		logger:           logger,
-		features:         0,
-		previousFeatures: 0,
-		errorFn:          conf.ErrorFn,
-		propagateFn:      conf.PropagateFn,
-		licenseCh:        make(chan *License),
-		logCh:            make(chan *licenseLog),
+		logger:                  logger.Named(logging.License),
+		initialLicenseString:    signedTemp,
+		features:                0,
+		previousFeatures:        0,
+		errorFn:                 conf.ErrorFn,
+		propagateFn:             conf.PropagateFn,
+		licenseCh:               make(chan *License),
+		logCh:                   make(chan *licenseLog),
 		expirationCheckInterval: conf.ExpirationCheckInterval,
 	}
 
@@ -156,17 +168,17 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 					// still need atomics for the writes though
 					atomic.StoreUint32(&mgr.previousFeatures, uint32(prev))
 					atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features))
-					mgr.logger.Printf("[INFO] license: Consul license updated")
+					mgr.logger.Info("Consul license updated")
 				} else {
 					// this really shouldn't happen as we will already have validated that the license was
 					// a consul license in the watcher callback func
-					mgr.logger.Printf("[ERR] license: error loading Consul license: %v", err)
+					mgr.logger.Error("error loading Consul license", "error", err)
 				}
 			}
 
 		case err := <-mgr.watcher.ErrorCh():
 			// This only happens after the hard termination time has been reached
-			mgr.logger.Printf("[ERR] license: %s", err.Error())
+			mgr.logger.Error("licensing error ", "error", err.Error())
 
 			// blow away our current features
 			atomic.StoreUint32(&mgr.features, 0)
@@ -187,18 +199,16 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 		case license := <-mgr.watcher.WarningCh():
 			// the license is emitted over the warning chan when its close to or has expired.
 			if license.ExpirationTime.After(time.Now()) {
-				mgr.logger.Printf("[WARN] license: expiration time: %v, time left: %v", license.ExpirationTime.Round(time.Second), license.ExpirationTime.Sub(time.Now()).Round(time.Second))
+				mgr.logger.Warn("license close to expiration",
+					"expiration_time", license.ExpirationTime.Round(time.Second),
+					"time_left", license.ExpirationTime.Sub(time.Now()).Round(time.Second).String(),
+				)
 			} else {
-				mgr.logger.Printf("[ERR] license expired at %v", license.ExpirationTime.Round(time.Second))
+				mgr.logger.Error("license expired", "expiration_time", license.ExpirationTime.Round(time.Second))
 			}
 
 		case logmsg := <-mgr.logCh:
-			lastTime := logTimes[logmsg.message]
-			now := time.Now()
-			if now.Sub(lastTime) > logmsg.quietPeriod {
-				mgr.logger.Printf("[%s] license: %s", logmsg.level, logmsg.message)
-				logTimes[logmsg.message] = now
-			}
+			mgr.logMessage(logTimes, logmsg)
 		case <-cancelCh:
 			mgr.watcher.Stop()
 			return
@@ -217,6 +227,12 @@ func (mgr *LicenseManager) License() (*License, error) {
 
 func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Duration) {
 	return mgr.watcher.IsWarning(expirationTime)
+}
+
+// ResetLicense will reset the license to the builtin one if it is still valid.
+// If the builtin license is invalid, the current license stays active.
+func (mgr *LicenseManager) ResetLicense() (*License, error) {
+	return mgr.SetLicense(mgr.initialLicenseString)
 }
 
 func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
@@ -315,4 +331,27 @@ func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string
 	}
 
 	return ret
+}
+
+func (mgr *LicenseManager) logMessage(logTimes map[string]time.Time, logmsg *licenseLog) {
+	lastTime := logTimes[logmsg.message]
+	now := time.Now()
+	if now.Sub(lastTime) > logmsg.quietPeriod {
+		switch logging.LevelFromString(logmsg.level) {
+		case hclog.Trace:
+			mgr.logger.Trace(logmsg.message)
+		case hclog.Debug:
+			mgr.logger.Debug(logmsg.message)
+		case hclog.Info:
+			mgr.logger.Info(logmsg.message)
+		case hclog.Warn:
+			mgr.logger.Warn(logmsg.message)
+		case hclog.Error:
+			mgr.logger.Error(logmsg.message)
+		default:
+			mgr.logger.Info(logmsg.message)
+		}
+
+		logTimes[logmsg.message] = now
+	}
 }

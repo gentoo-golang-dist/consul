@@ -1,0 +1,420 @@
+// +build consulent
+
+package state
+
+import (
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/stretchr/testify/require"
+)
+
+var (
+	testDeletedAt time.Time = time.Date(2019, 9, 15, 12, 0, 0, 0, time.UTC)
+)
+
+func insertTestNamespaces(t *testing.T, s *Store) {
+	t.Helper()
+
+	// these are defined in acl_test.go but we want to inject
+	// the policies and roles so we can link against them
+	setupGlobalManagement(t, s)
+	setupExtraPoliciesAndRoles(t, s)
+
+	// expressly NOT using the NamespaceWrite method on the
+	// state store to avoid circular dependencies in tests
+	// write test requiring the ability to read and a read
+	// test requiring the ability to write.
+	tx := s.db.Txn(true)
+	defer tx.Abort()
+	err := tx.Insert(namespaceTableName, &agentpb.Namespace{
+		Name:        "no-acls",
+		CreateIndex: 4,
+		ModifyIndex: 4,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+		Name:        "deleted",
+		DeletedAt:   &testDeletedAt,
+		CreateIndex: 5,
+		ModifyIndex: 5,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+		Name: "acl-policy-defaults",
+		ACLs: &agentpb.NamespaceACLConfig{
+			PolicyDefaults: []agentpb.ACLLink{
+				agentpb.ACLLink{ID: testPolicyID_A},
+				agentpb.ACLLink{ID: testPolicyID_C},
+			},
+		},
+		CreateIndex: 6,
+		ModifyIndex: 6,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+		Name: "acl-role-defaults",
+		ACLs: &agentpb.NamespaceACLConfig{
+			RoleDefaults: []agentpb.ACLLink{
+				agentpb.ACLLink{ID: testRoleID_A},
+				agentpb.ACLLink{ID: testRoleID_B},
+			},
+		},
+		CreateIndex: 7,
+		ModifyIndex: 7,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+		Name: "acl-role-and-policy-defaults",
+		ACLs: &agentpb.NamespaceACLConfig{
+			PolicyDefaults: []agentpb.ACLLink{
+				agentpb.ACLLink{ID: testPolicyID_A},
+				agentpb.ACLLink{ID: testPolicyID_C},
+			},
+			RoleDefaults: []agentpb.ACLLink{
+				agentpb.ACLLink{ID: testRoleID_A},
+				agentpb.ACLLink{ID: testRoleID_B},
+			},
+		},
+		CreateIndex: 8,
+		ModifyIndex: 8,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert("index", &IndexEntry{namespaceTableName, 8})
+	require.NoError(t, err)
+	tx.Commit()
+}
+
+func testNamespaceStore(t *testing.T) *Store {
+	t.Helper()
+	s := testStateStore(t)
+	insertTestNamespaces(t, s)
+	return s
+}
+
+func TestStateStore_Namespace_Read(t *testing.T) {
+	t.Parallel()
+
+	t.Run("no-acls", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+		idx, ns, err := s.NamespaceRead(nil, "no-acls")
+		require.NoError(t, err)
+		require.Equal(t, uint64(4), idx)
+		require.Equal(t, "no-acls", ns.Name)
+		require.Nil(t, ns.ACLs)
+		require.Nil(t, ns.DeletedAt)
+		require.Equal(t, uint64(4), ns.CreateIndex)
+		require.Equal(t, uint64(4), ns.ModifyIndex)
+	})
+
+	t.Run("deleted", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+		idx, ns, err := s.NamespaceRead(nil, "deleted")
+		require.NoError(t, err)
+		require.Equal(t, uint64(5), idx)
+		require.Equal(t, "deleted", ns.Name)
+		require.Nil(t, ns.ACLs)
+		require.Equal(t, &testDeletedAt, ns.DeletedAt)
+		require.Equal(t, uint64(5), ns.CreateIndex)
+		require.Equal(t, uint64(5), ns.ModifyIndex)
+	})
+
+	t.Run("acl-policy-defaults", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+		idx, ns, err := s.NamespaceRead(nil, "acl-policy-defaults")
+		require.NoError(t, err)
+		require.Equal(t, uint64(6), idx)
+		require.Equal(t, "acl-policy-defaults", ns.Name)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 2)
+		require.Equal(t, testPolicyID_A, ns.ACLs.PolicyDefaults[0].ID)
+		require.Equal(t, "node-read", ns.ACLs.PolicyDefaults[0].Name)
+		require.Equal(t, testPolicyID_C, ns.ACLs.PolicyDefaults[1].ID)
+		require.Equal(t, "acl-read", ns.ACLs.PolicyDefaults[1].Name)
+		require.Empty(t, ns.ACLs.RoleDefaults)
+		require.Nil(t, ns.DeletedAt)
+		require.Equal(t, uint64(6), ns.CreateIndex)
+		require.Equal(t, uint64(6), ns.ModifyIndex)
+	})
+
+	t.Run("acl-role-defaults", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+		idx, ns, err := s.NamespaceRead(nil, "acl-role-defaults")
+		require.NoError(t, err)
+		require.Equal(t, uint64(7), idx)
+		require.Equal(t, "acl-role-defaults", ns.Name)
+		require.NotNil(t, ns.ACLs)
+		require.Empty(t, ns.ACLs.PolicyDefaults)
+		require.Len(t, ns.ACLs.RoleDefaults, 2)
+		require.Equal(t, testRoleID_A, ns.ACLs.RoleDefaults[0].ID)
+		require.Equal(t, "node-read-role", ns.ACLs.RoleDefaults[0].Name)
+		require.Equal(t, testRoleID_B, ns.ACLs.RoleDefaults[1].ID)
+		require.Equal(t, "agent-read-role", ns.ACLs.RoleDefaults[1].Name)
+		require.Nil(t, ns.DeletedAt)
+		require.Equal(t, uint64(7), ns.CreateIndex)
+		require.Equal(t, uint64(7), ns.ModifyIndex)
+	})
+
+	t.Run("acl-role-and-policy-defaults", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+		idx, ns, err := s.NamespaceRead(nil, "acl-role-and-policy-defaults")
+		require.NoError(t, err)
+		require.Equal(t, uint64(8), idx)
+		require.Equal(t, "acl-role-and-policy-defaults", ns.Name)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 2)
+		require.Equal(t, testPolicyID_A, ns.ACLs.PolicyDefaults[0].ID)
+		require.Equal(t, "node-read", ns.ACLs.PolicyDefaults[0].Name)
+		require.Equal(t, testPolicyID_C, ns.ACLs.PolicyDefaults[1].ID)
+		require.Equal(t, "acl-read", ns.ACLs.PolicyDefaults[1].Name)
+		require.Len(t, ns.ACLs.RoleDefaults, 2)
+		require.Equal(t, testRoleID_A, ns.ACLs.RoleDefaults[0].ID)
+		require.Equal(t, "node-read-role", ns.ACLs.RoleDefaults[0].Name)
+		require.Equal(t, testRoleID_B, ns.ACLs.RoleDefaults[1].ID)
+		require.Equal(t, "agent-read-role", ns.ACLs.RoleDefaults[1].Name)
+		require.Nil(t, ns.DeletedAt)
+		require.Equal(t, uint64(8), ns.CreateIndex)
+		require.Equal(t, uint64(8), ns.ModifyIndex)
+	})
+
+	t.Run("not-found", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+		idx, ns, err := s.NamespaceRead(nil, "not-found")
+		require.NoError(t, err)
+		require.Equal(t, uint64(8), idx)
+		require.Nil(t, ns)
+	})
+}
+
+func TestStateStore_Namespace_List(t *testing.T) {
+	t.Parallel()
+	s := testNamespaceStore(t)
+
+	idx, namespaces, err := s.NamespaceList(nil)
+
+	require.NoError(t, err)
+	require.Equal(t, uint64(8), idx)
+	require.Len(t, namespaces, 5)
+
+	nsNames := make(map[string]struct{})
+	for _, ns := range namespaces {
+		nsNames[ns.Name] = struct{}{}
+		// basically just ensuring that role and policy links get resolved during listing
+		if ns.Name == "acl-role-and-policy-defaults" {
+			require.NotNil(t, ns.ACLs)
+			require.Len(t, ns.ACLs.PolicyDefaults, 2)
+			require.Equal(t, testPolicyID_A, ns.ACLs.PolicyDefaults[0].ID)
+			require.Equal(t, "node-read", ns.ACLs.PolicyDefaults[0].Name)
+			require.Equal(t, testPolicyID_C, ns.ACLs.PolicyDefaults[1].ID)
+			require.Equal(t, "acl-read", ns.ACLs.PolicyDefaults[1].Name)
+			require.Len(t, ns.ACLs.RoleDefaults, 2)
+			require.Equal(t, testRoleID_A, ns.ACLs.RoleDefaults[0].ID)
+			require.Equal(t, "node-read-role", ns.ACLs.RoleDefaults[0].Name)
+			require.Equal(t, testRoleID_B, ns.ACLs.RoleDefaults[1].ID)
+			require.Equal(t, "agent-read-role", ns.ACLs.RoleDefaults[1].Name)
+			require.Nil(t, ns.DeletedAt)
+			require.Equal(t, uint64(8), ns.CreateIndex)
+			require.Equal(t, uint64(8), ns.ModifyIndex)
+		}
+	}
+
+	require.Contains(t, nsNames, "deleted")
+	require.Contains(t, nsNames, "no-acls")
+	require.Contains(t, nsNames, "acl-policy-defaults")
+	require.Contains(t, nsNames, "acl-role-defaults")
+	require.Contains(t, nsNames, "acl-role-and-policy-defaults")
+}
+
+func TestStateStore_Namespace_Write(t *testing.T) {
+	t.Parallel()
+
+	t.Run("create-deleted", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name:      "foo",
+			DeletedAt: &testDeletedAt,
+		}, false)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot create namespace that is marked for deletion")
+	})
+
+	t.Run("create", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "foo",
+		}, false)
+		require.NoError(t, err)
+
+		idx, ns, err := s.NamespaceRead(nil, "foo")
+		require.NoError(t, err)
+		require.Equal(t, uint64(42), idx)
+		require.NotNil(t, ns)
+		require.Equal(t, "foo", ns.Name)
+		require.Equal(t, uint64(42), ns.CreateIndex)
+		require.Equal(t, uint64(42), ns.ModifyIndex)
+	})
+
+	t.Run("acl-resolve", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{ID: testPolicyID_A},
+				},
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{ID: testRoleID_A},
+				},
+			},
+		}, false)
+
+		require.NoError(t, err)
+
+		tx := s.db.Txn(false)
+		defer tx.Abort()
+
+		nsRaw, err := tx.First(namespaceTableName, "id", "foo")
+		require.NoError(t, err)
+		require.NotNil(t, nsRaw)
+
+		ns := nsRaw.(*agentpb.Namespace)
+		require.NotNil(t, ns.ACLs)
+		require.Len(t, ns.ACLs.PolicyDefaults, 1)
+		require.Len(t, ns.ACLs.RoleDefaults, 1)
+		require.Equal(t, "node-read", ns.ACLs.PolicyDefaults[0].Name)
+		require.Equal(t, "node-read-role", ns.ACLs.RoleDefaults[0].Name)
+	})
+
+	t.Run("acl-missing-policy-id", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{Name: "node-read"},
+				},
+			},
+		}, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Encountered an ACL resource linked by Name in the state store")
+	})
+
+	t.Run("acl-unresolvable-policy-id", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				PolicyDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
+				},
+			},
+		}, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such policy with ID:")
+	})
+
+	t.Run("acl-missing-role-id", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{Name: "node-read-role"},
+				},
+			},
+		}, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Encountered an ACL resource linked by Name in the state store")
+	})
+
+	t.Run("acl-unresolvable-role-id", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "foo",
+			ACLs: &agentpb.NamespaceACLConfig{
+				RoleDefaults: []agentpb.ACLLink{
+					agentpb.ACLLink{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
+				},
+			},
+		}, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such role with ID:")
+	})
+
+	t.Run("update", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name:      "no-acls",
+			DeletedAt: &testDeletedAt,
+		}, false)
+		require.NoError(t, err)
+
+		// ensure the update took effect and raft indices got updated accordingly
+		idx, ns, err := s.NamespaceRead(nil, "no-acls")
+		require.NoError(t, err)
+		require.Equal(t, uint64(42), idx)
+		require.NotNil(t, ns)
+		require.Equal(t, "no-acls", ns.Name)
+		require.Equal(t, &testDeletedAt, ns.DeletedAt)
+		require.Equal(t, uint64(4), ns.CreateIndex)
+		require.Equal(t, uint64(42), ns.ModifyIndex)
+	})
+
+	t.Run("update-deleted", func(t *testing.T) {
+		t.Parallel()
+		s := testNamespaceStore(t)
+
+		err := s.NamespaceWrite(42, &agentpb.Namespace{
+			Name: "deleted",
+		}, false)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "cannot write to namespace \"deleted\" that is marked for deletion")
+	})
+}
+
+func TestStateStore_Namespace_Delete(t *testing.T) {
+	t.Parallel()
+	s := testNamespaceStore(t)
+
+	err := s.NamespaceDelete(9, "no-acls")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "Cannot delete a namespace without first marking for deletion")
+
+	err = s.NamespaceDelete(9, "deleted")
+	require.NoError(t, err)
+
+	idx, ns, err := s.NamespaceRead(nil, "deleted")
+	require.NoError(t, err)
+	require.Equal(t, uint64(9), idx)
+	require.Nil(t, ns)
+}

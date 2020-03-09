@@ -1,0 +1,2263 @@
+// +build consulent
+
+package agent
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/go-uuid"
+	"github.com/stretchr/testify/require"
+)
+
+//
+// Testing Notes:
+//
+// The tests contained in this file are by no means exhaustive of the various endpoints under the v1/acl prefix.
+// Most of the tests for these endpoints live in acl_endpoint_test.go. The tests in this file are intended to
+// test enterprise specific functionality of these endpoints which at the time of writing this is just their
+// handling of namespaces. Additionally not all possible namespace related edge cases are being handled. These
+// endpoints are mostly just thin wrappers around are internal RPC API so these tests really just want to ensure
+// that the RPC will be setup appropriately (parse the enterprise meta appropriately)
+//
+// Things deferred to RPC testing are:
+//   - authorization / permission denied errors
+//   - most error conditions such as trying to link to a policy an another namespace.
+//
+//
+
+type rpcFn func(string, interface{}, interface{}) error
+
+// upsertTestPolicy creates a policy for testing purposes
+func upsertTestPolicy(rpc rpcFn, secret string, datacenter string) (*structs.ACLPolicy, error) {
+	return upsertTestPolicyWithRules(rpc, secret, datacenter, "")
+}
+
+func upsertTestPolicyWithRules(rpc rpcFn, secret string, datacenter string, rules string) (*structs.ACLPolicy, error) {
+	return upsertTestCustomizedPolicy(rpc, secret, datacenter, func(policy *structs.ACLPolicy) {
+		policy.Rules = rules
+	})
+}
+
+func upsertTestCustomizedPolicy(rpc rpcFn, secret string, datacenter string, modify func(policy *structs.ACLPolicy)) (*structs.ACLPolicy, error) {
+	// Make sure test policies can't collide
+	policyUnq, err := uuid.GenerateUUID()
+	if err != nil {
+		return nil, err
+	}
+
+	arg := structs.ACLPolicySetRequest{
+		Datacenter: datacenter,
+		Policy: structs.ACLPolicy{
+			Name: fmt.Sprintf("test-policy-%s", policyUnq),
+		},
+		WriteRequest: structs.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&arg.Policy)
+	}
+
+	var out structs.ACLPolicy
+
+	err = rpc("ACL.PolicySet", &arg, &out)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if out.ID == "" {
+		return nil, fmt.Errorf("ID is nil: %v", out)
+	}
+
+	return &out, nil
+}
+
+// upsertTestToken creates a token for testing purposes
+func upsertTestToken(rpc rpcFn, secret, datacenter string, modify func(token *structs.ACLToken)) (*structs.ACLToken, error) {
+	arg := structs.ACLTokenSetRequest{
+		Datacenter: datacenter,
+		ACLToken: structs.ACLToken{
+			Description: "User token",
+			Local:       false,
+			Policies:    nil,
+		},
+		WriteRequest: structs.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&arg.ACLToken)
+	}
+
+	var out structs.ACLToken
+
+	err := rpc("ACL.TokenSet", &arg, &out)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if out.AccessorID == "" {
+		return nil, fmt.Errorf("AccessorID is nil: %v", out)
+	}
+
+	return &out, nil
+}
+
+func upsertTestTokenWithPolicyRules(rpc rpcFn, secret, datacenter, rules string) (*structs.ACLToken, error) {
+	policy, err := upsertTestPolicyWithRules(rpc, secret, datacenter, rules)
+	if err != nil {
+		return nil, err
+	}
+
+	token, err := upsertTestToken(rpc, secret, datacenter, func(token *structs.ACLToken) {
+		token.Policies = []structs.ACLTokenPolicyLink{{ID: policy.ID}}
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return token, nil
+}
+
+func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func(ns *agentpb.Namespace)) (*agentpb.Namespace, error) {
+	arg := agentpb.NamespaceWriteRequest{
+		Namespace: agentpb.Namespace{
+			Name: name,
+		},
+		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     agentpb.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&arg.Namespace)
+	}
+
+	var out agentpb.Namespace
+
+	err := rpc("Namespace.Write", &arg, &out)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &out, nil
+}
+
+// upsertTestRole creates a role for testing purposes
+func upsertTestRole(rpc rpcFn, masterToken string, datacenter string) (*structs.ACLRole, error) {
+	return upsertTestCustomizedRole(rpc, masterToken, datacenter, nil)
+}
+
+func upsertTestCustomizedRole(rpc rpcFn, masterToken string, datacenter string, modify func(role *structs.ACLRole)) (*structs.ACLRole, error) {
+	// Make sure test roles can't collide
+	roleUnq, err := uuid.GenerateUUID()
+	if err != nil {
+		return nil, err
+	}
+
+	arg := structs.ACLRoleSetRequest{
+		Datacenter: datacenter,
+		Role: structs.ACLRole{
+			Name: fmt.Sprintf("test-role-%s", roleUnq),
+		},
+		WriteRequest: structs.WriteRequest{Token: masterToken},
+	}
+
+	if modify != nil {
+		modify(&arg.Role)
+	}
+
+	var out structs.ACLRole
+
+	err = rpc("ACL.RoleSet", &arg, &out)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if out.ID == "" {
+		return nil, fmt.Errorf("ID is nil: %v", out)
+	}
+
+	return &out, nil
+}
+
+func upsertTestCustomizedAuthMethod(
+	rpc rpcFn, masterToken string, datacenter string,
+	modify func(method *structs.ACLAuthMethod),
+) (*structs.ACLAuthMethod, error) {
+	name, err := uuid.GenerateUUID()
+	if err != nil {
+		return nil, err
+	}
+
+	req := structs.ACLAuthMethodSetRequest{
+		Datacenter: datacenter,
+		AuthMethod: structs.ACLAuthMethod{
+			Name: "test-method-" + name,
+			Type: "testing",
+		},
+		WriteRequest: structs.WriteRequest{Token: masterToken},
+	}
+
+	if modify != nil {
+		modify(&req.AuthMethod)
+	}
+
+	var out structs.ACLAuthMethod
+
+	err = rpc("ACL.AuthMethodSet", &req, &out)
+	if err != nil {
+		return nil, err
+	}
+
+	return &out, nil
+}
+
+func upsertTestCustomizedBindingRule(rpc rpcFn, masterToken string, datacenter string, modify func(rule *structs.ACLBindingRule)) (*structs.ACLBindingRule, error) {
+	req := structs.ACLBindingRuleSetRequest{
+		Datacenter:   datacenter,
+		BindingRule:  structs.ACLBindingRule{},
+		WriteRequest: structs.WriteRequest{Token: masterToken},
+	}
+
+	if modify != nil {
+		modify(&req.BindingRule)
+	}
+
+	var out structs.ACLBindingRule
+
+	err := rpc("ACL.BindingRuleSet", &req, &out)
+	if err != nil {
+		return nil, err
+	}
+
+	return &out, nil
+}
+
+func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	nsToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("namespaced-token", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/token/"+nsToken.AccessorID, nil)
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCRUD(resp, req)
+
+		// validate the response
+		require.NoError(t, err)
+		token, ok := raw.(*structs.ACLToken)
+
+		// validate the token
+		require.True(t, ok)
+		require.Equal(t, nsToken, token)
+	})
+
+	t.Run("namespaced-token-redacted", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/acl/token/"+nsToken.AccessorID+"?ns=foo", nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCRUD(resp, req)
+
+		// validate the response meta
+		require.NoError(t, err)
+		token, ok := raw.(*structs.ACLToken)
+
+		// validate the token
+		require.True(t, ok)
+		expected := &structs.ACLToken{}
+		*expected = *nsToken
+		expected.SecretID = "<hidden>"
+		require.Equal(t, expected, token)
+	})
+
+	t.Run("namespaced-token-not-found", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/acl/token/"+nsToken.AccessorID+"?ns=default", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCRUD(resp, req)
+
+		// validate the response
+		require.Nil(t, raw)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrNotFound, err)
+	})
+
+	t.Run("namespaced-retrieve-by-secret", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/acl/token/self", nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenSelf(resp, req)
+
+		// validate the response
+		require.NoError(t, err)
+		token, ok := raw.(*structs.ACLToken)
+
+		// validate the token
+		require.True(t, ok)
+		require.Equal(t, fooACLRead, token)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	nsToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("namespaced-token-not-found", func(t *testing.T) {
+		body := &structs.ACLToken{
+			Description: "cloned",
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/token/"+nsToken.AccessorID+"/clone", jsonBody(body))
+		req.Header.Add("X-Consul-Token", barACLWrite.SecretID)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		_, err := a.srv.ACLTokenClone(resp, req, nsToken.AccessorID)
+
+		// validate the response
+		require.Error(t, err)
+		require.Equal(t, acl.ErrNotFound, err)
+	})
+
+	t.Run("namespace-copy", func(t *testing.T) {
+		body := &structs.ACLToken{
+			AccessorID:     nsToken.AccessorID,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/token/"+nsToken.AccessorID+"/clone", jsonBody(body))
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenClone(resp, req, nsToken.AccessorID)
+
+		// validate the response
+		require.NoError(t, err)
+		token, ok := raw.(*structs.ACLToken)
+
+		// validate the token
+		require.True(t, ok)
+		require.NotEmpty(t, token.AccessorID)
+		require.Equal(t, "foo", token.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	bazACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "baz" { acl = "write" }`)
+	require.NoError(t, err)
+
+	testRole, err := upsertTestRole(a.RPC, TestDefaultMasterToken, "dc1")
+	require.NoError(t, err)
+	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
+
+	t.Run("namespace-not-found", func(t *testing.T) {
+		body := &structs.ACLToken{
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "foo",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/token", jsonBody(body))
+		req.Header.Add("X-Consul-Token", bazACLWrite.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCreate(resp, req)
+
+		require.Nil(t, raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"baz\" does not exist")
+	})
+
+	t.Run("success", func(t *testing.T) {
+		body := &structs.ACLToken{
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "foo",
+				},
+			},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/token?ns=foo", jsonBody(body))
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCreate(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		token, ok := raw.(*structs.ACLToken)
+		require.True(t, ok)
+		require.NotEmpty(t, token.AccessorID)
+		require.NotEmpty(t, token.SecretID)
+		require.Equal(t, "foo", token.EnterpriseMeta.Namespace)
+	})
+
+	t.Run("ns-in-body", func(t *testing.T) {
+		body := &structs.ACLToken{
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "foo",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/token", jsonBody(body))
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCreate(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		token, ok := raw.(*structs.ACLToken)
+		require.True(t, ok)
+		require.NotEmpty(t, token.AccessorID)
+		require.NotEmpty(t, token.SecretID)
+		require.Equal(t, "foo", token.EnterpriseMeta.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+	barACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "write" }`)
+	require.NoError(t, err)
+
+	nsToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("token-not-in-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("DELETE", "/v1/acl/token/"+nsToken.AccessorID, nil)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		req.Header.Add("X-Consul-Token", barACLWrite.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.Equal(t, true, raw)
+
+		// validate that nothing was actually deleted
+
+		req, _ = http.NewRequest("GET", "/v1/acl/token/"+nsToken.AccessorID, nil)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		resp = httptest.NewRecorder()
+
+		// make the request
+		raw, err = a.srv.ACLTokenCRUD(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("DELETE", "/v1/acl/token/"+nsToken.AccessorID, nil)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.Equal(t, true, raw)
+
+		req, _ = http.NewRequest("GET", "/v1/acl/token/"+nsToken.AccessorID, nil)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		resp = httptest.NewRecorder()
+
+		// make the request
+		_, err = a.srv.ACLTokenCRUD(resp, req)
+		require.Error(t, err)
+		require.Equal(t, acl.ErrNotFound, err)
+	})
+}
+
+func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	var nsTokens []*structs.ACLToken
+	for i := 0; i < 5; i++ {
+		token, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+			token.Namespace = "foo"
+		})
+		require.NoError(t, err)
+		nsTokens = append(nsTokens, token)
+	}
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+	barACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("all-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens", nil)
+		req.Header.Add("X-Consul-Namespace", "*")
+		req.Header.Add("X-Consul-Token", barACLRead.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Empty(t, tokens)
+	})
+
+	t.Run("all-tokens", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens", nil)
+		req.Header.Add("X-Consul-Namespace", "*")
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Len(t, tokens, 9)
+	})
+
+	t.Run("namespace-tokens", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens", nil)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Len(t, tokens, 5)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/policy/"+fooPolicy.ID, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "default")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyCRUD(resp, req)
+
+		// validate the response
+		require.Error(t, err)
+		require.Equal(t, acl.ErrNotFound, err)
+		require.Nil(t, raw)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/policy/"+fooPolicy.ID, nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyCRUD(resp, req)
+
+		// validate the response
+		require.NoError(t, err)
+		policy, ok := raw.(*structs.ACLPolicy)
+
+		// validate the token
+		require.True(t, ok)
+		require.Equal(t, fooPolicy, policy)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		policy := &structs.ACLPolicy{
+			Name:  "global-management",
+			Rules: `namespace "food" {acl = "read"}`,
+		}
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/policy", jsonBody(policy))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "food")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyCreate(resp, req)
+
+		// validate the response
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+		require.Nil(t, raw)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		policy := &structs.ACLPolicy{
+			Name:  "global-management",
+			Rules: `namespace "foo" {acl = "read"}`,
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/policy", jsonBody(policy))
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyCreate(resp, req)
+
+		// validate the response
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		policy, ok := raw.(*structs.ACLPolicy)
+		require.True(t, ok)
+		require.Equal(t, "foo", policy.Namespace)
+	})
+
+	t.Run("ns-in-body", func(t *testing.T) {
+		policy := &structs.ACLPolicy{
+			Name:           "more-policy",
+			Rules:          `namespace "foo" {acl = "read"}`,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/policy", jsonBody(policy))
+		req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyCreate(resp, req)
+
+		// validate the response
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		policy, ok := raw.(*structs.ACLPolicy)
+		require.True(t, ok)
+		require.Equal(t, "foo", policy.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	// setup the request
+	req, _ := http.NewRequest("DELETE", "/v1/acl/policy/"+fooPolicy.ID, nil)
+	req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp := httptest.NewRecorder()
+
+	// make the request
+	raw, err := a.srv.ACLPolicyCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Equal(t, true, raw)
+
+	// setup the request
+	req, _ = http.NewRequest("GET", "/v1/acl/policy/"+fooPolicy.ID, nil)
+	req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp = httptest.NewRecorder()
+
+	// make the request
+	raw, err = a.srv.ACLPolicyCRUD(resp, req)
+
+	// validate the response
+	require.Equal(t, acl.ErrNotFound, err)
+}
+
+func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "bar", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "bar"
+		policy.Rules = `acl = "write"`
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/policies", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		policies, ok := raw.(structs.ACLPolicyListStubs)
+		require.True(t, ok)
+		// global-management + the 2 we just inserted and the 1 inserted when creating the fooACLRead token + 2 namespace-management
+		require.Len(t, policies, 6)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/policies", nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		policies, ok := raw.(structs.ACLPolicyListStubs)
+		require.True(t, ok)
+		require.Len(t, policies, 2)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/policies", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLPolicyList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		policies, ok := raw.(structs.ACLPolicyListStubs)
+		require.True(t, ok)
+		require.Len(t, policies, 2)
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooRole, err := upsertTestCustomizedRole(a.RPC, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/role/"+fooRole.ID, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.Nil(t, raw)
+		require.Equal(t, 404, resp.Result().StatusCode)
+
+		// setup the request
+		req, _ = http.NewRequest("GET", "/v1/acl/role/name/"+fooRole.Name, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		resp = httptest.NewRecorder()
+
+		// make the request
+		raw, err = a.srv.ACLRoleReadByName(resp, req)
+
+		require.NoError(t, err)
+		require.Nil(t, raw)
+		require.Equal(t, 404, resp.Result().StatusCode)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/role/"+fooRole.ID, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		role, ok := raw.(*structs.ACLRole)
+		require.True(t, ok)
+		require.Equal(t, "foo", role.Namespace)
+
+		// setup the request
+		req, _ = http.NewRequest("GET", "/v1/acl/role/name/"+fooRole.Name, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp = httptest.NewRecorder()
+
+		// make the request
+		raw, err = a.srv.ACLRoleReadByName(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		role, ok = raw.(*structs.ACLRole)
+		require.True(t, ok)
+		require.Equal(t, "foo", role.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		role := &structs.ACLRole{
+			Name: "foo-acl-read",
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/role", jsonBody(role))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "food")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleCreate(resp, req)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+		require.Nil(t, raw)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		role := &structs.ACLRole{
+			Name: "role1",
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/role", jsonBody(role))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleCreate(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		role, ok := raw.(*structs.ACLRole)
+		require.True(t, ok)
+		require.Equal(t, "foo", role.Namespace)
+	})
+
+	t.Run("ns-in-body", func(t *testing.T) {
+		role := &structs.ACLRole{
+			Name:           "role2",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/role", jsonBody(role))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleCreate(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		role, ok := raw.(*structs.ACLRole)
+		require.True(t, ok)
+		require.Equal(t, "foo", role.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooACLWrite, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
+	require.NoError(t, err)
+
+	fooRole, err := upsertTestCustomizedRole(a.RPC, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	// setup the request
+	req, _ := http.NewRequest("DELETE", "/v1/acl/role/"+fooRole.ID, nil)
+	req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp := httptest.NewRecorder()
+
+	// make the request
+	raw, err := a.srv.ACLRoleCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Equal(t, true, raw)
+
+	// setup the request
+	req, _ = http.NewRequest("GET", "/v1/acl/role/"+fooRole.ID, nil)
+	req.Header.Add("X-Consul-Token", fooACLWrite.SecretID)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp = httptest.NewRecorder()
+
+	// make the request
+	raw, err = a.srv.ACLRoleCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Nil(t, raw)
+	require.Equal(t, 404, resp.Result().StatusCode)
+}
+
+func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "bar", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedRole(a.RPC, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedRole(a.RPC, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+		role.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/roles", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		roles, ok := raw.(structs.ACLRoles)
+		require.True(t, ok)
+		require.Len(t, roles, 2)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/roles", nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		roles, ok := raw.(structs.ACLRoles)
+		require.True(t, ok)
+		require.Len(t, roles, 1)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/roles", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLRoleList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		roles, ok := raw.(structs.ACLRoles)
+		require.True(t, ok)
+		require.Len(t, roles, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/auth-method/"+fooMethod.Name, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.Nil(t, raw)
+		require.Equal(t, 404, resp.Result().StatusCode)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/auth-method/"+fooMethod.Name, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		method, ok := raw.(*structs.ACLAuthMethod)
+		require.True(t, ok)
+		require.Equal(t, "foo", method.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		method := &structs.ACLAuthMethod{
+			Name: "foo",
+			Type: "testing",
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/auth-method", jsonBody(method))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "food")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodCreate(resp, req)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+		require.Nil(t, raw)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		method := &structs.ACLAuthMethod{
+			Name: "foo",
+			Type: "testing",
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/auth-method", jsonBody(method))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodCreate(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		method, ok := raw.(*structs.ACLAuthMethod)
+		require.True(t, ok)
+		require.Equal(t, "foo", method.Namespace)
+	})
+
+	t.Run("ns-in-body", func(t *testing.T) {
+		method := &structs.ACLAuthMethod{
+			Name:           "foo2",
+			Type:           "testing",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/auth-method", jsonBody(method))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodCreate(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		method, ok := raw.(*structs.ACLAuthMethod)
+		require.True(t, ok)
+		require.Equal(t, "foo", method.Namespace)
+	})
+
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	// setup the request
+	req, _ := http.NewRequest("DELETE", "/v1/acl/auth-method/"+fooMethod.Name, nil)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp := httptest.NewRecorder()
+
+	// make the request
+	raw, err := a.srv.ACLAuthMethodCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Equal(t, true, raw)
+
+	// setup the request
+	req, _ = http.NewRequest("GET", "/v1/acl/auth-method/"+fooMethod.Name, nil)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp = httptest.NewRecorder()
+
+	// make the request
+	raw, err = a.srv.ACLAuthMethodCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Nil(t, raw)
+	require.Equal(t, 404, resp.Result().StatusCode)
+}
+
+func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "bar", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+	_, err = upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/auth-methods", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		methods, ok := raw.(structs.ACLAuthMethodListStubs)
+		require.True(t, ok)
+		require.Len(t, methods, 2)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/auth-methods", nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		methods, ok := raw.(structs.ACLAuthMethodListStubs)
+		require.True(t, ok)
+		require.Len(t, methods, 1)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/auth-methods", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLAuthMethodList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		methods, ok := raw.(structs.ACLAuthMethodListStubs)
+		require.True(t, ok)
+		require.Len(t, methods, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	fooRule, err := upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.Namespace = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("not-found-in-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/binding-rule/"+fooRule.ID, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "bar")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.Nil(t, raw)
+		require.Equal(t, 404, resp.Result().StatusCode)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/binding-rule/"+fooRule.ID, nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleCRUD(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		rule, ok := raw.(*structs.ACLBindingRule)
+		require.True(t, ok)
+		require.Equal(t, "foo", rule.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("no-such-namespace", func(t *testing.T) {
+		rule := &structs.ACLBindingRule{
+			BindName:   "foo",
+			BindType:   structs.BindingRuleBindTypeService,
+			AuthMethod: fooMethod.Name,
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/binding-rule", jsonBody(rule))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "food")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleCreate(resp, req)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Namespace \"food\" does not exist")
+		require.Nil(t, raw)
+	})
+
+	t.Run("success", func(t *testing.T) {
+		rule := &structs.ACLBindingRule{
+			BindName:   "foo",
+			BindType:   structs.BindingRuleBindTypeService,
+			AuthMethod: fooMethod.Name,
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/binding-rule", jsonBody(rule))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleCreate(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		rule, ok := raw.(*structs.ACLBindingRule)
+		require.True(t, ok)
+		require.Equal(t, "foo", rule.Namespace)
+	})
+	t.Run("ns-in-body", func(t *testing.T) {
+		rule := &structs.ACLBindingRule{
+			BindName:       "foo2",
+			BindType:       structs.BindingRuleBindTypeService,
+			AuthMethod:     fooMethod.Name,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		}
+
+		// setup the request
+		req, _ := http.NewRequest("PUT", "/v1/acl/binding-rule", jsonBody(rule))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleCreate(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+
+		rule, ok := raw.(*structs.ACLBindingRule)
+		require.True(t, ok)
+		require.Equal(t, "foo", rule.Namespace)
+	})
+}
+
+func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	fooRule, err := upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.Namespace = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "foo"
+	})
+	require.NoError(t, err)
+
+	// setup the request
+	req, _ := http.NewRequest("DELETE", "/v1/acl/binding-rule/"+fooRule.ID, nil)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp := httptest.NewRecorder()
+
+	// make the request
+	raw, err := a.srv.ACLBindingRuleCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Equal(t, true, raw)
+
+	// setup the request
+	req, _ = http.NewRequest("GET", "/v1/acl/binding-rule/"+fooRule.ID, nil)
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp = httptest.NewRecorder()
+
+	// make the request
+	raw, err = a.srv.ACLBindingRuleCRUD(resp, req)
+
+	// validate the response
+	require.NoError(t, err)
+	require.Nil(t, raw)
+	require.Equal(t, 404, resp.Result().StatusCode)
+}
+
+func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "bar", nil)
+	require.NoError(t, err)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+	})
+	require.NoError(t, err)
+	barMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "bar"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.Namespace = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "foo"
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = barMethod.Name
+		rule.Namespace = "bar"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "bar"
+	})
+	require.NoError(t, err)
+
+	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	require.NoError(t, err)
+
+	t.Run("wildcard", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/binding-rules", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		rules, ok := raw.(structs.ACLBindingRules)
+		require.True(t, ok)
+		require.Len(t, rules, 2)
+	})
+
+	t.Run("acl-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/binding-rules", nil)
+		req.Header.Add("X-Consul-Token", fooACLRead.SecretID)
+		req.Header.Add("X-Consul-Namespace", "*")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		rules, ok := raw.(structs.ACLBindingRules)
+		require.True(t, ok)
+		require.Len(t, rules, 1)
+	})
+
+	t.Run("user-filtered", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/binding-rules", nil)
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLBindingRuleList(resp, req)
+
+		require.NoError(t, err)
+		require.NotNil(t, raw)
+		rules, ok := raw.(structs.ACLBindingRules)
+		require.True(t, ok)
+		require.Len(t, rules, 1)
+	})
+}
+
+func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "foo", "demo1", "abc123")
+
+	loginInput := &structs.ACLLoginParams{
+		AuthMethod:  fooMethod.Name,
+		BearerToken: "token1",
+		Meta:        map[string]string{"foo": "bar"},
+	}
+
+	req, _ := http.NewRequest("POST", "/v1/acl/login", jsonBody(loginInput))
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp := httptest.NewRecorder()
+	obj, err := a.srv.ACLLogin(resp, req)
+	require.NoError(t, err)
+
+	token, ok := obj.(*structs.ACLToken)
+	require.True(t, ok)
+
+	// 36 = length of the string form of uuids
+	require.Len(t, token.AccessorID, 36)
+	require.Len(t, token.SecretID, 36)
+	require.Equal(t, `token created via login: {"foo":"bar"}`, token.Description)
+	require.True(t, token.Local)
+	require.Len(t, token.Policies, 0)
+	require.Len(t, token.Roles, 0)
+	require.Len(t, token.ServiceIdentities, 1)
+	require.Equal(t, "web", token.ServiceIdentities[0].ServiceName)
+	require.Len(t, token.ServiceIdentities[0].Datacenters, 0)
+	require.True(t, token.CreateIndex > 0)
+	require.Equal(t, token.CreateIndex, token.ModifyIndex)
+	require.NotNil(t, token.Hash)
+	require.NotEqual(t, token.Hash, []byte{})
+	require.Equal(t, "foo", token.Namespace)
+
+	req, _ = http.NewRequest("GET", "/v1/acl/logout", nil)
+	req.Header.Add("X-Consul-Token", token.SecretID)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.ACLLogout(resp, req)
+	require.NoError(t, err)
+
+	// verify the token was deleted
+	req, _ = http.NewRequest("GET", "/v1/acl/token/"+token.AccessorID, nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+
+	// make the request
+	_, err = a.srv.ACLTokenCRUD(resp, req)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrNotFound, err)
+}
+
+func TestACLEndpoint_Enterprise_ListByAuthMethod(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "bar", nil)
+	require.NoError(t, err)
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Name = "test"
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+	})
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	defaultMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Name = "test"
+		method.Namespace = "default"
+		method.Config = map[string]interface{}{
+			"SessionID":    testSessionID,
+			"MapNamespace": true,
+		}
+	})
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = defaultMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "default"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "bar", "demo1", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token2", "foo", "demo2", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token3", "default", "demo3", "abc123")
+
+	login := func(t *testing.T, ns, bearer string) *structs.ACLToken {
+		loginInput := &structs.ACLLoginParams{
+			AuthMethod:  "test",
+			BearerToken: bearer,
+		}
+
+		req, _ := http.NewRequest("POST", "/v1/acl/login", jsonBody(loginInput))
+		req.Header.Add("X-Consul-Namespace", ns)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.ACLLogin(resp, req)
+		require.NoError(t, err)
+
+		token, ok := obj.(*structs.ACLToken)
+		require.True(t, ok)
+		require.NotNil(t, token)
+		return token
+	}
+
+	// login to create some tokens
+	// 3 associated with the auth method from the default namespace
+	// 1 associated with the auth method in the foo namespace
+	_ = login(t, "default", "token1")
+	_ = login(t, "default", "token2")
+	_ = login(t, "default", "token3")
+	_ = login(t, "foo", "token2")
+
+	t.Run("wildcard-token-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=default&authmethod=test", nil)
+		req.Header.Add("X-Consul-Namespace", "*")
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Len(t, tokens, 3)
+	})
+
+	t.Run("wildcard-token-namespace-foo-method-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=foo&authmethod=test", nil)
+		req.Header.Add("X-Consul-Namespace", "*")
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Len(t, tokens, 1)
+	})
+
+	t.Run("wildcard-token-namespace-no-method-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens?&authmethod=test", nil)
+		req.Header.Add("X-Consul-Namespace", "*")
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Len(t, tokens, 3)
+	})
+
+	t.Run("foo-token-namespace", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=default&authmethod=test", nil)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		raw, err := a.srv.ACLTokenList(resp, req)
+		require.NoError(t, err)
+		tokens, ok := raw.(structs.ACLTokenListStubs)
+		require.True(t, ok)
+		require.Len(t, tokens, 1)
+	})
+
+	t.Run("wildcard-authmethod-ns", func(t *testing.T) {
+		// setup the request
+		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=*&authmethod="+defaultMethod.Name, nil)
+		req.Header.Add("X-Consul-Namespace", "foo")
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		resp := httptest.NewRecorder()
+
+		// make the request
+		_, err := a.srv.ACLTokenList(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot list tokens by auth method with the wildcard namespace specifier")
+	})
+
+}
+
+func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+			// even though we have requested Namespace mapping, this should still give us a token in the foo namespace
+			"MapNamespace": true,
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = fooMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	defaultMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "default"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+			// even though we have requested Namespace mapping, this should still give us a token in the foo namespace
+			"MapNamespace": true,
+		}
+	})
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = defaultMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "default"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "default", "demo1", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token2", "foo", "demo2", "abc123")
+
+	loginInput := &structs.ACLLoginParams{
+		AuthMethod:  fooMethod.Name,
+		BearerToken: "token1",
+		Meta:        map[string]string{"foo": "bar"},
+	}
+
+	req, _ := http.NewRequest("POST", "/v1/acl/login", jsonBody(loginInput))
+	req.Header.Add("X-Consul-Namespace", "foo")
+	resp := httptest.NewRecorder()
+	obj, err := a.srv.ACLLogin(resp, req)
+	require.NoError(t, err)
+
+	token, ok := obj.(*structs.ACLToken)
+	require.True(t, ok)
+	require.NotNil(t, token)
+	// ensure that the namespace wasn't allowed to be "default"
+	require.Equal(t, "foo", token.Namespace)
+
+	req, _ = http.NewRequest("GET", "/v1/acl/logout", nil)
+	req.Header.Add("X-Consul-Token", token.SecretID)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.ACLLogout(resp, req)
+	require.NoError(t, err)
+
+	// verify the token was deleted
+	req, _ = http.NewRequest("GET", "/v1/acl/token/"+token.AccessorID, nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+
+	// make the request
+	_, err = a.srv.ACLTokenCRUD(resp, req)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrNotFound, err)
+
+	// login using the auth method in the default for a token in the foo ns
+	loginInput = &structs.ACLLoginParams{
+		AuthMethod:  defaultMethod.Name,
+		BearerToken: "token2",
+	}
+
+	req, _ = http.NewRequest("POST", "/v1/acl/login", jsonBody(loginInput))
+	resp = httptest.NewRecorder()
+	obj, err = a.srv.ACLLogin(resp, req)
+	require.NoError(t, err)
+
+	token, ok = obj.(*structs.ACLToken)
+	require.True(t, ok)
+	require.NotNil(t, token)
+	// ensure that the token was created in the "foo" namespace instead of default
+	require.Equal(t, "foo", token.Namespace)
+
+	req, _ = http.NewRequest("GET", "/v1/acl/logout", nil)
+	req.Header.Add("X-Consul-Token", token.SecretID)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.ACLLogout(resp, req)
+	require.NoError(t, err)
+
+	// verify the token was deleted
+	req, _ = http.NewRequest("GET", "/v1/acl/token/"+token.AccessorID, nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+
+	// make the request
+	_, err = a.srv.ACLTokenCRUD(resp, req)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrNotFound, err)
+}
+
+func TestACL_Enterprise_Authorize(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	policyReq := structs.ACLPolicySetRequest{
+		Policy: structs.ACLPolicy{
+			Name:  "test",
+			Rules: `namespace "foo" { service_prefix "" { policy = "read" } } namespace "bar" { key_prefix "" { policy = "write" }}`,
+		},
+		Datacenter:   "dc1",
+		WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+	}
+	var policy structs.ACLPolicy
+	require.NoError(t, a.RPC("ACL.PolicySet", &policyReq, &policy))
+
+	tokenReq := structs.ACLTokenSetRequest{
+		ACLToken: structs.ACLToken{
+			Policies: []structs.ACLTokenPolicyLink{
+				structs.ACLTokenPolicyLink{
+					ID: policy.ID,
+				},
+			},
+		},
+		Datacenter:   "dc1",
+		WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+	}
+
+	var token structs.ACLToken
+	require.NoError(t, a.RPC("ACL.TokenSet", &tokenReq, &token))
+
+	t.Run("master-token", func(t *testing.T) {
+		request := []structs.ACLAuthorizationRequest{
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "read",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "read",
+			},
+		}
+
+		req, _ := http.NewRequest("POST", "/v1/internal/acl/authorize", jsonBody(request))
+		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		recorder := httptest.NewRecorder()
+		raw, err := a.srv.ACLAuthorize(recorder, req)
+		require.NoError(t, err)
+		responses, ok := raw.([]structs.ACLAuthorizationResponse)
+		require.True(t, ok)
+		require.Len(t, responses, len(request))
+
+		for idx, req := range request {
+			resp := responses[idx]
+
+			require.Equal(t, req, resp.ACLAuthorizationRequest)
+			require.True(t, resp.Allow, "should have allowed all access for master token")
+		}
+	})
+
+	t.Run("custom-token", func(t *testing.T) {
+		request := []structs.ACLAuthorizationRequest{
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "read",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource:       "key",
+				Segment:        "foo",
+				Access:         "write",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "write",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "foo",
+				Access:   "read",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "bar",
+				Access:   "read",
+			},
+			structs.ACLAuthorizationRequest{
+				Resource: "namespace",
+				Segment:  "baz",
+				Access:   "read",
+			},
+		}
+
+		expected := []bool{
+			false, // key:read:foo
+			true,  // key:read:bar
+			false, // key:write:foo
+			true,  // key:write:bar
+			false, // namespace:write
+			false, // namespace:write
+			true,  // namespace:read
+			true,  // namespace:read
+			false, // namespace:read other ns
+		}
+
+		req, _ := http.NewRequest("POST", "/v1/internal/acl/authorize", jsonBody(request))
+		req.Header.Add("X-Consul-Token", token.SecretID)
+		recorder := httptest.NewRecorder()
+		raw, err := a.srv.ACLAuthorize(recorder, req)
+		require.NoError(t, err)
+		responses, ok := raw.([]structs.ACLAuthorizationResponse)
+		require.True(t, ok)
+		require.Len(t, responses, len(request))
+		require.Len(t, responses, len(expected))
+
+		for idx, req := range request {
+			resp := responses[idx]
+
+			require.Equal(t, req, resp.ACLAuthorizationRequest)
+			require.Equal(t, expected[idx], resp.Allow, "request %d - %+v returned unexpected response", idx, resp.ACLAuthorizationRequest)
+		}
+	})
+}
