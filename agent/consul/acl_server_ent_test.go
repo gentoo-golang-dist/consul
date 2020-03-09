@@ -3,11 +3,16 @@
 package consul
 
 import (
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestMSPTokenResolution(t *testing.T) {
@@ -117,4 +122,49 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 	if err := s1.validateEnterpriseToken(identity); err != nil {
 		t.Fatalf("nil identity should be allowed if no MSP tokens are configured")
 	}
+}
+
+func TestSegment_UpdateACLAdvertisement(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.Segments = []NetworkSegment{
+			makeSegment("alpha"),
+		}
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// Join a client.
+	dir2, c1 := testClientWithConfig(t, func(conf *Config) {
+		conf.ACLsEnabled = true
+		conf.ACLMasterToken = "root"
+		conf.Segment = "alpha"
+	})
+	defer os.RemoveAll(dir2)
+	defer c1.Shutdown()
+	_, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")})
+	require.NoError(t, err)
+
+	// Make sure the client gets registered.
+	retry.Run(t, func(r *retry.R) {
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		require.NoError(r, err)
+		require.NotNil(r, node)
+	})
+
+	// Make sure the acl mode is correctly set on both nodes in the segment serf.
+	retry.Run(t, func(r *retry.R) {
+		segmentSerf, ok := s1.segmentLAN["alpha"]
+		require.True(r, ok)
+		require.Equal(r, string(structs.ACLModeEnabled), segmentSerf.LocalMember().Tags["acls"])
+		require.Equal(r, string(structs.ACLModeEnabled), c1.serf.LocalMember().Tags["acls"])
+	})
 }
