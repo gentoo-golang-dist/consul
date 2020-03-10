@@ -119,6 +119,10 @@ func (n *namespaceACLIdentity) IsExpired(asOf time.Time) bool {
 	return false
 }
 
+func (n *namespaceACLIdentity) IsLocal() bool {
+	return false
+}
+
 func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
 	return &structs.EnterpriseMeta{Namespace: n.Namespace.Name}
 }
@@ -154,6 +158,10 @@ func (n *serviceProviderACLIdentity) ServiceIdentityList() []*structs.ACLService
 }
 
 func (n *serviceProviderACLIdentity) IsExpired(asOf time.Time) bool {
+	return false
+}
+
+func (n *serviceProviderACLIdentity) IsLocal() bool {
 	return false
 }
 
