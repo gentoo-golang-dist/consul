@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/consul/autopilot"
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"

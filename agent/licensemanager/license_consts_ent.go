@@ -2,7 +2,7 @@
 // +build !consulpro
 // +build !consulprem
 
-package license
+package licensemanager
 
 import "time"
 

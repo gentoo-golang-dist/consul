@@ -1,7 +1,7 @@
 // +build consulent
-// +build consulpro
+// +build consulprem
 
-package license
+package licensemanager
 
 import "time"
 
@@ -10,7 +10,7 @@ const (
 	temporaryLicenseStartOffset    = -5 * time.Minute
 	temporaryServerLicenseDuration = 30 * 365 * 24 * time.Hour
 	temporaryClientLicenseDuration = 30 * 365 * 24 * time.Hour
-	temporaryLicensePackage        = "pro"
+	temporaryLicensePackage        = "premium"
 	temporaryLicenseID             = "permanent"
 
 	LicenseUpdateEvent   = "consul:license-update"

@@ -1,7 +1,7 @@
 // +build consulent
 // +build consuldev
 
-package license
+package licensemanager
 
 const (
 	devPublicKey = "OKfAGKf5G6i3eVrNc96f+tlyCQOZrEHjFbZ6AF+Uooc="

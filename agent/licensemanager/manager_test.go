@@ -1,6 +1,6 @@
 // +build consulent
 
-package license
+package licensemanager
 
 import (
 	"crypto/rand"
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-licensing"
 	"github.com/stretchr/testify/require"
@@ -68,7 +69,7 @@ func TestManager_Temporary(t *testing.T) {
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: false})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
-	require.True(t, mgr.HasFeature(FeatureAdvancedFederation))
+	require.True(t, mgr.HasFeature(license.FeatureAdvancedFederation))
 
 	// ensure servers are given 6 hour temp licenses
 	mgr = newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: true})
@@ -82,7 +83,7 @@ func TestManager_TemporaryAltPackage(t *testing.T) {
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, TemporaryLicensePackage: "pro"})
 	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
-	require.False(t, mgr.HasFeature(FeatureAdvancedFederation))
+	require.False(t, mgr.HasFeature(license.FeatureAdvancedFederation))
 }
 
 func TestManager_SetLicense(t *testing.T) {

@@ -7,9 +7,10 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/area"
-	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
@@ -30,7 +31,7 @@ type EnterpriseServer struct {
 	gossipNetwork *area.Network
 
 	// Manages the Consul License
-	licenseManager *license.LicenseManager
+	licenseManager *licensemanager.LicenseManager
 
 	// State for enterprise leader logic
 	enterpriseLeaderLock    sync.RWMutex
@@ -101,7 +102,7 @@ func (s *Server) startEnterprise() error {
 }
 
 func (s *Server) handleEnterpriseUserEvents(event serf.UserEvent) bool {
-	if event.Name == license.LicenseUpdateEvent {
+	if event.Name == licensemanager.LicenseUpdateEvent {
 		// just ignore these events but "handle" them so as we dont end up logging warnings
 		return true
 	}

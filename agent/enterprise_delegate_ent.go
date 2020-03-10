@@ -3,7 +3,7 @@
 package agent
 
 import (
-	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul-licensing/license"
 )
 
 type enterpriseDelegate interface {

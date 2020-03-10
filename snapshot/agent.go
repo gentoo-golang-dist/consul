@@ -4,13 +4,15 @@ package snapshot
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/agent/license"
+	"sync"
+	"time"
+
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
-	"sync"
-	"time"
 )
 
 const (
@@ -81,7 +83,7 @@ type Agent struct {
 	// same host.
 	id string
 
-	licenseManager *license.LicenseManager
+	licenseManager *licensemanager.LicenseManager
 }
 
 // NewAgent returns a snapshot agent with the given configuration and
@@ -89,16 +91,16 @@ type Agent struct {
 func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
 	// Override the temp license package for non-perpetual licenses to prevent running until the cluster is licensed
 	tmpPkg := ""
-	if !license.PerpetualTempLicense {
+	if !licensemanager.PerpetualTempLicense {
 		tmpPkg = "none"
 	}
 
-	lcfg := license.LicensingConfig{
+	lcfg := licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
 		TemporaryLicensePackage: tmpPkg,
 	}
 
-	lmgr, err := license.NewLicenseManager(logger, &lcfg)
+	lmgr, err := licensemanager.NewLicenseManager(logger, &lcfg)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +143,7 @@ func (a *Agent) register(serviceID string) error {
 // service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
 	go a.licenseManager.Start(shutdownCh)
-	if !license.PerpetualTempLicense {
+	if !licensemanager.PerpetualTempLicense {
 		go a.licenseUpdater(shutdownCh)
 		if a.waitForLicense(shutdownCh) {
 			return nil

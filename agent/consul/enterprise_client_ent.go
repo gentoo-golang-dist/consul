@@ -5,13 +5,14 @@ package consul
 import (
 	"sync/atomic"
 
-	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/serf/serf"
 )
 
 type EnterpriseClient struct {
 	// Manages the Consul License
-	licenseManager *license.LicenseManager
+	licenseManager *licensemanager.LicenseManager
 
 	// Channel for notify the license updater go routine that
 	// it should poll for the new license soon rather than later
@@ -36,7 +37,7 @@ func (c *Client) startEnterprise() error {
 
 func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {
 	// just notify the license updater that it needs to fetch the new one
-	if event.Name == license.LicenseUpdateEvent {
+	if event.Name == licensemanager.LicenseUpdateEvent {
 		select {
 		case c.licenseUpdateCh <- true:
 		default:

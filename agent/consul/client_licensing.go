@@ -7,7 +7,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logging"
@@ -35,14 +36,14 @@ func (c *Client) License() (*license.License, error) {
 }
 
 func (c *Client) initLicensing() error {
-	licenseConfig := license.LicensingConfig{
+	licenseConfig := licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
 		IsServer:                false,
 		ErrorFn:                 c.licenseError,
 		PropagateFn:             nil,
 	}
 
-	mgr, err := license.NewLicenseManager(c.logger, &licenseConfig)
+	mgr, err := licensemanager.NewLicenseManager(c.logger, &licenseConfig)
 	if err == nil {
 		c.licenseManager = mgr
 		c.licenseUpdateCh = make(chan bool, 1)

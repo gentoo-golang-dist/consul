@@ -5,9 +5,9 @@ package agent
 import (
 	"testing"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"

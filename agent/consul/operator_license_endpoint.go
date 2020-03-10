@@ -3,10 +3,26 @@
 package consul
 
 import (
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 )
+
+func convertToAPILicense(l *license.License) *api.License {
+	return &api.License{
+		LicenseID:       l.LicenseID,
+		CustomerID:      l.CustomerID,
+		InstallationID:  l.InstallationID,
+		IssueTime:       l.IssueTime,
+		StartTime:       l.StartTime,
+		ExpirationTime:  l.ExpirationTime,
+		TerminationTime: l.TerminationTime,
+		Product:         l.Product,
+		Flags:           l.Flags,
+		Features:        l.Features.StringList(),
+	}
+}
 
 func (op *Operator) getLicense(reply *api.LicenseReply) error {
 	lic, err := op.srv.licenseManager.License()
@@ -15,7 +31,7 @@ func (op *Operator) getLicense(reply *api.LicenseReply) error {
 		return err
 	} else if lic != nil {
 		reply.Valid = true
-		reply.License = lic.ToAPILicense()
+		reply.License = convertToAPILicense(lic)
 		reply.Warnings = []string{}
 	} else {
 		reply.Valid = false
@@ -50,7 +66,7 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 		return nil
 	} else {
 		reply.Valid = true
-		reply.License = lic.ToAPILicense()
+		reply.License = convertToAPILicense(lic)
 		reply.Warnings = []string{}
 		return nil
 	}
@@ -82,7 +98,7 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 		reply.Warnings = append(reply.Warnings, err.Error())
 	} else {
 		reply.Valid = true
-		reply.License = lic.ToAPILicense()
+		reply.License = convertToAPILicense(lic)
 		reply.Warnings = []string{}
 	}
 	return nil

@@ -1,6 +1,6 @@
 // +build consulent
 
-package license
+package licensemanager
 
 import (
 	"crypto/rand"
@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing"
@@ -37,7 +38,7 @@ type LicenseManager struct {
 	initialLicenseString string
 
 	// Expanded/parsed License
-	license *License
+	license *license.License
 
 	// The signed license blob
 	signed atomic.Value
@@ -49,18 +50,18 @@ type LicenseManager struct {
 	previousFeatures uint32
 
 	// callback to issue when the license has terminated and Consul should be shut down
-	errorFn func(*License, string)
+	errorFn func(*license.License, string)
 
 	// callback to use after validation but prior to setting the license
 	// this can short circuit SetLicense and cause it to error out setting
 	// a valid license
-	propagateFn func(*License, string) error
+	propagateFn func(*license.License, string) error
 
 	// internal log watcher that will monitor the expiration of the license
 	watcher *licensing.Watcher
 
 	// Channel used for retrieving the current license in a safe way
-	licenseCh chan *License
+	licenseCh chan *license.License
 
 	logger hclog.Logger
 
@@ -76,8 +77,8 @@ type LicensingConfig struct {
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
 	IsServer                bool
-	ErrorFn                 func(*License, string)
-	PropagateFn             func(*License, string) error
+	ErrorFn                 func(*license.License, string)
+	PropagateFn             func(*license.License, string) error
 }
 
 func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string, error) {
@@ -93,6 +94,7 @@ func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string,
 		ExpirationTime: now.Add(duration),
 		Product:        productName,
 		InstallationID: "*",
+		// TODO (mkeeler) this should probably generate this with some func in the consul-licensing module
 		Flags: map[string]interface{}{
 			"package":   pkg,
 			"temporary": true,
@@ -126,7 +128,7 @@ func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseMana
 		previousFeatures:        0,
 		errorFn:                 conf.ErrorFn,
 		propagateFn:             conf.PropagateFn,
-		licenseCh:               make(chan *License),
+		licenseCh:               make(chan *license.License),
 		logCh:                   make(chan *licenseLog),
 		expirationCheckInterval: conf.ExpirationCheckInterval,
 	}
@@ -155,12 +157,12 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 		// detect updates and override the license
 		case lic := <-mgr.watcher.UpdateCh():
 			if mgr.license == nil || !mgr.license.Equal(lic) {
-				consulLicense, err := NewLicense(lic)
+				consulLicense, err := license.NewLicense(lic)
 				if err == nil {
-					prev := Features(mgr.features)
+					prev := license.Features(mgr.features)
 					if mgr.license == nil || !mgr.license.Temporary {
 						// only add previous features for non temp licenses
-						prev.AddFeature(Features(mgr.previousFeatures))
+						prev.AddFeature(license.Features(mgr.previousFeatures))
 					}
 
 					mgr.license = consulLicense
@@ -216,7 +218,7 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 	}
 }
 
-func (mgr *LicenseManager) License() (*License, error) {
+func (mgr *LicenseManager) License() (*license.License, error) {
 	lic := <-mgr.licenseCh
 	licenseCopy, err := lic.Clone()
 	if err != nil {
@@ -231,11 +233,11 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 
 // ResetLicense will reset the license to the builtin one if it is still valid.
 // If the builtin license is invalid, the current license stays active.
-func (mgr *LicenseManager) ResetLicense() (*License, error) {
+func (mgr *LicenseManager) ResetLicense() (*license.License, error) {
 	return mgr.SetLicense(mgr.initialLicenseString)
 }
 
-func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
+func (mgr *LicenseManager) SetLicense(signed string) (*license.License, error) {
 	// validate and set the license
 	lic, err := mgr.watcher.SetLicense(signed)
 
@@ -244,30 +246,30 @@ func (mgr *LicenseManager) SetLicense(signed string) (*License, error) {
 	}
 
 	// wrap the go-licensing license with our own
-	consulLicense, err := NewLicense(lic)
+	consulLicense, err := license.NewLicense(lic)
 	if err != nil {
 		return nil, err
 	}
 	return consulLicense, nil
 }
 
-func (mgr *LicenseManager) Features() Features {
-	return Features(atomic.LoadUint32(&mgr.features))
+func (mgr *LicenseManager) Features() license.Features {
+	return license.Features(atomic.LoadUint32(&mgr.features))
 }
 
-func (mgr *LicenseManager) PreviousFeatures() Features {
-	return Features(atomic.LoadUint32(&mgr.previousFeatures))
+func (mgr *LicenseManager) PreviousFeatures() license.Features {
+	return license.Features(atomic.LoadUint32(&mgr.previousFeatures))
 }
 
-func (mgr *LicenseManager) HasFeature(feature Features) bool {
+func (mgr *LicenseManager) HasFeature(feature license.Features) bool {
 	return mgr.Features().HasFeature(feature)
 }
 
-func (mgr *LicenseManager) HadFeature(feature Features) bool {
+func (mgr *LicenseManager) HadFeature(feature license.Features) bool {
 	return mgr.PreviousFeatures().HasFeature(feature)
 }
 
-func (mgr *LicenseManager) FeatureCheck(feature Features, allowPrevious bool, emitLog bool) error {
+func (mgr *LicenseManager) FeatureCheck(feature license.Features, allowPrevious bool, emitLog bool) error {
 	if mgr.HasFeature(feature) {
 		return nil
 	}
@@ -305,7 +307,7 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
 	}
 	mgr.watcher = watcher
 
-	if mgr.license, err = NewLicense(tempLicense); err != nil {
+	if mgr.license, err = license.NewLicense(tempLicense); err != nil {
 		return err
 	}
 
@@ -316,7 +318,7 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
 }
 
 func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string) error {
-	consulLicense, err := NewLicense(lic)
+	consulLicense, err := license.NewLicense(lic)
 	if err != nil {
 		return err
 	}

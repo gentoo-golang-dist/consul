@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/consul/agent/license"
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
 	"golang.org/x/time/rate"
@@ -31,14 +32,14 @@ func (s *Server) License() (*license.License, error) {
 }
 
 func (s *Server) initLicensing() error {
-	licenseConfig := license.LicensingConfig{
+	licenseConfig := licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
 		IsServer:                true,
 		ErrorFn:                 s.licenseError,
 		PropagateFn:             s.propagateLicense,
 	}
 
-	mgr, err := license.NewLicenseManager(s.logger, &licenseConfig)
+	mgr, err := licensemanager.NewLicenseManager(s.logger, &licenseConfig)
 	s.licenseManager = mgr
 
 	// Ideally this would go into startLicensing (sounds like the logical place) but we may
@@ -201,7 +202,7 @@ func (s *Server) propagateLicense(lic *license.License, signedBlob string) error
 			// serf event failure should not prevent the license manager from getting the new license
 			// it was applied to raft and just the user event failed. The other clients/servers should
 			// pick up the new license the next time they poll
-			if err := segment.UserEvent(license.LicenseUpdateEvent, []byte{}, false); err != nil {
+			if err := segment.UserEvent(licensemanager.LicenseUpdateEvent, []byte{}, false); err != nil {
 				s.logger.Warn("failed to broadcast new license event on segment",
 					"segment", name,
 					"error", err,

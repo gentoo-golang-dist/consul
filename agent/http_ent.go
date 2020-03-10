@@ -5,8 +5,8 @@ package agent
 import (
 	"net/http"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/agentpb"
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 )
 

@@ -1,12 +1,8 @@
-// +build consulent
-
 package license
 
 import (
 	"encoding/json"
 
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/go-licensing"
 	"github.com/mitchellh/copystructure"
 )
@@ -78,41 +74,6 @@ func (l *License) Clone() (*License, error) {
 // HasFeature if the license has a feature
 func (l *License) HasFeature(feature Features) bool {
 	return l.Features.HasFeature(feature)
-}
-
-func (l *License) MarshalJSON() ([]byte, error) {
-	type typeCopy License
-	copy := typeCopy(*l)
-
-	// If we have flags, then we want to run it through our flagsWalker
-	// wich is a reflectwalk implementation that attempts to turn arbitrary
-	// interface{} values into JSON-safe equivalents (more or less). This
-	// should always work because the flags were originally encoded in JSON
-	// within the license blob
-	if copy.Flags != nil {
-		var err error
-		copy.Flags, err = lib.MapWalk(copy.Flags)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return json.Marshal(&copy)
-}
-
-func (l *License) ToAPILicense() *api.License {
-	return &api.License{
-		LicenseID:       l.LicenseID,
-		CustomerID:      l.CustomerID,
-		InstallationID:  l.InstallationID,
-		IssueTime:       l.IssueTime,
-		StartTime:       l.StartTime,
-		ExpirationTime:  l.ExpirationTime,
-		TerminationTime: l.TerminationTime,
-		Product:         l.Product,
-		Flags:           l.Flags,
-		Features:        l.Features.StringList(),
-	}
 }
 
 type featureFlags struct {

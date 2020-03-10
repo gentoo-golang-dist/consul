@@ -5,8 +5,8 @@ package consul
 import (
 	"sort"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/license"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
