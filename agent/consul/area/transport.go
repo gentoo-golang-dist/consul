@@ -40,13 +40,23 @@ type Transport struct {
 }
 
 // IngestPacket pulls a single packet off the conn and closes it.
-func (t *Transport) IngestPacket(conn net.Conn, addr net.Addr, now time.Time) error {
-	defer conn.Close()
+// See IngestionAwareTransport.
+func (t *Transport) IngestPacket(conn net.Conn, addr net.Addr, now time.Time, shouldClose bool) error {
+	if shouldClose {
+		defer conn.Close()
+	}
 
 	// Copy everything from the stream into packet buffer.
 	var buf bytes.Buffer
 	if _, err := io.Copy(&buf, conn); err != nil {
 		return fmt.Errorf("failed to read packet: %v", err)
+	}
+
+	// Check the length - it needs to have at least one byte to be a proper
+	// message. This is checked elsewhere for writes coming in directly from
+	// the UDP socket.
+	if n := buf.Len(); n < 1 {
+		return fmt.Errorf("packet too short (%d bytes) %s", n, memberlist.LogAddress(addr))
 	}
 
 	// Inject the packet.
@@ -59,6 +69,7 @@ func (t *Transport) IngestPacket(conn net.Conn, addr net.Addr, now time.Time) er
 }
 
 // IngestStream hands off the conn to the transport and doesn't close it.
+// See IngestionAwareTransport.
 func (t *Transport) IngestStream(conn net.Conn) error {
 	t.streamCh <- conn
 	return nil
@@ -71,7 +82,18 @@ func (t *Transport) FinalAdvertiseAddr(ip string, port int) (net.IP, int, error)
 
 // See Transport.
 func (t *Transport) WriteTo(b []byte, addr string) (time.Time, error) {
-	conn, err := t.pool.DialTimeout(t.peerDatacenter, addr, 10*time.Second)
+	a := memberlist.Address{
+		Addr: addr,
+		Name: "",
+	}
+	return t.WriteToAddress(b, a)
+}
+
+// See NodeAwareTransport.
+func (t *Transport) WriteToAddress(b []byte, a memberlist.Address) (time.Time, error) {
+	// NOTE: we do nothing signficant with the node name for areas currently.
+
+	conn, err := t.pool.DialTimeout(t.peerDatacenter, a.Name, a.Addr, 10*time.Second)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -106,7 +128,18 @@ func (t *Transport) PacketCh() <-chan *memberlist.Packet {
 
 // See Transport.
 func (t *Transport) DialTimeout(addr string, timeout time.Duration) (net.Conn, error) {
-	conn, err := t.pool.DialTimeout(t.peerDatacenter, addr, timeout)
+	a := memberlist.Address{
+		Addr: addr,
+		Name: "",
+	}
+	return t.DialAddressTimeout(a, timeout)
+}
+
+// See NodeAwareTransport.
+func (t *Transport) DialAddressTimeout(a memberlist.Address, timeout time.Duration) (net.Conn, error) {
+	// NOTE: we do nothing signficant with the node name for areas currently.
+
+	conn, err := t.pool.DialTimeout(t.peerDatacenter, a.Name, a.Addr, timeout)
 	if err != nil {
 		return nil, err
 	}

@@ -24,19 +24,14 @@ type GossipDialer struct {
 
 // DialTimeout connects to the remote server's RPC endpoint and sends the gossip
 // byte to set the stream mode.
-func (g *GossipDialer) DialTimeout(datacenter string, addr string, timeout time.Duration) (net.Conn, error) {
+func (g *GossipDialer) DialTimeout(datacenter, nodeName, addr string, timeout time.Duration) (net.Conn, error) {
 	target, err := net.ResolveTCPAddr("tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve %q: %v", addr, err)
 	}
 
-	conn, _, err := g.pool.DialTimeout(datacenter, target, timeout, g.tlsFunc(datacenter))
+	conn, _, err := g.pool.DialTimeout(datacenter, nodeName, target, timeout, g.tlsFunc(datacenter), pool.RPCGossip)
 	if err != nil {
-		return nil, err
-	}
-
-	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
-		conn.Close()
 		return nil, err
 	}
 

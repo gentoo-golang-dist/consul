@@ -117,6 +117,14 @@ func (s *Server) handleEnterpriseRPCConn(rtype pool.RPCType, conn net.Conn, isTL
 	return false
 }
 
+func (s *Server) handleEnterpriseNativeTLSConn(alpnProto string, conn net.Conn) bool {
+	if alpnProto == pool.ALPN_RPCGossip {
+		s.handleGossipConn(conn)
+		return true
+	}
+	return false
+}
+
 func (s *Server) enterpriseStats() map[string]map[string]string {
 	var stats map[string]map[string]string
 

@@ -124,7 +124,8 @@ func (n *Network) Dispatch(conn net.Conn) error {
 
 	switch header.Type {
 	case Packet:
-		return transport.IngestPacket(conn, header.Addr, now)
+		// These packets are not length-delimited so we let the transport drain and close.
+		return transport.IngestPacket(conn, header.Addr, now, true)
 	case Stream:
 		return transport.IngestStream(conn)
 	default:
