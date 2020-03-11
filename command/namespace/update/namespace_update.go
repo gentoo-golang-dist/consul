@@ -89,6 +89,17 @@ func (c *cmd) Run(args []string) int {
 	namespaces := client.Namespaces()
 	ns, _, err := namespaces.Read(c.name, nil)
 
+	if err != nil {
+		c.UI.Error(fmt.Sprintf("Failed to read existing namespace: %v", err))
+		return 1
+	}
+
+	// no error but the namespace doesn't exist - so we cannot "update" it
+	if ns == nil {
+		c.UI.Error(fmt.Sprintf("Cannot update non-existent namespace: %s", c.name))
+		return 1
+	}
+
 	// update the description
 	if c.description != "" {
 		ns.Description = c.description
