@@ -7,12 +7,13 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/types"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMSPTokenResolution(t *testing.T) {
@@ -50,6 +51,89 @@ func TestMSPTokenResolution(t *testing.T) {
 	if !reflect.DeepEqual(authz, acl.ManageAll()) {
 		t.Fatalf("MSP token should resolve to manageAll static authorizer")
 	}
+}
+
+func TestMSPTokenResolution_DefaultMeta(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLsEnabled = true
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	tokens := []structs.ServiceProviderToken{
+		{
+			AccessorID: "first",
+			SecretID:   "14ee403c-c2e3-476b-8a54-516ca0f0ec2b",
+		},
+		{
+			AccessorID: "second",
+			SecretID:   "b7e6fecf-9573-4209-aa76-e783fe3d9445",
+		},
+	}
+	s1.tokens.UpdateServiceProviderTokens(tokens)
+
+	var authzContext acl.AuthorizerContext
+	var entMeta structs.EnterpriseMeta
+
+	authz, err := s1.ResolveTokenAndDefaultMeta(tokens[0].SecretID, &entMeta, &authzContext)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if entMeta.Namespace != "default" {
+		t.Fatalf("expected default, got: %v", entMeta.Namespace)
+	}
+
+	if !reflect.DeepEqual(authz, acl.ManageAll()) {
+		t.Fatalf("MSP token should resolve to manageAll static authorizer")
+	}
+}
+
+func TestMSPTokenResolution_filterACL(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLsEnabled = true
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	tokens := []structs.ServiceProviderToken{
+		{
+			AccessorID: "first",
+			SecretID:   "14ee403c-c2e3-476b-8a54-516ca0f0ec2b",
+		},
+	}
+	s1.tokens.UpdateServiceProviderTokens(tokens)
+
+	nodes := structs.IndexedNodes{
+		Nodes: structs.Nodes{
+			{
+				ID:         types.NodeID("1"),
+				Node:       "foo",
+				Address:    "127.0.0.1",
+				Datacenter: "dc1",
+			},
+		},
+	}
+	err := s1.filterACL(tokens[0].SecretID, &nodes)
+	if acl.IsErrNotFound(err) {
+		t.Fatalf("err: %v", err)
+	}
+	want := structs.IndexedNodes{
+		Nodes: structs.Nodes{
+			{
+				ID:         types.NodeID("1"),
+				Node:       "foo",
+				Address:    "127.0.0.1",
+				Datacenter: "dc1",
+			},
+		},
+	}
+	assert.Equal(t, want, nodes)
 }
 
 func TestValidateEnterpriseToken_ACLsDisabled(t *testing.T) {
