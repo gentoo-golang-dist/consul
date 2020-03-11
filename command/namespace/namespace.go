@@ -33,7 +33,11 @@ Usage: consul namespace <subcommand> [options] [args]
   Namespaces. Here are some simple examples. More detailed
   examples are available in the subcommands or the documentation.
 
-  Create or update a Namespace:
+  Create a Namespace
+  
+    $ consul namespace create -name team1
+  
+  Create or Update a Namespace from its full definition:
 
     $ consul namespace write ns1.hcl
 
@@ -44,6 +48,10 @@ Usage: consul namespace <subcommand> [options] [args]
   List all Namespaces:
 
     $ consul namespace list
+    
+  Update a namespace
+    
+    $ consul namespace update -name team1 -description "first namespace"
 
   Delete a Namespace:
 

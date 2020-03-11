@@ -42,10 +42,30 @@ func print(ns *api.Namespace, ui cli.Ui, showMeta bool, showName bool) {
 	if showName {
 		ui.Info(fmt.Sprintf("Name: %s", ns.Name))
 	}
-	ui.Info(fmt.Sprintf("%sDescription:", indent))
 	if len(ns.Description) > 0 {
+		ui.Info(fmt.Sprintf("%sDescription:", indent))
 		for _, line := range strings.Split(ns.Description, "\n") {
 			ui.Info(fmt.Sprintf("%s   %s", indent, strings.TrimSpace(line)))
+		}
+	}
+	if len(ns.Meta) > 0 {
+		ui.Info(fmt.Sprintf("%sMeta:", indent))
+		maxKeyLength := 0
+
+		// determine sizing for the key and value fields
+		for k, _ := range ns.Meta {
+			keyLength := len(k)
+
+			if keyLength > maxKeyLength {
+				maxKeyLength = keyLength
+			}
+		}
+
+		// now output them with appropriate sizing
+		for k, v := range ns.Meta {
+			// this looks weird but in order to get the keys left justified with a colon immediately following
+			// we have to pass the ":" in the argument that is left justified
+			ui.Info(fmt.Sprintf("%s   %-*s %s", indent, maxKeyLength+1, k+":", v))
 		}
 	}
 	if ns.ACLs != nil && (len(ns.ACLs.PolicyDefaults) > 0 || len(ns.ACLs.RoleDefaults) > 0) {

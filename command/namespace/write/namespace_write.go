@@ -133,7 +133,7 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "Create or update a Namespace"
+const synopsis = "Create or update a Namespace from its full definition"
 const help = `
 Usage: consul namespace write [options] <namespace definition>
 
