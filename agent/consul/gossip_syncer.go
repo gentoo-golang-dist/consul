@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/router"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-memdb"
@@ -114,6 +115,24 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Tags["vsn_min"] = fmt.Sprintf("%d", ProtocolVersionMin)
 	config.Tags["vsn_max"] = fmt.Sprintf("%d", ProtocolVersionMax)
 	config.Tags["build"] = s.config.Build
+
+	if s.acls.ACLsEnabled() {
+		// we need to start advertising whatever mode Consul is in right now
+		// this is somewhat racey as before we finish setting up the network area
+		// we might transition from legacy to new ACLs. To mitigate this we will
+		// Check on the ACL mode after actually starting up the Serf instance
+		// and update as necessary
+		if s.UseLegacyACLs() {
+			config.Tags["acls"] = string(structs.ACLModeLegacy)
+		} else {
+			config.Tags["acls"] = string(structs.ACLModeEnabled)
+		}
+	} else {
+		config.Tags["acls"] = string(structs.ACLModeDisabled)
+	}
+
+	// add all the enterprise serf tags
+	s.addEnterpriseSerfTags(config.Tags)
 
 	// Figure out the advertise address that ended up in the WAN Serf. This
 	// is super jank but totally avoids adding even more address config, so
@@ -234,6 +253,12 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, area.UseTLS, config)
 			if err != nil {
 				return err
+			}
+
+			// acls cannot be enabled while online so we just need to check if we transitioned from legacy
+			// to new acls between creating the config and starting serf.
+			if s.acls.ACLsEnabled() && !s.UseLegacyACLs() && config.Tags["acls"] == string(structs.ACLModeLegacy) {
+				lib.UpdateSerfTag(cluster, "acls", string(structs.ACLModeEnabled))
 			}
 
 			// Register the area with the router, which will make it

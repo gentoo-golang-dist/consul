@@ -8,7 +8,6 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/lib"
 )
 
 func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *agentpb.Namespace, error) {
@@ -61,12 +60,4 @@ func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
 		}
 	}
 	return nil
-}
-
-// updateSegmentACLAdvertisements updates the acl mode advertisement
-// for each network segment's Serf.
-func (s *Server) updateSegmentACLAdvertisements() {
-	for _, segment := range s.segmentLAN {
-		lib.UpdateSerfTag(segment, "acls", string(structs.ACLModeEnabled))
-	}
 }

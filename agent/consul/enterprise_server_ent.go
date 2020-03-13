@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
 	"golang.org/x/time/rate"
@@ -247,4 +248,19 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 
 func (s *Server) addEnterpriseSerfTags(tags map[string]string) {
 	tags["ft_ns"] = "1"
+}
+
+// updateEnterpriseSerfTags in enterprise will update any instances of Serf with the tag that
+// are not the normal LAN or WAN serf instances (network segments and network areas)
+func (s *Server) updateEnterpriseSerfTags(key, value string) {
+	for _, segment := range s.segmentLAN {
+		lib.UpdateSerfTag(segment, key, value)
+	}
+
+	// Update all the network areas
+	for _, id := range s.gossipNetwork.ListAreas() {
+		if cluster, ok := s.gossipNetwork.GetArea(id); ok {
+			lib.UpdateSerfTag(cluster, key, value)
+		}
+	}
 }
