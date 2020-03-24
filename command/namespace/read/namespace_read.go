@@ -62,6 +62,11 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
+	if ns == nil {
+		c.UI.Error(fmt.Sprintf("Namespace %q does not exist", args[0]))
+		return 1
+	}
+
 	switch c.format {
 	case "json":
 		return namespace.PrintJSON(ns, c.UI)
