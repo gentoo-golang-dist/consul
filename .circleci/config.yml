@@ -3,7 +3,7 @@ version: 2
 
 references:
   images:
-    go: &GOLANG_IMAGE circleci/golang:1.13.7
+    go: &GOLANG_IMAGE circleci/golang:1.14.1
     middleman: &MIDDLEMAN_IMAGE hashicorp/middleman-hashicorp:0.3.40
     ember: &EMBER_IMAGE circleci/node:8-browsers
 
@@ -62,8 +62,8 @@ jobs:
       - checkout
       - run: go get -u github.com/hashicorp/lint-consul-retry && lint-consul-retry
 
-  # Runs go fmt and go vet
-  go-fmt-and-vet:
+  # Runs Go linters
+  lint:
     docker:
       - image: *GOLANG_IMAGE
     environment:
@@ -74,36 +74,35 @@ jobs:
             - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - checkout
       - run:
-          command: go mod download
-      - run:
-          name: check go fmt
+          name: Install golangci-lint
           command: |
-            files="$(go fmt ./... ; (cd api && go fmt ./... | sed 's@^@api/@') ; (cd sdk && go fmt ./... | sed 's@^@sdk/@'))"
-            if [ -n "$files" ]; then
-                echo "The following file(s) do not conform to go fmt:"
-                echo "$files"
-                exit 1
-            fi
+            download=https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh
+            wget -O- -q $download | sh -s -- -b /go/bin/ v1.23.6
+      - run: go mod download
       - run:
-          command: |
-            go vet ./... && \
-              (cd api && go vet ./...) && \
-              (cd sdk && go vet ./...)
+          name: lint consulent
+          environment:
+            GOTAGS: "consulent"
+          command: &lintcmd |
+            golangci-lint run -v --build-tags="$GOTAGS" --concurrency 2
       - run:
-          command: |
-            go vet -tags 'consulent' ./... && \
-              (cd api && go vet -tags 'consulent' ./...) && \
-              (cd sdk && go vet -tags 'consulent' ./...)
+          name: lint consulprem
+          environment:
+            GOTAGS: "consulent consulprem"
+          command: *lintcmd
       - run:
-          command: |
-            go vet -tags 'consulent consulprem' ./... && \
-              (cd api && go vet -tags 'consulent consulprem' ./...) && \
-              (cd sdk && go vet -tags 'consulent consulprem' ./...)
+          name: lint consulpro
+          environment:
+            GOTAGS: "consulent consulpro"
+          command: *lintcmd
       - run:
-          command: |
-            go vet -tags 'consulent consulpro' ./... && \
-              (cd api && go vet -tags 'consulent consulpro' ./...) && \
-              (cd sdk && go vet -tags 'consulent consulpro' ./...)
+          name: lint api
+          working_directory: api
+          command: *lintcmd
+      - run:
+          name: lint sdk
+          working_directory: sdk
+          command: *lintcmd
 
   # checks vendor directory is correct
   check-vendor:
@@ -880,8 +879,9 @@ jobs:
   # only runs on master: checks latest commit to see if the PR associated has a backport/* or docs* label to cherry-pick
   cherry-picker:
     docker:
-      - image: *GOLANG_IMAGE
+      - image: alpine:3.11
     steps:
+      - run: apk add --no-cache --no-progress git bash curl ncurses jq
       - checkout
       - add_ssh_keys: # needs a key to push cherry-picked commits back to github
           fingerprints:
@@ -906,13 +906,13 @@ workflows:
                 - stable-website
                 - /^docs\/.*/
                 - /^ui\/.*/
-      - go-fmt-and-vet:
-          requires:
-            - check-vendor
+      - lint
       - dev-build
       - go-test: &go-test
           requires:
             - dev-build
+            - lint
+            - check-vendor
       - go-test-api: *go-test
       - go-test-sdk: *go-test
       - coverage-merge:
