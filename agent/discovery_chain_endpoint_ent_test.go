@@ -25,7 +25,7 @@ func TestDiscoveryChainRead_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 

@@ -16,7 +16,7 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	// prime the catalog with some data that we can query

@@ -103,7 +103,7 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 func TestHTTP_Namespace_Create(t *testing.T) {
 
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
@@ -210,7 +210,7 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 
 func TestHTTP_Namespace_Update(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
@@ -321,7 +321,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 
 func TestHTTP_Namespace_Read(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
@@ -400,7 +400,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 
 func TestHTTP_Namespace_List(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
@@ -471,7 +471,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 
 func TestHTTP_Namespace_Delete(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))

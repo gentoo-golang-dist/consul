@@ -11,7 +11,7 @@ import (
 // The MSP tokens should be loaded from config into the internal token store
 func TestAgent_loadTokens_Ent(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), `
+	a := NewTestAgent(t, `
 		acl = {
 			enabled = true
 			tokens = {

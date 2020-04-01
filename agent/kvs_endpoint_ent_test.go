@@ -17,7 +17,7 @@ import (
 
 func TestKVSEndpoint_PUT_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -34,7 +34,7 @@ func TestKVSEndpoint_PUT_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -124,7 +124,7 @@ func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
 
 func TestKVSEndpoint_PUT_GET_DELETE_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -186,7 +186,7 @@ func TestKVSEndpoint_PUT_GET_DELETE_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_Recurse_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -287,7 +287,7 @@ func TestKVSEndpoint_Recurse_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_DELETE_CAS_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -394,7 +394,7 @@ func TestKVSEndpoint_DELETE_CAS_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_CAS_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -503,7 +503,7 @@ func TestKVSEndpoint_CAS_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_ListKeys_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -576,7 +576,7 @@ func TestKVSEndpoint_ListKeys_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_AcquireRelease_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -668,7 +668,7 @@ func TestKVSEndpoint_AcquireRelease_Namespaced(t *testing.T) {
 
 func TestKVSEndpoint_DELETE_ConflictingFlags_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	req, _ := http.NewRequest("DELETE", "/v1/kv/test?recurse&cas=0", nil)

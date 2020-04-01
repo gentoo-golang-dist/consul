@@ -94,7 +94,7 @@ func upsertTestTokenWithPolicyRules(agent *agent.TestAgent, masterToken string, 
 
 func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
@@ -318,7 +318,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	t.Parallel()
 
 	assert := assert.New(t)
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
@@ -484,7 +484,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 
 func TestAgent_ServiceWatchCh_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
@@ -571,7 +571,7 @@ func TestAgent_ServiceWatchCh_Namespaced(t *testing.T) {
 
 func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
@@ -709,7 +709,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 
 func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
@@ -828,7 +828,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 
 func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), `
+	a := agent.NewTestAgent(t, `
 		acl_datacenter = "dc1"
 		acl_master_token = "root"
 		acl_default_policy = "deny"
@@ -975,7 +975,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 
 func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -1183,7 +1183,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 
 func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -1272,7 +1272,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		acl_master_token = "root"
 		acl_default_policy = "deny"
 		acl_enforce_version_8 = true`}
-	if err := a.Start(); err != nil {
+	if err := a.Start(t); err != nil {
 		t.Fatal(err)
 	}
 	defer a.Shutdown()
@@ -1483,7 +1483,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 
 func TestAgent_UpdateCheck_DiscardOutput_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), `
+	a := agent.NewTestAgent(t, `
 		discard_check_output = true
 		check_update_interval = "0s" # set to "0s" since otherwise output checks are deferred
 	`)
@@ -1540,7 +1540,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	a := &agent.TestAgent{Name: t.Name(), HCL: `
 		check_update_interval = "500ms"
 	`}
-	if err := a.Start(); err != nil {
+	if err := a.Start(t); err != nil {
 		t.Fatal(err)
 	}
 	defer a.Shutdown()
@@ -1753,7 +1753,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 		node_meta {
 			somekey = "somevalue"
 		}`}
-	if err := a.Start(); err != nil {
+	if err := a.Start(t); err != nil {
 		t.Fatal(err)
 	}
 	defer a.Shutdown()
@@ -2019,7 +2019,7 @@ func TestAgent_AliasCheck_Namespaced(t *testing.T) {
 
 func TestAgent_sendCoordinate_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), `
+	a := agent.NewTestAgent(t, `
 		sync_coordinate_interval_min = "1ms"
 		sync_coordinate_rate_target = 10.0
 		consul = {
@@ -2128,7 +2128,7 @@ func TestState_Notify_Namespaced(t *testing.T) {
 func TestAliasNotifications_local_Namespaced(t *testing.T) {
 	t.Parallel()
 
-	a := agent.NewTestAgent(t, t.Name(), "")
+	a := agent.NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")

@@ -18,7 +18,7 @@ import (
 func TestOperator_AreaCreate(t *testing.T) {
 	t.Parallel()
 	t.Run("create area", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		body := bytes.NewBuffer([]byte(`
@@ -61,7 +61,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 	})
 
 	t.Run("ID not allowed", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		body := bytes.NewBuffer([]byte(`
@@ -96,7 +96,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 func TestOperator_AreaUpdate(t *testing.T) {
 	t.Parallel()
 	t.Run("update area", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		body := bytes.NewBuffer([]byte(`
@@ -192,7 +192,7 @@ func populateAreas(t *testing.T, srv *HTTPServer, n int) map[types.AreaID]struct
 func TestOperator_AreaList(t *testing.T) {
 	t.Parallel()
 	t.Run("empty list", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/area", nil)
@@ -218,7 +218,7 @@ func TestOperator_AreaList(t *testing.T) {
 	})
 
 	t.Run("several areas", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
@@ -254,7 +254,7 @@ func TestOperator_AreaList(t *testing.T) {
 func TestOperator_AreaGet(t *testing.T) {
 	t.Parallel()
 	t.Run("unknown area", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/area/49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb", nil)
@@ -276,7 +276,7 @@ func TestOperator_AreaGet(t *testing.T) {
 	})
 
 	t.Run("valid areas", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
@@ -311,7 +311,7 @@ func TestOperator_AreaGet(t *testing.T) {
 func TestOperator_AreaMembers(t *testing.T) {
 	t.Parallel()
 	t.Run("unknown area", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		req, err := http.NewRequest("GET", "/v1/operator/area/49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb/members", nil)
@@ -333,7 +333,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 	})
 
 	t.Run("valid areas", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
@@ -368,7 +368,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 func TestOperator_AreaDelete(t *testing.T) {
 	t.Parallel()
 	t.Run("valid areas", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
@@ -405,7 +405,7 @@ func TestOperator_AreaDelete(t *testing.T) {
 func TestOperator_AreaJoin(t *testing.T) {
 	t.Parallel()
 	t.Run("unknown area", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		body := bytes.NewBuffer([]byte(`["127.0.0.1"]`))
@@ -428,7 +428,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 	})
 
 	t.Run("valid areas", func(t *testing.T) {
-		a := NewTestAgent(t, t.Name(), "")
+		a := NewTestAgent(t, "")
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)

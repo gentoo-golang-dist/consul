@@ -28,7 +28,7 @@ func TestAgent_Enterprise_InferNamespace(t *testing.T) {
 
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
@@ -228,7 +228,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 	maybeSkipEntTest(t)
 
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -317,7 +317,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 func TestAgent_Enterprise_Services_ACLFilter(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), TestACLConfig())
+	a := NewTestAgent(t, TestACLConfig())
 	defer a.Shutdown()
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
@@ -353,7 +353,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil)+`
+	a := NewTestAgent(t, TestACLConfigWithParams(nil)+`
 	services {
 		name = "web"
 		port = 8181
@@ -453,7 +453,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
@@ -605,7 +605,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
@@ -725,7 +725,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
@@ -875,7 +875,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
@@ -1016,7 +1016,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
@@ -1144,7 +1144,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), TestACLConfigWithParams(nil))
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
@@ -1241,7 +1241,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 	t.Parallel()
 
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 	testrpc.WaitForActiveCARoot(t, a.RPC, "dc1", nil)
