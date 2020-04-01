@@ -14,7 +14,7 @@ import (
 
 func TestKVDeleteCommand_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -83,7 +83,7 @@ func TestKVDeleteCommand_Namespaced(t *testing.T) {
 
 func TestKVDeleteCommand_Recurse_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -165,7 +165,7 @@ func TestKVDeleteCommand_Recurse_Namespaced(t *testing.T) {
 
 func TestKVDeleteCommand_CAS_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 

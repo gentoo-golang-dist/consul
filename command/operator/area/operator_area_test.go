@@ -28,7 +28,7 @@ func TestOperatorAreaCommand_noTabs(t *testing.T) {
 }
 
 func TestOperator_Area_CRUD(t *testing.T) {
-	a1 := agent.NewTestAgent(t, t.Name(), "")
+	a1 := agent.NewTestAgent(t, "")
 	defer a1.Shutdown()
 
 	// Create an area.

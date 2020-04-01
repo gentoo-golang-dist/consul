@@ -15,7 +15,7 @@ import (
 
 func TestKVExportCommand_WildcardNamespace(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -89,7 +89,7 @@ func TestKVExportCommand_WildcardNamespace(t *testing.T) {
 
 func TestKVExportCommand_SingleNamespace(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 

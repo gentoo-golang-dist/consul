@@ -95,7 +95,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 	maybeSkipEntTest(t)
 
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	// insert the test namespace
@@ -438,7 +438,7 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 	maybeSkipEntTest(t)
 
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	setupEnterpriseCatalogData(t, a, "", "dc1")

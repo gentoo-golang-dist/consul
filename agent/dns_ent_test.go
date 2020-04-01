@@ -13,7 +13,7 @@ import (
 
 func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
@@ -114,7 +114,7 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), `dns_config { prefer_namespace = true}`)
+	a := NewTestAgent(t, `dns_config { prefer_namespace = true}`)
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 

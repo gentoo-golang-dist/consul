@@ -60,7 +60,7 @@ func verifyNamespacedSession(t *testing.T, r *retry.R, a *TestAgent, want struct
 
 func TestSessionCreate_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -185,7 +185,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 
 func TestSessionDestroy_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -204,7 +204,7 @@ func TestSessionDestroy_Namespaced(t *testing.T) {
 func TestSessionTTLRenew_Namespaced(t *testing.T) {
 	// t.Parallel() // timing test. no parallel
 	ttl := 250 * time.Millisecond
-	a := NewTestAgent(t, t.Name(), `
+	a := NewTestAgent(t, `
 		session_ttl_min = "250ms"
 	`)
 	defer a.Shutdown()
@@ -282,7 +282,7 @@ func TestSessionTTLRenew_Namespaced(t *testing.T) {
 
 func TestSessionGet_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -309,7 +309,7 @@ func TestSessionGet_Namespaced(t *testing.T) {
 
 func TestSessionList_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -404,7 +404,7 @@ func TestSessionList_Namespaced(t *testing.T) {
 
 func TestSessionsForNode_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -469,7 +469,7 @@ func TestSessionsForNode_Namespaced(t *testing.T) {
 
 func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")

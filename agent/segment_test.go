@@ -31,7 +31,7 @@ func TestSegment_Keyring(t *testing.T) {
 			segments = [{ name = "alpha"
 	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
 
-		a1 := NewTestAgent(t, t.Name(), hclConfig)
+		a1 := NewTestAgent(t, hclConfig)
 		defer a1.Shutdown()
 
 		c1 := a1.consulConfig()
@@ -72,7 +72,7 @@ func TestSegment_Keyring(t *testing.T) {
 			}
 			segments = [{ name = "alpha"
 	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
-		a2 := NewTestAgentWithFields(t, true, TestAgent{HCL: hclConfig, Key: key})
+		a2 := StartTestAgent(t, TestAgent{HCL: hclConfig, Key: key})
 		defer a2.Shutdown()
 
 		c2 := a2.consulConfig()

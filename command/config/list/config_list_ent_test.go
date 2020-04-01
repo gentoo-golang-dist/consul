@@ -13,7 +13,7 @@ import (
 )
 
 func TestConfigList_Enterprise(t *testing.T) {
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 

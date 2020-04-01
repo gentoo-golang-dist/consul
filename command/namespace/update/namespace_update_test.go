@@ -20,7 +20,7 @@ func TestNamespaceCreate_noTabs(t *testing.T) {
 func TestNamespaceUpdate(t *testing.T) {
 	t.Parallel()
 
-	a := agent.NewTestAgent(t, t.Name(), agent.TestACLConfigWithParams(nil))
+	a := agent.NewTestAgent(t, agent.TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
 	client := a.Client()

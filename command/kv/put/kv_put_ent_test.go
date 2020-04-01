@@ -16,7 +16,7 @@ import (
 
 func TestKVPutCommand_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -52,7 +52,7 @@ func TestKVPutCommand_Namespaced(t *testing.T) {
 
 func TestKVPutCommand_CAS_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -105,7 +105,7 @@ func TestKVPutCommand_CAS_Namespaced(t *testing.T) {
 
 func TestKVPutCommand_AcquireRelease_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 

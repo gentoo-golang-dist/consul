@@ -17,7 +17,7 @@ import (
 
 func TestHTTP_Namespace_Write(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -41,7 +41,7 @@ func TestHTTP_Namespace_Write(t *testing.T) {
 
 func TestHTTP_Namespace_Read(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -59,7 +59,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 
 func TestHTTP_Namespace_Delete(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -75,7 +75,7 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 
 func TestHTTP_Namespace_List(t *testing.T) {
 	t.Parallel()
-	a := NewTestAgent(t, t.Name(), "")
+	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")

@@ -15,7 +15,7 @@ import (
 
 func TestKVGetCommand_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -65,7 +65,7 @@ func TestKVGetCommand_Namespaced(t *testing.T) {
 
 func TestKVGetCommand_Base64_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -116,7 +116,7 @@ func TestKVGetCommand_Base64_Namespaced(t *testing.T) {
 
 func TestKVGetCommand_Detailed_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -165,7 +165,7 @@ func TestKVGetCommand_Detailed_Namespaced(t *testing.T) {
 
 func TestKVGetCommand_Keys_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -222,7 +222,7 @@ func TestKVGetCommand_Keys_Namespaced(t *testing.T) {
 
 func TestKVGetCommand_Recurse_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
@@ -267,7 +267,7 @@ func TestKVGetCommand_Recurse_Namespaced(t *testing.T) {
 
 func TestKVGetCommand_RecurseBase64_Namespaced(t *testing.T) {
 	t.Parallel()
-	a := agent.NewTestAgent(t, t.Name(), ``)
+	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
