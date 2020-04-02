@@ -186,7 +186,9 @@ jobs:
             - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - attach_workspace:
           at: /go/bin
-      - run: go mod download
+      - run:
+          working_directory: api
+          command: go mod download
       - run:
           working_directory: api
           name: go test
@@ -218,7 +220,9 @@ jobs:
             - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - attach_workspace:
           at: /go/bin
-      - run: go mod download
+      - run:
+          working_directory: sdk
+          command: go mod download
       - run:
           working_directory: sdk
           name: go test
