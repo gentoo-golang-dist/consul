@@ -187,8 +187,26 @@ func TestACLEndpoint_BootstrapTokens_MSPActive(t *testing.T) {
 	}
 	var out structs.ACLToken
 
-	// Bootstrapping ACLs should still be possible when the managed service provider tokens are active
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
+	// Bootstrapping ACLs should NOT be possible when the managed service provider tokens are active
+	err := msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out)
+	require.Error(t, err)
+	require.Equal(t, "Direct ACL bootstrapping is disabled in managed Consul clusters. ACLs can be bootstrapped through your Consul provider.", err.Error())
+
+	req := structs.ACLTokenSetRequest{
+		Datacenter: "dc1",
+		ACLToken: structs.ACLToken{
+			Policies: []structs.ACLTokenPolicyLink{
+				{ID: structs.ACLPolicyGlobalManagementID},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		},
+		WriteRequest: structs.WriteRequest{Token: "14ee403c-c2e3-476b-8a54-516ca0f0ec2b"},
+	}
+
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.TokenSet", &req, &out))
+	require.Len(t, out.Policies, 1)
+	require.Equal(t, structs.ACLPolicyGlobalManagementID, out.Policies[0].ID)
+	require.Equal(t, agentpb.NamespaceDefaultName, out.EnterpriseMeta.Namespace)
 }
 
 func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {

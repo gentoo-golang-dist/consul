@@ -3,11 +3,22 @@
 package consul
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+)
+
+const (
+	ACLMSPRestrictedCause           = "Operation is not allowed in managed Consul clusters."
+	ACLBootstrapMSPDisabledErrorMsg = "Direct ACL bootstrapping is disabled in managed Consul clusters. ACLs can be bootstrapped through your Consul provider."
+)
+
+var (
+	ACLMSPRestrictedError        = acl.PermissionDeniedError{Cause: ACLMSPRestrictedCause}
+	ACLBootstrapMSPDisabledError = errors.New(ACLBootstrapMSPDisabledErrorMsg)
 )
 
 func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *agentpb.Namespace, error) {
@@ -52,12 +63,24 @@ func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
 	if len(s.tokens.ServiceProviderTokens()) >= 1 {
 		// If the token did not resolve to an identity, we know an MSP token was not used
 		if identity == nil {
-			return acl.ErrPermissionDenied
+			return ACLMSPRestrictedError
 		}
 
 		if !strings.HasPrefix(identity.ID(), string(structs.ACLTokenServiceProvider)) {
-			return acl.ErrPermissionDenied
+			return ACLMSPRestrictedError
 		}
 	}
+	return nil
+}
+
+// aclBootstrapAllowed returns whether the server's configuration would allow ACL bootstrapping
+//
+// This endpoint does not take into account whether bootstrapping has been performed previously
+// nor the bootstrap reset file.
+func (s *Server) aclBootstrapAllowed() error {
+	if len(s.tokens.ServiceProviderTokens()) >= 1 {
+		return ACLBootstrapMSPDisabledError
+	}
+
 	return nil
 }
