@@ -35,6 +35,9 @@ func testEntACLStateStore(t *testing.T) *Store {
 	err = s.NamespaceWrite(124, &agentpb.Namespace{Name: "foo"}, true)
 	require.NoError(t, err)
 
+	err = s.NamespaceWrite(125, &agentpb.Namespace{Name: "food"}, true)
+	require.NoError(t, err)
+
 	return s
 }
 
@@ -332,18 +335,27 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		require.NoError(t, s.ACLPolicySet(202, policy))
 
 		policy = &structs.ACLPolicy{
+			ID:             testPolicyID_E,
+			Name:           "test-policy-in-food",
+			Rules:          `acl = "write"`,
+			Syntax:         acl.SyntaxCurrent,
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+		}
+		require.NoError(t, s.ACLPolicySet(203, policy))
+
+		policy = &structs.ACLPolicy{
 			ID:             testPolicyID_D,
 			Name:           "test-policy2",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
 		}
-		require.NoError(t, s.ACLPolicySet(203, policy))
+		require.NoError(t, s.ACLPolicySet(204, policy))
 
 		// list the entries in the default namespace
 		idx, policies, err := s.ACLPolicyList(nil, nil)
 		require.NoError(t, err)
-		require.Equal(t, uint64(203), idx)
+		require.Equal(t, uint64(204), idx)
 		// the 2 we added + global-management
 		require.Len(t, policies, 3)
 		for _, p := range policies {
@@ -354,6 +366,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		idx, policies, err = s.ACLPolicyList(nil, &structs.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
+		// this should NOT return the namespace from the "food" namespace
 		require.Len(t, policies, 2)
 		for _, p := range policies {
 			require.Equal(t, "foo", p.NamespaceOrDefault())
@@ -362,8 +375,8 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		// list the entries in all namespaces
 		idx, policies, err = s.ACLPolicyList(nil, &structs.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
-		require.Equal(t, uint64(203), idx)
-		require.Len(t, policies, 5)
+		require.Equal(t, uint64(204), idx)
+		require.Len(t, policies, 6)
 		nsCounts := make(map[string]int)
 		for _, p := range policies {
 			count := nsCounts[p.NamespaceOrDefault()]
@@ -373,6 +386,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 
 		require.Equal(t, 3, nsCounts["default"])
 		require.Equal(t, 2, nsCounts["foo"])
+		require.Equal(t, 1, nsCounts["food"])
 	})
 }
 
@@ -634,6 +648,19 @@ func TestACLRole_Enterprise(t *testing.T) {
 		require.NoError(t, s.ACLRoleSet(202, role))
 
 		role = &structs.ACLRole{
+			ID:   testRoleID_E,
+			Name: "test-role2",
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				&structs.ACLServiceIdentity{
+					ServiceName: "food",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+		}
+
+		require.NoError(t, s.ACLRoleSet(203, role))
+
+		role = &structs.ACLRole{
 			ID:   testRoleID_D,
 			Name: "test-role2",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
@@ -645,12 +672,12 @@ func TestACLRole_Enterprise(t *testing.T) {
 		}
 
 		// This shouldn't error because names must only be unique within a namespace
-		require.NoError(t, s.ACLRoleSet(203, role))
+		require.NoError(t, s.ACLRoleSet(204, role))
 
 		// list the entries in the default namespace
 		idx, roles, err := s.ACLRoleList(nil, "", nil)
 		require.NoError(t, err)
-		require.Equal(t, uint64(203), idx)
+		require.Equal(t, uint64(204), idx)
 		require.Len(t, roles, 2)
 		for _, r := range roles {
 			require.Equal(t, "default", r.NamespaceOrDefault())
@@ -660,6 +687,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		idx, roles, err = s.ACLRoleList(nil, "", &structs.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
+		// this should NOT include the role in the "food" namespace
 		require.Len(t, roles, 2)
 		for _, r := range roles {
 			require.Equal(t, "foo", r.NamespaceOrDefault())
@@ -668,8 +696,8 @@ func TestACLRole_Enterprise(t *testing.T) {
 		// list the entries in all namespaces
 		idx, roles, err = s.ACLRoleList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
-		require.Equal(t, uint64(203), idx)
-		require.Len(t, roles, 4)
+		require.Equal(t, uint64(204), idx)
+		require.Len(t, roles, 5)
 		nsCounts := make(map[string]int)
 		for _, r := range roles {
 			count := nsCounts[r.NamespaceOrDefault()]
@@ -679,6 +707,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 
 		require.Equal(t, 2, nsCounts["default"])
 		require.Equal(t, 2, nsCounts["foo"])
+		require.Equal(t, 1, nsCounts["food"])
 	})
 
 	// this test ensures that a role can only be linked to policies within the same namespace as itself.
@@ -979,6 +1008,14 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 
 		require.NoError(t, s.ACLAuthMethodSet(203, method))
 
+		method = &structs.ACLAuthMethod{
+			Name:           "test-auth2",
+			Type:           "jwt",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+		}
+
+		require.NoError(t, s.ACLAuthMethodSet(204, method))
+
 		// list the entries in the default namespace
 		idx, methods, err := s.ACLAuthMethodList(nil, nil)
 		require.NoError(t, err)
@@ -992,6 +1029,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		idx, methods, err = s.ACLAuthMethodList(nil, &structs.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
+		// this should NOT return the auth method in namespace "food"
 		require.Len(t, methods, 2)
 		for _, m := range methods {
 			require.Equal(t, "foo", m.NamespaceOrDefault())
@@ -1000,8 +1038,8 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		// list the entries in all namespaces
 		idx, methods, err = s.ACLAuthMethodList(nil, &structs.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
-		require.Equal(t, uint64(203), idx)
-		require.Len(t, methods, 4)
+		require.Equal(t, uint64(204), idx)
+		require.Len(t, methods, 5)
 		nsCounts := make(map[string]int)
 		for _, m := range methods {
 			count := nsCounts[m.NamespaceOrDefault()]
@@ -1011,6 +1049,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 
 		require.Equal(t, 2, nsCounts["default"])
 		require.Equal(t, 2, nsCounts["foo"])
+		require.Equal(t, 1, nsCounts["food"])
 	})
 }
 

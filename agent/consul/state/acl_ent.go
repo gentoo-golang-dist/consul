@@ -334,7 +334,7 @@ func (s *Store) aclPolicyList(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) (m
 		// iterate through all policies in all namespaces
 		return tx.Get("acl-policies", "id")
 	} else {
-		return tx.Get("acl-policies", "name_prefix", ns)
+		return tx.Get("acl-policies", "name_prefix", ns, "")
 	}
 }
 
@@ -616,10 +616,10 @@ func (s *Store) aclRoleList(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) (mem
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
-		// iterate through all policies in all namespaces
+		// iterate through all roles in all namespaces
 		return tx.Get("acl-roles", "id")
 	} else {
-		return tx.Get("acl-roles", "name_prefix", ns)
+		return tx.Get("acl-roles", "name_prefix", ns, "")
 	}
 }
 
@@ -852,7 +852,7 @@ func (s *Store) aclAuthMethodList(tx *memdb.Txn, entMeta *structs.EnterpriseMeta
 		// iterate through all auth methods in all namespaces
 		return tx.Get("acl-auth-methods", "id")
 	} else {
-		return tx.Get("acl-auth-methods", "id_prefix", ns)
+		return tx.Get("acl-auth-methods", "id_prefix", ns, "")
 	}
 }
 
