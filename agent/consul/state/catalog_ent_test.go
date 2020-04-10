@@ -1077,26 +1077,37 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 // setupEnterpriseCatalogData will insert a bunch of catalog data to be
 // used for other testing. The following registrations are made:
 //
-// Resource  | Name                  | Index     | Other Information
-// ----------+-----------------------+-----------+---------------------------
-// Namespace | foo                   | index     |
-// Namespace | bar                   | index + 1 |
-// Node      | test-node             | index + 2 | Address 198.18.0.1 Meta "test-meta" = "yes"
-// Check     | test-node-chk         | index + 2 |
-// Service   | foo/redis             | index + 3 | Registered on "test-node"
-// Check     | foo/redis-chk         | index + 3 | Registered on "test-node"
-// Service   | bar/redis             | index + 4 | Registered on "test-node"
-// Check     | bar/redis-chk         | index + 4 | Registered on "test-node"
-// Service   | foo/api               | index + 5 | Registered on "test-node", Tag: "connect"
-// Check     | foo/api-chk           | index + 5 | Registered on "test-node"
-// Service   | foo/api-sidecar-proxy | index + 6 | Registered on "test-node"
-// Check     | foo/api-proxy-chk     | index + 6 | Registered on "test-node"
+// Resource  | Name                  | Index      | Other Information
+// ----------+-----------------------+------------+-----------------------------------------------
+// Namespace | foo                   | index      |
+// Namespace | bar                   | index + 1  |
+// Namespace | food                  | index + 2  |
+// Node      | test-node             | index + 3  | Address 198.18.0.1 Meta "test-meta" = "yes"
+// Check     | test-node-chk         | index + 3  |
+// Service   | foo/redis             | index + 4  | Node: "test-node", Address: 198.18.0.2
+// Check     | foo/redis-chk         | index + 4  | Node: "test-node"
+// Service   | bar/redis             | index + 5  | Node: "test-node", Address: 198.18.0.2
+// Check     | bar/redis-chk         | index + 5  | Node: "test-node"
+// Service   | foo/api               | index + 6  | Node: "test-node", Tag: "connect"
+// Check     | foo/api-chk           | index + 6  | Node: "test-node"
+// Service   | foo/api-sidecar-proxy | index + 7  | Node: "test-node"
+// Check     | foo/api-proxy-chk     | index + 7  | Node: "test-node"
+// Service   | food/api              | index + 8  | Node: "test-node"
+// Check     | food/api-chk          | index + 8  | Node: "test-node"
+// Service   | food/redis            | index + 9  | Node: "test-node", Address: 198.18.0.2
+// Check     | food/redis-chk        | index + 9  | Node: "test-node"
+// Node      | test-node2            | index + 10 | Address 198.18.0.3 Meta "test-meta" = "no"
+// Check     | test-node2-chk        | index + 10 |
+// Service   | foo/db                | index + 11 | Node: "test-node2"
+// Check     | foo/db-chk            | index + 11 | Node: "test-node2"
+// Service   | bar/db                | index + 12 | Node: "test-node2"
+// Check     | bar/db-chk            | index + 12 | Node: "test-node2"
 //
 // The registrations are done in order and the starting beginning index is
 // set with a parameter to the function.
 func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 	// setup namespaces if they don't already exist
-	namespaces := []string{"foo", "bar"}
+	namespaces := []string{"foo", "bar", "food"}
 
 	for _, ns := range namespaces {
 		require.NoError(t, s.NamespaceWrite(index, &agentpb.Namespace{Name: ns}, true))
@@ -1104,6 +1115,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 	}
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	foodMeta := structs.EnterpriseMeta{Namespace: "food"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 
 	registrations := []*structs.RegisterRequest{
@@ -1216,6 +1228,109 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 				EnterpriseMeta: fooMeta,
 			},
 		},
+		// Service food/api and Check food/api-chk
+		{
+			Node:           "test-node",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				ID:             "api",
+				Service:        "api",
+				Port:           8080,
+				EnterpriseMeta: foodMeta,
+				Tags:           []string{"connect"},
+			},
+			Check: &structs.HealthCheck{
+				CheckID:        "api-chk",
+				Name:           "api-chk",
+				ServiceName:    "api",
+				ServiceID:      "api",
+				Status:         "passing",
+				Type:           "ttl",
+				Node:           "test-node",
+				EnterpriseMeta: foodMeta,
+			},
+		},
+		// Service food/redis and Check food/redis-chk
+		{
+			Node:           "test-node",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				ID:             "redis",
+				Service:        "redis",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: foodMeta,
+			},
+			Check: &structs.HealthCheck{
+				CheckID:        "redis-chk",
+				Name:           "redis-chk",
+				ServiceName:    "redis",
+				ServiceID:      "redis",
+				Status:         "passing",
+				Type:           "ttl",
+				Node:           "test-node",
+				EnterpriseMeta: foodMeta,
+			},
+		},
+		// Node - test-node2
+		{
+			ID:      "8dfc8e25-5468-4750-bdd4-82dbec0cd1c0",
+			Node:    "test-node2",
+			Address: "198.18.0.3",
+			NodeMeta: map[string]string{
+				"test-meta": "no",
+			},
+			Check: &structs.HealthCheck{
+				CheckID:        "test-node2-chk",
+				Name:           "test-node2-chk",
+				Node:           "test-node2",
+				Type:           "ttl",
+				Status:         "passing",
+				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			},
+		},
+		// Service foo/db and Check foo/db-chk on test-node2
+		{
+			Node:           "test-node2",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				ID:             "db",
+				Service:        "db",
+				Port:           8080,
+				EnterpriseMeta: fooMeta,
+			},
+			Check: &structs.HealthCheck{
+				CheckID:        "db-chk",
+				Name:           "db-chk",
+				ServiceName:    "db",
+				ServiceID:      "db",
+				Status:         "passing",
+				Type:           "ttl",
+				Node:           "test-node2",
+				EnterpriseMeta: fooMeta,
+			},
+		},
+		// Service bar/db and Check bar/db-chk on test-node2
+		{
+			Node:           "test-node2",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				ID:             "db",
+				Service:        "db",
+				Port:           8080,
+				EnterpriseMeta: barMeta,
+			},
+			Check: &structs.HealthCheck{
+				CheckID:        "db-chk",
+				Name:           "db-chk",
+				ServiceName:    "db",
+				ServiceID:      "db",
+				Status:         "passing",
+				Type:           "ttl",
+				Node:           "test-node2",
+				EnterpriseMeta: barMeta,
+			},
+		},
 	}
 
 	for _, registration := range registrations {
@@ -1234,17 +1349,27 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	foodMeta := structs.EnterpriseMeta{Namespace: "food"}
 
 	fooRedis := structs.NewServiceID("redis", &fooMeta)
 	fooAPI := structs.NewServiceID("api", &fooMeta)
 	fooAPIProxy := structs.NewServiceID("api-sidecar-proxy", &fooMeta)
 	barRedis := structs.NewServiceID("redis", &barMeta)
+	fooDB := structs.NewServiceID("db", &fooMeta)
+	barDB := structs.NewServiceID("db", &barMeta)
+	foodAPI := structs.NewServiceID("api", &foodMeta)
+	foodRedis := structs.NewServiceID("redis", &foodMeta)
 
 	fooRedisCheck := structs.NewCheckID("redis-chk", &fooMeta)
 	fooAPICheck := structs.NewCheckID("api-chk", &fooMeta)
 	fooAPIProxyCheck := structs.NewCheckID("api-proxy-chk", &fooMeta)
 	barRedisCheck := structs.NewCheckID("redis-chk", &barMeta)
 	nodeCheck := structs.NewCheckID("test-node-chk", structs.DefaultEnterpriseMeta())
+	nodeCheck2 := structs.NewCheckID("test-node2-chk", structs.DefaultEnterpriseMeta())
+	foodRedisCheck := structs.NewCheckID("redis-chk", &foodMeta)
+	foodAPICheck := structs.NewCheckID("api-chk", &foodMeta)
+	fooDBCheck := structs.NewCheckID("db-chk", &fooMeta)
+	barDBCheck := structs.NewCheckID("db-chk", &barMeta)
 
 	testMetaFilter := map[string]string{"test-meta": "yes"}
 
@@ -1258,10 +1383,11 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("good", func(t *testing.T) {
 			_, services, err := s.Services(nil, &fooMeta)
 			require.NoError(t, err)
-			require.Len(t, services, 3)
+			require.Len(t, services, 4)
 			require.Contains(t, services, "redis")
 			require.Contains(t, services, "api")
 			require.Contains(t, services, "api-sidecar-proxy")
+			require.Contains(t, services, "db")
 		})
 	})
 
@@ -1284,12 +1410,12 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		// foo/redis index should be <index> + 3 and we used a beginning index of 1
+		// foo/redis index should be <index> + 4 and we used a beginning index of 1
 		// when setting up the data
-		require.EqualValues(t, 4, s.maxIndexForService(tx, "redis", true, false, &fooMeta))
-		// bar/redis index should be <index> + 4 and we used a beginning index of 1
+		require.EqualValues(t, 5, s.maxIndexForService(tx, "redis", true, false, &fooMeta))
+		// bar/redis index should be <index> + 5 and we used a beginning index of 1
 		// when setting up the data
-		require.EqualValues(t, 5, s.maxIndexForService(tx, "redis", true, false, &barMeta))
+		require.EqualValues(t, 6, s.maxIndexForService(tx, "redis", true, false, &barMeta))
 	})
 
 	t.Run("ConnectServiceNodes", func(t *testing.T) {
@@ -1344,7 +1470,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
-			require.Len(t, services, 2)
+			require.Len(t, services, 3)
 
 			var serviceIDs []structs.ServiceID
 			for _, svc := range services {
@@ -1354,6 +1480,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			expected := []structs.ServiceID{
 				fooRedis,
 				barRedis,
+				foodRedis,
 			}
 
 			require.ElementsMatch(t, expected, serviceIDs)
@@ -1369,6 +1496,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				serviceIDs = append(serviceIDs, svc.CompoundServiceID())
 			}
 
+			// this should NOT return foodRedis
 			expected := []structs.ServiceID{
 				fooRedis,
 			}
@@ -1403,6 +1531,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			_, services, err := s.NodeServices(nil, "test-node", &barMeta)
 			require.NoError(t, err)
 			require.NotNil(t, services)
+			// should NOT contain bar/db as that lives on test-node2
 			require.Len(t, services.Services, 1)
 			require.Contains(t, services.Services, "redis")
 			require.Equal(t, "bar", services.Services["redis"].EnterpriseMeta.Namespace)
@@ -1414,18 +1543,21 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			_, services, err := s.NodeServiceList(nil, "test-node", structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
 			require.NotNil(t, services)
-			require.Len(t, services.Services, 4)
+			require.Len(t, services.Services, 6)
 
 			var serviceIDs []structs.ServiceID
 			for _, svc := range services.Services {
 				serviceIDs = append(serviceIDs, svc.CompoundServiceID())
 			}
 
+			// should NOT contain the foo/db or bar/db services from test-node2
 			expected := []structs.ServiceID{
 				fooRedis,
 				barRedis,
 				fooAPI,
 				fooAPIProxy,
+				foodRedis,
+				foodAPI,
 			}
 
 			require.ElementsMatch(t, expected, serviceIDs)
@@ -1442,6 +1574,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				serviceIDs = append(serviceIDs, svc.CompoundServiceID())
 			}
 
+			// should NOT contain foodRedis and foodAPI
+			// should NOT contain foo/db from test-node2
 			expected := []structs.ServiceID{
 				fooRedis,
 				fooAPI,
@@ -1472,7 +1606,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, checks, err := s.NodeChecks(nil, "test-node", structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
-			require.Len(t, checks, 5)
+			require.Len(t, checks, 7)
 
 			var checkIDs []structs.CheckID
 			for _, check := range checks {
@@ -1485,6 +1619,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooAPICheck,
 				fooAPIProxyCheck,
 				barRedisCheck,
+				foodAPICheck,
+				foodRedisCheck,
 			}
 
 			require.ElementsMatch(t, expected, checkIDs)
@@ -1500,6 +1636,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				checkIDs = append(checkIDs, check.CompoundCheckID())
 			}
 
+			// should NOT contain foodRedisCheck and foodAPICheck
+			// should NOT contain the node check for test-node2
 			expected := []structs.CheckID{
 				// node-level checks are considered universal and applicable in
 				// all namespaces
@@ -1549,7 +1687,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, checks, err := s.ChecksInState(nil, "any", structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
-			require.Len(t, checks, 5)
+			require.Len(t, checks, 10)
 
 			var actual []structs.CheckID
 			for _, check := range checks {
@@ -1558,10 +1696,15 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 			expected := []structs.CheckID{
 				nodeCheck,
+				nodeCheck2,
 				barRedisCheck,
 				fooRedisCheck,
 				fooAPICheck,
 				fooAPIProxyCheck,
+				foodAPICheck,
+				foodRedisCheck,
+				fooDBCheck,
+				barDBCheck,
 			}
 
 			require.ElementsMatch(t, expected, actual)
@@ -1570,7 +1713,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("single-ns", func(t *testing.T) {
 			_, checks, err := s.ChecksInState(nil, "any", &barMeta)
 			require.NoError(t, err)
-			require.Len(t, checks, 1)
+			require.Len(t, checks, 2)
 
 			var actual []structs.CheckID
 			for _, check := range checks {
@@ -1579,6 +1722,28 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 			expected := []structs.CheckID{
 				barRedisCheck,
+				barDBCheck,
+			}
+
+			require.ElementsMatch(t, expected, actual)
+		})
+
+		t.Run("no-namespace-prefixing", func(t *testing.T) {
+			_, checks, err := s.ChecksInState(nil, "any", &fooMeta)
+			require.NoError(t, err)
+			require.Len(t, checks, 4)
+
+			var actual []structs.CheckID
+			for _, check := range checks {
+				actual = append(actual, check.CompoundCheckID())
+			}
+
+			// should NOT contain foodAPICheck or foodRedisCheck
+			expected := []structs.CheckID{
+				fooRedisCheck,
+				fooAPICheck,
+				fooAPIProxyCheck,
+				fooDBCheck,
 			}
 
 			require.ElementsMatch(t, expected, actual)
@@ -1589,7 +1754,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
-			require.Len(t, checks, 5)
+			require.Len(t, checks, 7)
 
 			var actual []structs.CheckID
 			for _, check := range checks {
@@ -1602,6 +1767,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooRedisCheck,
 				fooAPICheck,
 				fooAPIProxyCheck,
+				foodAPICheck,
+				foodRedisCheck,
 			}
 
 			require.ElementsMatch(t, expected, actual)
@@ -1700,11 +1867,14 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				checks = append(checks, check.CompoundCheckID())
 			}
 
+			// should NOT contain anything from test-node2
 			expectedServices := []structs.ServiceID{
 				fooRedis,
 				fooAPI,
 				fooAPIProxy,
 				barRedis,
+				foodAPI,
+				foodRedis,
 			}
 
 			expectedChecks := []structs.CheckID{
@@ -1713,6 +1883,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooAPICheck,
 				fooAPIProxyCheck,
 				barRedisCheck,
+				foodAPICheck,
+				foodRedisCheck,
 			}
 
 			require.ElementsMatch(t, expectedServices, services)
@@ -1771,6 +1943,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooAPI,
 				fooAPIProxy,
 				barRedis,
+				foodRedis,
+				foodAPI,
 			}
 
 			expectedChecks := []structs.CheckID{
@@ -1779,6 +1953,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooAPICheck,
 				fooAPIProxyCheck,
 				barRedisCheck,
+				foodRedisCheck,
+				foodAPICheck,
 			}
 
 			require.ElementsMatch(t, expectedServices, services)
@@ -1819,7 +1995,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, nodes, err := s.ServiceDump(nil, "", false, structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
-			require.Len(t, nodes, 4)
+			require.Len(t, nodes, 8)
 
 			var services []structs.ServiceID
 			var checks []structs.CheckID
@@ -1849,14 +2025,23 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooAPI,
 				fooAPIProxy,
 				barRedis,
+				foodRedis,
+				foodAPI,
+				fooDB,
+				barDB,
 			}
 
 			expectedChecks := []structs.CheckID{
 				nodeCheck,
+				nodeCheck2,
 				fooRedisCheck,
 				fooAPICheck,
 				fooAPIProxyCheck,
 				barRedisCheck,
+				foodRedisCheck,
+				foodAPICheck,
+				fooDBCheck,
+				barDBCheck,
 			}
 
 			require.ElementsMatch(t, expectedServices, services)
@@ -1866,7 +2051,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-kind", func(t *testing.T) {
 			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindTypical, true, structs.WildcardEnterpriseMeta())
 			require.NoError(t, err)
-			require.Len(t, nodes, 3)
+			require.Len(t, nodes, 7)
 
 			var services []structs.ServiceID
 			var checks []structs.CheckID
@@ -1895,13 +2080,22 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 				fooRedis,
 				fooAPI,
 				barRedis,
+				foodRedis,
+				foodAPI,
+				fooDB,
+				barDB,
 			}
 
 			expectedChecks := []structs.CheckID{
 				nodeCheck,
+				nodeCheck2,
 				fooRedisCheck,
 				fooAPICheck,
 				barRedisCheck,
+				foodRedisCheck,
+				foodAPICheck,
+				fooDBCheck,
+				barDBCheck,
 			}
 
 			require.ElementsMatch(t, expectedServices, services)
@@ -1911,26 +2105,45 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("single-ns", func(t *testing.T) {
 			_, nodes, err := s.ServiceDump(nil, "", false, &barMeta)
 			require.NoError(t, err)
-			require.Len(t, nodes, 1)
-			require.NotNil(t, nodes[0].Service)
-			require.Equal(t, barRedis, nodes[0].Service.CompoundServiceID())
-			require.Len(t, nodes[0].Checks, 2)
+			require.Len(t, nodes, 2)
 
+			var services []structs.ServiceID
 			var checks []structs.CheckID
-			for _, check := range nodes[0].Checks {
-				cid := check.CompoundCheckID()
-				found := false
-				for _, existing := range checks {
-					if existing == cid {
-						found = true
-						break
+
+			for _, node := range nodes {
+				if svc := node.Service; svc != nil {
+					services = append(services, svc.CompoundServiceID())
+				}
+
+				for _, check := range node.Checks {
+					cid := check.CompoundCheckID()
+					found := false
+					for _, existing := range checks {
+						if existing == cid {
+							found = true
+							break
+						}
+					}
+					if !found {
+						checks = append(checks, check.CompoundCheckID())
 					}
 				}
-				if !found {
-					checks = append(checks, check.CompoundCheckID())
-				}
 			}
-			require.ElementsMatch(t, []structs.CheckID{barRedisCheck, nodeCheck}, checks)
+
+			expectedServices := []structs.ServiceID{
+				barRedis,
+				barDB,
+			}
+
+			expectedChecks := []structs.CheckID{
+				nodeCheck,
+				nodeCheck2,
+				barRedisCheck,
+				barDBCheck,
+			}
+
+			require.ElementsMatch(t, expectedServices, services)
+			require.ElementsMatch(t, expectedChecks, checks)
 		})
 
 		t.Run("single-ns-kind", func(t *testing.T) {
