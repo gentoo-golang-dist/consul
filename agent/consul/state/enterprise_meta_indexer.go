@@ -71,17 +71,15 @@ func (index *namespaceIndex) FromArgs(args ...interface{}) ([]byte, error) {
 }
 
 func (index *namespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
-	val, err := index.FromArgs(args...)
-	if err != nil {
-		return nil, err
+	if len(args) != 1 {
+		return nil, fmt.Errorf("must provide only a single argument")
+	}
+	ns, ok := args[0].(string)
+	if !ok {
+		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
 	}
 
-	// Strip the null terminator, the rest is a prefix
-	n := len(val)
-	if n > 0 {
-		return val[:n-1], nil
-	}
-	return val, nil
+	return []byte(strings.ToLower(ns)), nil
 }
 
 type namespaceMultiIndex struct {

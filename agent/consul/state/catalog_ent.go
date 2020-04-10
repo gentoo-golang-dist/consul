@@ -315,7 +315,7 @@ func (s *Store) catalogServiceList(tx *memdb.Txn, entMeta *structs.EnterpriseMet
 		}
 		return tx.Get("services", "id")
 	} else {
-		return tx.Get("services", "id_prefix", ns)
+		return tx.Get("services", "id_prefix", ns, "")
 	}
 }
 
@@ -332,7 +332,7 @@ func (s *Store) catalogServiceListByNode(tx *memdb.Txn, node string, entMeta *st
 		}
 		return tx.Get("services", "node", node)
 	} else {
-		return tx.Get("services", "id_prefix", ns, node)
+		return tx.Get("services", "id_prefix", ns, node, "")
 	}
 }
 
@@ -443,7 +443,7 @@ func (s *Store) catalogListChecks(tx *memdb.Txn, entMeta *structs.EnterpriseMeta
 	if ns == agentpb.NamespaceWildcardName {
 		return tx.Get("checks", "id")
 	} else {
-		return tx.Get("checks", "id_prefix", ns)
+		return tx.Get("checks", "id_prefix", ns, "")
 	}
 }
 
