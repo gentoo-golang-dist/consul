@@ -335,24 +335,36 @@ func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
 		Name:           "test3",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
 	}
+	entry6 := &structs.ServiceResolverConfigEntry{
+		Kind:           structs.ServiceResolver,
+		Name:           "test4",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+		ConnectTimeout: 33 * time.Second,
+	}
 
 	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
 	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
 	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
 	require.NoError(s.EnsureConfigEntry(4, entry4, entry4.GetEnterpriseMeta()))
 	require.NoError(s.EnsureConfigEntry(5, entry5, entry5.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(6, entry6, entry6.GetEnterpriseMeta()))
 
 	// Get all entries using the wildcard namespace.
 	{
 		// Proxies
 		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "*"})
 		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
+		require.ElementsMatch([]structs.ConfigEntry{entry1, entry2}, entries)
 
 		// Services
 		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "*"})
 		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry3, entry4, entry5}, entries)
+		require.ElementsMatch([]structs.ConfigEntry{entry3, entry4, entry5}, entries)
+
+		// Invalid kind - "service"
+		_, entries, err = s.ConfigEntriesByKind(nil, "service", structs.WildcardEnterpriseMeta())
+		require.NoError(err)
+		require.Empty(entries)
 	}
 
 	// Get the entries in the default namespace.

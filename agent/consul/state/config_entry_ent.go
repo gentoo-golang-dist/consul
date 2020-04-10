@@ -100,8 +100,8 @@ func getConfigEntryKindsWithTxn(tx *memdb.Txn,
 	kind string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == "*" {
-		return tx.Get(configTableName, "kind_prefix", kind)
+	if ns == structs.WildcardSpecifier {
+		return tx.Get(configTableName, "kind_prefix", kind, "")
 	}
 	return tx.Get(configTableName, "kind", kind, ns)
 }
