@@ -175,19 +175,21 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				TaggedAddresses: make(map[string]structs.ServiceAddress),
 				Roots:           roots,
 				ConnectProxy: configSnapshotConnectProxy{
-					Leaf: leaf,
-					DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-						"bar/db": dbDefaultChain(),
-					},
-					WatchedUpstreams: nil, // Clone() clears this out
-					WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-						"bar/db": {
-							"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
+						Leaf: leaf,
+						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+							"bar/db": dbDefaultChain(),
 						},
-					},
-					WatchedGateways: nil, // Clone() clears this out
-					WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-						"bar/db": {},
+						WatchedUpstreams: nil, // Clone() clears this out
+						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+							"bar/db": {
+								"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+							},
+						},
+						WatchedGateways: nil, // Clone() clears this out
+						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
+							"bar/db": {},
+						},
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
@@ -220,20 +222,23 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				TaggedAddresses: make(map[string]structs.ServiceAddress),
 				Roots:           roots,
 				ConnectProxy: configSnapshotConnectProxy{
-					Leaf: leaf,
-					DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-						"bar/db": dbSplitChain(),
-					},
-					WatchedUpstreams: nil, // Clone() clears this out
-					WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-						"bar/db": {
-							"v1.db.bar.dc1": TestUpstreamNodes_Enterprise(t),
-							"v2.db.bar.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
+
+						Leaf: leaf,
+						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+							"bar/db": dbSplitChain(),
 						},
-					},
-					WatchedGateways: nil, // Clone() clears this out
-					WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-						"bar/db": {},
+						WatchedUpstreams: nil, // Clone() clears this out
+						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+							"bar/db": {
+								"v1.db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+								"v2.db.bar.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+							},
+						},
+						WatchedGateways: nil, // Clone() clears this out
+						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
+							"bar/db": {},
+						},
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},

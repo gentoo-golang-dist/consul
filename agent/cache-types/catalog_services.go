@@ -19,7 +19,7 @@ type CatalogServices struct {
 func (c *CatalogServices) Fetch(opts cache.FetchOptions, req cache.Request) (cache.FetchResult, error) {
 	var result cache.FetchResult
 
-	// The request should be a DCSpecificRequest.
+	// The request should be a ServiceSpecificRequest.
 	reqReal, ok := req.(*structs.ServiceSpecificRequest)
 	if !ok {
 		return result, fmt.Errorf(
