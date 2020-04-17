@@ -122,13 +122,15 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 		},
 		Roots: roots,
 		ConnectProxy: configSnapshotConnectProxy{
-			Leaf: leaf,
-			DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-				"bar/db": dbChain,
-			},
-			WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-				"bar/db": map[string]structs.CheckServiceNodes{
-					"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
+				Leaf: leaf,
+				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+					"bar/db": dbChain,
+				},
+				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+					"bar/db": {
+						"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+					},
 				},
 			},
 		},
