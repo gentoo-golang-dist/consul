@@ -1,6 +1,7 @@
 package license
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -69,4 +70,23 @@ func (p Package) Features() Features {
 	default:
 		return FeatureNone
 	}
+}
+
+func (p *Package) MarshalJSON() ([]byte, error) {
+	return json.Marshal(p.String())
+}
+
+func (p *Package) UnmarshalJSON(b []byte) error {
+	var pkgStr string
+	if err := json.Unmarshal(b, &pkgStr); err != nil {
+		return err
+	}
+
+	pkg, err := PackageFromString(pkgStr)
+	if err != nil {
+		return err
+	}
+
+	*p = pkg
+	return nil
 }

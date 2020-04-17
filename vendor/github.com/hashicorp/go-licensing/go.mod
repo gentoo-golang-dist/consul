@@ -13,5 +13,4 @@ require (
 	github.com/mitchellh/copystructure v1.0.0
 	github.com/mitchellh/reflectwalk v1.0.1 // indirect
 	github.com/posener/complete v1.2.1 // indirect
-	golang.org/x/crypto v0.0.0-20190701094942-4def268fd1a4
 )

@@ -2,6 +2,7 @@ package licensing
 
 import (
 	"crypto"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base32"
 	"encoding/base64"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/hashicorp/errwrap"
 	"github.com/mitchellh/copystructure"
-	"golang.org/x/crypto/ed25519"
 )
 
 const (
@@ -32,33 +32,33 @@ var (
 // level; the rest is kept as product-specific flags.
 type License struct {
 	// The unique identifier of the license
-	LicenseID string `json:"license_id" jsonapi:"primary,licenses"`
+	LicenseID string `json:"license_id" jsonapi:"primary,licenses" db:"id"`
 
 	// The customer ID associated with the license
-	CustomerID string `json:"customer_id" jsonapi:"attr,customer_id"`
+	CustomerID string `json:"customer_id" jsonapi:"attr,customer_id" db:"customer_id"`
 
 	// If set, an identifier that should be used to lock the license to a
 	// particular site, cluster, etc.
-	InstallationID string `json:"installation_id" jsonapi:"attr,installation_id"`
+	InstallationID string `json:"installation_id" jsonapi:"attr,installation_id" db:"installation_id"`
 
 	// The time at which the license was issued
-	IssueTime time.Time `json:"issue_time" jsonapi:"attr,issue_time,iso8601"`
+	IssueTime time.Time `json:"issue_time" jsonapi:"attr,issue_time,iso8601" db:"issue_time"`
 
 	// The time at which the license starts being valid
-	StartTime time.Time `json:"start_time" jsonapi:"attr,start_time,iso8601"`
+	StartTime time.Time `json:"start_time" jsonapi:"attr,start_time,iso8601" db:"start_time"`
 
 	// The time after which the license expires
-	ExpirationTime time.Time `json:"expiration_time" jsonapi:"attr,expiration_time,iso8601"`
+	ExpirationTime time.Time `json:"expiration_time" jsonapi:"attr,expiration_time,iso8601" db:"expiration_time"`
 
 	// The time at which the license ceases to function and can
 	// no longer be used in any capacity
-	TerminationTime time.Time `json:"termination_time" jsonapi:"attr,termination_time,iso8601"`
+	TerminationTime time.Time `json:"termination_time" jsonapi:"attr,termination_time,iso8601" db:"termination_time"`
 
 	// The product the license is valid for
-	Product string `json:"product" jsonapi:"attr,product"`
+	Product string `json:"product" jsonapi:"attr,product" db:"product"`
 
 	// Installation-specific information; feature bools, cluster IDs, etc.
-	Flags map[string]interface{} `json:"flags" jsonapi:"attr,flags"`
+	Flags map[string]interface{} `json:"flags" jsonapi:"attr,flags" db:"flags"`
 }
 
 // IntermediateAuthority contains a public key signed by the root private

@@ -7,15 +7,16 @@ import (
 	"github.com/mitchellh/copystructure"
 )
 
-// License contains vault specific extensions to the license
+// License contains Consul specific extensions to the license
 type License struct {
 	*licensing.License
 	Package   Package  `json:"-"`
+	Modules   Modules  `json:"-"`
 	Features  Features `json:"features"`
 	Temporary bool     `json:"temporary"`
 }
 
-// NewLicense wraps a general license with vault specific features
+// NewLicense wraps a general license with Consul specific features
 func NewLicense(license *licensing.License) (*License, error) {
 	flags, err := parseFlags(license.Flags)
 	if err != nil {
@@ -25,6 +26,7 @@ func NewLicense(license *licensing.License) (*License, error) {
 	return &License{
 		License:   license,
 		Package:   flags.Package,
+		Modules:   flags.Modules,
 		Features:  flags.features(),
 		Temporary: flags.Temporary,
 	}, nil
@@ -43,8 +45,22 @@ func (lic *License) ToMap() map[string]string {
 		if pkg, ok := lic.Flags["package"].(string); ok {
 			m["package"] = pkg
 		}
-		features := ""
+
+		modules := ""
 		first := true
+		for _, m := range lic.Modules {
+			if !first {
+				modules += ", "
+			} else {
+				first = false
+			}
+
+			modules += m.DisplayString()
+		}
+		m["modules"] = modules
+
+		features := ""
+		first = true
 
 		for _, f := range lic.Features.List() {
 			if !first {
@@ -82,19 +98,21 @@ type featureFlags struct {
 }
 
 type flagsRaw struct {
-	Package   string       `json:"package"`
+	Modules   Modules      `json:"modules"`
+	Package   Package      `json:"package"`
 	Features  featureFlags `json:"features"`
 	Temporary bool         `json:"temporary"`
 }
 
-type flags struct {
+type Flags struct {
 	Package   Package
+	Modules   Modules
 	Add       Features
 	Remove    Features
 	Temporary bool
 }
 
-func parseFlags(flagMap map[string]interface{}) (*flags, error) {
+func parseFlags(flagMap map[string]interface{}) (*Flags, error) {
 	flagsJSON, err := json.Marshal(flagMap)
 	if err != nil {
 		return nil, err
@@ -108,10 +126,6 @@ func parseFlags(flagMap map[string]interface{}) (*flags, error) {
 
 	addFeatures := Features(0)
 	rmFeatures := Features(0)
-	pkg, err := PackageFromString(raw.Package)
-	if err != nil {
-		return nil, err
-	}
 
 	for _, f := range raw.Features.Add {
 		feature, err := FeatureFromString(f)
@@ -129,11 +143,13 @@ func parseFlags(flagMap map[string]interface{}) (*flags, error) {
 		rmFeatures.AddFeature(feature)
 	}
 
-	return &flags{Package: pkg, Add: addFeatures, Remove: rmFeatures, Temporary: raw.Temporary}, nil
+	return &Flags{Package: raw.Package, Modules: raw.Modules, Add: addFeatures, Remove: rmFeatures, Temporary: raw.Temporary}, nil
 }
 
-func (f *flags) features() Features {
-	resolved := f.Package.Features()
+func (f *Flags) features() Features {
+	// With the platform + modules licensing, auto backups and upgrades are a part of the platform
+	resolved := FeatureAutoBackups | FeatureAutoUpgrades | f.Package.Features() | f.Modules.Features()
+
 	resolved.AddFeature(f.Add)
 	resolved.RemoveFeature(f.Remove)
 	return resolved

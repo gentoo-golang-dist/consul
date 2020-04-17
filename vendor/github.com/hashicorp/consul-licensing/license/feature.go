@@ -34,6 +34,12 @@ const (
 	// namespaces
 	FeatureNamespaces
 
+	// SSO
+	FeatureSSO
+
+	// Audit Logging
+	FeatureAuditLogging
+
 	// Should always be last, add features above
 	numOfFeatures uint = iota
 )
@@ -55,6 +61,10 @@ func (f Features) String() string {
 		return "Advanced Network Federation"
 	case FeatureNamespaces:
 		return "Namespaces"
+	case FeatureSSO:
+		return "SSO"
+	case FeatureAuditLogging:
+		return "Audit Logging"
 	default:
 		return "Unknown"
 	}
@@ -128,32 +138,27 @@ func (f Features) StringList() []string {
 }
 
 func (f *Features) MarshalJSON() ([]byte, error) {
-	flist := f.List()
-	farray := make([]string, 0, len(flist))
-	for _, f := range flist {
-		farray = append(farray, f.String())
-	}
-	return json.Marshal(farray)
+	return json.Marshal(f.StringList())
 }
 
 func (f *Features) UnmarshalJSON(b []byte) error {
 	farray := make([]string, numOfFeatures)
 
-	jsonErr := json.Unmarshal(b, &farray)
+	err := json.Unmarshal(b, &farray)
 
-	if jsonErr == nil {
-		tempFeatures := Features(0)
-		for _, fstr := range farray {
-			feature, err := FeatureFromString(fstr)
-			if err != nil {
-				return err
-			}
-
-			tempFeatures.AddFeature(feature)
-		}
-		f.AddFeature(tempFeatures)
-		return nil
-	} else {
-		return jsonErr
+	if err != nil {
+		return err
 	}
+
+	tempFeatures := Features(0)
+	for _, fstr := range farray {
+		feature, err := FeatureFromString(fstr)
+		if err != nil {
+			return err
+		}
+
+		tempFeatures.AddFeature(feature)
+	}
+	f.AddFeature(tempFeatures)
+	return nil
 }

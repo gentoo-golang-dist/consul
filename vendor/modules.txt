@@ -197,7 +197,7 @@ github.com/gophercloud/gophercloud/pagination
 # github.com/gregjones/httpcache v0.0.0-20180305231024-9cad4c3443a7
 github.com/gregjones/httpcache
 github.com/gregjones/httpcache/diskcache
-# github.com/hashicorp/consul-licensing v0.0.1
+# github.com/hashicorp/consul-licensing v0.0.2
 github.com/hashicorp/consul-licensing/license
 # github.com/hashicorp/errwrap v1.0.0
 github.com/hashicorp/errwrap
@@ -230,8 +230,9 @@ github.com/hashicorp/go-discover/provider/vsphere
 github.com/hashicorp/go-hclog
 # github.com/hashicorp/go-immutable-radix v1.1.0
 github.com/hashicorp/go-immutable-radix
-# github.com/hashicorp/go-licensing v1.1.1
+# github.com/hashicorp/go-licensing v1.3.0
 github.com/hashicorp/go-licensing
+github.com/hashicorp/go-licensing/flags
 # github.com/hashicorp/go-memdb v1.0.3
 github.com/hashicorp/go-memdb
 # github.com/hashicorp/go-msgpack v0.5.5

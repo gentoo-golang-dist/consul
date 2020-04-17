@@ -49,6 +49,12 @@ func outputLicenseInfo(ui cli.Ui, lic *api.License, expired bool) {
 	if pkg, ok := lic.Flags["package"].(string); ok {
 		ui.Output(fmt.Sprintf("Package: %s", pkg))
 	}
+	if len(lic.Modules) > 0 {
+		ui.Output("Modules:")
+		for _, mod := range lic.Modules {
+			ui.Output(fmt.Sprintf("\t%v", mod))
+		}
+	}
 	ui.Output("Licensed Features:")
 	for _, f := range lic.Features {
 		ui.Output(fmt.Sprintf("\t%s", f))

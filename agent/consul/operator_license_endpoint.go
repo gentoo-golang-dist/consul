@@ -10,6 +10,11 @@ import (
 )
 
 func convertToAPILicense(l *license.License) *api.License {
+	modules := make([]string, len(l.Modules))
+	for i, mod := range l.Modules {
+		modules[i] = mod.DisplayString()
+	}
+
 	return &api.License{
 		LicenseID:       l.LicenseID,
 		CustomerID:      l.CustomerID,
@@ -20,6 +25,7 @@ func convertToAPILicense(l *license.License) *api.License {
 		TerminationTime: l.TerminationTime,
 		Product:         l.Product,
 		Flags:           l.Flags,
+		Modules:         modules,
 		Features:        l.Features.StringList(),
 	}
 }
