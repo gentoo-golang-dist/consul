@@ -52,3 +52,12 @@ func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMe
 
 	return nil
 }
+
+// fixme(kit): auditReq is a noop stub while we merge auditing in
+func (s *HTTPServer) auditReq(req *http.Request) interface{} {
+	return nil
+}
+
+// fixme(kit): auditResp is a noop stub while we merge auditing in
+func (s *HTTPServer) auditResp(reqPayload interface{}, httpCode int) {
+}
