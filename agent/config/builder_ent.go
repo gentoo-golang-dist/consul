@@ -118,18 +118,20 @@ func isValidPath(path string) bool {
 	}
 	// Stat the file location and interpret the response. This should work on both unix-like and windows systems.
 	info, err := os.Stat(path)
-	if err == nil {
-		return true
-	}
-	if os.IsNotExist(err) {
-		return true
-	}
 	// We need a file name to write to, if it's just a directory we can't.
 	// note(kit): should we pick a default filename or some kind of created-at timestamp string if path is a directory?
 	if info != nil && info.IsDir() {
 		return false
 	}
-	return false
+	// If the file doesn't exist, that's ok we'll make it
+	if os.IsNotExist(err) {
+		return true
+	}
+	// Any other kind of path error we'll return an error for
+	if err != nil {
+		return false
+	}
+	return true
 }
 
 func validateAuditSinks(sinks []event.AuditSink) error {
