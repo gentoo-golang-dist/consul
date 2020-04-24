@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -17,7 +18,9 @@ var entMetaJSON = `{"Namespace": ""}`
 var entRuntimeConfigSanitize = `{
 	"ACLMSPDisableBootstrap": false,
 	"ACLServiceProviderTokens": [],
-	"DNSPreferNamespace": false
+	"DNSPreferNamespace": false,
+	"AuditEnabled": false,
+	"AuditSinks": []
 }`
 
 var entFullRuntimeConfig = EnterpriseRuntimeConfig{
@@ -31,6 +34,19 @@ var entFullRuntimeConfig = EnterpriseRuntimeConfig{
 		{
 			AccessorID: "second",
 			SecretID:   "1046c8da-e166-4667-897a-aefb343db9db",
+		},
+	},
+	AuditEnabled: true,
+	AuditSinks: []event.AuditSink{
+		{
+			Name:              "test",
+			Type:              "file",
+			Format:            "json",
+			Path:              "/test/path",
+			DeliveryGuarantee: "best-effort",
+			RotateBytes:       0,
+			RotateDuration:    0,
+			RotateMaxFiles:    0,
 		},
 	},
 }
