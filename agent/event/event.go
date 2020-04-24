@@ -81,16 +81,21 @@ type Node struct {
 // It also handles cases for whether an eventtype is enabled, whether it's asynchronous, and offers some
 // instrumentation.
 func (e *Eventer) Write(et eventlogger.EventType, payload interface{}) error {
+	// Instrument how long it takes for us to write an event out
+	defer metrics.MeasureSince([]string{"agent", "write_event"}, time.Now())
+
 	var err error
 	switch et {
 	case AuditEvent:
 		if e.AuditConfig.Enabled {
-			// Instrument how long it takes for us to write an event out
-			defer metrics.MeasureSince([]string{"agent", "write_event"}, time.Now())
-
-			// note(kit): We dispatch audit events asynchronously here. Ideally we want to be able to do this per-sink
-			//  rather than assuming we have 1 sink... there's a hole in the design, it doesn't quite feel right yet.
-			if e.AuditConfig.Sinks[0].DeliveryGuarantee == "best-effort" {
+			// If any sink on the auditor is set to best effort, dispatch asynchronously
+			var async bool
+			for _, sink := range e.AuditConfig.Sinks {
+				if sink.DeliveryGuarantee == "best-effort" {
+					async = true
+				}
+			}
+			if async {
 				go e.broker.Send(e.ctx, et, payload)
 				metrics.IncrCounter([]string{"agent", "event"}, 1.0)
 				return nil
@@ -99,10 +104,12 @@ func (e *Eventer) Write(et eventlogger.EventType, payload interface{}) error {
 			// note(kit): performing guaranteed delivery of audit events would involve checking the count of the
 			// 	status.Warnings field, which is a slice of errors coming back from the first return value of .Send()
 			_, err = e.broker.Send(e.ctx, et, payload)
+			metrics.IncrCounter([]string{"agent", "event"}, 1.0)
 			return err
 		}
 	default:
 		_, err = e.broker.Send(e.ctx, et, payload)
+		metrics.IncrCounter([]string{"agent", "event"}, 1.0)
 		return err
 	}
 	return nil

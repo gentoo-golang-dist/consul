@@ -62,14 +62,13 @@ func TestEvent_Audit(t *testing.T) {
 
 		e := newTestEvent()
 		id := e.(AuditPayload).ID
-		fmt.Printf("[TEST] we expect to see a json event shortly, id=%v\n", id)
+		t.Logf("[TEST] we expect to see a json event shortly, id=%v\n", id)
 		err = eventer.Write(AuditEvent, e)
 		require.NoError(t, err)
 	})
 
 	t.Run("writes audit event to file", func(t *testing.T) {
 		id, _ := uuid.GenerateUUID()
-		// fixme(kit): which directory _should_ I write to for CI?
 		path := fmt.Sprintf("%v.log", id)
 		defer deleteFile(t, path)
 		eventer, err := NewEventer(Config{
@@ -94,7 +93,8 @@ func TestEvent_Audit(t *testing.T) {
 
 		timeout := 10000 * time.Millisecond
 
-		// fixme(kit): this should slurp the actual event, unmarshal it, and match it to the written event
+		// note(kit): a more effective test would fork and redirect stdout, slurp the event string, and marshal it back
+		//  from json to compare it to the original struct
 		logSize, err := futureFileSize(t, path, timeout)
 		require.NoError(t, err)
 		require.Greater(t, logSize, int64(0), fmt.Sprintf("file was not written , path=%v size=%v", path, logSize))
@@ -130,7 +130,7 @@ func fileSize(t *testing.T, path string) int64 {
 			continue
 		// something else caused stat to fail, let's abort
 		default:
-			fmt.Printf("[TEST] sizeFile failed, error=%v\n", err)
+			t.Logf("[TEST] sizeFile failed, error=%v\n", err)
 			t.Fail()
 		}
 	}
@@ -141,5 +141,5 @@ func deleteFile(t *testing.T, path string) {
 	if err := os.Remove(path); err != nil {
 		t.Fail()
 	}
-	fmt.Printf("[TEST] cleaned up file path=%v\n", path)
+	t.Logf("[TEST] cleaned up file path=%v\n", path)
 }
