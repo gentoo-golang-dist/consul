@@ -38,7 +38,8 @@ func TestConfig(t *testing.T) {
       "service": "my-service",
       "deregister_after": "23m",
       "lock_key": "my-lock-key",
-      "max_failures": 11
+      "max_failures": 11,
+      "local_scratch_path": "/snapshot/tmp/dir"
     },
     "local_storage": {
       "path": "my-path"
@@ -82,13 +83,14 @@ func TestConfig(t *testing.T) {
 			SyslogFacility: "my-syslog-facility",
 		},
 		Agent: AgentConfig{
-			Interval:        23 * time.Hour,
-			Retain:          5,
-			AllowStale:      true,
-			Service:         "my-service",
-			DeregisterAfter: 23 * time.Minute,
-			LockKey:         "my-lock-key",
-			MaxFailures:     11,
+			Interval:         23 * time.Hour,
+			Retain:           5,
+			AllowStale:       true,
+			Service:          "my-service",
+			DeregisterAfter:  23 * time.Minute,
+			LockKey:          "my-lock-key",
+			MaxFailures:      11,
+			LocalScratchPath: "/snapshot/tmp/dir",
 		},
 		Local: LocalLibrarianConfig{
 			Path: "my-path",

@@ -89,13 +89,14 @@ type HumanConfig struct {
 		SyslogFacility flags.StringValue `mapstructure:"syslog_facility"`
 	} `mapstructure:"log"`
 	Snapshot struct {
-		Interval        flags.DurationValue `mapstructure:"interval"`
-		Retain          flags.UintValue     `mapstructure:"retain"`
-		AllowStale      flags.BoolValue     `mapstructure:"stale"`
-		Service         flags.StringValue   `mapstructure:"service"`
-		DeregisterAfter flags.DurationValue `mapstructure:"deregister_after"`
-		LockKey         flags.StringValue   `mapstructure:"lock_key"`
-		MaxFailures     flags.UintValue     `mapstructure:"max_failures"`
+		Interval         flags.DurationValue `mapstructure:"interval"`
+		Retain           flags.UintValue     `mapstructure:"retain"`
+		AllowStale       flags.BoolValue     `mapstructure:"stale"`
+		Service          flags.StringValue   `mapstructure:"service"`
+		DeregisterAfter  flags.DurationValue `mapstructure:"deregister_after"`
+		LockKey          flags.StringValue   `mapstructure:"lock_key"`
+		MaxFailures      flags.UintValue     `mapstructure:"max_failures"`
+		LocalScratchPath flags.StringValue   `mapstructure:"local_scratch_path"` // TODO(oss): add website docs for this knob
 	} `mapstructure:"snapshot"`
 	Local struct {
 		Path flags.StringValue `mapstructure:"path"`
@@ -265,6 +266,7 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.Snapshot.DeregisterAfter.Merge(&dst.Agent.DeregisterAfter)
 	src.Snapshot.LockKey.Merge(&dst.Agent.LockKey)
 	src.Snapshot.MaxFailures.Merge(&dst.Agent.MaxFailures)
+	src.Snapshot.LocalScratchPath.Merge(&dst.Agent.LocalScratchPath)
 	src.Local.Path.Merge(&dst.Local.Path)
 	src.S3.AccessKeyID.Merge(&dst.S3.AccessKeyID)
 	src.S3.SecretAccessKey.Merge(&dst.S3.SecretAccessKey)

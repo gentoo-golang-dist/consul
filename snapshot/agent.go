@@ -4,6 +4,9 @@ package snapshot
 
 import (
 	"fmt"
+	"io"
+	"io/ioutil"
+	"os"
 	"sync"
 	"time"
 
@@ -61,6 +64,11 @@ type AgentConfig struct {
 	// instance take over. This allows an agent that is able to hold the
 	// leader lock signal to others that it's in a degraded state.
 	MaxFailures uint
+
+	// LocalScratchPath is the directory to use to store temporary snapshots
+	// before sending them off to the configured librarian. If not configured
+	// the system temporary directory will be used (os.TempDir).
+	LocalScratchPath string
 }
 
 // Agent is a snapshot agent that can run as a daemon or in a one-shot mode for
@@ -487,8 +495,32 @@ func (a *Agent) snapshotAndRotate() error {
 	}
 	defer snap.Close()
 
+	// Stream this snapshot to disk in the scratch space first.
+	tmpFile, err := ioutil.TempFile(a.config.LocalScratchPath, "unverified-snapshot")
+	if err != nil {
+		return fmt.Errorf("could not open local scratch file for saving the unverified snapshot: %v", err)
+	}
+	defer os.Remove(tmpFile.Name())
+
+	if _, err := io.Copy(tmpFile, snap); err != nil {
+		return fmt.Errorf("could not write local unverified snapshot: %v", err)
+	}
+
+	// Rewind file for verification.
+	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if _, err := Verify(tmpFile); err != nil {
+		return fmt.Errorf("snapshot verification failed: %v", err)
+	}
+
+	// Rewind file again, now to stream to the librarian.
+	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+
 	id := SnapshotID(time.Now().UTC().UnixNano())
-	if err := a.librarian.Create(id, snap); err != nil {
+	if err := a.librarian.Create(id, tmpFile); err != nil {
 		return err
 	}
 	if a.librarian.RotationEnabled() {

@@ -5,6 +5,7 @@ package agent
 import (
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -64,6 +65,7 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.Snapshot.DeregisterAfter, "deregister-after", "")
 	c.flags.Var(&c.cmdConfig.Snapshot.LockKey, "lock-key", "")
 	c.flags.Var(&c.cmdConfig.Snapshot.MaxFailures, "max-failures", "")
+	c.flags.Var(&c.cmdConfig.Snapshot.LocalScratchPath, "local-scratch-path", "")
 
 	// Local librarian flags.
 	c.flags.Var(&c.cmdConfig.Local.Path, "local-path", "")
@@ -198,6 +200,11 @@ func (c *cmd) Run(args []string) int {
 	c.UI.Info(fmt.Sprintf("        Interval: %q", config.Agent.Interval))
 	c.UI.Info(fmt.Sprintf("          Retain: %d", config.Agent.Retain))
 	c.UI.Info(fmt.Sprintf("           Stale: %v", config.Agent.AllowStale))
+	if config.Agent.LocalScratchPath != "" {
+		c.UI.Info(fmt.Sprintf("   Local Scratch: %s", config.Agent.LocalScratchPath))
+	} else {
+		c.UI.Info(fmt.Sprintf("   Local Scratch: %s", os.TempDir()))
+	}
 	if config.Agent.Interval > 0 {
 		c.UI.Info(fmt.Sprintf("            Mode: daemon"))
 		c.UI.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
