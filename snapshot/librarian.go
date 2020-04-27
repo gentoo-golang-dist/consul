@@ -4,7 +4,7 @@ package snapshot
 
 import (
 	"fmt"
-	"io"
+	"os"
 	"regexp"
 	"sort"
 )
@@ -32,9 +32,9 @@ func (s SnapshotIDs) Less(i, j int) bool { return s[i] < s[j] }
 
 // Librarian is an interface for a snapshot storage facility.
 type Librarian interface {
-	// Create takes the contents of the reader and saves a new snapshot with
-	// the given ID.
-	Create(id SnapshotID, snap io.Reader) error
+	// Create takes the contents of the file and saves a new snapshot with the
+	// given ID.
+	Create(id SnapshotID, snap *os.File) error
 
 	// Delete removes the given snapshot by ID.
 	Delete(id SnapshotID) error

@@ -180,6 +180,14 @@ func (c *cmd) Run(args []string) int {
 			return 1
 		}
 		librarianInfo = fmt.Sprintf("Local -> Path: %q", config.Local.Path)
+
+		// Ensure that the agent uses the local librarian's output path as the
+		// scratch space so we don't double-write each snapshot to disk.
+		if config.Agent.LocalScratchPath != "" {
+			c.UI.Error(fmt.Sprintf("Local scratch path cannot be configured when using the local librarian"))
+			return 1
+		}
+		config.Agent.LocalScratchPath = config.Local.Path
 	}
 
 	// Initialize the snapshot agent.

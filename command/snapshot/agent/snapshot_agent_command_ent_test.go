@@ -22,6 +22,15 @@ func TestSnapshotAgentCommand_noTabs(t *testing.T) {
 }
 
 func TestSnapshotAgentCommand_Validation(t *testing.T) {
+	dir, err := ioutil.TempDir("", "snapshot")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
+	scratchDir := filepath.Join(dir, "scratch")
+	localDir := filepath.Join(dir, "local")
+
 	cases := map[string]struct {
 		args   []string
 		output string
@@ -33,6 +42,10 @@ func TestSnapshotAgentCommand_Validation(t *testing.T) {
 		"incomplete s3 case 2": {
 			[]string{"-aws-s3-bucket=nope"},
 			"S3 requires",
+		},
+		"local librarian with scratch configured": {
+			[]string{"-local-scratch-path", scratchDir, "-local-path", localDir},
+			"Local scratch path cannot be configured when using the local librarian",
 		},
 	}
 

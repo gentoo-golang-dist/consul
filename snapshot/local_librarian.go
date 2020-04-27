@@ -4,11 +4,12 @@ package snapshot
 
 import (
 	"fmt"
-	"io"
 	"io/ioutil"
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/rboyer/safeio"
 )
 
 // LocalLibrarianConfig configures a local librarian.
@@ -55,40 +56,49 @@ func (l *LocalLibrarian) makeFileName(id SnapshotID, suffix string) string {
 }
 
 // See Librarian.
-func (l *LocalLibrarian) Create(id SnapshotID, snap io.Reader) error {
-	// Create the file with a suffix that indicates it's a temp snapshot.
-	temp := filepath.Join(l.config.Path, l.makeFileName(id, ".tmp"))
-	t, err := os.OpenFile(temp, os.O_CREATE|os.O_RDWR, 0600)
+func (l *LocalLibrarian) Create(id SnapshotID, snap *os.File) error {
+	// When using the local librarian we guarantee that the scratch snapshot is
+	// written to the same directory as the local librarian outputs.
+	//
+	// Here we just enforce that contract.
+	destDir, err := os.Stat(l.config.Path)
 	if err != nil {
-		return fmt.Errorf("failed to create snapshot: %v", err)
+		return err
+	}
+	tmpSnapDir, err := os.Stat(filepath.Dir(snap.Name()))
+	if err != nil {
+		return err
 	}
 
-	// Setting keep to true will disarm this cleanup function, otherwise we
-	// will blow away the temp snapshot.
-	var keep bool
-	defer func() {
-		if !keep {
-			os.Remove(temp)
-		}
-	}()
+	if !os.SameFile(destDir, tmpSnapDir) {
+		return fmt.Errorf("scratch snapshot required to be written to local librarian output directory")
+	}
 
-	// Copy the snapshot data into the file and close it.
-	if _, err := io.Copy(t, snap); err != nil {
-		return fmt.Errorf("failed to copy snapshot: %v", err)
+	snapName := snap.Name()
+
+	// The scratch snaphost doesn't go through the same flow as
+	// safeio.WriteToFile ordinarily since for the cloud-based librarians the
+	// disk safety isn't required. Given that we need to do the last bits
+	// ourselves.
+	if err = snap.Chmod(0600); err != nil {
+		return err
 	}
-	if err := t.Close(); err != nil {
-		return fmt.Errorf("failed to close snapshot: %v", err)
+	if err := snap.Sync(); err != nil {
+		return err
 	}
+	if err := snap.Close(); err != nil {
+		return err
+	}
+
+	// NOTE: We don't have to verify the snapshot again, since the code handing
+	// us a io.Reader already does that, so we can just write it to the final
+	// filename directly.
 
 	// Move the file a name with a suffix that shows it's complete, which
 	// should be atomic since it's in the same directory.
 	final := filepath.Join(l.config.Path, l.makeFileName(id, ""))
-	if err := os.Rename(temp, final); err != nil {
-		return fmt.Errorf("failed to finalize snapshot: %v", err)
-	}
 
-	keep = true
-	return nil
+	return safeio.Rename(snapName, final)
 }
 
 // See Librarian.

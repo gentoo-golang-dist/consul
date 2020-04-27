@@ -6,12 +6,13 @@ package snapshot
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"os"
+	"strconv"
+
 	"github.com/Azure/azure-storage-blob-go/azblob"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
-	"io"
-	"net/url"
-	"strconv"
 )
 
 func makeConsulKey(l *AzureBlobLibrarian, id SnapshotID) *string {
@@ -56,7 +57,7 @@ func getContainerURL(accountName string, accountKey string, containerName string
 }
 
 // See Librarian.
-func (l *AzureBlobLibrarian) Create(id SnapshotID, snap io.Reader) error {
+func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 	// Do a creation call to the bucket for SnapshotID
 
 	ctx := context.Background()
@@ -67,6 +68,9 @@ func (l *AzureBlobLibrarian) Create(id SnapshotID, snap io.Reader) error {
 	if err != nil {
 		return err
 	}
+
+	// TODO(rb): since we now have an io.ReadSeeker instead just an io.Reader
+	// is there something simpler we can use here?
 
 	// Perform UploadStreamToBlockBlob
 	// These defaults are taken from Azure example code:

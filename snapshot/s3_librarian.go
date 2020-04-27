@@ -4,7 +4,7 @@ package snapshot
 
 import (
 	"fmt"
-	"io"
+	"os"
 	"path"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -160,7 +160,7 @@ func (l *S3Librarian) makeKey(id SnapshotID) *string {
 var encodingType = "AES256"
 
 // See Librarian.
-func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
+func (l *S3Librarian) Create(id SnapshotID, snap *os.File) error {
 	var encryption *string
 	var kmsKey *string
 
@@ -181,6 +181,10 @@ func (l *S3Librarian) Create(id SnapshotID, snap io.Reader) error {
 		Body:                 snap,
 		ServerSideEncryption: encryption,
 	}
+
+	// TODO(rb): since we now have an io.ReadSeeker instead just an io.Reader
+	// we can use (*s3.PutObjectInput).Body instead of
+	// (*s3manager.UploadInput).Body which can retry uploads.
 
 	if kmsKey != nil {
 		req.SSEKMSKeyId = kmsKey

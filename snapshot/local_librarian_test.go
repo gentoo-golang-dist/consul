@@ -5,6 +5,7 @@ package snapshot
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -38,7 +39,7 @@ func TestLocalLibrarian(t *testing.T) {
 	var expected SnapshotIDs
 	for id = 0; id < 10; id++ {
 		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-		if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+		if err := createWithByteSlice(l, id, dir, contents); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -126,7 +127,30 @@ func TestLocalLibrarian_Path_Issues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := l.Create(1234, bytes.NewBufferString("hello")); err != nil {
+
+	if err := createWithByteSlice(l, 1234, newPath, []byte("hello")); err != nil {
 		t.Fatalf("err: %v", err)
 	}
+}
+
+// createWithByteSlice is a testing convenience wrapper around Librarian.Create
+// that will dump the provided byte slice into a temp file in the provided
+// directory first.
+func createWithByteSlice(l Librarian, id SnapshotID, tempDir string, data []byte) error {
+	f, err := ioutil.TempFile(tempDir, "scratch")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+
+	if _, err := f.Write(data); err != nil {
+		return err
+	}
+
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+
+	return l.Create(id, f)
 }

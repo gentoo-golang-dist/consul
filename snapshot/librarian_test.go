@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/ioutil"
+	"os"
 	"reflect"
 	"sort"
 	"sync"
@@ -19,7 +20,7 @@ type testLibrarian struct {
 	listCalled      bool
 }
 
-func (l *testLibrarian) Create(id SnapshotID, snap io.Reader) error {
+func (l *testLibrarian) Create(id SnapshotID, snap *os.File) error {
 	l.Lock()
 	defer l.Unlock()
 

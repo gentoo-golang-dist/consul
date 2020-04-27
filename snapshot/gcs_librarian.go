@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 
 	"cloud.google.com/go/storage"
@@ -38,12 +39,15 @@ func (l *GCSLibrarian) getKey(id SnapshotID) string {
 }
 
 // See Librarian.
-func (l *GCSLibrarian) Create(id SnapshotID, snap io.Reader) error {
+func (l *GCSLibrarian) Create(id SnapshotID, snap *os.File) error {
 	ctx := context.Background()
 	client, err := storage.NewClient(ctx)
 	if err != nil {
 		return err
 	}
+
+	// TODO(rb): since we now have an io.ReadSeeker instead just an io.Reader
+	// is there something simpler we can use here?
 
 	wc := client.Bucket(l.config.Bucket).Object(l.getKey(id)).NewWriter(ctx)
 	if _, err = io.Copy(wc, snap); err != nil {

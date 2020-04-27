@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"io/ioutil"
+	"os"
 	"reflect"
 	"sort"
 	"strings"
@@ -79,6 +81,12 @@ func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObj
 }
 
 func TestS3Librarian(t *testing.T) {
+	dir, err := ioutil.TempDir("", "s3-librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
 	config := &S3LibrarianConfig{
 		Bucket:    "test-bucket",
 		KeyPrefix: "test-prefix",
@@ -99,7 +107,7 @@ func TestS3Librarian(t *testing.T) {
 	var expected SnapshotIDs
 	for id = 0; id < 10; id++ {
 		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-		if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+		if err := createWithByteSlice(l, id, dir, contents); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -146,6 +154,11 @@ func TestS3Librarian(t *testing.T) {
 }
 
 func TestS3LibrarianWithEncryption(t *testing.T) {
+	dir, err := ioutil.TempDir("", "s3-librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
 
 	cases := []struct {
 		config         S3LibrarianConfig
@@ -198,7 +211,7 @@ func TestS3LibrarianWithEncryption(t *testing.T) {
 		var expected SnapshotID = 1111
 
 		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-		if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+		if err := createWithByteSlice(l, id, dir, contents); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -233,10 +246,15 @@ func TestS3LibrarianWithEncryption(t *testing.T) {
 			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
 		}
 	}
-
 }
 
 func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
+	dir, err := ioutil.TempDir("", "s3-librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
 	config := &S3LibrarianConfig{
 		Bucket:             "test-bucket",
 		StaticSnapshotName: "test-snapshot.snap",
@@ -257,7 +275,7 @@ func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
 	expectedName := "test-snapshot.snap"
 
 	contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-	if err := l.Create(id, bytes.NewBuffer(contents)); err != nil {
+	if err := createWithByteSlice(l, id, dir, contents); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

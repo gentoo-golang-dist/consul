@@ -5,7 +5,7 @@ package snapshot
 
 import (
 	"errors"
-	"io"
+	"os"
 
 	"github.com/hashicorp/go-hclog"
 )
@@ -19,7 +19,7 @@ func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger
 }
 
 // See Librarian.
-func (l *AzureBlobLibrarian) Create(id SnapshotID, snap io.Reader) error {
+func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 	return nil
 }
 
