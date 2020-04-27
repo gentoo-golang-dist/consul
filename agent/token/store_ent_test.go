@@ -3,8 +3,9 @@
 package token
 
 import (
-	"github.com/hashicorp/consul/agent/structs"
 	"testing"
+
+	"github.com/hashicorp/consul/agent/structs"
 
 	"github.com/stretchr/testify/require"
 )
@@ -13,6 +14,10 @@ func TestStore_ServiceProviderToken(t *testing.T) {
 	t.Parallel()
 	s := new(Store)
 
+	agentToken := "058794f8-eca0-4f60-85fe-1af1706cc8a0"
+	require.True(t, s.UpdateAgentToken(agentToken, TokenSourceConfig))
+	require.Equal(t, agentToken, s.AgentToken())
+
 	// If an MSP token hasn't been set, asserting against it should fail
 	require.Nil(t, s.GetServiceProviderToken(""))
 	require.Nil(t, s.GetServiceProviderToken("nope"))
@@ -20,6 +25,9 @@ func TestStore_ServiceProviderToken(t *testing.T) {
 	// a and b should both be present in token store
 	tokens := []structs.ServiceProviderToken{{AccessorID: "first", SecretID: "a"}, {AccessorID: "second", SecretID: "b"}}
 	s.UpdateServiceProviderTokens(tokens)
+
+	// The AgentToken should now return the first MSP token
+	require.Equal(t, "a", s.AgentToken())
 
 	first := s.GetServiceProviderToken("a")
 	require.Equal(t, first, &tokens[0])
@@ -32,6 +40,9 @@ func TestStore_ServiceProviderToken(t *testing.T) {
 	// a and b should have been cleared in favor of c
 	tokens = []structs.ServiceProviderToken{{AccessorID: "third", SecretID: "c"}}
 	s.UpdateServiceProviderTokens(tokens)
+
+	// The AgentToken should now return the new token
+	require.Equal(t, "c", s.AgentToken())
 
 	require.Nil(t, s.GetServiceProviderToken("a"))
 	require.Nil(t, s.GetServiceProviderToken("b"))
@@ -47,5 +58,8 @@ func TestStore_ServiceProviderToken(t *testing.T) {
 	require.Nil(t, s.GetServiceProviderToken("b"))
 	require.Nil(t, s.GetServiceProviderToken("c"))
 	require.Nil(t, s.GetServiceProviderToken(""))
+
+	// the AgentToken should now return the real token
+	require.Equal(t, agentToken, s.AgentToken())
 
 }
