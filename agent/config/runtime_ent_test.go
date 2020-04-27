@@ -10,23 +10,19 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
+var enterpriseConfigKeyWarnings []string
+var enterpriseNonVotingServerWarnings []string
 var entMetaJSON = `{"Namespace": ""}`
 
 var entRuntimeConfigSanitize = `{
+	"ACLMSPDisableBootstrap": false,
 	"ACLServiceProviderTokens": [],
 	"DNSPreferNamespace": false
 }`
 
-var entFullDNSJSONConfig = `,
-   "prefer_namespace": true
-`
-
-var entFullDNSHCLConfig = `
-	prefer_namespace = true
-`
-
 var entFullRuntimeConfig = EnterpriseRuntimeConfig{
-	DNSPreferNamespace: true,
+	ACLMSPDisableBootstrap: true,
+	DNSPreferNamespace:     true,
 	ACLServiceProviderTokens: []structs.ServiceProviderToken{
 		{
 			AccessorID: "first",

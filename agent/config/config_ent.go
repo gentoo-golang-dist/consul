@@ -21,11 +21,3 @@ func (entMeta *EnterpriseMeta) ToStructs() structs.EnterpriseMeta {
 
 	return base
 }
-
-type EnterpriseDNSConfig struct {
-	PreferNamespace *bool `json:"prefer_namespace,omitempty" hcl:"prefer_namespace" mapstructure:"prefer_namespace"`
-}
-
-type EnterpriseACLConfig struct {
-	MSPDisableBootstrap *bool `json:"msp_disable_bootstrap" hcl:"msp_disable_bootstrap" mapstructure:"msp_disable_bootstrap"`
-}
