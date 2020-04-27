@@ -82,6 +82,13 @@ func (c *Client) pollLicense(logger hclog.Logger, lastSigned string) string {
 			return lastSigned
 		}
 		return rpcReply.Signed
+	} else if rpcReply.Signed == "" && lastSigned != "" {
+		_, err := c.licenseManager.ResetLicense()
+		if err != nil {
+			logger.Error("Failed to reset the license", "error", err)
+			return lastSigned
+		}
+		return ""
 	}
 	return lastSigned
 }
@@ -123,7 +130,7 @@ func (c *Client) licenseMonitor() {
 		// 6-24h jitter unless the license would expire before that
 		// in that case we get a little more aggressive and choose a
 		// random interval between 0 - <license expiration>
-		case <-time.After(c.calcPollTime(6*time.Hour, 24*time.Hour)):
+		case <-time.After(c.calcPollTime(c.config.LicensePollBaseTime, c.config.LicensePollMaxTime)):
 			lastSigned = c.pollLicense(licenseLogger, lastSigned)
 		case <-c.licenseUpdateCh:
 			select {
@@ -141,7 +148,7 @@ func (c *Client) licenseMonitor() {
 			//
 			// 20 minutes was chosen as a max time because our temporary licenses last 30 minutes and the
 			// goal was to ensure that the license propagated everywhere before the license could expire
-			case <-time.After(c.calcScaledInterval(time.Minute, time.Minute*20)):
+			case <-time.After(c.calcScaledInterval(c.config.LicenseUpdateBaseTime, c.config.LicenseUpdateMaxTime)):
 				lastSigned = c.pollLicense(licenseLogger, lastSigned)
 			case <-c.shutdownCh:
 				return

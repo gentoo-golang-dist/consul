@@ -3,6 +3,7 @@
 package licensemanager
 
 import (
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
@@ -13,7 +14,6 @@ import (
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing"
-	"golang.org/x/crypto/ed25519"
 )
 
 const (

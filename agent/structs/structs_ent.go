@@ -19,6 +19,7 @@ const (
 	NamespaceWriteRequestType                      = 65
 	NamespaceDeleteRequestType                     = 66
 	NamespaceDeletionStatusRequestType             = 67
+	LicenseDeleteRequestType                       = 68
 )
 
 // EnterpriseMeta contains common Consul Enterprise specific metadata

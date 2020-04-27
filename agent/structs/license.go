@@ -1,3 +1,5 @@
+// +build consulent
+
 package structs
 
 type StoredLicense struct {
@@ -9,6 +11,10 @@ type StoredLicense struct {
 type LicenseSetRequest struct {
 	License *StoredLicense
 	CAS     bool
+}
+
+type LicenseDeleteRequest struct {
+	ModifyIndex uint64
 }
 
 type LicenseResetRequest struct {

@@ -7,6 +7,13 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+
+	"github.com/hashicorp/go-version"
+)
+
+var (
+	// minLicenseDeleteVersion is the minimum version to support license removal
+	minLicenseDeleteVersion = version.Must(version.NewVersion("1.8.0"))
 )
 
 func convertToAPILicense(l *license.License) *api.License {
@@ -106,6 +113,31 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 		reply.Valid = true
 		reply.License = convertToAPILicense(lic)
 		reply.Warnings = []string{}
+	}
+
+	// propagate the deletion to the rest of the servers
+	if ok, _ := ServersInDCMeetMinimumVersion(op.srv, op.srv.config.Datacenter, minLicenseDeleteVersion); ok {
+		_, lic, err := op.srv.fsm.State().License(nil)
+		if err != nil {
+			return err
+		}
+
+		// there is no license to delete
+		if lic == nil {
+			return nil
+		}
+		op.srv.logger.Info("Removing license from Raft")
+		req := structs.LicenseDeleteRequest{ModifyIndex: lic.ModifyIndex}
+		val, err := op.srv.raftApplyMsgpack(structs.LicenseDeleteRequestType, req)
+		if err != nil {
+			return err
+		}
+
+		if errVal, ok := val.(error); ok && errVal != nil {
+			return errVal
+		}
+
+		op.srv.notifyLicenseUpdate()
 	}
 	return nil
 }

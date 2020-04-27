@@ -14,6 +14,7 @@ import (
 func init() {
 	registerCommand(structs.AreaRequestType, (*FSM).applyAreaOperation)
 	registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
+	registerCommand(structs.LicenseDeleteRequestType, (*FSM).applyLicenseDelete)
 	registerCommand(structs.NamespaceWriteRequestType, (*FSM).applyNamespaceWrite)
 	registerCommand(structs.NamespaceDeleteRequestType, (*FSM).applyNamespaceDelete)
 	registerCommand(structs.NamespaceDeletionStatusRequestType, (*FSM).applyNamespaceDeletionStatusUpdate)
@@ -55,6 +56,21 @@ func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
 		return act
 	}
 	return c.state.LicenseSet(index, req.License)
+}
+
+func (c *FSM) applyLicenseDelete(buf []byte, index uint64) interface{} {
+	var req structs.LicenseDeleteRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+
+	defer metrics.MeasureSince([]string{"fsm", "license", "delete"}, time.Now())
+
+	deleted, err := c.state.LicenseDelete(req.ModifyIndex)
+	if err != nil {
+		return err
+	}
+	return deleted
 }
 
 func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {

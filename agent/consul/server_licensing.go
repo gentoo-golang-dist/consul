@@ -90,7 +90,7 @@ func (ctx *serverShutdownCtx) Value(key interface{}) interface{} {
 }
 
 func (s *Server) licenseMonitor() {
-	limiter := rate.NewLimiter(1, 1.0)
+	limiter := rate.NewLimiter(rate.Limit(s.config.LicenseUpdateRate), s.config.LicenseUpdateBurst)
 	var ctx context.Context = &serverShutdownCtx{srv: s}
 
 	var lastLic string = ""
@@ -110,11 +110,20 @@ func (s *Server) licenseMonitor() {
 		}
 
 		if update {
-			_, err := s.licenseManager.SetLicense(lic.Signed)
-			if err != nil {
-				s.logger.Error("failed to set the license", "error", err)
+			if lic == nil {
+				_, err := s.licenseManager.ResetLicense()
+				if err != nil {
+					s.logger.Error("failed to reset the license", "error", err)
+				} else {
+					lastLic = ""
+				}
 			} else {
-				lastLic = lic.Signed
+				_, err := s.licenseManager.SetLicense(lic.Signed)
+				if err != nil {
+					s.logger.Error("failed to set the license", "error", err)
+				} else {
+					lastLic = lic.Signed
+				}
 			}
 		}
 	}
@@ -161,6 +170,8 @@ func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredL
 	_, lic2, err := s.fsm.State().License(ws)
 	if lic2 != nil && lic2.Signed != lastSigned {
 		return true, lic2, err
+	} else if lic2 == nil && lic != nil {
+		return true, nil, err
 	} else {
 		return false, nil, err
 	}
@@ -182,6 +193,20 @@ func (s *Server) licenseError(current *license.License, signedBlob string) {
 	s.Shutdown()
 }
 
+func (s *Server) notifyLicenseUpdate() {
+	for name, segment := range s.LANSegments() {
+		// serf event failure should not prevent the license manager from getting the new license
+		// it was applied to raft and just the user event failed. The other clients/servers should
+		// pick up the new license the next time they poll
+		if err := segment.UserEvent(licensemanager.LicenseUpdateEvent, []byte{}, false); err != nil {
+			s.logger.Warn("failed to broadcast new license event on segment",
+				"segment", name,
+				"error", err,
+			)
+		}
+	}
+}
+
 func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {
 	_, licState, err := s.fsm.State().License(nil)
 	if err != nil {
@@ -198,17 +223,7 @@ func (s *Server) propagateLicense(lic *license.License, signedBlob string) error
 		if err != nil {
 			return err
 		}
-		for name, segment := range s.LANSegments() {
-			// serf event failure should not prevent the license manager from getting the new license
-			// it was applied to raft and just the user event failed. The other clients/servers should
-			// pick up the new license the next time they poll
-			if err := segment.UserEvent(licensemanager.LicenseUpdateEvent, []byte{}, false); err != nil {
-				s.logger.Warn("failed to broadcast new license event on segment",
-					"segment", name,
-					"error", err,
-				)
-			}
-		}
+		s.notifyLicenseUpdate()
 	}
 	return nil
 }

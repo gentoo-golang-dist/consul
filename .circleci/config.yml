@@ -131,7 +131,7 @@ jobs:
     resource_class: large
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: "consulent consulprem" # No tags for OSS but there are for enterprise
+      GOTAGS: "consulent consulprem consuldev" # No tags for OSS but there are for enterprise
       # GOMAXPROCS defaults to number of cores on underlying hardware, set explicitly to avoid OOM issues https://support.circleci.com/hc/en-us/articles/360034684273-common-GoLang-memory-issues
       GOMAXPROCS: 8
       # The large resource class boxes are 4 vCPUs, 8GB RAM

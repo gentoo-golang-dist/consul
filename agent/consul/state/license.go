@@ -84,11 +84,12 @@ func (s *Store) LicenseSet(idx uint64, lic *structs.StoredLicense) error {
 	return nil
 }
 
+// LicenseCAS performs a check-and-set operation to update the stored license
 func (s *Store) LicenseCAS(idx, cidx uint64, lic *structs.StoredLicense) (bool, error) {
 	tx := s.db.Txn(true)
 	defer tx.Abort()
 
-	// Check for an existing config
+	// Check for an existing license
 	existing, err := tx.First("license", "id")
 	if err != nil {
 		return false, fmt.Errorf("failed license lookup: %s", err)
@@ -127,4 +128,27 @@ func (s *Store) licenseSetTxn(idx uint64, tx *memdb.Txn, lic *structs.StoredLice
 		return fmt.Errorf("failed updating license: %s", err)
 	}
 	return nil
+}
+
+// LicenseDelete removes the license from the state store
+func (s *Store) LicenseDelete(cidx uint64) (bool, error) {
+	tx := s.db.Txn(true)
+	defer tx.Abort()
+
+	existing, err := tx.First("license", "id")
+	if err != nil {
+		return false, fmt.Errorf("failed license lookup: %v", err)
+	}
+
+	// Only remove the license if one exists and is at the right index.
+	if existing == nil || (cidx > 0 && existing.(*structs.StoredLicense).ModifyIndex != cidx) {
+		return false, nil
+	}
+
+	if err := tx.Delete("license", existing); err != nil {
+		return false, fmt.Errorf("failed to delete the license: %v", err)
+	}
+
+	tx.Commit()
+	return true, nil
 }
