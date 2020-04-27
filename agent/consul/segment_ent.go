@@ -111,19 +111,27 @@ func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string
 func (s *Server) floodSegments(config *Config) {
 	for _, segment := range config.Segments {
 		name := segment.Name
-		addrFn := func(s *metadata.Server) (string, bool) {
-			if addr, ok := s.SegmentAddrs[name]; ok && addr != "" {
-				return addr, true
+		addrFn := func(s *metadata.Server) (string, error) {
+			addr, ok := s.SegmentAddrs[name]
+			if !ok || addr == "" {
+				return "", fmt.Errorf("server not found", "server", s.Addr.String())
 			}
-			return "", false
-		}
-		portFn := func(s *metadata.Server) (int, bool) {
-			if port, ok := s.SegmentPorts[name]; ok && port > 0 {
-				return port, true
+			port, ok := s.SegmentPorts[name]
+			if !ok || port == 0 {
+				return "", fmt.Errorf("port not found", "server", s.Addr.String())
 			}
-			return 0, false
+			// If we have an IPv6 address, we should add brackets,
+			// single dstSerf.Join expects that.
+			if ip := net.ParseIP(addr); ip != nil {
+				if ip.To4() == nil {
+					addr = fmt.Sprintf("[%s]", addr)
+				}
+			} else {
+				return "", fmt.Errorf("failed to parse IP", "ip", addr)
+			}
+			return fmt.Sprintf("%s:%d", addr, port), nil
 		}
-		go s.Flood(addrFn, portFn, s.segmentLAN[name])
+		go s.Flood(addrFn, s.segmentLAN[name])
 	}
 }
 
