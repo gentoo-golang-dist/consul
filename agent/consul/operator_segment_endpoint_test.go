@@ -5,7 +5,6 @@ package consul
 import (
 	"os"
 	"testing"
-
 	"time"
 
 	"github.com/hashicorp/consul/acl"
@@ -14,6 +13,7 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/pascaldekloe/goe/verify"
+	"github.com/stretchr/testify/require"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
@@ -51,6 +51,43 @@ func TestOperator_SegmentList(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 	verify.Values(t, "", reply, []string{"", "alpha"})
+}
+
+func TestOperator_SegmentAddr(t *testing.T) {
+	maybeSkipEntTest(t)
+	dir1, s1 := testServerWithConfig(t, func(conf *Config) {
+		segment := NetworkSegment{
+			Name:      "alpha",
+			Port:      101,
+			Bind:      "127.0.0.1",
+			Advertise: "127.0.0.2",
+		}
+		segment.SerfConfig = lib.SerfDefaultConfig()
+		segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
+		segment.SerfConfig.MemberlistConfig.BindPort = 0
+		segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
+		segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
+		segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
+		segment.SerfConfig.MemberlistConfig.GossipInterval = 100 * time.Millisecond
+
+		conf.Segments = []NetworkSegment{segment}
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	req := structs.SegmentAddrRequest{
+		Datacenter: "dc1",
+		Segment:    "alpha",
+	}
+
+	var reply string
+	err := msgpackrpc.CallWithCodec(codec, "Operator.SegmentAddr", &req, &reply)
+	require.NoError(t, err)
+	require.Equal(t, "127.0.0.2:101", reply)
 }
 
 func TestOperator_SegmentList_ACLDeny(t *testing.T) {
