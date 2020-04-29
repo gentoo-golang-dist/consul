@@ -5,10 +5,14 @@ package consul
 import (
 	"fmt"
 	"net"
+	"strconv"
 	"time"
 
 	"github.com/armon/go-metrics"
 	"github.com/hashicorp/consul/agent/metadata"
+	"github.com/hashicorp/consul/agent/router"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
 )
 
@@ -107,31 +111,70 @@ func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string
 	return nil
 }
 
+// legacyGetSegmentAddrFn returns the advertised network segment address.
+// Network segment configuration used to be stored in serf tags. Getting them
+// from these maps is the old way, which we do in case there are servers doing
+// that.
+func legacyGetSegmentAddrFn(segmentName string) router.FloodAddrFn {
+	return func(serverData *metadata.Server) (string, error) {
+		host, ok := serverData.SegmentAddrs[segmentName]
+		if !ok || host == "" {
+			return "", fmt.Errorf("server not found: %s", serverData.Addr.String())
+		}
+		port, ok := serverData.SegmentPorts[segmentName]
+		if !ok || port == 0 {
+			return "", fmt.Errorf("port not found for server: %s", serverData.Addr.String())
+		}
+		return net.JoinHostPort(host, strconv.Itoa(port)), nil
+	}
+}
+
+// minNetworkSegmentRPCVersion is the minimum version in order to support
+// multiplexed network area connections.
+var minSegmentAddrRPCVersion = version.Must(version.NewVersion("1.7.3"))
+
+// getSegmentAddrFn returns a function that looks up the host:ip from a
+// particular server for a network segment. Even taking into account the old
+// way in case another server still advertises network areas via serf tags and
+// doesn't provide the RPC endpoint.
+func (s *Server) getSegmentAddrFn(segmentName string) router.FloodAddrFn {
+	legacyFn := legacyGetSegmentAddrFn(segmentName)
+	return func(serverData *metadata.Server) (string, error) {
+
+		// This error is ignored because this is only to check if there
+		// is a server advertising its network segments via serf tags.
+		// If it finds something however it is being returned.
+		if addr, err := legacyFn(serverData); err == nil {
+			return addr, nil
+		}
+
+		// checks to see if the server meets the version requirement to
+		// be able to answer the RPC.
+		if !serverData.Build.GreaterThanOrEqual(minSegmentAddrRPCVersion) {
+			return "", fmt.Errorf("server not found for %s", serverData.Addr.String())
+		}
+
+		req := structs.SegmentAddrRequest{
+			Datacenter: "dc1",
+			Segment:    segmentName,
+		}
+
+		var reply string
+		if err := s.connPool.RPC(s.config.Datacenter, serverData.Name, serverData.Addr, serverData.Version, "Operator.SegmentAddr", &req, &reply); err != nil {
+			return "", err
+		}
+		if reply == "" {
+			return "", fmt.Errorf("server not found for %s", serverData.Addr.String())
+		}
+
+		return reply, nil
+	}
+}
+
 // floodSegments starts a flood joiner for each network segment.
 func (s *Server) floodSegments(config *Config) {
 	for _, segment := range config.Segments {
-		name := segment.Name
-		addrFn := func(s *metadata.Server) (string, error) {
-			addr, ok := s.SegmentAddrs[name]
-			if !ok || addr == "" {
-				return "", fmt.Errorf("server not found", "server", s.Addr.String())
-			}
-			port, ok := s.SegmentPorts[name]
-			if !ok || port == 0 {
-				return "", fmt.Errorf("port not found", "server", s.Addr.String())
-			}
-			// If we have an IPv6 address, we should add brackets,
-			// single dstSerf.Join expects that.
-			if ip := net.ParseIP(addr); ip != nil {
-				if ip.To4() == nil {
-					addr = fmt.Sprintf("[%s]", addr)
-				}
-			} else {
-				return "", fmt.Errorf("failed to parse IP", "ip", addr)
-			}
-			return fmt.Sprintf("%s:%d", addr, port), nil
-		}
-		go s.Flood(addrFn, s.segmentLAN[name])
+		go s.Flood(s.getSegmentAddrFn(segment.Name), s.segmentLAN[segment.Name])
 	}
 }
 
