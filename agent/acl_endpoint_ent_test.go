@@ -33,8 +33,6 @@ import (
 //
 //
 
-type rpcFn func(string, interface{}, interface{}) error
-
 // upsertTestPolicy creates a policy for testing purposes
 func upsertTestPolicy(rpc rpcFn, secret string, datacenter string) (*structs.ACLPolicy, error) {
 	return upsertTestPolicyWithRules(rpc, secret, datacenter, "")
@@ -185,59 +183,6 @@ func upsertTestCustomizedRole(rpc rpcFn, masterToken string, datacenter string, 
 
 	if out.ID == "" {
 		return nil, fmt.Errorf("ID is nil: %v", out)
-	}
-
-	return &out, nil
-}
-
-func upsertTestCustomizedAuthMethod(
-	rpc rpcFn, masterToken string, datacenter string,
-	modify func(method *structs.ACLAuthMethod),
-) (*structs.ACLAuthMethod, error) {
-	name, err := uuid.GenerateUUID()
-	if err != nil {
-		return nil, err
-	}
-
-	req := structs.ACLAuthMethodSetRequest{
-		Datacenter: datacenter,
-		AuthMethod: structs.ACLAuthMethod{
-			Name: "test-method-" + name,
-			Type: "testing",
-		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
-	}
-
-	if modify != nil {
-		modify(&req.AuthMethod)
-	}
-
-	var out structs.ACLAuthMethod
-
-	err = rpc("ACL.AuthMethodSet", &req, &out)
-	if err != nil {
-		return nil, err
-	}
-
-	return &out, nil
-}
-
-func upsertTestCustomizedBindingRule(rpc rpcFn, masterToken string, datacenter string, modify func(rule *structs.ACLBindingRule)) (*structs.ACLBindingRule, error) {
-	req := structs.ACLBindingRuleSetRequest{
-		Datacenter:   datacenter,
-		BindingRule:  structs.ACLBindingRule{},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
-	}
-
-	if modify != nil {
-		modify(&req.BindingRule)
-	}
-
-	var out structs.ACLBindingRule
-
-	err := rpc("ACL.BindingRuleSet", &req, &out)
-	if err != nil {
-		return nil, err
 	}
 
 	return &out, nil
