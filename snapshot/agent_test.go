@@ -180,8 +180,8 @@ func TestAgent_TruncatedStream(t *testing.T) {
 			// Stop the agent and make sure it doesn't exit with any errors.
 			close(shutdownCh)
 			err = <-errCh
-			requireErrorContains(t, err, "snapshot verification failed")
-			requireErrorContains(t, err, "EOF")
+			testutil.RequireErrorContains(t, err, "snapshot verification failed")
+			testutil.RequireErrorContains(t, err, "EOF")
 		})
 	}
 }
@@ -339,15 +339,5 @@ func TestAgentRotationDisabled(t *testing.T) {
 	close(shutdownCh)
 	if err := <-errCh; err != nil {
 		t.Fatalf("err: %v", err)
-	}
-}
-
-func requireErrorContains(t *testing.T, err error, expectedErrorMessage string) {
-	t.Helper()
-	if err == nil {
-		t.Fatal("An error is expected but got nil.")
-	}
-	if !strings.Contains(err.Error(), expectedErrorMessage) {
-		t.Fatalf("unexpected error: %v", err)
 	}
 }
