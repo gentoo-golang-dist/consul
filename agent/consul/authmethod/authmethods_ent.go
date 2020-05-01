@@ -46,6 +46,10 @@ func (c *entCache) PutValidatorIfNewer(method *structs.ACLAuthMethod, validator 
 
 func (c *entCache) Purge() {
 	c.lock.Lock()
+	defer c.lock.Unlock()
+
+	for _, cache := range c.namespaces {
+		cache.Purge()
+	}
 	c.namespaces = make(map[string]Cache)
-	c.lock.Unlock()
 }
