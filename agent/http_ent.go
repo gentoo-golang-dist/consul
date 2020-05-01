@@ -43,6 +43,7 @@ func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
 
 func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) {
 	vars["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
+	vars["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
 }
 
 func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMethodEnterpriseMeta) error {

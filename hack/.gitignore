@@ -1,0 +1,5 @@
+/.oidc-secrets.bash
+/tmp
+/signing.pem
+/*.jwt
+/*.token

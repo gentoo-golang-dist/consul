@@ -3,6 +3,9 @@
 package agent
 
 func init() {
+	registerEndpoint("/v1/acl/oidc/auth-url", []string{"POST"}, (*HTTPServer).ACLOIDCAuthURL)
+	registerEndpoint("/v1/acl/oidc/callback", []string{"POST"}, (*HTTPServer).ACLOIDCCallback)
+	registerEndpoint("/v1/internal/ui/oidc-auth-methods", []string{"GET"}, (*HTTPServer).UIOIDCAuthMethods)
 	registerEndpoint("/v1/namespace", []string{"PUT"}, (*HTTPServer).NamespaceCreate)
 	registerEndpoint("/v1/namespaces", []string{"GET"}, (*HTTPServer).NamespaceList)
 	registerEndpoint("/v1/namespace/", []string{"GET", "PUT", "DELETE"}, (*HTTPServer).NamespaceCRUD)

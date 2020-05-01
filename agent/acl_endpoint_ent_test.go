@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
@@ -2002,6 +2003,89 @@ func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace(t *testing.T) {
 	require.NoError(t, err)
 
 	token, ok = obj.(*structs.ACLToken)
+	require.True(t, ok)
+	require.NotNil(t, token)
+	// ensure that the token was created in the "foo" namespace instead of default
+	require.Equal(t, "foo", token.Namespace)
+
+	req, _ = http.NewRequest("GET", "/v1/acl/logout", nil)
+	req.Header.Add("X-Consul-Token", token.SecretID)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.ACLLogout(resp, req)
+	require.NoError(t, err)
+
+	// verify the token was deleted
+	req, _ = http.NewRequest("GET", "/v1/acl/token/"+token.AccessorID, nil)
+	req.Header.Add("X-Consul-Namespace", "foo")
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	resp = httptest.NewRecorder()
+
+	// make the request
+	_, err = a.srv.ACLTokenCRUD(resp, req)
+	require.Error(t, err)
+	require.Equal(t, acl.ErrNotFound, err)
+}
+
+func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace_OneDotEight(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, TestACLConfigWithParams(nil))
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	_, err = upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+		// should still not map the namespace though since the auth method is not in the default namespace.
+		method.NamespaceRules = []*structs.ACLAuthMethodNamespaceRule{
+			{Selector: "", BindNamespace: "${serviceaccount.namespace}"},
+		}
+	})
+	testutil.RequireErrorContains(t, err, "Invalid Auth Method: NamespaceRules are only allowed in default namespace")
+
+	defaultMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "default"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+		// even though we have requested Namespace mapping, this should still give us a token in the foo namespace
+		method.NamespaceRules = []*structs.ACLAuthMethodNamespaceRule{
+			{Selector: "", BindNamespace: "${serviceaccount.namespace}"},
+		}
+	})
+
+	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = defaultMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "web"
+		rule.Namespace = "default"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "default", "demo1", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token2", "foo", "demo2", "abc123")
+
+	// login using the auth method in the default for a token in the foo ns
+	loginInput := &structs.ACLLoginParams{
+		AuthMethod:  defaultMethod.Name,
+		BearerToken: "token2",
+	}
+
+	req, _ := http.NewRequest("POST", "/v1/acl/login", jsonBody(loginInput))
+	resp := httptest.NewRecorder()
+	obj, err := a.srv.ACLLogin(resp, req)
+	require.NoError(t, err)
+
+	token, ok := obj.(*structs.ACLToken)
 	require.True(t, ok)
 	require.NotNil(t, token)
 	// ensure that the token was created in the "foo" namespace instead of default

@@ -4,6 +4,7 @@ package structs
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/agentpb"
@@ -78,8 +79,9 @@ type ServiceProviderToken struct {
 }
 
 type ACLAuthMethodEnterpriseFields struct {
-	// Only valid to set on auth methods defined in the "default" namespace.
-	NamespaceRules []*ACLAuthMethodNamespaceRule // order matters
+	// NamespaceRules are only valid to set on auth methods defined in the
+	// "default" namespace.  Order matters.
+	NamespaceRules []*ACLAuthMethodNamespaceRule `json:",omitempty"`
 }
 
 type ACLAuthMethodNamespaceRule struct {
@@ -125,4 +127,75 @@ func (m *ACLAuthMethod) TargetEnterpriseMeta(desired *EnterpriseMeta) *Enterpris
 	}
 
 	return &m.EnterpriseMeta
+}
+
+type ACLOIDCAuthURLParams struct {
+	AuthMethod  string
+	RedirectURI string
+	ClientNonce string
+	Meta        map[string]string `json:",omitempty"`
+	EnterpriseMeta
+}
+
+type ACLOIDCAuthURLRequest struct {
+	Auth       *ACLOIDCAuthURLParams
+	Datacenter string // The datacenter to perform the request within
+	WriteRequest
+}
+
+func (r *ACLOIDCAuthURLRequest) RequestDatacenter() string {
+	return r.Datacenter
+}
+
+type ACLOIDCAuthURLResponse struct {
+	AuthURL string
+}
+
+type ACLOIDCCallbackParams struct {
+	AuthMethod  string
+	State       string
+	Code        string
+	ClientNonce string
+	EnterpriseMeta
+}
+
+type ACLOIDCCallbackRequest struct {
+	Auth       *ACLOIDCCallbackParams
+	Datacenter string // The datacenter to perform the request within
+	WriteRequest
+}
+
+func (r *ACLOIDCCallbackRequest) RequestDatacenter() string {
+	return r.Datacenter
+}
+
+type InternalOIDCAuthMethodListResponse struct {
+	AuthMethods InternalOIDCAuthMethods
+	QueryMeta
+}
+
+type InternalOIDCAuthMethods []*InternalOIDCAuthMethod
+
+func (methods InternalOIDCAuthMethods) Sort() {
+	sort.Slice(methods, func(i, j int) bool {
+		ns1 := methods[i].EnterpriseMeta.NamespaceOrDefault()
+		ns2 := methods[j].EnterpriseMeta.NamespaceOrDefault()
+		switch {
+		case ns1 == agentpb.NamespaceDefaultName && ns2 != agentpb.NamespaceDefaultName:
+			return true
+		case ns1 != agentpb.NamespaceDefaultName && ns2 == agentpb.NamespaceDefaultName:
+			return false
+		case ns1 != ns2:
+			return ns1 < ns2
+		}
+
+		return methods[i].Name < methods[j].Name
+	})
+}
+
+type InternalOIDCAuthMethod struct {
+	Name           string
+	DisplayName    string `json:",omitempty"`
+	Kind           string `json:",omitempty"`
+	EnterpriseMeta `mapstructure:",squash"`
 }
