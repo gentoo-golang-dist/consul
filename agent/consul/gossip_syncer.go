@@ -265,7 +265,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// available for RPC forwarding. We also arrange to plumb
 			// Serf events into the router to keep the active servers
 			// manager up to date.
-			if err := s.router.AddArea(areaID, cluster, s.connPool, area.UseTLS); err != nil {
+			if err := s.router.AddArea(areaID, cluster, s.connPool); err != nil {
 				return err
 			}
 			go router.HandleSerfEvents(s.logger, s.router, areaID,
