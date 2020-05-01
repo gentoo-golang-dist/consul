@@ -4,6 +4,7 @@ package kubeauth
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -170,12 +171,13 @@ func TestValidateLogin_Enterprise(t *testing.T) {
 			validator, err := NewValidator(method)
 			require.NoError(t, err)
 
-			_, entMeta, err := validator.ValidateLogin(goodJWT_B)
+			identity, err := validator.ValidateLogin(context.Background(), goodJWT_B)
 			require.NoError(t, err)
+			require.NotNil(t, identity)
 			if testCase.expectedNamespace != "" {
-				require.Equal(t, testCase.expectedNamespace, entMeta.Namespace)
+				require.Equal(t, testCase.expectedNamespace, identity.Namespace)
 			} else {
-				require.Nil(t, entMeta)
+				require.Nil(t, identity.EnterpriseMeta)
 			}
 		})
 	}
