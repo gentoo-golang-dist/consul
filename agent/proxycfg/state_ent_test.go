@@ -56,6 +56,19 @@ func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedServi
 	}
 }
 
+func genVerifyResolverWatch_Enterprise(expectedService, expectedNamespace, expectedDatacenter, expectedKind string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.ConfigEntriesName, cacheType)
+
+		reqReal, ok := request.(*structs.ConfigEntryQuery)
+		require.True(t, ok)
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+		require.Equal(t, expectedService, reqReal.Name)
+		require.Equal(t, expectedKind, reqReal.Kind)
+		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+	}
+}
+
 func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
 	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedNamespace, expectedDatacenter, connect)
 }
@@ -394,6 +407,331 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		},
 		"connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
 		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			state, err := newState(&tc.ns, "")
+
+			// verify building the initial state worked
+			require.NoError(t, err)
+			require.NotNil(t, state)
+
+			// setup the test logger to use the t.Log
+			state.logger = testutil.Logger(t)
+
+			// setup a new testing cache notifier
+			cn := newTestCacheNotifier()
+			state.cache = cn
+
+			// setup the local datacenter information
+			state.source = &structs.QuerySource{
+				Datacenter: tc.sourceDC,
+			}
+
+			// setup the ctx as initWatches expects this to be there
+			state.ctx, state.cancel = context.WithCancel(context.Background())
+
+			// ensure the initial watch setup did not error
+			require.NoError(t, state.initWatches())
+
+			// get the initial configuration snapshot
+			snap := state.initialConfigSnapshot()
+
+			//--------------------------------------------------------------------
+			//
+			// All the nested subtests here are to make failures easier to
+			// correlate back with the test table
+			//
+			//--------------------------------------------------------------------
+
+			for idx, stage := range tc.stages {
+				require.True(t, t.Run(fmt.Sprintf("stage-%d", idx), func(t *testing.T) {
+					for correlationId, verifier := range stage.requiredWatches {
+						require.True(t, t.Run(correlationId, func(t *testing.T) {
+							// verify that the watch was initiated
+							cacheType, request := cn.verifyWatch(t, correlationId)
+
+							// run the verifier if any
+							if verifier != nil {
+								verifier(t, cacheType, request)
+							}
+						}))
+					}
+
+					// the state is not currently executing the run method in a goroutine
+					// therefore we just tell it about the updates
+					for eveIdx, event := range stage.events {
+						require.True(t, t.Run(fmt.Sprintf("update-%d", eveIdx), func(t *testing.T) {
+							require.NoError(t, state.handleUpdate(event, &snap))
+						}))
+					}
+
+					// verify the snapshot
+					if stage.verifySnapshot != nil {
+						stage.verifySnapshot(t, &snap)
+					}
+				}))
+			}
+		})
+	}
+}
+
+func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
+	t.Parallel()
+
+	indexedRoots, issuedCert := TestCerts(t)
+
+	rootWatchEvent := func() cache.UpdateEvent {
+		return cache.UpdateEvent{
+			CorrelationID: rootsWatchID,
+			Result:        indexedRoots,
+			Err:           nil,
+		}
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	type verificationStage struct {
+		requiredWatches map[string]verifyWatchRequest
+		events          []cache.UpdateEvent
+		verifySnapshot  func(t testing.TB, snap *ConfigSnapshot)
+	}
+
+	type testCase struct {
+		// the state to operate on. the logger, source, cache,
+		// ctx and cancel fields will be filled in by the test
+		ns       structs.NodeService
+		sourceDC string
+		stages   []verificationStage
+	}
+
+	cases := map[string]testCase{
+		// TODO (ingress) ingress cases
+		"terminating-gateway-handle-update": testCase{
+			ns: structs.NodeService{
+				Kind:           structs.ServiceKindTerminatingGateway,
+				ID:             "terminating-gateway",
+				Service:        "terminating-gateway",
+				Address:        "10.0.1.1",
+				EnterpriseMeta: barMeta,
+			},
+			sourceDC: "dc1",
+			stages: []verificationStage{
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID: genVerifyRootsWatch("dc1"),
+						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
+							"terminating-gateway", "", "bar", "dc1", false),
+					},
+					events: []cache.UpdateEvent{
+						rootWatchEvent(),
+						{
+							CorrelationID: gatewayServicesWatchID,
+							Result: &structs.IndexedGatewayServices{
+								Services: structs.GatewayServices{
+									{
+										Service: structs.NewServiceID("db", &fooMeta),
+										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.WatchedServices, 1)
+						require.Contains(t, snap.TerminatingGateway.WatchedServices, structs.NewServiceID("db", &fooMeta))
+					},
+				},
+				{
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: gatewayServicesWatchID,
+							Result: &structs.IndexedGatewayServices{
+								Services: structs.GatewayServices{
+									{
+										Service: structs.NewServiceID("db", &fooMeta),
+										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+									},
+									{
+										Service: structs.NewServiceID("db", &barMeta),
+										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						barDB := structs.NewServiceID("db", &barMeta)
+						fooDB := structs.NewServiceID("db", &fooMeta)
+
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.WatchedServices, 2)
+						require.Contains(t, snap.TerminatingGateway.WatchedServices, barDB)
+						require.Contains(t, snap.TerminatingGateway.WatchedServices, fooDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedIntentions, 2)
+						require.Contains(t, snap.TerminatingGateway.WatchedIntentions, barDB)
+						require.Contains(t, snap.TerminatingGateway.WatchedIntentions, fooDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedLeaves, 2)
+						require.Contains(t, snap.TerminatingGateway.WatchedLeaves, barDB)
+						require.Contains(t, snap.TerminatingGateway.WatchedLeaves, fooDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedResolvers, 2)
+						require.Contains(t, snap.TerminatingGateway.WatchedResolvers, barDB)
+						require.Contains(t, snap.TerminatingGateway.WatchedResolvers, fooDB)
+
+						require.Len(t, snap.TerminatingGateway.GatewayServices, 2)
+						require.Contains(t, snap.TerminatingGateway.GatewayServices, barDB)
+						require.Contains(t, snap.TerminatingGateway.GatewayServices, fooDB)
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						"external-service:foo/db": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", false),
+						"external-service:bar/db": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", false),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: "external-service:foo/db",
+							Result: &structs.IndexedCheckServiceNodes{
+								Nodes: structs.CheckServiceNodes{
+									{
+										Node: &structs.Node{
+											Node:    "node1",
+											Address: "127.0.0.1",
+										},
+										Service: &structs.NodeService{
+											ID:             "db",
+											Service:        "db",
+											EnterpriseMeta: fooMeta,
+										},
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.Len(t, snap.TerminatingGateway.ServiceGroups, 1)
+						require.Equal(t, snap.TerminatingGateway.ServiceGroups[structs.NewServiceID("db", &fooMeta)],
+							structs.CheckServiceNodes{
+								{
+									Node: &structs.Node{
+										Node:    "node1",
+										Address: "127.0.0.1",
+									},
+									Service: &structs.NodeService{
+										ID:             "db",
+										Service:        "db",
+										EnterpriseMeta: fooMeta,
+									},
+								},
+							},
+						)
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						"service-leaf:foo/db": genVerifyLeafWatch_Enterprise("db", "foo", "dc1"),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: "service-leaf:foo/db",
+							Result:        issuedCert,
+							Err:           nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.Equal(t, snap.TerminatingGateway.ServiceLeaves[structs.NewServiceID("db", &fooMeta)], issuedCert)
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						"service-resolver:foo/db": genVerifyResolverWatch_Enterprise("db", "foo", "dc1", structs.ServiceResolver),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: "service-resolver:db",
+							Result: &structs.IndexedConfigEntries{
+								Kind: structs.ServiceResolver,
+								Entries: []structs.ConfigEntry{
+									&structs.ServiceResolverConfigEntry{
+										Name:           "db",
+										Kind:           structs.ServiceResolver,
+										EnterpriseMeta: fooMeta,
+										Redirect: &structs.ServiceResolverRedirect{
+											Service:    "db",
+											Datacenter: "dc2",
+										},
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						want := &structs.ServiceResolverConfigEntry{
+							Kind:           structs.ServiceResolver,
+							Name:           "db",
+							EnterpriseMeta: fooMeta,
+							Redirect: &structs.ServiceResolverRedirect{
+								Service:    "db",
+								Datacenter: "dc2",
+							},
+						}
+						require.Equal(t, want, snap.TerminatingGateway.ServiceResolvers[structs.NewServiceID("db", &fooMeta)])
+					},
+				},
+				{
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: gatewayServicesWatchID,
+							Result: &structs.IndexedGatewayServices{
+								Services: structs.GatewayServices{
+									{
+										Service: structs.NewServiceID("db", &barMeta),
+										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						barDB := structs.NewServiceID("db", &barMeta)
+
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+
+						// All the watches should have been cancelled for db in foo namespace
+						require.Len(t, snap.TerminatingGateway.WatchedServices, 1)
+						require.Contains(t, snap.TerminatingGateway.WatchedServices, barDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedIntentions, 1)
+						require.Contains(t, snap.TerminatingGateway.WatchedIntentions, barDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedLeaves, 1)
+						require.Contains(t, snap.TerminatingGateway.WatchedLeaves, barDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedResolvers, 1)
+						require.Contains(t, snap.TerminatingGateway.WatchedResolvers, barDB)
+
+						require.Len(t, snap.TerminatingGateway.GatewayServices, 1)
+						require.Contains(t, snap.TerminatingGateway.GatewayServices, barDB)
+
+						// There was no update event for bar DB's leaf/endpoints, so length is 0
+						require.Len(t, snap.TerminatingGateway.ServiceGroups, 0)
+						require.Len(t, snap.TerminatingGateway.ServiceLeaves, 0)
+						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 0)
+					},
+				},
+			},
+		},
 	}
 
 	for name, tc := range cases {
