@@ -3,6 +3,8 @@
 package state
 
 import (
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/go-memdb"
 	"testing"
 
 	"github.com/hashicorp/consul/agent/agentpb"
@@ -2169,5 +2171,571 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			}
 			require.ElementsMatch(t, []structs.CheckID{fooAPIProxyCheck, nodeCheck}, checks)
 		})
+	})
+}
+
+// TODO (ingress) equivalent test
+func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	wsFoo := memdb.NewWatchSet()
+
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	wsBar := memdb.NewWatchSet()
+
+	t.Run("namespaced access to gateways", func(t *testing.T) {
+		terminatingFoo := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway",
+			EnterpriseMeta: fooMeta,
+			Services: []structs.LinkedService{
+				{
+					Name: "web",
+				},
+			},
+		}
+		require.NoError(t, terminatingFoo.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(3, terminatingFoo, terminatingFoo.GetEnterpriseMeta()))
+
+		terminatingBar := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway",
+			EnterpriseMeta: barMeta,
+			Services: []structs.LinkedService{
+				{
+					Name: "web",
+				},
+			},
+		}
+		require.NoError(t, terminatingBar.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(4, terminatingBar, terminatingBar.GetEnterpriseMeta()))
+
+		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(4))
+
+		expect := structs.GatewayServices{
+			{
+				Gateway:     structs.NewServiceID("gateway", &fooMeta),
+				Service:     structs.NewServiceID("web", &fooMeta),
+				GatewayKind: structs.ServiceKindTerminatingGateway,
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+		}
+		require.Equal(t, expect, gs)
+
+		idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(4))
+
+		expect = structs.GatewayServices{
+			{
+				Gateway:     structs.NewServiceID("gateway", &barMeta),
+				Service:     structs.NewServiceID("web", &barMeta),
+				GatewayKind: structs.ServiceKindTerminatingGateway,
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 4,
+					ModifyIndex: 4,
+				},
+			},
+		}
+		require.Equal(t, expect, gs)
+	})
+
+	t.Run("truncation in single namespace", func(t *testing.T) {
+		terminatingFoo := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway",
+			EnterpriseMeta: fooMeta,
+			Services:       []structs.LinkedService{},
+		}
+		require.NoError(t, terminatingFoo.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(5, terminatingFoo, terminatingFoo.GetEnterpriseMeta()))
+
+		// Only gateway in namespace foo was updated
+		require.True(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// association in foo namespace should have been truncated
+		wsFoo = memdb.NewWatchSet()
+		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(5))
+		require.Len(t, gs, 0)
+
+		// bar namespace should not have been affected
+		wsBar = memdb.NewWatchSet()
+		idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(5))
+
+		expect := structs.GatewayServices{
+			{
+				Gateway:     structs.NewServiceID("gateway", &barMeta),
+				Service:     structs.NewServiceID("web", &barMeta),
+				GatewayKind: structs.ServiceKindTerminatingGateway,
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 4,
+					ModifyIndex: 4,
+				},
+			},
+		}
+		require.Equal(t, expect, gs)
+	})
+
+	t.Run("wildcard namespace", func(t *testing.T) {
+		terminatingFoo := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway",
+			EnterpriseMeta: fooMeta,
+			Services: []structs.LinkedService{
+				{
+					Name: "*",
+				},
+			},
+		}
+		require.NoError(t, terminatingFoo.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(6, terminatingFoo, terminatingFoo.GetEnterpriseMeta()))
+
+		// Only gateway in namespace foo was updated
+		require.True(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// these should not be any services since none are registered
+		wsFoo = memdb.NewWatchSet()
+		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(6))
+		require.Len(t, gs, 0)
+
+		// Register a service covered by wildcard in foo ns
+		redisReq := &structs.RegisterRequest{
+			Node: "test-node",
+			Service: &structs.NodeService{
+				ID:             "redis",
+				Service:        "redis",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: fooMeta,
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(7, redisReq))
+
+		// Only gateway in namespace foo was updated
+		require.True(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// since redis was registered in foo, its mapping should be returned
+		wsFoo = memdb.NewWatchSet()
+		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(7))
+
+		expect := structs.GatewayServices{
+			{
+				Gateway:     structs.NewServiceID("gateway", &fooMeta),
+				Service:     structs.NewServiceID("redis", &fooMeta),
+				GatewayKind: structs.ServiceKindTerminatingGateway,
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 7,
+					ModifyIndex: 7,
+				},
+				FromWildcard: true,
+			},
+		}
+		require.Equal(t, expect, gs)
+
+		// register a service not covered by wildcard (not in foo namespace)
+		mysqlReq := &structs.RegisterRequest{
+			Node: "test-node",
+			Service: &structs.NodeService{
+				ID:             "mysql",
+				Service:        "mysql",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: barMeta,
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(8, mysqlReq))
+
+		// Neither gateway should have been updated
+		require.False(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// since mysql is not covered by the wildcard the response should not have changed
+		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(7))
+		require.Equal(t, expect, gs)
+
+		// delete service covered by wildcard
+		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
+
+		// only gateway in namespace foo was updated
+		require.True(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// associations for gateway in foo should have been truncated
+		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(9))
+		require.Len(t, gs, 0)
+
+		// gateway in namespace bar should still have original mapping
+		idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, idx, uint64(9))
+
+		expect = structs.GatewayServices{
+			{
+				Gateway:     structs.NewServiceID("gateway", &barMeta),
+				Service:     structs.NewServiceID("web", &barMeta),
+				GatewayKind: structs.ServiceKindTerminatingGateway,
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 4,
+					ModifyIndex: 4,
+				},
+			},
+		}
+		require.Equal(t, expect, gs)
+	})
+}
+
+// TODO (ingress) equivalent test
+func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+
+	defaultMeta := *structs.DefaultEnterpriseMeta()
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	// Register east terminating gateway nodes
+	// East gateway is associated with mysql in foo namespace
+	// Also add config entry for west gateway associating it with mysql in bar namespace
+	{
+		require.NoError(t, s.EnsureNode(3, &structs.Node{Node: "east-node", Address: "127.0.0.1"}))
+		require.NoError(t, s.EnsureService(4, "east-node", &structs.NodeService{
+			ID:             "gateway-east",
+			Service:        "gateway-east",
+			Port:           8443,
+			Address:        "198.18.0.3",
+			EnterpriseMeta: defaultMeta,
+		}))
+		testRegisterCheck(t, s, 5, "east-node", "gateway-east", "east-gw-check", api.HealthPassing)
+
+		eastConfig := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway-east",
+			EnterpriseMeta: defaultMeta,
+			Services: []structs.LinkedService{
+				{
+					Name:           "mysql",
+					EnterpriseMeta: fooMeta,
+				},
+			},
+		}
+		require.NoError(t, eastConfig.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(6, eastConfig, eastConfig.GetEnterpriseMeta()))
+
+		terminatingWest := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway-west",
+			EnterpriseMeta: defaultMeta,
+			Services: []structs.LinkedService{
+				{
+					Name:           "mysql",
+					EnterpriseMeta: barMeta,
+				},
+			},
+		}
+		require.NoError(t, terminatingWest.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(7, terminatingWest, terminatingWest.GetEnterpriseMeta()))
+	}
+
+	// Register the associated typical services in each namespace
+	{
+		mysqlFoo := &structs.RegisterRequest{
+			Node: "test-node",
+			Service: &structs.NodeService{
+				ID:             "mysql",
+				Service:        "mysql",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: fooMeta,
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(8, mysqlFoo))
+
+		mysqlBar := &structs.RegisterRequest{
+			Node: "test-node",
+			Service: &structs.NodeService{
+				ID:             "mysql",
+				Service:        "mysql",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: barMeta,
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(9, mysqlBar))
+	}
+
+	wsFoo := memdb.NewWatchSet()
+	wsBar := memdb.NewWatchSet()
+
+	t.Run("namespaced service query", func(t *testing.T) {
+		wsFoo = memdb.NewWatchSet()
+		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(6), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "east-node", nodes[0].Node.Node)
+		require.Equal(t, "gateway-east", nodes[0].Service.ID)
+		require.Equal(t, types.CheckID("east-gw-check"), nodes[0].Checks[0].CheckID)
+
+		wsBar = memdb.NewWatchSet()
+		idx, nodes, err = s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Len(t, nodes, 0)
+	})
+
+	t.Run("namespaced gateway registration", func(t *testing.T) {
+		require.NoError(t, s.EnsureNode(10, &structs.Node{Node: "west-node", Address: "127.0.0.1"}))
+		require.NoError(t, s.EnsureService(11, "west-node", &structs.NodeService{
+			ID:             "gateway-west",
+			Service:        "gateway-west",
+			Port:           8443,
+			Address:        "198.18.0.4",
+			EnterpriseMeta: defaultMeta,
+		}))
+		testRegisterCheck(t, s, 12, "west-node", "gateway-west", "west-gw-check", api.HealthPassing)
+
+		// only service in ns bar was associated with new gateway
+		require.False(t, watchFired(wsFoo))
+		require.True(t, watchFired(wsBar))
+
+		// bar namespace should contain new gateway
+		wsBar = memdb.NewWatchSet()
+		idx, nodes, err := s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(12), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "west-node", nodes[0].Node.Node)
+		require.Equal(t, "gateway-west", nodes[0].Service.ID)
+		require.Equal(t, types.CheckID("west-gw-check"), nodes[0].Checks[0].CheckID)
+
+		// foo namespace should not have been affected
+		idx, nodes, err = s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(6), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "east-node", nodes[0].Node.Node)
+		require.Equal(t, "gateway-east", nodes[0].Service.ID)
+		require.Equal(t, types.CheckID("east-gw-check"), nodes[0].Checks[0].CheckID)
+	})
+
+	t.Run("namespaced gateway deletion", func(t *testing.T) {
+		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta))
+
+		// only service in ns foo was associated with deleted gateway
+		require.True(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// no connect nodes should be available for foo/mysql after gateway deregistration
+		wsFoo = memdb.NewWatchSet()
+		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(13), idx)
+		require.Len(t, nodes, 0)
+
+		// bar namespace should not have been affected
+		idx, nodes, err = s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(12), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "west-node", nodes[0].Node.Node)
+		require.Equal(t, "gateway-west", nodes[0].Service.ID)
+		require.Equal(t, types.CheckID("west-gw-check"), nodes[0].Checks[0].CheckID)
+	})
+}
+
+// TODO (ingress) equivalent test
+func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+
+	defaultMeta := *structs.DefaultEnterpriseMeta()
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	// Register east terminating gateway nodes
+	// East gateway is associated with mysql in foo namespace
+	// Also add config entry for west gateway associating it with mysql in bar namespace
+	{
+		require.NoError(t, s.EnsureNode(3, &structs.Node{Node: "east-node", Address: "127.0.0.1"}))
+		require.NoError(t, s.EnsureService(4, "east-node", &structs.NodeService{
+			ID:             "gateway-east",
+			Service:        "gateway-east",
+			Port:           8443,
+			Address:        "198.18.0.3",
+			EnterpriseMeta: defaultMeta,
+		}))
+		testRegisterCheck(t, s, 5, "east-node", "gateway-east", "east-gw-check", api.HealthPassing)
+
+		eastConfig := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway-east",
+			EnterpriseMeta: defaultMeta,
+			Services: []structs.LinkedService{
+				{
+					Name:           "mysql",
+					EnterpriseMeta: fooMeta,
+				},
+			},
+		}
+		require.NoError(t, eastConfig.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(6, eastConfig, eastConfig.GetEnterpriseMeta()))
+
+		terminatingWest := &structs.TerminatingGatewayConfigEntry{
+			Kind:           structs.TerminatingGateway,
+			Name:           "gateway-west",
+			EnterpriseMeta: defaultMeta,
+			Services: []structs.LinkedService{
+				{
+					Name:           "mysql",
+					EnterpriseMeta: barMeta,
+				},
+			},
+		}
+		require.NoError(t, terminatingWest.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(7, terminatingWest, terminatingWest.GetEnterpriseMeta()))
+	}
+
+	// Register the associated typical services in each namespace
+	{
+		mysqlFoo := &structs.RegisterRequest{
+			Node: "test-node",
+			Service: &structs.NodeService{
+				ID:             "mysql",
+				Service:        "mysql",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: fooMeta,
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(8, mysqlFoo))
+
+		mysqlBar := &structs.RegisterRequest{
+			Node: "test-node",
+			Service: &structs.NodeService{
+				ID:             "mysql",
+				Service:        "mysql",
+				Port:           8080,
+				Address:        "198.18.0.2",
+				EnterpriseMeta: barMeta,
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(9, mysqlBar))
+	}
+
+	wsFoo := memdb.NewWatchSet()
+	wsBar := memdb.NewWatchSet()
+
+	t.Run("namespaced service query", func(t *testing.T) {
+		wsFoo = memdb.NewWatchSet()
+		idx, nodes, err := s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(8), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "east-node", nodes[0].Node)
+		require.Equal(t, "gateway-east", nodes[0].ServiceID)
+
+		wsBar = memdb.NewWatchSet()
+		idx, nodes, err = s.ConnectServiceNodes(wsBar, "mysql", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Len(t, nodes, 0)
+	})
+
+	t.Run("namespaced gateway registration", func(t *testing.T) {
+		require.NoError(t, s.EnsureNode(10, &structs.Node{Node: "west-node", Address: "127.0.0.1"}))
+		require.NoError(t, s.EnsureService(11, "west-node", &structs.NodeService{
+			ID:             "gateway-west",
+			Service:        "gateway-west",
+			Port:           8443,
+			Address:        "198.18.0.4",
+			EnterpriseMeta: defaultMeta,
+		}))
+		testRegisterCheck(t, s, 12, "west-node", "gateway-west", "west-gw-check", api.HealthPassing)
+
+		// only service in ns bar was associated with new gateway
+		require.False(t, watchFired(wsFoo))
+		require.True(t, watchFired(wsBar))
+
+		// bar namespace should contain new gateway
+		wsBar = memdb.NewWatchSet()
+		idx, nodes, err := s.ConnectServiceNodes(wsBar, "mysql", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(12), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "west-node", nodes[0].Node)
+		require.Equal(t, "gateway-west", nodes[0].ServiceID)
+
+		// foo namespace should not have been affected
+		idx, nodes, err = s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(8), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "east-node", nodes[0].Node)
+		require.Equal(t, "gateway-east", nodes[0].ServiceID)
+	})
+
+	t.Run("namespaced gateway deletion", func(t *testing.T) {
+		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta))
+
+		// only service in ns foo was associated with deleted gateway
+		require.True(t, watchFired(wsFoo))
+		require.False(t, watchFired(wsBar))
+
+		// no connect nodes should be available for foo/mysql after gateway deregistration
+		wsFoo = memdb.NewWatchSet()
+		idx, nodes, err := s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(13), idx)
+		require.Len(t, nodes, 0)
+
+		// bar namespace should not have been affected
+		idx, nodes, err = s.ConnectServiceNodes(wsBar, "mysql", &barMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(12), idx)
+
+		require.Len(t, nodes, 1)
+		require.Equal(t, "west-node", nodes[0].Node)
+		require.Equal(t, "gateway-west", nodes[0].ServiceID)
 	})
 }
