@@ -5,7 +5,6 @@ package area
 import (
 	"net"
 	"testing"
-	"time"
 
 	"github.com/hashicorp/consul/ipaddr"
 	"github.com/hashicorp/consul/lib"
@@ -16,8 +15,8 @@ import (
 
 type MockPool struct{}
 
-func (p *MockPool) DialTimeout(datacenter, nodeName, addr string, timeout time.Duration) (net.Conn, error) {
-	return net.DialTimeout("tcp", addr, timeout)
+func (p *MockPool) GetConnection(datacenter, addr string) (net.Conn, error) {
+	return net.Dial("tcp", addr)
 }
 
 type MockServer struct {
@@ -85,10 +84,8 @@ func (s *MockServer) Port() int {
 }
 
 func TestArea_Integration(t *testing.T) {
-	local, err := NewNetwork("dc1", &MockPool{})
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	pool := MockPool{}
+	local := NewNetwork("dc1", &pool)
 
 	ls := NewMockServer(local)
 	if err := ls.Start(); err != nil {
@@ -100,12 +97,12 @@ func TestArea_Integration(t *testing.T) {
 	config.NodeName = "local"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = ls.Port()
-	lc, err := local.AddArea(types.AreaID("to-dc2"), "dc2", false, config)
+	lc, err := local.AddArea(types.AreaID("to-dc2"), "dc2", config)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
-	remote, err := NewNetwork("dc2", &MockPool{})
+	remote := NewNetwork("dc2", &pool)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -120,7 +117,7 @@ func TestArea_Integration(t *testing.T) {
 	config.NodeName = "remote"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = rs.Port()
-	rc, err := remote.AddArea(types.AreaID("to-dc1"), "dc1", false, config)
+	rc, err := remote.AddArea(types.AreaID("to-dc1"), "dc1", config)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

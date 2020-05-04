@@ -3,16 +3,60 @@
 package consul
 
 import (
+	"net"
 	"os"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/hashicorp/serf/coordinate"
 	"github.com/hashicorp/serf/serf"
+	"github.com/stretchr/testify/require"
 )
+
+type MockCluster struct {
+	members []serf.Member
+}
+
+func (c *MockCluster) NumNodes() int {
+	return len(c.members)
+}
+
+func (c *MockCluster) Members() []serf.Member {
+	return c.members
+}
+
+func (c *MockCluster) GetCoordinate() (*coordinate.Coordinate, error) {
+	return nil, nil
+}
+
+func (c *MockCluster) GetCachedCoordinate(name string) (*coordinate.Coordinate, bool) {
+	return nil, true
+}
+
+func TestEntServer_canMultiplex(t *testing.T) {
+	s := Server{config: &Config{Datacenter: "dc1"}}
+	s.router = router.NewRouter(nil, "dc1", "s1")
+	cluster := &MockCluster{members: []serf.Member{
+		{Tags: map[string]string{"role": "consul", "dc": "dc2", "build": "1.7.2", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.1")},
+		{Tags: map[string]string{"role": "consul", "dc": "dc3", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.2")},
+		{Tags: map[string]string{"role": "consul", "dc": "dc2", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.2")},
+		{Tags: map[string]string{"role": "consul", "dc": "dc1", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.2")},
+		{Tags: map[string]string{"role": "consul", "dc": "dc1", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.3")},
+	}}
+	s.router.AddArea("area-id", cluster, nil)
+
+	require.False(t, s.canMultiplex("dc1", "127.0.0.1:1"))
+	require.False(t, s.canMultiplex("dc2", "127.0.0.1:1"))
+	require.False(t, s.canMultiplex("dc2", "127.0.0.1:8300"))
+	require.True(t, s.canMultiplex("dc2", "127.0.0.2:8300"))
+	require.True(t, s.canMultiplex("dc2", "127.0.0.2:8300"))
+	require.True(t, s.canMultiplex("dc1", "127.0.0.3:8300"))
+}
 
 func TestAgent_HandleEnterpriseLeave(t *testing.T) {
 	maybeSkipEntTest(t)

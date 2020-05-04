@@ -9,6 +9,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/memberlist"
@@ -30,7 +31,7 @@ type Transport struct {
 	addr *net.TCPAddr
 
 	// pool is used to make new outgoing RPC connections.
-	pool Pool
+	pool Pooler
 
 	// packetCh gets incoming packets.
 	packetCh chan *memberlist.Packet
@@ -93,13 +94,16 @@ func (t *Transport) WriteTo(b []byte, addr string) (time.Time, error) {
 func (t *Transport) WriteToAddress(b []byte, a memberlist.Address) (time.Time, error) {
 	// NOTE: we do nothing signficant with the node name for areas currently.
 
-	conn, err := t.pool.DialTimeout(t.peerDatacenter, a.Name, a.Addr, 10*time.Second)
+	conn, err := t.pool.GetConnection(t.peerDatacenter, a.Addr)
 	if err != nil {
-		return time.Time{}, err
+		return time.Now(), err
 	}
 	defer conn.Close()
 
-	// Write a packet header followed by the body.
+	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
+		return time.Now(), err
+	}
+
 	header := Header{
 		Tag:  t.tag,
 		Type: Packet,
@@ -107,11 +111,11 @@ func (t *Transport) WriteToAddress(b []byte, a memberlist.Address) (time.Time, e
 	}
 	enc := codec.NewEncoder(conn, structs.MsgpackHandle)
 	if err := enc.Encode(&header); err != nil {
-		return time.Time{}, fmt.Errorf("failed to encode header: %v", err)
+		return time.Now(), fmt.Errorf("failed to encode header: %v", err)
 	}
 	buf := bytes.NewBuffer(b)
 	if _, err := io.Copy(conn, buf); err != nil {
-		return time.Time{}, fmt.Errorf("failed to copy packet: %v", err)
+		return time.Now(), fmt.Errorf("failed to copy packet: %v", err)
 	}
 
 	// Grab the time after the I/O completes, which is as good as we have
@@ -139,12 +143,15 @@ func (t *Transport) DialTimeout(addr string, timeout time.Duration) (net.Conn, e
 func (t *Transport) DialAddressTimeout(a memberlist.Address, timeout time.Duration) (net.Conn, error) {
 	// NOTE: we do nothing signficant with the node name for areas currently.
 
-	conn, err := t.pool.DialTimeout(t.peerDatacenter, a.Name, a.Addr, timeout)
+	conn, err := t.pool.GetConnection(t.peerDatacenter, a.Addr)
 	if err != nil {
 		return nil, err
 	}
 
-	// Write a stream header and then hand off the conn.
+	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
+		return nil, err
+	}
+
 	header := Header{
 		Tag:  t.tag,
 		Type: Stream,

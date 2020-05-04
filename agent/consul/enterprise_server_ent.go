@@ -24,6 +24,10 @@ var (
 	// minMultiDCConnectVersion is the minimum version in order to support multi-DC Connect
 	// features.
 	minMultiDCConnectVersion = version.Must(version.NewVersion("1.4.0"))
+
+	// minNetworkAreaMultiplexedConnectionsVersion is the minimum version in order to support
+	// multiplexed network area connections.
+	minNetworkAreaMultiplexedConnectionsVersion = version.Must(version.NewVersion("1.7.3"))
 )
 
 type EnterpriseServer struct {
@@ -62,16 +66,23 @@ type EnterpriseServer struct {
 	dcSupportsNamespaces int32
 }
 
-func (s *Server) initEnterprise() error {
-	// Add in the gossip network (we keep this out of the above to avoid
-	// merge issues from the OSS side).
-	dialer := &GossipDialer{pool: s.connPool}
-	gn, err := area.NewNetwork(s.config.Datacenter, dialer)
-	if err != nil {
-		return err
+// canMultiplex checks server for correct version for connection multiplexing.
+// dc is not necessarily the datacenter the connection goes to, but the
+// identifier for the network connection. Because of that the dc and the local
+// dc have to be searched for this particular address
+func (s *Server) canMultiplex(dc, addr string) bool {
+	m := s.router.GetServerMetadataByAddr(dc, addr)
+	if m == nil {
+		if m = s.router.GetServerMetadataByAddr(s.config.Datacenter, addr); m == nil {
+			return false
+		}
 	}
-	s.gossipNetwork = gn
-	dialer.tlsFunc = gn.TLSEnabled
+	return m.Build.GreaterThanOrEqual(minNetworkAreaMultiplexedConnectionsVersion)
+}
+
+func (s *Server) initEnterprise() error {
+	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, s.config.LogOutput, s.canMultiplex)
+	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
 
 	if err := s.initLicensing(); err != nil {
 		return err

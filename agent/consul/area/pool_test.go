@@ -1,0 +1,172 @@
+// +build consulent
+
+package area
+
+import (
+	"fmt"
+	"net"
+	"testing"
+
+	"github.com/hashicorp/consul/agent/pool"
+	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/tlsutil"
+	"github.com/hashicorp/yamux"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	MAGIC = byte(9)
+)
+
+func TestArea_PoolDialNoTLS(t *testing.T) {
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	type test struct {
+		tlsConfigurator *tlsutil.Configurator
+		expected        []byte
+	}
+
+	dc := "dc1"
+	t1, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
+	require.NoError(t, err)
+
+	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	require.NoError(t, err)
+	defer l.Close()
+
+	go func() {
+		conn, err := dial(src, dc, l.Addr().String(), t1)
+		require.NoError(t, err)
+		defer conn.Close()
+		_, err = conn.Write([]byte{MAGIC})
+		require.NoError(t, err)
+	}()
+	conn, err := l.Accept()
+	require.NoError(t, err)
+	defer conn.Close()
+
+	buf := make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{MAGIC}, buf)
+}
+
+func TestArea_PoolDialTLS(t *testing.T) {
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	dc := "dc1"
+	t1, err := tlsutil.NewConfigurator(tlsutil.Config{AutoEncryptTLS: true}, nil)
+	require.NoError(t, err)
+	t1.UpdateAreaPeerDatacenterUseTLS(dc, true)
+
+	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	require.NoError(t, err)
+	defer l.Close()
+
+	go func() {
+		conn, err := dial(src, dc, l.Addr().String(), t1)
+		require.NoError(t, err)
+		defer conn.Close()
+	}()
+	conn, err := l.Accept()
+	require.NoError(t, err)
+	defer conn.Close()
+
+	buf := make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{pool.RPCTLS}, buf)
+
+	_, err = conn.Read(buf)
+	require.Error(t, err)
+}
+
+func TestArea_PoolChoserSingleplex(t *testing.T) {
+	dc := "dc1"
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
+
+	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
+	require.NoError(t, err)
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	require.NoError(t, err)
+	defer l.Close()
+
+	go func() {
+		canMultiplex := func(_, _ string) bool {
+			return false
+		}
+		p := NewPoolChoser(dc, src, tlsConfigurator, nil, canMultiplex)
+		conn, err := p.GetConnection(dc, l.Addr().String())
+		require.NoError(t, err)
+		_, err = conn.Write([]byte{MAGIC})
+		require.NoError(t, err)
+		conn.Close()
+	}()
+	conn, err := l.Accept()
+	require.NoError(t, err)
+	defer conn.Close()
+
+	buf := make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{MAGIC}, buf)
+	_, err = conn.Read(buf)
+	require.Error(t, err)
+}
+
+func TestArea_PoolChoserMultiplex(t *testing.T) {
+	dc := "dc1"
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
+
+	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
+	require.NoError(t, err)
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	require.NoError(t, err)
+	defer l.Close()
+
+	go func() {
+		canMultiplex := func(_, _ string) bool {
+			return true
+		}
+		p := NewPoolChoser(dc, src, tlsConfigurator, nil, canMultiplex)
+		conn, err := p.GetConnection(dc, l.Addr().String())
+		require.NoError(t, err)
+		_, err = conn.Write([]byte{MAGIC})
+		require.NoError(t, err)
+		conn.Close()
+	}()
+	conn, err := l.Accept()
+	require.NoError(t, err)
+	defer conn.Close()
+
+	buf := make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{pool.RPCMultiplexV2}, buf)
+
+	server, err := yamux.Server(conn, nil)
+	require.NoError(t, err)
+	sub, err := server.Accept()
+	require.NoError(t, err)
+	defer sub.Close()
+	_, err = sub.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{MAGIC}, buf)
+
+	_, err = sub.Read(buf)
+	require.Error(t, err)
+}

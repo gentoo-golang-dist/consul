@@ -58,8 +58,7 @@ type Network struct {
 	// datacenter is the datacenter for this server.
 	datacenter string
 
-	// pool is used to dial new connections.
-	pool Pool
+	Pool Pooler
 
 	// areas maps area IDs to gossip areas. This is used for managing areas.
 	areas map[types.AreaID]*gossipArea
@@ -76,19 +75,18 @@ type Network struct {
 // areas.
 type gossipArea struct {
 	transport *Transport
-	useTLS    bool
 	cluster   *serf.Serf
 }
 
 // NewNetwork returns a new gossip network using the given connection
 // pool.
-func NewNetwork(datacenter string, pool Pool) (*Network, error) {
+func NewNetwork(datacenter string, pool Pooler) *Network {
 	return &Network{
 		datacenter: datacenter,
-		pool:       pool,
+		Pool:       pool,
 		areas:      make(map[types.AreaID]*gossipArea),
 		tags:       make(map[NetworkTag]*gossipArea),
-	}, nil
+	}
 }
 
 // Dispatch reads the header from the conn and dispatches it to the appropriate
@@ -131,19 +129,4 @@ func (n *Network) Dispatch(conn net.Conn) error {
 	default:
 		return fmt.Errorf("unknown gossip type %q", header.Type)
 	}
-}
-
-// Returns whether TLS is enabled for the area associated with the given datacenter
-func (n *Network) TLSEnabled(datacenter string) bool {
-	tag := n.makeTag(datacenter)
-
-	n.RLock()
-	defer n.RUnlock()
-	area, ok := n.tags[tag]
-
-	if !ok {
-		return false
-	}
-
-	return area.useTLS
 }

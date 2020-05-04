@@ -7,36 +7,9 @@
 package consul
 
 import (
-	"fmt"
 	"net"
 	"strings"
-	"time"
-
-	"github.com/hashicorp/consul/agent/pool"
 )
-
-// GossipDialer adapts the area's pool interface onto our connection pool, and
-// keeps the details of the RPC byte out of that layer.
-type GossipDialer struct {
-	pool    *pool.ConnPool
-	tlsFunc func(string) bool
-}
-
-// DialTimeout connects to the remote server's RPC endpoint and sends the gossip
-// byte to set the stream mode.
-func (g *GossipDialer) DialTimeout(datacenter, nodeName, addr string, timeout time.Duration) (net.Conn, error) {
-	target, err := net.ResolveTCPAddr("tcp", addr)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve %q: %v", addr, err)
-	}
-
-	conn, _, err := g.pool.DialTimeout(datacenter, nodeName, target, timeout, g.tlsFunc(datacenter), pool.RPCGossip)
-	if err != nil {
-		return nil, err
-	}
-
-	return conn, nil
-}
 
 // handleGossipConn is used to dispatch gossip for network areas which use the
 // RPC multiplexer to run gossip over tagged virtual networks. The gossip RPC

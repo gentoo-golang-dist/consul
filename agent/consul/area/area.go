@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
@@ -26,7 +25,7 @@ func (n *Network) makeTag(peerDatacenter string) NetworkTag {
 }
 
 // AddArea registers a new network area.
-func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, useTLS bool, config *serf.Config) (*serf.Serf, error) {
+func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
 	n.Lock()
 	defer n.Unlock()
 
@@ -54,7 +53,7 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, useTLS boo
 		tag:            tag,
 		peerDatacenter: peerDatacenter,
 		addr:           addr,
-		pool:           n.pool,
+		pool:           n.Pool,
 		packetCh:       make(chan *memberlist.Packet),
 		streamCh:       make(chan net.Conn),
 	}
@@ -65,7 +64,7 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, useTLS boo
 	}
 
 	// Register the network. It is indexed in two ways.
-	ga := &gossipArea{transport, useTLS, cluster}
+	ga := &gossipArea{transport, cluster}
 	n.areas[areaID] = ga
 	n.tags[tag] = ga
 	return cluster, nil
@@ -93,20 +92,6 @@ func (n *Network) GetArea(areaID types.AreaID) (*serf.Serf, bool) {
 	} else {
 		return nil, false
 	}
-}
-
-// UpdateArea updates the given area ID's config
-func (n *Network) UpdateArea(areaID types.AreaID, area *structs.Area) error {
-	n.Lock()
-	defer n.Unlock()
-
-	ga, ok := n.areas[areaID]
-	if !ok {
-		return fmt.Errorf("area ID %q does not exist", areaID)
-	}
-	ga.useTLS = area.UseTLS
-
-	return nil
 }
 
 // RemoveArea deletes a network area.

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	apool "github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
@@ -250,10 +251,12 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// Register the area with the gossip network, which will
 			// plumb gossip messages directed to this area over the
 			// RPC socket into the Serf instance.
-			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, area.UseTLS, config)
+			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, config)
 			if err != nil {
 				return err
 			}
+
+			s.tlsConfigurator.UpdateAreaPeerDatacenterUseTLS(area.PeerDatacenter, area.UseTLS)
 
 			// acls cannot be enabled while online so we just need to check if we transitioned from legacy
 			// to new acls between creating the config and starting serf.
@@ -265,7 +268,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// available for RPC forwarding. We also arrange to plumb
 			// Serf events into the router to keep the active servers
 			// manager up to date.
-			if err := s.router.AddArea(areaID, cluster, s.connPool); err != nil {
+			if err := s.router.AddArea(areaID, cluster, apool.NewRPCPing(s.gossipNetwork.Pool)); err != nil {
 				return err
 			}
 			go router.HandleSerfEvents(s.logger, s.router, areaID,
@@ -285,11 +288,6 @@ func (s *Server) syncGossipAreasAndBlock() error {
 
 			s.logger.Debug("Added area to gossip network", "area", areaID)
 		} else {
-			// Area already exists, so update its config in the gossip network and router
-			if err := s.gossipNetwork.UpdateArea(areaID, area); err != nil {
-				return err
-			}
-
 			if err := s.router.UpdateArea(areaID, area); err != nil {
 				return err
 			}
