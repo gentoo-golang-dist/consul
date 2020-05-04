@@ -114,7 +114,10 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 
 func TestGossipSyncer_updateArea(t *testing.T) {
 	maybeSkipEntTest(t)
-	dir1, s1 := testServer(t)
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.VerifyOutgoing = true
+		c.CAFile = "../../test/ca/root.cer"
+	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 	codec := rpcClient(t, s1)

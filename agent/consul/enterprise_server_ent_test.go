@@ -38,6 +38,12 @@ func (c *MockCluster) GetCachedCoordinate(name string) (*coordinate.Coordinate, 
 	return nil, true
 }
 
+type MockPinger struct{}
+
+func (_ *MockPinger) Ping(_ string, _ string, _ net.Addr, _ int) (bool, error) {
+	return true, nil
+}
+
 func TestEntServer_canMultiplex(t *testing.T) {
 	s := Server{config: &Config{Datacenter: "dc1"}}
 	s.router = router.NewRouter(nil, "dc1", "s1")
@@ -48,7 +54,7 @@ func TestEntServer_canMultiplex(t *testing.T) {
 		{Tags: map[string]string{"role": "consul", "dc": "dc1", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.2")},
 		{Tags: map[string]string{"role": "consul", "dc": "dc1", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.3")},
 	}}
-	s.router.AddArea("area-id", cluster, nil)
+	s.router.AddArea("area-id", cluster, &MockPinger{})
 
 	require.False(t, s.canMultiplex("dc1", "127.0.0.1:1"))
 	require.False(t, s.canMultiplex("dc2", "127.0.0.1:1"))

@@ -288,6 +288,8 @@ func (s *Server) syncGossipAreasAndBlock() error {
 
 			s.logger.Debug("Added area to gossip network", "area", areaID)
 		} else {
+			s.tlsConfigurator.UpdateAreaPeerDatacenterUseTLS(area.PeerDatacenter, area.UseTLS)
+
 			if err := s.router.UpdateArea(areaID, area); err != nil {
 				return err
 			}
