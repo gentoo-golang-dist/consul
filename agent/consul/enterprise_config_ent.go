@@ -20,10 +20,10 @@ const (
 	defaultLicenseUpdateMaxTime           = 20 * time.Minute
 )
 
-// NOTE: At this time none of these configurations are exposed to users. These
-// are configurable and not just constants so that they can be overridden during
-// testing to make things converge faster and prevent the tests from taking overly
-// long.
+// NOTE: Many of these configurations are not exposed to users. These are
+// configurable and not just constants so that they can be overridden during
+// testing to make things converge faster and prevent the tests from taking
+// overly long.
 type EnterpriseConfig struct {
 	// NamespaceReplicationRate is the max number of replication rounds that can
 	// be run per second.
@@ -77,6 +77,10 @@ type EnterpriseConfig struct {
 	// LicenseUpdateJitterMax is the max time to wait after receiving a license update event
 	// before the new license is pulled down from the servers
 	LicenseUpdateMaxTime time.Duration
+
+	// ACLMSPDisableBootstrap is a boolean indicating whether the presence of a
+	// service provider token should disable the ACL.Bootstrap RPC endpoint
+	ACLMSPDisableBootstrap bool
 }
 
 func DefaultEnterpriseConfig() *EnterpriseConfig {
@@ -93,5 +97,6 @@ func DefaultEnterpriseConfig() *EnterpriseConfig {
 		LicenseUpdateMaxTime:           defaultLicenseUpdateMaxTime,
 		LicenseUpdateRate:              defaultLicenseUpdateRate,
 		LicenseUpdateBurst:             defaultLicenseUpdateBurst,
+		ACLMSPDisableBootstrap:         false,
 	}
 }

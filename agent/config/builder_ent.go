@@ -4,6 +4,7 @@ package config
 
 import (
 	"fmt"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-uuid"
 )
@@ -12,6 +13,7 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConf
 	entCfg := EnterpriseRuntimeConfig{
 		DNSPreferNamespace:       b.boolVal(c.DNS.EnterpriseDNSConfig.PreferNamespace),
 		ACLServiceProviderTokens: b.mspTokenVal(c.ACL.Tokens.ManagedServiceProvider),
+		ACLMSPDisableBootstrap:   b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
 	}
 
 	for _, token := range entCfg.ACLServiceProviderTokens {
