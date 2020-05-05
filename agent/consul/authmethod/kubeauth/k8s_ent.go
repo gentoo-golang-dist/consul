@@ -27,6 +27,23 @@ type enterpriseConfig struct {
 	ConsulNamespaceOverrides map[string]string `json:",omitempty"`
 }
 
+func enterpriseValidation(method *structs.ACLAuthMethod, config *Config) error {
+	// Prohibit mixing this kube-specific set of options with the generic option.
+	if len(method.NamespaceRules) == 0 {
+		return nil
+	}
+
+	if config.MapNamespaces {
+		return fmt.Errorf("Config.MapNamespaces and NamespaceRules cannot both be set")
+	} else if config.ConsulNamespacePrefix != "" {
+		return fmt.Errorf("Config.ConsulNamespacePrefix and NamespaceRules cannot both be set")
+	} else if len(config.ConsulNamespaceOverrides) > 0 {
+		return fmt.Errorf("Config.ConsulNamespaceOverrides and NamespaceRules cannot both be set")
+	}
+
+	return nil
+}
+
 func (v *Validator) k8sEntMetaFromFields(fields map[string]string) *structs.EnterpriseMeta {
 	if v.config.MapNamespaces {
 		k8sNamespace := fields[serviceAccountNamespaceField]

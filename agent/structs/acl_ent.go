@@ -77,6 +77,23 @@ type ServiceProviderToken struct {
 	SecretID   string `json:"secret_id,omitempty" hcl:"secret_id" mapstructure:"secret_id"`
 }
 
+type ACLAuthMethodEnterpriseFields struct {
+	// Only valid to set on auth methods defined in the "default" namespace.
+	NamespaceRules []*ACLAuthMethodNamespaceRule // order matters
+}
+
+type ACLAuthMethodNamespaceRule struct {
+	// Selector is an expression that matches against verified identity
+	// attributes returned from the auth method during login.
+	Selector string
+
+	// BindNamespace is the target namespace of the binding. Can be lightly
+	// templated using HIL ${foo} syntax from available field names.
+	//
+	// If empty it's created in the same namespace as the auth method.
+	BindNamespace string
+}
+
 type ACLAuthMethodEnterpriseMeta struct {
 	AuthMethodNamespace string
 }

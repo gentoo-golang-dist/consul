@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
@@ -2084,6 +2085,91 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 		require.Equal(t, "foo", fooMethod.Name)
 		require.Equal(t, "foo", fooMethod.Namespace)
 	})
+
+	t.Run("bind-namespace-fails-in-nondefault-ns", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name: "foo",
+				Type: "testing",
+				ACLAuthMethodEnterpriseFields: structs.ACLAuthMethodEnterpriseFields{
+					NamespaceRules: []*structs.ACLAuthMethodNamespaceRule{
+						{Selector: "", BindNamespace: "${serviceaccount.namespace}"},
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+
+		fooMethod := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &fooMethod)
+		testutil.RequireErrorContains(t, err, "Invalid Auth Method: NamespaceRules are only allowed in default namespace")
+	})
+
+	t.Run("bind-namespace-fails-bad-bind-namespace", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name: "foo",
+				Type: "testing",
+				ACLAuthMethodEnterpriseFields: structs.ACLAuthMethodEnterpriseFields{
+					NamespaceRules: []*structs.ACLAuthMethodNamespaceRule{
+						{Selector: "", BindNamespace: "${serviceaccount.namespace"},
+					},
+				},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+
+		fooMethod := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &fooMethod)
+		testutil.RequireErrorContains(t, err, "Invalid Auth Method: invalid NamespaceRules[0].BindNamespace: parse error: syntax error")
+	})
+
+	t.Run("bind-namespace-fails-bad-selector", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name: "foo",
+				Type: "testing",
+				ACLAuthMethodEnterpriseFields: structs.ACLAuthMethodEnterpriseFields{
+					NamespaceRules: []*structs.ACLAuthMethodNamespaceRule{
+						{Selector: "@@@@@@@@@@@@", BindNamespace: "${serviceaccount.namespace}"},
+					},
+				},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+
+		fooMethod := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &fooMethod)
+		testutil.RequireErrorContains(t, err, "Invalid Auth Method: invalid NamespaceRules[0].Selector")
+	})
+
+	t.Run("bind-namespace-ok", func(t *testing.T) {
+		req := structs.ACLAuthMethodSetRequest{
+			Datacenter: "dc1",
+			AuthMethod: structs.ACLAuthMethod{
+				Name: "foo",
+				Type: "testing",
+				ACLAuthMethodEnterpriseFields: structs.ACLAuthMethodEnterpriseFields{
+					NamespaceRules: []*structs.ACLAuthMethodNamespaceRule{
+						{Selector: "serviceaccount.namespace == foo", BindNamespace: "${serviceaccount.namespace}"},
+					},
+				},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+
+		fooMethod := structs.ACLAuthMethod{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &fooMethod)
+		require.NoError(t, err)
+	})
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
@@ -2940,7 +3026,80 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq2, &token2))
 	// new token should have been created in the foo namespace instead of default where the
 	// auth method resides.
-	require.Equal(t, "foo", token.Namespace)
+	require.Equal(t, "foo", token2.Namespace)
+}
+
+func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.T) {
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	defer s.Close()
+
+	testSessionID := testauth.StartSession()
+	defer testauth.ResetSession(testSessionID)
+
+	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "foo"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+		// should still not map the namespace though since the auth method is not in the default namespace.
+		method.NamespaceRules = []*structs.ACLAuthMethodNamespaceRule{
+			{Selector: "", BindNamespace: "${serviceaccount.namespace}"},
+		}
+	})
+	testutil.RequireErrorContains(t, err, "Invalid Auth Method: NamespaceRules are only allowed in default namespace")
+
+	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Namespace = "default"
+		method.Config = map[string]interface{}{
+			"SessionID": testSessionID,
+		}
+		method.NamespaceRules = []*structs.ACLAuthMethodNamespaceRule{
+			{Selector: "", BindNamespace: "${serviceaccount.namespace}"},
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+		role.Name = "web-role"
+		role.Namespace = "foo"
+		role.ServiceIdentities = []*structs.ACLServiceIdentity{
+			&structs.ACLServiceIdentity{
+				ServiceName: "web",
+			},
+		}
+	})
+	require.NoError(t, err)
+
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = defaultMethod.Name
+		rule.BindType = structs.BindingRuleBindTypeRole
+		rule.BindName = "web-role"
+		rule.Namespace = "default"
+	})
+	require.NoError(t, err)
+
+	testauth.InstallSessionToken(testSessionID, "token1", "default", "demo1", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token2", "foo", "demo2", "abc123")
+
+	loginReq2 := structs.ACLLoginRequest{
+		Datacenter: "dc1",
+		Auth: &structs.ACLLoginParams{
+			AuthMethod:     defaultMethod.Name,
+			BearerToken:    "token2",
+			Meta:           map[string]string{"foo": "bar"},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		},
+	}
+
+	token2 := structs.ACLToken{}
+
+	// Note that we created the binding rule with a role name in the target namespace
+	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq2, &token2))
+	// new token should have been created in the foo namespace instead of default where the
+	// auth method resides.
+	require.Equal(t, "foo", token2.Namespace)
 }
 
 func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
