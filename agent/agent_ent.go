@@ -22,6 +22,7 @@ func fillHealthCheckEnterpriseMeta(hc *api.HealthCheck, entMeta *structs.Enterpr
 	hc.Namespace = entMeta.NamespaceOrDefault()
 }
 
+// initEnterprise initializes enterprise specific agent functionality
 func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 	// Setup the callback to use if the agent needs to be shutdown
 	consulCfg.Shutdown = func() {
@@ -38,6 +39,15 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 	return nil
 }
 
+// loadEnterpriseTokens will load all static enterprise specific tokens
+// into the token store
 func (a *Agent) loadEnterpriseTokens(conf *config.RuntimeConfig) {
 	a.tokens.UpdateServiceProviderTokens(conf.ACLServiceProviderTokens)
+}
+
+// enterpriseConsulConfig sets up the Consul configuration with enterprise
+// config values from the runtime config
+func (a *Agent) enterpriseConsulConfig(base *consul.Config) (*consul.Config, error) {
+	base.ACLMSPDisableBootstrap = a.config.ACLMSPDisableBootstrap
+	return base, nil
 }

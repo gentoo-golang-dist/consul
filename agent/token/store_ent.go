@@ -4,6 +4,7 @@ package token
 
 import (
 	"crypto/subtle"
+
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -44,4 +45,14 @@ func (t *Store) GetServiceProviderToken(token string) *structs.ServiceProviderTo
 		}
 	}
 	return nil
+}
+
+// enterpriseAgentToken is an internal helper to retrieve an enterprise specific token
+// to use as the agent token. This function assumes the stores lock is already held.
+func (t *Store) enterpriseAgentToken() string {
+	if len(t.serviceProviderTokens) < 1 {
+		return ""
+	}
+
+	return t.serviceProviderTokens[0].SecretID
 }

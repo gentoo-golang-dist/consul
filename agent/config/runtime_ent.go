@@ -14,4 +14,8 @@ type EnterpriseRuntimeConfig struct {
 	//
 	// hcl: acl.tokens.managed_service_provider = []structs.ServiceProviderToken
 	ACLServiceProviderTokens []structs.ServiceProviderToken
+
+	// ACLMSPDisableBootstrap is a boolean indicating whether the presence of a
+	// service provider token should disable the ACL.Bootstrap RPC endpoint
+	ACLMSPDisableBootstrap bool
 }

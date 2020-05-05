@@ -4,14 +4,16 @@ package config
 
 import (
 	"fmt"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-uuid"
 )
 
 func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConfig, error) {
 	entCfg := EnterpriseRuntimeConfig{
-		DNSPreferNamespace:       b.boolVal(c.DNS.EnterpriseDNSConfig.PreferNamespace),
+		DNSPreferNamespace:       b.boolVal(c.DNS.PreferNamespace),
 		ACLServiceProviderTokens: b.mspTokenVal(c.ACL.Tokens.ManagedServiceProvider),
+		ACLMSPDisableBootstrap:   b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
 	}
 
 	for _, token := range entCfg.ACLServiceProviderTokens {
@@ -36,4 +38,12 @@ func (b *Builder) mspTokenVal(tokens []ServiceProviderToken) []structs.ServicePr
 		}
 	}
 	return out
+}
+
+// validateEnterpriseConfig is a function to validate the enterprise specific
+// configuration items after Parsing but before merging into the overall
+// configuration. The original intent is to use it to ensure that we warn
+// for enterprise configurations used in OSS.
+func (b *Builder) validateEnterpriseConfigKeys(_ *Config, _ []string) error {
+	return nil
 }

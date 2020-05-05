@@ -78,7 +78,7 @@ func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
 // This endpoint does not take into account whether bootstrapping has been performed previously
 // nor the bootstrap reset file.
 func (s *Server) aclBootstrapAllowed() error {
-	if len(s.tokens.ServiceProviderTokens()) >= 1 {
+	if s.config.ACLMSPDisableBootstrap && len(s.tokens.ServiceProviderTokens()) >= 1 {
 		return ACLBootstrapMSPDisabledError
 	}
 
