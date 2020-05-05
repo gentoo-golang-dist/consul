@@ -52,6 +52,12 @@ func (s *MockServer) Start() error {
 				return
 			}
 
+			buf := make([]byte, 1)
+			if read, err := conn.Read(buf); err != nil || read != 1 {
+				conn.Close()
+				return
+			}
+
 			if err := s.network.Dispatch(conn); err != nil {
 				conn.Close()
 				return
