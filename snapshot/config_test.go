@@ -55,7 +55,8 @@ func TestConfig(t *testing.T) {
     "azure_blob_storage": {
       "account_name": "my-account-name",
       "account_key": "my-account-key",
-      "container_name": "my-container-name"
+      "container_name": "my-container-name",
+      "environment": "AZUREPUBLICCLOUD"
     }
   }
 }`)
@@ -107,6 +108,7 @@ func TestConfig(t *testing.T) {
 			AccountName:   "my-account-name",
 			AccountKey:    "my-account-key",
 			ContainerName: "my-container-name",
+			Environment:   "AZUREPUBLICCLOUD",
 		},
 	}
 	require.Equal(t, config, expected, "The config parsed do not match the config file")

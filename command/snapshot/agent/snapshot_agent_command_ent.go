@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Azure/go-autorest/autorest/azure"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logging"
@@ -86,6 +87,7 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.AzureBlob.AccountName, "azure-blob-account-name", "")
 	c.flags.Var(&c.cmdConfig.AzureBlob.AccountKey, "azure-blob-account-key", "")
 	c.flags.Var(&c.cmdConfig.AzureBlob.ContainerName, "azure-blob-container-name", "")
+	c.flags.Var(&c.cmdConfig.AzureBlob.Environment, "azure-blob-environment", "Environment to use. Defaults to AZUREPUBLICCLOUD. Other valid environments are AZURECHINACLOUD, AZUREGERMANCLOUD and AZUREUSGOVERNMENTCLOUD.")
 
 	// Google Cloud Storage librarian flags
 	c.flags.Var(&c.cmdConfig.GCS.Bucket, "gcs-bucket", "")
@@ -154,12 +156,19 @@ func (c *cmd) Run(args []string) int {
 		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
 			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix, config.S3.StaticSnapshotName)
 	} else if config.AzureBlob.ContainerName != "" {
-		librarian, err = snapshot.NewAzureBlobLibrarian(&config.AzureBlob, logger)
+		// Validate environment
+		env, err := azure.EnvironmentFromName(config.AzureBlob.Environment)
+		if err != nil {
+			c.UI.Error(fmt.Sprintf("Error looking up environment: %v", err))
+			return 1
+		}
+		librarian, err = snapshot.NewAzureBlobLibrarian(&config.AzureBlob, env, logger)
 		if err != nil {
 			c.UI.Error(fmt.Sprintf("Error creating Azure Blob librarian: %v", err))
 			return 1
 		}
-		librarianInfo = fmt.Sprintf("Azure Blob Storage -> Account Name: %q Container Name: %q",
+
+		librarianInfo = fmt.Sprintf("Azure Blob Storage -> Environment: %q Account Name: %q Container Name: %q", config.AzureBlob.Environment,
 			config.AzureBlob.AccountName, config.AzureBlob.ContainerName)
 	} else if config.GCS.Bucket != "" {
 		librarian, err = snapshot.NewGCSLibrarian(&config.GCS, logger)
@@ -442,8 +451,10 @@ Azure Blob Storage Options: (Note: Non-Solaris platforms only)
   -azure-blob-account-name       These arguments supply authentication information
   -azure-blob-account_key               for connecting to Azure Blob storage.
 
-  -azure_blob-container-name -      Container to use. Required for Azure blob storage, and setting this
+  -azure-blob-container-name     Container to use. Required for Azure blob storage, and setting this
                                         disables local storage.
+  -azure-blob-environment        Environment to use. Defaults to AZUREPUBLICCLOUD. Other valid environments are 
+                                        AZURECHINACLOUD, AZUREGERMANCLOUD and AZUREUSGOVERNMENTCLOUD.
 `
 
 // SnapshotAgentConfig allows configuring the agent via config files.

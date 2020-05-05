@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 
+	"github.com/Azure/go-autorest/autorest/azure"
 	"github.com/hashicorp/go-hclog"
 )
 
@@ -14,7 +15,7 @@ var errAzureOnSolaris = errors.New("azure-blob snapshots: not implemented on Sol
 
 // NewAzureBlobLibrarian returns an error on Solaris as the Azure blob library does not build on Solaris
 // https://github.com/Azure/azure-storage-blob-go/issues/96
-func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger) (*AzureBlobLibrarian, error) {
+func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, env azure.Environment, logger hclog.Logger) (*AzureBlobLibrarian, error) {
 	return nil, errAzureOnSolaris
 }
 

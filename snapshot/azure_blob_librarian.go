@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/Azure/azure-storage-blob-go/azblob"
+	"github.com/Azure/go-autorest/autorest/azure"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 )
@@ -21,15 +22,16 @@ func makeConsulKey(l *AzureBlobLibrarian, id SnapshotID) *string {
 }
 
 // NewAzureBlobLibrarian returns a new local librarian for the given path.
-func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger) (*AzureBlobLibrarian, error) {
+func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, env azure.Environment, logger hclog.Logger) (*AzureBlobLibrarian, error) {
 	return &AzureBlobLibrarian{
-		config: config,
-		logger: logger.Named(logging.Azure),
+		config:      config,
+		environment: env,
+		logger:      logger.Named(logging.Azure),
 	}, nil
 }
 
-func getBlockBlobURL(accountName string, accountKey string, containerName string, fileName string) (*azblob.BlockBlobURL, error) {
-	u, err := url.Parse(fmt.Sprintf("https://%s.blob.core.windows.net/%s/%s", accountName, containerName, fileName))
+func getBlockBlobURL(storageEndpointSuffix, accountName, accountKey, containerName, fileName string) (*azblob.BlockBlobURL, error) {
+	u, err := url.Parse(fmt.Sprintf("https://%s.%s/%s/%s", accountName, storageEndpointSuffix, containerName, fileName))
 	if err != nil {
 		return nil, err
 	}
@@ -41,8 +43,8 @@ func getBlockBlobURL(accountName string, accountKey string, containerName string
 	return &blockBlobURL, nil
 }
 
-func getContainerURL(accountName string, accountKey string, containerName string) (*azblob.ContainerURL, error) {
-	url, err := url.Parse(fmt.Sprintf("https://%s.blob.core.windows.net/%s", accountName, containerName))
+func getContainerURL(storageEndpointSuffix, accountName, accountKey, containerName string) (*azblob.ContainerURL, error) {
+	url, err := url.Parse(fmt.Sprintf("https://%s.%s/%s", accountName, storageEndpointSuffix, containerName))
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +65,7 @@ func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 	ctx := context.Background()
 	filename := makeConsulKey(l, id)
 
-	blockBlobURL, err := getBlockBlobURL(l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
+	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
 
 	if err != nil {
 		return err
@@ -98,7 +100,7 @@ func (l *AzureBlobLibrarian) Delete(id SnapshotID) error {
 
 	filename := makeConsulKey(l, id)
 
-	blockBlobURL, err := getBlockBlobURL(l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
+	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
 
 	if err != nil {
 		return err
@@ -124,7 +126,7 @@ func (l *AzureBlobLibrarian) List() (SnapshotIDs, error) {
 
 	ctx := context.Background()
 
-	containerURL, err := getContainerURL(l.config.AccountName, l.config.AccountKey, l.config.ContainerName)
+	containerURL, err := getContainerURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName)
 
 	if err != nil {
 		return nil, err

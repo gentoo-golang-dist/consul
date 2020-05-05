@@ -117,6 +117,7 @@ type HumanConfig struct {
 		AccountName   flags.StringValue `mapstructure:"account_name"`
 		AccountKey    flags.StringValue `mapstructure:"account_key"`
 		ContainerName flags.StringValue `mapstructure:"container_name"`
+		Environment   flags.StringValue `mapstructure:"environment"`
 	} `mapstructure:"azure_blob_storage"`
 	GCS struct {
 		Bucket flags.StringValue `mapstructure:"bucket"`
@@ -151,8 +152,10 @@ func DefaultConfig() *Config {
 			KeyPrefix: "consul-snapshot",
 			Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
 		},
-		AzureBlob: AzureBlobLibrarianConfig{},
-		GCS:       GCSLibrarianConfig{},
+		AzureBlob: AzureBlobLibrarianConfig{
+			Environment: "AZUREPUBLICCLOUD",
+		},
+		GCS: GCSLibrarianConfig{},
 	}
 }
 
@@ -281,5 +284,6 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.AzureBlob.AccountName.Merge(&dst.AzureBlob.AccountName)
 	src.AzureBlob.AccountKey.Merge(&dst.AzureBlob.AccountKey)
 	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
+	src.AzureBlob.Environment.Merge(&dst.AzureBlob.Environment)
 	src.GCS.Bucket.Merge(&dst.GCS.Bucket)
 }

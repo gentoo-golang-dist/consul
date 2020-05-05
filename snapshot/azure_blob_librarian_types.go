@@ -3,6 +3,7 @@
 package snapshot
 
 import (
+	"github.com/Azure/go-autorest/autorest/azure"
 	"github.com/hashicorp/go-hclog"
 )
 
@@ -11,11 +12,13 @@ type AzureBlobLibrarianConfig struct {
 	AccountName   string
 	AccountKey    string
 	ContainerName string
+	Environment   string
 }
 
 // AzureBlobLibrarian stores snapshots in Azure's Blob Storage.
 type AzureBlobLibrarian struct {
 	// config is the configuration of the librarian as given at create time.
-	config *AzureBlobLibrarianConfig
-	logger hclog.Logger
+	config      *AzureBlobLibrarianConfig
+	environment azure.Environment
+	logger      hclog.Logger
 }
