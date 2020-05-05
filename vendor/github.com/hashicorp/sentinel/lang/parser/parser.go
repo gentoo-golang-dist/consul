@@ -585,10 +585,6 @@ func (p *parser) parseStmt() (s ast.Stmt) {
 		// (handle correctly anyway)
 		s = &ast.EmptyStmt{Semicolon: p.pos, Implicit: p.lit == "\n"}
 		p.next()
-	case token.RBRACE:
-		// a semicolon may be omitted before a closing "}"
-		s = &ast.EmptyStmt{Semicolon: p.pos, Implicit: true}
-		p.next()
 	default:
 		// no statement found
 		pos := p.pos
@@ -889,7 +885,7 @@ func (p *parser) parseQuantExpr() *ast.QuantExpr {
 		defer un(trace(p, "QuantExpr"))
 	}
 
-	// "any" or "all"
+	// "any", "all" or "filter"
 	var pos token.Pos
 	op := p.tok
 	switch op {
@@ -897,8 +893,10 @@ func (p *parser) parseQuantExpr() *ast.QuantExpr {
 		pos = p.expect(token.ANY)
 	case token.ALL:
 		pos = p.expect(token.ALL)
+	case token.FILTER:
+		pos = p.expect(token.FILTER)
 	default:
-		p.errorExpected(p.pos, "'any' or 'all'")
+		p.errorExpected(p.pos, "'any', 'all' or 'filter'")
 	}
 
 	// An expression to loop over
@@ -1030,6 +1028,7 @@ L:
 	for {
 		switch p.tok {
 		case token.PERIOD:
+			p.scanner.ForceSemi = true
 			p.next()
 			if lhs {
 				p.resolve(x)
@@ -1108,7 +1107,7 @@ func (p *parser) parseOperand(lhs bool) ast.Expr {
 	case token.RULE:
 		return p.parseRule()
 
-	case token.ANY, token.ALL:
+	case token.ANY, token.ALL, token.FILTER:
 		return p.parseQuantExpr()
 	}
 

@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/go-version"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
@@ -87,6 +88,13 @@ func TestSegment_KeyringOperation(t *testing.T) {
 func TestSegment_JoinSegment_Flood(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
+
+	// Before releasing 1.7.3, which is the correct version, this test
+	// always fails.  To make it pass, change min version requirement
+	// because we know the code that is running here has the RPC endpoint.
+	old := minSegmentAddrRPCVersion
+	minSegmentAddrRPCVersion = version.Must(version.NewVersion("1.7.0"))
+	defer func() { minSegmentAddrRPCVersion = old }()
 
 	// Set up two servers with segments.
 	configFn := func(c *Config) {

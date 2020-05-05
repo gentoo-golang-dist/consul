@@ -44,6 +44,9 @@ func (p *printer) importSpec(impt *ast.ImportSpec) {
 	p.setComment(impt.Doc)
 	p.print(impt.Pos(), token.IMPORT, blank)
 	p.expr(impt.Path)
+	if impt.Name != nil {
+		p.print(blank, token.AS, blank, impt.Name)
+	}
 }
 
 //-------------------------------------------------------------------
@@ -129,6 +132,10 @@ func (p *printer) expr1(expr ast.Expr, prec, depth int) {
 		p.expr(x.X)
 
 	case *ast.BinaryExpr:
+		if depth < 1 {
+			panic(fmt.Sprintf("depth < 1: %d", depth))
+		}
+
 		p.binaryExpr(x, prec, depth)
 
 	case *ast.ParenExpr:
@@ -445,6 +452,9 @@ func (p *printer) binaryExpr(x *ast.BinaryExpr, prec, depth int) {
 
 	// Finally, RHS
 	p.expr1(x.Y, prec, depth)
+	if ws == ignore && depth == 1 {
+		p.print(unindent)
+	}
 }
 
 func (p *printer) possibleSelector(expr ast.Expr) bool {
@@ -699,7 +709,7 @@ func (p *printer) nodeSize(n ast.Node, maxSize int) (size int) {
 	p.nodeSizes[n] = size
 
 	var buf bytes.Buffer
-	if err := Fprint(&buf, p.fset, n); err != nil {
+	if err := fprint(&buf, p.fset, n, p.nodeSizes); err != nil {
 		return
 	}
 	if buf.Len() <= maxSize {

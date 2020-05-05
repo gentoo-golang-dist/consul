@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/sentinel/runtime/eval"
 	"github.com/hashicorp/sentinel/runtime/parameterizer/scoped"
 	"github.com/hashicorp/sentinel/runtime/trace"
+	"github.com/mitchellh/go-wordwrap"
 )
 
 // IsUndefined returns true if the resulting error value from Eval is
@@ -69,6 +70,10 @@ type EvalOpts struct {
 	// The data supplied must be a Go value that has a valid Sentinel
 	// equivalent. For more details, see the encoding package.
 	Params map[string]interface{}
+
+	// Modules is a slice of modules that will be available to the Eval run. All
+	// other modules will not be available.
+	Modules []*Module
 
 	// Override for soft mandatory policies. The host system may decide
 	// the mechanism for how overrides are set.
@@ -166,9 +171,11 @@ func (s *Sentinel) Eval(ps []*Policy, opts *EvalOpts) *EvalResult {
 
 	// Build the modules list
 	modules := make(map[string]*eval.Module)
-	for mk, mv := range s.modules {
-		modules[mk] = &eval.Module{
-			Compiled: mv.compiled,
+	if opts != nil {
+		for _, m := range opts.Modules {
+			modules[m.Name()] = &eval.Module{
+				Compiled: m.compiled,
+			}
 		}
 	}
 
@@ -396,7 +403,12 @@ func (r *EvalPolicyResult) stringBuf(buf *bytes.Buffer) {
 
 	// Write description
 	if d := r.Policy.Doc(); d != "" {
-		buf.WriteString(fmt.Sprintf("Description: %s\n\n", d))
+		buf.WriteString("Description:\n")
+		wrappedDesc := wordwrap.WrapString(d, 78)
+		for _, line := range strings.Split(wrappedDesc, "\n") {
+			buf.WriteString(fmt.Sprintf("  %s", line))
+		}
+		buf.WriteString("\n\n")
 	}
 
 	if r.Error != nil {

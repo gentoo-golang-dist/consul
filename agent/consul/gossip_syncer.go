@@ -178,12 +178,18 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 
 // rpcPort is used for the flood joiner. In this case we want to try to join to
 // the advertised RPC port since that's where gossip goes.
-func rpcPort(s *metadata.Server) (int, bool) {
+func addrWithRPCPort(s *metadata.Server) (string, error) {
+	port := 0
 	if s.Port > 0 {
-		return s.Port, true
+		port = s.Port
 	} else {
-		return 0, false
+		return "", fmt.Errorf("no rpc port for server %s", s.Addr.String())
 	}
+	addr, _, err := net.SplitHostPort(s.Addr.String())
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s:%d", addr, port), nil
 }
 
 // syncGossipAreasAndBlock syncs the current state store areas with the gossip
@@ -276,8 +282,8 @@ func (s *Server) syncGossipAreasAndBlock() error {
 
 			// Do a one-off join to any other LAN servers, and then
 			// fire up a join goroutine for maintenance.
-			router.FloodJoins(s.logger, nil, rpcPort, s.config.Datacenter, s.serfLAN, cluster)
-			go s.Flood(nil, rpcPort, cluster)
+			router.FloodJoins(s.logger, addrWithRPCPort, s.config.Datacenter, s.serfLAN, cluster)
+			go s.Flood(addrWithRPCPort, cluster)
 
 			// Fire off a retry join routine if the user configured
 			// some addresses.
