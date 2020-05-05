@@ -919,6 +919,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 			snap.TerminatingGateway.GatewayServices[svc.Service] = *svc
 
 			// Watch the health endpoint to discover endpoints for the service
+			id := fmt.Sprintf("%s%s/%s", externalServiceIDPrefix, svc.Service.NamespaceOrDefault(), svc.Service.ID)
 			if _, ok := snap.TerminatingGateway.WatchedServices[svc.Service]; !ok {
 				ctx, cancel := context.WithCancel(s.ctx)
 				err := s.cache.Notify(ctx, cachetype.HealthServicesName, &structs.ServiceSpecificRequest{
@@ -929,7 +930,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 
 					// The gateway acts as the service's proxy, so we do NOT want to discover other proxies
 					Connect: false,
-				}, externalServiceIDPrefix+svc.Service.String(), s.ch)
+				}, id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for external-service",
@@ -946,6 +947,8 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 			// The gateway will enforce intentions for connections to the service
 			if _, ok := snap.TerminatingGateway.WatchedIntentions[svc.Service]; !ok {
 				ctx, cancel := context.WithCancel(s.ctx)
+				id := fmt.Sprintf("%s%s/%s", serviceIntentionsIDPrefix, svc.Service.NamespaceOrDefault(), svc.Service.ID)
+
 				err := s.cache.Notify(ctx, cachetype.IntentionMatchName, &structs.IntentionQueryRequest{
 					Datacenter:   s.source.Datacenter,
 					QueryOptions: structs.QueryOptions{Token: s.token},
@@ -958,7 +961,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 							},
 						},
 					},
-				}, serviceIntentionsIDPrefix+svc.Service.String(), s.ch)
+				}, id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for service-intentions",
@@ -975,12 +978,14 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 			// This cert is used to terminate mTLS connections on the service's behalf
 			if _, ok := snap.TerminatingGateway.WatchedLeaves[svc.Service]; !ok {
 				ctx, cancel := context.WithCancel(s.ctx)
+				id := fmt.Sprintf("%s%s/%s", serviceLeafIDPrefix, svc.Service.NamespaceOrDefault(), svc.Service.ID)
+
 				err := s.cache.Notify(ctx, cachetype.ConnectCALeafName, &cachetype.ConnectCALeafRequest{
 					Datacenter:     s.source.Datacenter,
 					Token:          s.token,
 					Service:        svc.Service.ID,
 					EnterpriseMeta: svc.Service.EnterpriseMeta,
-				}, serviceLeafIDPrefix+svc.Service.String(), s.ch)
+				}, id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for a service-leaf",
@@ -997,13 +1002,15 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 			// These are used to create clusters and endpoints for the service subsets
 			if _, ok := snap.TerminatingGateway.WatchedResolvers[svc.Service]; !ok {
 				ctx, cancel := context.WithCancel(s.ctx)
+				id := fmt.Sprintf("%s%s/%s", serviceResolverIDPrefix, svc.Service.NamespaceOrDefault(), svc.Service.ID)
+
 				err := s.cache.Notify(ctx, cachetype.ConfigEntriesName, &structs.ConfigEntryQuery{
 					Datacenter:     s.source.Datacenter,
 					QueryOptions:   structs.QueryOptions{Token: s.token},
 					Kind:           structs.ServiceResolver,
 					Name:           svc.Service.ID,
 					EnterpriseMeta: svc.Service.EnterpriseMeta,
-				}, serviceResolverIDPrefix+svc.Service.String(), s.ch)
+				}, id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for a service-resolver",

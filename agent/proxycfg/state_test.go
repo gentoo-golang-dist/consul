@@ -1002,11 +1002,11 @@ func TestState_WatchesAndUpdates(t *testing.T) {
 				},
 				verificationStage{
 					requiredWatches: map[string]verifyWatchRequest{
-						"external-service:db": genVerifyServiceWatch("db", "", "dc1", false),
+						"external-service:default/db": genVerifyServiceWatch("db", "", "dc1", false),
 					},
 					events: []cache.UpdateEvent{
 						cache.UpdateEvent{
-							CorrelationID: "external-service:db",
+							CorrelationID: "external-service:default/db",
 							Result: &structs.IndexedCheckServiceNodes{
 								Nodes: structs.CheckServiceNodes{
 									{
@@ -1044,11 +1044,11 @@ func TestState_WatchesAndUpdates(t *testing.T) {
 				},
 				verificationStage{
 					requiredWatches: map[string]verifyWatchRequest{
-						"service-leaf:db": genVerifyLeafWatch("db", "dc1"),
+						"service-leaf:default/db": genVerifyLeafWatch("db", "dc1"),
 					},
 					events: []cache.UpdateEvent{
 						cache.UpdateEvent{
-							CorrelationID: "service-leaf:db",
+							CorrelationID: "service-leaf:default/db",
 							Result:        issuedCert,
 							Err:           nil,
 						},
@@ -1059,11 +1059,11 @@ func TestState_WatchesAndUpdates(t *testing.T) {
 				},
 				verificationStage{
 					requiredWatches: map[string]verifyWatchRequest{
-						"service-resolver:db": genVerifyResolverWatch("db", "dc1", structs.ServiceResolver),
+						"service-resolver:default/db": genVerifyResolverWatch("db", "dc1", structs.ServiceResolver),
 					},
 					events: []cache.UpdateEvent{
 						cache.UpdateEvent{
-							CorrelationID: "service-resolver:db",
+							CorrelationID: "service-resolver:default/db",
 							Result: &structs.IndexedConfigEntries{
 								Kind: structs.ServiceResolver,
 								Entries: []structs.ConfigEntry{
