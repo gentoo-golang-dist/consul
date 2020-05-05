@@ -3,6 +3,8 @@ package eval
 import (
 	"fmt"
 	"strings"
+
+	"github.com/hashicorp/sentinel/runtime/localast"
 )
 
 // Module represents a module, an AST that is executed within its own scope in
@@ -12,7 +14,7 @@ import (
 // unless an "import" statement calls them into action. If a module and import
 // exist for the same name, the module takes priority.
 type Module struct {
-	*Compiled
+	*localast.Compiled
 }
 
 // moduleStack is a helper structure that stores a singular, in-flight module

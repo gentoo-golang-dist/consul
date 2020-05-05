@@ -95,10 +95,11 @@ const (
 	BREAK    // break
 	CONTINUE // continue
 
-	IF  // if
-	ANY // any
-	ALL // all
-	FOR // for
+	IF     // if
+	ANY    // any
+	ALL    // all
+	FOR    // for
+	FILTER // filter
 
 	CASE // case
 
@@ -174,11 +175,12 @@ var tokens = [...]string{
 	BREAK:    "break",
 	CONTINUE: "continue",
 
-	IF:   "if",
-	ELSE: "else",
-	ANY:  "any",
-	ALL:  "all",
-	FOR:  "for",
+	IF:     "if",
+	ELSE:   "else",
+	ANY:    "any",
+	ALL:    "all",
+	FOR:    "for",
+	FILTER: "filter",
 
 	CASE: "case",
 }

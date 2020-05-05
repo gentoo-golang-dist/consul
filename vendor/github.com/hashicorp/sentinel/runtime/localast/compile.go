@@ -1,4 +1,4 @@
-package eval
+package localast
 
 import (
 	"github.com/hashicorp/sentinel/lang/ast"
@@ -6,9 +6,9 @@ import (
 	"github.com/hashicorp/sentinel/lang/token"
 )
 
-// Compiled is a "compiled" policy. This is a processed policy that
-// contains various AST modifications and preprocessing and is ready
-// for execution.
+// Compiled is a "compiled" Sentinel file/fileset grouping. This is a processed
+// policy or module that contains various AST modifications and preprocessing
+// and is ready for execution.
 //
 // A compiled policy can be evaluated concurrently.
 type Compiled struct {
@@ -49,4 +49,14 @@ func Compile(opts *CompileOpts) (*Compiled, error) {
 		file:    file,
 		fileSet: opts.FileSet,
 	}, nil
+}
+
+// File returns the file portion of the compiled data.
+func (c *Compiled) File() *ast.File {
+	return c.file
+}
+
+// FileSet returns the file set portion of the compiled data.
+func (c *Compiled) FileSet() *token.FileSet {
+	return c.fileSet
 }

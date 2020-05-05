@@ -1,11 +1,11 @@
-package eval
+package localast
 
 import (
 	"github.com/hashicorp/sentinel/lang/ast"
 )
 
 // rewriteImportSelector is an ast rewrite function that detects selector
-// expressions that are import accesses and rewrites them to use astImportExpr.
+// expressions that are import accesses and rewrites them to use ImportExpr.
 func rewriteImportSelector() func(ast.Node) ast.Node {
 	// Predeclare the function so that we can recursively call it within itself
 	var f func(n ast.Expr) ast.Expr
@@ -20,7 +20,7 @@ func rewriteImportSelector() func(ast.Node) ast.Node {
 			// ensure that function calls can succeed on selectors, which generally
 			// happens during module calls. This may not be 100% optimized and may be
 			// moved out of this part.
-			if ix, ok := f(cx.Fun).(*astImportExpr); ok {
+			if ix, ok := f(cx.Fun).(*ImportExpr); ok {
 				// Go over each arg and rewrite if appropriate.
 				args := make([]ast.Expr, len(cx.Args))
 				for i, arg := range cx.Args {
@@ -54,33 +54,47 @@ func rewriteImportSelector() func(ast.Node) ast.Node {
 				Y:     f(x.Y),
 			}
 
+		case *ast.IndexExpr:
+			// Traverse both the expression and the index
+			return &ast.IndexExpr{
+				X:      f(x.X),
+				Lbrack: x.Lbrack,
+				Index:  f(x.Index),
+				Rbrack: x.Rbrack,
+			}
+
 		case *ast.SelectorExpr:
 			// Otherwise we operate on selectors.
 			//
 			// If the root is an ident, this is our top selector. Return an
 			// initial state.
 			if ident, ok := x.X.(*ast.Ident); ok {
-				return &astImportExpr{
+				return &ImportExpr{
 					Original: x,
 					StartPos: x.Pos(),
 					EndPos:   x.End(),
 					Import:   ident.Name,
-					Keys:     []astImportKey{{Key: x.Sel.Name}},
+					Keys:     []ImportKey{{Key: x.Sel.Name}},
 				}
 			}
 
 			// Otherwise, we check to see if we can get an import expression
 			// by recursion.
-			if ix, ok := f(x.X).(*astImportExpr); ok {
+			fx := f(x.X)
+			if ix, ok := fx.(*ImportExpr); ok {
 				// Update various fields of the import expression and return
 				// it.
-				ix.Original = x                                          // Original is the breadth of the expression so far
-				ix.StartPos = x.Pos()                                    // Update start
-				ix.EndPos = x.End()                                      // Update end
-				ix.Keys = append(ix.Keys, astImportKey{Key: x.Sel.Name}) // Add root expression ident as key
+				ix.Original = x                                       // Original is the breadth of the expression so far
+				ix.StartPos = x.Pos()                                 // Update start
+				ix.EndPos = x.End()                                   // Update end
+				ix.Keys = append(ix.Keys, ImportKey{Key: x.Sel.Name}) // Add root expression ident as key
 
 				return ix
 			}
+
+			// we re-assign the expression regardless, as a nested
+			// expression may have changed
+			x.X = fx
 
 			// Otherwise, just return the original selector expr
 			return x

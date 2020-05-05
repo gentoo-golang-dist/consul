@@ -2,9 +2,11 @@ package http
 
 import (
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"io/ioutil"
+	"net"
 	netHTTP "net/http"
 	netURL "net/url"
 	"regexp"
@@ -18,6 +20,7 @@ import (
 
 var (
 	netHTTPRedirectRe = regexp.MustCompile(`stopped after \d+ redirects`)
+	errProxyConnect   = errors.New("internal proxy connection error")
 )
 
 // client is a general HTTP client with Sentinel-specific functionality and
@@ -192,6 +195,10 @@ func (c *client) http() *retryablehttp.Client {
 		rc.RetryMax = c.Retries
 		rc.HTTPClient.Timeout = time.Duration(c.Timeout) * time.Second
 		rc.HTTPClient.Transport = transport
+		// Disable logging. This particularly makes the CLI less noisy
+		// and also helps guard against exfiltration issues when tokens
+		// end up in the URL/query string.
+		rc.Logger = nil
 
 		// Cache the retryablehttp client for further uses.
 		c.httpClient = rc
@@ -323,6 +330,14 @@ func (c *client) clone() *client {
 // appropriate for exposure in Sentinel itself.
 func massageHTTPError(err error) error {
 	if v, ok := err.(*netURL.Error); ok {
+		// Check for a proxy error first. We don't send extra detail on
+		// these errors as these are internal errors that need to be
+		// fixed by the integration operator.
+		if opErr, ok := v.Err.(*net.OpError); ok && opErr.Op == "proxyconnect" {
+			return errProxyConnect
+		}
+
+		// Otherwise handle the regular url.Error errors
 		switch {
 		case strings.Contains(v.Err.Error(), "Timeout exceeded"):
 			return fmt.Errorf("request timed out (%s)", v.URL)
