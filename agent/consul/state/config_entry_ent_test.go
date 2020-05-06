@@ -922,3 +922,38 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestStore_ValidateGatewayNamesCannotBeShared_Enterprise(t *testing.T) {
+	s := testStateStore(t)
+
+	defaultMeta := *structs.DefaultEnterpriseMeta()
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: fooMeta.Namespace}, true))
+
+	ingress := &structs.IngressGatewayConfigEntry{
+		Kind:           structs.IngressGateway,
+		Name:           "gateway",
+		EnterpriseMeta: defaultMeta,
+	}
+	require.NoError(t, s.EnsureConfigEntry(0, ingress, nil))
+
+	terminating := &structs.TerminatingGatewayConfigEntry{
+		Kind:           structs.TerminatingGateway,
+		Name:           "gateway",
+		EnterpriseMeta: defaultMeta,
+	}
+	// Cannot have 2 gateways with same service name and namespace
+	require.Error(t, s.EnsureConfigEntry(1, terminating, terminating.GetEnterpriseMeta()))
+
+	// Adding the terminating gateway to a different namespace (foo) should work
+	terminating.EnterpriseMeta = fooMeta
+	require.NoError(t, s.EnsureConfigEntry(2, terminating, terminating.GetEnterpriseMeta()))
+
+	// Adding an ingress gateway with the same name to namespace foo should not work
+	ingress.EnterpriseMeta = fooMeta
+	require.Error(t, s.EnsureConfigEntry(3, ingress, ingress.GetEnterpriseMeta()))
+
+	// Deleting the terminating gateway from namespace foo should allow the ingress gateway to be registered there
+	require.NoError(t, s.DeleteConfigEntry(4, structs.TerminatingGateway, "gateway", &fooMeta))
+	require.NoError(t, s.EnsureConfigEntry(5, ingress, ingress.GetEnterpriseMeta()))
+}

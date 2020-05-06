@@ -912,6 +912,8 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 
 		svcMap := make(map[structs.ServiceID]struct{})
 		for _, svc := range services.Services {
+			id := fmt.Sprintf("%s/%s", svc.Service.NamespaceOrDefault(), svc.Service.ID)
+
 			// Make sure to add every service to this map, we use it to cancel watches below.
 			svcMap[svc.Service] = struct{}{}
 
@@ -929,7 +931,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 
 					// The gateway acts as the service's proxy, so we do NOT want to discover other proxies
 					Connect: false,
-				}, externalServiceIDPrefix+svc.Service.String(), s.ch)
+				}, externalServiceIDPrefix+id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for external-service",
@@ -958,7 +960,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 							},
 						},
 					},
-				}, serviceIntentionsIDPrefix+svc.Service.String(), s.ch)
+				}, serviceIntentionsIDPrefix+id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for service-intentions",
@@ -980,7 +982,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 					Token:          s.token,
 					Service:        svc.Service.ID,
 					EnterpriseMeta: svc.Service.EnterpriseMeta,
-				}, serviceLeafIDPrefix+svc.Service.String(), s.ch)
+				}, serviceLeafIDPrefix+id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for a service-leaf",
@@ -1003,7 +1005,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 					Kind:           structs.ServiceResolver,
 					Name:           svc.Service.ID,
 					EnterpriseMeta: svc.Service.EnterpriseMeta,
-				}, serviceResolverIDPrefix+svc.Service.String(), s.ch)
+				}, serviceResolverIDPrefix+id, s.ch)
 
 				if err != nil {
 					logger.Error("failed to register watch for a service-resolver",
