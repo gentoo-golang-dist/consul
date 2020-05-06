@@ -257,6 +257,7 @@ func TestAuthMethodCreateCommand_JSON(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(out), &raw))
 		delete(raw, "CreateIndex")
 		delete(raw, "ModifyIndex")
+		delete(raw, "Namespace")
 
 		require.Equal(t, map[string]interface{}{
 			"Name":        "test",
@@ -515,6 +516,10 @@ func getTestMethod(t *testing.T, client *api.Client, methodName string) *api.ACL
 	// zero these out since we don't really care
 	method.CreateIndex = 0
 	method.ModifyIndex = 0
+
+	if method.Namespace == "default" {
+		method.Namespace = ""
+	}
 
 	return method
 }
