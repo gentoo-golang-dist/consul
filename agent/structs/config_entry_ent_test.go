@@ -45,15 +45,14 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 			snake: `
 				kind = "ingress-gateway"
 				name = "ingress-web"
-
 				listeners = [
 					{
 						port = 8080
 						protocol = "http"
 						services = [
 							{
-								name = "web"
 								namespace = "frontend"
+								name = "web"
 							},
 							{
 								name = "db"
@@ -65,8 +64,8 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						protocol = "tcp"
 						services = [
 							{
-								name = "mysql"
 								namespace = "ops"
+								name = "mysql"
 							}
 						]
 					},
@@ -76,7 +75,6 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						services = [
 							{
 								name = "postgres"
-								service_subset = "v1"
 							}
 						]
 					}
@@ -115,7 +113,6 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						Services = [
 							{
 								Name = "postgres"
-								ServiceSubset = "v1"
 							}
 						]
 					}
@@ -153,8 +150,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						Protocol: "tcp",
 						Services: []IngressService{
 							{
-								Name:          "postgres",
-								ServiceSubset: "v1",
+								Name: "postgres",
 							},
 						},
 					},
