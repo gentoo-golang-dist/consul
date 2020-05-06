@@ -2292,7 +2292,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 		require.Equal(t, expect, gs)
 	})
 
-	t.Run("wildcard namespace", func(t *testing.T) {
+	t.Run("wildcard service name", func(t *testing.T) {
 		terminatingFoo := &structs.TerminatingGatewayConfigEntry{
 			Kind:           structs.TerminatingGateway,
 			Name:           "gateway",
