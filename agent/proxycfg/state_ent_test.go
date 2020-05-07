@@ -69,6 +69,19 @@ func genVerifyResolverWatch_Enterprise(expectedService, expectedNamespace, expec
 	}
 }
 
+func genVerifyConfigEntryWatch_Enterprise(expectedKind, expectedName, expectedNamespace, expectedDatacenter string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.ConfigEntryName, cacheType)
+
+		reqReal, ok := request.(*structs.ConfigEntryQuery)
+		require.True(t, ok)
+		require.Equal(t, expectedKind, reqReal.Kind)
+		require.Equal(t, expectedName, reqReal.Name)
+		require.Equal(t, expectedNamespace, reqReal.NamespaceOrDefault())
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+	}
+}
+
 func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
 	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedNamespace, expectedDatacenter, connect)
 }
@@ -728,6 +741,238 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.Len(t, snap.TerminatingGateway.ServiceGroups, 0)
 						require.Len(t, snap.TerminatingGateway.ServiceLeaves, 0)
 						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 0)
+					},
+				},
+			},
+		},
+		"ingress-gateway-handle-update": testCase{
+			ns: structs.NodeService{
+				Kind:           structs.ServiceKindIngressGateway,
+				ID:             "ingress-gateway",
+				Service:        "ingress-gateway",
+				Address:        "10.0.1.1",
+				EnterpriseMeta: barMeta,
+			},
+			sourceDC: "dc1",
+			stages: []verificationStage{
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:         genVerifyRootsWatch("dc1"),
+						gatewayConfigWatchID: genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "bar", "dc1"),
+						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
+							"ingress-gateway", "", "bar", "dc1", false),
+					},
+					events: []cache.UpdateEvent{
+						rootWatchEvent(),
+						ingressConfigWatchEvent(false),
+						{
+							CorrelationID: gatewayServicesWatchID,
+							Result: &structs.IndexedGatewayServices{
+								Services: structs.GatewayServices{
+									{
+										Service:  structs.NewServiceID("db", &fooMeta),
+										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Port:     8080,
+										Protocol: "tcp",
+									},
+								},
+							},
+							Err: nil,
+						},
+						cache.UpdateEvent{
+							CorrelationID: leafWatchID,
+							Result:        issuedCert,
+							Err:           nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.IngressGateway.Upstreams, 1)
+						listenerKey := IngressListenerKey{Port: 8080, Protocol: "tcp"}
+						upstreams := snap.IngressGateway.Upstreams[listenerKey]
+						require.Len(t, upstreams, 1)
+						require.Equal(t, upstreams[0].DestinationName, "db")
+						require.Equal(t, upstreams[0].DestinationNamespace, "foo")
+					},
+				},
+				{
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: gatewayServicesWatchID,
+							Result: &structs.IndexedGatewayServices{
+								Services: structs.GatewayServices{
+									{
+										Service:  structs.NewServiceID("db", &fooMeta),
+										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Port:     8080,
+										Protocol: "tcp",
+									},
+									{
+										Service:  structs.NewServiceID("db", &barMeta),
+										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Port:     8080,
+										Protocol: "tcp",
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						listenerKey := IngressListenerKey{Port: 8080, Protocol: "tcp"}
+						upstreams := snap.IngressGateway.Upstreams[listenerKey]
+						require.Len(t, upstreams, 2)
+
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.IngressGateway.WatchedDiscoveryChains, 2)
+						for _, u := range upstreams {
+							require.Contains(t, snap.IngressGateway.WatchedDiscoveryChains, u.Identifier())
+						}
+					},
+				},
+				verificationStage{
+					requiredWatches: map[string]verifyWatchRequest{
+						"discovery-chain:foo/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+							Name:                 "db",
+							EvaluateInDatacenter: "dc1",
+							EvaluateInNamespace:  "foo",
+							Datacenter:           "dc1",
+						}),
+						"discovery-chain:bar/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+							Name:                 "db",
+							EvaluateInDatacenter: "dc1",
+							EvaluateInNamespace:  "bar",
+							Datacenter:           "dc1",
+						}),
+					},
+					events: []cache.UpdateEvent{
+						cache.UpdateEvent{
+							CorrelationID: "discovery-chain:foo",
+							Result: &structs.DiscoveryChainResponse{
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "dc1", "trustdomain.consul", "dc1", nil),
+							},
+							Err: nil,
+						},
+						cache.UpdateEvent{
+							CorrelationID: "discovery-chain:bar",
+							Result: &structs.DiscoveryChainResponse{
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", "trustdomain.consul", "dc1", nil),
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.Len(t, snap.IngressGateway.WatchedUpstreams, 2)
+						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "foo")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "bar")
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						"upstream-target:db.foo.dc1:foo": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", true),
+						"upstream-target:db.bar.dc1:bar": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", true),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: "upstream-target:db.foo.dc1:foo",
+							Result: &structs.IndexedCheckServiceNodes{
+								Nodes: structs.CheckServiceNodes{
+									{
+										Node: &structs.Node{
+											Node:    "node1",
+											Address: "127.0.0.1",
+										},
+										Service: &structs.NodeService{
+											ID:             "db",
+											Service:        "db",
+											EnterpriseMeta: fooMeta,
+										},
+									},
+								},
+							},
+							Err: nil,
+						},
+						{
+							CorrelationID: "upstream-target:db.bar.dc1:bar",
+							Result: &structs.IndexedCheckServiceNodes{
+								Nodes: structs.CheckServiceNodes{
+									{
+										Node: &structs.Node{
+											Node:    "node1",
+											Address: "127.0.0.1",
+										},
+										Service: &structs.NodeService{
+											ID:             "db",
+											Service:        "db",
+											EnterpriseMeta: barMeta,
+										},
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.Len(t, snap.IngressGateway.WatchedUpstreamEndpoints, 2)
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "foo")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "bar")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"], "db.foo.dc1")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["bar"], "db.bar.dc1")
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"]["db.foo.dc1"],
+							structs.CheckServiceNodes{
+								{
+									Node: &structs.Node{
+										Node:    "node1",
+										Address: "127.0.0.1",
+									},
+									Service: &structs.NodeService{
+										ID:             "db",
+										Service:        "db",
+										EnterpriseMeta: fooMeta,
+									},
+								},
+							},
+						)
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["bar"]["db.bar.dc1"],
+							structs.CheckServiceNodes{
+								{
+									Node: &structs.Node{
+										Node:    "node1",
+										Address: "127.0.0.1",
+									},
+									Service: &structs.NodeService{
+										ID:             "db",
+										Service:        "db",
+										EnterpriseMeta: barMeta,
+									},
+								},
+							},
+						)
+					},
+				},
+				{
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: gatewayServicesWatchID,
+							Result: &structs.IndexedGatewayServices{
+								Services: structs.GatewayServices{
+									{
+										Service:  structs.NewServiceID("db", &barMeta),
+										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Port:     8080,
+										Protocol: "tcp",
+									},
+								},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						listenerKey := IngressListenerKey{Port: 8080, Protocol: "tcp"}
+						upstreams := snap.IngressGateway.Upstreams[listenerKey]
+						require.Len(t, upstreams, 1)
+						require.Equal(t, upstreams[0].DestinationName, "db")
+						require.Equal(t, upstreams[0].DestinationNamespace, "bar")
 					},
 				},
 			},
