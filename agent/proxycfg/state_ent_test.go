@@ -16,6 +16,10 @@ import (
 )
 
 func genVerifyLeafWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
+	return genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace, expectedDatacenter, nil)
+}
+
+func genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace, expectedDatacenter string, expectedDNSSANs []string) verifyWatchRequest {
 	return func(t testing.TB, cacheType string, request cache.Request) {
 		require.Equal(t, cachetype.ConnectCALeafName, cacheType)
 
@@ -24,6 +28,7 @@ func genVerifyLeafWatch_Enterprise(expectedService string, expectedNamespace str
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.Service)
 		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+		require.ElementsMatch(t, expectedDNSSANs, reqReal.DNSSAN)
 	}
 }
 
@@ -521,7 +526,6 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
-		// TODO (ingress) ingress cases
 		"terminating-gateway-handle-update": testCase{
 			ns: structs.NodeService{
 				Kind:           structs.ServiceKindTerminatingGateway,
@@ -764,7 +768,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
-						ingressConfigWatchEvent(false),
+						ingressConfigWatchEvent(true),
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -796,6 +800,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 				},
 				{
+					requiredWatches: map[string]verifyWatchRequest{
+						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
+							"ingress-gateway", "bar", "dc1",
+							[]string{
+								"*.ingress.foo.consul.",
+								"*.ingress.foo.dc1.consul.",
+								"*.ingress.foo.alt.consul.",
+								"*.ingress.foo.dc1.alt.consul.",
+							},
+						),
+					},
 					events: []cache.UpdateEvent{
 						{
 							CorrelationID: gatewayServicesWatchID,
@@ -832,6 +847,19 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				verificationStage{
 					requiredWatches: map[string]verifyWatchRequest{
+						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
+							"ingress-gateway", "bar", "dc1",
+							[]string{
+								"*.ingress.foo.consul.",
+								"*.ingress.foo.dc1.consul.",
+								"*.ingress.foo.alt.consul.",
+								"*.ingress.foo.dc1.alt.consul.",
+								"*.ingress.bar.consul.",
+								"*.ingress.bar.dc1.consul.",
+								"*.ingress.bar.alt.consul.",
+								"*.ingress.bar.dc1.alt.consul.",
+							},
+						),
 						"discovery-chain:foo/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
@@ -997,6 +1025,11 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			// setup the local datacenter information
 			state.source = &structs.QuerySource{
 				Datacenter: tc.sourceDC,
+			}
+
+			state.dnsConfig = DNSConfig{
+				Domain:    "consul.",
+				AltDomain: "alt.consul.",
 			}
 
 			// setup the ctx as initWatches expects this to be there
