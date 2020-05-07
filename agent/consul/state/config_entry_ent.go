@@ -75,7 +75,7 @@ func (s *Store) firstWatchConfigEntryWithTxn(tx *memdb.Txn,
 	return tx.FirstWatch(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
-func (s *Store) insertConfigEntryWithTxn(tx *memdb.Txn, conf structs.ConfigEntry) error {
+func (s *Store) validateConfigEntryEnterprise(tx *memdb.Txn, conf structs.ConfigEntry) error {
 	if conf == nil {
 		return fmt.Errorf("cannot insert nil config entry")
 	}
@@ -86,7 +86,7 @@ func (s *Store) insertConfigEntryWithTxn(tx *memdb.Txn, conf structs.ConfigEntry
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
 	}
 
-	return tx.Insert(configTableName, conf)
+	return nil
 }
 
 func getAllConfigEntriesWithTxn(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
