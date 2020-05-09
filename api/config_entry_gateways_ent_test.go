@@ -3,8 +3,9 @@
 package api
 
 import (
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
@@ -43,11 +44,17 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 		Listeners: []IngressListener{
 			{
 				Port:     3333,
-				Protocol: "http",
+				Protocol: "tcp",
 				Services: []IngressService{
 					{
 						Name: "web",
 					},
+				},
+			},
+			{
+				Port:     4444,
+				Protocol: "tcp",
+				Services: []IngressService{
 					{
 						Name:      "api",
 						Namespace: "custom",
@@ -100,9 +107,11 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 			require.Equal(t, ingress2.Kind, readIngress.Kind)
 			require.Equal(t, ingress2.Name, readIngress.Name)
 
-			require.Len(t, readIngress.Listeners, 1)
+			require.Len(t, readIngress.Listeners, 2)
 			require.Equal(t, ingress2.Listeners[0].Port, readIngress.Listeners[0].Port)
 			require.Equal(t, ingress2.Listeners[0].Protocol, readIngress.Listeners[0].Protocol)
+			require.Equal(t, ingress2.Listeners[1].Port, readIngress.Listeners[1].Port)
+			require.Equal(t, ingress2.Listeners[1].Protocol, readIngress.Listeners[1].Protocol)
 
 			// The first service's namespace was not specified so it should default to the config entry's
 			ingress2.Listeners[0].Services[0].Namespace = ingress2.Namespace
