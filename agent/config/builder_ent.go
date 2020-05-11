@@ -16,7 +16,7 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConf
 
 	// audit sinks
 	var auditSinks []event.AuditSink // audit sinks
-	for k, v := range c.EnterpriseConfig.Audit.Sinks {
+	for k, v := range c.Audit.Sinks {
 		name := b.stringVal(&k)
 
 		// Match the string "type" to a SinkType
@@ -60,7 +60,7 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConf
 		DNSPreferNamespace:       b.boolVal(c.DNS.PreferNamespace),
 		ACLServiceProviderTokens: b.mspTokenVal(c.ACL.Tokens.ManagedServiceProvider),
 		ACLMSPDisableBootstrap:   b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
-		AuditEnabled:             b.boolVal(c.EnterpriseConfig.Audit.Enabled),
+		AuditEnabled:             b.boolVal(c.Audit.Enabled),
 		AuditSinks:               auditSinks,
 	}
 
