@@ -14,53 +14,60 @@ import (
 
 func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConfig, error) {
 
-	// audit sinks
-	var auditSinks []event.AuditSink // audit sinks
-	for k, v := range c.Audit.Sinks {
-		name := b.stringVal(&k)
+	// Auditing
+	var auditEnabled *bool
+	var auditSinks []event.AuditSink
+	if c.Audit != nil {
+		// Enabled?
+		auditEnabled = c.Audit.Enabled
 
-		// Match the string "type" to a SinkType
-		var t event.SinkType
-		switch b.stringVal(v.Type) {
-		case "file":
-			t = event.FileSink
-		default:
-			return EnterpriseRuntimeConfig{},
-				fmt.Errorf("unknown sink type, type=%v", v.Type)
+		// Sinks
+		for k, v := range c.Audit.Sinks {
+			name := b.stringVal(&k)
+
+			// Match the string "type" to a SinkType
+			var t event.SinkType
+			switch b.stringVal(v.Type) {
+			case "file":
+				t = event.FileSink
+			default:
+				return EnterpriseRuntimeConfig{},
+					fmt.Errorf("unknown sink type, type=%v", v.Type)
+			}
+
+			// Match the string "format" to a SinkFormat
+			var f event.SinkFormat
+			switch b.stringVal(v.Format) {
+			case "json":
+				f = event.JSONSinkFormat
+			default:
+				return EnterpriseRuntimeConfig{},
+					fmt.Errorf("unknown sink format, format=%v", v.Format)
+			}
+
+			path := b.stringVal(v.Path)
+			deliveryGuarantee := b.stringVal(v.DeliveryGuarantee)
+			rotateBytes := b.intVal(v.RotateBytes)
+			rotateDuration := b.durationVal("hours", v.RotateDuration)
+			rotateMaxFiles := b.intVal(v.RotateMaxFiles)
+			auditSinks = append(auditSinks, event.AuditSink{
+				Name:              name,
+				Type:              t,
+				Format:            f,
+				Path:              path,
+				DeliveryGuarantee: deliveryGuarantee,
+				RotateBytes:       rotateBytes,
+				RotateDuration:    rotateDuration,
+				RotateMaxFiles:    rotateMaxFiles,
+			})
 		}
-
-		// Match the string "format" to a SinkFormat
-		var f event.SinkFormat
-		switch b.stringVal(v.Format) {
-		case "json":
-			f = event.JSONSinkFormat
-		default:
-			return EnterpriseRuntimeConfig{},
-				fmt.Errorf("unknown sink format, format=%v", v.Format)
-		}
-
-		path := b.stringVal(v.Path)
-		deliveryGuarantee := b.stringVal(v.DeliveryGuarantee)
-		rotateBytes := b.intVal(v.RotateBytes)
-		rotateDuration := b.durationVal("hours", v.RotateDuration)
-		rotateMaxFiles := b.intVal(v.RotateMaxFiles)
-		auditSinks = append(auditSinks, event.AuditSink{
-			Name:              name,
-			Type:              t,
-			Format:            f,
-			Path:              path,
-			DeliveryGuarantee: deliveryGuarantee,
-			RotateBytes:       rotateBytes,
-			RotateDuration:    rotateDuration,
-			RotateMaxFiles:    rotateMaxFiles,
-		})
 	}
 
 	entCfg := EnterpriseRuntimeConfig{
 		DNSPreferNamespace:       b.boolVal(c.DNS.PreferNamespace),
 		ACLServiceProviderTokens: b.mspTokenVal(c.ACL.Tokens.ManagedServiceProvider),
 		ACLMSPDisableBootstrap:   b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
-		AuditEnabled:             b.boolVal(c.Audit.Enabled),
+		AuditEnabled:             b.boolVal(auditEnabled),
 		AuditSinks:               auditSinks,
 	}
 

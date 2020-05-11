@@ -36,19 +36,8 @@ var entFullRuntimeConfig = EnterpriseRuntimeConfig{
 			SecretID:   "1046c8da-e166-4667-897a-aefb343db9db",
 		},
 	},
-	AuditEnabled: true,
-	AuditSinks: []event.AuditSink{
-		{
-			Name:              "test",
-			Type:              "file",
-			Format:            "json",
-			Path:              "/test/path",
-			DeliveryGuarantee: "best-effort",
-			RotateBytes:       0,
-			RotateDuration:    0,
-			RotateMaxFiles:    0,
-		},
-	},
+	AuditEnabled: false,
+	AuditSinks:   []event.AuditSink{},
 }
 
 // Enterprise equivalent of TestConfigFlagsAndEdgecases
