@@ -400,7 +400,7 @@ func (s *HTTPServer) wrap(handler endpoint, methods []string) http.HandlerFunc {
 	httpLogger := s.agent.logger.Named(logging.HTTP)
 	return func(resp http.ResponseWriter, req *http.Request) {
 
-		// Audit log the request
+		// Audit log the request. We store the request payload result to pass it to the auditResp call
 		reqPayload := s.auditReq(req)
 
 		setHeaders(resp, s.agent.config.HTTPResponseHeaders)
@@ -943,7 +943,7 @@ func (s *HTTPServer) parseDC(req *http.Request, dc *string) {
 	}
 }
 
-// parseTokenInternal is used to parse the ?token query param or the X-Consul-Token header or
+// parseTokenInternal parses out the token in the following order: the ?token query param, the X-Consul-Token header,
 // Authorization Bearer token (RFC6750).
 func (s *HTTPServer) parseTokenInternal(req *http.Request, token *string) {
 	tok := ""
