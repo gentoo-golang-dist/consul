@@ -550,6 +550,9 @@ jobs:
       - image: *GOLANG_IMAGE
     steps:
       - checkout
+      - add_ssh_keys:
+          fingerprints:
+            - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
       - attach_workspace:
           at: ./pkg
       - run: mv pkg/dist pkg/web_ui # 'make static-assets' looks for the 'pkg/web_ui' path
