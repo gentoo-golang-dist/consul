@@ -1,0 +1,110 @@
+//+build consulent
+
+package consul
+
+import (
+	"fmt"
+	"net"
+	"net/url"
+	"strings"
+
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/authmethod"
+	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
+	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/structs"
+	memdb "github.com/hashicorp/go-memdb"
+)
+
+// OIDCAuthMethods is an unauthenticated request to list available auth methods.
+func (m *Internal) OIDCAuthMethods(args *structs.DCSpecificRequest,
+	reply *structs.InternalOIDCAuthMethodListResponse) error {
+	if err := m.aclPreCheck(); err != nil {
+		return err
+	}
+
+	// Only warn for expiration of a read request
+	_ = m.srv.FeatureCheck(license.FeatureSSO, false, true)
+
+	if done, err := m.srv.forward("Internal.OIDCAuthMethods", args, args, reply); done {
+		return err
+	}
+
+	return m.srv.blockingQuery(&args.QueryOptions, &reply.QueryMeta,
+		func(ws memdb.WatchSet, state *state.Store) error {
+			index, methods, err := state.ACLAuthMethodList(ws, structs.WildcardEnterpriseMeta())
+			if err != nil {
+				return err
+			}
+
+			var result structs.InternalOIDCAuthMethods
+			for _, method := range methods {
+				if method.Type == "oidc" {
+					result = append(result, &structs.InternalOIDCAuthMethod{
+						Name:           method.Name,
+						DisplayName:    method.DisplayName,
+						Kind:           inferOIDCKind(method),
+						EnterpriseMeta: method.EnterpriseMeta,
+					})
+				}
+			}
+			result.Sort()
+
+			reply.Index, reply.AuthMethods = index, result
+			return nil
+		})
+}
+
+// https://connect2id.com/products/nimbus-oauth-openid-connect-sdk/openid-connect-providers
+var oidcKindByHostSuffixes = map[string]string{
+	".google.com":          "google", // https://accounts.google.com/.well-known/openid-configuration
+	".okta.com":            "okta",
+	".auth0.com":           "auth0",
+	".microsoftonline.com": "microsoft", // https://login.microsoftonline.com/fabrikamb2c.onmicrosoft.com/v2.0/.well-known/openid-configuration
+}
+
+func inferOIDCKind(method *structs.ACLAuthMethod) string {
+	if method.Type != "oidc" {
+		return ""
+	}
+
+	var config ssoauth.Config
+	if err := authmethod.ParseConfig(method.Config, &config); err != nil {
+		return ""
+	}
+	oidcDiscoveryURL := config.OIDCDiscoveryURL
+	if oidcDiscoveryURL == "" {
+		return ""
+	}
+
+	u, err := url.Parse(oidcDiscoveryURL)
+	if err != nil {
+		return ""
+	}
+
+	// This can be either of the form [host] or [host]:[port]
+	host, _, err := net.SplitHostPort(u.Host)
+	if err != nil {
+		return ""
+	}
+
+	for suffix, logo := range oidcKindByHostSuffixes {
+		if strings.HasSuffix(host, suffix) {
+			return logo
+		}
+	}
+	return ""
+}
+
+func (m *Internal) aclPreCheck() error {
+	if !m.srv.ACLsEnabled() {
+		return acl.ErrDisabled
+	}
+
+	if m.srv.UseLegacyACLs() {
+		return fmt.Errorf("The ACL system is currently in legacy mode.")
+	}
+
+	return nil
+}

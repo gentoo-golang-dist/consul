@@ -270,3 +270,58 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 		require.ElementsMatch(t, expected, actual)
 	})
 }
+
+func TestInferOIDCKind(t *testing.T) {
+	t.Parallel()
+
+	type testcase struct {
+		// only one of these should be set
+		discoveryURL string
+		method       *structs.ACLAuthMethod
+
+		expect string
+	}
+
+	cases := map[string]testcase{
+		"wrong type": {
+			method: &structs.ACLAuthMethod{Type: "kubernetes",
+				Config: map[string]interface{}{
+					"OIDCDiscoveryURL": "https://accounts.google.com/stuff",
+				},
+			},
+		},
+		"google": {
+			discoveryURL: "https://accounts.google.com/stuff",
+		},
+		"okta": {
+			discoveryURL: "https://accounts.okta.com/stuff",
+		},
+		"auth0": {
+			discoveryURL: "https://accounts.auth0.com/stuff",
+		},
+		"microsoft": {
+			discoveryURL: "https://accounts.microsoftonline.com/stuff",
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			require.False(t, tc.discoveryURL != "" && tc.method != nil, "sanity check")
+
+			m := tc.method
+			if m == nil {
+				m = &structs.ACLAuthMethod{
+					Type: "oidc",
+					Config: map[string]interface{}{
+						"OIDCDiscoveryURL": tc.discoveryURL,
+					},
+				}
+			}
+
+			got := inferOIDCKind(m)
+
+			require.Equal(t, tc.expect, got)
+		})
+	}
+}

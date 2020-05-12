@@ -615,7 +615,7 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, indexedServices)
 		require.Len(t, indexedServices.Services, 1)
-		require.Equal(t, structs.ServiceInfo{Name: "web", EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"}}, indexedServices.Services[0])
+		require.Equal(t, structs.ServiceName{Name: "web", EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"}}, indexedServices.Services[0])
 	})
 
 	// -------------------------------------------------------------------------------
