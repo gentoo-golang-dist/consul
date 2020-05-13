@@ -131,7 +131,7 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity
 func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t))
+	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	// Register a new service, with permission.
 	err := a.vetServiceRegister(serviceRWFooSecret, &structs.NodeService{
@@ -175,7 +175,7 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 func TestACL_Enterprise_vetServiceUpdate(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t))
+	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooID := structs.NewServiceID("my-service", &structs.EnterpriseMeta{Namespace: "foo"})
 	// Update a service that doesn't exist
@@ -208,7 +208,7 @@ func TestACL_Enterprise_vetServiceUpdate(t *testing.T) {
 func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t))
+	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
@@ -291,7 +291,7 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 func TestACL_Enterprise_vetCheckUpdate(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t))
+	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
@@ -341,7 +341,7 @@ func TestACL_Enterprise_vetCheckUpdate(t *testing.T) {
 func TestACL_Enterprise_filterServices(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t))
+	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	services := make(map[structs.ServiceID]*structs.NodeService)
 	require.NoError(t, a.filterServices(nodeROSecret, &services))
@@ -364,7 +364,7 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 
 func TestACL_Enterprise_filterChecks(t *testing.T) {
 	t.Parallel()
-	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t))
+	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
