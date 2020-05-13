@@ -254,7 +254,7 @@ func (s *Store) validateSessionChecksTxn(tx *memdb.Txn, session *structs.Session
 
 	// Go over the node checks and ensure they exist.
 	for _, checkID := range session.NodeChecks {
-		_, raw, err := firstWatchCompoundWithTxn(tx, "checks", "id", structs.DefaultEnterpriseMeta(), session.Node, string(checkID))
+		_, raw, err := firstWatchCompoundWithTxn(tx, "checks", "id", structs.DefaultEnterpriseMeta(), session.Node, checkID)
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}

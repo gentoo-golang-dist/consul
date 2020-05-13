@@ -72,7 +72,7 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
-	resp, _, err := operator.AreaJoin(id, []string(addresses), nil)
+	resp, _, err := operator.AreaJoin(id, addresses, nil)
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error joining area: %v", err))
 		return 1

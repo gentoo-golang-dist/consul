@@ -143,7 +143,7 @@ func TestAdvancedAutopilot_computeMigrationInfo(t *testing.T) {
 
 	for _, tc := range cases {
 		for id, server := range tc.servers {
-			server.ID = raft.ServerID(id)
+			server.ID = id
 		}
 		info := computeMigrationInfo(tc.servers)
 		if !info.desiredVersion.Equal(tc.expected.desiredVersion) {
