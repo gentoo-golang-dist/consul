@@ -115,11 +115,13 @@ export default [
       {
         category: 'config-entries',
         content: [
+          'ingress-gateway',
+          'proxy-defaults',
+          'service-defaults',
+          'service-resolver',
           'service-router',
           'service-splitter',
-          'service-resolver',
-          'service-defaults',
-          'proxy-defaults',
+          'terminating-gateway',
         ],
       },
       'cloud-auto-join',
@@ -139,7 +141,7 @@ export default [
       'acl-rules',
       'acl-legacy',
       'acl-migrate-tokens',
-      { category: 'auth-methods', content: ['kubernetes'] },
+      { category: 'auth-methods', content: ['kubernetes', 'jwt', 'oidc']},
     ],
   },
   {
@@ -155,6 +157,9 @@ export default [
         content: ['envoy', 'built-in', 'integrate'],
       },
       'mesh_gateway',
+      'wan-federation-via-mesh-gateways',
+      'ingress_gateway',
+      'terminating_gateway',
       {
         category: 'registration',
         content: ['service-registration', 'sidecar-service'],
