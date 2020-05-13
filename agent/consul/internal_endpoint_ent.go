@@ -83,10 +83,15 @@ func inferOIDCKind(method *structs.ACLAuthMethod) string {
 		return ""
 	}
 
-	// This can be either of the form [host] or [host]:[port]
-	host, _, err := net.SplitHostPort(u.Host)
-	if err != nil {
-		return ""
+	var host string
+	if strings.Contains(u.Host, ":") {
+		// This can be either of the form [host] or [host]:[port]
+		host, _, err = net.SplitHostPort(u.Host)
+		if err != nil {
+			return ""
+		}
+	} else {
+		host = u.Host
 	}
 
 	for suffix, logo := range oidcKindByHostSuffixes {

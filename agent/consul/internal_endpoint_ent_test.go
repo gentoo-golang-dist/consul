@@ -292,15 +292,20 @@ func TestInferOIDCKind(t *testing.T) {
 		},
 		"google": {
 			discoveryURL: "https://accounts.google.com/stuff",
+			expect:       "google",
 		},
 		"okta": {
 			discoveryURL: "https://accounts.okta.com/stuff",
+			expect:       "okta",
 		},
 		"auth0": {
 			discoveryURL: "https://accounts.auth0.com/stuff",
+			expect:       "auth0",
 		},
+
 		"microsoft": {
 			discoveryURL: "https://accounts.microsoftonline.com/stuff",
+			expect:       "microsoft",
 		},
 	}
 
