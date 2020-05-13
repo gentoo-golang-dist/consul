@@ -139,14 +139,14 @@ func (t Token) Value() interface{} {
 			panic(err)
 		}
 
-		return float64(v)
+		return v
 	case NUMBER:
 		v, err := strconv.ParseInt(t.Text, 0, 64)
 		if err != nil {
 			panic(err)
 		}
 
-		return int64(v)
+		return v
 	case IDENT:
 		return t.Text
 	case HEREDOC:
@@ -190,11 +190,11 @@ func unindentHeredoc(heredoc string) string {
 
 	// We can optimize if the heredoc isn't marked for indentation
 	if !unindent {
-		return string(heredoc[idx+1 : len(heredoc)-idx+1])
+		return heredoc[idx+1 : len(heredoc)-idx+1]
 	}
 
 	// We need to unindent each line based on the indentation level of the marker
-	lines := strings.Split(string(heredoc[idx+1:len(heredoc)-idx+2]), "\n")
+	lines := strings.Split(heredoc[idx+1:len(heredoc)-idx+2], "\n")
 	whitespacePrefix := lines[len(lines)-1]
 
 	isIndented := true
@@ -210,7 +210,7 @@ func unindentHeredoc(heredoc string) string {
 	// If all lines are not at least as indented as the terminating mark, return the
 	// heredoc as is, but trim the leading space from the marker on the final line.
 	if !isIndented {
-		return strings.TrimRight(string(heredoc[idx+1:len(heredoc)-idx+1]), " \t")
+		return strings.TrimRight(heredoc[idx+1:len(heredoc)-idx+1], " \t")
 	}
 
 	unindentedLines := make([]string, len(lines))

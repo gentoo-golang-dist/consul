@@ -63,7 +63,7 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
-	ns, err := decodeNamespace(string(data))
+	ns, err := decodeNamespace(data)
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Failed to parse namespace input: %v", err))
 		return 1
