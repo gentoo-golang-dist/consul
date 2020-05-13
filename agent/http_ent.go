@@ -17,6 +17,37 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+// Compile-check that we meet the interface for ResponseWriter
+var _ http.ResponseWriter = &EnterpriseResponseWriter{}
+
+// EnterpriseResponseWriter wraps the ResponseWriter so we can store the status code the response and make it available
+// within the enterpriseHandler.
+type EnterpriseResponseWriter struct {
+	httpCode int
+	writer   http.ResponseWriter
+}
+
+// Header passes through to our default ResponseWriter.
+func (e *EnterpriseResponseWriter) Header() http.Header {
+	return e.writer.Header()
+}
+
+// Write checks that we have a response code, then passes the passes through to our default ResponseWriter.
+func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
+	if e.httpCode == 0 {
+		e.httpCode = 200
+	}
+	return e.writer.Write(b)
+}
+
+// WriteHeader stores the status code resulting from the response so that we can use it after the result has been sent
+// to the requesting client.
+func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
+	e.httpCode = statusCode
+	e.writer.WriteHeader(statusCode)
+	return
+}
+
 func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
 	ns := ""
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
@@ -158,6 +189,8 @@ func (s *HTTPServer) auditResp(reqPayload interface{}, httpCode int) {
 	s.agent.WriteEvent("audit", payload)
 }
 
+// getAuditAuth takes a secretID and attempts to resolve it via the agent's ACLResolver. We then serialize everything
+// into a struct that can be attached to the audit event payload.
 func (s *HTTPServer) getAuditAuth(secretID string) event.Auth {
 	var auth event.Auth
 	var errStr string
@@ -200,6 +233,32 @@ func (s *HTTPServer) getAuditAuth(secretID string) event.Auth {
 	default:
 	}
 	return auth
+}
+
+// enterpriseHandler adds enterprise-only functionality to the set of http handlers
+func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
+	if !s.agent.config.AuditEnabled {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Build an EnterpriseResponseWriter to store the status code of each response
+		entWriter := EnterpriseResponseWriter{
+			httpCode: 200,
+			writer:   w,
+		}
+
+		// Audit the request
+		req := s.auditReq(r)
+		// Ensure we the response after we serve the request.
+		// note(kit): We close over this with a function to get the status code of this response and not
+		//  the initial value we set on the EnterpriseResponseWriter
+		defer func() {
+			s.auditResp(req, entWriter.httpCode)
+		}()
+
+		// Pass through to our original handler
+		next.ServeHTTP(&entWriter, r)
+	})
 }
 
 // redactToken takes a set of map of query parameters, and returns new map with every entry in the token key replaced
