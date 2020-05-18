@@ -121,14 +121,6 @@ func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) 
 	vars["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
 }
 
-func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMethodEnterpriseMeta) error {
-	if methodNS := req.URL.Query().Get("authmethod-ns"); methodNS != "" {
-		meta.AuthMethodNamespace = methodNS
-	}
-
-	return nil
-}
-
 // auditReq takes an http request, builds an event payload, writes the event, and returns the payload for use in
 //  downstream events.
 func (s *HTTPServer) auditReq(req *http.Request) interface{} {
@@ -261,6 +253,14 @@ func (s *HTTPServer) getAuditAuth(secretID string) event.Auth {
 	default:
 	}
 	return auth
+}
+
+func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMethodEnterpriseMeta) error {
+	if methodNS := req.URL.Query().Get("authmethod-ns"); methodNS != "" {
+		meta.AuthMethodNamespace = methodNS
+	}
+
+	return nil
 }
 
 // redactToken takes a set of map of query parameters, and returns new map with every entry in the token key replaced
