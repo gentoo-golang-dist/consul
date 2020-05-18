@@ -48,6 +48,32 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 	return
 }
 
+// enterpriseHandler adds enterprise-only functionality to the set of http handlers
+func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
+	if !s.agent.config.AuditEnabled {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Build an EnterpriseResponseWriter to store the status code of each response
+		entWriter := EnterpriseResponseWriter{
+			httpCode: 200,
+			writer:   w,
+		}
+
+		// Audit the request
+		req := s.auditReq(r)
+		// Ensure we the response after we serve the request.
+		// note(kit): We close over this with a function to get the status code of this response and not
+		//  the initial value we set on the EnterpriseResponseWriter
+		defer func() {
+			s.auditResp(req, entWriter.httpCode)
+		}()
+
+		// Pass through to our original handler
+		next.ServeHTTP(&entWriter, r)
+	})
+}
+
 func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
 	ns := ""
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
@@ -95,10 +121,6 @@ func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMe
 // auditReq takes an http request, builds an event payload, writes the event, and returns the payload for use in
 //  downstream events.
 func (s *HTTPServer) auditReq(req *http.Request) interface{} {
-	if !s.agent.config.AuditEnabled {
-		return nil
-	}
-
 	payload := event.AuditPayload{
 		// todo(kit): Swap these when we go to GA
 		// Version:   event.V1,
@@ -127,8 +149,8 @@ func (s *HTTPServer) auditReq(req *http.Request) interface{} {
 	}
 	payload.Request = &aReq
 
-	// note(kit): We set all of these fields even if the request is to machine endpoint so that way we can pass the
-	//  request endpoint value to auditResp().
+	// note(kit): We set all of these fields even if the request is to a machine-only endpoint so we can pass the
+	//  request object to auditResp().
 	// Skip this event if it's a machine-to-machine API
 	if isMachineEndpoint(req.RequestURI) {
 		return payload
@@ -147,10 +169,6 @@ func (s *HTTPServer) auditReq(req *http.Request) interface{} {
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
 func (s *HTTPServer) auditResp(reqPayload interface{}, httpCode int) {
-	if !s.agent.config.AuditEnabled {
-		return
-	}
-
 	// Convert the response struct because we return nil in oss
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
@@ -229,43 +247,16 @@ func (s *HTTPServer) getAuditAuth(secretID string) event.Auth {
 			createTime = nil
 		}
 		auth.CreateTime = createTime
-	// note(kit): We don't offer a default here, because in we cover the default auth payload above is covered above this switch
 	default:
 	}
 	return auth
-}
-
-// enterpriseHandler adds enterprise-only functionality to the set of http handlers
-func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
-	if !s.agent.config.AuditEnabled {
-		return next
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Build an EnterpriseResponseWriter to store the status code of each response
-		entWriter := EnterpriseResponseWriter{
-			httpCode: 200,
-			writer:   w,
-		}
-
-		// Audit the request
-		req := s.auditReq(r)
-		// Ensure we the response after we serve the request.
-		// note(kit): We close over this with a function to get the status code of this response and not
-		//  the initial value we set on the EnterpriseResponseWriter
-		defer func() {
-			s.auditResp(req, entWriter.httpCode)
-		}()
-
-		// Pass through to our original handler
-		next.ServeHTTP(&entWriter, r)
-	})
 }
 
 // redactToken takes a set of map of query parameters, and returns new map with every entry in the token key replaced
 //  with "{hidden}"
 func redactTokens(params map[string][]string) map[string][]string {
 	if tokens, ok := params["token"]; ok {
-		// note(kit): This can certainly be done faster, but it's fine
+		// note(kit): This can certainly be done faster, but it's fine for now
 		var newTokens []string
 		for range tokens {
 			newTokens = append(newTokens, "{hidden}")
