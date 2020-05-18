@@ -50,7 +50,7 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 
 // enterpriseHandler adds enterprise-only functionality to the set of http handlers
 func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
-	if !s.agent.config.AuditEnabled {
+	if !s.canUseAuditLogging() {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +72,17 @@ func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
 		// Pass through to our original handler
 		next.ServeHTTP(&entWriter, r)
 	})
+}
+
+// canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
+// has a valid license.
+func (s *HTTPServer) canUseAuditLogging() bool {
+	// Short circuit if we don't have a valid license configured
+	if err := s.agent.delegate.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
+		return false
+	}
+	// Pass through to our agent config
+	return s.agent.config.AuditEnabled
 }
 
 func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
