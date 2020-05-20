@@ -364,7 +364,7 @@ ent-docker-publish:
 	@echo "Building and Publishing Docker containers"
 	@$(SHELL) $(CURDIR)/build-support/scripts/publish-docker.sh
 test-envoy-integ: $(ENVOY_INTEG_DEPS)
-	@$(SHELL) $(CURDIR)/test/integration/connect/envoy/run-tests.sh
+	@go test -v -timeout=30m -tags integration ./test/integration/connect/envoy
 
 test-connect-ca-providers:
 ifeq ("$(CIRCLECI)","true")
