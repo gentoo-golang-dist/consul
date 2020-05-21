@@ -800,6 +800,9 @@ jobs:
     environment:
       ENVOY_VERSION: "1.11.2"
     steps: &ENVOY_INTEGRATION_TEST_STEPS
+      - add_ssh_keys:
+          fingerprints:
+            - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
       - checkout
       # Get go binary from workspace
       - attach_workspace:
