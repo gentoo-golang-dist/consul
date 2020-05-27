@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/stringslice"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -238,7 +238,7 @@ func TestSession_List_Namespaced(t *testing.T) {
 	}
 	for i := 0; i < len(sessions.Sessions); i++ {
 		s := sessions.Sessions[i]
-		if !lib.StrContains(ids[3:], s.ID) {
+		if !stringslice.Contains(ids[3:], s.ID) {
 			t.Fatalf("missing sessionID %s", s.ID)
 		}
 		if s.Node != "bar" {
@@ -263,7 +263,7 @@ func TestSession_List_Namespaced(t *testing.T) {
 	}
 	for i := 0; i < len(sessions.Sessions); i++ {
 		s := sessions.Sessions[i]
-		if !lib.StrContains(ids, s.ID) {
+		if !stringslice.Contains(ids, s.ID) {
 			t.Fatalf("missing sessionID %s", s.ID)
 		}
 		if s.Node != "bar" {
@@ -356,7 +356,7 @@ func TestSession_Renew_Namespaced(t *testing.T) {
 	}
 
 	s := renewed.Sessions[0]
-	if !lib.StrContains(ids, s.ID) {
+	if !stringslice.Contains(ids, s.ID) {
 		t.Fatalf("missing sessionID %s", s.ID)
 	}
 	if s.Node != "bar" {
@@ -387,7 +387,7 @@ func TestSession_Renew_Namespaced(t *testing.T) {
 	})
 
 	s = all.Sessions[0]
-	if !lib.StrContains(ids, s.ID) {
+	if !stringslice.Contains(ids, s.ID) {
 		t.Fatalf("missing sessionID %s", s.ID)
 	}
 	if s.Node != "bar" {
@@ -452,7 +452,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 	}
 	for i := 0; i < len(sessions.Sessions); i++ {
 		s := sessions.Sessions[i]
-		if !lib.StrContains(ids, s.ID) {
+		if !stringslice.Contains(ids, s.ID) {
 			t.Fatalf("missing sessionID %s", s.ID)
 		}
 		if s.Node != "bar" {
@@ -478,7 +478,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 	}
 	for i := 0; i < len(sessions.Sessions); i++ {
 		s := sessions.Sessions[i]
-		if !lib.StrContains(ids, s.ID) {
+		if !stringslice.Contains(ids, s.ID) {
 			t.Fatalf("missing sessionID %s", s.ID)
 		}
 		if s.Node != "bar" {
