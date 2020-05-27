@@ -2443,7 +2443,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 		require.NoError(t, s.EnsureConfigEntry(3, ingressFoo, ingressFoo.GetEnterpriseMeta()))
 
 		ingressBar := &structs.IngressGatewayConfigEntry{
-			Kind:           structs.TerminatingGateway,
+			Kind:           structs.IngressGateway,
 			Name:           "gateway",
 			EnterpriseMeta: barMeta,
 			Listeners: []structs.IngressListener{
