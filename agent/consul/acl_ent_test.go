@@ -590,7 +590,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 }
 
 func newTestACLFilter(t *testing.T, authz acl.Authorizer) *aclFilter {
-	return newACLFilter(authz, testutil.Logger(t), true)
+	return newACLFilter(authz, testutil.Logger(t))
 }
 
 func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {

@@ -116,7 +116,7 @@ func TestKVS_Apply_ACLDeny_Namespaced(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	var testNSRule = `
@@ -534,7 +534,7 @@ func TestKVSEndpoint_List_ACLDeny_Namespaced(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	var testNSRule = `
@@ -681,7 +681,7 @@ func TestKVSEndpoint_ListKeys_ACLDeny_Namespaced(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	var testNSRule = `
