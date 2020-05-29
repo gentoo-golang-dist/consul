@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/consul/command/helpers"
 	"github.com/hashicorp/consul/command/namespace"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/decode"
 	"github.com/hashicorp/hcl"
 	"github.com/mitchellh/cli"
 	"github.com/mitchellh/mapstructure"
@@ -114,14 +115,12 @@ func decodeNamespace(data string) (*api.Namespace, error) {
 		"ACLs.role_defaults",
 		"ACLs.RoleDefaults"}, nil)
 
-	lib.TranslateKeys(raw, map[string]string{
-		"deleted_at":      "DeletedAt",
-		"policy_defaults": "PolicyDefaults",
-		"role_defaults":   "RoleDefaults",
-	})
-
 	var ns api.Namespace
-	err = mapstructure.Decode(raw, &ns)
+	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		DecodeHook: decode.HookTranslateKeys,
+		Result:     &ns,
+	})
+	err = decoder.Decode(raw)
 	return &ns, err
 }
 
