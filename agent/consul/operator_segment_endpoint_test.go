@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/pascaldekloe/goe/verify"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,7 +49,7 @@ func TestOperator_SegmentList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	verify.Values(t, "", reply, []string{"", "alpha"})
+	require.Equal(t, []string{"", "alpha"}, reply)
 }
 
 func TestOperator_SegmentAddr(t *testing.T) {
@@ -156,5 +155,5 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	verify.Values(t, "", reply, []string{"", "alpha"})
+	require.Equal(t, []string{"", "alpha"}, reply)
 }

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pascaldekloe/goe/verify"
+	"github.com/stretchr/testify/require"
 
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
@@ -305,13 +305,13 @@ func TestAWSConfig(t *testing.T) {
 	}
 
 	awsConfig := generateAWSConfig(config)
-	verify.Values(t, "", &config.Region, awsConfig.Region)
-	verify.Values(t, "", &config.Endpoint, awsConfig.Endpoint)
+	require.Equal(t, awsConfig.Region, &config.Region)
+	require.Equal(t, awsConfig.Endpoint, &config.Endpoint)
 
 	creds, err := awsConfig.Credentials.Get()
 	if err != nil {
 		t.Fatal(err)
 	}
-	verify.Values(t, "", config.AccessKeyID, creds.AccessKeyID)
-	verify.Values(t, "", config.SecretAccessKey, creds.SecretAccessKey)
+	require.Equal(t, creds.AccessKeyID, config.AccessKeyID)
+	require.Equal(t, creds.SecretAccessKey, config.SecretAccessKey)
 }

@@ -6,7 +6,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -37,7 +36,7 @@ var entFullRuntimeConfig = EnterpriseRuntimeConfig{
 		},
 	},
 	AuditEnabled: false,
-	AuditSinks:   []event.AuditSink{},
+	AuditSinks:   nil,
 }
 
 // Enterprise equivalent of TestConfigFlagsAndEdgecases
