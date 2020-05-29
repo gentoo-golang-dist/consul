@@ -529,13 +529,11 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	var nsTokens []*structs.ACLToken
 	for i := 0; i < 5; i++ {
-		token, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		_, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 			token.Namespace = "foo"
 		})
 		require.NoError(t, err)
-		nsTokens = append(nsTokens, token)
 	}
 
 	fooACLRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)

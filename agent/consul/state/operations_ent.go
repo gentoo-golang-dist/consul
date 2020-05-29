@@ -16,10 +16,6 @@ func (s *Store) DeleteLockDelayNamespace(ns string) {
 
 func firstWithTxn(tx *memdb.Txn,
 	table, index, idxVal string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
-
-	ns := entMeta.NamespaceOrDefault()
-	ns = strings.ToLower(ns)
-
 	return tx.First(table, index, entMeta.NamespaceOrDefault(), idxVal)
 }
 
