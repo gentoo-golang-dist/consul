@@ -3,12 +3,12 @@
 package event
 
 import (
-	"fmt"
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
-	"time"
 
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -68,9 +68,10 @@ func TestEvent_Audit(t *testing.T) {
 	})
 
 	t.Run("writes audit event to file", func(t *testing.T) {
-		id, _ := uuid.GenerateUUID()
-		path := fmt.Sprintf("%v.log", id)
-		defer deleteFile(t, path)
+		tmpDir := testutil.TempDir(t, t.Name())
+		defer os.RemoveAll(tmpDir)
+		path := filepath.Join(tmpDir, "event.log")
+
 		eventer, err := NewEventer(Config{
 			AuditConfig: AuditConfig{
 				Enabled: true,
@@ -91,55 +92,25 @@ func TestEvent_Audit(t *testing.T) {
 		err = eventer.Write("audit", e)
 		require.NoError(t, err)
 
-		timeout := 10000 * time.Millisecond
-
-		// note(kit): a more effective test would fork and redirect stdout, slurp the event string, and marshal it back
-		//  from json to compare it to the original struct
-		logSize, err := futureFileSize(t, path, timeout)
-		require.NoError(t, err)
-		require.Greater(t, logSize, int64(0), fmt.Sprintf("file was not written , path=%v size=%v", path, logSize))
+		retry.Run(t, func(r *retry.R) {
+			fileSizeGreaterThanZero(r, path)
+		})
+		// TODO: a more complete test would unmarshal the contents of the file
+		// and compare it against an expected value.
 	})
 }
 
-// futureFileSize blocks until the file is available or we hit the timeout
-func futureFileSize(t *testing.T, path string, timeout time.Duration) (int64, error) {
-	future := make(chan int64)
-	go func() {
-		future <- fileSize(t, path)
-	}()
-	select {
-	case size := <-future:
-		return size, nil
-	case <-time.After(timeout):
-		return -1, fmt.Errorf("timed out while waiting to stat file, duration=%v", timeout)
-	}
-}
-
 // retries until we can stat the file at `path` and return its size
-func fileSize(t *testing.T, path string) int64 {
-	var size int64
-	for size == 0 {
-		stat, err := os.Stat(path)
-		switch {
-		// success
-		case err == nil:
-			size = stat.Size()
-			break
-		// file doesn't exist yet, keep looping
-		case strings.Contains(err.Error(), "no such file or directory"):
-			continue
-		// something else caused stat to fail, let's abort
-		default:
-			t.Logf("[TEST] sizeFile failed, error=%v\n", err)
-			t.Fail()
+func fileSizeGreaterThanZero(r *retry.R, path string) {
+	stat, err := os.Stat(path)
+	switch {
+	case err == nil:
+		if stat.Size() == 0 {
+			r.Errorf("file has 0 bytes")
 		}
+	case os.IsNotExist(err):
+		r.Errorf("file does not exist yet")
+	default:
+		r.Errorf("failed to stat file: %v", err)
 	}
-	return size
-}
-
-func deleteFile(t *testing.T, path string) {
-	if err := os.Remove(path); err != nil {
-		t.Fail()
-	}
-	t.Logf("[TEST] cleaned up file path=%v\n", path)
 }
