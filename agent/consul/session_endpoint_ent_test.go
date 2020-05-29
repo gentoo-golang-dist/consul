@@ -497,7 +497,6 @@ func TestSession_Apply_ACLDeny_Namespaced(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "deny"
-		c.ACLEnforceVersion8 = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -587,7 +586,6 @@ func TestSession_Get_List_NodeSessions_ACLFilter_Namespaced(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "deny"
-		c.ACLEnforceVersion8 = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -708,7 +706,6 @@ func TestSession_Renew_ACLDeny_Namespaced(t *testing.T) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.ACLDefaultPolicy = "deny"
-		c.ACLEnforceVersion8 = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -789,7 +786,7 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 
 	defer codec.Close()
 
-	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	testrpc.WaitForLeader(t, srv.RPC, "dc1", testrpc.WithToken(masterToken))
 	waitForLeaderEstablishment(t, srv)
 
 	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)

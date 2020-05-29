@@ -3,9 +3,10 @@
 package consul
 
 import (
-	"github.com/hashicorp/consul/acl"
 	"os"
 	"testing"
+
+	"github.com/hashicorp/consul/acl"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
@@ -92,7 +93,7 @@ func TestConfigEntry_Apply_ACLDeny_Namespaced(t *testing.T) {
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	codec := rpcClient(t, s1)
@@ -213,7 +214,7 @@ func TestConfigEntry_Get_ACLDeny_Namespaced(t *testing.T) {
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	codec := rpcClient(t, s1)
@@ -389,7 +390,7 @@ func TestConfigEntry_List_ACLDeny_Namespaced(t *testing.T) {
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	codec := rpcClient(t, s1)
@@ -590,7 +591,7 @@ func TestConfigEntry_ListAll_ACLDeny_Namespaced(t *testing.T) {
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	codec := rpcClient(t, s1)
@@ -744,7 +745,7 @@ func TestConfigEntry_Delete_ACLDeny_Namespaced(t *testing.T) {
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1)
 
 	codec := rpcClient(t, s1)
