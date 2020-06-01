@@ -709,7 +709,7 @@ jobs:
                 --user "${CIRCLECI_API_TOKEN}:" \
                 "${project_url}")"
               unfinished_builds="$(echo "${builds}" \
-                | jq --raw-output '.[] | select(.lifecycle!="finished" and .workflows.job_name == ("check-vendor","lint-consul-retry","go-fmt-and-vet","dev-build")) | .workflows.job_name')"
+                | jq --raw-output '.[] | select(.lifecycle!="finished" and .workflows.job_name == ("check-vendor","lint-consul-retry","lint","dev-build")) | .workflows.job_name')"
               sleep 60
               let "min_waited += 1"
               echo "Waited ${min_waited} min..."
@@ -718,7 +718,7 @@ jobs:
             # Fail this job if the merge branch CI pipeline failed
             # unsuccessful_builds will be a multiline string variable with a line format of "  $job_name: $build_url"
             unsuccessful_builds="$(echo "${builds}" \
-              | jq --raw-output '.[] | select(.outcome!="success" and .workflows.job_name == ("check-vendor","lint-consul-retry","go-fmt-and-vet","dev-build")) | "\(.workflows.job_name): \(.build_url)"')"
+              | jq --raw-output '.[] | select(.outcome!="success" and .workflows.job_name == ("check-vendor","lint-consul-retry","lint","dev-build")) | "\(.workflows.job_name): \(.build_url)"')"
             if [[ -n "${unsuccessful_builds}" ]]; then
               printf "master merge CI pipeline jobs failed:\n${unsuccessful_builds}\n"
               git push --delete origin "${git_merge_branch}"
