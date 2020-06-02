@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/sdk/freeport"
-	"github.com/pascaldekloe/goe/verify"
+	"github.com/stretchr/testify/require"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
@@ -35,7 +35,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		if !ok {
 			t.Fatalf("unexpected: %T", obj)
 		}
-		verify.Values(t, "", r, []string{""})
+		require.Equal(t, []string{""}, r)
 	})
 
 	ports := freeport.MustTake(2)
@@ -80,6 +80,6 @@ func TestOperator_SegmentList(t *testing.T) {
 		if !ok {
 			t.Fatalf("unexpected: %T", obj)
 		}
-		verify.Values(t, "segments", r, []string{"", "alpha", "beta"})
+		require.Equal(t, []string{"", "alpha", "beta"}, r)
 	})
 }

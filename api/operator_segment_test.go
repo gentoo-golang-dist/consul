@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/pascaldekloe/goe/verify"
+	"github.com/stretchr/testify/require"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
@@ -29,5 +29,5 @@ func TestOperator_SegmentList(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	verify.Values(t, "segments", segments, []string{"", "alpha"})
+	require.Equal(t, []string{"", "alpha"}, segments)
 }
