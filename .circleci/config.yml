@@ -625,6 +625,8 @@ jobs:
           command: bash <(curl -s https://codecov.io/bash) -v -c -C $CIRCLE_SHA1 -F ui
 
   # merge oss->ent
+  # BRANCH can be passed in if this job is triggered from the API
+  # ex: curl -X POST --header "Content-Type: application/json" -u "${CIRCLE_TOKEN}:" -d '{"build_parmeters": {"CIRCLE_JOB":"oss-merge", "BRANCH": "master"}}'
   oss-merge:
     docker:
       - image: *GOLANG_IMAGE
@@ -637,25 +639,34 @@ jobs:
             - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
       - checkout
       - run:
-          name: Merge Consul oss/master branch into ent/master
+          name: Merge Consul OSS branch into Consul ENT branch
           command: |
             set -eu -o pipefail
             # Configure Git
             git config --global user.email "hashicorp-ci@users.noreply.github.com"
             git config --global user.name "hashicorp-ci"
-
-            # Fetch latest master
+            # Fetch branches from ENT
             git fetch origin
-
-            # Merge OSS master into enterprise master on a branch
+            # If BRANCH is set (run manually or via API) this will be the branch name in oss and enterprise that will try to be merged
+            # If not (in CI), it will use CircleCI's $CIRCLE_BRANCH since this only runs on master and release/*
+            BRANCH=${BRANCH:=$CIRCLE_BRANCH}
+            echo "BRANCH to merge is $BRANCH"
+            # Checkout ${BRANCH}
+            # force the branch creation because of https://discuss.circleci.com/t/git-checkout-of-a-branch-destroys-local-reference-to-master/23781
+            # force update only works on a branch you are not currently on: https://stackoverflow.com/questions/29559053/force-update-the-current-branch-how
+            if [[ "${BRANCH}" != "${CIRCLE_BRANCH}" ]]; then
+              git branch -f "${BRANCH}" origin/"${BRANCH}"
+            fi
+            git checkout "${BRANCH}"
+            # checkout oss
             git remote add oss https://github.com/hashicorp/consul.git
             git fetch oss
+            # Merge oss/${BRANCH} into ent/${BRANCH}
             git_merge_branch="ci/oss-merge-$(date +%Y%m%d%H%M%S)"
             git checkout -b "${git_merge_branch}"
-            latest_oss_commit="$(git rev-parse --short oss/master)"
-
-            echo "Trying to merge the latest oss commit - ${latest_oss_commit}"
-            if ! errors=$(git merge -m "Merge Consul OSS branch 'master' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
+            latest_oss_commit="$(git rev-parse --short oss/${BRANCH})"
+            echo "Trying to merge the latest oss commit - ${latest_oss_commit} from oss/${BRANCH} into ent/${BRANCH}"
+            if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
               # Check if there is only one merge conflict in 'agent/bindata_assetfs.go'.
               # If it is, take the oss one and merge. This is the only merge conflict
               # we can automatically fix
@@ -665,14 +676,14 @@ jobs:
                 git add agent/bindata_assetfs.go
                 git commit --no-edit
               else
-                printf "oss/master merge into ent/master failed because git was unable to auto-merge!\n${errors}"
+                printf "oss/${BRANCH} merge into ent/${BRANCH} failed because git was unable to auto-merge!\n${errors}"
                 curl -X POST -H 'Content-type: application/json' \
                 --data \
                 "{ \
                   \"attachments\": [ \
                     { \
-                      \"fallback\": \"oss/master merge into ent/master failed because git was unable to auto-merge!\", \
-                      \"text\": \"*oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
+                      \"fallback\": \"oss/${BRANCH} merge into ent/${BRANCH} failed because git was unable to auto-merge!\", \
+                      \"text\": \"*oss/${BRANCH}* merge into *ent/${BRANCH}* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nGit was unable to auto-merge due to possible merge conflict.\n\n*Errors:*\n${errors}\", \
                       \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                       \"ts\": \"$(date +%s)\", \
                       \"color\": \"danger\" \
@@ -682,22 +693,19 @@ jobs:
                 exit 1
               fi
             fi
-
             # check that there are actually changes to merge by comparing the
-            # merge branch to the current checked out 'master'
-            if (git diff master --exit-code > /dev/null); then
+            # merge branch to the current checked out branch
+            if (git diff ${BRANCH} --exit-code > /dev/null); then
               echo "there are no changes to merge"
               exit 0
             fi
-
             git push origin "${git_merge_branch}"
             sleep 15  # Wait for merge branch to start CircleCI pipeline
-
             # Wait for OSS merge branch CircleCI pipeline to finish
             # return shallow results for better performance
             # only checks for the jobs we care about rather than all the jobs in the pipeline which includes flaky go tests
             project_url="https://circleci.hashicorp.engineering/api/v1.1/project/github/hashicorp/consul-enterprise/tree/${git_merge_branch}?shallow=true"
-            echo "Waiting for master merge branch CI pipeline to finish..."
+            echo "Waiting for merge branch CI pipeline to finish..."
             builds=
             unfinished_builds="will be populated in the until loop below"
             min_waited=0
@@ -714,21 +722,20 @@ jobs:
               let "min_waited += 1"
               echo "Waited ${min_waited} min..."
             done
-
             # Fail this job if the merge branch CI pipeline failed
             # unsuccessful_builds will be a multiline string variable with a line format of "  $job_name: $build_url"
             unsuccessful_builds="$(echo "${builds}" \
               | jq --raw-output '.[] | select(.outcome!="success" and .workflows.job_name == ("check-vendor","lint-consul-retry","lint","dev-build")) | "\(.workflows.job_name): \(.build_url)"')"
             if [[ -n "${unsuccessful_builds}" ]]; then
-              printf "master merge CI pipeline jobs failed:\n${unsuccessful_builds}\n"
+              printf "${BRANCH} merge CI pipeline jobs failed:\n${unsuccessful_builds}\n"
               git push --delete origin "${git_merge_branch}"
               curl -X POST -H 'Content-type: application/json' \
               --data \
               "{ \
                 \"attachments\": [ \
                   { \
-                    \"fallback\": \"oss/master merge into ent/master failed!\", \
-                    \"text\": \"*oss/master* merge into *ent/master* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nCI pipeline jobs failed:\n${unsuccessful_builds}\", \
+                    \"fallback\": \"oss/${BRANCH} merge into ent/${BRANCH} failed!\", \
+                    \"text\": \"*oss/${BRANCH}* merge into *ent/${BRANCH}* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nCI pipeline jobs failed:\n${unsuccessful_builds}\", \
                     \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                     \"ts\": \"$(date +%s)\", \
                     \"color\": \"danger\" \
@@ -737,20 +744,19 @@ jobs:
               }" ${CONSUL_SLACK_WEBHOOK_URL}
               exit 1
             fi
-
-            # CircleCI jobs passed, merging to release branch
-            echo "oss merge CI pipeline passed successfully so merging to master!"
-            git checkout master
+            # CircleCI jobs passed, merging to ent/$BRANCH
+            echo "oss merge CI pipeline passed successfully so merging to ent/${BRANCH}!"
+            git checkout ${BRANCH}
             git merge "${git_merge_branch}"
-            git push origin master
+            git push origin ${BRANCH}
             git push --delete origin "${git_merge_branch}"
             curl -X POST -H 'Content-type: application/json' \
               --data \
               "{ \
                 \"attachments\": [ \
                   { \
-                    \"fallback\": \"oss/master merge into ent/master success!\", \
-                    \"text\": \":tada:\`${CIRCLE_USERNAME}\`'s \`${CIRCLE_JOB}\` <${CIRCLE_BUILD_URL}|job> succeeded! Merged oss commit <https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/commit/${latest_oss_commit}|${latest_oss_commit}> into \`${CIRCLE_PROJECT_REPONAME}/${CIRCLE_BRANCH}\`\", \
+                    \"fallback\": \"oss/${BRANCH} merge into ent/${BRANCH} success!\", \
+                    \"text\": \":tada:\`${CIRCLE_USERNAME}\`'s \`${CIRCLE_JOB}\` <${CIRCLE_BUILD_URL}|job> succeeded! Merged oss commit <https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/commit/${latest_oss_commit}|${latest_oss_commit}> on oss/${BRANCH} into \`${CIRCLE_PROJECT_REPONAME}/${BRANCH}\`\", \
                     \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                     \"ts\": \"$(date +%s)\", \
                     \"color\": \"good\" \
@@ -1013,7 +1019,9 @@ workflows:
           cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
           filters:
             branches:
-              only: master
+              only:
+                - master
+                - /release\/*/
     jobs:
       - oss-merge
   docker-build-and-publish:
