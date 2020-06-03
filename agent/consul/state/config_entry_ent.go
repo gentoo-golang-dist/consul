@@ -63,19 +63,19 @@ func configTableSchema() *memdb.TableSchema {
 	}
 }
 
-func (s *Store) firstConfigEntryWithTxn(tx *memdb.Txn,
+func (s *Store) firstConfigEntryWithTxn(tx *txn,
 	kind, name string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 
 	return tx.First(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
-func (s *Store) firstWatchConfigEntryWithTxn(tx *memdb.Txn,
+func (s *Store) firstWatchConfigEntryWithTxn(tx *txn,
 	kind, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 
 	return tx.FirstWatch(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
-func (s *Store) validateConfigEntryEnterprise(tx *memdb.Txn, conf structs.ConfigEntry) error {
+func (s *Store) validateConfigEntryEnterprise(tx *txn, conf structs.ConfigEntry) error {
 	if conf == nil {
 		return fmt.Errorf("cannot insert nil config entry")
 	}
@@ -89,14 +89,14 @@ func (s *Store) validateConfigEntryEnterprise(tx *memdb.Txn, conf structs.Config
 	return nil
 }
 
-func getAllConfigEntriesWithTxn(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func getAllConfigEntriesWithTxn(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	if entMeta.NamespaceOrDefault() == "*" {
 		return tx.Get(configTableName, "id")
 	}
 	return tx.Get(configTableName, "namespace", entMeta.NamespaceOrDefault())
 }
 
-func getConfigEntryKindsWithTxn(tx *memdb.Txn,
+func getConfigEntryKindsWithTxn(tx *txn,
 	kind string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 

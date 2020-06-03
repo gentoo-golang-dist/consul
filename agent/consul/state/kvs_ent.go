@@ -24,7 +24,7 @@ func kvsIndexer() *memdb.CompoundIndex {
 	}
 }
 
-func (s *Store) kvsListEntriesTxn(tx *memdb.Txn, ws memdb.WatchSet, prefix string, entMeta *structs.EnterpriseMeta) (uint64, structs.DirEntries, error) {
+func (s *Store) kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, entMeta *structs.EnterpriseMeta) (uint64, structs.DirEntries, error) {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
@@ -71,7 +71,7 @@ func (s *Store) kvsListEntriesTxn(tx *memdb.Txn, ws memdb.WatchSet, prefix strin
 	return lindex, ents, nil
 }
 
-func (s *Store) insertKVTxn(tx *memdb.Txn, entry *structs.DirEntry, updateMax bool) error {
+func (s *Store) insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) error {
 	entry.Namespace = entry.EnterpriseMeta.NamespaceOrDefault()
 	entry.Namespace = strings.ToLower(entry.Namespace)
 
@@ -106,7 +106,7 @@ func (s *Store) insertKVTxn(tx *memdb.Txn, entry *structs.DirEntry, updateMax bo
 	return nil
 }
 
-func (s *Store) kvsDeleteWithEntry(tx *memdb.Txn, entry *structs.DirEntry, idx uint64) error {
+func (s *Store) kvsDeleteWithEntry(tx *txn, entry *structs.DirEntry, idx uint64) error {
 	// Delete the entry and update the index.
 	if err := tx.Delete("kvs", entry); err != nil {
 		return fmt.Errorf("failed deleting kvs entry: %s", err)
@@ -128,7 +128,7 @@ func (s *Store) kvsDeleteWithEntry(tx *memdb.Txn, entry *structs.DirEntry, idx u
 
 // kvsDeleteTreeTxn is the inner method that does a recursive delete inside an
 // existing transaction.
-func (s *Store) kvsDeleteTreeTxn(tx *memdb.Txn, idx uint64, prefix string, entMeta *structs.EnterpriseMeta) error {
+func (s *Store) kvsDeleteTreeTxn(tx *txn, idx uint64, prefix string, entMeta *structs.EnterpriseMeta) error {
 	pfx, err := s.treePrefix(prefix, entMeta)
 	if err != nil {
 		return err
@@ -174,7 +174,7 @@ func (s *Store) treePrefix(prefix string, entMeta *structs.EnterpriseMeta) (stri
 	return string(pfx), nil
 }
 
-func kvsMaxIndex(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) uint64 {
+func kvsMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {

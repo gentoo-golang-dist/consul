@@ -5,12 +5,11 @@ package state
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-memdb"
-
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 )
 
@@ -670,18 +669,13 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		idx, check, err = s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, check)
-		// TODO (state store) TODO (catalog) - should we update the index table even for an identical
-		// check registration. We don't do this for services and when the check is the same we
-		// also do not update the service indexing.
-		require.Equal(t, uint64(11), idx)
+		require.Equal(t, uint64(10), idx)
 
 		// this index is not updated when a check is reregistered without modifications
 		require.Equal(t, uint64(10), maxIndexTxn(tx, "namespace.foo:service.web"), "index namespace.foo:service.web has the wrong value")
 
-		// TODO (state store) TODO (catalog) - probably these indexes shouldn't be updated just like
-		// the associated services index isn't being updated.
 		for _, index := range []string{"checks", "namespace.foo:checks"} {
-			require.Equal(t, uint64(11), maxIndexTxn(tx, index), "index %s has the wrong value", index)
+			require.Equal(t, uint64(10), maxIndexTxn(tx, index), "index %s has the wrong value", index)
 		}
 	})
 }

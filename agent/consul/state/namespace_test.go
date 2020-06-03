@@ -26,7 +26,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	// state store to avoid circular dependencies in tests
 	// write test requiring the ability to read and a read
 	// test requiring the ability to write.
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(0)
 	defer tx.Abort()
 	err := tx.Insert(namespaceTableName, &agentpb.Namespace{
 		Name:        "no-acls",

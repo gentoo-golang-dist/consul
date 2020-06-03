@@ -3,10 +3,11 @@
 package state
 
 import (
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/stretchr/testify/require"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
@@ -25,7 +26,7 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 
 	// Create some tombstones.
 	func() {
-		tx := s.db.Txn(true)
+		tx := s.db.WriteTxn(0)
 		defer tx.Abort()
 
 		if err := g.InsertTxn(tx, "foo/in/the/house", 2, &fooMeta); err != nil {
@@ -38,7 +39,7 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 		if err := g.InsertTxn(tx, "foo/bar/zoo", 8, nil); err != nil {
 			t.Fatalf("err: %s", err)
 		}
-		tx.Commit()
+		require.NoError(t, tx.Commit())
 	}()
 
 	// Check some prefixes.
@@ -71,7 +72,7 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 
 	// Reap some tombstones.
 	func() {
-		tx := s.db.Txn(true)
+		tx := s.db.WriteTxn(6)
 		defer tx.Abort()
 
 		// Reaping tombstones is not NS aware. Reaping is done by the leader to manage garbage collection of tombstones.
@@ -79,7 +80,7 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 		if err := g.ReapTxn(tx, 6); err != nil {
 			t.Fatalf("err: %s", err)
 		}
-		tx.Commit()
+		require.NoError(t, tx.Commit())
 	}()
 
 	// Check prefixes to see that the reap took effect at the right index.
@@ -139,7 +140,7 @@ func TestGraveyard_GC_Trigger_Namespaced(t *testing.T) {
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
 	func() {
-		tx := s.db.Txn(true)
+		tx := s.db.WriteTxn(2)
 		defer tx.Abort()
 
 		if err := g.InsertTxn(tx, "foo/bar", 2, &fooMeta); err != nil {
@@ -154,13 +155,13 @@ func TestGraveyard_GC_Trigger_Namespaced(t *testing.T) {
 
 	// Now commit.
 	func() {
-		tx := s.db.Txn(true)
+		tx := s.db.WriteTxn(2)
 		defer tx.Abort()
 
 		if err := g.InsertTxn(tx, "foo/bar", 2, &fooMeta); err != nil {
 			t.Fatalf("err: %s", err)
 		}
-		tx.Commit()
+		require.NoError(t, tx.Commit())
 	}()
 
 	// Make sure the GC got hinted.
@@ -194,7 +195,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 
 	// Create some tombstones.
 	func() {
-		tx := s.db.Txn(true)
+		tx := s.db.WriteTxn(2)
 		defer tx.Abort()
 
 		if err := g.InsertTxn(tx, "foo/in/the/house", 2, &fooMeta); err != nil {
@@ -209,7 +210,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 		if err := g.InsertTxn(tx, "some/other/path", 9, nil); err != nil {
 			t.Fatalf("err: %s", err)
 		}
-		tx.Commit()
+		require.NoError(t, tx.Commit())
 	}()
 
 	// Verify the index was set correctly.
@@ -246,7 +247,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 	func() {
 		s := testStateStore(t)
 		func() {
-			tx := s.db.Txn(true)
+			tx := s.db.WriteTxn(0)
 			defer tx.Abort()
 
 			for _, stone := range dump {
@@ -254,7 +255,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 					t.Fatalf("err: %s", err)
 				}
 			}
-			tx.Commit()
+			require.NoError(t, tx.Commit())
 		}()
 
 		// Verify that the restore works.
