@@ -883,9 +883,9 @@ jobs:
     steps:
       - run: apk add --no-cache --no-progress git bash curl ncurses jq openssh-client
       - checkout
-      - add_ssh_keys: # needs a key to push cherry-picked commits back to github
+      - add_ssh_keys:
           fingerprints:
-            - "c9:04:b7:85:bf:0e:ce:93:5f:b8:0e:68:8e:16:f3:71"
+            - "07:45:3f:15:87:a2:97:e9:f1:8c:17:c8:5f:2b:68:d0" # GitHub deploy key with write permissions on consul-enterprise
       - run: .circleci/scripts/cherry-picker.sh
 
 workflows:
