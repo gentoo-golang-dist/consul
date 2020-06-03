@@ -142,6 +142,13 @@ func TestAgent_TruncatedStream(t *testing.T) {
 		_, _ = w.Write(data)
 	}))
 
+	// Wait until the server is actually listening.
+	retry.Run(t, func(r *retry.R) {
+		resp, err := http.Get("http://" + fakeAddr + "/not-real")
+		require.NoError(r, err)
+		require.Equal(r, http.StatusNotFound, resp.StatusCode)
+	})
+
 	// Redirect the client
 	clientConfig = api.DefaultConfig()
 	clientConfig.Address = fakeAddr
