@@ -30,7 +30,7 @@ func NewRPCPing(pool Pooler) *RPCPing {
 	return &RPCPing{pool: pool}
 }
 
-func (p *RPCPing) Ping(dc, _ string, addr net.Addr, _ int) (bool, error) {
+func (p *RPCPing) Ping(dc, _ string, addr net.Addr) (bool, error) {
 	conn, err := p.pool.GetConnection(dc, addr.String())
 	if err != nil {
 		return false, err

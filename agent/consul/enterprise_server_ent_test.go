@@ -40,7 +40,7 @@ func (c *MockCluster) GetCachedCoordinate(name string) (*coordinate.Coordinate, 
 
 type MockPinger struct{}
 
-func (_ *MockPinger) Ping(_ string, _ string, _ net.Addr, _ int) (bool, error) {
+func (_ *MockPinger) Ping(_ string, _ string, _ net.Addr) (bool, error) {
 	return true, nil
 }
 
