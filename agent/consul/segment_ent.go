@@ -160,7 +160,7 @@ func (s *Server) getSegmentAddrFn(segmentName string) router.FloodAddrFn {
 		}
 
 		var reply string
-		if err := s.connPool.RPC(s.config.Datacenter, serverData.Name, serverData.Addr, serverData.Version, "Operator.SegmentAddr", &req, &reply); err != nil {
+		if err := s.connPool.RPC(s.config.Datacenter, serverData.Name, serverData.Addr, "Operator.SegmentAddr", &req, &reply); err != nil {
 			return "", err
 		}
 		if reply == "" {

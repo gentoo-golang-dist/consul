@@ -33,7 +33,7 @@ func TestCheckAlias_remoteErrBackoff_Enterprise(t *testing.T) {
 		RPC:       rpc,
 	}
 
-	rpc.Reply.Store(fmt.Errorf("failure"))
+	rpc.AddReply("Health.NodeChecks", fmt.Errorf("failure"))
 
 	chk.Start()
 	defer chk.Stop()
@@ -65,7 +65,7 @@ func TestCheckAlias_remoteNoChecks_Enterprise(t *testing.T) {
 		RPC:       rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{})
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{})
 
 	chk.Start()
 	defer chk.Stop()
@@ -91,7 +91,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 		RPC:       rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
 			&structs.HealthCheck{
@@ -143,7 +143,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 		RPC:       rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
 			&structs.HealthCheck{
@@ -180,6 +180,121 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 	})
 }
 
+// Remote service has no healtchecks, but service exists on remote host
+func TestCheckAlias_remotePassingWithoutChecksButWithService_Enterprise(t *testing.T) {
+	t.Parallel()
+
+	notify := newMockAliasNotify()
+	chkID := entCheckID("foo")
+	rpc := &mockRPC{}
+	chk := &CheckAlias{
+		Node:      "remote",
+		ServiceID: entServiceID("web"),
+		CheckID:   chkID,
+		Notify:    notify,
+		RPC:       rpc,
+	}
+
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
+		HealthChecks: []*structs.HealthCheck{
+			// Should ignore non-matching node
+			&structs.HealthCheck{
+				Node:           "A",
+				ServiceID:      "web",
+				Status:         api.HealthCritical,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+
+			// Should ignore non-matching service
+			&structs.HealthCheck{
+				Node:           "remote",
+				ServiceID:      "db",
+				Status:         api.HealthCritical,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+		},
+	})
+
+	injected := structs.IndexedNodeServices{
+		NodeServices: &structs.NodeServices{
+			Node: &structs.Node{
+				Node: "remote",
+			},
+			Services: make(map[string]*structs.NodeService),
+		},
+		QueryMeta: structs.QueryMeta{},
+	}
+	injected.NodeServices.Services["web"] = &structs.NodeService{
+		Service:        "web",
+		ID:             "web",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+	}
+	rpc.AddReply("Catalog.NodeServices", injected)
+
+	chk.Start()
+	defer chk.Stop()
+	retry.Run(t, func(r *retry.R) {
+		if got, want := notify.State(chkID), api.HealthPassing; got != want {
+			r.Fatalf("got state %q want %q", got, want)
+		}
+	})
+}
+
+// Remote service has no healtchecks, service does not exists on remote host
+func TestCheckAlias_remotePassingWithoutChecksAndWithoutService_Enterprise(t *testing.T) {
+	t.Parallel()
+
+	notify := newMockAliasNotify()
+	chkID := entCheckID("foo")
+	rpc := &mockRPC{}
+	chk := &CheckAlias{
+		Node:      "remote",
+		ServiceID: entServiceID("web"),
+		CheckID:   chkID,
+		Notify:    notify,
+		RPC:       rpc,
+	}
+
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
+		HealthChecks: []*structs.HealthCheck{
+			// Should ignore non-matching node
+			&structs.HealthCheck{
+				Node:           "A",
+				ServiceID:      "web",
+				Status:         api.HealthCritical,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+
+			// Should ignore non-matching service
+			&structs.HealthCheck{
+				Node:           "remote",
+				ServiceID:      "db",
+				Status:         api.HealthCritical,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+		},
+	})
+
+	injected := structs.IndexedNodeServices{
+		NodeServices: &structs.NodeServices{
+			Node: &structs.Node{
+				Node: "remote",
+			},
+			Services: make(map[string]*structs.NodeService),
+		},
+		QueryMeta: structs.QueryMeta{},
+	}
+	rpc.AddReply("Catalog.NodeServices", injected)
+
+	chk.Start()
+	defer chk.Stop()
+	retry.Run(t, func(r *retry.R) {
+		if got, want := notify.State(chkID), api.HealthCritical; got != want {
+			r.Fatalf("got state %q want %q", got, want)
+		}
+	})
+}
+
 // If any checks are critical, it should be critical
 func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 	t.Parallel()
@@ -195,7 +310,7 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 		RPC:       rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
 			&structs.HealthCheck{
@@ -254,7 +369,7 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 		RPC:       rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
 			&structs.HealthCheck{
@@ -312,7 +427,7 @@ func TestCheckAlias_remoteNodeOnlyPassing_Enterprise(t *testing.T) {
 		RPC:     rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
 			&structs.HealthCheck{
@@ -361,7 +476,7 @@ func TestCheckAlias_remoteNodeOnlyCritical_Enterprise(t *testing.T) {
 		RPC:     rpc,
 	}
 
-	rpc.Reply.Store(structs.IndexedHealthChecks{
+	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
 			&structs.HealthCheck{
@@ -402,6 +517,8 @@ func TestCheckAlias_localInitialStatus_Enterprise(t *testing.T) {
 	t.Parallel()
 
 	notify := newMockAliasNotify()
+	// We fake a local service web to ensure check if passing works
+	notify.Notify.AddServiceID(entServiceID("web"))
 	chkID := entCheckID("foo")
 	rpc := &mockRPC{}
 	chk := &CheckAlias{
@@ -419,6 +536,30 @@ func TestCheckAlias_localInitialStatus_Enterprise(t *testing.T) {
 
 	retry.Run(t, func(r *retry.R) {
 		if got, want := notify.State(chkID), api.HealthPassing; got != want {
+			r.Fatalf("got state %q want %q", got, want)
+		}
+	})
+}
+
+// Local check on non-existing service
+func TestCheckAlias_localInitialStatusShouldFailBecauseNoService_Enterprise(t *testing.T) {
+	t.Parallel()
+
+	notify := newMockAliasNotify()
+	chkID := entCheckID("foo")
+	rpc := &mockRPC{}
+	chk := &CheckAlias{
+		ServiceID: entServiceID("web"),
+		CheckID:   chkID,
+		Notify:    notify,
+		RPC:       rpc,
+	}
+
+	chk.Start()
+	defer chk.Stop()
+
+	retry.Run(t, func(r *retry.R) {
+		if got, want := notify.State(chkID), api.HealthCritical; got != want {
 			r.Fatalf("got state %q want %q", got, want)
 		}
 	})
