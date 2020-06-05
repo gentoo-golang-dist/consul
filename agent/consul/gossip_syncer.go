@@ -132,6 +132,9 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 		config.Tags["acls"] = string(structs.ACLModeDisabled)
 	}
 
+	// feature flag: advertise support for federation states
+	config.Tags["ft_fs"] = "1"
+
 	// add all the enterprise serf tags
 	s.addEnterpriseSerfTags(config.Tags)
 
