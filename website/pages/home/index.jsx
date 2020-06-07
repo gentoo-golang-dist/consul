@@ -153,16 +153,16 @@ export default function HomePage() {
               },
             },
             {
-              title: 'Network Middleware Automation',
+              title: 'Network Infrastructure Automation',
               description:
                 'Reduce burden of manual, ticket-based networking tasks.',
               image: {
-                url: require('./img/use-cases/network-middleware-automation.svg?url'),
+                url: require('./img/use-cases/network-infrastructure-automation.svg?url'),
                 format: 'svg',
               },
               link: {
                 title: 'Learn more',
-                url: '/use-cases/network-middleware-automation',
+                url: '/use-cases/network-infrastructure-automation',
               },
             },
             {
