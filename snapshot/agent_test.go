@@ -22,7 +22,7 @@ import (
 )
 
 func TestAgent(t *testing.T) {
-	s, err := testutil.NewTestServerT(t)
+	s, err := testutil.NewTestServerConfigT(t, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestAgent(t *testing.T) {
 }
 
 func TestAgent_TruncatedStream(t *testing.T) {
-	s, err := testutil.NewTestServerT(t)
+	s, err := testutil.NewTestServerConfigT(t, nil)
 	require.NoError(t, err)
 	defer s.Stop()
 
@@ -189,7 +189,7 @@ func TestAgent_TruncatedStream(t *testing.T) {
 }
 
 func TestAgent_Leader_Election(t *testing.T) {
-	s, err := testutil.NewTestServerT(t)
+	s, err := testutil.NewTestServerConfigT(t, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -292,7 +292,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 }
 
 func TestAgentRotationDisabled(t *testing.T) {
-	s, err := testutil.NewTestServerT(t)
+	s, err := testutil.NewTestServerConfigT(t, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
