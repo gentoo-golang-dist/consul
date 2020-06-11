@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/command/helpers"
 	"github.com/hashicorp/consul/command/namespace"
-	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/lib/decode"
 	"github.com/hashicorp/hcl"
 	"github.com/mitchellh/cli"
@@ -105,20 +104,13 @@ func decodeNamespace(data string) (*api.Namespace, error) {
 		return nil, err
 	}
 
-	raw = lib.PatchSliceOfMaps(raw, []string{
-		"acls.policy_defaults",
-		"acls.PolicyDefaults",
-		"ACLs.policy_defaults",
-		"ACLs.PolicyDefaults",
-		"acls.role_defaults",
-		"acls.RoleDefaults",
-		"ACLs.role_defaults",
-		"ACLs.RoleDefaults"}, nil)
-
 	var ns api.Namespace
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
-		DecodeHook: decode.HookTranslateKeys,
-		Result:     &ns,
+		DecodeHook: mapstructure.ComposeDecodeHookFunc(
+			decode.HookWeakDecodeFromSlice,
+			decode.HookTranslateKeys,
+		),
+		Result: &ns,
 	})
 	err = decoder.Decode(raw)
 	return &ns, err

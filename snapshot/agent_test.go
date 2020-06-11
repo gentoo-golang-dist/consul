@@ -226,14 +226,16 @@ func TestAgent_Leader_Election(t *testing.T) {
 	go func() {
 		agent, err := NewAgent(agentConfig, logger, client, l1)
 		if err != nil {
-			t.Fatalf("err: %v", err)
+			errCh1 <- err
+			return
 		}
 		errCh1 <- agent.Run(shutdownCh)
 	}()
 	go func() {
 		agent, err := NewAgent(agentConfig, logger, client, l2)
 		if err != nil {
-			t.Fatalf("err: %v", err)
+			errCh2 <- err
+			return
 		}
 		errCh2 <- agent.Run(shutdownCh)
 	}()

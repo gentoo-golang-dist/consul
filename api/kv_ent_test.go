@@ -332,21 +332,23 @@ func TestAPI_ClientWatchGet_Namespaced(t *testing.T) {
 
 	// Put the same key with different values/flags into default and foo namespaces
 	value := []byte("foo val")
-	doneCh := make(chan struct{})
+	doneCh := make(chan error)
 	go func() {
 		kv := c.KV()
 
 		time.Sleep(100 * time.Millisecond)
 		p := &KVPair{Key: key, Flags: 42, Value: value}
 		if _, err := kv.Put(p, &writeOpts); err != nil {
-			t.Fatalf("err: %v", err)
+			doneCh <- err
+			return
 		}
 
 		p = &KVPair{Key: key, Flags: 41, Value: []byte("default val")}
 		if _, err := kv.Put(p, nil); err != nil {
-			t.Fatalf("err: %v", err)
+			doneCh <- err
+			return
 		}
-		doneCh <- struct{}{}
+		doneCh <- nil
 	}()
 
 	// Get should work
@@ -372,7 +374,9 @@ func TestAPI_ClientWatchGet_Namespaced(t *testing.T) {
 	}
 
 	// Block until put finishes to avoid a race between it and deferred s.Stop()
-	<-doneCh
+	if err := <-doneCh; err != nil {
+		t.Fatalf("goroutine failed with: %v", err.Error())
+	}
 }
 
 func TestAPI_ClientWatchList_Namespaced(t *testing.T) {
@@ -406,21 +410,23 @@ func TestAPI_ClientWatchList_Namespaced(t *testing.T) {
 
 	// Put the same key with different values/flags into default and foo namespaces
 	value := []byte("foo val")
-	doneCh := make(chan struct{})
+	doneCh := make(chan error)
 	go func() {
 		kv := c.KV()
 
 		time.Sleep(100 * time.Millisecond)
 		p := &KVPair{Key: key, Flags: 42, Value: value}
 		if _, err := kv.Put(p, &writeOpts); err != nil {
-			t.Fatalf("err: %v", err)
+			doneCh <- err
+			return
 		}
 
 		p = &KVPair{Key: key, Flags: 41, Value: []byte("default val")}
 		if _, err := kv.Put(p, nil); err != nil {
-			t.Fatalf("err: %v", err)
+			doneCh <- err
+			return
 		}
-		doneCh <- struct{}{}
+		doneCh <- nil
 	}()
 
 	// Get should work and only return key in foo ns
@@ -443,7 +449,9 @@ func TestAPI_ClientWatchList_Namespaced(t *testing.T) {
 	}
 
 	// Block until put finishes to avoid a race between it and deferred s.Stop()
-	<-doneCh
+	if err := <-doneCh; err != nil {
+		t.Fatalf("goroutine failed with: %v", err.Error())
+	}
 }
 
 func TestAPI_ClientAcquireRelease_Namespaced(t *testing.T) {
