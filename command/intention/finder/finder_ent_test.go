@@ -1,0 +1,48 @@
+// +build consulent
+
+package finder
+
+import (
+	"testing"
+
+	"github.com/hashicorp/consul/agent"
+	"github.com/hashicorp/consul/api"
+	"github.com/stretchr/testify/require"
+)
+
+func TestEnterprise_IDFromArgs(t *testing.T) {
+	t.Parallel()
+
+	a := agent.NewTestAgent(t, ``)
+	defer a.Shutdown()
+	client := a.Client()
+
+	// Create a set of intentions
+	var ids []string
+	{
+		insert := [][]string{
+			{"a", "b", "c", "d"},
+		}
+
+		for _, v := range insert {
+			ixn := &api.Intention{
+				SourceNS:        v[0],
+				SourceName:      v[1],
+				DestinationNS:   v[2],
+				DestinationName: v[3],
+				Action:          api.IntentionActionAllow,
+			}
+
+			id, _, err := client.Connect().IntentionCreate(ixn, nil)
+			require.NoError(t, err)
+			ids = append(ids, id)
+		}
+	}
+
+	id, err := IDFromArgs(client, []string{"a/b", "c/d"})
+	require.NoError(t, err)
+	require.Equal(t, ids[0], id)
+
+	_, err = IDFromArgs(client, []string{"a/c", "c/d"})
+	require.Error(t, err)
+}

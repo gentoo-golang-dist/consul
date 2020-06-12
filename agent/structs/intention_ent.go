@@ -2,7 +2,9 @@
 
 package structs
 
-import "github.com/hashicorp/consul/acl"
+import (
+	"github.com/hashicorp/consul/acl"
+)
 
 // FillAuthzContext for the Intention will choose either the SourceNS or DestinationNS
 // of the intention to populate the AuthorizerContext.Namespace field.
@@ -31,12 +33,30 @@ func (check *IntentionQueryCheck) FillAuthzContext(authzContext *acl.AuthorizerC
 
 // DefaultNamespaces will fill in the SourceNS and DestinationNS fields with
 // the default value if they are empty strings.
+//
+// This should only be invoked by the Server.
 func (ixn *Intention) DefaultNamespaces(entMeta *EnterpriseMeta) {
-	// Until we support namespaces, we force all namespaces to be default
 	if ixn.SourceNS == "" {
 		ixn.SourceNS = entMeta.NamespaceOrDefault()
 	}
 	if ixn.DestinationNS == "" {
 		ixn.DestinationNS = entMeta.NamespaceOrDefault()
+	}
+}
+
+// FillNonDefaultNamespaces will populate the SourceNS and DestinationNS fields
+// if they are empty with the proper defaults, but only if the proper defaults
+// are themselves not "default".
+//
+// This should usually be invoked by the Client.
+func (ixn *Intention) FillNonDefaultNamespaces(entMeta *EnterpriseMeta) {
+	if ixn == nil {
+		return
+	}
+	if ixn.SourceNS == "" {
+		ixn.SourceNS = entMeta.NamespaceOrEmpty()
+	}
+	if ixn.DestinationNS == "" {
+		ixn.DestinationNS = entMeta.NamespaceOrEmpty()
 	}
 }

@@ -3,7 +3,9 @@
 package consul
 
 import (
+	"errors"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -255,6 +257,23 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 		}
 	}
 	return nil
+}
+
+func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) error {
+	if ns == "" {
+		return nil
+	} else if strings.ToLower(ns) == agentpb.NamespaceDefaultName {
+		return nil
+	}
+
+	if ns == structs.WildcardSpecifier {
+		if wildOK {
+			return nil
+		}
+		return errors.New("Cannot use a wildcard namespace with this endpoint")
+	}
+
+	return s.FeatureCheck(license.FeatureNamespaces, false, true)
 }
 
 func (s *Server) addEnterpriseSerfTags(tags map[string]string) {

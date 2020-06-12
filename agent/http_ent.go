@@ -112,6 +112,17 @@ func (s *HTTPServer) parseEntMeta(req *http.Request, entMeta *structs.Enterprise
 	return nil
 }
 
+func (s *HTTPServer) validateEnterpriseIntentionNamespace(logName, ns string, wildOK bool) error {
+	if ns == structs.WildcardSpecifier {
+		if wildOK {
+			return nil
+		}
+		return BadRequestError{Reason: "Invalid " + logName + ": Cannot use a wildcard namespace with this endpoint"}
+	}
+
+	return nil
+}
+
 func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
 	return err
 }
