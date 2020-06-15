@@ -27,7 +27,7 @@ func newTestEvent() interface{} {
 	}
 	return AuditPayload{
 		ID:        id,
-		Version:   VBeta,
+		Version:   V1,
 		Timestamp: testTime,
 		Type:      HTTPEvent,
 		Auth:      auth,
