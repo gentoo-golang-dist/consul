@@ -125,9 +125,7 @@ func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) 
 //  downstream events.
 func (s *HTTPServer) auditReq(req *http.Request) interface{} {
 	payload := event.AuditPayload{
-		// todo(kit): Swap these when we go to GA
-		// Version:   event.V1,
-		Version:   event.VBeta,
+		Version:   event.V1,
 		Type:      event.HTTPEvent,
 		Timestamp: time.Now(),
 		Stage:     "OperationStart",
@@ -199,7 +197,7 @@ func (s *HTTPServer) auditResp(reqPayload interface{}, httpCode int) {
 
 	payload := event.AuditPayload{
 		ID:        uid,
-		Version:   event.VBeta,
+		Version:   event.V1,
 		Type:      event.HTTPEvent,
 		Timestamp: time.Now(),
 		Stage:     "OperationComplete",
