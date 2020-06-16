@@ -3,29 +3,22 @@
 package consul
 
 import (
-	"os"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 )
 
 func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 	t.Parallel()
-	dir1, s1 := testACLServerWithConfig(t, func(c *Config) {
+	_, srv, codec := testACLServerWithConfig(t, func(c *Config) {
 		c.CoordinateUpdatePeriod = 500 * time.Millisecond
 		c.CoordinateUpdateBatchSize = 5
 		c.CoordinateUpdateMaxBatches = 2
 	}, false)
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
-
-	codec := rpcClient(t, s1)
-	defer codec.Close()
-	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	waitForLeaderEstablishment(t, srv)
 
 	// Register some nodes.
 	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", nil))

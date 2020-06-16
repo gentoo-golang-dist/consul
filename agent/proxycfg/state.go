@@ -923,7 +923,7 @@ func (s *state) handleUpdateTerminatingGateway(u cache.UpdateEvent, snap *Config
 
 		svcMap := make(map[structs.ServiceName]struct{})
 		for _, svc := range services.Services {
-			id := fmt.Sprintf("%s/%s", svc.Service.NamespaceOrDefault(), svc.Service.ID)
+			id := fmt.Sprintf("%s/%s", svc.Service.NamespaceOrDefault(), svc.Service.Name)
 
 			// Make sure to add every service to this map, we use it to cancel watches below.
 			svcMap[svc.Service] = struct{}{}

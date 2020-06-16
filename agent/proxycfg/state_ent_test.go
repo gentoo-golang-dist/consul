@@ -549,8 +549,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service: structs.NewServiceID("db", &fooMeta),
-										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+										Service: structs.NewServiceName("db", &fooMeta),
+										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 								},
 							},
@@ -560,7 +560,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.True(t, snap.Valid(), "gateway with service list is valid")
 						require.Len(t, snap.TerminatingGateway.WatchedServices, 1)
-						require.Contains(t, snap.TerminatingGateway.WatchedServices, structs.NewServiceID("db", &fooMeta))
+						require.Contains(t, snap.TerminatingGateway.WatchedServices, structs.NewServiceName("db", &fooMeta))
 					},
 				},
 				{
@@ -570,12 +570,12 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service: structs.NewServiceID("db", &fooMeta),
-										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+										Service: structs.NewServiceName("db", &fooMeta),
+										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 									{
-										Service: structs.NewServiceID("db", &barMeta),
-										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+										Service: structs.NewServiceName("db", &barMeta),
+										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 								},
 							},
@@ -583,8 +583,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						barDB := structs.NewServiceID("db", &barMeta)
-						fooDB := structs.NewServiceID("db", &fooMeta)
+						barDB := structs.NewServiceName("db", &barMeta)
+						fooDB := structs.NewServiceName("db", &fooMeta)
 
 						require.True(t, snap.Valid(), "gateway with service list is valid")
 						require.Len(t, snap.TerminatingGateway.WatchedServices, 2)
@@ -636,7 +636,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.TerminatingGateway.ServiceGroups, 1)
-						require.Equal(t, snap.TerminatingGateway.ServiceGroups[structs.NewServiceID("db", &fooMeta)],
+						require.Equal(t, snap.TerminatingGateway.ServiceGroups[structs.NewServiceName("db", &fooMeta)],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{
@@ -665,7 +665,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						require.Equal(t, snap.TerminatingGateway.ServiceLeaves[structs.NewServiceID("db", &fooMeta)], issuedCert)
+						require.Equal(t, snap.TerminatingGateway.ServiceLeaves[structs.NewServiceName("db", &fooMeta)], issuedCert)
 					},
 				},
 				{
@@ -702,7 +702,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 								Datacenter: "dc2",
 							},
 						}
-						require.Equal(t, want, snap.TerminatingGateway.ServiceResolvers[structs.NewServiceID("db", &fooMeta)])
+						require.Equal(t, want, snap.TerminatingGateway.ServiceResolvers[structs.NewServiceName("db", &fooMeta)])
 					},
 				},
 				{
@@ -712,8 +712,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service: structs.NewServiceID("db", &barMeta),
-										Gateway: structs.NewServiceID("terminating-gateway", &barMeta),
+										Service: structs.NewServiceName("db", &barMeta),
+										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 								},
 							},
@@ -721,7 +721,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						barDB := structs.NewServiceID("db", &barMeta)
+						barDB := structs.NewServiceName("db", &barMeta)
 
 						require.True(t, snap.Valid(), "gateway with service list is valid")
 
@@ -774,8 +774,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service:  structs.NewServiceID("db", &fooMeta),
-										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Service:  structs.NewServiceName("db", &fooMeta),
+										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
 										Port:     8080,
 										Protocol: "tcp",
 									},
@@ -817,14 +817,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service:  structs.NewServiceID("db", &fooMeta),
-										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Service:  structs.NewServiceName("db", &fooMeta),
+										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
 										Port:     8080,
 										Protocol: "tcp",
 									},
 									{
-										Service:  structs.NewServiceID("db", &barMeta),
-										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Service:  structs.NewServiceName("db", &barMeta),
+										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
 										Port:     8080,
 										Protocol: "tcp",
 									},
@@ -985,8 +985,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service:  structs.NewServiceID("db", &barMeta),
-										Gateway:  structs.NewServiceID("ingress-gateway", &barMeta),
+										Service:  structs.NewServiceName("db", &barMeta),
+										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
 										Port:     8080,
 										Protocol: "tcp",
 									},

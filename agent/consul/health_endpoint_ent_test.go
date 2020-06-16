@@ -228,14 +228,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	dir, srv := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir)
-	defer srv.Shutdown()
-
-	codec := rpcClient(t, srv)
-	defer codec.Close()
-
-	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
 	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")

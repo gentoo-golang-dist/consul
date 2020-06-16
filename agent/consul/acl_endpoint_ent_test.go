@@ -98,26 +98,8 @@ func upsertTestNamespacedTokenWithPolicyRules(codec rpc.ClientCodec, secret, dat
 }
 
 func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
-	success := false
-
-	dir, srv := testACLServerWithConfig(t, nil, false)
-
-	defer func() {
-		if !success {
-			os.RemoveAll(dir)
-			srv.Shutdown()
-		}
-	}()
-
-	codec := rpcClient(t, srv)
-
-	defer func() {
-		if !success {
-			codec.Close()
-		}
-	}()
-
-	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	dir, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	_, err := upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *agentpb.Namespace) {
 		ns.Description = "foo"
@@ -128,8 +110,6 @@ func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
 		ns.Description = "bar"
 	})
 	require.NoError(t, err)
-
-	success = true
 
 	return &entACLEndpointServer{
 		srv:   srv,
@@ -3111,12 +3091,7 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 	maybeSkipEntTest(t)
 
 	t.Parallel()
-	dir, srv := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir)
-	defer srv.Shutdown()
-	codec := rpcClient(t, srv)
-	defer codec.Close()
-
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
 	atomic.StoreInt32(&srv.dcSupportsNamespaces, 1)
@@ -3166,12 +3141,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	maybeSkipEntTest(t)
 
 	t.Parallel()
-	dir, srv := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir)
-	defer srv.Shutdown()
-	codec := rpcClient(t, srv)
-	defer codec.Close()
-
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
 	policy, err := upsertTestPolicyWithRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`)

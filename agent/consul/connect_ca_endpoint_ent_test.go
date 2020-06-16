@@ -3,7 +3,6 @@
 package consul
 
 import (
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -16,13 +15,8 @@ import (
 func TestConnectCASignValidation_Enterprise(t *testing.T) {
 	t.Parallel()
 
-	dir1, s1 := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
-	codec := rpcClient(t, s1)
-	defer codec.Close()
-
-	waitForLeaderEstablishment(t, s1)
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	_, err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
 	require.NoError(t, err)
