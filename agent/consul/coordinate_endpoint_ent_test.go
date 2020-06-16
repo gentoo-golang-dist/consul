@@ -28,7 +28,7 @@ func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 	require.NoError(t, err)

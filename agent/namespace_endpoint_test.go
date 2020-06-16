@@ -53,10 +53,10 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 		&structs.ACLRole{
 			Name: "role-read",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					Name: "operator-read",
 				},
-				structs.ACLRolePolicyLink{
+				{
 					Name: "acl-read",
 				},
 			},
@@ -64,10 +64,10 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 		&structs.ACLRole{
 			Name: "role-write",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					Name: "operator-write",
 				},
-				structs.ACLRolePolicyLink{
+				{
 					Name: "acl-write",
 				},
 			},
@@ -166,12 +166,12 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 			Description: "newly created namespace",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["operator-read"],
 					},
 				},
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["role-read"],
 					},
 				},
@@ -280,12 +280,12 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 			Description: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["operator-read"],
 					},
 				},
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["role-read"],
 					},
 				},
@@ -334,12 +334,12 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["operator-read"],
 					},
 				},
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["role-read"],
 					},
 				},
@@ -413,12 +413,12 @@ func TestHTTP_Namespace_List(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["operator-read"],
 					},
 				},
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["role-read"],
 					},
 				},
@@ -484,12 +484,12 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["operator-read"],
 					},
 				},
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: nameMap["role-read"],
 					},
 				},

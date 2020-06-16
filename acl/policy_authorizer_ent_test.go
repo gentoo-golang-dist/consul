@@ -35,7 +35,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		// This test ensures that if the policy doesn't define a rule then the policy authorizer will
 		// return no concrete enforcement decision. This allows deferring to some defaults in another
 		// authorizer including usage of a default overall policy of "deny"
-		"Defaults": aclTest{
+		"Defaults": {
 			policy: &Policy{},
 			checks: []aclCheck{
 				{name: "DefaultNamespaceRead", prefix: "foo", check: checkDefaultNamespaceRead},
@@ -45,7 +45,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		// The next batch of "Namespace Read - *" tests are meant to ensure that granting read
 		// access on any resource within a namespace will also grant namespace:read on the
 		// namespace itself.
-		"Namespace Read - Operator": aclTest{
+		"Namespace Read - Operator": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Operator: PolicyRead,
@@ -57,11 +57,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "AllowNamespaceRead", prefix: "baz", check: checkAllowNamespaceRead},
 			},
 		},
-		"Namespace Read - Agent": aclTest{
+		"Namespace Read - Agent": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Agents: []*AgentRule{
-						&AgentRule{
+						{
 							Node:   "bar",
 							Policy: PolicyRead,
 						},
@@ -74,11 +74,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Agent Prefix": aclTest{
+		"Namespace Read - Agent Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					AgentPrefixes: []*AgentRule{
-						&AgentRule{
+						{
 							Node:   "bar",
 							Policy: PolicyRead,
 						},
@@ -91,11 +91,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Event": aclTest{
+		"Namespace Read - Event": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Events: []*EventRule{
-						&EventRule{
+						{
 							Event:  "bar",
 							Policy: PolicyRead,
 						},
@@ -108,11 +108,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Event Prefix": aclTest{
+		"Namespace Read - Event Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					EventPrefixes: []*EventRule{
-						&EventRule{
+						{
 							Event:  "bar",
 							Policy: PolicyRead,
 						},
@@ -125,11 +125,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - PreparedQuery": aclTest{
+		"Namespace Read - PreparedQuery": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					PreparedQueries: []*PreparedQueryRule{
-						&PreparedQueryRule{
+						{
 							Prefix: "bar",
 							Policy: PolicyRead,
 						},
@@ -142,11 +142,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - PreparedQuery Prefix": aclTest{
+		"Namespace Read - PreparedQuery Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					PreparedQueryPrefixes: []*PreparedQueryRule{
-						&PreparedQueryRule{
+						{
 							Prefix: "bar",
 							Policy: PolicyRead,
 						},
@@ -159,7 +159,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Keyring": aclTest{
+		"Namespace Read - Keyring": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Keyring: PolicyRead,
@@ -171,14 +171,14 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - ACL": aclTest{
+		"Namespace Read - ACL": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					ACL: PolicyRead,
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
@@ -193,11 +193,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Node Exact": aclTest{
+		"Namespace Read - Node Exact": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Nodes: []*NodeRule{
-						&NodeRule{
+						{
 							Name:   "bar",
 							Policy: PolicyRead,
 						},
@@ -205,11 +205,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								Nodes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "bar",
 										Policy: PolicyRead,
 									},
@@ -225,11 +225,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Node Prefix": aclTest{
+		"Namespace Read - Node Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					NodePrefixes: []*NodeRule{
-						&NodeRule{
+						{
 							Name:   "bar",
 							Policy: PolicyRead,
 						},
@@ -237,11 +237,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								NodePrefixes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "bar",
 										Policy: PolicyRead,
 									},
@@ -257,11 +257,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Service Exact": aclTest{
+		"Namespace Read - Service Exact": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Services: []*ServiceRule{
-						&ServiceRule{
+						{
 							Name:   "bar",
 							Policy: PolicyRead,
 						},
@@ -269,11 +269,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								Services: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "bar",
 										Policy: PolicyRead,
 									},
@@ -289,11 +289,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Service Prefix": aclTest{
+		"Namespace Read - Service Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					ServicePrefixes: []*ServiceRule{
-						&ServiceRule{
+						{
 							Name:   "bar",
 							Policy: PolicyRead,
 						},
@@ -301,11 +301,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "bar",
 										Policy: PolicyRead,
 									},
@@ -321,11 +321,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Key Exact": aclTest{
+		"Namespace Read - Key Exact": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Keys: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "bar",
 							Policy: PolicyRead,
 						},
@@ -333,11 +333,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								Keys: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "bar",
 										Policy: PolicyRead,
 									},
@@ -353,11 +353,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Key Prefix": aclTest{
+		"Namespace Read - Key Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					KeyPrefixes: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "bar",
 							Policy: PolicyRead,
 						},
@@ -365,11 +365,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "bar",
 										Policy: PolicyRead,
 									},
@@ -385,11 +385,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Session Exact": aclTest{
+		"Namespace Read - Session Exact": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					Sessions: []*SessionRule{
-						&SessionRule{
+						{
 							Node:   "bar",
 							Policy: PolicyRead,
 						},
@@ -397,11 +397,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								Sessions: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "bar",
 										Policy: PolicyRead,
 									},
@@ -417,11 +417,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Session Prefix": aclTest{
+		"Namespace Read - Session Prefix": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					SessionPrefixes: []*SessionRule{
-						&SessionRule{
+						{
 							Node:   "bar",
 							Policy: PolicyRead,
 						},
@@ -429,11 +429,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "bar",
 										Policy: PolicyRead,
 									},
@@ -453,84 +453,84 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		// namespace read if any of those rules are read. In particular this test creates a policy
 		// with all rules in both a default and non-default namespace and ensures that the
 		// authorizer will deny namespace:read
-		"Namespace Read Denied": aclTest{
+		"Namespace Read Denied": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					ACL:      PolicyDeny,
 					Keyring:  PolicyDeny,
 					Operator: PolicyDeny,
 					Agents: []*AgentRule{
-						&AgentRule{Node: "bar", Policy: PolicyDeny},
+						{Node: "bar", Policy: PolicyDeny},
 					},
 					AgentPrefixes: []*AgentRule{
-						&AgentRule{Node: "bar", Policy: PolicyDeny},
+						{Node: "bar", Policy: PolicyDeny},
 					},
 					Keys: []*KeyRule{
-						&KeyRule{Prefix: "bar", Policy: PolicyDeny},
+						{Prefix: "bar", Policy: PolicyDeny},
 					},
 					KeyPrefixes: []*KeyRule{
-						&KeyRule{Prefix: "bar", Policy: PolicyDeny},
+						{Prefix: "bar", Policy: PolicyDeny},
 					},
 					Nodes: []*NodeRule{
-						&NodeRule{Name: "bar", Policy: PolicyDeny},
+						{Name: "bar", Policy: PolicyDeny},
 					},
 					NodePrefixes: []*NodeRule{
-						&NodeRule{Name: "bar", Policy: PolicyDeny},
+						{Name: "bar", Policy: PolicyDeny},
 					},
 					Services: []*ServiceRule{
-						&ServiceRule{Name: "bar", Policy: PolicyDeny},
+						{Name: "bar", Policy: PolicyDeny},
 					},
 					ServicePrefixes: []*ServiceRule{
-						&ServiceRule{Name: "bar", Policy: PolicyDeny},
+						{Name: "bar", Policy: PolicyDeny},
 					},
 					Events: []*EventRule{
-						&EventRule{Event: "bar", Policy: PolicyDeny},
+						{Event: "bar", Policy: PolicyDeny},
 					},
 					EventPrefixes: []*EventRule{
-						&EventRule{Event: "bar", Policy: PolicyDeny},
+						{Event: "bar", Policy: PolicyDeny},
 					},
 					PreparedQueries: []*PreparedQueryRule{
-						&PreparedQueryRule{Prefix: "bar", Policy: PolicyDeny},
+						{Prefix: "bar", Policy: PolicyDeny},
 					},
 					PreparedQueryPrefixes: []*PreparedQueryRule{
-						&PreparedQueryRule{Prefix: "bar", Policy: PolicyDeny},
+						{Prefix: "bar", Policy: PolicyDeny},
 					},
 					Sessions: []*SessionRule{
-						&SessionRule{Node: "bar", Policy: PolicyDeny},
+						{Node: "bar", Policy: PolicyDeny},
 					},
 					SessionPrefixes: []*SessionRule{
-						&SessionRule{Node: "bar", Policy: PolicyDeny},
+						{Node: "bar", Policy: PolicyDeny},
 					},
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
 								Keys: []*KeyRule{
-									&KeyRule{Prefix: "bar", Policy: PolicyDeny},
+									{Prefix: "bar", Policy: PolicyDeny},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{Prefix: "bar", Policy: PolicyDeny},
+									{Prefix: "bar", Policy: PolicyDeny},
 								},
 								Nodes: []*NodeRule{
-									&NodeRule{Name: "bar", Policy: PolicyDeny},
+									{Name: "bar", Policy: PolicyDeny},
 								},
 								NodePrefixes: []*NodeRule{
-									&NodeRule{Name: "bar", Policy: PolicyDeny},
+									{Name: "bar", Policy: PolicyDeny},
 								},
 								Services: []*ServiceRule{
-									&ServiceRule{Name: "bar", Policy: PolicyDeny},
+									{Name: "bar", Policy: PolicyDeny},
 								},
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{Name: "bar", Policy: PolicyDeny},
+									{Name: "bar", Policy: PolicyDeny},
 								},
 								Sessions: []*SessionRule{
-									&SessionRule{Node: "bar", Policy: PolicyDeny},
+									{Node: "bar", Policy: PolicyDeny},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{Node: "bar", Policy: PolicyDeny},
+									{Node: "bar", Policy: PolicyDeny},
 								},
 							},
 						},
@@ -539,11 +539,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 		},
 		// Test that Sentinel execution works both on unnamespaced rules and namespaced rules
-		"Sentinel": aclTest{
+		"Sentinel": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
 					KeyPrefixes: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "",
 							Policy: PolicyWrite,
 							EnterpriseRule: EnterpriseRule{
@@ -557,11 +557,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "test",
 							PolicyRules: PolicyRules{
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyWrite,
 										EnterpriseRule: EnterpriseRule{
@@ -643,40 +643,40 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		// This test ensures that exact matching rules within a namespaces will take precedence
 		// over the prefix matching rules within that namespace. Another test will handle
 		// namespace prefixes vs exact namespace matching.
-		"Prefer Exact Matches": aclTest{
+		"Prefer Exact Matches": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foot",
 							PolicyRules: PolicyRules{
 								ACL: PolicyWrite,
 								Keys: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "foo",
 										Policy: PolicyWrite,
 									},
-									&KeyRule{
+									{
 										Prefix: "football",
 										Policy: PolicyDeny,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "foot",
 										Policy: PolicyRead,
 									},
-									&KeyRule{
+									{
 										Prefix: "fo",
 										Policy: PolicyRead,
 									},
 								},
 								Nodes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "ab",
 										Policy: PolicyDeny,
 									},
-									&NodeRule{
+									{
 										Name:   "ba",
 										Policy: PolicyRead,
 									},
@@ -684,60 +684,60 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 									// not allow this rule to be created but we want to verify
 									// that even if somehow that were broken we still do not
 									// allow write access to nodes within a namespace
-									&NodeRule{
+									{
 										Name:   "invalid",
 										Policy: PolicyWrite,
 									},
 								},
 								NodePrefixes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "a",
 										Policy: PolicyRead,
 									},
-									&NodeRule{
+									{
 										Name:   "b",
 										Policy: PolicyDeny,
 									},
 								},
 								Services: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:       "foo",
 										Policy:     PolicyWrite,
 										Intentions: PolicyWrite,
 									},
-									&ServiceRule{
+									{
 										Name:   "football",
 										Policy: PolicyDeny,
 									},
 								},
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:       "foot",
 										Policy:     PolicyRead,
 										Intentions: PolicyRead,
 									},
-									&ServiceRule{
+									{
 										Name:       "fo",
 										Policy:     PolicyRead,
 										Intentions: PolicyRead,
 									},
 								},
 								Sessions: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "foo",
 										Policy: PolicyWrite,
 									},
-									&SessionRule{
+									{
 										Node:   "football",
 										Policy: PolicyDeny,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "foot",
 										Policy: PolicyRead,
 									},
-									&SessionRule{
+									{
 										Node:   "fo",
 										Policy: PolicyRead,
 									},
@@ -817,109 +817,109 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		},
 		// This tests that when an exact match namespace and its set of rules do not make a decision on whether
 		// to allow or deny access, then we fallback to checking the most specific namespace prefix rule set
-		"Namespace Prefix Fallback": aclTest{
+		"Namespace Prefix Fallback": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							// namespace read-empty is defined with an empty rule set. All decisions should be rendered
 							// by the prefix rule for "read".
 							Namespace: "read-empty",
 						},
-						&NamespaceRule{
+						{
 							// namespace write-empty is defined with an empty rule set. All decision should be rendered
 							// by the prefix rule for "write".
 							Namespace: "write-empty",
 						},
-						&NamespaceRule{
+						{
 							// namespace deny-empty is defined with an empty rule set. All decision should be rendered
 							// by the prefix rule for "deny".
 							Namespace: "deny-empty",
 						},
-						&NamespaceRule{
+						{
 							// These rules are meant to show that deny rules in an exact match namespace take precedence
 							// over read rules in a prefix (privileged shedding)
 							Namespace: "read-deny",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "",
 										Policy: PolicyDeny,
 									},
 								},
 								NodePrefixes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "",
 										Policy: PolicyDeny,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyDeny,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "",
 										Policy: PolicyDeny,
 									},
 								},
 							},
 						},
-						&NamespaceRule{
+						{
 							// These rules are meant to show that read rules in an exact match namespace take precedence
 							// over write rules in a prefix (privileged shedding)
 							Namespace: "write-read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "",
 										Policy: PolicyRead,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyRead,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "",
 										Policy: PolicyRead,
 									},
 								},
 							},
 						},
-						&NamespaceRule{
+						{
 							// These rules are meant to show that read rules in an exact match namespace take precedence
 							// over deny rules in a prefix
 							Namespace: "deny-read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "",
 										Policy: PolicyRead,
 									},
 								},
 								NodePrefixes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "",
 										Policy: PolicyRead,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyRead,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "",
 										Policy: PolicyRead,
 									},
@@ -928,84 +928,84 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 						},
 					},
 					NamespacePrefixes: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "",
 										Policy: PolicyRead,
 									},
 								},
 								NodePrefixes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "",
 										Policy: PolicyRead,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyRead,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "",
 										Policy: PolicyRead,
 									},
 								},
 							},
 						},
-						&NamespaceRule{
+						{
 							Namespace: "write",
 							PolicyRules: PolicyRules{
 								ACL: PolicyWrite,
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "",
 										Policy: PolicyWrite,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyWrite,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "",
 										Policy: PolicyWrite,
 									},
 								},
 							},
 						},
-						&NamespaceRule{
+						{
 							Namespace: "deny",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
 								ServicePrefixes: []*ServiceRule{
-									&ServiceRule{
+									{
 										Name:   "",
 										Policy: PolicyDeny,
 									},
 								},
 								NodePrefixes: []*NodeRule{
-									&NodeRule{
+									{
 										Name:   "",
 										Policy: PolicyDeny,
 									},
 								},
 								KeyPrefixes: []*KeyRule{
-									&KeyRule{
+									{
 										Prefix: "",
 										Policy: PolicyDeny,
 									},
 								},
 								SessionPrefixes: []*SessionRule{
-									&SessionRule{
+									{
 										Node:   "",
 										Policy: PolicyDeny,
 									},
@@ -1214,20 +1214,20 @@ func TestAnyAllowedEnt(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
-		"no-rules-default": testCase{
+		"no-rules-default": {
 			readEnforcement:  Default,
 			writeEnforcement: Default,
 		},
-		"prefix-write-allowed": testCase{
+		"prefix-write-allowed": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
 				// this shouldn't affect whether anyAllowed returns things are allowed
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
@@ -1237,9 +1237,9 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Allow,
 		},
-		"prefix-read-allowed": testCase{
+		"prefix-read-allowed": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: readAuthz,
@@ -1249,9 +1249,9 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Deny,
 		},
-		"prefix-deny": testCase{
+		"prefix-deny": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
@@ -1261,15 +1261,15 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Deny,
 			writeEnforcement: Deny,
 		},
-		"prefix-deny-other-write-prefix": testCase{
+		"prefix-deny-other-write-prefix": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
@@ -1279,15 +1279,15 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Allow,
 		},
-		"prefix-deny-other-write-exact": testCase{
+		"prefix-deny-other-write-exact": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						exact: writeAuthz,
@@ -1297,15 +1297,15 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Allow,
 		},
-		"prefix-deny-other-read-prefix": testCase{
+		"prefix-deny-other-read-prefix": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: readAuthz,
@@ -1315,15 +1315,15 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Deny,
 		},
-		"prefix-deny-other-read-exact": testCase{
+		"prefix-deny-other-read-exact": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						exact: readAuthz,
@@ -1333,15 +1333,15 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Deny,
 		},
-		"prefix-deny-other-deny-prefix": testCase{
+		"prefix-deny-other-deny-prefix": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
@@ -1351,15 +1351,15 @@ func TestAnyAllowedEnt(t *testing.T) {
 			readEnforcement:  Deny,
 			writeEnforcement: Deny,
 		},
-		"prefix-deny-other-deny-exact": testCase{
+		"prefix-deny-other-deny-exact": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						exact: denyAuthz,
@@ -1443,13 +1443,13 @@ func TestAllAllowedEnt(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
-		"no-rules-default": testCase{
+		"no-rules-default": {
 			readEnforcement:  Default,
 			writeEnforcement: Default,
 		},
-		"prefix-write-allowed": testCase{
+		"prefix-write-allowed": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
@@ -1459,9 +1459,9 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Allow,
 		},
-		"prefix-read-allowed": testCase{
+		"prefix-read-allowed": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: readAuthz,
@@ -1471,9 +1471,9 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Deny,
 		},
-		"prefix-deny": testCase{
+		"prefix-deny": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
@@ -1483,15 +1483,15 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Deny,
 			writeEnforcement: Deny,
 		},
-		"prefix-allow-other-write-prefix": testCase{
+		"prefix-allow-other-write-prefix": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
@@ -1501,15 +1501,15 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Allow,
 		},
-		"prefix-allow-other-write-exact": testCase{
+		"prefix-allow-other-write-exact": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						exact: writeAuthz,
@@ -1519,15 +1519,15 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Allow,
 		},
-		"prefix-allow-other-read-prefix": testCase{
+		"prefix-allow-other-read-prefix": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: readAuthz,
@@ -1537,15 +1537,15 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Deny,
 		},
-		"prefix-allow-other-read-exact": testCase{
+		"prefix-allow-other-read-exact": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						exact: readAuthz,
@@ -1555,15 +1555,15 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Allow,
 			writeEnforcement: Deny,
 		},
-		"prefix-allow-other-deny-prefix": testCase{
+		"prefix-allow-other-deny-prefix": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: denyAuthz,
@@ -1573,15 +1573,15 @@ func TestAllAllowedEnt(t *testing.T) {
 			readEnforcement:  Deny,
 			writeEnforcement: Deny,
 		},
-		"prefix-allow-other-deny-exact": testCase{
+		"prefix-allow-other-deny-exact": {
 			insertions: []radixInsertion{
-				radixInsertion{
+				{
 					segment: "",
 					value: &namespaceAuthorizerRadixLeaf{
 						prefix: writeAuthz,
 					},
 				},
-				radixInsertion{
+				{
 					segment: "foo",
 					value: &namespaceAuthorizerRadixLeaf{
 						exact: denyAuthz,

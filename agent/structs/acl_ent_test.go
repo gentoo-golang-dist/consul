@@ -25,35 +25,35 @@ func TestInternalOIDCAuthMethods_Sort(t *testing.T) {
 	}
 
 	cases := map[string][]*TYPE{
-		"empty": []*TYPE{},
-		"one": []*TYPE{
+		"empty": {},
+		"one": {
 			NEW("aaa", "foo"),
 		},
-		"two implicit defaults": []*TYPE{
+		"two implicit defaults": {
 			NEW("aaa", ""),
 			NEW("bbb", ""),
 		},
-		"two explicit defaults": []*TYPE{
+		"two explicit defaults": {
 			NEW("aaa", "default"),
 			NEW("bbb", "default"),
 		},
-		"one implicit one explicit default (1)": []*TYPE{
+		"one implicit one explicit default (1)": {
 			NEW("aaa", "default"),
 			NEW("bbb", ""),
 		},
-		"one implicit one explicit default (2)": []*TYPE{
+		"one implicit one explicit default (2)": {
 			NEW("aaa", ""),
 			NEW("bbb", "default"),
 		},
-		"same name, different leaf namespaces": []*TYPE{
+		"same name, different leaf namespaces": {
 			NEW("aaa", "bar"),
 			NEW("aaa", "foo"),
 		},
-		"same name, different leaf namespaces, default first": []*TYPE{
+		"same name, different leaf namespaces, default first": {
 			NEW("aaa", "default"),
 			NEW("aaa", "alpha"),
 		},
-		"mix": []*TYPE{
+		"mix": {
 			NEW("aaa", "default"),
 			NEW("bbb", "default"),
 			NEW("bbb", "beta"),

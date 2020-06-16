@@ -795,7 +795,7 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 	require.NoError(t, err)

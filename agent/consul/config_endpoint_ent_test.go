@@ -908,7 +908,7 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 			"protocol": "http",
 		},
 		UpstreamConfigs: map[string]map[string]interface{}{
-			"baz": map[string]interface{}{
+			"baz": {
 				"protocol": "grpc",
 			},
 		},
@@ -1034,7 +1034,7 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 	require.NoError(t, err)

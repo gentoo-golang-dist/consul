@@ -76,7 +76,7 @@ func (n *Network) ListAreas() []types.AreaID {
 	defer n.RUnlock()
 
 	var areas []types.AreaID
-	for id, _ := range n.areas {
+	for id := range n.areas {
 		areas = append(areas, id)
 	}
 	return areas

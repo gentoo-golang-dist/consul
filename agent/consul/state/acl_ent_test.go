@@ -402,7 +402,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -423,7 +423,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -436,7 +436,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -457,7 +457,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -496,7 +496,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -509,7 +509,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_B,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -550,7 +550,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -563,7 +563,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_B,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -611,7 +611,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -624,7 +624,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_B,
 			Name: "test-role",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -638,7 +638,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_C,
 			Name: "test-role2",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -651,7 +651,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_E,
 			Name: "test-role2",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "food",
 				},
 			},
@@ -664,7 +664,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_D,
 			Name: "test-role2",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -719,7 +719,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: structs.ACLPolicyGlobalManagementID,
 				},
 			},
@@ -734,7 +734,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: structs.ACLPolicyGlobalManagementID,
 				},
 			},
@@ -755,7 +755,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "test-role",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: testPolicyID_A,
 				},
 			},
@@ -767,7 +767,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_B,
 			Name: "test-role2",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: testPolicyID_A,
 				},
 			},
@@ -779,7 +779,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_C,
 			Name: "test-role3",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: testPolicyID_B,
 				},
 			},
@@ -791,7 +791,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_D,
 			Name: "test-role",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: testPolicyID_C,
 				},
 			},
@@ -803,7 +803,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_E,
 			Name: "test-role2",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: testPolicyID_C,
 				},
 			},
@@ -815,7 +815,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 			ID:   testRoleID_F,
 			Name: "test-role3",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: testPolicyID_D,
 				},
 			},
@@ -1389,7 +1389,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
 			AccessorID: "7712f266-2f86-41ab-b835-4973a55770ff",
 			Policies: []structs.ACLTokenPolicyLink{
-				structs.ACLTokenPolicyLink{
+				{
 					ID: structs.ACLPolicyGlobalManagementID,
 				},
 			},
@@ -1401,7 +1401,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
 			AccessorID: "7712f266-2f86-41ab-b835-4973a55770ff",
 			Policies: []structs.ACLTokenPolicyLink{
-				structs.ACLTokenPolicyLink{
+				{
 					ID: structs.ACLPolicyGlobalManagementID,
 				},
 			},
@@ -1425,7 +1425,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   secret,
 			AccessorID: accessor,
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},
@@ -1490,7 +1490,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   secret1,
 			AccessorID: accessor1,
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},
@@ -1502,7 +1502,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   secret2,
 			AccessorID: accessor2,
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},
@@ -1522,7 +1522,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   secret1,
 			AccessorID: accessor1,
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},
@@ -1552,19 +1552,19 @@ func TestACLToken_Enterprise(t *testing.T) {
 
 		// insert a bunch of stuff.
 		policies := []*structs.ACLPolicy{
-			&structs.ACLPolicy{
+			{
 				ID:             testPolicyID_A,
 				Name:           "A",
 				Rules:          `operator = "read"`,
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLPolicy{
+			{
 				ID:             testPolicyID_B,
 				Name:           "B",
 				Rules:          `operator = "read"`,
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLPolicy{
+			{
 				ID:             testPolicyID_C,
 				Name:           "C",
 				Rules:          `operator = "read"`,
@@ -1572,34 +1572,34 @@ func TestACLToken_Enterprise(t *testing.T) {
 			},
 		}
 		roles := []*structs.ACLRole{
-			&structs.ACLRole{
+			{
 				ID:             testRoleID_A,
 				Name:           "A",
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLRole{
+			{
 				ID:             testRoleID_B,
 				Name:           "B",
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLRole{
+			{
 				ID:             testRoleID_C,
 				Name:           "C",
 				EnterpriseMeta: defaultMeta,
 			},
 		}
 		authmethods := []*structs.ACLAuthMethod{
-			&structs.ACLAuthMethod{
+			{
 				Name:           "A",
 				Type:           "test",
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLAuthMethod{
+			{
 				Name:           "B",
 				Type:           "test",
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLAuthMethod{
+			{
 				Name:           "A",
 				Type:           "test",
 				EnterpriseMeta: defaultMeta,
@@ -1611,16 +1611,16 @@ func TestACLToken_Enterprise(t *testing.T) {
 		require.NoError(t, s.ACLAuthMethodBatchSet(102, authmethods))
 
 		tokens := []*structs.ACLToken{
-			&structs.ACLToken{
+			{
 				AccessorID: "e7c6ee2b-d111-4d0f-beb3-4aab0cfe50e7",
 				SecretID:   "612fc9ef-406d-4155-aa68-b3e07c7ec411",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyID_A,
 					},
 				},
 				Roles: []structs.ACLTokenRoleLink{
-					structs.ACLTokenRoleLink{
+					{
 						ID: testRoleID_A,
 					},
 				},
@@ -1630,16 +1630,16 @@ func TestACLToken_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLToken{
+			{
 				AccessorID: "8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc",
 				SecretID:   "0a0289db-00a0-4862-801e-10a4addc0dbd",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyID_B,
 					},
 				},
 				Roles: []structs.ACLTokenRoleLink{
-					structs.ACLTokenRoleLink{
+					{
 						ID: testRoleID_B,
 					},
 				},
@@ -1650,16 +1650,16 @@ func TestACLToken_Enterprise(t *testing.T) {
 				Local:          true,
 				EnterpriseMeta: fooMeta,
 			},
-			&structs.ACLToken{
+			{
 				AccessorID: "561888fd-1b77-410b-acf0-d65b8fc10eda",
 				SecretID:   "a1e3b7d3-a734-4e3c-a9be-6fdb91c8e9c7",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyID_C,
 					},
 				},
 				Roles: []structs.ACLTokenRoleLink{
-					structs.ACLTokenRoleLink{
+					{
 						ID: testRoleID_C,
 					},
 				},
@@ -1670,16 +1670,16 @@ func TestACLToken_Enterprise(t *testing.T) {
 				Local:          true,
 				EnterpriseMeta: defaultMeta,
 			},
-			&structs.ACLToken{
+			{
 				AccessorID: "d4e6430e-3816-4a5a-ba0d-eaac5b4d71e0",
 				SecretID:   "6a799f9d-6290-4a93-83b2-eec33953008a",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyID_B,
 					},
 				},
 				Roles: []structs.ACLTokenRoleLink{
-					structs.ACLTokenRoleLink{
+					{
 						ID: testRoleID_B,
 					},
 				},
@@ -1851,7 +1851,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   "fe2fd2fd-3e97-4fff-8722-be28006e57a3",
 			AccessorID: "b8a52468-e233-4899-9f64-269fc8473f02",
 			Policies: []structs.ACLTokenPolicyLink{
-				structs.ACLTokenPolicyLink{
+				{
 					ID: testPolicyID_A,
 				},
 			},
@@ -1871,7 +1871,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			ID:   testRoleID_A,
 			Name: "roleA",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},
@@ -1883,7 +1883,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   "6ee101b2-807f-43e0-967b-228447bd4879",
 			AccessorID: "9c2f4bb2-dac9-4a88-8d52-3d7a17eb933e",
 			Roles: []structs.ACLTokenRoleLink{
-				structs.ACLTokenRoleLink{
+				{
 					ID: testRoleID_A,
 				},
 			},
@@ -1910,7 +1910,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			SecretID:   "e5665d5b-021a-4164-b664-425e89105179",
 			AccessorID: "2bb0b569-a51a-452a-873c-c709ef1fd175",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},

@@ -101,23 +101,23 @@ func TestValidateLogin_Enterprise(t *testing.T) {
 	}
 
 	cases := map[string]tcase{
-		"no-mapping": tcase{
+		"no-mapping": {
 			k8sNamespace:      "foo",
 			mapNamespaces:     false,
 			expectedNamespace: "",
 		},
-		"direct-mapping": tcase{
+		"direct-mapping": {
 			k8sNamespace:      "foo",
 			mapNamespaces:     true,
 			expectedNamespace: "foo",
 		},
-		"prefixed-mapping": tcase{
+		"prefixed-mapping": {
 			k8sNamespace:      "foo",
 			mapNamespaces:     true,
 			namespacePrefix:   "k8s-",
 			expectedNamespace: "k8s-foo",
 		},
-		"override": tcase{
+		"override": {
 			k8sNamespace:  "foo",
 			mapNamespaces: true,
 			// the prefix should be ignored
@@ -127,7 +127,7 @@ func TestValidateLogin_Enterprise(t *testing.T) {
 			},
 			expectedNamespace: "bar",
 		},
-		"ignore-mapping": tcase{
+		"ignore-mapping": {
 			k8sNamespace:  "foo",
 			mapNamespaces: true,
 			// the prefix should be ignored

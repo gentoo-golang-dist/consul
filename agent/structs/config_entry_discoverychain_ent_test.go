@@ -111,7 +111,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 	}
 
 	cases := map[string]tcase{
-		"resolver no links": tcase{
+		"resolver no links": {
 			entry: &ServiceResolverConfigEntry{
 				Kind:           ServiceResolver,
 				Name:           "test",
@@ -124,7 +124,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeNoLinkTestCase,
 			},
 		},
-		"resolver with redirect links": tcase{
+		"resolver with redirect links": {
 			entry: &ServiceResolverConfigEntry{
 				Kind:           ServiceResolver,
 				Name:           "test",
@@ -143,13 +143,13 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeWithLinksAllowedTestCase,
 			},
 		},
-		"resolver with failover links": tcase{
+		"resolver with failover links": {
 			entry: &ServiceResolverConfigEntry{
 				Kind:           ServiceResolver,
 				Name:           "test",
 				EnterpriseMeta: fooMeta,
 				Failover: map[string]ServiceResolverFailover{
-					"*": ServiceResolverFailover{
+					"*": {
 						Service:   "other",
 						Namespace: "bar",
 					},
@@ -164,13 +164,13 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeWithLinksAllowedTestCase,
 			},
 		},
-		"resolver with failover links implied service": tcase{
+		"resolver with failover links implied service": {
 			entry: &ServiceResolverConfigEntry{
 				Kind:           ServiceResolver,
 				Name:           "test",
 				EnterpriseMeta: fooMeta,
 				Failover: map[string]ServiceResolverFailover{
-					"*": ServiceResolverFailover{
+					"*": {
 						Namespace: "bar",
 					},
 				},
@@ -183,13 +183,13 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeWithLinksImpliedServiceAllowedTestCase,
 			},
 		},
-		"splitter no links": tcase{
+		"splitter no links": {
 			entry: &ServiceSplitterConfigEntry{
 				Kind:           ServiceSplitter,
 				Name:           "test",
 				EnterpriseMeta: fooMeta,
 				Splits: []ServiceSplit{
-					ServiceSplit{
+					{
 						Weight: 100.0,
 					},
 				},
@@ -202,13 +202,13 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeNoLinkTestCase,
 			},
 		},
-		"splitter with links": tcase{
+		"splitter with links": {
 			entry: &ServiceSplitterConfigEntry{
 				Kind:           ServiceSplitter,
 				Name:           "test",
 				EnterpriseMeta: fooMeta,
 				Splits: []ServiceSplit{
-					ServiceSplit{
+					{
 						Weight:    100.0,
 						Service:   "other",
 						Namespace: "bar",
@@ -224,13 +224,13 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeWithLinksAllowedTestCase,
 			},
 		},
-		"splitter with links implied service": tcase{
+		"splitter with links implied service": {
 			entry: &ServiceSplitterConfigEntry{
 				Kind:           ServiceSplitter,
 				Name:           "test",
 				EnterpriseMeta: fooMeta,
 				Splits: []ServiceSplit{
-					ServiceSplit{
+					{
 						Weight:    100.0,
 						Namespace: "bar",
 					},
@@ -244,7 +244,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeWithLinksImpliedServiceAllowedTestCase,
 			},
 		},
-		"router no links": tcase{
+		"router no links": {
 			entry: &ServiceRouterConfigEntry{
 				Kind:           ServiceRouter,
 				Name:           "test",
@@ -258,7 +258,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeNoLinkTestCase,
 			},
 		},
-		"router with links": tcase{
+		"router with links": {
 			entry: &ServiceRouterConfigEntry{
 				Kind:           ServiceRouter,
 				Name:           "test",
@@ -284,7 +284,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 				writeWithLinksAllowedTestCase,
 			},
 		},
-		"router with links implied service": tcase{
+		"router with links implied service": {
 			entry: &ServiceRouterConfigEntry{
 				Kind:           ServiceRouter,
 				Name:           "test",

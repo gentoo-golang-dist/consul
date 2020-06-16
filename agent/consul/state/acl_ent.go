@@ -19,7 +19,7 @@ func tokensTableSchema() *memdb.TableSchema {
 		Name: "acl-tokens",
 		Indexes: map[string]*memdb.IndexSchema{
 			// Accessor IDs are unique across all namespaces so the extra namespace indexing is unneeded
-			"accessor": &memdb.IndexSchema{
+			"accessor": {
 				Name: "accessor",
 				// DEPRECATED (ACL-Legacy-Compat) - we should not AllowMissing here once legacy compat is removed
 				AllowMissing: true,
@@ -29,7 +29,7 @@ func tokensTableSchema() *memdb.TableSchema {
 				},
 			},
 			// Secret IDs are unique across all namespaces so the extra namespace indexing is unneeded
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,
@@ -38,7 +38,7 @@ func tokensTableSchema() *memdb.TableSchema {
 					Lowercase: false,
 				},
 			},
-			"policies": &memdb.IndexSchema{
+			"policies": {
 				Name: "policies",
 				// Need to allow missing for the anonymous token
 				AllowMissing: true,
@@ -50,7 +50,7 @@ func tokensTableSchema() *memdb.TableSchema {
 					},
 				},
 			},
-			"roles": &memdb.IndexSchema{
+			"roles": {
 				Name:         "roles",
 				AllowMissing: true,
 				Unique:       false,
@@ -61,7 +61,7 @@ func tokensTableSchema() *memdb.TableSchema {
 					},
 				},
 			},
-			"authmethod": &memdb.IndexSchema{
+			"authmethod": {
 				Name:         "authmethod",
 				AllowMissing: true,
 				Unique:       false,
@@ -76,7 +76,7 @@ func tokensTableSchema() *memdb.TableSchema {
 					},
 				},
 			},
-			"local": &memdb.IndexSchema{
+			"local": {
 				Name:         "local",
 				AllowMissing: false,
 				Unique:       false,
@@ -94,7 +94,7 @@ func tokensTableSchema() *memdb.TableSchema {
 					},
 				},
 			},
-			"namespace": &memdb.IndexSchema{
+			"namespace": {
 				Name:         "namespace",
 				AllowMissing: false,
 				Unique:       false,
@@ -121,7 +121,7 @@ func tokensTableSchema() *memdb.TableSchema {
 			// This table indexes all the ACL tokens that do not have an AccessorID
 			// Note: this index is only ever used internally for by the leader to assign accessors to
 			// legacy tokens so its fine if the index doesn't take the namespace into account
-			"needs-upgrade": &memdb.IndexSchema{
+			"needs-upgrade": {
 				Name:         "needs-upgrade",
 				AllowMissing: false,
 				Unique:       false,
@@ -144,7 +144,7 @@ func policiesTableSchema() *memdb.TableSchema {
 		Indexes: map[string]*memdb.IndexSchema{
 			// This index does not need to be namespace aware as we will enforce that all
 			// policy ids are unique across namespaces
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,
@@ -152,7 +152,7 @@ func policiesTableSchema() *memdb.TableSchema {
 					Field: "ID",
 				},
 			},
-			"name": &memdb.IndexSchema{
+			"name": {
 				Name:         "name",
 				AllowMissing: false,
 				Unique:       true,
@@ -174,7 +174,7 @@ func rolesTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: "acl-roles",
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,
@@ -182,7 +182,7 @@ func rolesTableSchema() *memdb.TableSchema {
 					Field: "ID",
 				},
 			},
-			"name": &memdb.IndexSchema{
+			"name": {
 				Name:         "name",
 				AllowMissing: false,
 				Unique:       true,
@@ -196,7 +196,7 @@ func rolesTableSchema() *memdb.TableSchema {
 					},
 				},
 			},
-			"policies": &memdb.IndexSchema{
+			"policies": {
 				Name: "policies",
 				// Need to allow missing for the anonymous token
 				AllowMissing: true,
@@ -216,7 +216,7 @@ func bindingRulesTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: "acl-binding-rules",
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,
@@ -224,7 +224,7 @@ func bindingRulesTableSchema() *memdb.TableSchema {
 					Field: "ID",
 				},
 			},
-			"authmethod": &memdb.IndexSchema{
+			"authmethod": {
 				Name:         "authmethod",
 				AllowMissing: false,
 				Unique:       false,
@@ -238,7 +238,7 @@ func bindingRulesTableSchema() *memdb.TableSchema {
 					},
 				},
 			},
-			"namespace": &memdb.IndexSchema{
+			"namespace": {
 				Name:         "namespace",
 				AllowMissing: false,
 				Unique:       false,
@@ -252,7 +252,7 @@ func authMethodsTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: "acl-auth-methods",
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,

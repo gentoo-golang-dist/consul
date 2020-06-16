@@ -188,7 +188,7 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 			Match: &structs.IntentionQueryMatch{
 				Type: matchType,
 				Entries: []structs.IntentionMatchEntry{
-					structs.IntentionMatchEntry{
+					{
 						Namespace: ns,
 						Name:      "*",
 					},
@@ -466,7 +466,7 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 			Match: &structs.IntentionQueryMatch{
 				Type: structs.IntentionMatchDestination,
 				Entries: []structs.IntentionMatchEntry{
-					structs.IntentionMatchEntry{
+					{
 						Namespace: "default",
 						Name:      "*",
 					},

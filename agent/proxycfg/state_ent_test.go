@@ -240,12 +240,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 			events: []cache.UpdateEvent{
 				rootWatchEvent(),
-				cache.UpdateEvent{
+				{
 					CorrelationID: leafWatchID,
 					Result:        issuedCert,
 					Err:           nil,
 				},
-				cache.UpdateEvent{
+				{
 					CorrelationID: "discovery-chain:bar/api",
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "dc1", "trustdomain.consul", "dc1",
@@ -255,7 +255,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					Err: nil,
 				},
-				cache.UpdateEvent{
+				{
 					CorrelationID: "discovery-chain:bar/api-failover-remote?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "dc2", "trustdomain.consul", "dc1",
@@ -265,7 +265,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					Err: nil,
 				},
-				cache.UpdateEvent{
+				{
 					CorrelationID: "discovery-chain:bar/api-failover-local?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "dc2", "trustdomain.consul", "dc1",
@@ -275,7 +275,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					Err: nil,
 				},
-				cache.UpdateEvent{
+				{
 					CorrelationID: "discovery-chain:bar/api-failover-direct?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "dc2", "trustdomain.consul", "dc1",
@@ -285,7 +285,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					Err: nil,
 				},
-				cache.UpdateEvent{
+				{
 					CorrelationID: "discovery-chain:bar/api-dc2",
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "dc1", "trustdomain.consul", "dc1",
@@ -362,7 +362,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
-		"initial-gateway": testCase{
+		"initial-gateway": {
 			ns: structs.NodeService{
 				Kind:    structs.ServiceKindMeshGateway,
 				ID:      "mesh-gateway",
@@ -372,7 +372,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 			sourceDC: "dc1",
 			stages: []verificationStage{
-				verificationStage{
+				{
 					requiredWatches: map[string]verifyWatchRequest{
 						rootsWatchID:       genVerifyRootsWatch("dc1"),
 						serviceListWatchID: genVerifyListServicesWatch("dc1"),
@@ -383,7 +383,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.True(t, snap.ConnectProxy.IsEmpty())
 					},
 				},
-				verificationStage{
+				{
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
 					},
@@ -399,9 +399,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Empty(t, snap.MeshGateway.GatewayGroups)
 					},
 				},
-				verificationStage{
+				{
 					events: []cache.UpdateEvent{
-						cache.UpdateEvent{
+						{
 							CorrelationID: serviceListWatchID,
 							Result: &structs.IndexedServiceList{
 								Services: make(structs.ServiceList, 0),
@@ -526,7 +526,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
-		"terminating-gateway-handle-update": testCase{
+		"terminating-gateway-handle-update": {
 			ns: structs.NodeService{
 				Kind:           structs.ServiceKindTerminatingGateway,
 				ID:             "terminating-gateway",
@@ -749,7 +749,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 			},
 		},
-		"ingress-gateway-handle-update": testCase{
+		"ingress-gateway-handle-update": {
 			ns: structs.NodeService{
 				Kind:           structs.ServiceKindIngressGateway,
 				ID:             "ingress-gateway",
@@ -783,7 +783,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							},
 							Err: nil,
 						},
-						cache.UpdateEvent{
+						{
 							CorrelationID: leafWatchID,
 							Result:        issuedCert,
 							Err:           nil,
@@ -845,7 +845,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						}
 					},
 				},
-				verificationStage{
+				{
 					requiredWatches: map[string]verifyWatchRequest{
 						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
 							"ingress-gateway", "bar", "dc1",
@@ -874,14 +874,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						}),
 					},
 					events: []cache.UpdateEvent{
-						cache.UpdateEvent{
+						{
 							CorrelationID: "discovery-chain:foo",
 							Result: &structs.DiscoveryChainResponse{
 								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "dc1", "trustdomain.consul", "dc1", nil),
 							},
 							Err: nil,
 						},
-						cache.UpdateEvent{
+						{
 							CorrelationID: "discovery-chain:bar",
 							Result: &structs.DiscoveryChainResponse{
 								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", "trustdomain.consul", "dc1", nil),

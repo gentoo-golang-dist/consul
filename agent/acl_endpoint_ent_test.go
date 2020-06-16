@@ -370,7 +370,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 	t.Run("namespace-not-found", func(t *testing.T) {
 		body := &structs.ACLToken{
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -393,7 +393,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		body := &structs.ACLToken{
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -420,7 +420,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 	t.Run("ns-in-body", func(t *testing.T) {
 		body := &structs.ACLToken{
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "foo",
 				},
 			},
@@ -2128,7 +2128,7 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 	tokenReq := structs.ACLTokenSetRequest{
 		ACLToken: structs.ACLToken{
 			Policies: []structs.ACLTokenPolicyLink{
-				structs.ACLTokenPolicyLink{
+				{
 					ID: policy.ID,
 				},
 			},
@@ -2142,46 +2142,46 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 
 	t.Run("master-token", func(t *testing.T) {
 		request := []structs.ACLAuthorizationRequest{
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "foo",
 				Access:   "write",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "bar",
 				Access:   "write",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "foo",
 				Access:   "read",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "bar",
 				Access:   "read",
@@ -2207,51 +2207,51 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 
 	t.Run("custom-token", func(t *testing.T) {
 		request := []structs.ACLAuthorizationRequest{
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "foo",
 				Access:   "write",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "bar",
 				Access:   "write",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "foo",
 				Access:   "read",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "bar",
 				Access:   "read",
 			},
-			structs.ACLAuthorizationRequest{
+			{
 				Resource: "namespace",
 				Segment:  "baz",
 				Access:   "read",

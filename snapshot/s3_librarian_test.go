@@ -68,7 +68,7 @@ func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObj
 	var paginatedResponse []*s3.ListObjectsOutput
 	var ret s3.ListObjectsOutput
 	ret.IsTruncated = new(bool)
-	for key, _ := range s.store {
+	for key := range s.store {
 		if strings.HasPrefix(key, *input.Prefix) {
 			var object s3.Object
 			object.Key = new(string)

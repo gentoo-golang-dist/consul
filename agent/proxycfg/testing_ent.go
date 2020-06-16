@@ -326,11 +326,11 @@ func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
 			Config: map[string]interface{}{},
 		},
 		TaggedAddresses: map[string]structs.ServiceAddress{
-			structs.TaggedAddressLAN: structs.ServiceAddress{
+			structs.TaggedAddressLAN: {
 				Address: "1.2.3.4",
 				Port:    8443,
 			},
-			structs.TaggedAddressWAN: structs.ServiceAddress{
+			structs.TaggedAddressWAN: {
 				Address: "198.18.0.1",
 				Port:    443,
 			},

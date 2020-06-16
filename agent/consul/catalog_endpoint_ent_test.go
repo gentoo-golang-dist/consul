@@ -336,7 +336,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 	require.NoError(t, err)
@@ -485,7 +485,7 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 	require.NoError(t, err)
@@ -493,7 +493,7 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	barToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "bar"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 	require.NoError(t, err)
@@ -509,7 +509,7 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	limitedToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{ID: limitedPolicy.ID},
+			{ID: limitedPolicy.ID},
 		}
 	})
 	require.NoError(t, err)
