@@ -118,12 +118,6 @@ func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
 	}
 }
 
-func (s *entACLEndpointServer) Close() {
-	s.codec.Close()
-	s.srv.Shutdown()
-	os.RemoveAll(s.dir)
-}
-
 // This test is mainly to ensure that the bootstrap generated token is put explicitly into the default namespace
 func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 	maybeSkipEntTest(t)
@@ -276,7 +270,6 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -398,7 +391,6 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -491,7 +483,6 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -655,7 +646,6 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -754,7 +744,6 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	for i := 0; i < 5; i++ {
 		_, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
@@ -843,7 +832,6 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
@@ -925,7 +913,6 @@ func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
@@ -976,7 +963,6 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -1131,7 +1117,6 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -1252,7 +1237,6 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	_, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
@@ -1341,7 +1325,6 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
@@ -1443,7 +1426,6 @@ func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	defaultRole, err := upsertTestRole(s.codec, TestDefaultMasterToken, "dc1")
 	require.NoError(t, err)
@@ -1495,7 +1477,6 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -1670,7 +1651,6 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -1791,7 +1771,6 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	_, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "foo"
@@ -1878,7 +1857,6 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
@@ -1959,7 +1937,6 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -2162,7 +2139,6 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -2283,7 +2259,6 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
@@ -2366,7 +2341,6 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
@@ -2455,7 +2429,6 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -2615,7 +2588,6 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "write" }`)
 	require.NoError(t, err)
@@ -2746,7 +2718,6 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
@@ -2845,7 +2816,6 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
@@ -2925,7 +2895,6 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
@@ -3018,7 +2987,6 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
-	defer s.Close()
 
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)

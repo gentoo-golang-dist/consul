@@ -795,11 +795,17 @@ func (s *Store) aclBindingRuleMaxIndex(tx *memdb.Txn, rule *structs.ACLBindingRu
 }
 
 func (s *Store) aclBindingRuleUpsertValidateEnterprise(tx *memdb.Txn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
+	ns := rule.EnterpriseMeta.NamespaceOrDefault()
+
 	if existing != nil {
 		// We don't allow changing namespaces
-		if rule.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
+		if ns != existing.EnterpriseMeta.NamespaceOrDefault() {
 			return fmt.Errorf("Changing an ACL binding rule's namespace is not permitted")
 		}
+	}
+
+	if ns != agentpb.NamespaceDefaultName && rule.BindType == structs.BindingRuleBindTypeNode {
+		return fmt.Errorf("Only binding rules in the %q namespace may using Node Identities", agentpb.NamespaceDefaultName)
 	}
 
 	return s.validateNamespaceExistence(tx, rule.EnterpriseMeta.NamespaceOrDefault())

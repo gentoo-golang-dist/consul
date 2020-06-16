@@ -72,14 +72,32 @@ namespace "%[1]s" {
 	}
 }`
 
-	// Will fix with a PR after the merge
+	// A typical Consul node requires two permissions for itself.
+	// node:write
+	//    - register itself in the catalog
+	//    - update its network coordinates
+	//    - potentially used to delete services during anti-entropy
+	// service:read
+	//    - used during anti-entropy to discover all services that
+	//      are registered to the node. That way the node can diff
+	//      its local state against an accurate depiction of the
+	//      remote state.
+	//
+	// For enterprise the service:read permissions should be allowed
+	// for all namespaces in order for anti-entropy to work properly.
 	aclPolicyTemplateNodeIdentity = `
-node "%[1]s" {
-	policy = "write"
+namespace "default" {
+	node "%[1]s" {
+		policy = "write"
+	}
 }
-service_prefix "" {
-	policy = "read"
-}`
+
+namespace_prefix "" {
+	service_prefix "" {
+		policy = "read"
+	}
+}
+`
 )
 
 type ServiceProviderToken struct {
@@ -210,7 +228,7 @@ type InternalOIDCAuthMethod struct {
 }
 
 func (t *ACLToken) NodeIdentityList() []*ACLNodeIdentity {
-	if len(t.NodeIdentities) == 0 {
+	if len(t.NodeIdentities) == 0 || t.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
 		return nil
 	}
 
@@ -222,7 +240,7 @@ func (t *ACLToken) NodeIdentityList() []*ACLNodeIdentity {
 }
 
 func (r *ACLRole) NodeIdentityList() []*ACLNodeIdentity {
-	if len(r.NodeIdentities) == 0 {
+	if len(r.NodeIdentities) == 0 || r.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
 		return nil
 	}
 
