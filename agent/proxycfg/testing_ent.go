@@ -338,17 +338,17 @@ func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
 		Roots:      roots,
 		Datacenter: "dc1",
 		MeshGateway: configSnapshotMeshGateway{
-			WatchedServices: map[structs.ServiceID]context.CancelFunc{
-				structs.NewServiceID("web", &fooMeta): nil,
-				structs.NewServiceID("api", &barMeta): nil,
+			WatchedServices: map[structs.ServiceName]context.CancelFunc{
+				structs.NewServiceName("web", &fooMeta): nil,
+				structs.NewServiceName("api", &barMeta): nil,
 			},
 			WatchedServicesSet: true,
 			WatchedDatacenters: map[string]context.CancelFunc{
 				"dc2": nil,
 			},
-			ServiceGroups: map[structs.ServiceID]structs.CheckServiceNodes{
-				structs.NewServiceID("web", &fooMeta): TestGatewayServiceGroupWebDC1_Enterprise(t),
-				structs.NewServiceID("api", &barMeta): TestGatewayServiceGroupApiDC1_Enterprise(t),
+			ServiceGroups: map[structs.ServiceName]structs.CheckServiceNodes{
+				structs.NewServiceName("web", &fooMeta): TestGatewayServiceGroupWebDC1_Enterprise(t),
+				structs.NewServiceName("api", &barMeta): TestGatewayServiceGroupApiDC1_Enterprise(t),
 			},
 			GatewayGroups: map[string]structs.CheckServiceNodes{
 				"dc2": TestGatewayNodesDC2(t),

@@ -115,6 +115,10 @@ func (n *namespaceACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdenti
 	return nil
 }
 
+func (n *namespaceACLIdentity) NodeIdentityList() []*structs.ACLNodeIdentity {
+	return nil
+}
+
 func (n *namespaceACLIdentity) IsExpired(asOf time.Time) bool {
 	return false
 }
@@ -154,6 +158,10 @@ func (n *serviceProviderACLIdentity) EmbeddedPolicy() *structs.ACLPolicy {
 }
 
 func (n *serviceProviderACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdentity {
+	return nil
+}
+
+func (n *serviceProviderACLIdentity) NodeIdentityList() []*structs.ACLNodeIdentity {
 	return nil
 }
 

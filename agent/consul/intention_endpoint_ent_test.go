@@ -3,12 +3,10 @@
 package consul
 
 import (
-	"os"
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 )
@@ -16,13 +14,8 @@ import (
 func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	t.Parallel()
 
-	dir, srv := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir)
-	defer srv.Shutdown()
-	codec := rpcClient(t, srv)
-	defer codec.Close()
-
-	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	fooWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
@@ -321,13 +314,8 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	// with regards to wildcarded namespaces.
 	t.Parallel()
 
-	dir, srv := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir)
-	defer srv.Shutdown()
-	codec := rpcClient(t, srv)
-	defer codec.Close()
-
-	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	// create some test policies.
 
@@ -588,13 +576,8 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 	// Intention.Check only requires service:read on the destination of the query
 	// so this test is just ensuring that ACL enforcement based on namespaces works
 	t.Parallel()
-	dir, srv := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir)
-	defer srv.Shutdown()
-	codec := rpcClient(t, srv)
-	defer codec.Close()
-
-	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	// create some test policies.
 
@@ -631,13 +614,8 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 func TestIntentionCheck_Enterprise_match(t *testing.T) {
 	t.Parallel()
 
-	dir1, s1 := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
-	codec := rpcClient(t, s1)
-	defer codec.Close()
-
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `
 	namespace "foo" {
@@ -711,13 +689,8 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 func TestIntentionMatch_Enterprise_acl(t *testing.T) {
 	t.Parallel()
 
-	dir1, s1 := testACLServerWithConfig(t, nil, false)
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
-	codec := rpcClient(t, s1)
-	defer codec.Close()
-
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
 
 	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service "bar" { policy = "write" } }`)
 	require.NoError(t, err)

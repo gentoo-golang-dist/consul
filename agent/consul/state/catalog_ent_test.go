@@ -2222,8 +2222,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 
 		expect := structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &fooMeta),
-				Service:     structs.NewServiceID("web", &fooMeta),
+				Gateway:     structs.NewServiceName("gateway", &fooMeta),
+				Service:     structs.NewServiceName("web", &fooMeta),
 				GatewayKind: structs.ServiceKindTerminatingGateway,
 				RaftIndex: structs.RaftIndex{
 					CreateIndex: 3,
@@ -2239,8 +2239,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 
 		expect = structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &barMeta),
-				Service:     structs.NewServiceID("web", &barMeta),
+				Gateway:     structs.NewServiceName("gateway", &barMeta),
+				Service:     structs.NewServiceName("web", &barMeta),
 				GatewayKind: structs.ServiceKindTerminatingGateway,
 				RaftIndex: structs.RaftIndex{
 					CreateIndex: 4,
@@ -2280,8 +2280,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 
 		expect := structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &barMeta),
-				Service:     structs.NewServiceID("web", &barMeta),
+				Gateway:     structs.NewServiceName("gateway", &barMeta),
+				Service:     structs.NewServiceName("web", &barMeta),
 				GatewayKind: structs.ServiceKindTerminatingGateway,
 				RaftIndex: structs.RaftIndex{
 					CreateIndex: 4,
@@ -2342,8 +2342,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 
 		expect := structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &fooMeta),
-				Service:     structs.NewServiceID("redis", &fooMeta),
+				Gateway:     structs.NewServiceName("gateway", &fooMeta),
+				Service:     structs.NewServiceName("redis", &fooMeta),
 				GatewayKind: structs.ServiceKindTerminatingGateway,
 				RaftIndex: structs.RaftIndex{
 					CreateIndex: 7,
@@ -2397,8 +2397,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 
 		expect = structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &barMeta),
-				Service:     structs.NewServiceID("web", &barMeta),
+				Gateway:     structs.NewServiceName("gateway", &barMeta),
+				Service:     structs.NewServiceName("web", &barMeta),
 				GatewayKind: structs.ServiceKindTerminatingGateway,
 				RaftIndex: structs.RaftIndex{
 					CreateIndex: 4,
@@ -2465,8 +2465,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 
 		expect := structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &fooMeta),
-				Service:     structs.NewServiceID("web", &fooMeta),
+				Gateway:     structs.NewServiceName("gateway", &fooMeta),
+				Service:     structs.NewServiceName("web", &fooMeta),
 				GatewayKind: structs.ServiceKindIngressGateway,
 				Protocol:    "tcp",
 				RaftIndex: structs.RaftIndex{
@@ -2483,8 +2483,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 
 		expect = structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &barMeta),
-				Service:     structs.NewServiceID("web", &barMeta),
+				Gateway:     structs.NewServiceName("gateway", &barMeta),
+				Service:     structs.NewServiceName("web", &barMeta),
 				GatewayKind: structs.ServiceKindIngressGateway,
 				Protocol:    "tcp",
 				RaftIndex: structs.RaftIndex{
@@ -2525,8 +2525,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 
 		expect := structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &barMeta),
-				Service:     structs.NewServiceID("web", &barMeta),
+				Gateway:     structs.NewServiceName("gateway", &barMeta),
+				Service:     structs.NewServiceName("web", &barMeta),
 				GatewayKind: structs.ServiceKindIngressGateway,
 				Protocol:    "tcp",
 				RaftIndex: structs.RaftIndex{
@@ -2592,8 +2592,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 
 		expect := structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &fooMeta),
-				Service:     structs.NewServiceID("redis", &fooMeta),
+				Gateway:     structs.NewServiceName("gateway", &fooMeta),
+				Service:     structs.NewServiceName("redis", &fooMeta),
 				GatewayKind: structs.ServiceKindIngressGateway,
 				Protocol:    "tcp",
 				RaftIndex: structs.RaftIndex{
@@ -2648,8 +2648,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 
 		expect = structs.GatewayServices{
 			{
-				Gateway:     structs.NewServiceID("gateway", &barMeta),
-				Service:     structs.NewServiceID("web", &barMeta),
+				Gateway:     structs.NewServiceName("gateway", &barMeta),
+				Service:     structs.NewServiceName("web", &barMeta),
 				GatewayKind: structs.ServiceKindIngressGateway,
 				Protocol:    "tcp",
 				RaftIndex: structs.RaftIndex{

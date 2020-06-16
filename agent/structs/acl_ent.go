@@ -71,6 +71,15 @@ namespace "%[1]s" {
 		policy = "read"
 	}
 }`
+
+	// Will fix with a PR after the merge
+	aclPolicyTemplateNodeIdentity = `
+node "%[1]s" {
+	policy = "write"
+}
+service_prefix "" {
+	policy = "read"
+}`
 )
 
 type ServiceProviderToken struct {
@@ -198,4 +207,28 @@ type InternalOIDCAuthMethod struct {
 	DisplayName    string `json:",omitempty"`
 	Kind           string `json:",omitempty"`
 	EnterpriseMeta `mapstructure:",squash"`
+}
+
+func (t *ACLToken) NodeIdentityList() []*ACLNodeIdentity {
+	if len(t.NodeIdentities) == 0 {
+		return nil
+	}
+
+	out := make([]*ACLNodeIdentity, 0, len(t.NodeIdentities))
+	for _, n := range t.NodeIdentities {
+		out = append(out, n.Clone())
+	}
+	return out
+}
+
+func (r *ACLRole) NodeIdentityList() []*ACLNodeIdentity {
+	if len(r.NodeIdentities) == 0 {
+		return nil
+	}
+
+	out := make([]*ACLNodeIdentity, 0, len(r.NodeIdentities))
+	for _, n := range r.NodeIdentities {
+		out = append(out, n.Clone())
+	}
+	return out
 }
