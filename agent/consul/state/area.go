@@ -116,20 +116,19 @@ func (s *Restore) Area(area *structs.Area) error {
 
 // AreaSet is used to insert an area into the state store.
 func (s *Store) AreaSet(idx uint64, area *structs.Area) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	if err := s.areaCreateTxn(tx, idx, area); err != nil {
 		return err
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // areaCreateTxn is the inner method used to create an area with the proper indexes
 // in the state store.
-func (s *Store) areaCreateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
+func (s *Store) areaCreateTxn(tx *txn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
 	}
@@ -172,20 +171,19 @@ func (s *Store) areaCreateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) err
 
 // AreaUpdate is used to update an existing area in the state store.
 func (s *Store) AreaUpdate(idx uint64, area *structs.Area) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	if err := s.areaUpdateTxn(tx, idx, area); err != nil {
 		return err
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // areaUpdateTxn is the inner method used to update an area with the proper indexes
 // in the state store.
-func (s *Store) areaUpdateTxn(tx *memdb.Txn, idx uint64, area *structs.Area) error {
+func (s *Store) areaUpdateTxn(tx *txn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
 	}
@@ -251,7 +249,7 @@ func (s *Store) AreaList(ws memdb.WatchSet) (uint64, structs.Areas, error) {
 }
 
 // areaListTxn is used to list out all of the areas in the state store.
-func (s *Store) areaListTxn(tx *memdb.Txn, ws memdb.WatchSet) (structs.Areas, error) {
+func (s *Store) areaListTxn(tx *txn, ws memdb.WatchSet) (structs.Areas, error) {
 	// Query all of the areas in the state store.
 	iter, err := tx.Get("areas", "id")
 	if err != nil {
@@ -271,20 +269,19 @@ func (s *Store) areaListTxn(tx *memdb.Txn, ws memdb.WatchSet) (structs.Areas, er
 // AreaDelete is used to remove an existing areas from the state store. If
 // the area does not exist this is a no-op and no error is returned.
 func (s *Store) AreaDelete(idx uint64, areaID types.AreaID) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	if err := s.areaDeleteTxn(tx, idx, areaID); err != nil {
 		return err
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // areaDeleteTxn is used to delete an area from the state store within
 // an existing transaction.
-func (s *Store) areaDeleteTxn(tx *memdb.Txn, idx uint64, areaID types.AreaID) error {
+func (s *Store) areaDeleteTxn(tx *txn, idx uint64, areaID types.AreaID) error {
 	// Look up the existing area.
 	area, err := tx.First("areas", "id", areaID)
 	if err != nil {

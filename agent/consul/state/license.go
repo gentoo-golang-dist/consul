@@ -75,18 +75,19 @@ func (s *Store) License(ws memdb.WatchSet) (uint64, *structs.StoredLicense, erro
 
 // LicenseSet is used to set the current License Blob.
 func (s *Store) LicenseSet(idx uint64, lic *structs.StoredLicense) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
-	s.licenseSetTxn(idx, tx, lic)
+	if err := s.licenseSetTxn(idx, tx, lic); err != nil {
+		return err
+	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // LicenseCAS performs a check-and-set operation to update the stored license
 func (s *Store) LicenseCAS(idx, cidx uint64, lic *structs.StoredLicense) (bool, error) {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	// Check for an existing license
@@ -103,13 +104,15 @@ func (s *Store) LicenseCAS(idx, cidx uint64, lic *structs.StoredLicense) (bool, 
 		return false, nil
 	}
 
-	s.licenseSetTxn(idx, tx, lic)
+	if err := s.licenseSetTxn(idx, tx, lic); err != nil {
+		return false, err
+	}
 
-	tx.Commit()
-	return true, nil
+	err = tx.Commit()
+	return err == nil, err
 }
 
-func (s *Store) licenseSetTxn(idx uint64, tx *memdb.Txn, lic *structs.StoredLicense) error {
+func (s *Store) licenseSetTxn(idx uint64, tx *txn, lic *structs.StoredLicense) error {
 	// Check for an existing license
 	existing, err := tx.First("license", "id")
 	if err != nil {
@@ -132,7 +135,7 @@ func (s *Store) licenseSetTxn(idx uint64, tx *memdb.Txn, lic *structs.StoredLice
 
 // LicenseDelete removes the license from the state store
 func (s *Store) LicenseDelete(cidx uint64) (bool, error) {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(cidx)
 	defer tx.Abort()
 
 	existing, err := tx.First("license", "id")
@@ -149,6 +152,6 @@ func (s *Store) LicenseDelete(cidx uint64) (bool, error) {
 		return false, fmt.Errorf("failed to delete the license: %v", err)
 	}
 
-	tx.Commit()
-	return true, nil
+	err = tx.Commit()
+	return err == nil, err
 }

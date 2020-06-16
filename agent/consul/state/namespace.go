@@ -102,19 +102,18 @@ func (r *Restore) NamespaceDeletionStatus(status *agentpb.NamespaceDeletionStatu
 // This method is also used to mark a Namespace for deletion as that is really
 // just an update to set the DeletedAt field.
 func (s *Store) NamespaceWrite(idx uint64, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	if err := s.namespaceWriteTxn(tx, idx, ns, allowMissingPolicyAndRoleIDs); err != nil {
 		return err
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 func (s *Store) NamespaceBatchWrite(idx uint64, namespaces []*agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	for _, ns := range namespaces {
@@ -123,8 +122,7 @@ func (s *Store) NamespaceBatchWrite(idx uint64, namespaces []*agentpb.Namespace,
 		}
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // NamespaceRead will retrieve a single Namespace from the state store.
@@ -147,19 +145,18 @@ func (s *Store) NamespaceList(ws memdb.WatchSet) (uint64, []*agentpb.Namespace, 
 // data and should only be called after all the other data associated with a namespace
 // has been removed. If other data exists, this will fail to delete the Namespace.
 func (s *Store) NamespaceDelete(idx uint64, name string) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	if err := s.namespaceDeleteTxn(tx, idx, name); err != nil {
 		return err
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 func (s *Store) NamespaceBatchDelete(idx uint64, names []string) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	for _, name := range names {
@@ -168,8 +165,7 @@ func (s *Store) NamespaceBatchDelete(idx uint64, names []string) error {
 		}
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 func (s *Store) NamespaceListDeleted(ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
@@ -187,19 +183,18 @@ func (s *Store) NamespaceDeletionStatus(ws memdb.WatchSet, name string) (uint64,
 }
 
 func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, name string, datacenter string, status *agentpb.NamespaceDatacenterDeletionStatus) error {
-	tx := s.db.Txn(true)
+	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
 	if err := s.namespaceDeletionStatusUpdateTxn(tx, idx, name, datacenter, status); err != nil {
 		return err
 	}
 
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // namespaceWriteTxn is the inner method used to create or update a single Namespace in the store.
-func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
+func (s *Store) namespaceWriteTxn(tx *txn, idx uint64, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	existingRaw, err := tx.First(namespaceTableName, "id", ns.Name)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
@@ -266,7 +261,7 @@ func (s *Store) namespaceWriteTxn(tx *memdb.Txn, idx uint64, ns *agentpb.Namespa
 }
 
 // namespaceReadTxn is the inner method used to retrieve a single Namespace from the store.
-func (s *Store) namespaceReadTxn(tx *memdb.Txn, ws memdb.WatchSet, name string) (uint64, *agentpb.Namespace, error) {
+func (s *Store) namespaceReadTxn(tx *txn, ws memdb.WatchSet, name string) (uint64, *agentpb.Namespace, error) {
 	// Retrieve the namespace.
 	watchCh, ns, err := tx.FirstWatch(namespaceTableName, "id", name)
 	if err != nil {
@@ -287,7 +282,7 @@ func (s *Store) namespaceReadTxn(tx *memdb.Txn, ws memdb.WatchSet, name string) 
 }
 
 // namespaceListTxn is the inner method used to retrieve all the Namespaces from the store.
-func (s *Store) namespaceListTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
+func (s *Store) namespaceListTxn(tx *txn, ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
 	iter, err := tx.Get(namespaceTableName, "id")
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -309,7 +304,7 @@ func (s *Store) namespaceListTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*a
 	return idx, result, nil
 }
 
-func (s *Store) namespaceListDeletedTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
+func (s *Store) namespaceListDeletedTxn(tx *txn, ws memdb.WatchSet) (uint64, []*agentpb.Namespace, error) {
 	iter, err := tx.Get(namespaceTableName, "deleted", true)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -329,7 +324,7 @@ func (s *Store) namespaceListDeletedTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint6
 	return idx, result, nil
 }
 
-func (s *Store) namespaceDeletionStatusTxn(tx *memdb.Txn, ws memdb.WatchSet, name string) (uint64, *agentpb.NamespaceDeletionStatus, error) {
+func (s *Store) namespaceDeletionStatusTxn(tx *txn, ws memdb.WatchSet, name string) (uint64, *agentpb.NamespaceDeletionStatus, error) {
 	watchCh, raw, err := tx.FirstWatch(namespaceDeletionsTableName, "id", name)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace deletion lookup: %v", err)
@@ -345,7 +340,7 @@ func (s *Store) namespaceDeletionStatusTxn(tx *memdb.Txn, ws memdb.WatchSet, nam
 	return status.ModifyIndex, status, nil
 }
 
-func (s *Store) namespaceDeletionStatusUpdateTxn(tx *memdb.Txn, idx uint64, name string, datacenter string, status *agentpb.NamespaceDatacenterDeletionStatus) error {
+func (s *Store) namespaceDeletionStatusUpdateTxn(tx *txn, idx uint64, name string, datacenter string, status *agentpb.NamespaceDatacenterDeletionStatus) error {
 	_, existing, err := s.namespaceDeletionStatusTxn(tx, nil, name)
 	if err != nil {
 		return err
@@ -379,7 +374,7 @@ func (s *Store) namespaceDeletionStatusUpdateTxn(tx *memdb.Txn, idx uint64, name
 	return nil
 }
 
-func (s *Store) namespaceDeletionStatusListTxn(tx *memdb.Txn, ws memdb.WatchSet) (uint64, []*agentpb.NamespaceDeletionStatus, error) {
+func (s *Store) namespaceDeletionStatusListTxn(tx *txn, ws memdb.WatchSet) (uint64, []*agentpb.NamespaceDeletionStatus, error) {
 	iter, err := tx.Get(namespaceDeletionsTableName, "id")
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace deletion status listing: %v", err)
@@ -399,7 +394,7 @@ func (s *Store) namespaceDeletionStatusListTxn(tx *memdb.Txn, ws memdb.WatchSet)
 
 // namespaceDeleteTxn is the inner method used to delete a namespace. This should only be called
 // after all the data associated with the Namespace has been deleted.
-func (s *Store) namespaceDeleteTxn(tx *memdb.Txn, idx uint64, name string) error {
+func (s *Store) namespaceDeleteTxn(tx *txn, idx uint64, name string) error {
 	existing, err := tx.First(namespaceTableName, "id", name)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
@@ -439,7 +434,7 @@ func (s *Store) namespaceDeleteTxn(tx *memdb.Txn, idx uint64, name string) error
 	return nil
 }
 
-func (s *Store) validateNamespaceExistence(tx *memdb.Txn, name string) error {
+func (s *Store) validateNamespaceExistence(tx *txn, name string) error {
 	if name == agentpb.NamespaceDefaultName {
 		return nil
 	}
@@ -466,9 +461,9 @@ func (s *Store) allowNamespaceDelete(ns *agentpb.Namespace) error {
 	return nil
 }
 
-func (s *Store) resolveNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
+func (s *Store) resolveNamespaceACLLinks(tx *txn, ns *agentpb.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	if ns.ACLs != nil {
-		_, err := s.resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *memdb.Txn, policyID string) (string, error) {
+		_, err := s.resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *txn, policyID string) (string, error) {
 			policy, err := s.getPolicyWithTxn(tx, nil, policyID, s.aclPolicyGetByID, nil)
 
 			if err != nil {
@@ -489,7 +484,7 @@ func (s *Store) resolveNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace, a
 			return err
 		}
 
-		_, err = s.resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *memdb.Txn, roleID string) (string, error) {
+		_, err = s.resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *txn, roleID string) (string, error) {
 			role, err := s.getRoleWithTxn(tx, nil, roleID, s.aclRoleGetByID, structs.DefaultEnterpriseMeta())
 
 			if err != nil {
@@ -514,12 +509,12 @@ func (s *Store) resolveNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace, a
 	return nil
 }
 
-func (s *Store) fixupNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace) (*agentpb.Namespace, error) {
+func (s *Store) fixupNamespaceACLLinks(tx *txn, ns *agentpb.Namespace) (*agentpb.Namespace, error) {
 	if ns.ACLs == nil {
 		return ns, nil
 	}
 
-	fixedPolicies, policiesModified, err := s.fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *memdb.Txn, policyID string) (string, error) {
+	fixedPolicies, policiesModified, err := s.fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *txn, policyID string) (string, error) {
 		policy, err := s.getPolicyWithTxn(tx, nil, policyID, s.aclPolicyGetByID, nil)
 
 		if err != nil {
@@ -536,7 +531,7 @@ func (s *Store) fixupNamespaceACLLinks(tx *memdb.Txn, ns *agentpb.Namespace) (*a
 		return nil, err
 	}
 
-	fixedRoles, rolesModified, err := s.fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *memdb.Txn, roleID string) (string, error) {
+	fixedRoles, rolesModified, err := s.fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *txn, roleID string) (string, error) {
 		role, err := s.getRoleWithTxn(tx, nil, roleID, s.aclRoleGetByID, structs.DefaultEnterpriseMeta())
 
 		if err != nil {

@@ -3,13 +3,14 @@
 package state
 
 import (
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestStateStore_GC_Namespaced(t *testing.T) {
@@ -441,7 +442,7 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 
 	// Now reap the tombstones and make sure we get the latest index
 	// since there are no matching keys.
-	if err := s.ReapTombstones(6); err != nil {
+	if err := s.ReapTombstones(8, 6); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	idx, _, err = s.KVSList(nil, "foo/bar/baz", nil)
@@ -533,7 +534,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 
 	// Now reap the tombstone and watch the index revert to the remaining
 	// foo/bar key's index.
-	if err := s.ReapTombstones(4); err != nil {
+	if err := s.ReapTombstones(5, 4); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	idx, _, err = s.KVSList(nil, "foo", &fooMeta)
@@ -615,7 +616,7 @@ func TestStateStore_KVSDeleteCAS_Namespaced(t *testing.T) {
 
 	// Now reap the tombstone and watch the index move up to the namespace
 	// index since there are no matching keys.
-	if err := s.ReapTombstones(4); err != nil {
+	if err := s.ReapTombstones(6, 4); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	idx, _, err = s.KVSList(nil, "bar", &fooMeta)
@@ -886,7 +887,7 @@ func TestStateStore_KVSDeleteTree_Namespaced(t *testing.T) {
 
 	// Now reap the tombstones and watch the index revert to the remaining
 	// foo/zorp key's index.
-	if err := s.ReapTombstones(5); err != nil {
+	if err := s.ReapTombstones(6, 5); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	idx, _, err = s.KVSList(nil, "foo", &fooMeta)
@@ -1144,7 +1145,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 	defer snap.Close()
 
 	// Alter the real state store, reaping tombstones across two namespaces
-	if err := s.ReapTombstones(6); err != nil {
+	if err := s.ReapTombstones(7, 6); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	idx, _, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
@@ -1202,7 +1203,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 		// Make sure it reaps correctly. We should still get a 4 for
 		// the index here because it will be using the last index from
 		// the tombstone table.
-		if err := s.ReapTombstones(6); err != nil {
+		if err := s.ReapTombstones(7, 6); err != nil {
 			t.Fatalf("err: %s", err)
 		}
 		idx, _, err = s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
