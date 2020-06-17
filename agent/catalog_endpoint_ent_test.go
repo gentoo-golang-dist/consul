@@ -173,7 +173,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 		var reply structs.IndexedNodeServices
 		require.NoError(t, a.RPC("Catalog.NodeServices", &req, &reply))
 
-		for svcID, _ := range reply.NodeServices.Services {
+		for svcID := range reply.NodeServices.Services {
 			if svcID == svc {
 				if !exists {
 					require.Failf(t, "Service exists in namespace foo when it shouldn't", "Service: %q, Services: %+v", svc, reply.NodeServices.Services)
@@ -532,9 +532,9 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               struct{}{},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               struct{}{},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): struct{}{},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -556,10 +556,10 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               struct{}{},
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):               struct{}{},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               struct{}{},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): struct{}{},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):               {},
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -581,9 +581,9 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               struct{}{},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               struct{}{},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): struct{}{},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})

@@ -47,8 +47,8 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 		Name: "acl-policy-defaults",
 		ACLs: &agentpb.NamespaceACLConfig{
 			PolicyDefaults: []agentpb.ACLLink{
-				agentpb.ACLLink{ID: testPolicyID_A},
-				agentpb.ACLLink{ID: testPolicyID_C},
+				{ID: testPolicyID_A},
+				{ID: testPolicyID_C},
 			},
 		},
 		CreateIndex: 6,
@@ -60,8 +60,8 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 		Name: "acl-role-defaults",
 		ACLs: &agentpb.NamespaceACLConfig{
 			RoleDefaults: []agentpb.ACLLink{
-				agentpb.ACLLink{ID: testRoleID_A},
-				agentpb.ACLLink{ID: testRoleID_B},
+				{ID: testRoleID_A},
+				{ID: testRoleID_B},
 			},
 		},
 		CreateIndex: 7,
@@ -73,12 +73,12 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 		Name: "acl-role-and-policy-defaults",
 		ACLs: &agentpb.NamespaceACLConfig{
 			PolicyDefaults: []agentpb.ACLLink{
-				agentpb.ACLLink{ID: testPolicyID_A},
-				agentpb.ACLLink{ID: testPolicyID_C},
+				{ID: testPolicyID_A},
+				{ID: testPolicyID_C},
 			},
 			RoleDefaults: []agentpb.ACLLink{
-				agentpb.ACLLink{ID: testRoleID_A},
-				agentpb.ACLLink{ID: testRoleID_B},
+				{ID: testRoleID_A},
+				{ID: testRoleID_B},
 			},
 		},
 		CreateIndex: 8,
@@ -279,10 +279,10 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{ID: testPolicyID_A},
+					{ID: testPolicyID_A},
 				},
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{ID: testRoleID_A},
+					{ID: testRoleID_A},
 				},
 			},
 		}, false)
@@ -312,7 +312,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{Name: "node-read"},
+					{Name: "node-read"},
 				},
 			},
 		}, false)
@@ -328,7 +328,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
+					{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
 				},
 			},
 		}, false)
@@ -344,7 +344,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{Name: "node-read-role"},
+					{Name: "node-read-role"},
 				},
 			},
 		}, false)
@@ -360,7 +360,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			Name: "foo",
 			ACLs: &agentpb.NamespaceACLConfig{
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
+					{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
 				},
 			},
 		}, false)

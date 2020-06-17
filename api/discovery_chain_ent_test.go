@@ -37,7 +37,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Protocol:    "tcp",
 				StartNode:   "resolver:web.foo.dc1",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc1": &DiscoveryGraphNode{
+					"resolver:web.foo.dc1": {
 						Type: DiscoveryGraphNodeTypeResolver,
 						Name: "web.foo.dc1",
 						Resolver: &DiscoveryResolver{
@@ -48,7 +48,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc1": &DiscoveryTarget{
+					"web.foo.dc1": {
 						ID:         "web.foo.dc1",
 						Service:    "web",
 						Namespace:  "foo",
@@ -77,7 +77,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Protocol:    "tcp",
 				StartNode:   "resolver:web.foo.dc2",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc2": &DiscoveryGraphNode{
+					"resolver:web.foo.dc2": {
 						Type: DiscoveryGraphNodeTypeResolver,
 						Name: "web.foo.dc2",
 						Resolver: &DiscoveryResolver{
@@ -88,7 +88,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc2": &DiscoveryTarget{
+					"web.foo.dc2": {
 						ID:         "web.foo.dc2",
 						Service:    "web",
 						Namespace:  "foo",
@@ -125,7 +125,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Protocol:    "tcp",
 				StartNode:   "resolver:web.foo.dc1",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc1": &DiscoveryGraphNode{
+					"resolver:web.foo.dc1": {
 						Type: DiscoveryGraphNodeTypeResolver,
 						Name: "web.foo.dc1",
 						Resolver: &DiscoveryResolver{
@@ -135,7 +135,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc1": &DiscoveryTarget{
+					"web.foo.dc1": {
 						ID:         "web.foo.dc1",
 						Service:    "web",
 						Namespace:  "foo",
@@ -170,7 +170,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				CustomizationHash: "98809527",
 				StartNode:         "resolver:web.foo.dc2",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc2": &DiscoveryGraphNode{
+					"resolver:web.foo.dc2": {
 						Type: DiscoveryGraphNodeTypeResolver,
 						Name: "web.foo.dc2",
 						Resolver: &DiscoveryResolver{
@@ -180,7 +180,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc2": &DiscoveryTarget{
+					"web.foo.dc2": {
 						ID:         "web.foo.dc2",
 						Service:    "web",
 						Namespace:  "foo",

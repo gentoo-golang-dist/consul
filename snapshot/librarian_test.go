@@ -35,7 +35,7 @@ func (l *testLibrarian) Delete(id SnapshotID) error {
 	l.Lock()
 	defer l.Unlock()
 
-	for i, _ := range l.snaps {
+	for i := range l.snaps {
 		if l.snaps[i] == id {
 			l.snaps = append(l.snaps[:i], l.snaps[i+1:]...)
 			return nil

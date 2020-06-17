@@ -118,10 +118,10 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				ID:   testRoleReadID,
 				Name: "role1",
 				Policies: []structs.ACLRolePolicyLink{
-					structs.ACLRolePolicyLink{
+					{
 						ID: testPolicyOperatorReadID,
 					},
-					structs.ACLRolePolicyLink{
+					{
 						ID: testPolicyACLReadID,
 					},
 				},
@@ -130,10 +130,10 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				ID:   testRoleWriteID,
 				Name: "role2",
 				Policies: []structs.ACLRolePolicyLink{
-					structs.ACLRolePolicyLink{
+					{
 						ID: testPolicyOperatorWriteID,
 					},
-					structs.ACLRolePolicyLink{
+					{
 						ID: testPolicyACLWriteID,
 					},
 				},
@@ -154,7 +154,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				SecretID:    testTokenOperatorReadSecret,
 				Description: "operator read",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyOperatorReadID,
 					},
 				},
@@ -164,7 +164,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				SecretID:    testTokenOperatorWriteSecret,
 				Description: "operator write",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyOperatorWriteID,
 					},
 				},
@@ -174,7 +174,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				SecretID:    testTokenACLReadSecret,
 				Description: "acl read",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyACLReadID,
 					},
 				},
@@ -184,7 +184,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				SecretID:    testTokenACLDenySecret,
 				Description: "acl deny",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyACLDenyID,
 					},
 				},
@@ -194,7 +194,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				SecretID:    testTokenNSServiceReadSecret,
 				Description: "foo-service-ro",
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: testPolicyNamespacedServiceReadID,
 					},
 				},
@@ -212,28 +212,28 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 
 	req := agentpb.NamespaceRaftWriteRequest{
 		Namespaces: []*agentpb.Namespace{
-			&agentpb.Namespace{
+			{
 				Name:        "default",
 				Description: "This is the default namespace",
 			},
-			&agentpb.Namespace{
+			{
 				Name:        "foo",
 				Description: "foo",
 				Meta: map[string]string{
 					"foo": "bar",
 				},
 			},
-			&agentpb.Namespace{
+			{
 				Name:        "bar",
 				Description: "bar",
 				ACLs: &agentpb.NamespaceACLConfig{
 					PolicyDefaults: []agentpb.ACLLink{
-						agentpb.ACLLink{
+						{
 							ID: testPolicyOperatorReadID,
 						},
 					},
 					RoleDefaults: []agentpb.ACLLink{
-						agentpb.ACLLink{
+						{
 							ID: testRoleReadID,
 						},
 					},
@@ -368,7 +368,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		// immediately with incorrect results.
 		_, err = s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
 			Namespaces: []*agentpb.Namespace{
-				&agentpb.Namespace{
+				{
 					Name: "baz",
 				},
 			},
@@ -378,7 +378,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		time.AfterFunc(250*time.Millisecond, func() {
 			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
 				Namespaces: []*agentpb.Namespace{
-					&agentpb.Namespace{
+					{
 						Name:        "foo",
 						Description: "Updated",
 					},
@@ -505,8 +505,8 @@ func TestNamespaceRPC_Write(t *testing.T) {
 				Name:        "CrEaTeD",
 				Description: "created",
 				ACLs: &agentpb.NamespaceACLConfig{
-					PolicyDefaults: []agentpb.ACLLink{agentpb.ACLLink{Name: "operator-read"}},
-					RoleDefaults:   []agentpb.ACLLink{agentpb.ACLLink{Name: "role1"}},
+					PolicyDefaults: []agentpb.ACLLink{{Name: "operator-read"}},
+					RoleDefaults:   []agentpb.ACLLink{{Name: "role1"}},
 				},
 			},
 			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
@@ -560,7 +560,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 				Name: "no-such-policy",
 				ACLs: &agentpb.NamespaceACLConfig{
 					PolicyDefaults: []agentpb.ACLLink{
-						agentpb.ACLLink{
+						{
 							Name: "d17b6cbb-f0b5-48bb-a3da-ba4afe2f8bea",
 						},
 					},
@@ -581,7 +581,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 				Name: "no-such-role",
 				ACLs: &agentpb.NamespaceACLConfig{
 					RoleDefaults: []agentpb.ACLLink{
-						agentpb.ACLLink{
+						{
 							Name: "d17b6cbb-f0b5-48bb-a3da-ba4afe2f8bea",
 						},
 					},
@@ -602,8 +602,8 @@ func TestNamespaceRPC_Write(t *testing.T) {
 				Name:        "foo",
 				Description: "updated foo namespace",
 				ACLs: &agentpb.NamespaceACLConfig{
-					PolicyDefaults: []agentpb.ACLLink{agentpb.ACLLink{Name: "operator-read"}},
-					RoleDefaults:   []agentpb.ACLLink{agentpb.ACLLink{Name: "role1"}},
+					PolicyDefaults: []agentpb.ACLLink{{Name: "operator-read"}},
+					RoleDefaults:   []agentpb.ACLLink{{Name: "role1"}},
 				},
 			},
 			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
@@ -879,7 +879,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 		time.AfterFunc(250*time.Millisecond, func() {
 			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
 				Namespaces: []*agentpb.Namespace{
-					&agentpb.Namespace{
+					{
 						Name:        "foo",
 						Description: "Updated",
 					},

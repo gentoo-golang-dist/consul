@@ -53,7 +53,7 @@ func print(ns *api.Namespace, ui cli.Ui, showMeta bool, showName bool) {
 		maxKeyLength := 0
 
 		// determine sizing for the key and value fields
-		for k, _ := range ns.Meta {
+		for k := range ns.Meta {
 			keyLength := len(k)
 
 			if keyLength > maxKeyLength {

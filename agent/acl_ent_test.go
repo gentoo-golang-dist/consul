@@ -39,49 +39,49 @@ var (
 	serviceROBarSecret = "a6d6d434-2981-4d8d-b95b-3a20db534e3b"
 
 	testNSTokens = map[string]testToken{
-		serviceRWFooSecret: testToken{
+		serviceRWFooSecret: {
 			token: structs.ACLToken{
 				AccessorID: "58155ae6-f6f2-4e0e-b601-10b87aeb17b6",
 				SecretID:   serviceRWFooSecret,
 			},
 			rules: ruleServiceWriteFoo,
 		},
-		serviceRWBarSecret: testToken{
+		serviceRWBarSecret: {
 			token: structs.ACLToken{
 				AccessorID: "f873f329-fb87-4d76-aec2-8c2411b25951",
 				SecretID:   serviceRWBarSecret,
 			},
 			rules: ruleServiceWriteBar,
 		},
-		serviceRWAllSecret: testToken{
+		serviceRWAllSecret: {
 			token: structs.ACLToken{
 				AccessorID: "688e5029-e9ef-47f5-ad77-4a5f19a8be2b",
 				SecretID:   serviceRWAllSecret,
 			},
 			rules: ruleServiceWriteAll,
 		},
-		serviceROFooSecret: testToken{
+		serviceROFooSecret: {
 			token: structs.ACLToken{
 				AccessorID: "056fde89-cc00-49da-8b94-2c56ee6a83e6",
 				SecretID:   serviceROFooSecret,
 			},
 			rules: ruleServiceReadFoo,
 		},
-		serviceROBarSecret: testToken{
+		serviceROBarSecret: {
 			token: structs.ACLToken{
 				AccessorID: "ff440b49-2883-4e5f-bf95-1870e055c7b5",
 				SecretID:   serviceROBarSecret,
 			},
 			rules: ruleServiceReadBar,
 		},
-		nodeRWSecret: testToken{
+		nodeRWSecret: {
 			token: structs.ACLToken{
 				AccessorID: "043960a9-d0d5-486f-bab5-556e01c33c0d",
 				SecretID:   nodeRWSecret,
 			},
 			rules: ruleNodeWrite,
 		},
-		nodeROSecret: testToken{
+		nodeROSecret: {
 			token: structs.ACLToken{
 				AccessorID: "9d54fbe2-4e8b-427b-83b4-b1672598722d",
 				SecretID:   nodeROSecret,

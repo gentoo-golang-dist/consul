@@ -47,7 +47,7 @@ func TestAgent_Enterprise_InferNamespace(t *testing.T) {
 
 	tok, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(tok *structs.ACLToken) {
 		tok.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{ID: policy.ID},
+			{ID: policy.ID},
 		}
 		tok.Namespace = "foo"
 	})

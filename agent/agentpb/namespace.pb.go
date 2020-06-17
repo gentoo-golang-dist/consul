@@ -1174,7 +1174,7 @@ func (m *Namespace) MarshalTo(dAtA []byte) (int, error) {
 		i += n17
 	}
 	if len(m.Meta) > 0 {
-		for k, _ := range m.Meta {
+		for k := range m.Meta {
 			dAtA[i] = 0x22
 			i++
 			v := m.Meta[k]
@@ -1245,7 +1245,7 @@ func (m *NamespaceDeletionStatus) MarshalTo(dAtA []byte) (int, error) {
 		i += n19
 	}
 	if len(m.Statuses) > 0 {
-		for k, _ := range m.Statuses {
+		for k := range m.Statuses {
 			dAtA[i] = 0x1a
 			i++
 			v := m.Statuses[k]

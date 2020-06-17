@@ -272,7 +272,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 	var foundLeader, foundStandby bool
-	for id, _ := range services {
+	for id := range services {
 		if !strings.HasPrefix(id, "consul-snapshot:") {
 			continue
 		}

@@ -521,10 +521,10 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 	versionedSubsetsOpt := func() resolverOpt {
 		return func(res *structs.ServiceResolverConfigEntry) {
 			res.Subsets = map[string]structs.ServiceResolverSubset{
-				"v1": structs.ServiceResolverSubset{
+				"v1": {
 					Filter: "Service.Meta.version == v1",
 				},
-				"v2": structs.ServiceResolverSubset{
+				"v2": {
 					Filter: "Service.Meta.version == v2",
 				},
 			}
@@ -534,7 +534,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 	failoverOpt := func(service, namespace, subset string) resolverOpt {
 		return func(res *structs.ServiceResolverConfigEntry) {
 			res.Failover = map[string]structs.ServiceResolverFailover{
-				"*": structs.ServiceResolverFailover{
+				"*": {
 					Service:       service,
 					Namespace:     namespace,
 					ServiceSubset: subset,
@@ -629,7 +629,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 	cases := map[string]tcase{
 		// ensures we don't pickup the default proto for the same named
 		// service in the default namespace
-		"splitter fails without default protocol": tcase{
+		"splitter fails without default protocol": {
 			entries: []structs.ConfigEntry{
 				// this is in the wrong ns and wont count
 				serviceDefaults("main", "default", "http"),
@@ -643,7 +643,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectGraphErr: true,
 		},
 		// ensures that we do find the service config and use it from our own ns
-		"splitter works with http protocol": tcase{
+		"splitter works with http protocol": {
 			entries: []structs.ConfigEntry{
 				// loses out to service-defaults
 				proxyConfig("tcp"),
@@ -656,7 +656,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 		},
 		// basic test for namespaced defaults/splitter/resolver
-		"splitter works with http protocol (from proxy-defaults)": tcase{
+		"splitter works with http protocol (from proxy-defaults)": {
 			entries: []structs.ConfigEntry{
 				proxyConfig("http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
@@ -668,7 +668,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		},
 		// ensures that validating the router finds the correct
 		// service defaults and fails it.
-		"router fails with tcp protocol": tcase{
+		"router fails with tcp protocol": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "tcp"),
 				serviceDefaults("main", "bar", "tcp"),
@@ -682,7 +682,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		},
 		// ensures that we pickup on the inconsistent protocols when resolving
 		// the route destinations across namespaces.
-		"router fails with inconsistent protocol of destination": tcase{
+		"router fails with inconsistent protocol of destination": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				serviceDefaults("main", "bar", "tcp"),
@@ -698,7 +698,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		// ensures that splitter in namespace X that "links" to a service/resolver
 		// in namespace Y prevents removal of the service defaults entry that types
 		// the traffic as http. This change would disable the advanced routing
-		"cannot remove default protocol after splitter created": tcase{
+		"cannot remove default protocol after splitter created": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
@@ -717,7 +717,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		},
 		// ensures that the global proxy defaults cannot be removed when a splitter is relying
 		// on that for the protocol to gain advanced routing features
-		"cannot remove global default protocol after splitter created": tcase{
+		"cannot remove global default protocol after splitter created": {
 			entries: []structs.ConfigEntry{
 				proxyConfig("http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
@@ -729,7 +729,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
-		"can remove global default protocol after splitter created if service default overrides it": tcase{
+		"can remove global default protocol after splitter created if service default overrides it": {
 			entries: []structs.ConfigEntry{
 				proxyConfig("http"),
 				serviceDefaults("main", "foo", "http"),
@@ -740,7 +740,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, nil)
 			},
 		},
-		"cannot change to tcp protocol after splitter created": tcase{
+		"cannot change to tcp protocol after splitter created": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
@@ -753,7 +753,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
-		"cannot remove default protocol after router created": tcase{
+		"cannot remove default protocol after router created": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
@@ -765,7 +765,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
-		"cannot change to tcp protocol after router created": tcase{
+		"cannot change to tcp protocol after router created": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
@@ -779,7 +779,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectGraphErr: true,
 		},
 		// /////////////////////////////////////////////////
-		"cannot split to a service using tcp": tcase{
+		"cannot split to a service using tcp": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				serviceDefaults("other", "bar", "tcp"),
@@ -796,7 +796,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
-		"cannot route to a service using tcp": tcase{
+		"cannot route to a service using tcp": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "http"),
 				serviceDefaults("main", "bar", "tcp"),
@@ -809,7 +809,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectGraphErr: true,
 		},
 		// /////////////////////////////////////////////////
-		"cannot failover to a service using a different protocol": tcase{
+		"cannot failover to a service using a different protocol": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "grpc"),
 				serviceDefaults("other", "bar", "tcp"),
@@ -822,7 +822,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
-		"cannot redirect to a service using a different protocol": tcase{
+		"cannot redirect to a service using a different protocol": {
 			entries: []structs.ConfigEntry{
 				serviceDefaults("main", "foo", "grpc"),
 				serviceDefaults("other", "foo", "grpc"),
@@ -837,7 +837,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectGraphErr: true,
 		},
 		// /////////////////////////////////////////////////
-		"redirect to a subset that does exist is fine": tcase{
+		"redirect to a subset that does exist is fine": {
 			entries: []structs.ConfigEntry{
 				genResolver("other", "bar", versionedSubsetsOpt()),
 			},
@@ -846,7 +846,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
 			},
 		},
-		"cannot redirect to a subset that does not exist": tcase{
+		"cannot redirect to a subset that does not exist": {
 			entries: []structs.ConfigEntry{
 				genResolver("other", "bar", versionedSubsetsOpt()),
 			},
@@ -858,7 +858,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectGraphErr: true,
 		},
 		// /////////////////////////////////////////////////
-		"cannot introduce circular resolver redirect": tcase{
+		"cannot introduce circular resolver redirect": {
 			entries: []structs.ConfigEntry{
 				genResolver("other", "bar", redirectOpt("main", "foo", "")),
 			},
@@ -869,7 +869,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			expectErr:      `detected circular resolver redirect`,
 			expectGraphErr: true,
 		},
-		"cannot introduce circular split": tcase{
+		"cannot introduce circular split": {
 			entries: []structs.ConfigEntry{
 				proxyConfig("http"),
 				serviceSplitter("other", "bar", func(splitter *structs.ServiceSplitterConfigEntry) {

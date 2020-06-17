@@ -44,11 +44,11 @@ func TestNamespaceUpdate(t *testing.T) {
 	require.NoError(t, err)
 	policy3, _, err := client.ACL().PolicyCreate(&api.ACLPolicy{Name: "policy3", Rules: `acl = "write"`}, wopts)
 	require.NoError(t, err)
-	role1, _, err := client.ACL().RoleCreate(&api.ACLRole{Name: "role1", ServiceIdentities: []*api.ACLServiceIdentity{&api.ACLServiceIdentity{ServiceName: "web"}}}, wopts)
+	role1, _, err := client.ACL().RoleCreate(&api.ACLRole{Name: "role1", ServiceIdentities: []*api.ACLServiceIdentity{{ServiceName: "web"}}}, wopts)
 	require.NoError(t, err)
-	role2, _, err := client.ACL().RoleCreate(&api.ACLRole{Name: "role2", ServiceIdentities: []*api.ACLServiceIdentity{&api.ACLServiceIdentity{ServiceName: "api"}}}, wopts)
+	role2, _, err := client.ACL().RoleCreate(&api.ACLRole{Name: "role2", ServiceIdentities: []*api.ACLServiceIdentity{{ServiceName: "api"}}}, wopts)
 	require.NoError(t, err)
-	role3, _, err := client.ACL().RoleCreate(&api.ACLRole{Name: "role3", ServiceIdentities: []*api.ACLServiceIdentity{&api.ACLServiceIdentity{ServiceName: "another"}}}, wopts)
+	role3, _, err := client.ACL().RoleCreate(&api.ACLRole{Name: "role3", ServiceIdentities: []*api.ACLServiceIdentity{{ServiceName: "another"}}}, wopts)
 	require.NoError(t, err)
 
 	args := []string{
@@ -78,12 +78,12 @@ func TestNamespaceUpdate(t *testing.T) {
 	require.Equal(t, expectedMeta, ns.Meta)
 
 	expectedPolicyLinks := []api.ACLLink{
-		api.ACLLink{ID: policy1.ID, Name: policy1.Name},
-		api.ACLLink{ID: policy2.ID, Name: policy2.Name},
+		{ID: policy1.ID, Name: policy1.Name},
+		{ID: policy2.ID, Name: policy2.Name},
 	}
 	expectedRoleLinks := []api.ACLLink{
-		api.ACLLink{ID: role1.ID, Name: role1.Name},
-		api.ACLLink{ID: role2.ID, Name: role2.Name},
+		{ID: role1.ID, Name: role1.Name},
+		{ID: role2.ID, Name: role2.Name},
 	}
 
 	require.NotNil(t, ns.ACLs)
@@ -120,14 +120,14 @@ func TestNamespaceUpdate(t *testing.T) {
 	require.Equal(t, expectedMeta, ns.Meta)
 
 	expectedPolicyLinks = []api.ACLLink{
-		api.ACLLink{ID: policy1.ID, Name: policy1.Name},
-		api.ACLLink{ID: policy2.ID, Name: policy2.Name},
-		api.ACLLink{ID: policy3.ID, Name: policy3.Name},
+		{ID: policy1.ID, Name: policy1.Name},
+		{ID: policy2.ID, Name: policy2.Name},
+		{ID: policy3.ID, Name: policy3.Name},
 	}
 	expectedRoleLinks = []api.ACLLink{
-		api.ACLLink{ID: role1.ID, Name: role1.Name},
-		api.ACLLink{ID: role2.ID, Name: role2.Name},
-		api.ACLLink{ID: role3.ID, Name: role3.Name},
+		{ID: role1.ID, Name: role1.Name},
+		{ID: role2.ID, Name: role2.Name},
+		{ID: role3.ID, Name: role3.Name},
 	}
 
 	require.NotNil(t, ns.ACLs)
@@ -158,10 +158,10 @@ func TestNamespaceUpdate(t *testing.T) {
 	}
 	require.Equal(t, expectedMeta, ns.Meta)
 	expectedPolicyLinks = []api.ACLLink{
-		api.ACLLink{ID: policy1.ID, Name: policy1.Name},
+		{ID: policy1.ID, Name: policy1.Name},
 	}
 	expectedRoleLinks = []api.ACLLink{
-		api.ACLLink{ID: role1.ID, Name: role1.Name},
+		{ID: role1.ID, Name: role1.Name},
 	}
 
 	require.NotNil(t, ns.ACLs)

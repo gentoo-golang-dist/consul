@@ -19,7 +19,7 @@ func namespaceTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: namespaceTableName,
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,
@@ -28,7 +28,7 @@ func namespaceTableSchema() *memdb.TableSchema {
 					Lowercase: true,
 				},
 			},
-			"deleted": &memdb.IndexSchema{
+			"deleted": {
 				Name:         "deleted",
 				AllowMissing: false,
 				Unique:       false,
@@ -49,7 +49,7 @@ func namespaceDeletionsTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: namespaceDeletionsTableName,
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,

@@ -39,28 +39,28 @@ func TestACL_enforceEnterprise(t *testing.T) {
 	}
 
 	cases := []testCase{
-		testCase{
+		{
 			method:   "NamespaceRead",
 			resource: ResourceNamespace,
 			segment:  "foo",
 			access:   "read",
 			ret:      Deny,
 		},
-		testCase{
+		{
 			method:   "NamespaceRead",
 			resource: ResourceNamespace,
 			segment:  "foo",
 			access:   "read",
 			ret:      Allow,
 		},
-		testCase{
+		{
 			method:   "NamespaceWrite",
 			resource: ResourceNamespace,
 			segment:  "foo",
 			access:   "write",
 			ret:      Deny,
 		},
-		testCase{
+		{
 			method:   "NamespaceWrite",
 			resource: ResourceNamespace,
 			segment:  "foo",

@@ -65,7 +65,7 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 			Protocol:    "tcp",
 			StartNode:   "resolver:web.foo.dc1",
 			Nodes: map[string]*structs.DiscoveryGraphNode{
-				"resolver:web.foo.dc1": &structs.DiscoveryGraphNode{
+				"resolver:web.foo.dc1": {
 					Type: structs.DiscoveryGraphNodeTypeResolver,
 					Name: "web.foo.dc1",
 					Resolver: &structs.DiscoveryResolver{

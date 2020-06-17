@@ -22,7 +22,7 @@ EOF
 	}`
 
 	exp := &acl.Policy{PolicyRules: acl.PolicyRules{KeyPrefixes: []*acl.KeyRule{
-		&acl.KeyRule{
+		{
 			Prefix:         "foo/",
 			Policy:         acl.PolicyWrite,
 			EnterpriseRule: acl.EnterpriseRule{Sentinel: acl.Sentinel{Code: "\t\timport \"time\"\n\t\tmain = rule { has_suffix(key,\"svc\") }\n"}},
@@ -55,11 +55,11 @@ func TestACLPolicy_Sentinel_JSON(t *testing.T) {
     }`
 
 	exp := &acl.Policy{PolicyRules: acl.PolicyRules{KeyPrefixes: []*acl.KeyRule{
-		&acl.KeyRule{
+		{
 			Prefix: "",
 			Policy: acl.PolicyRead,
 		},
-		&acl.KeyRule{
+		{
 			Prefix:         "foo/",
 			Policy:         acl.PolicyWrite,
 			EnterpriseRule: acl.EnterpriseRule{Sentinel: acl.Sentinel{Code: "import \"time\"\n\t\tmain = rule { time.hour > 8 }"}},

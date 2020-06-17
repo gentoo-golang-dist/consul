@@ -13,7 +13,7 @@ func licenseTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: "license",
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: true,
 				Unique:       true,

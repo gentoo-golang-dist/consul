@@ -94,7 +94,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -102,7 +102,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 			},
 
 			// Node failure
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "",
 				Status:         api.HealthCritical,
@@ -110,7 +110,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 			},
 
 			// Match
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
@@ -146,7 +146,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -154,7 +154,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 			},
 
 			// Should ignore non-matching service
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -162,7 +162,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 			},
 
 			// Match
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
@@ -198,7 +198,7 @@ func TestCheckAlias_remotePassingWithoutChecksButWithService_Enterprise(t *testi
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -206,7 +206,7 @@ func TestCheckAlias_remotePassingWithoutChecksButWithService_Enterprise(t *testi
 			},
 
 			// Should ignore non-matching service
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -258,7 +258,7 @@ func TestCheckAlias_remotePassingWithoutChecksAndWithoutService_Enterprise(t *te
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -266,7 +266,7 @@ func TestCheckAlias_remotePassingWithoutChecksAndWithoutService_Enterprise(t *te
 			},
 
 			// Should ignore non-matching service
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -313,7 +313,7 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -321,7 +321,7 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 			},
 
 			// Should ignore non-matching service
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -329,14 +329,14 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 			},
 
 			// Match
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
 			},
 
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -372,7 +372,7 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -380,7 +380,7 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 			},
 
 			// Should ignore non-matching service
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -388,14 +388,14 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 			},
 
 			// Match
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
 			},
 
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthWarning,
@@ -430,7 +430,7 @@ func TestCheckAlias_remoteNodeOnlyPassing_Enterprise(t *testing.T) {
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -438,7 +438,7 @@ func TestCheckAlias_remoteNodeOnlyPassing_Enterprise(t *testing.T) {
 			},
 
 			// Should ignore any services
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -446,7 +446,7 @@ func TestCheckAlias_remoteNodeOnlyPassing_Enterprise(t *testing.T) {
 			},
 
 			// Match
-			&structs.HealthCheck{
+			{
 				Node:   "remote",
 				Status: api.HealthPassing,
 			},
@@ -479,7 +479,7 @@ func TestCheckAlias_remoteNodeOnlyCritical_Enterprise(t *testing.T) {
 	rpc.AddReply("Health.NodeChecks", structs.IndexedHealthChecks{
 		HealthChecks: []*structs.HealthCheck{
 			// Should ignore non-matching node
-			&structs.HealthCheck{
+			{
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
@@ -487,7 +487,7 @@ func TestCheckAlias_remoteNodeOnlyCritical_Enterprise(t *testing.T) {
 			},
 
 			// Should ignore any services
-			&structs.HealthCheck{
+			{
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
@@ -495,7 +495,7 @@ func TestCheckAlias_remoteNodeOnlyCritical_Enterprise(t *testing.T) {
 			},
 
 			// Match
-			&structs.HealthCheck{
+			{
 				Node:   "remote",
 				Status: api.HealthCritical,
 			},

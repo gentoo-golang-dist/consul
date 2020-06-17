@@ -280,7 +280,7 @@ func TestOperator_AreaGet(t *testing.T) {
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
-		for areaID, _ := range ids {
+		for areaID := range ids {
 			req, err := http.NewRequest("GET", "/v1/operator/area/"+string(areaID), nil)
 			if err != nil {
 				t.Fatalf("err: %v", err)
@@ -337,7 +337,7 @@ func TestOperator_AreaMembers(t *testing.T) {
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
-		for areaID, _ := range ids {
+		for areaID := range ids {
 			retry.Run(t, func(r *retry.R) {
 				req, err := http.NewRequest("GET", "/v1/operator/area/"+string(areaID)+"/members", nil)
 				if err != nil {
@@ -372,7 +372,7 @@ func TestOperator_AreaDelete(t *testing.T) {
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
-		for areaID, _ := range ids {
+		for areaID := range ids {
 			req, err := http.NewRequest("DELETE", "/v1/operator/area/"+string(areaID), nil)
 			if err != nil {
 				t.Fatalf("err: %v", err)
@@ -432,7 +432,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 		defer a.Shutdown()
 
 		ids := populateAreas(t, a.srv, 3)
-		for areaID, _ := range ids {
+		for areaID := range ids {
 			// We need to wait for the gossip network to get setup.
 			retry.Run(t, func(r *retry.R) {
 				args := structs.AreaSpecificRequest{

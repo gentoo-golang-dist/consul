@@ -67,7 +67,7 @@ func (s *Server) initLeaderNamespaces() error {
 
 	req := agentpb.NamespaceRaftWriteRequest{
 		Namespaces: []*agentpb.Namespace{
-			&agentpb.Namespace{
+			{
 				Name:        agentpb.NamespaceDefaultName,
 				Description: "Builtin Default Namespace",
 			},

@@ -15,13 +15,13 @@ func areasTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: "areas",
 		Indexes: map[string]*memdb.IndexSchema{
-			"id": &memdb.IndexSchema{
+			"id": {
 				Name:         "id",
 				AllowMissing: false,
 				Unique:       true,
 				Indexer:      newAreaIndex(),
 			},
-			"datacenter": &memdb.IndexSchema{
+			"datacenter": {
 				Name:         "datacenter",
 				AllowMissing: false,
 				Unique:       true,

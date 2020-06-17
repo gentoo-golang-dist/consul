@@ -92,7 +92,7 @@ func testcase_DefaultNamespacedChain() compileTestCase {
 		Protocol:  "tcp",
 		StartNode: "resolver:main.foo.dc1",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:main.foo.dc1": &structs.DiscoveryGraphNode{
+			"resolver:main.foo.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "main.foo.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -141,7 +141,7 @@ func testcase_RouteNamespacing() compileTestCase {
 		Protocol:  "http",
 		StartNode: "router:main.foo",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"router:main.foo": &structs.DiscoveryGraphNode{
+			"router:main.foo": {
 				Type: structs.DiscoveryGraphNodeTypeRouter,
 				Name: "main.foo",
 				Routes: []*structs.DiscoveryRoute{
@@ -162,7 +162,7 @@ func testcase_RouteNamespacing() compileTestCase {
 					},
 				},
 			},
-			"resolver:main.foo.dc1": &structs.DiscoveryGraphNode{
+			"resolver:main.foo.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "main.foo.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -171,7 +171,7 @@ func testcase_RouteNamespacing() compileTestCase {
 					Target:         "main.foo.dc1",
 				},
 			},
-			"resolver:other.foo.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.foo.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.foo.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -180,7 +180,7 @@ func testcase_RouteNamespacing() compileTestCase {
 					Target:         "other.foo.dc1",
 				},
 			},
-			"resolver:other.bar.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.bar.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.bar.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -239,7 +239,7 @@ func testcase_SplitNamespacing() compileTestCase {
 		Protocol:  "http",
 		StartNode: "splitter:main.foo",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"splitter:main.foo": &structs.DiscoveryGraphNode{
+			"splitter:main.foo": {
 				Type: structs.DiscoveryGraphNodeTypeSplitter,
 				Name: "main.foo",
 				Splits: []*structs.DiscoverySplit{
@@ -257,7 +257,7 @@ func testcase_SplitNamespacing() compileTestCase {
 					},
 				},
 			},
-			"resolver:main.foo.dc1": &structs.DiscoveryGraphNode{
+			"resolver:main.foo.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "main.foo.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -266,7 +266,7 @@ func testcase_SplitNamespacing() compileTestCase {
 					Target:         "main.foo.dc1",
 				},
 			},
-			"resolver:other.foo.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.foo.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.foo.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -275,7 +275,7 @@ func testcase_SplitNamespacing() compileTestCase {
 					Target:         "other.foo.dc1",
 				},
 			},
-			"resolver:other.bar.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.bar.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.bar.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -335,7 +335,7 @@ func testcase_ResolverNamespacing() compileTestCase {
 			Name:           "other",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			Failover: map[string]structs.ServiceResolverFailover{
-				"*": structs.ServiceResolverFailover{
+				"*": {
 					Service:   "backup",
 					Namespace: "baz",
 					// should default the ns to "bar"
@@ -350,7 +350,7 @@ func testcase_ResolverNamespacing() compileTestCase {
 		// main.foo -> other.foo and other.foo -> other.bar
 		StartNode: "resolver:other.bar.dc1",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:other.bar.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.bar.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.bar.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -485,7 +485,7 @@ func testcase_NamespaceSwitching() compileTestCase {
 			Name:           "other",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			Failover: map[string]structs.ServiceResolverFailover{
-				"*": structs.ServiceResolverFailover{
+				"*": {
 					Service: "tertiary",
 				},
 			},
@@ -526,7 +526,7 @@ func testcase_NamespaceSwitching() compileTestCase {
 		Protocol:  "http",
 		StartNode: "router:main.foo",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:other.baz.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.baz.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.baz.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -535,7 +535,7 @@ func testcase_NamespaceSwitching() compileTestCase {
 					Target:         "other.baz.dc1",
 				},
 			},
-			"resolver:other.foo.dc1": &structs.DiscoveryGraphNode{
+			"resolver:other.foo.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "other.foo.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -546,7 +546,7 @@ func testcase_NamespaceSwitching() compileTestCase {
 					},
 				},
 			},
-			"resolver:tertiary.bar.dc1": &structs.DiscoveryGraphNode{
+			"resolver:tertiary.bar.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "tertiary.bar.dc1",
 				Resolver: &structs.DiscoveryResolver{
@@ -555,7 +555,7 @@ func testcase_NamespaceSwitching() compileTestCase {
 					Target:         "tertiary.bar.dc1",
 				},
 			},
-			"router:main.foo": &structs.DiscoveryGraphNode{
+			"router:main.foo": {
 				Type: structs.DiscoveryGraphNodeTypeRouter,
 				Name: "main.foo",
 				Routes: []*structs.DiscoveryRoute{
@@ -576,87 +576,87 @@ func testcase_NamespaceSwitching() compileTestCase {
 					},
 				},
 			},
-			"splitter:main.foo": &structs.DiscoveryGraphNode{
+			"splitter:main.foo": {
 				Type: structs.DiscoveryGraphNodeTypeSplitter,
 				Name: "main.foo",
 				Splits: []*structs.DiscoverySplit{
-					&structs.DiscoverySplit{
+					{
 						Weight:   50.0,
 						NextNode: "resolver:other.foo.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   12.5,
 						NextNode: "resolver:other.foo.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   6.25,
 						NextNode: "resolver:tertiary.bar.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   3.13,
 						NextNode: "resolver:other.baz.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   1.56,
 						NextNode: "resolver:tertiary.bar.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   1.56,
 						NextNode: "resolver:other.baz.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   12.5,
 						NextNode: "resolver:other.baz.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   6.25,
 						NextNode: "resolver:tertiary.bar.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   6.25,
 						NextNode: "resolver:other.baz.dc1",
 					},
 				},
 			},
-			"splitter:other.bar": &structs.DiscoveryGraphNode{
+			"splitter:other.bar": {
 				Type: structs.DiscoveryGraphNodeTypeSplitter,
 				Name: "other.bar",
 				Splits: []*structs.DiscoverySplit{
-					&structs.DiscoverySplit{
+					{
 						Weight:   50.0,
 						NextNode: "resolver:other.baz.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   25.0,
 						NextNode: "resolver:tertiary.bar.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   25.0,
 						NextNode: "resolver:other.baz.dc1",
 					},
 				},
 			},
-			"splitter:other.foo": &structs.DiscoveryGraphNode{
+			"splitter:other.foo": {
 				Type: structs.DiscoveryGraphNodeTypeSplitter,
 				Name: "other.foo",
 				Splits: []*structs.DiscoverySplit{
-					&structs.DiscoverySplit{
+					{
 						Weight:   50.0,
 						NextNode: "resolver:other.foo.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   25.0,
 						NextNode: "resolver:tertiary.bar.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   12.5,
 						NextNode: "resolver:other.baz.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   6.25,
 						NextNode: "resolver:tertiary.bar.dc1",
 					},
-					&structs.DiscoverySplit{
+					{
 						Weight:   6.25,
 						NextNode: "resolver:other.baz.dc1",
 					},

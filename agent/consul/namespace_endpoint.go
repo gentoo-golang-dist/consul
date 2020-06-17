@@ -284,7 +284,7 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 	// will perform this and when done will raftApply the NamespaceRaftDeleteRequest
 	raftReq := agentpb.NamespaceRaftWriteRequest{
 		Namespaces: []*agentpb.Namespace{
-			&agentpb.Namespace{
+			{
 				Name:      nsName,
 				DeletedAt: &deletionTime,
 			},

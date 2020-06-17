@@ -68,7 +68,7 @@ func upsertDelegatedACLManagementToken(codec rpc.ClientCodec, token, datacenter 
 	return upsertTestToken(codec, token, datacenter, func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
-			structs.ACLTokenPolicyLink{Name: "namespace-management"},
+			{Name: "namespace-management"},
 		}
 	})
 }
@@ -503,7 +503,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				ServiceIdentities: []*structs.ACLServiceIdentity{
-					&structs.ACLServiceIdentity{
+					{
 						ServiceName: "foo",
 					},
 				},
@@ -525,7 +525,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				ServiceIdentities: []*structs.ACLServiceIdentity{
-					&structs.ACLServiceIdentity{
+					{
 						ServiceName: "foo",
 					},
 				},
@@ -546,7 +546,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				Policies: []structs.ACLTokenPolicyLink{
-					structs.ACLTokenPolicyLink{
+					{
 						ID: structs.ACLPolicyGlobalManagementID,
 					},
 				},
@@ -573,7 +573,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				Roles: []structs.ACLTokenRoleLink{
-					structs.ACLTokenRoleLink{
+					{
 						ID: testRole.ID,
 					},
 				},
@@ -600,7 +600,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				ServiceIdentities: []*structs.ACLServiceIdentity{
-					&structs.ACLServiceIdentity{
+					{
 						ServiceName: "foo",
 					},
 				},
@@ -623,7 +623,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
 				ServiceIdentities: []*structs.ACLServiceIdentity{
-					&structs.ACLServiceIdentity{
+					{
 						ServiceName: "foo",
 					},
 				},
@@ -1612,7 +1612,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 			Role: structs.ACLRole{
 				Name: "invalid-link",
 				Policies: []structs.ACLRolePolicyLink{
-					structs.ACLRolePolicyLink{
+					{
 						ID: fooPolicy.ID,
 					},
 				},
@@ -2930,7 +2930,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 		role.Name = "web-role"
 		role.Namespace = "foo"
 		role.ServiceIdentities = []*structs.ACLServiceIdentity{
-			&structs.ACLServiceIdentity{
+			{
 				ServiceName: "web",
 			},
 		}
@@ -3018,7 +3018,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 		role.Name = "web-role"
 		role.Namespace = "foo"
 		role.ServiceIdentities = []*structs.ACLServiceIdentity{
-			&structs.ACLServiceIdentity{
+			{
 				ServiceName: "web",
 			},
 		}
@@ -3135,7 +3135,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	fooRole, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
 		r.Namespace = "foo"
 		r.ServiceIdentities = []*structs.ACLServiceIdentity{
-			&structs.ACLServiceIdentity{
+			{
 				ServiceName: "web",
 			},
 		}

@@ -25,7 +25,7 @@ func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, er
 			AccessorID: "a3b5ae84-708f-4502-b7d5-49914b73ea70",
 			SecretID:   "foo-token",
 			Policies: []structs.ACLTokenPolicyLink{
-				structs.ACLTokenPolicyLink{
+				{
 					ID: "foo-policy",
 				},
 			},
@@ -36,7 +36,7 @@ func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, er
 			AccessorID: "9beeb445-b6d2-4da5-9f80-05f33908fd2e",
 			SecretID:   "bar-token",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bar",
 				},
 			},
@@ -47,7 +47,7 @@ func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, er
 			AccessorID: "ed0d35a3-b8cb-4e20-bc96-d6051314a32a",
 			SecretID:   "baz-token",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "baz",
 				},
 			},
@@ -58,7 +58,7 @@ func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, er
 			AccessorID: "8b750e6f-c566-476a-a7c9-6ebcd8b59e6e",
 			SecretID:   "bazrole-token",
 			ServiceIdentities: []*structs.ACLServiceIdentity{
-				&structs.ACLServiceIdentity{
+				{
 					ServiceName: "bazrole",
 				},
 			},
@@ -69,7 +69,7 @@ func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, er
 			AccessorID: "cbbb89de-9d25-48e2-b565-fcefd46ee438",
 			SecretID:   "nsmanager",
 			Policies: []structs.ACLTokenPolicyLink{
-				structs.ACLTokenPolicyLink{
+				{
 					ID: "namespace-management",
 				},
 			},
@@ -121,7 +121,7 @@ func testRoleForIDEnterprise(roleID string) (bool, *structs.ACLRole, error) {
 			Name:        "ns-discovery-role",
 			Description: "ns-discovery-role",
 			Policies: []structs.ACLRolePolicyLink{
-				structs.ACLRolePolicyLink{
+				{
 					ID: "ns-discovery-policy",
 				},
 			},
@@ -158,7 +158,7 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 			Name: "baz",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: "ns-discovery-policy",
 					},
 				},
@@ -171,7 +171,7 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 			Name: "baz",
 			ACLs: &agentpb.NamespaceACLConfig{
 				RoleDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: "ns-discovery-role",
 					},
 				},
@@ -184,7 +184,7 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 			Name: "default",
 			ACLs: &agentpb.NamespaceACLConfig{
 				PolicyDefaults: []agentpb.ACLLink{
-					agentpb.ACLLink{
+					{
 						ID: "ns-discovery-policy",
 					},
 				},
@@ -652,7 +652,7 @@ func serviceReadPolicyWithParams(t *testing.T, nsName, node, service string) str
 		rules = append(rules, ruleInfo{Resource: "service", Segment: service, Policy: "read"})
 	}
 
-	err := aclRulesTpl.Execute(&buf, []nsRules{nsRules{Name: nsName, Rules: rules}})
+	err := aclRulesTpl.Execute(&buf, []nsRules{{Name: nsName, Rules: rules}})
 	require.NoError(t, err)
 
 	return buf.String()
@@ -903,7 +903,7 @@ func TestACL_Enterprise_filterNodeServices(t *testing.T) {
 				Node: "node1",
 			},
 			Services: map[string]*structs.NodeService{
-				"web": &structs.NodeService{
+				"web": {
 					ID:             "web",
 					Service:        "web",
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
@@ -1108,14 +1108,14 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 			&structs.NodeInfo{
 				Node: "node1",
 				Services: []*structs.NodeService{
-					&structs.NodeService{
+					{
 						ID:             "web",
 						Service:        "web",
 						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 					},
 				},
 				Checks: []*structs.HealthCheck{
-					&structs.HealthCheck{
+					{
 						Node:           "node1",
 						CheckID:        "check1",
 						ServiceName:    "web",
@@ -1247,7 +1247,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
 			},
 			Checks: []*structs.HealthCheck{
-				&structs.HealthCheck{
+				{
 					Node:           testNodeName,
 					CheckID:        "some-check",
 					Name:           "some-check",
@@ -1274,12 +1274,12 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				Address: address,
 			},
 			Services: map[string]*structs.NodeService{
-				testServiceID: &structs.NodeService{
+				testServiceID: {
 					ID:             testServiceID,
 					Service:        testOtherServiceName,
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
 				},
-				testCheckServiceID: &structs.NodeService{
+				testCheckServiceID: {
 					ID:             testCheckServiceID,
 					Service:        testCheckServiceName,
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
@@ -1304,9 +1304,9 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 	checkServiceWrite := ruleInfo{Resource: "service", Segment: testCheckServiceName, Policy: "write"}
 
 	cases := map[string]testCase{
-		"no-node-write": testCase{
+		"no-node-write": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						// not granting node:write
@@ -1321,9 +1321,9 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			nodeCheck: true,
 			err:       acl.ErrPermissionDenied,
 		},
-		"node-write-not-needed": testCase{
+		"node-write-not-needed": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						// not granting node:write
@@ -1338,13 +1338,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			nodeCheck: false,
 			err:       nil,
 		},
-		"no-service-write": testCase{
+		"no-service-write": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1358,13 +1358,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			modify: true,
 			err:    acl.ErrPermissionDenied,
 		},
-		"no-service-write-wrong-ns": testCase{
+		"no-service-write-wrong-ns": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1372,7 +1372,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 						checkServiceWrite,
 					},
 				},
-				nsRules{
+				{
 					Name: testBadNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1383,13 +1383,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			modify: true,
 			err:    acl.ErrPermissionDenied,
 		},
-		"no-service-write-other": testCase{
+		"no-service-write-other": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1403,13 +1403,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			modify: true,
 			err:    acl.ErrPermissionDenied,
 		},
-		"no-service-write-other-wrong-ns": testCase{
+		"no-service-write-other-wrong-ns": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1417,7 +1417,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 						checkServiceWrite,
 					},
 				},
-				nsRules{
+				{
 					Name: testBadNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1428,13 +1428,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			modify: true,
 			err:    acl.ErrPermissionDenied,
 		},
-		"no-service-write-other-check": testCase{
+		"no-service-write-other-check": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1448,13 +1448,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			modify: true,
 			err:    acl.ErrPermissionDenied,
 		},
-		"no-service-write-check-wrong-ns": testCase{
+		"no-service-write-check-wrong-ns": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1464,7 +1464,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 						// checkServiceWrite,
 					},
 				},
-				nsRules{
+				{
 					Name: testBadNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1475,13 +1475,13 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			modify: true,
 			err:    acl.ErrPermissionDenied,
 		},
-		"success": testCase{
+		"success": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
-				nsRules{
+				{
 					Name: testGoodNS,
 					Rules: []ruleInfo{
 						nodeRead,
@@ -1582,9 +1582,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 	serviceWrite := ruleInfo{Resource: "service", Segment: testServiceName, Policy: "write"}
 
 	cases := map[string]testCase{
-		"node-write": testCase{
+		"node-write": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  agentpb.NamespaceDefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
@@ -1592,9 +1592,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregService,
 			err: nil,
 		},
-		"no-svc-write": testCase{
+		"no-svc-write": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testGoodNS,
 					Rules: []ruleInfo{serviceRead},
 				},
@@ -1602,9 +1602,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregService,
 			err: acl.ErrPermissionDenied,
 		},
-		"no-svc-write-check": testCase{
+		"no-svc-write-check": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testGoodNS,
 					Rules: []ruleInfo{serviceRead},
 				},
@@ -1612,9 +1612,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregServiceCheck,
 			err: acl.ErrPermissionDenied,
 		},
-		"svc-write-wrong-ns": testCase{
+		"svc-write-wrong-ns": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testBadNS,
 					Rules: []ruleInfo{serviceWrite},
 				},
@@ -1622,9 +1622,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregService,
 			err: acl.ErrPermissionDenied,
 		},
-		"svc-write-check-wrong-ns": testCase{
+		"svc-write-check-wrong-ns": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testBadNS,
 					Rules: []ruleInfo{serviceWrite},
 				},
@@ -1632,9 +1632,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregServiceCheck,
 			err: acl.ErrPermissionDenied,
 		},
-		"svc-write": testCase{
+		"svc-write": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testGoodNS,
 					Rules: []ruleInfo{serviceWrite},
 				},
@@ -1642,9 +1642,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregService,
 			err: nil,
 		},
-		"svc-write-check": testCase{
+		"svc-write-check": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testGoodNS,
 					Rules: []ruleInfo{serviceWrite},
 				},
@@ -1652,9 +1652,9 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			typ: deregServiceCheck,
 			err: nil,
 		},
-		"no-node-write": testCase{
+		"no-node-write": {
 			rules: []nsRules{
-				nsRules{
+				{
 					Name:  testGoodNS,
 					Rules: []ruleInfo{serviceRead},
 				},

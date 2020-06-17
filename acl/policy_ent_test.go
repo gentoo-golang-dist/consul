@@ -180,45 +180,45 @@ var allTheRulesPolicy *Policy = &Policy{
 		Operator: PolicyRead,
 		Keyring:  PolicyRead,
 		Agents: []*AgentRule{
-			&AgentRule{
+			{
 				Node:   "foo",
 				Policy: PolicyWrite,
 			},
 		},
 		AgentPrefixes: []*AgentRule{
-			&AgentRule{
+			{
 				Node:   "",
 				Policy: PolicyRead,
 			},
 		},
 		Nodes: []*NodeRule{
-			&NodeRule{
+			{
 				Name:   "foo",
 				Policy: PolicyWrite,
 			},
 		},
 		NodePrefixes: []*NodeRule{
-			&NodeRule{
+			{
 				Name:   "",
 				Policy: PolicyRead,
 			},
 		},
 		Services: []*ServiceRule{
-			&ServiceRule{
+			{
 				Name:       "foo",
 				Policy:     PolicyWrite,
 				Intentions: PolicyWrite,
 			},
 		},
 		ServicePrefixes: []*ServiceRule{
-			&ServiceRule{
+			{
 				Name:       "",
 				Policy:     PolicyRead,
 				Intentions: PolicyDeny,
 			},
 		},
 		Keys: []*KeyRule{
-			&KeyRule{
+			{
 				Prefix: "foo",
 				Policy: PolicyWrite,
 				EnterpriseRule: EnterpriseRule{
@@ -230,7 +230,7 @@ var allTheRulesPolicy *Policy = &Policy{
 			},
 		},
 		KeyPrefixes: []*KeyRule{
-			&KeyRule{
+			{
 				Prefix: "",
 				Policy: PolicyWrite,
 				EnterpriseRule: EnterpriseRule{
@@ -242,38 +242,38 @@ var allTheRulesPolicy *Policy = &Policy{
 			},
 		},
 		Sessions: []*SessionRule{
-			&SessionRule{
+			{
 				Node:   "foo",
 				Policy: PolicyWrite,
 			},
 		},
 		SessionPrefixes: []*SessionRule{
-			&SessionRule{
+			{
 				Node:   "",
 				Policy: PolicyRead,
 			},
 		},
 		Events: []*EventRule{
-			&EventRule{
+			{
 				Event:  "foo",
 				Policy: PolicyWrite,
 			},
 		},
 		EventPrefixes: []*EventRule{
-			&EventRule{
+			{
 				Event:  "",
 				Policy: PolicyRead,
 			},
 		},
 
 		PreparedQueries: []*PreparedQueryRule{
-			&PreparedQueryRule{
+			{
 				Prefix: "foo",
 				Policy: PolicyWrite,
 			},
 		},
 		PreparedQueryPrefixes: []*PreparedQueryRule{
-			&PreparedQueryRule{
+			{
 				Prefix: "",
 				Policy: PolicyRead,
 			},
@@ -281,38 +281,38 @@ var allTheRulesPolicy *Policy = &Policy{
 	},
 	EnterprisePolicyRules: EnterprisePolicyRules{
 		Namespaces: []*NamespaceRule{
-			&NamespaceRule{
+			{
 				Namespace: "foo",
 				PolicyRules: PolicyRules{
 					ACL: PolicyWrite,
 					Nodes: []*NodeRule{
-						&NodeRule{
+						{
 							Name:   "baz",
 							Policy: PolicyRead,
 						},
 					},
 					NodePrefixes: []*NodeRule{
-						&NodeRule{
+						{
 							Name:   "",
 							Policy: PolicyDeny,
 						},
 					},
 					Services: []*ServiceRule{
-						&ServiceRule{
+						{
 							Name:       "baz",
 							Policy:     PolicyWrite,
 							Intentions: PolicyWrite,
 						},
 					},
 					ServicePrefixes: []*ServiceRule{
-						&ServiceRule{
+						{
 							Name:       "",
 							Policy:     PolicyRead,
 							Intentions: PolicyDeny,
 						},
 					},
 					Keys: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "baz",
 							Policy: PolicyWrite,
 							EnterpriseRule: EnterpriseRule{
@@ -324,7 +324,7 @@ var allTheRulesPolicy *Policy = &Policy{
 						},
 					},
 					KeyPrefixes: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "",
 							Policy: PolicyWrite,
 							EnterpriseRule: EnterpriseRule{
@@ -336,13 +336,13 @@ var allTheRulesPolicy *Policy = &Policy{
 						},
 					},
 					Sessions: []*SessionRule{
-						&SessionRule{
+						{
 							Node:   "baz",
 							Policy: PolicyWrite,
 						},
 					},
 					SessionPrefixes: []*SessionRule{
-						&SessionRule{
+						{
 							Node:   "",
 							Policy: PolicyRead,
 						},
@@ -351,38 +351,38 @@ var allTheRulesPolicy *Policy = &Policy{
 			},
 		},
 		NamespacePrefixes: []*NamespaceRule{
-			&NamespaceRule{
+			{
 				Namespace: "bar",
 				PolicyRules: PolicyRules{
 					ACL: PolicyWrite,
 					Nodes: []*NodeRule{
-						&NodeRule{
+						{
 							Name:   "baz",
 							Policy: PolicyRead,
 						},
 					},
 					NodePrefixes: []*NodeRule{
-						&NodeRule{
+						{
 							Name:   "",
 							Policy: PolicyDeny,
 						},
 					},
 					Services: []*ServiceRule{
-						&ServiceRule{
+						{
 							Name:       "baz",
 							Policy:     PolicyWrite,
 							Intentions: PolicyWrite,
 						},
 					},
 					ServicePrefixes: []*ServiceRule{
-						&ServiceRule{
+						{
 							Name:       "",
 							Policy:     PolicyRead,
 							Intentions: PolicyDeny,
 						},
 					},
 					Keys: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "baz",
 							Policy: PolicyWrite,
 							EnterpriseRule: EnterpriseRule{
@@ -394,7 +394,7 @@ var allTheRulesPolicy *Policy = &Policy{
 						},
 					},
 					KeyPrefixes: []*KeyRule{
-						&KeyRule{
+						{
 							Prefix: "",
 							Policy: PolicyWrite,
 							EnterpriseRule: EnterpriseRule{
@@ -406,13 +406,13 @@ var allTheRulesPolicy *Policy = &Policy{
 						},
 					},
 					Sessions: []*SessionRule{
-						&SessionRule{
+						{
 							Node:   "baz",
 							Policy: PolicyWrite,
 						},
 					},
 					SessionPrefixes: []*SessionRule{
-						&SessionRule{
+						{
 							Node:   "",
 							Policy: PolicyRead,
 						},
@@ -437,11 +437,11 @@ func TestPolicySourceParseEnt(t *testing.T) {
 	}
 
 	cases := map[string]policyTest{
-		"All-The-Rules": policyTest{
+		"All-The-Rules": {
 			Rules:    allTheRules,
 			Expected: allTheRulesPolicy,
 		},
-		"Invalid-Sentinel": policyTest{
+		"Invalid-Sentinel": {
 			Rules: `
 			key "foo" {
 				policy = "write"
@@ -452,7 +452,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			`,
 			Err: `"main" rule was not found`,
 		},
-		"Invalid-Sentinel-Namespace": policyTest{
+		"Invalid-Sentinel-Namespace": {
 			Rules: `
 			namespace "bar" {
 				key "foo" {
@@ -465,7 +465,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			`,
 			Err: `"main" rule was not found`,
 		},
-		"Invalid-Sentinel-Namespace-Prefix": policyTest{
+		"Invalid-Sentinel-Namespace-Prefix": {
 			Rules: `
 			namespace_prefix "bar" {
 				key "foo" {
@@ -478,13 +478,13 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			`,
 			Err: `"main" rule was not found`,
 		},
-		"Implicit-Namespace": policyTest{
+		"Implicit-Namespace": {
 			Rules:           `acl = "write"`,
 			PolicyNamespace: "foo",
 			Expected: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Namespaces: []*NamespaceRule{
-						&NamespaceRule{
+						{
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								ACL: "write",
@@ -494,142 +494,142 @@ func TestPolicySourceParseEnt(t *testing.T) {
 				},
 			},
 		},
-		"Operator-in-Namespace": policyTest{
+		"Operator-in-Namespace": {
 			Rules: `namespace "foo" { operator = "read"}`,
 			Err:   "operator rules are not allowed in namespaced policies",
 		},
-		"Operator-in-Implicit-Namespace": policyTest{
+		"Operator-in-Implicit-Namespace": {
 			Rules:           `operator = "read"`,
 			PolicyNamespace: "foo",
 			Err:             "operator rules are not allowed in namespaced policies",
 		},
-		"Operator-in-Namespace-Prefix": policyTest{
+		"Operator-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { operator = "read"}`,
 			Err:   "operator rules are not allowed in namespaced policies",
 		},
-		"Keyring-in-Namespace": policyTest{
+		"Keyring-in-Namespace": {
 			Rules: `namespace "foo" { keyring = "read"}`,
 			Err:   "keyring rules are not allowed in namespaced policies",
 		},
-		"Keyring-in-Implicit-Namespace": policyTest{
+		"Keyring-in-Implicit-Namespace": {
 			Rules:           `keyring = "read"`,
 			PolicyNamespace: "foo",
 			Err:             "keyring rules are not allowed in namespaced policies",
 		},
-		"Keyring-in-Namespace-Prefix": policyTest{
+		"Keyring-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { keyring = "read"}`,
 			Err:   "keyring rules are not allowed in namespaced policies",
 		},
-		"Event-in-Namespace": policyTest{
+		"Event-in-Namespace": {
 			Rules: `namespace "foo" { event "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
 		},
-		"Event-in-Implicit-Namespace": policyTest{
+		"Event-in-Implicit-Namespace": {
 			Rules:           `event "foo" { policy = "read" }`,
 			PolicyNamespace: "foo",
 			Err:             "event rules are not allowed in namespaced policies",
 		},
-		"Event-in-Namespace-Prefix": policyTest{
+		"Event-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { event "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
 		},
-		"Event-Prefix-in-Namespace": policyTest{
+		"Event-Prefix-in-Namespace": {
 			Rules: `namespace "foo" { event_prefix "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
 		},
-		"Event-Prefix-in-Implicit-Namespace": policyTest{
+		"Event-Prefix-in-Implicit-Namespace": {
 			Rules:           `event_prefix "foo" { policy = "read"}`,
 			PolicyNamespace: "foo",
 			Err:             "event rules are not allowed in namespaced policies",
 		},
-		"Event-Prefix-in-Namespace-Prefix": policyTest{
+		"Event-Prefix-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { event_prefix "foo" { policy = "read"}}`,
 			Err:   "event rules are not allowed in namespaced policies",
 		},
-		"PreparedQuery-in-Namespace": policyTest{
+		"PreparedQuery-in-Namespace": {
 			Rules: `namespace "foo" { query "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
 		},
-		"PreparedQuery-in-Implicit-Namespace": policyTest{
+		"PreparedQuery-in-Implicit-Namespace": {
 			Rules:           `query "foo" { policy = "read"}`,
 			PolicyNamespace: "foo",
 			Err:             "prepared query rules are not allowed in namespaced policies",
 		},
-		"PreparedQuery-in-Namespace-Prefix": policyTest{
+		"PreparedQuery-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { query "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
 		},
-		"PreparedQuery-Prefix-in-Namespace": policyTest{
+		"PreparedQuery-Prefix-in-Namespace": {
 			Rules: `namespace "foo" { query_prefix "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
 		},
-		"PreparedQuery-Prefix-in-Implicit-Namespace": policyTest{
+		"PreparedQuery-Prefix-in-Implicit-Namespace": {
 			Rules:           `query_prefix "foo" { policy = "read"}`,
 			PolicyNamespace: "foo",
 			Err:             "prepared query rules are not allowed in namespaced policies",
 		},
-		"PreparedQuery-Prefix-in-Namespace-Prefix": policyTest{
+		"PreparedQuery-Prefix-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { query_prefix "foo" { policy = "read"}}`,
 			Err:   "prepared query rules are not allowed in namespaced policies",
 		},
-		"Agent-in-Namespace": policyTest{
+		"Agent-in-Namespace": {
 			Rules: `namespace "foo" { agent "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
 		},
-		"Agent-in-Implicit-Namespace": policyTest{
+		"Agent-in-Implicit-Namespace": {
 			Rules:           `agent "foo" { policy = "read"}`,
 			PolicyNamespace: "foo",
 			Err:             "agent rules are not allowed in namespaced policies",
 		},
-		"Agent-in-Namespace-Prefix": policyTest{
+		"Agent-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { agent "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
 		},
-		"Agent-Prefix-in-Namespace": policyTest{
+		"Agent-Prefix-in-Namespace": {
 			Rules: `namespace "foo" { agent_prefix "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
 		},
-		"Agent-Prefix-in-Implicit-Namespace": policyTest{
+		"Agent-Prefix-in-Implicit-Namespace": {
 			Rules:           `agent_prefix "foo" { policy = "read"}`,
 			PolicyNamespace: "foo",
 			Err:             "agent rules are not allowed in namespaced policies",
 		},
-		"Agent-Prefix-in-Namespace-Prefix": policyTest{
+		"Agent-Prefix-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { agent_prefix "foo" { policy = "read"}}`,
 			Err:   "agent rules are not allowed in namespaced policies",
 		},
-		"NodeWrite-in-Namespace": policyTest{
+		"NodeWrite-in-Namespace": {
 			Rules: `namespace "foo" { node "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
 		},
-		"NodeWrite-in-Implicit-Namespace": policyTest{
+		"NodeWrite-in-Implicit-Namespace": {
 			Rules:           `node "foo" { policy = "write"}`,
 			PolicyNamespace: "foo",
 			Err:             "namespace policies may not grant write privileges to nodes",
 		},
-		"NodeWrite-in-Namespace-Prefix": policyTest{
+		"NodeWrite-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { node "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
 		},
-		"NodeWrite-Prefix-in-Namespace": policyTest{
+		"NodeWrite-Prefix-in-Namespace": {
 			Rules: `namespace "foo" { node_prefix "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
 		},
-		"NodeWrite-Prefix-in-Implicit-Namespace": policyTest{
+		"NodeWrite-Prefix-in-Implicit-Namespace": {
 			Rules:           `node_prefix "foo" { policy = "write"}`,
 			PolicyNamespace: "foo",
 			Err:             "namespace policies may not grant write privileges to nodes",
 		},
-		"NodeWrite-Prefix-in-Namespace-Prefix": policyTest{
+		"NodeWrite-Prefix-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { node_prefix "foo" { policy = "write"}}`,
 			Err:   "namespace policies may not grant write privileges to nodes",
 		},
-		"Namespace-Prefix-in-Implicit-Namespace": policyTest{
+		"Namespace-Prefix-in-Implicit-Namespace": {
 			Rules:           `namespace_prefix "foo" { acl = "write" }`,
 			PolicyNamespace: "foo",
 			Err:             "Invalid policy rules: namespaced policy cannot use namespace_prefix rules",
 		},
-		"Other-Namespace-in-Implicit-Namespace": policyTest{
+		"Other-Namespace-in-Implicit-Namespace": {
 			Rules:           `namespace "bar" { acl = "write"}`,
 			PolicyNamespace: "foo",
 			Err:             "Invalid policy rules: namespaced policy cannot define rules for other namespaces",
