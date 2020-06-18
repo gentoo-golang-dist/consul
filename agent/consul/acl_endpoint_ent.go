@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib/template"
 	"github.com/hashicorp/go-bexpr"
 )
 
@@ -293,7 +294,7 @@ func computeTargetEnterpriseMeta(
 // - If the computed name is not valid ("INVALID_NAME", false, nil) is returned.
 // - If the computed name is valid ("VALID_NAME", true, nil) is returned.
 func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[string]string) (string, bool, error) {
-	bindNamespace, err := InterpolateHIL(bindNamespace, projectedVars, true)
+	bindNamespace, err := template.InterpolateHIL(bindNamespace, projectedVars, true)
 	if err != nil {
 		return "", false, err
 	}
