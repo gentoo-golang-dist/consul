@@ -438,6 +438,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 	require.Equal(t, 8183, svc.Port)
 
 	req, err = http.NewRequest("GET", "/v1/agent/service/web", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", svcReadBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -478,6 +479,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// ensure wildcard meta cannot be used
 	req, err := http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
@@ -490,6 +492,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// now register the service
 	req, err = http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
 	resp = httptest.NewRecorder()
@@ -542,6 +545,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// register the service again but in a different namespace
 	req, err = http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "bar")
 	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -555,6 +559,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// attempt to register the service without permissions
 	req, err = http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "baz")
 	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -565,6 +570,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// ensure wildcard meta cannot be used
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
@@ -577,6 +583,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// now deregister without permissions
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "bar")
 	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
 	resp = httptest.NewRecorder()
@@ -587,6 +594,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 
 	// now deregister with permissions
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "bar")
 	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -663,6 +671,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 
 	// ensure wildcard meta cannot be used
 	req, err := http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
@@ -678,6 +687,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 
 	// acl failure
 	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -691,30 +701,36 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 
 	// now put the one in ns foo into maintenance
 	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
 	resp = httptest.NewRecorder()
-	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+	_, err = a.srv.AgentServiceMaintenance(resp, req)
+	require.NoError(t, err)
 
 	verifyServiceState(t, "foo", true)
 	verifyServiceState(t, "bar", false)
 
 	// now put the one in ns bar into maintenance
 	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "bar")
 	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
 	resp = httptest.NewRecorder()
-	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+	_, err = a.srv.AgentServiceMaintenance(resp, req)
+	require.NoError(t, err)
 
 	verifyServiceState(t, "foo", true)
 	verifyServiceState(t, "bar", true)
 
 	// now bring the one in ns foo out of maintenance
 	req, err = http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=false", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
 	resp = httptest.NewRecorder()
-	raw, err = a.srv.AgentServiceMaintenance(resp, req)
+	_, err = a.srv.AgentServiceMaintenance(resp, req)
+	require.NoError(t, err)
 
 	verifyServiceState(t, "foo", false)
 	// shouldn't have affected the one in bar
@@ -809,6 +825,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 
 	// ensure wildcard meta cannot be used
 	req, err := http.NewRequest("GET", "/v1/agent/checks", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
@@ -829,6 +846,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 
 	// real request - no acl filter
 	req, err = http.NewRequest("GET", "/v1/agent/checks", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
@@ -843,6 +861,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 	verifyCheckInMap(t, checks, "foo", "web:health:2", true)
 
 	req, err = http.NewRequest("GET", "/v1/agent/checks", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", webWriteFoo.SecretID)
 	resp = httptest.NewRecorder()
@@ -857,6 +876,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 	verifyCheckInMap(t, checks, "foo", "web:health:2", true)
 
 	req, err = http.NewRequest("GET", "/v1/agent/checks", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "bar")
 	req.Header.Add("X-Consul-Token", webWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -919,6 +939,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 
 	// attempt to register check in the wildcard ns
 	req, err := http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
@@ -931,15 +952,17 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 
 	// now register in a real ns with the service missing
 	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "bar")
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
-	raw, err = a.srv.AgentRegisterCheck(resp, req)
+	_, err = a.srv.AgentRegisterCheck(resp, req)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "ServiceID \"bar/api\" does not exist")
 
 	// now register but without the correct ACLs
 	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", svcWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -950,6 +973,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 
 	// now register in the correct ns
 	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", svcWriteFoo.SecretID)
 	resp = httptest.NewRecorder()
@@ -970,6 +994,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	}
 
 	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
@@ -980,6 +1005,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 
 	// attempt to deregister check with a wildcard ns
 	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
@@ -992,6 +1018,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 
 	// attempt to deregister without perms in the right ns
 	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", svcWriteBar.SecretID)
 	resp = httptest.NewRecorder()
@@ -1002,6 +1029,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 
 	// now actually deregister
 	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
+	require.NoError(t, err)
 	req.Header.Add("X-Consul-Namespace", "foo")
 	req.Header.Add("X-Consul-Token", svcWriteFoo.SecretID)
 	resp = httptest.NewRecorder()

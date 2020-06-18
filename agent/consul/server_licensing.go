@@ -183,7 +183,7 @@ func (s *Server) licenseError(current *license.License, signedBlob string) {
 		if err == nil && lic != nil && lic.Signed != signedBlob {
 			lic.Valid = false
 			newReq := structs.LicenseSetRequest{License: lic, CAS: true}
-			_, err = s.raftApply(structs.LicenseRequestType, newReq)
+			s.raftApply(structs.LicenseRequestType, newReq)
 		}
 	}
 

@@ -112,6 +112,9 @@ func decodeNamespace(data string) (*api.Namespace, error) {
 		),
 		Result: &ns,
 	})
+	if err != nil {
+		return nil, err
+	}
 	err = decoder.Decode(raw)
 	return &ns, err
 }

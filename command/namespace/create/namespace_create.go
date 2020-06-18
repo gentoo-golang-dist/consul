@@ -69,7 +69,6 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
-	args = c.flags.Args()
 	if c.name == "" {
 		c.UI.Error("The -name option is required for specifying the namespace name to create")
 	}

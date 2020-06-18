@@ -127,7 +127,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	}
 
 	// Get to the wrong namespace returns nil
-	idx, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
+	_, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -303,7 +303,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	}
 
 	// Getting a key with wildcard namespace should yield an error
-	idx, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	_, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
 	if result != nil {
 		t.Fatalf("should not be able to get a KV with wildcard namespace: %v", err)
 	}
@@ -480,7 +480,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 	if err := s.KVSDelete(4, "foo", &structs.EnterpriseMeta{Namespace: "*"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	idx, entries, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	_, entries, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -524,7 +524,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 
 	// Check that the tombstone was created and that prevents the index
 	// from sliding backwards.
-	idx, _, err = s.KVSList(nil, "foo", &fooMeta)
+	idx, _, err := s.KVSList(nil, "foo", &fooMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -675,7 +675,10 @@ func TestStateStore_KVSSetCAS_Namespaced(t *testing.T) {
 	}
 
 	// Entry should not be available when querying default namespace
-	idx, entry, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
+	_, entry, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
 	if entry != nil {
 		t.Fatalf("key should not be visible from another ns")
 	}
@@ -973,7 +976,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 	}
 
 	// Should not be able to unlock the key from the default namespace
-	ok, err = s.KVSUnlock(6, &structs.DirEntry{
+	_, err = s.KVSUnlock(6, &structs.DirEntry{
 		Key:            "foo",
 		Value:          []byte("baz"),
 		Session:        session1,
@@ -982,7 +985,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	idx, result, err = s.KVSGet(nil, "foo", &fooMeta)
+	_, result, err = s.KVSGet(nil, "foo", &fooMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -991,7 +994,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 	}
 
 	// Should not be able to unlock the key with a wildcard namespace
-	ok, err = s.KVSUnlock(6, &structs.DirEntry{
+	_, err = s.KVSUnlock(6, &structs.DirEntry{
 		Key:            "foo",
 		Value:          []byte("baz"),
 		Session:        session1,
@@ -1000,7 +1003,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	idx, result, err = s.KVSGet(nil, "foo", &fooMeta)
+	_, result, err = s.KVSGet(nil, "foo", &fooMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}

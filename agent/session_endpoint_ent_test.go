@@ -481,7 +481,7 @@ func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
 	buf := bytes.NewBuffer([]byte("test"))
 	req, _ := http.NewRequest("PUT", "/v1/kv/ephemeral?acquire="+id, buf)
 	resp := httptest.NewRecorder()
-	obj, err := a.srv.KVSEndpoint(resp, req)
+	_, err := a.srv.KVSEndpoint(resp, req)
 	if err == nil {
 		t.Fatalf("should not be able to acquire session in different namespace from key")
 	}
@@ -490,7 +490,7 @@ func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
 	buf = bytes.NewBuffer([]byte("test"))
 	req, _ = http.NewRequest("PUT", "/v1/kv/ephemeral?acquire="+id+"&ns=foo", buf)
 	resp = httptest.NewRecorder()
-	obj, err = a.srv.KVSEndpoint(resp, req)
+	obj, err := a.srv.KVSEndpoint(resp, req)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
