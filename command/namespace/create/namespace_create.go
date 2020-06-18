@@ -69,6 +69,11 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
+	if len(c.flags.Args()) > 0 {
+		c.UI.Error("Too many arguments provided, expected 0")
+		return 1
+	}
+
 	if c.name == "" {
 		c.UI.Error("The -name option is required for specifying the namespace name to create")
 	}

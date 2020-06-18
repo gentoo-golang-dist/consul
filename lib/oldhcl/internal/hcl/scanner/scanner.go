@@ -184,7 +184,7 @@ func (s *Scanner) Scan() token.Token {
 				ch = s.peek()
 				if isDecimal(ch) {
 					tok = token.FLOAT
-					s.scanMantissa(ch)
+					ch = s.scanMantissa(ch)
 					s.scanExponent(ch)
 				}
 			case '<':
