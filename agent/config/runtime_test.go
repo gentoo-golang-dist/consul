@@ -6976,11 +6976,15 @@ func TestSanitize(t *testing.T) {
 				"Enabled": false,
 				"AllowReuse": false,
 				"AuthMethod": {
-					"ACLAuthMethodEnterpriseFields": {},
+					"ACLAuthMethodEnterpriseFields": {
+					  "NamespaceRules": []
+					},
 					"Config": {},
 					"Description": "",
 					"DisplayName": "",
-					"EnterpriseMeta": {},
+					"EnterpriseMeta": {
+					  "Namespace": ""
+					},
 					"MaxTokenTTL": "0s",
 					"Name": "",
 					"RaftIndex": {
