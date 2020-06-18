@@ -100,6 +100,8 @@ func TestLeader_SecondaryCA_Initialize(t *testing.T) {
 			)
 			retry.Run(t, func(r *retry.R) {
 				_, caRoot = s1.getCAProvider()
+				require.NotNil(r, caRoot)
+
 				secondaryProvider, _ = s2.getCAProvider()
 				intermediatePEM, err = secondaryProvider.ActiveIntermediate()
 				require.NoError(r, err)
@@ -730,6 +732,8 @@ func TestLeader_SecondaryCA_UpgradeBeforePrimary(t *testing.T) {
 	})
 
 	_, caRoot := s1.getCAProvider()
+	require.NotNil(t, caRoot)
+
 	intermediatePEM, err := secondaryProvider.ActiveIntermediate()
 	require.NoError(t, err)
 
@@ -1325,6 +1329,7 @@ func TestLeader_PersistIntermediateCAs(t *testing.T) {
 
 	// Get the active root before leader change.
 	_, root := s1.getCAProvider()
+	require.NotNil(root)
 	require.Len(root.IntermediateCerts, 1)
 
 	// Force a leader change and make sure the root CA values are preserved.
