@@ -177,16 +177,11 @@ func TestAgent_TruncatedStream(t *testing.T) {
 			agent, err := NewAgent(agentConfig, logger, client, librarian)
 			require.NoError(t, err)
 
-			// Run the agent in a goroutine so we can run checks in parallel.
 			shutdownCh := make(chan struct{})
-			errCh := make(chan error)
-			go func() {
-				errCh <- agent.Run(shutdownCh)
-			}()
+			defer close(shutdownCh)
 
-			// Stop the agent and make sure it doesn't exit with any errors.
-			close(shutdownCh)
-			err = <-errCh
+			// we're in one-shot mode so we will terminate without external assistance
+			err = agent.Run(shutdownCh)
 			testutil.RequireErrorContains(t, err, "snapshot verification failed")
 			testutil.RequireErrorContains(t, err, "EOF")
 		})
