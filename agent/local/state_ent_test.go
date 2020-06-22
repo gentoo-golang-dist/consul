@@ -238,11 +238,9 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	// Make sure we sent along our node info when we synced.
 	id := services.NodeServices.Node.ID
 	addrs := services.NodeServices.Node.TaggedAddresses
-	meta := services.NodeServices.Node.Meta
-	delete(meta, structs.MetaSegmentKey) // Added later, not in config.
 	assert.Equal(t, a.Config.NodeID, id)
 	assert.Equal(t, a.Config.TaggedAddresses, addrs)
-	assert.Equal(t, a.Config.NodeMeta, meta)
+	assert.Nil(t, a.Config.NodeMeta)
 
 	// We should have 6 services (consul included)
 	if len(services.NodeServices.Services) != 6 {
@@ -1136,11 +1134,9 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 
 		id := services.NodeServices.Node.ID
 		addrs := services.NodeServices.Node.TaggedAddresses
-		meta := services.NodeServices.Node.Meta
-		delete(meta, structs.MetaSegmentKey) // Added later, not in config.
 		assert.Equal(t, a.Config.NodeID, id)
 		assert.Equal(t, a.Config.TaggedAddresses, addrs)
-		assert.Equal(t, a.Config.NodeMeta, meta)
+		assert.Nil(t, a.Config.NodeMeta)
 	}
 
 	// Remove one of the checks
