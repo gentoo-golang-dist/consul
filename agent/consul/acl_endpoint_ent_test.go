@@ -3089,6 +3089,7 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 			{ID: fooPolicy.ID},
 		}
 	})
+	require.NoError(t, err)
 
 	req := structs.ACLPolicyBatchGetRequest{
 		Datacenter:   "dc1",
@@ -3122,6 +3123,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 			},
 		}
 	})
+	require.NoError(t, err)
 
 	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *agentpb.Namespace) {
 		ns.ACLs = &agentpb.NamespaceACLConfig{
@@ -3149,6 +3151,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 			{ID: fooRole.ID},
 		}
 	})
+	require.NoError(t, err)
 
 	req := structs.ACLRoleBatchGetRequest{
 		Datacenter:   "dc1",

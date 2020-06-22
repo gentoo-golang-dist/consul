@@ -149,7 +149,7 @@ func TestOperator_AreaUpdate(t *testing.T) {
 		}
 
 		resp = httptest.NewRecorder()
-		obj, err = a.srv.OperatorAreaSpecific(resp, req)
+		_, err = a.srv.OperatorAreaSpecific(resp, req)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}

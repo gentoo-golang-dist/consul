@@ -470,7 +470,7 @@ func TestStateStore_NodeSessions_SingleNamespace(t *testing.T) {
 	}
 
 	// Query all of the sessions within team A's namespace
-	idx, res, err = s.NodeSessions(nil, "node1", &entMeta)
+	_, res, err = s.NodeSessions(nil, "node1", &entMeta)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -479,7 +479,7 @@ func TestStateStore_NodeSessions_SingleNamespace(t *testing.T) {
 	}
 
 	// NodeSessions without a namespace should be listed under the default
-	idx, res, err = s.NodeSessions(nil, "node1", structs.DefaultEnterpriseMeta())
+	_, res, err = s.NodeSessions(nil, "node1", structs.DefaultEnterpriseMeta())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -560,7 +560,7 @@ func TestStateStore_NodeSessions_AllNamespaces(t *testing.T) {
 	}
 
 	// Query all of the sessions within all namespaces
-	idx, res, err = s.NodeSessions(nil, "node1", &structs.EnterpriseMeta{Namespace: "*"})
+	_, res, err = s.NodeSessions(nil, "node1", &structs.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -814,7 +814,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 
 	// Delete the node and make sure the watch fires.
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -826,7 +826,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 	}
 
 	// Lookup by ID, should be nil.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -989,7 +989,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	}
 	// Deleting the service in default namespace should not affect the session
 	ws := memdb.NewWatchSet()
-	idx, s1, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -999,7 +999,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	if watchFired(ws) {
 		t.Fatalf("bad")
 	}
-	idx, s1, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s1, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1011,7 +1011,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	}
 	// Delete the service in correct namespace and session should be invalidated
 	ws = memdb.NewWatchSet()
-	idx, s1, err = s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1111,7 +1111,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 
 	// Delete the service in product namespace and session should be invalidated
 	ws := memdb.NewWatchSet()
-	idx, s1, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1122,7 +1122,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 		t.Fatalf("bad")
 	}
 
-	idx, s1, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s1, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1181,7 +1181,7 @@ func TestStateStore_Session_Invalidate_Critical_NodeCheck_Namespaced(t *testing.
 
 	// Invalidate the check and make sure the watches fire.
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1194,7 +1194,7 @@ func TestStateStore_Session_Invalidate_Critical_NodeCheck_Namespaced(t *testing.
 	}
 
 	// Namespaced session should be deleted
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1262,7 +1262,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Namespaced(t *testi
 
 	// Invalidate the check in default namespace and check in product namespace should be invalidated
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1275,7 +1275,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Namespaced(t *testi
 	}
 
 	// Lookup by ID, should be nil.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1343,7 +1343,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 
 	// Invalidate the check in default namespace and check in product namespace should be invalidated
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1356,7 +1356,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 	}
 
 	// Lookup by ID, should be nil.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1435,7 +1435,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 
 	// Invalidate the check in default namespace and check in product namespace should be invalidated
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1448,7 +1448,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 	}
 
 	// Lookup by ID, should be nil.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1517,7 +1517,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 
 	// Delete the node and make sure the watches fire.
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1529,7 +1529,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 	}
 
 	// Lookup by ID, should be nil.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1612,7 +1612,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 
 	// Delete the node and make sure the watches fire.
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1624,7 +1624,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 	}
 
 	// Lookup by ID, should be nil.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1715,7 +1715,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Namespaced(t *testin
 
 	// Invalidate the session and make sure the watches fire.
 	ws := memdb.NewWatchSet()
-	idx, s2, err := s.SessionGet(ws, session.ID, &entMeta)
+	_, _, err = s.SessionGet(ws, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1727,7 +1727,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Namespaced(t *testin
 	}
 
 	// Make sure the session is gone.
-	idx, s2, err = s.SessionGet(nil, session.ID, &entMeta)
+	idx, s2, err := s.SessionGet(nil, session.ID, &entMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

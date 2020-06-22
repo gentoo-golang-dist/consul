@@ -120,6 +120,9 @@ func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseMana
 		duration = temporaryServerLicenseDuration
 	}
 	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage, duration)
+	if err != nil {
+		return nil, err
+	}
 
 	manager := &LicenseManager{
 		logger:                  logger.Named(logging.License),

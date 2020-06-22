@@ -765,7 +765,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 	resp = httptest.NewRecorder()
 
 	// make the request
-	raw, err = a.srv.ACLPolicyCRUD(resp, req)
+	_, err = a.srv.ACLPolicyCRUD(resp, req)
 
 	// validate the response
 	require.Equal(t, acl.ErrNotFound, err)
@@ -1771,6 +1771,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod(t *testing.T) {
 			"SessionID": testSessionID,
 		}
 	})
+	require.NoError(t, err)
 
 	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
@@ -1788,6 +1789,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod(t *testing.T) {
 			"MapNamespace": true,
 		}
 	})
+	require.NoError(t, err)
 
 	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = defaultMethod.Name
@@ -1942,6 +1944,7 @@ func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace(t *testing.T) {
 			"MapNamespace": true,
 		}
 	})
+	require.NoError(t, err)
 
 	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = defaultMethod.Name
@@ -2060,6 +2063,7 @@ func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace_OneDotEight(t *te
 			{Selector: "", BindNamespace: "${serviceaccount.namespace}"},
 		}
 	})
+	require.NoError(t, err)
 
 	_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = defaultMethod.Name

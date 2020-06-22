@@ -425,7 +425,6 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 	{
@@ -438,7 +437,6 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 	{
@@ -451,7 +449,6 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: "root"},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 
@@ -626,7 +623,6 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 	{
@@ -639,7 +635,6 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 	{
@@ -652,7 +647,6 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: "root"},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 

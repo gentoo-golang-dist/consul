@@ -598,7 +598,7 @@ func TestKVSEndpoint_AcquireRelease_Namespaced(t *testing.T) {
 	id := makeTestEntSession(t, a.srv, "foo")
 	req, _ = http.NewRequest("PUT", "/v1/kv/test?acquire="+id, bytes.NewReader(nil))
 	resp = httptest.NewRecorder()
-	obj, err = a.srv.KVSEndpoint(resp, req)
+	_, err = a.srv.KVSEndpoint(resp, req)
 	if err == nil {
 		t.Fatalf("should not work")
 	}

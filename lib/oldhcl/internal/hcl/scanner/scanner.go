@@ -185,7 +185,7 @@ func (s *Scanner) Scan() token.Token {
 				if isDecimal(ch) {
 					tok = token.FLOAT
 					ch = s.scanMantissa(ch)
-					ch = s.scanExponent(ch)
+					s.scanExponent(ch)
 				}
 			case '<':
 				tok = token.HEREDOC
@@ -307,7 +307,7 @@ func (s *Scanner) scanNumber(ch rune) token.Type {
 		}
 
 		if ch == 'e' || ch == 'E' {
-			ch = s.scanExponent(ch)
+			s.scanExponent(ch)
 			return token.FLOAT
 		}
 
@@ -316,7 +316,7 @@ func (s *Scanner) scanNumber(ch rune) token.Type {
 
 			if ch == 'e' || ch == 'E' {
 				ch = s.next()
-				ch = s.scanExponent(ch)
+				s.scanExponent(ch)
 			}
 			return token.FLOAT
 		}
@@ -334,7 +334,7 @@ func (s *Scanner) scanNumber(ch rune) token.Type {
 	s.scanMantissa(ch)
 	ch = s.next() // seek forward
 	if ch == 'e' || ch == 'E' {
-		ch = s.scanExponent(ch)
+		s.scanExponent(ch)
 		return token.FLOAT
 	}
 
@@ -342,7 +342,7 @@ func (s *Scanner) scanNumber(ch rune) token.Type {
 		ch = s.scanFraction(ch)
 		if ch == 'e' || ch == 'E' {
 			ch = s.next()
-			ch = s.scanExponent(ch)
+			s.scanExponent(ch)
 		}
 		return token.FLOAT
 	}
