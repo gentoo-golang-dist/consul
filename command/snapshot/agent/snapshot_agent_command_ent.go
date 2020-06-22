@@ -5,6 +5,7 @@ package agent
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,10 +128,12 @@ func (c *cmd) Run(args []string) int {
 	// lowercase all queries, and internally we expect DC1 and dc1 to be the same.
 	config.Datacenter = strings.ToLower(config.Datacenter)
 
+	gatedWriter := logging.GatedWriter{Writer: &cli.UiWriter{Ui: c.UI}}
 	// Create the logger. This is shared with the Consul agent so logging
 	// will be similar.
-	logger, gatedWriter, _, ok := logging.Setup(&config.Logger, c.UI)
-	if !ok {
+	logger, _, err := logging.Setup(&config.Logger, []io.Writer{&gatedWriter})
+	if err != nil {
+		c.UI.Error(err.Error())
 		return 1
 	}
 
