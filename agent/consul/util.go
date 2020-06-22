@@ -1,7 +1,6 @@
 package consul
 
 import (
-	"fmt"
 	"runtime"
 	"strconv"
 
