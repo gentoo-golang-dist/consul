@@ -47,6 +47,18 @@ func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespac
 	}
 }
 
+func genVerifyResolvedConfigWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.ResolvedServiceConfigName, cacheType)
+
+		reqReal, ok := request.(*structs.ServiceConfigRequest)
+		require.True(t, ok)
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+		require.Equal(t, expectedService, reqReal.Name)
+		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+	}
+}
+
 func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
 	return func(t testing.TB, cacheType string, request cache.Request) {
 		require.Equal(t, expectedCacheType, cacheType)
@@ -243,6 +255,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: leafWatchID,
 					Result:        issuedCert,
+					Err:           nil,
+				},
+				{
+					CorrelationID: intentionsWatchID,
+					Result:        TestIntentions(),
 					Err:           nil,
 				},
 				{
@@ -511,6 +528,70 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 
+	fooDB := structs.NewServiceName("db", &fooMeta)
+	barDB := structs.NewServiceName("db", &barMeta)
+
+	fooDBIxnMatch := &structs.IndexedIntentionMatches{
+		Matches: []structs.Intentions{
+			[]*structs.Intention{
+				{
+					ID:              "abc-123",
+					SourceNS:        "default",
+					SourceName:      "api",
+					DestinationNS:   "foo",
+					DestinationName: "db",
+					Action:          structs.IntentionActionAllow,
+				},
+			},
+		},
+	}
+
+	barDBIxnMatch := &structs.IndexedIntentionMatches{
+		Matches: []structs.Intentions{
+			[]*structs.Intention{
+				{
+					ID:              "abc-123",
+					SourceNS:        "default",
+					SourceName:      "api",
+					DestinationNS:   "bar",
+					DestinationName: "db",
+					Action:          structs.IntentionActionAllow,
+				},
+			},
+		},
+	}
+
+	fooDBConfig := &structs.ServiceConfigResponse{
+		ProxyConfig: map[string]interface{}{
+			"protocol": "grpc",
+		},
+	}
+
+	barDBConfig := &structs.ServiceConfigResponse{
+		ProxyConfig: map[string]interface{}{
+			"protocol": "http2",
+		},
+	}
+
+	fooDBResolver := &structs.IndexedConfigEntries{
+		Kind: structs.ServiceResolver,
+		Entries: []structs.ConfigEntry{
+			&structs.ServiceResolverConfigEntry{
+				Name:           "db",
+				Kind:           structs.ServiceResolver,
+				EnterpriseMeta: fooMeta,
+				Redirect: &structs.ServiceResolverRedirect{
+					Service:    "db",
+					Datacenter: "dc2",
+				},
+			},
+		},
+	}
+	barDBResolver := &structs.IndexedConfigEntries{
+		Kind:    structs.ServiceResolver,
+		Entries: []structs.ConfigEntry{},
+	}
+
 	type verificationStage struct {
 		requiredWatches map[string]verifyWatchRequest
 		events          []cache.UpdateEvent
@@ -549,7 +630,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service: structs.NewServiceName("db", &fooMeta),
+										Service: fooDB,
 										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 								},
@@ -559,8 +640,10 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
+
 						require.Len(t, snap.TerminatingGateway.WatchedServices, 1)
-						require.Contains(t, snap.TerminatingGateway.WatchedServices, structs.NewServiceName("db", &fooMeta))
+						require.Contains(t, snap.TerminatingGateway.WatchedServices, fooDB)
 					},
 				},
 				{
@@ -570,11 +653,11 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service: structs.NewServiceName("db", &fooMeta),
+										Service: fooDB,
 										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 									{
-										Service: structs.NewServiceName("db", &barMeta),
+										Service: barDB,
 										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 								},
@@ -583,10 +666,9 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						barDB := structs.NewServiceName("db", &barMeta)
-						fooDB := structs.NewServiceName("db", &fooMeta)
-
 						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
+
 						require.Len(t, snap.TerminatingGateway.WatchedServices, 2)
 						require.Contains(t, snap.TerminatingGateway.WatchedServices, barDB)
 						require.Contains(t, snap.TerminatingGateway.WatchedServices, fooDB)
@@ -598,6 +680,10 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.Len(t, snap.TerminatingGateway.WatchedLeaves, 2)
 						require.Contains(t, snap.TerminatingGateway.WatchedLeaves, barDB)
 						require.Contains(t, snap.TerminatingGateway.WatchedLeaves, fooDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedConfigs, 2)
+						require.Contains(t, snap.TerminatingGateway.WatchedConfigs, barDB)
+						require.Contains(t, snap.TerminatingGateway.WatchedConfigs, fooDB)
 
 						require.Len(t, snap.TerminatingGateway.WatchedResolvers, 2)
 						require.Contains(t, snap.TerminatingGateway.WatchedResolvers, barDB)
@@ -635,8 +721,11 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
+
 						require.Len(t, snap.TerminatingGateway.ServiceGroups, 1)
-						require.Equal(t, snap.TerminatingGateway.ServiceGroups[structs.NewServiceName("db", &fooMeta)],
+						require.Equal(t, snap.TerminatingGateway.ServiceGroups[fooDB],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{
@@ -655,7 +744,42 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
+						serviceIntentionsIDPrefix + "foo/db": genVerifyIntentionWatch_Enterprise("db", "foo", "dc1"),
+						serviceIntentionsIDPrefix + "bar/db": genVerifyIntentionWatch_Enterprise("db", "bar", "dc1"),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: serviceIntentionsIDPrefix + "foo/db",
+							Result:        fooDBIxnMatch,
+							Err:           nil,
+						},
+						{
+							CorrelationID: serviceIntentionsIDPrefix + "bar/db",
+							Result:        barDBIxnMatch,
+							Err:           nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
+
+						require.Len(t, snap.TerminatingGateway.Intentions, 2)
+						{
+							dbIxn, ok := snap.TerminatingGateway.Intentions[fooDB]
+							require.True(t, ok)
+							require.Equal(t, fooDBIxnMatch.Matches[0], dbIxn)
+						}
+						{
+							dbIxn, ok := snap.TerminatingGateway.Intentions[barDB]
+							require.True(t, ok)
+							require.Equal(t, barDBIxnMatch.Matches[0], dbIxn)
+						}
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
 						"service-leaf:foo/db": genVerifyLeafWatch_Enterprise("db", "foo", "dc1"),
+						"service-leaf:bar/db": genVerifyLeafWatch_Enterprise("db", "bar", "dc1"),
 					},
 					events: []cache.UpdateEvent{
 						{
@@ -665,44 +789,67 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						require.Equal(t, snap.TerminatingGateway.ServiceLeaves[structs.NewServiceName("db", &fooMeta)], issuedCert)
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
+
+						require.Len(t, snap.TerminatingGateway.ServiceLeaves, 1)
+						require.Equal(t, snap.TerminatingGateway.ServiceLeaves[fooDB], issuedCert)
 					},
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"service-resolver:foo/db": genVerifyResolverWatch_Enterprise("db", "foo", "dc1", structs.ServiceResolver),
+						serviceConfigIDPrefix + "foo/db": genVerifyResolvedConfigWatch_Enterprise("db", "foo", "dc1"),
+						serviceConfigIDPrefix + "bar/db": genVerifyResolvedConfigWatch_Enterprise("db", "bar", "dc1"),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: "service-resolver:db",
-							Result: &structs.IndexedConfigEntries{
-								Kind: structs.ServiceResolver,
-								Entries: []structs.ConfigEntry{
-									&structs.ServiceResolverConfigEntry{
-										Name:           "db",
-										Kind:           structs.ServiceResolver,
-										EnterpriseMeta: fooMeta,
-										Redirect: &structs.ServiceResolverRedirect{
-											Service:    "db",
-											Datacenter: "dc2",
-										},
-									},
-								},
-							},
-							Err: nil,
+							CorrelationID: serviceConfigIDPrefix + "foo/db",
+							Result:        fooDBConfig,
+							Err:           nil,
+						},
+						{
+							CorrelationID: serviceConfigIDPrefix + "bar/db",
+							Result:        barDBConfig,
+							Err:           nil,
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						want := &structs.ServiceResolverConfigEntry{
-							Kind:           structs.ServiceResolver,
-							Name:           "db",
-							EnterpriseMeta: fooMeta,
-							Redirect: &structs.ServiceResolverRedirect{
-								Service:    "db",
-								Datacenter: "dc2",
-							},
-						}
-						require.Equal(t, want, snap.TerminatingGateway.ServiceResolvers[structs.NewServiceName("db", &fooMeta)])
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
+
+						require.Len(t, snap.TerminatingGateway.ServiceConfigs, 2)
+						require.Equal(t, snap.TerminatingGateway.ServiceConfigs[fooDB], fooDBConfig)
+						require.Equal(t, snap.TerminatingGateway.ServiceConfigs[barDB], barDBConfig)
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						serviceResolverIDPrefix + "foo/db": genVerifyResolverWatch_Enterprise("db", "foo", "dc1", structs.ServiceResolver),
+						serviceResolverIDPrefix + "bar/db": genVerifyResolverWatch_Enterprise("db", "bar", "dc1", structs.ServiceResolver),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: serviceResolverIDPrefix + "foo/db",
+							Result:        fooDBResolver,
+							Err:           nil,
+						},
+						{
+							CorrelationID: serviceResolverIDPrefix + "bar/db",
+							Result:        barDBResolver,
+							Err:           nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid(), "gateway with service list is valid")
+						// Finally we have everything we need for foo/db
+						require.Equal(t, []structs.ServiceName{fooDB}, snap.TerminatingGateway.ValidServices())
+
+						require.Len(t, snap.TerminatingGateway.ServiceResolversSet, 2)
+						require.True(t, snap.TerminatingGateway.ServiceResolversSet[fooDB])
+						require.True(t, snap.TerminatingGateway.ServiceResolversSet[barDB])
+
+						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 1)
+						require.Equal(t, fooDBResolver.Entries[0], snap.TerminatingGateway.ServiceResolvers[fooDB])
 					},
 				},
 				{
@@ -712,7 +859,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service: structs.NewServiceName("db", &barMeta),
+										Service: barDB,
 										Gateway: structs.NewServiceName("terminating-gateway", &barMeta),
 									},
 								},
@@ -721,9 +868,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						barDB := structs.NewServiceName("db", &barMeta)
-
 						require.True(t, snap.Valid(), "gateway with service list is valid")
+						require.Len(t, snap.TerminatingGateway.ValidServices(), 0)
 
 						// All the watches should have been cancelled for db in foo namespace
 						require.Len(t, snap.TerminatingGateway.WatchedServices, 1)
@@ -734,6 +880,9 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 
 						require.Len(t, snap.TerminatingGateway.WatchedLeaves, 1)
 						require.Contains(t, snap.TerminatingGateway.WatchedLeaves, barDB)
+
+						require.Len(t, snap.TerminatingGateway.WatchedConfigs, 1)
+						require.Contains(t, snap.TerminatingGateway.WatchedConfigs, barDB)
 
 						require.Len(t, snap.TerminatingGateway.WatchedResolvers, 1)
 						require.Contains(t, snap.TerminatingGateway.WatchedResolvers, barDB)

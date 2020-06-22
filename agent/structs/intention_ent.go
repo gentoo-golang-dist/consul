@@ -6,6 +6,16 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
+func (ixn *Intention) SourceEnterpriseMeta() *EnterpriseMeta {
+	entMeta := EnterpriseMetaInitializer(ixn.SourceNS)
+	return &entMeta
+}
+
+func (ixn *Intention) DestinationEnterpriseMeta() *EnterpriseMeta {
+	entMeta := EnterpriseMetaInitializer(ixn.DestinationNS)
+	return &entMeta
+}
+
 // FillAuthzContext for the Intention will choose either the SourceNS or DestinationNS
 // of the intention to populate the AuthorizerContext.Namespace field.
 func (ixn *Intention) FillAuthzContext(authzContext *acl.AuthorizerContext, dest bool) {

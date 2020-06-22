@@ -1,0 +1,310 @@
+// +build consulent
+
+package xds
+
+import (
+	"fmt"
+	"path/filepath"
+	"sort"
+	"testing"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestEnterprise_MakeRBACNetworkFilter(t *testing.T) {
+	testIntention := func(t *testing.T, srcNS, src, dstNS, dst string, action structs.IntentionAction) *structs.Intention {
+		t.Helper()
+		ixn := structs.TestIntention(t)
+		ixn.SourceNS = srcNS
+		ixn.SourceName = src
+		ixn.DestinationNS = dstNS
+		ixn.DestinationName = dst
+		ixn.Action = action
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+	testSourceIntention := func(srcNS, src string, action structs.IntentionAction) *structs.Intention {
+		return testIntention(t, srcNS, src, "default", "api", action)
+	}
+	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+		sort.SliceStable(ixns, func(i, j int) bool {
+			return ixns[j].Precedence < ixns[i].Precedence
+		})
+		return structs.Intentions(ixns)
+	}
+
+	tests := map[string]struct {
+		intentionDefaultAllow bool
+		intentions            structs.Intentions
+	}{
+		"default-deny-double-wildcard-allow": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention("*", "*", structs.IntentionActionAllow),
+			),
+		},
+		"default-allow-double-wildcard-deny": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention("*", "*", structs.IntentionActionDeny),
+			),
+		},
+		"default-deny-one-allow": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention("default", "web", structs.IntentionActionAllow),
+			),
+		},
+		"default-allow-one-deny": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention("default", "web", structs.IntentionActionDeny),
+			),
+		},
+		"default-deny-one-allow-namespaced": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention("foo", "web", structs.IntentionActionAllow),
+			),
+		},
+		"default-allow-one-deny-namespaced": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention("foo", "web", structs.IntentionActionDeny),
+			),
+		},
+		"default-deny-allow-deny-allow": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention("default", "web", structs.IntentionActionAllow),
+				testSourceIntention("default", "*", structs.IntentionActionDeny),
+				testSourceIntention("*", "*", structs.IntentionActionAllow),
+			),
+		},
+		"default-deny-kitchen-sink": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				// (double exact) 2 sets of 3 that have inverted logic in both namespaces
+				testSourceIntention("one", "web", structs.IntentionActionAllow),
+				testSourceIntention("one", "unsafe", structs.IntentionActionDeny),
+				testSourceIntention("one", "cron", structs.IntentionActionAllow),
+				testSourceIntention("two", "web", structs.IntentionActionDeny),
+				testSourceIntention("two", "unsafe", structs.IntentionActionAllow),
+				testSourceIntention("two", "cron", structs.IntentionActionDeny),
+				// (wild name)
+				testSourceIntention("wild-a", "foo", structs.IntentionActionAllow),
+				testSourceIntention("wild-a", "*", structs.IntentionActionDeny),
+				testSourceIntention("wild-b", "bar", structs.IntentionActionDeny),
+				testSourceIntention("wild-b", "*", structs.IntentionActionAllow),
+				// and we invert the default-ness of the whole thing
+				testSourceIntention("*", "*", structs.IntentionActionAllow),
+			),
+		},
+		"default-allow-kitchen-sink": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				// (double exact) 2 sets of 3 that have inverted logic in both namespaces
+				testSourceIntention("one", "web", structs.IntentionActionDeny),
+				testSourceIntention("one", "unsafe", structs.IntentionActionAllow),
+				testSourceIntention("one", "cron", structs.IntentionActionDeny),
+				testSourceIntention("two", "web", structs.IntentionActionAllow),
+				testSourceIntention("two", "unsafe", structs.IntentionActionDeny),
+				testSourceIntention("two", "cron", structs.IntentionActionAllow),
+				// (wild name)
+				testSourceIntention("wild-a", "foo", structs.IntentionActionDeny),
+				testSourceIntention("wild-a", "*", structs.IntentionActionAllow),
+				testSourceIntention("wild-b", "bar", structs.IntentionActionAllow),
+				testSourceIntention("wild-b", "*", structs.IntentionActionDeny),
+				// and we invert the default-ness of the whole thing
+				testSourceIntention("*", "*", structs.IntentionActionDeny),
+			),
+		},
+	}
+
+	for name, tt := range tests {
+		tt := tt
+		t.Run(name, func(t *testing.T) {
+			filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow)
+			require.NoError(t, err)
+
+			gotJSON := protoToJSON(t, filter)
+
+			require.JSONEq(t, golden(t, filepath.Join("rbac", "enterprise--"+name), "", gotJSON), gotJSON)
+		})
+	}
+}
+
+func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
+	testIntention := func(t *testing.T, srcNS, src, dstNS, dst string) *structs.Intention {
+		t.Helper()
+		ixn := structs.TestIntention(t)
+		ixn.SourceNS = srcNS
+		ixn.SourceName = src
+		ixn.DestinationNS = dstNS
+		ixn.DestinationName = dst
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+		sort.SliceStable(ixns, func(i, j int) bool {
+			return ixns[j].Precedence < ixns[i].Precedence
+		})
+		return structs.Intentions(ixns)
+	}
+	tests := map[string]struct {
+		in     structs.Intentions
+		expect structs.Intentions
+	}{
+		"empty": {},
+		"one": {
+			in: sorted(
+				testIntention(t, "one", "*", "two", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "one", "*", "two", "*"),
+			),
+		},
+		"two with no match, same source namespace": {
+			in: sorted(
+				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, "one", "bar", "two", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, "one", "bar", "two", "*"),
+			),
+		},
+		"two with no match, diff source namespace": {
+			in: sorted(
+				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, "two", "bar", "two", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, "two", "bar", "two", "*"),
+			),
+		},
+		"two with match, service wildcard": {
+			in: sorted(
+				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, "one", "*", "two", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "one", "*", "two", "foo"),
+			),
+		},
+		"two with match, namespace wildcard": {
+			in: sorted(
+				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, "*", "*", "two", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "*", "*", "two", "foo"),
+			),
+		},
+		"three with one match": {
+			in: sorted(
+				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, "*", "*", "two", "*"),
+				testIntention(t, "one", "*", "two", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, "one", "*", "two", "*"),
+			),
+		},
+		"three with two matches": {
+			in: sorted(
+				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, "*", "*", "two", "*"),
+				testIntention(t, "*", "*", "*", "*"),
+			),
+			expect: sorted(
+				testIntention(t, "*", "*", "two", "foo"),
+			),
+		},
+	}
+
+	for name, tc := range tests {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			got := removeSameSourceIntentions(tc.in)
+			require.Equal(t, tc.expect, got)
+		})
+	}
+}
+
+func TestEnterprise_SimplifyNotSourceSlice(t *testing.T) {
+	tests := map[string]struct {
+		in     []string
+		expect []string
+	}{
+		"empty": {},
+		"one": {
+			[]string{"foo/bar"},
+			[]string{"foo/bar"},
+		},
+		"two with no match": {
+			[]string{"billing/*", "foo/bar"},
+			[]string{"foo/bar", "billing/*"},
+		},
+		"two with match": {
+			[]string{"foo/*", "foo/bar"},
+			[]string{"foo/*"},
+		},
+		"three with one match": {
+			[]string{"bar/*", "foo/*", "foo/bar"},
+			[]string{"bar/*", "foo/*"},
+		},
+		"three with two matches down to one": {
+			[]string{"*/*", "foo/*", "foo/bar"},
+			[]string{"*/*"},
+		},
+		"three with two matches": {
+			[]string{"foo/*", "foo/other", "foo/bar"},
+			[]string{"foo/*"},
+		},
+	}
+
+	for name, tc := range tests {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			got := simplifyNotSourceSlice(makeServiceNameSlice(tc.in))
+			require.Equal(t, makeServiceNameSlice(tc.expect), got)
+		})
+	}
+}
+
+func TestEnterprise_IxnSourceMatches(t *testing.T) {
+	tests := []struct {
+		tester, against string
+		matches         bool
+	}{
+		// identical precedence
+		{"default/web", "default/api", false},
+		{"default/*", "default/*", false},
+		{"foo/*", "bar/*", false},
+		// backwards precedence
+		{"default/*", "default/web", false},
+		{"*/*", "default/web", false},
+		{"*/*", "default/*", false},
+		// name wildcards
+		{"default/web", "default/*", true},
+		{"default/web", "bar/*", false},
+		// ns wildcards
+		{"default/web", "*/*", true},
+		{"default/*", "*/*", true},
+	}
+
+	for _, tc := range tests {
+		t.Run(fmt.Sprintf("%s cmp %s", tc.tester, tc.against), func(t *testing.T) {
+			matches := ixnSourceMatches(
+				structs.ServiceNameFromString(tc.tester),
+				structs.ServiceNameFromString(tc.against),
+			)
+			assert.Equal(t, tc.matches, matches)
+		})
+	}
+}
