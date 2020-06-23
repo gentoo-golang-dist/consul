@@ -902,6 +902,67 @@ jobs:
             - "07:45:3f:15:87:a2:97:e9:f1:8c:17:c8:5f:2b:68:d0" # GitHub deploy key with write permissions on consul-enterprise
       - run: .circleci/scripts/cherry-picker.sh
 
+  # run vault integration tests of consul storage backend
+  # TODO: once vault-enterprise can support arbitrary images, this job will need to be modified to support those nightly images. For now it is hard coded to run the 1.8.0 version.
+  vault-integ-test:
+    machine: true
+    shell: /usr/bin/env bash -euo pipefail -c
+    working_directory: /go/src/github.com/hashicorp/vault
+    environment:
+      GO_TAGS: enterprise ent
+      GO_VERSION: 1.13.8
+      GO111MODULE: "off"
+      CONSUL_VERSION: 1.8.0
+    steps:
+      - add_ssh_keys:
+          fingerprints:
+            - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
+      - run:
+          command: |
+            [ -n "$GO_VERSION" ] || { echo "You must set GO_VERSION"; exit 1; }
+            # Install Go
+            curl -sSLO "https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz"
+            sudo rm -rf /usr/local/go
+            sudo tar -C /usr/local -xzf "go${GO_VERSION}.linux-amd64.tar.gz"
+            rm -f "go${GO_VERSION}.linux-amd64.tar.gz"
+            GOPATH="/go"
+            mkdir $GOPATH 2>/dev/null || { sudo mkdir $GOPATH && sudo chmod 777 $GOPATH; }
+            echo "export GOPATH='$GOPATH'" >> "$BASH_ENV"
+            echo "export PATH='$PATH:$GOPATH/bin:/usr/local/go/bin'" >> "$BASH_ENV"
+            echo "$ go version"
+            go version
+          name: Setup Go
+          working_directory: ~/
+      - run: *install_gotestsum
+      - run: git clone "git@github.com:hashicorp/vault-enterprise.git" .
+      - run:
+          command: |
+            set -x
+            # Run tests
+            make prep
+            mkdir -p test-results/go-test
+            CGO_ENABLED= \
+              VAULT_ADDR= \
+              VAULT_TOKEN= \
+              VAULT_DEV_ROOT_TOKEN_ID= \
+              VAULT_ACC= \
+              CONSUL_DOCKER_VERSION=${CONSUL_VERSION} \
+              VAULT_INTEG_MIN_ITERATIONS=256 \
+              VAULT_INTEG_MAX_ITERATIONS=512 \
+              VAULT_INTEG_STORAGE_BACKENDS=consul \
+              gotestsum --format=short-verbose --junitfile test-results/go-test/results.xml -- \
+                -tags "${GO_TAGS}" \
+                -timeout=60m \
+                -parallel=1 \
+                 \
+                ./integ/
+          name: Run Go integ tests
+          no_output_timeout: 60m
+      - store_artifacts:
+          path: test-results
+      - store_test_results:
+          path: test-results
+
 workflows:
   version: 2
   go-tests:
@@ -922,7 +983,6 @@ workflows:
       - go-test-api:
           requires: [dev-build]
       - go-test-sdk: *filter-ignore-non-go-branches
-
   build-distros:
     jobs:
       - check-vendor: *filter-ignore-non-go-branches
@@ -992,6 +1052,16 @@ workflows:
       - envoy-integration-test-1.14.2:
           requires:
             - dev-build
+  vault-integration:
+    triggers:
+      - schedule:
+          cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
+          filters:
+            branches:
+              only:
+                - master
+    jobs:
+      - vault-integ-test
   frontend:
     jobs:
       - frontend-cache:
