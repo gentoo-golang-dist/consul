@@ -22,7 +22,7 @@ func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 
 	// Register some nodes.
 	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", nil))
-	_, err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
+	err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {

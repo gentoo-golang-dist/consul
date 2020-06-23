@@ -18,9 +18,9 @@ func TestConnectCASignValidation_Enterprise(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
+	err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
 	require.NoError(t, err)
-	_, err = upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "bar", nil)
+	err = upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "bar", nil)
 	require.NoError(t, err)
 
 	token, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", "foo", `service "web" { policy = "write" }`)

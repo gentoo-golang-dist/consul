@@ -37,7 +37,7 @@ const (
 	testNamespaceRootToken = "a3482482-7cb1-416f-918d-e029f470f01f"
 )
 
-func upsertTestNamespace(codec rpc.ClientCodec, secret string, datacenter string, name string, modify func(ns *agentpb.Namespace)) (*agentpb.Namespace, error) {
+func upsertTestNamespace(codec rpc.ClientCodec, secret string, datacenter string, name string, modify func(ns *agentpb.Namespace)) error {
 	arg := agentpb.NamespaceWriteRequest{
 		Namespace: agentpb.Namespace{
 			Name: name,
@@ -51,14 +51,7 @@ func upsertTestNamespace(codec rpc.ClientCodec, secret string, datacenter string
 	}
 
 	var out agentpb.Namespace
-
-	err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &arg, &out)
-
-	if err != nil {
-		return nil, err
-	}
-
-	return &out, nil
+	return msgpackrpc.CallWithCodec(codec, "Namespace.Write", &arg, &out)
 }
 
 func insertTestNamespaceACLResources(t *testing.T, srv *Server) {

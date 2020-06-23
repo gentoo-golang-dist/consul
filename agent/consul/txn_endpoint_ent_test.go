@@ -33,9 +33,9 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	_, err := upsertTestNamespace(codec, "", "dc1", "foo", nil)
+	err := upsertTestNamespace(codec, "", "dc1", "foo", nil)
 	require.NoError(t, err)
-	_, err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
+	err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
 	apply := func(arg *structs.TxnRequest) (*structs.TxnResponse, error) {
@@ -103,9 +103,9 @@ func TestTxn_Enterprise_Apply(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	_, err := upsertTestNamespace(codec, "", "dc1", "foo", nil)
+	err := upsertTestNamespace(codec, "", "dc1", "foo", nil)
 	require.NoError(t, err)
-	_, err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
+	err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
 	fooMeta := structs.EnterpriseMetaInitializer("foo")
