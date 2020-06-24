@@ -2,7 +2,7 @@ package license
 
 import "github.com/hashicorp/go-licensing/flags"
 
-const productName = "consul-enterprise"
+const productName = "consul"
 
 // ConsulFlags is an empty struct used to satisfy the ProductFlags
 // interface in go-licensing

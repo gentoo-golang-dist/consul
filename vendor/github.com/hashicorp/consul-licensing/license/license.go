@@ -1,6 +1,7 @@
 package license
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/hashicorp/go-licensing"
@@ -119,8 +120,7 @@ func parseFlags(flagMap map[string]interface{}) (*Flags, error) {
 	}
 
 	var raw flagsRaw
-
-	if err := json.Unmarshal(flagsJSON, &raw); err != nil {
+	if err := strictUnmarshal(flagsJSON, &raw); err != nil {
 		return nil, err
 	}
 
@@ -153,4 +153,12 @@ func (f *Flags) features() Features {
 	resolved.AddFeature(f.Add)
 	resolved.RemoveFeature(f.Remove)
 	return resolved
+}
+
+// strictUnmarshal uses io.Reader to use json.Decoder to disallow unknown fields
+func strictUnmarshal(data []byte, v interface{}) error {
+	reader := bytes.NewReader(data)
+	decoder := json.NewDecoder(reader)
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(v)
 }

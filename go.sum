@@ -214,8 +214,8 @@ github.com/gregjones/httpcache v0.0.0-20180305231024-9cad4c3443a7/go.mod h1:Fecb
 github.com/grpc-ecosystem/go-grpc-middleware v1.0.0/go.mod h1:FiyG127CGDf3tlThmgyCl78X/SZQqEOJBCDaAfeWzPs=
 github.com/grpc-ecosystem/go-grpc-prometheus v1.2.0/go.mod h1:8NvIoxWQoOIhqOTXgfV/d3M/q6VIi02HzZEHgUlZvzk=
 github.com/grpc-ecosystem/grpc-gateway v1.9.0/go.mod h1:vNeuVxBJEsws4ogUvrchl83t/GYV9WGTSLVdBhOQFDY=
-github.com/hashicorp/consul-licensing v0.0.2 h1:36ChBAW5W9n1kIUcOTBlbaUZQXyl9JYu+3mbGz7QsGo=
-github.com/hashicorp/consul-licensing v0.0.2/go.mod h1:lFm835wUoNfn63wa0ROQJWfS+Bugr2D0qOdybkU6y9U=
+github.com/hashicorp/consul-licensing v0.0.3 h1:/qjH1PPQ7lCov7XjoI8ARMADFb5flGGu4BZbzHRz4lQ=
+github.com/hashicorp/consul-licensing v0.0.3/go.mod h1:LM6D5Caf2RtkUmFv5saQeqPdItHaiSuEc1wEjuX6V7Y=
 github.com/hashicorp/errwrap v0.0.0-20180715044906-d6c0cd880357/go.mod h1:YH+1FKiLXxHSkmPseP+kNlulaMuP3n2brvKWEqk/Jc4=
 github.com/hashicorp/errwrap v1.0.0 h1:hLrqtEDnRye3+sgx6z4qVLNuviH3MR5aQ0ykNJa/UYA=
 github.com/hashicorp/errwrap v1.0.0/go.mod h1:YH+1FKiLXxHSkmPseP+kNlulaMuP3n2brvKWEqk/Jc4=
@@ -243,8 +243,8 @@ github.com/hashicorp/go-hclog v0.12.0/go.mod h1:whpDNt7SSdeAju8AWKIWsul05p54N/39
 github.com/hashicorp/go-immutable-radix v1.0.0/go.mod h1:0y9vanUI8NX6FsYoO3zeMjhV/C5i9g4Q3DwcSNZ4P60=
 github.com/hashicorp/go-immutable-radix v1.1.0 h1:vN9wG1D6KG6YHRTWr8512cxGOVgTMEfgEdSj/hr8MPc=
 github.com/hashicorp/go-immutable-radix v1.1.0/go.mod h1:0y9vanUI8NX6FsYoO3zeMjhV/C5i9g4Q3DwcSNZ4P60=
-github.com/hashicorp/go-licensing v1.3.0 h1:8nXdodPIdHQ1cXz0kvq7UWieEuK96r8ytUneEnxU260=
-github.com/hashicorp/go-licensing v1.3.0/go.mod h1:iq1BQxnsfD5X4p+7hwdlX6bqlPIuFgc0egTLZJUHwBg=
+github.com/hashicorp/go-licensing v1.3.4 h1:aachShKdP9a0sNbX+Yls8oZLrH/ZmFtmoFI74RTsMF0=
+github.com/hashicorp/go-licensing v1.3.4/go.mod h1:KJU2nSsVwQb4oWc0dkL7cFd1u6LybrFRUYPf3AKl6WY=
 github.com/hashicorp/go-memdb v1.1.0 h1:ClvpUXpBA6UDs5+vc1h3wqe4UJU+rwum7CU219SeCbk=
 github.com/hashicorp/go-memdb v1.1.0/go.mod h1:LWQ8R70vPrS4OEY9k28D2z8/Zzyu34NVzeRibGAzHO0=
 github.com/hashicorp/go-msgpack v0.5.3/go.mod h1:ahLV/dePpqEmjfWmKiqvPkv/twdG7iPBM1vqhUKIvfM=
