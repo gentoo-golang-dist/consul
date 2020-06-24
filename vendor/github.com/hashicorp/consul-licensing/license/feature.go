@@ -144,7 +144,7 @@ func (f *Features) MarshalJSON() ([]byte, error) {
 func (f *Features) UnmarshalJSON(b []byte) error {
 	farray := make([]string, numOfFeatures)
 
-	err := json.Unmarshal(b, &farray)
+	err := strictUnmarshal(b, &farray)
 
 	if err != nil {
 		return err

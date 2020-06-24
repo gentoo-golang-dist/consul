@@ -112,7 +112,7 @@ func (m *Module) MarshalJSON() ([]byte, error) {
 // of the Module into the numeric form
 func (m *Module) UnmarshalJSON(b []byte) error {
 	var modStr string
-	if err := json.Unmarshal(b, &modStr); err != nil {
+	if err := strictUnmarshal(b, &modStr); err != nil {
 		return err
 	}
 

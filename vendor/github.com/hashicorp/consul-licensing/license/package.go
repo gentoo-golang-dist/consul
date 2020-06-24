@@ -78,7 +78,7 @@ func (p *Package) MarshalJSON() ([]byte, error) {
 
 func (p *Package) UnmarshalJSON(b []byte) error {
 	var pkgStr string
-	if err := json.Unmarshal(b, &pkgStr); err != nil {
+	if err := strictUnmarshal(b, &pkgStr); err != nil {
 		return err
 	}
 
