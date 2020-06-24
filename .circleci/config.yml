@@ -170,6 +170,7 @@ jobs:
               --debug \
               --rerun-fails=3 \
               --rerun-fails-max-failures=40 \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
               --packages="$PACKAGE_NAMES" \
               --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- \
               -tags="$GOTAGS" -p 2 \
@@ -181,6 +182,12 @@ jobs:
           path: *TEST_RESULTS_DIR
       - store_artifacts:
           path: /tmp/jsonfile
+      - run: &rerun-fails-report
+          name: "Re-run fails report"
+          when: always
+          command: |
+            cat /tmp/gotestsum-rerun-fails
+            .circleci/scripts/rerun-fails-report.sh /tmp/gotestsum-rerun-fails
       - run: &codecov_upload
           name: codecov upload
           when: always
@@ -251,6 +258,7 @@ jobs:
               --jsonfile /tmp/jsonfile/go-test-api.log \
               --rerun-fails \
               --rerun-fails-max-failures=40 \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
               --packages="./..." \
               --junitfile $TEST_RESULTS_DIR/gotestsum-report.xml -- \
               -tags="$GOTAGS" -cover -coverprofile=coverage.txt
@@ -261,6 +269,7 @@ jobs:
           path: *TEST_RESULTS_DIR
       - store_artifacts:
           path: /tmp/jsonfile
+      - run: *rerun-fails-report
       - run: *codecov_upload
 
   # split off a job for the SDK package since it is separate
@@ -499,6 +508,7 @@ jobs:
             gotestsum \
               --format=short-verbose \
               --rerun-fails \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
               --packages="./command/agent/consul" \
               --junitfile $TEST_RESULTS_DIR/results.xml -- \
               -run TestConsul
@@ -901,6 +911,7 @@ jobs:
             gotestsum \
               --debug \
               --rerun-fails \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
               --packages="./test/integration/connect/envoy" \
               -- -timeout=30m -tags integration
           environment:
@@ -916,6 +927,7 @@ jobs:
           path: *TEST_RESULTS_DIR
       - store_artifacts:
           path: *TEST_RESULTS_DIR
+      - run: *rerun-fails-report
 
   envoy-integration-test-1.12.6:
     docker:
@@ -1054,8 +1066,10 @@ workflows:
       - test-connect-ca-providers: *filter-ignore-non-go-branches
       - dev-build: *filter-ignore-non-go-branches
       - go-test:
+          context: team-consul
           requires: [dev-build]
       - go-test-api:
+          context: team-consul
           requires: [dev-build]
       - go-test-race: *filter-ignore-non-go-branches
       - go-test-sdk: *filter-ignore-non-go-branches
@@ -1111,21 +1125,27 @@ workflows:
       - dev-upload-docker:
           <<: *dev-upload
       - nomad-integration-master:
+          context: team-consul
           requires:
             - dev-build
       - nomad-integration-0_8:
+          context: team-consul
           requires:
             - dev-build
       - envoy-integration-test-1.11.2:
+          context: team-consul
           requires:
             - dev-build
       - envoy-integration-test-1.12.6:
+          context: team-consul
           requires:
             - dev-build
       - envoy-integration-test-1.13.4:
+          context: team-consul
           requires:
             - dev-build
       - envoy-integration-test-1.14.4:
+          context: team-consul
           requires:
             - dev-build
   vault-integration:
