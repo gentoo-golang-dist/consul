@@ -37,6 +37,6 @@ func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsCo
 	return false
 }
 
-func serviceCanonicalDNSName(name, datacenter, domain string, entMeta *structs.EnterpriseMeta) string {
-	return fmt.Sprintf("%s.service.%s.%s.%s", name, entMeta.NamespaceOrDefault(), datacenter, domain)
+func serviceCanonicalDNSName(name, kind, datacenter, domain string, entMeta *structs.EnterpriseMeta) string {
+	return fmt.Sprintf("%s.%s.%s.%s.%s", name, kind, entMeta.NamespaceOrDefault(), datacenter, domain)
 }
