@@ -968,7 +968,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	resp = httptest.NewRecorder()
 	raw, err = a.srv.AgentRegisterCheck(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.True(t, acl.IsErrPermissionDenied(err))
 	require.Nil(t, raw)
 
 	// now register in the correct ns
