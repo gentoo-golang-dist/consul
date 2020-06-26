@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"os"
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
@@ -143,8 +144,9 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 		t.Helper()
 		requireAllowWrite(t)
 		req := &structs.DCSpecificRequest{
-			Datacenter:   "dc1",
-			QueryOptions: structs.QueryOptions{Token: token},
+			Datacenter:     "dc1",
+			QueryOptions:   structs.QueryOptions{Token: token},
+			EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
 		}
 
 		var resp structs.IndexedIntentions
@@ -611,6 +613,55 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 	require.False(t, resp.Allowed)
 }
 
+func TestIntentionApply_Enterprise_deleteGood(t *testing.T) {
+	t.Parallel()
+
+	require := require.New(t)
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Setup a basic record to create
+	ixn := structs.IntentionRequest{
+		Datacenter: "dc1",
+		Op:         structs.IntentionOpCreate,
+		Intention: &structs.Intention{
+			SourceNS:        "test",
+			SourceName:      "test",
+			DestinationNS:   "test",
+			DestinationName: "test",
+			Action:          structs.IntentionActionAllow,
+		},
+	}
+	var reply string
+
+	// Create
+	require.Nil(msgpackrpc.CallWithCodec(codec, "Intention.Apply", &ixn, &reply))
+	require.NotEmpty(reply)
+
+	// Delete
+	ixn.Op = structs.IntentionOpDelete
+	ixn.Intention.ID = reply
+	require.Nil(msgpackrpc.CallWithCodec(codec, "Intention.Apply", &ixn, &reply))
+
+	// Read
+	ixn.Intention.ID = reply
+	{
+		req := &structs.IntentionQueryRequest{
+			Datacenter:  "dc1",
+			IntentionID: ixn.Intention.ID,
+		}
+		var resp structs.IndexedIntentions
+		err := msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp)
+		require.NotNil(err)
+		require.Contains(err, ErrIntentionNotFound.Error())
+	}
+}
+
 func TestIntentionCheck_Enterprise_match(t *testing.T) {
 	t.Parallel()
 
@@ -684,6 +735,157 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp))
 		require.False(t, resp.Allowed)
 	}
+}
+
+// Test the Check method defaults to allow with no ACL set.
+func TestIntentionCheck_Enterprise_defaultNoACL(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Test
+	req := &structs.IntentionQueryRequest{
+		Datacenter: "dc1",
+		Check: &structs.IntentionQueryCheck{
+			SourceNS:        "foo",
+			SourceName:      "bar",
+			DestinationNS:   "foo",
+			DestinationName: "qux",
+			SourceType:      structs.IntentionSourceConsul,
+		},
+	}
+	var resp structs.IntentionQueryCheckResponse
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp))
+	require.True(t, resp.Allowed)
+}
+
+// Test the Check method defaults to deny with allowlist ACLs.
+func TestIntentionCheck_Enterprise_defaultACLDeny(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Check
+	req := &structs.IntentionQueryRequest{
+		Datacenter: "dc1",
+		Check: &structs.IntentionQueryCheck{
+			SourceNS:        "foo",
+			SourceName:      "bar",
+			DestinationNS:   "foo",
+			DestinationName: "qux",
+			SourceType:      structs.IntentionSourceConsul,
+		},
+	}
+	req.Token = "root"
+	var resp structs.IntentionQueryCheckResponse
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp))
+	require.False(t, resp.Allowed)
+}
+
+// Test the Check method defaults to deny with denylist ACLs.
+func TestIntentionCheck_Enterprise_defaultACLAllow(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "allow"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Check
+	req := &structs.IntentionQueryRequest{
+		Datacenter: "dc1",
+		Check: &structs.IntentionQueryCheck{
+			SourceNS:        "foo",
+			SourceName:      "bar",
+			DestinationNS:   "foo",
+			DestinationName: "qux",
+			SourceType:      structs.IntentionSourceConsul,
+		},
+	}
+	req.Token = "root"
+	var resp structs.IntentionQueryCheckResponse
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp))
+	require.True(t, resp.Allowed)
+}
+
+// Test the Check method requires service:read permission.
+func TestIntentionCheck_Enterprise_aclDeny(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Create an ACL with service read permissions. This will grant permission.
+	var token string
+	{
+		var rules = `
+service "bar" {
+	policy = "read"
+}`
+
+		req := structs.ACLRequest{
+			Datacenter: "dc1",
+			Op:         structs.ACLSet,
+			ACL: structs.ACL{
+				Name:  "User token",
+				Type:  structs.ACLTokenTypeClient,
+				Rules: rules,
+			},
+			WriteRequest: structs.WriteRequest{Token: "root"},
+		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token))
+	}
+
+	// Check
+	req := &structs.IntentionQueryRequest{
+		Datacenter: "dc1",
+		Check: &structs.IntentionQueryCheck{
+			SourceNS:        "foo",
+			SourceName:      "qux",
+			DestinationNS:   "foo",
+			DestinationName: "baz",
+			SourceType:      structs.IntentionSourceConsul,
+		},
+	}
+	req.Token = token
+	var resp structs.IntentionQueryCheckResponse
+	err := msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp)
+	require.True(t, acl.IsErrPermissionDenied(err))
 }
 
 func TestIntentionMatch_Enterprise_acl(t *testing.T) {
@@ -769,4 +971,184 @@ func TestIntentionMatch_Enterprise_acl(t *testing.T) {
 
 		require.ElementsMatch(t, expected, actual)
 	}
+}
+
+// Test basic matching. We don't need to exhaustively test inputs since this
+// is tested in the agent/consul/state package.
+func TestIntentionMatch_Enterprise_good(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Create some records
+	{
+		insert := [][]string{
+			{"foo", "*", "foo", "*"},
+			{"foo", "*", "foo", "bar"},
+			{"foo", "*", "foo", "baz"}, // shouldn't match
+			{"foo", "*", "bar", "bar"}, // shouldn't match
+			{"foo", "*", "bar", "*"},   // shouldn't match
+			{"foo", "*", "*", "*"},
+			{"bar", "*", "foo", "bar"}, // duplicate destination different source
+		}
+
+		for _, v := range insert {
+			ixn := structs.IntentionRequest{
+				Datacenter: "dc1",
+				Op:         structs.IntentionOpCreate,
+				Intention: &structs.Intention{
+					SourceNS:        v[0],
+					SourceName:      v[1],
+					DestinationNS:   v[2],
+					DestinationName: v[3],
+					Action:          structs.IntentionActionAllow,
+				},
+			}
+
+			// Create
+			var reply string
+			require.Nil(t, msgpackrpc.CallWithCodec(codec, "Intention.Apply", &ixn, &reply))
+		}
+	}
+
+	// Match
+	req := &structs.IntentionQueryRequest{
+		Datacenter: "dc1",
+		Match: &structs.IntentionQueryMatch{
+			Type: structs.IntentionMatchDestination,
+			Entries: []structs.IntentionMatchEntry{
+				{
+					Namespace: "foo",
+					Name:      "bar",
+				},
+			},
+		},
+	}
+	var resp structs.IndexedIntentionMatches
+	require.Nil(t, msgpackrpc.CallWithCodec(codec, "Intention.Match", req, &resp))
+	require.Len(t, resp.Matches, 1)
+
+	expected := [][]string{
+		{"bar", "*", "foo", "bar"},
+		{"foo", "*", "foo", "bar"},
+		{"foo", "*", "foo", "*"},
+		{"foo", "*", "*", "*"},
+	}
+	var actual [][]string
+	for _, ixn := range resp.Matches[0] {
+		actual = append(actual, []string{
+			ixn.SourceNS,
+			ixn.SourceName,
+			ixn.DestinationNS,
+			ixn.DestinationName,
+		})
+	}
+	require.Equal(t, expected, actual)
+}
+
+func TestIntentionGet_Enterprise_acl(t *testing.T) {
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+		c.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Create an ACL with service write permissions. This will grant
+	// intentions read on either end of an intention.
+	token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", `
+namespace "bar" {
+	service "foobar" {
+		policy = "write"
+	}
+}`)
+	require.NoError(t, err)
+
+	// Setup a basic record to create
+	ixn := structs.IntentionRequest{
+		Datacenter: "dc1",
+		Op:         structs.IntentionOpCreate,
+		Intention:  structs.TestIntention(t),
+	}
+	ixn.Intention.SourceNS = "foo"
+	ixn.Intention.DestinationNS = "bar"
+	ixn.Intention.DestinationName = "foobar"
+	ixn.WriteRequest.Token = "root"
+
+	// Create
+	var reply string
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Apply", &ixn, &reply))
+	ixn.Intention.ID = reply
+
+	t.Run("Read by ID without token should be error", func(t *testing.T) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter:  "dc1",
+			IntentionID: ixn.Intention.ID,
+		}
+
+		var resp structs.IndexedIntentions
+		err := msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp)
+		require.True(t, acl.IsErrPermissionDenied(err))
+		require.Len(t, resp.Intentions, 0)
+	})
+
+	t.Run("Read by ID with token should work", func(t *testing.T) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter:   "dc1",
+			IntentionID:  ixn.Intention.ID,
+			QueryOptions: structs.QueryOptions{Token: token.SecretID},
+		}
+
+		var resp structs.IndexedIntentions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp))
+		require.Len(t, resp.Intentions, 1)
+	})
+
+	t.Run("Read by Exact without token should be error", func(t *testing.T) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter: "dc1",
+			Exact: &structs.IntentionQueryExact{
+				SourceNS:        "foo",
+				SourceName:      "api",
+				DestinationNS:   "bar",
+				DestinationName: "foobar",
+			},
+		}
+
+		var resp structs.IndexedIntentions
+		err := msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp)
+		require.True(t, acl.IsErrPermissionDenied(err))
+		require.Len(t, resp.Intentions, 0)
+	})
+
+	t.Run("Read by Exact with token should work", func(t *testing.T) {
+		req := &structs.IntentionQueryRequest{
+			Datacenter: "dc1",
+			Exact: &structs.IntentionQueryExact{
+				SourceNS:        "foo",
+				SourceName:      "api",
+				DestinationNS:   "bar",
+				DestinationName: "foobar",
+			},
+			QueryOptions: structs.QueryOptions{Token: token.SecretID},
+		}
+
+		var resp structs.IndexedIntentions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp))
+		require.Len(t, resp.Intentions, 1)
+	})
 }

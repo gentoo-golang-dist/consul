@@ -68,6 +68,14 @@ func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	return strings.ToLower(m.Namespace)
 }
 
+func (m *EnterpriseMeta) NamespaceOrEmpty() string {
+	if m == nil || m.Namespace == "" {
+		return ""
+	}
+
+	return strings.ToLower(m.Namespace)
+}
+
 func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 	if m == nil || other == nil {
 		return
