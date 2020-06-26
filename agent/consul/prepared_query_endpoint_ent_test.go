@@ -26,9 +26,9 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 
 	testrpc.WaitForLeader(t, srv.RPC, "dc1")
 
-	_, err := upsertTestNamespace(codec, "", "dc1", "foo", nil)
+	err := upsertTestNamespace(codec, "", "dc1", "foo", nil)
 	require.NoError(t, err)
-	_, err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
+	err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
 	// register the web service in ns foo

@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/go-hclog"
 )
 
-func makeConsulKey(l *AzureBlobLibrarian, id SnapshotID) *string {
+func makeConsulKey(id SnapshotID) *string {
 	snapshotString := fmt.Sprintf("consul-%d.snap", id)
 	return &snapshotString
 }
@@ -63,7 +63,7 @@ func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 	// Do a creation call to the bucket for SnapshotID
 
 	ctx := context.Background()
-	filename := makeConsulKey(l, id)
+	filename := makeConsulKey(id)
 
 	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
 
@@ -98,7 +98,7 @@ func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 func (l *AzureBlobLibrarian) Delete(id SnapshotID) error {
 	ctx := context.Background()
 
-	filename := makeConsulKey(l, id)
+	filename := makeConsulKey(id)
 
 	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
 

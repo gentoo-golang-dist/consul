@@ -415,14 +415,14 @@ func TestAPI_SessionServiceChecks_Namespaced(t *testing.T) {
 		},
 	}
 
-	id, _, err := session.Create(&se, &w)
+	_, _, err := session.Create(&se, &w)
 	if err == nil {
 		t.Fatalf("should have failed")
 	}
 
 	// Service check that does exist in the namespace should be allowed
 	se.ServiceChecks[0] = ServiceCheck{"redis:alive", "foo"}
-	id, _, err = session.Create(&se, &w)
+	id, _, err := session.Create(&se, &w)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -547,7 +547,7 @@ func TestAPI_SessionServiceChecks_InvalidateCheck_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	info, qm, err = session.Info(id, &q)
+	info, _, err = session.Info(id, &q)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

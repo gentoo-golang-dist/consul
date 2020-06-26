@@ -263,10 +263,10 @@ func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc 
 	}
 
 	// insert the test namespace
-	_, err := upsertTestNamespace(codec, secret, dc, "foo", nil)
+	err := upsertTestNamespace(codec, secret, dc, "foo", nil)
 	require.NoError(t, err)
 
-	_, err = upsertTestNamespace(codec, secret, dc, "bar", nil)
+	err = upsertTestNamespace(codec, secret, dc, "bar", nil)
 	require.NoError(t, err)
 
 	require.NoError(t, upsertTestNode(codec, secret, dc, "test-node", nil))

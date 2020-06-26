@@ -323,15 +323,24 @@ type Agent struct {
 }
 
 type agentOptions struct {
-	logger      hclog.InterceptLogger
-	builderOpts config.BuilderOpts
-	ui          cli.Ui
-	config      *config.RuntimeConfig
-	overrides   []config.Source
-	writers     []io.Writer
+	logger        hclog.InterceptLogger
+	builderOpts   config.BuilderOpts
+	ui            cli.Ui
+	config        *config.RuntimeConfig
+	overrides     []config.Source
+	writers       []io.Writer
+	initTelemetry bool
 }
 
 type AgentOption func(opt *agentOptions)
+
+// WithTelemetry is used to control whether the agent will
+// set up metrics.
+func WithTelemetry(initTelemetry bool) AgentOption {
+	return func(opt *agentOptions) {
+		opt.initTelemetry = initTelemetry
+	}
+}
 
 // WithLogger is used to override any automatic logger creation
 // and provide one already built instead. This is mostly useful
@@ -473,11 +482,13 @@ func New(options ...AgentOption) (*Agent, error) {
 		grpclog.SetLoggerV2(logging.NewGRPCLogger(logConf, a.logger))
 	}
 
-	memSink, err := lib.InitTelemetry(config.Telemetry)
-	if err != nil {
-		return nil, fmt.Errorf("Failed to initialize telemetry: %w", err)
+	if flat.initTelemetry {
+		memSink, err := lib.InitTelemetry(config.Telemetry)
+		if err != nil {
+			return nil, fmt.Errorf("Failed to initialize telemetry: %w", err)
+		}
+		a.MemSink = memSink
 	}
-	a.MemSink = memSink
 
 	// TODO (autoconf) figure out how to let this setting be pushed down via autoconf
 	// right now it gets defaulted if unset so this check actually doesn't do much
@@ -2769,7 +2780,7 @@ func (a *Agent) addServiceInternal(req *addServiceRequest, snap map[structs.Chec
 	}
 
 	for i := range checks {
-		if err := a.addCheck(checks[i], chkTypes[i], service, persist, token, source); err != nil {
+		if err := a.addCheck(checks[i], chkTypes[i], service, token, source); err != nil {
 			a.cleanupRegistration(cleanupServices, cleanupChecks)
 			return err
 		}
@@ -3089,7 +3100,7 @@ func (a *Agent) addCheckLocked(check *structs.HealthCheck, chkType *structs.Chec
 		}
 	}()
 
-	err := a.addCheck(check, chkType, service, persist, token, source)
+	err := a.addCheck(check, chkType, service, token, source)
 	if err != nil {
 		a.State.RemoveCheck(cid)
 		return err
@@ -3109,7 +3120,7 @@ func (a *Agent) addCheckLocked(check *structs.HealthCheck, chkType *structs.Chec
 	return nil
 }
 
-func (a *Agent) addCheck(check *structs.HealthCheck, chkType *structs.CheckType, service *structs.NodeService, persist bool, token string, source configSource) error {
+func (a *Agent) addCheck(check *structs.HealthCheck, chkType *structs.CheckType, service *structs.NodeService, token string, source configSource) error {
 	if check.CheckID == "" {
 		return fmt.Errorf("CheckID missing")
 	}
@@ -4412,7 +4423,8 @@ func (a *Agent) LocalBlockingQuery(alwaysBlock bool, hash string, wait time.Dura
 	// If we are not blocking we can skip tracking and allocating - nil WatchSet
 	// is still valid to call Add on and will just be a no op.
 	var ws memdb.WatchSet
-	var timeout *time.Timer
+	var ctx context.Context = &lib.StopChannelContext{StopCh: a.shutdownCh}
+	shouldBlock := false
 
 	if alwaysBlock || hash != "" {
 		if wait == 0 {
@@ -4423,7 +4435,11 @@ func (a *Agent) LocalBlockingQuery(alwaysBlock bool, hash string, wait time.Dura
 		}
 		// Apply a small amount of jitter to the request.
 		wait += lib.RandomStagger(wait / 16)
-		timeout = time.NewTimer(wait)
+		var cancel func()
+		ctx, cancel = context.WithDeadline(ctx, time.Now().Add(wait))
+		defer cancel()
+
+		shouldBlock = true
 	}
 
 	for {
@@ -4441,7 +4457,7 @@ func (a *Agent) LocalBlockingQuery(alwaysBlock bool, hash string, wait time.Dura
 		// WatchSet immediately returns false which would incorrectly cause this to
 		// loop and repeat again, however we rely on the invariant that ws == nil
 		// IFF timeout == nil in which case the Watch call is never invoked.
-		if timeout == nil || hash != curHash || ws.Watch(timeout.C) {
+		if !shouldBlock || hash != curHash || ws.WatchCtx(ctx) != nil {
 			return curHash, curResp, err
 		}
 		// Watch returned false indicating a change was detected, loop and repeat
@@ -4453,7 +4469,7 @@ func (a *Agent) LocalBlockingQuery(alwaysBlock bool, hash string, wait time.Dura
 		if syncPauseCh := a.SyncPausedCh(); syncPauseCh != nil {
 			select {
 			case <-syncPauseCh:
-			case <-timeout.C:
+			case <-ctx.Done():
 			}
 		}
 	}

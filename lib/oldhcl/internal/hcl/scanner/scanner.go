@@ -379,15 +379,14 @@ func (s *Scanner) scanFraction(ch rune) rune {
 
 // scanExponent scans the remaining parts of an exponent after the 'e' or 'E'
 // rune.
-func (s *Scanner) scanExponent(ch rune) rune {
+func (s *Scanner) scanExponent(ch rune) {
 	if ch == 'e' || ch == 'E' {
 		ch = s.next()
 		if ch == '-' || ch == '+' {
 			ch = s.next()
 		}
-		ch = s.scanMantissa(ch)
+		s.scanMantissa(ch)
 	}
-	return ch
 }
 
 // scanHeredoc scans a heredoc string
