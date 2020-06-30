@@ -1102,7 +1102,7 @@ workflows:
             branches:
               only:
                 - master
-                - /release\/*/
+                - /release\/.*/
     jobs:
       - oss-merge
   docker-build-and-publish:
