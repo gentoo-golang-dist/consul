@@ -56,16 +56,110 @@ func NewAdvancedPromoter(logger hclog.Logger, delegate autopilot.Delegate, nodeM
 // PromoteNonVoters returns promotion info, taking into account redundancy and
 // non-voter tags, and carries out any demotions required for upgrade migrations.
 func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autopilot.OperatorHealthReply) ([]raft.Server, error) {
-	future := a.delegate.Raft().GetConfiguration()
-	if err := future.Error(); err != nil {
-		return nil, fmt.Errorf("failed to get raft configuration: %v", err)
+	now := time.Now()
+	cView, err := a.computeClusterView(conf, health)
+	if err != nil {
+		return nil, err
 	}
-	raftServers := future.Configuration().Servers
 
+	a.consolidateServerInfo(cView.servers, conf)
+
+	// Remove servers with a missing version so it's easier to reason about min/max versions
+	// in the cluster
+	for id, server := range cView.servers {
+		if server.version == nil {
+			delete(cView.servers, id)
+		}
+	}
+
+	// If we have some newer-versioned servers, check to see whether we have enough of
+	// them to begin promoting them and demoting old servers. If we don't have enough servers
+	// with version info, skip this step.
+	var migrationInfo migrationInfo
+	err = a.featureCheck(license.FeatureAutoUpgrades, true, !conf.DisableUpgradeMigration)
+	if err == nil && !conf.DisableUpgradeMigration {
+		if len(cView.servers) == len(cView.raftServers) {
+			migrationInfo = computeMigrationInfo(cView.servers)
+		} else if conf.UpgradeVersionTag != "" {
+			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
+			if now.Sub(a.lastUpgradeTagWarning) > UpgradeWarnInterval {
+				a.lastUpgradeTagWarning = now
+				a.logger.Warn("UpgradeVersionTag defined but not set for all servers, skipping migration check", "upgrade_version_tag", conf.UpgradeVersionTag)
+			}
+		}
+	}
+
+	// Find any non-voters eligible for promotion
+	var promotions []raft.Server
+	for _, server := range cView.servers {
+		// Don't promote nodes marked non-voter
+		if server.designatedNonVoter {
+			// this will do the check and cause a warning to be emitted if using unlicensed
+			a.featureCheck(license.FeatureReadScalability, false, true)
+			continue
+		}
+		// If this server has been stable and passing for long enough, promote it to a voter
+		if !autopilot.IsPotentialVoter(server.Suffrage) {
+			// If there's already a voter in this node's zone, don't promote it
+			if _, hasVoter := cView.zoneVoters[server.redundancyZone]; hasVoter && server.redundancyZone != "" {
+				continue
+			}
+
+			// If this server's version doesn't match desiredVersion, don't promote it
+			if !conf.DisableUpgradeMigration {
+				if migrationInfo.desiredVersion != nil && !server.version.Equal(migrationInfo.desiredVersion) {
+					continue
+				}
+			}
+
+			// If stable and not a designated non-voter, add it to the eligible list
+			if server.health.IsStable(now, conf) {
+				promotions = append(promotions, server.Server)
+				// Mark the zone as having a voter so we don't promote more than one
+				// server in this zone.
+				if server.redundancyZone != "" {
+					cView.zoneVoters[server.redundancyZone] = server.ID
+				}
+			}
+		}
+	}
+
+	// If we have servers to promote, return early and skip demoting servers this run
+	if len(promotions) > 0 {
+		return promotions, nil
+	}
+
+	if err = a.checkforDemotions(cView, migrationInfo); err != nil {
+		return nil, err
+	}
+
+	return nil, nil
+}
+
+//clusterView contains information on the members of the cluster
+type clusterView struct {
+	//Servers allows autopilot server information to be found by Raft Server ID
+	servers     map[raft.ServerID]*autopilotServer
+	raftServers []raft.Server
+
+	//ZoneVoters contain the zone and servers within them
+	zoneVoters map[string]raft.ServerID
+}
+
+//computeClusterView generates a complete view of the status of the cluster by gather data from Raft and Serf
+func (a *AdvancedPromoter) computeClusterView(conf *autopilot.Config, health autopilot.OperatorHealthReply) (clusterView, error) {
 	servers := make(map[raft.ServerID]*autopilotServer)
 	zoneVoters := make(map[string]raft.ServerID)
+
+	future := a.delegate.Raft().GetConfiguration()
+	if err := future.Error(); err != nil {
+		return clusterView{}, fmt.Errorf("failed to get raft configuration: %v", err)
+	}
+
 	now := time.Now()
 	leader := a.delegate.Raft().Leader()
+
+	raftServers := future.Configuration().Servers
 	for _, s := range raftServers {
 		server := &autopilotServer{}
 		server.ID = s.ID
@@ -110,8 +204,16 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 
 		servers[s.ID] = server
 	}
+	return clusterView{
+		servers:     servers,
+		raftServers: raftServers,
+		zoneVoters:  zoneVoters,
+	}, nil
+}
 
-	// Construct a view of the servers in the cluster
+// Construct a view of the servers in the cluster by checking the Server tags in Serf and
+// then set appropriate tags and information
+func (a *AdvancedPromoter) consolidateServerInfo(servers map[raft.ServerID]*autopilotServer, conf *autopilot.Config) {
 	for _, member := range a.delegate.SerfLAN().Members() {
 		serverInfo, err := a.delegate.IsServer(member)
 		if err != nil || serverInfo == nil {
@@ -123,79 +225,16 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 			continue
 		}
 
-		_, server.designatedNonVoter = member.Tags["nonvoter"]
 		if conf.UpgradeVersionTag == "" {
 			server.version = &serverInfo.Build
 		}
+		// Set as non-designated voter while we have view of individual members
+		_, server.designatedNonVoter = member.Tags["nonvoter"]
 	}
+}
 
-	// Remove servers with a missing version so it's easier to reason about min/max versions
-	// in the cluster
-	for id, server := range servers {
-		if server.version == nil {
-			delete(servers, id)
-		}
-	}
-
-	// If we have some newer-versioned servers, check to see whether we have enough of
-	// them to begin promoting them and demoting old servers. If we don't have enough servers
-	// with version info, skip this step.
-	var migrationInfo migrationInfo
-	err := a.featureCheck(license.FeatureAutoUpgrades, true, !conf.DisableUpgradeMigration)
-	if err == nil && !conf.DisableUpgradeMigration {
-		if len(servers) == len(raftServers) {
-			migrationInfo = computeMigrationInfo(servers)
-		} else if conf.UpgradeVersionTag != "" {
-			// If they defined an upgrade tag but didn't set it, log a warning at a throttled rate
-			if now.Sub(a.lastUpgradeTagWarning) > UpgradeWarnInterval {
-				a.lastUpgradeTagWarning = now
-				a.logger.Warn("UpgradeVersionTag defined but not set for all servers, skipping migration check", "upgrade_version_tag", conf.UpgradeVersionTag)
-			}
-		}
-	}
-
-	// Find any non-voters eligible for promotion
-	var promotions []raft.Server
-	for _, server := range servers {
-		// Don't promote nodes marked non-voter
-		if server.designatedNonVoter {
-			// this will do the check and cause a warning to be emitted if using unlicensed
-			a.featureCheck(license.FeatureReadScalability, false, true)
-			continue
-		}
-
-		// If this server has been stable and passing for long enough, promote it to a voter
-		if !autopilot.IsPotentialVoter(server.Suffrage) {
-			// If there's already a voter in this node's zone, don't promote it
-			if _, hasVoter := zoneVoters[server.redundancyZone]; hasVoter && server.redundancyZone != "" {
-				continue
-			}
-
-			// If this server's version doesn't match desiredVersion, don't promote it
-			if !conf.DisableUpgradeMigration {
-				if migrationInfo.desiredVersion != nil && !server.version.Equal(migrationInfo.desiredVersion) {
-					continue
-				}
-			}
-
-			// If stable and not a designated non-voter, add it to the eligible list
-			if server.health.IsStable(now, conf) {
-				promotions = append(promotions, server.Server)
-				// Mark the zone as having a voter so we don't promote more than one
-				// server in this zone.
-				if server.redundancyZone != "" {
-					zoneVoters[server.redundancyZone] = server.ID
-				}
-			}
-		}
-	}
-
-	// If we have servers to promote, return early and skip demoting servers this run
-	if len(promotions) > 0 {
-		return promotions, nil
-	}
-
-	// Check for demotions if an upgrade is happening
+// Check for demotions if an upgrade is happening
+func (a *AdvancedPromoter) checkforDemotions(cView clusterView, migrationInfo migrationInfo) error {
 	if migrationInfo.multipleVersions {
 		// Limit demotions to one at a time, don't demote if there's a promotion (to avoid
 		// losing leadership too soon), and don't demote anything until enough servers of the
@@ -203,24 +242,23 @@ func (a *AdvancedPromoter) PromoteNonVoters(conf *autopilot.Config, health autop
 		if len(migrationInfo.demotions) > 0 && migrationInfo.desiredVersionVoters >= migrationInfo.oldVoters {
 			future := a.delegate.Raft().DemoteVoter(migrationInfo.demotions[0].ID, 0, 0)
 			if err := future.Error(); err != nil {
-				return nil, fmt.Errorf("failed to demote raft peer: %v", err)
+				return fmt.Errorf("failed to demote raft peer: %v", err)
 			}
 		}
 	} else {
 		// If there's nothing to promote and no migration, check for any extra voters in
 		// redundancy zones that can be demoted to maintain one voter per zone.
-		for _, server := range servers {
-			if server.Suffrage == raft.Voter && server.redundancyZone != "" && zoneVoters[server.redundancyZone] != server.ID {
+		for _, server := range cView.servers {
+			if server.Suffrage == raft.Voter && server.redundancyZone != "" && cView.zoneVoters[server.redundancyZone] != server.ID {
 				a.logger.Info("Demoting extra server %q in redundancy zone %q", server.ID, server.redundancyZone)
 				future := a.delegate.Raft().DemoteVoter(server.ID, 0, 0)
 				if err := future.Error(); err != nil {
-					return nil, fmt.Errorf("failed to demote raft peer: %v", err)
+					return fmt.Errorf("failed to demote raft peer: %v", err)
 				}
 			}
 		}
 	}
-
-	return nil, nil
+	return nil
 }
 
 // migrationInfo contains info about the versions of the current server cluster
