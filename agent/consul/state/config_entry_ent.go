@@ -82,7 +82,7 @@ func (s *Store) validateConfigEntryEnterprise(tx *txn, conf structs.ConfigEntry)
 
 	ns := conf.GetEnterpriseMeta().NamespaceOrDefault()
 
-	if err := s.validateNamespaceExistence(tx, ns); err != nil {
+	if err := validateNamespaceExistence(tx, ns); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
 	}
 

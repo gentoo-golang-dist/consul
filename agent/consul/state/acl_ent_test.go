@@ -241,8 +241,8 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), s.aclPolicyMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), s.aclPolicyMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclPolicyMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclPolicyMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by id and name work for namespaced policies

@@ -4,6 +4,7 @@ package state
 
 import (
 	"fmt"
+
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
@@ -495,7 +496,7 @@ func (s *Store) validateRegisterRequestTxn(tx *txn, args *structs.RegisterReques
 
 		ns := args.Service.NamespaceOrDefault()
 		// ensure the namespace of the service being registered exists
-		if err := s.validateNamespaceExistence(tx, ns); err != nil {
+		if err := validateNamespaceExistence(tx, ns); err != nil {
 			return nil, err
 		}
 
@@ -513,7 +514,7 @@ func (s *Store) validateRegisterRequestTxn(tx *txn, args *structs.RegisterReques
 
 		ns := args.Check.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
-		if err := s.validateNamespaceExistence(tx, ns); err != nil {
+		if err := validateNamespaceExistence(tx, ns); err != nil {
 			return nil, err
 		}
 
@@ -530,7 +531,7 @@ func (s *Store) validateRegisterRequestTxn(tx *txn, args *structs.RegisterReques
 		chk.EnterpriseMeta.Normalize()
 		ns := chk.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
-		if err := s.validateNamespaceExistence(tx, ns); err != nil {
+		if err := validateNamespaceExistence(tx, ns); err != nil {
 			return nil, err
 		}
 

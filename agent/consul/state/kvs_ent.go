@@ -4,10 +4,11 @@ package state
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
-	"strings"
 )
 
 func kvsIndexer() *memdb.CompoundIndex {
@@ -38,7 +39,7 @@ func (s *Store) kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, ent
 		namespaces = []string{ns}
 	} else {
 		var err error
-		_, nsRaw, err := s.namespaceListTxn(tx, nil)
+		_, nsRaw, err := namespaceListTxn(tx, nil)
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed to lookup namespaces: %v", err)
 		}
@@ -75,7 +76,7 @@ func (s *Store) insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) er
 	entry.Namespace = entry.EnterpriseMeta.NamespaceOrDefault()
 	entry.Namespace = strings.ToLower(entry.Namespace)
 
-	if err := s.validateNamespaceExistence(tx, entry.Namespace); err != nil {
+	if err := validateNamespaceExistence(tx, entry.Namespace); err != nil {
 		return fmt.Errorf("cannot insert KV entry into invalid namespace: %v", err)
 	}
 
