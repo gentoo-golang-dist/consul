@@ -210,7 +210,7 @@ func namespacedIndexEntryName(ns string, entry string) string {
 	return fmt.Sprintf("namespace.%s:%s", ns, entry)
 }
 
-func (s *Store) catalogUpdateServicesIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServicesIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	ns := entMeta.NamespaceOrDefault()
 
 	// overall services index
@@ -226,7 +226,7 @@ func (s *Store) catalogUpdateServicesIndexes(tx *txn, idx uint64, entMeta *struc
 	return nil
 }
 
-func (s *Store) catalogUpdateServiceKindIndexes(tx *txn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceKindIndexes(tx *txn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// service-kind index
 	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, structs.WildcardEnterpriseMeta())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -240,7 +240,7 @@ func (s *Store) catalogUpdateServiceKindIndexes(tx *txn, kind structs.ServiceKin
 	return nil
 }
 
-func (s *Store) catalogUpdateServiceIndexes(tx *txn, serviceName string, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceIndexes(tx *txn, serviceName string, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// per-service index
 	if err := indexUpdateMaxTxn(tx, idx, serviceIndexName(serviceName, entMeta)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -249,7 +249,7 @@ func (s *Store) catalogUpdateServiceIndexes(tx *txn, serviceName string, idx uin
 	return nil
 }
 
-func (s *Store) catalogUpdateServiceExtinctionIndex(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceExtinctionIndex(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	if err := tx.Insert("index", &IndexEntry{serviceLastExtinctionIndexName, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
@@ -261,7 +261,7 @@ func (s *Store) catalogUpdateServiceExtinctionIndex(tx *txn, idx uint64, entMeta
 	return nil
 }
 
-func (s *Store) catalogInsertService(tx *txn, svc *structs.ServiceNode) error {
+func catalogInsertService(tx *txn, svc *structs.ServiceNode) error {
 	// ensure that the Namespace is always non-empty within the state store
 	svc.EnterpriseMeta.Normalize()
 
@@ -270,21 +270,21 @@ func (s *Store) catalogInsertService(tx *txn, svc *structs.ServiceNode) error {
 		return fmt.Errorf("failed inserting service: %s", err)
 	}
 
-	if err := s.catalogUpdateServicesIndexes(tx, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
+	if err := catalogUpdateServicesIndexes(tx, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
 		return err
 	}
 
-	if err := s.catalogUpdateServiceIndexes(tx, svc.ServiceName, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
+	if err := catalogUpdateServiceIndexes(tx, svc.ServiceName, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
 		return err
 	}
 
-	if err := s.catalogUpdateServiceKindIndexes(tx, svc.ServiceKind, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
+	if err := catalogUpdateServiceKindIndexes(tx, svc.ServiceKind, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (s *Store) catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == agentpb.NamespaceWildcardName {
 		return maxIndexTxn(tx, "services")
@@ -293,7 +293,7 @@ func (s *Store) catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta
 	}
 }
 
-func (s *Store) catalogServiceMaxIndex(tx *txn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func catalogServiceMaxIndex(tx *txn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == agentpb.NamespaceWildcardName {
 		return nil, nil, fmt.Errorf("Must provide a Namespace to lookup the services index entry")
@@ -302,11 +302,11 @@ func (s *Store) catalogServiceMaxIndex(tx *txn, serviceName string, entMeta *str
 	return tx.FirstWatch("index", "id", serviceIndexName(serviceName, entMeta))
 }
 
-func (s *Store) catalogServiceKindMaxIndex(tx *txn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogServiceKindMaxIndex(tx *txn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) uint64 {
 	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta))
 }
 
-func (s *Store) catalogServiceList(tx *txn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceList(tx *txn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -319,11 +319,11 @@ func (s *Store) catalogServiceList(tx *txn, entMeta *structs.EnterpriseMeta, all
 	}
 }
 
-func (s *Store) catalogServiceListByKind(tx *txn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogServiceListByKind(tx *txn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	return tx.Get("services", "kind", entMeta.NamespaceOrDefault(), string(kind))
 }
 
-func (s *Store) catalogServiceListByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceListByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -336,7 +336,7 @@ func (s *Store) catalogServiceListByNode(tx *txn, node string, entMeta *structs.
 	}
 }
 
-func (s *Store) catalogServiceNodeList(tx *txn, name string, index string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogServiceNodeList(tx *txn, name string, index string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -346,7 +346,7 @@ func (s *Store) catalogServiceNodeList(tx *txn, name string, index string, entMe
 	return tx.Get("services", index, ns, name)
 }
 
-func (s *Store) catalogServiceLastExtinctionIndex(tx *txn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
+func catalogServiceLastExtinctionIndex(tx *txn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -356,11 +356,11 @@ func (s *Store) catalogServiceLastExtinctionIndex(tx *txn, entMeta *structs.Ente
 	}
 }
 
-func (s *Store) catalogMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
-	return s.catalogMaxIndexWatch(tx, nil, entMeta, checks)
+func catalogMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+	return catalogMaxIndexWatch(tx, nil, entMeta, checks)
 }
 
-func (s *Store) catalogMaxIndexWatch(tx *txn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+func catalogMaxIndexWatch(tx *txn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -377,7 +377,7 @@ func (s *Store) catalogMaxIndexWatch(tx *txn, ws memdb.WatchSet, entMeta *struct
 	}
 }
 
-func (s *Store) catalogUpdateCheckIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateCheckIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// update the universal index entry
 	if err := indexUpdateMaxTxn(tx, idx, "checks"); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -390,7 +390,7 @@ func (s *Store) catalogUpdateCheckIndexes(tx *txn, idx uint64, entMeta *structs.
 	return nil
 }
 
-func (s *Store) catalogChecksMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogChecksMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -400,7 +400,7 @@ func (s *Store) catalogChecksMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) 
 	}
 }
 
-func (s *Store) catalogListChecksByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecksByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	iter, err := tx.Get("checks", "node", node)
@@ -422,7 +422,7 @@ func (s *Store) catalogListChecksByNode(tx *txn, node string, entMeta *structs.E
 	}), nil
 }
 
-func (s *Store) catalogListChecksByService(tx *txn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecksByService(tx *txn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -432,12 +432,12 @@ func (s *Store) catalogListChecksByService(tx *txn, service string, entMeta *str
 	return tx.Get("checks", "service", ns, service)
 }
 
-func (s *Store) catalogListChecksInState(tx *txn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecksInState(tx *txn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// simpler than normal due to the use of the CompoundMultiIndex
 	return tx.Get("checks", "status", entMeta.NamespaceOrDefault(), state)
 }
 
-func (s *Store) catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -447,11 +447,11 @@ func (s *Store) catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (mem
 	}
 }
 
-func (s *Store) catalogListNodeChecks(tx *txn, node string) (memdb.ResultIterator, error) {
+func catalogListNodeChecks(tx *txn, node string) (memdb.ResultIterator, error) {
 	return tx.Get("checks", "node_service_check", agentpb.NamespaceDefaultName, node, false)
 }
 
-func (s *Store) catalogListServiceChecks(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListServiceChecks(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -461,7 +461,7 @@ func (s *Store) catalogListServiceChecks(tx *txn, node string, service string, e
 	return tx.Get("checks", "node_service", ns, node, service)
 }
 
-func (s *Store) catalogInsertCheck(tx *txn, chk *structs.HealthCheck, idx uint64) error {
+func catalogInsertCheck(tx *txn, chk *structs.HealthCheck, idx uint64) error {
 	chk.EnterpriseMeta.Normalize()
 
 	// Insert the check
@@ -469,14 +469,14 @@ func (s *Store) catalogInsertCheck(tx *txn, chk *structs.HealthCheck, idx uint64
 		return fmt.Errorf("failed inserting check: %v", err)
 	}
 
-	if err := s.catalogUpdateCheckIndexes(tx, idx, &chk.EnterpriseMeta); err != nil {
+	if err := catalogUpdateCheckIndexes(tx, idx, &chk.EnterpriseMeta); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func (s *Store) catalogChecksForNodeService(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogChecksForNodeService(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -486,7 +486,7 @@ func (s *Store) catalogChecksForNodeService(tx *txn, node string, service string
 	return tx.Get("checks", "node_service", ns, node, service)
 }
 
-func (s *Store) validateRegisterRequestTxn(tx *txn, args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {
+func validateRegisterRequestTxn(tx *txn, args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {
 	args.EnterpriseMeta.Normalize()
 
 	namespaces := make(map[string]*structs.EnterpriseMeta)
@@ -565,5 +565,5 @@ func (s *Store) ValidateRegisterRequest(args *structs.RegisterRequest) (*structs
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.validateRegisterRequestTxn(tx, args)
+	return validateRegisterRequestTxn(tx, args)
 }

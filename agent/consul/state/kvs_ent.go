@@ -25,7 +25,7 @@ func kvsIndexer() *memdb.CompoundIndex {
 	}
 }
 
-func (s *Store) kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, entMeta *structs.EnterpriseMeta) (uint64, structs.DirEntries, error) {
+func kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, entMeta *structs.EnterpriseMeta) (uint64, structs.DirEntries, error) {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
@@ -72,7 +72,7 @@ func (s *Store) kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, ent
 	return lindex, ents, nil
 }
 
-func (s *Store) insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) error {
+func insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) error {
 	entry.Namespace = entry.EnterpriseMeta.NamespaceOrDefault()
 	entry.Namespace = strings.ToLower(entry.Namespace)
 
@@ -107,7 +107,7 @@ func (s *Store) insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) er
 	return nil
 }
 
-func (s *Store) kvsDeleteWithEntry(tx *txn, entry *structs.DirEntry, idx uint64) error {
+func kvsDeleteWithEntry(tx *txn, entry *structs.DirEntry, idx uint64) error {
 	// Delete the entry and update the index.
 	if err := tx.Delete("kvs", entry); err != nil {
 		return fmt.Errorf("failed deleting kvs entry: %s", err)

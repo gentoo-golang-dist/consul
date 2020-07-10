@@ -536,8 +536,8 @@ func TestACLRole_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), s.aclRoleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), s.aclRoleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclRoleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclRoleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by id and name work for namespaced roles
@@ -931,8 +931,8 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), s.aclAuthMethodMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), s.aclAuthMethodMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclAuthMethodMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclAuthMethodMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by name works for namespaced auth methods
@@ -1157,8 +1157,8 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), s.aclBindingRuleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), s.aclBindingRuleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclBindingRuleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclBindingRuleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by id work for namespaced binding rules

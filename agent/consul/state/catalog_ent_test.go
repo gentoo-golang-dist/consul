@@ -1409,10 +1409,10 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 		// foo/redis index should be <index> + 4 and we used a beginning index of 1
 		// when setting up the data
-		require.EqualValues(t, 5, s.maxIndexForService(tx, "redis", true, false, &fooMeta))
+		require.EqualValues(t, 5, maxIndexForService(tx, "redis", true, false, &fooMeta))
 		// bar/redis index should be <index> + 5 and we used a beginning index of 1
 		// when setting up the data
-		require.EqualValues(t, 6, s.maxIndexForService(tx, "redis", true, false, &barMeta))
+		require.EqualValues(t, 6, maxIndexForService(tx, "redis", true, false, &barMeta))
 	})
 
 	t.Run("ConnectServiceNodes", func(t *testing.T) {

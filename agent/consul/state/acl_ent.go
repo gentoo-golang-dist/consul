@@ -465,7 +465,7 @@ func aclTokenListGlobal(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultI
 	return tx.Get("acl-tokens", "local", entMeta.NamespaceOrDefault(), false)
 }
 
-func aclTokenListByPolicy(tx *txn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -477,7 +477,7 @@ func aclTokenListByPolicy(tx *txn, policy string, entMeta *structs.EnterpriseMet
 	return tx.Get("acl-tokens", "policies", ns, policy)
 }
 
-func aclTokenListByRole(tx *txn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -610,7 +610,7 @@ func aclRoleGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-
 	return tx.FirstWatch("acl-roles", "name", entMeta.NamespaceOrDefault(), name)
 }
 
-func (s *Store) aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -621,7 +621,7 @@ func (s *Store) aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.Res
 	}
 }
 
-func (s *Store) aclRoleListByPolicy(tx *txn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclRoleListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -634,7 +634,7 @@ func (s *Store) aclRoleListByPolicy(tx *txn, policy string, entMeta *structs.Ent
 	return tx.Get("acl-roles", "policies", entMeta.NamespaceOrDefault(), policy)
 }
 
-func (s *Store) aclRoleDeleteWithRole(tx *txn, role *structs.ACLRole, idx uint64) error {
+func aclRoleDeleteWithRole(tx *txn, role *structs.ACLRole, idx uint64) error {
 	// remove the role
 	if err := tx.Delete("acl-roles", role); err != nil {
 		return fmt.Errorf("failed deleting acl role: %v", err)
@@ -652,7 +652,7 @@ func (s *Store) aclRoleDeleteWithRole(tx *txn, role *structs.ACLRole, idx uint64
 	return nil
 }
 
-func (s *Store) aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs.EnterpriseMeta) uint64 {
+func aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs.EnterpriseMeta) uint64 {
 	if role != nil {
 		return maxIndexTxn(tx, roleNamespaceIndexName(role.NamespaceOrDefault()))
 	}
@@ -666,7 +666,7 @@ func (s *Store) aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs
 	}
 }
 
-func (s *Store) aclRoleUpsertValidateEnterprise(tx *txn, role *structs.ACLRole, existing *structs.ACLRole) error {
+func aclRoleUpsertValidateEnterprise(tx *txn, role *structs.ACLRole, existing *structs.ACLRole) error {
 	if existing != nil {
 		// We don't allow changing namespaces
 		if role.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
@@ -683,7 +683,7 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclRoleUpsertValidateEnterprise(tx, role, existing)
+	return aclRoleUpsertValidateEnterprise(tx, role, existing)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -694,7 +694,7 @@ func bindingRuleNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-binding-rules.%s", ns)
 }
 
-func (s *Store) aclBindingRuleInsert(tx *txn, rule *structs.ACLBindingRule) error {
+func aclBindingRuleInsert(tx *txn, rule *structs.ACLBindingRule) error {
 	// insert the role into memdb
 	if err := tx.Insert("acl-binding-rules", rule); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
@@ -713,7 +713,7 @@ func (s *Store) aclBindingRuleInsert(tx *txn, rule *structs.ACLBindingRule) erro
 	return nil
 }
 
-func (s *Store) aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-binding-rules", "id", id)
 	if err != nil {
 		return nil, nil, err
@@ -738,7 +738,7 @@ func (s *Store) aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.Enter
 	return nil, nil, nil
 }
 
-func (s *Store) aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -749,7 +749,7 @@ func (s *Store) aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (me
 	}
 }
 
-func (s *Store) aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -761,7 +761,7 @@ func (s *Store) aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *
 	return tx.Get("acl-binding-rules", "authmethod", entMeta.NamespaceOrDefault(), method)
 }
 
-func (s *Store) aclBindingRuleDeleteWithRule(tx *txn, rule *structs.ACLBindingRule, idx uint64) error {
+func aclBindingRuleDeleteWithRule(tx *txn, rule *structs.ACLBindingRule, idx uint64) error {
 	// remove the rule
 	if err := tx.Delete("acl-binding-rules", rule); err != nil {
 		return fmt.Errorf("failed deleting acl binding rule: %v", err)
@@ -779,7 +779,7 @@ func (s *Store) aclBindingRuleDeleteWithRule(tx *txn, rule *structs.ACLBindingRu
 	return nil
 }
 
-func (s *Store) aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, entMeta *structs.EnterpriseMeta) uint64 {
+func aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, entMeta *structs.EnterpriseMeta) uint64 {
 	if rule != nil {
 		return maxIndexTxn(tx, bindingRuleNamespaceIndexName(rule.NamespaceOrDefault()))
 	}
@@ -792,7 +792,7 @@ func (s *Store) aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, en
 	}
 }
 
-func (s *Store) aclBindingRuleUpsertValidateEnterprise(tx *txn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
+func aclBindingRuleUpsertValidateEnterprise(tx *txn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
 	ns := rule.EnterpriseMeta.NamespaceOrDefault()
 
 	if existing != nil {
@@ -815,7 +815,7 @@ func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingR
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclBindingRuleUpsertValidateEnterprise(tx, rule, existing)
+	return aclBindingRuleUpsertValidateEnterprise(tx, rule, existing)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -826,7 +826,7 @@ func authMethodNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-auth-methods.%s", ns)
 }
 
-func (s *Store) aclAuthMethodInsert(tx *txn, method *structs.ACLAuthMethod) error {
+func aclAuthMethodInsert(tx *txn, method *structs.ACLAuthMethod) error {
 	// insert the auth method into memdb
 	if err := tx.Insert("acl-auth-methods", method); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
@@ -845,11 +845,11 @@ func (s *Store) aclAuthMethodInsert(tx *txn, method *structs.ACLAuthMethod) erro
 	return nil
 }
 
-func (s *Store) aclAuthMethodGetByName(tx *txn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclAuthMethodGetByName(tx *txn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	return tx.FirstWatch("acl-auth-methods", "id", entMeta.NamespaceOrDefault(), method)
 }
 
-func (s *Store) aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -860,7 +860,7 @@ func (s *Store) aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (mem
 	}
 }
 
-func (s *Store) aclAuthMethodDeleteWithMethod(tx *txn, method *structs.ACLAuthMethod, idx uint64) error {
+func aclAuthMethodDeleteWithMethod(tx *txn, method *structs.ACLAuthMethod, idx uint64) error {
 	// remove the method
 	if err := tx.Delete("acl-auth-methods", method); err != nil {
 		return fmt.Errorf("failed deleting acl auth method: %v", err)
@@ -878,7 +878,7 @@ func (s *Store) aclAuthMethodDeleteWithMethod(tx *txn, method *structs.ACLAuthMe
 	return nil
 }
 
-func (s *Store) aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, entMeta *structs.EnterpriseMeta) uint64 {
+func aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, entMeta *structs.EnterpriseMeta) uint64 {
 	if method != nil {
 		return maxIndexTxn(tx, authMethodNamespaceIndexName(method.NamespaceOrDefault()))
 	}
@@ -892,7 +892,7 @@ func (s *Store) aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, en
 	}
 }
 
-func (s *Store) aclAuthMethodUpsertValidateEnterprise(tx *txn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
+func aclAuthMethodUpsertValidateEnterprise(tx *txn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
 	// since auth methods have no ids its impossible to attempt to change their namespace
 	// instead it would be just creating a new one.
 	return validateNamespaceExistence(tx, method.EnterpriseMeta.NamespaceOrDefault())
@@ -904,5 +904,5 @@ func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMet
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclAuthMethodUpsertValidateEnterprise(tx, method, existing)
+	return aclAuthMethodUpsertValidateEnterprise(tx, method, existing)
 }
