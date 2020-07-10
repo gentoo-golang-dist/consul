@@ -24,7 +24,7 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 		return err
 	}
 
-	if done, err := op.srv.forward("Operator.AreaApply", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.AreaApply", args, args, reply); done {
 		return err
 	}
 
@@ -124,7 +124,7 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return err
 	}
-	if done, err := op.srv.forward("Operator.AreaList", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.AreaList", args, args, reply); done {
 		return err
 	}
 
@@ -158,7 +158,7 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return err
 	}
-	if done, err := op.srv.forward("Operator.AreaGet", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.AreaGet", args, args, reply); done {
 		return err
 	}
 
@@ -194,7 +194,7 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 		return err
 	}
 
-	if done, err := op.srv.forward("Operator.AreaMembers", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.AreaMembers", args, args, reply); done {
 		return err
 	}
 
@@ -240,7 +240,7 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 	if err := op.srv.FeatureCheck(license.FeatureAdvancedFederation, false, true); err != nil {
 		return err
 	}
-	if done, err := op.srv.forward("Operator.AreaJoin", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.AreaJoin", args, args, reply); done {
 		return err
 	}
 

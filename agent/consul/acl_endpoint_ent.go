@@ -48,7 +48,7 @@ func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.AC
 		return errors.New("do not provide a token using this endpoint")
 	}
 
-	if done, err := a.srv.forward("ACL.OIDCAuthURL", args, args, reply); done {
+	if done, err := a.srv.ForwardRPC("ACL.OIDCAuthURL", args, args, reply); done {
 		return err
 	}
 
@@ -116,7 +116,7 @@ func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.
 		return errors.New("do not provide a token using this endpoint")
 	}
 
-	if done, err := a.srv.forward("ACL.OIDCCallback", args, args, reply); done {
+	if done, err := a.srv.ForwardRPC("ACL.OIDCCallback", args, args, reply); done {
 		return err
 	}
 

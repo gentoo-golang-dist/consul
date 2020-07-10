@@ -27,7 +27,7 @@ func (m *Internal) OIDCAuthMethods(args *structs.DCSpecificRequest,
 	// Only warn for expiration of a read request
 	_ = m.srv.FeatureCheck(license.FeatureSSO, false, true)
 
-	if done, err := m.srv.forward("Internal.OIDCAuthMethods", args, args, reply); done {
+	if done, err := m.srv.ForwardRPC("Internal.OIDCAuthMethods", args, args, reply); done {
 		return err
 	}
 
