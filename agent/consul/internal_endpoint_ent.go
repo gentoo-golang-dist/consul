@@ -103,7 +103,7 @@ func inferOIDCKind(method *structs.ACLAuthMethod) string {
 }
 
 func (m *Internal) aclPreCheck() error {
-	if !m.srv.ACLsEnabled() {
+	if !m.srv.config.ACLsEnabled {
 		return acl.ErrDisabled
 	}
 
