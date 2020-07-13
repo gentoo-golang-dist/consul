@@ -55,7 +55,7 @@ func (op *Operator) getLicense(reply *api.LicenseReply) error {
 }
 
 func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.LicenseReply) error {
-	if done, err := op.srv.forward("Operator.LicensePut", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.LicensePut", args, args, reply); done {
 		return err
 	}
 
@@ -88,7 +88,7 @@ func (op *Operator) LicensePut(args *structs.LicensePutRequest, reply *api.Licen
 // LicenseReset will reset the license to the builtin one if it is still valid.
 // If the builtin license is invalid, the current license stays active.
 func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.LicenseReply) error {
-	if done, err := op.srv.forward("Operator.LicenseReset", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.LicenseReset", args, args, reply); done {
 		return err
 	}
 
@@ -143,7 +143,7 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 }
 
 func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.LicenseReply) error {
-	if done, err := op.srv.forward("Operator.LicenseGet", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.LicenseGet", args, args, reply); done {
 		return err
 	}
 
@@ -162,7 +162,7 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 }
 
 func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *structs.StoredLicense) error {
-	if done, err := op.srv.forward("Operator.LicenseGetSigned", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.LicenseGetSigned", args, args, reply); done {
 		return err
 	}
 

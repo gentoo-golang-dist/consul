@@ -40,7 +40,7 @@ func (op *Operator) SegmentList(args *structs.DCSpecificRequest, reply *[]string
 	if err := op.srv.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
 		return err
 	}
-	if done, err := op.srv.forward("Operator.SegmentList", args, args, reply); done {
+	if done, err := op.srv.ForwardRPC("Operator.SegmentList", args, args, reply); done {
 		return err
 	}
 
