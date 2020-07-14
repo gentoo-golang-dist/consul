@@ -8,6 +8,10 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+const (
+	TokenKindMSP TokenKind = 128
+)
+
 type enterpriseTokens struct {
 	// serviceProviderTokens are special tokens loaded from config
 	// that provide cluster management access to managed service providers.
@@ -18,7 +22,9 @@ type enterpriseTokens struct {
 // UpdateServiceProviderTokens replaces the current service provider tokens in the store
 func (t *Store) UpdateServiceProviderTokens(tokens []structs.ServiceProviderToken) {
 	t.l.Lock()
+
 	t.serviceProviderTokens = tokens
+	t.sendNotificationLocked(TokenKindAgent, TokenKindMSP)
 	t.l.Unlock()
 }
 

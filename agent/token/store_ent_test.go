@@ -63,3 +63,28 @@ func TestStore_ServiceProviderToken(t *testing.T) {
 	require.Equal(t, agentToken, s.AgentToken())
 
 }
+
+func TestStore_ServiceProviderTokenNotify(t *testing.T) {
+	// The main functionality of notifications is tested in the
+	// shared tests. Therefore, this test is mainly to ensure
+	// that notifications for both msp and the agent token are
+	// fired when the MSP tokens are updated.
+	t.Parallel()
+	s := new(Store)
+
+	agentNotifier := s.Notify(TokenKindAgent)
+	require.NotNil(t, agentNotifier.Ch)
+
+	mspNotifier := s.Notify(TokenKindMSP)
+	require.NotNil(t, mspNotifier.Ch)
+
+	s.UpdateServiceProviderTokens([]structs.ServiceProviderToken{
+		{
+			AccessorID: "2340ed83-31d9-4793-879b-74aa8c60c003",
+			SecretID:   "a565a368-45d2-4a09-bfdc-c7f873d4f222",
+		},
+	})
+
+	require.Len(t, agentNotifier.Ch, 1)
+	require.Len(t, mspNotifier.Ch, 1)
+}
