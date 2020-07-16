@@ -53,7 +53,7 @@ func nodeChecksIndexer() *memdb.CompoundIndex {
 	}
 }
 
-func (s *Store) sessionDeleteWithSession(tx *txn, session *structs.Session, idx uint64) error {
+func sessionDeleteWithSession(tx *txn, session *structs.Session, idx uint64) error {
 	if err := tx.Delete("sessions", session); err != nil {
 		return fmt.Errorf("failed deleting session: %s", err)
 	}
@@ -72,11 +72,11 @@ func (s *Store) sessionDeleteWithSession(tx *txn, session *structs.Session, idx 
 	return nil
 }
 
-func (s *Store) insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax bool) error {
+func insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax bool) error {
 	session.Namespace = session.EnterpriseMeta.NamespaceOrDefault()
 	session.Namespace = strings.ToLower(session.Namespace)
 
-	if err := s.validateNamespaceExistence(tx, session.Namespace); err != nil {
+	if err := validateNamespaceExistence(tx, session.Namespace); err != nil {
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
 	}
 
@@ -162,11 +162,11 @@ func (s *Store) insertSessionTxn(tx *txn, session *structs.Session, idx uint64, 
 
 // This wrapper is so that from catalog.go we can fetch all sessions in a node across all namespaces
 // without referencing the ent-only agentpb.NamespaceWildcardName
-func (s *Store) allNodeSessionsTxn(tx *txn, node string) (structs.Sessions, error) {
-	return s.nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName})
+func allNodeSessionsTxn(tx *txn, node string) (structs.Sessions, error) {
+	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName})
 }
 
-func (s *Store) nodeSessionsTxn(tx *txn,
+func nodeSessionsTxn(tx *txn,
 	ws memdb.WatchSet, node string, entMeta *structs.EnterpriseMeta) (structs.Sessions, error) {
 
 	sessions, err := tx.Get("sessions", "node", entMeta.NamespaceOrDefault(), node)
@@ -182,7 +182,7 @@ func (s *Store) nodeSessionsTxn(tx *txn,
 	return result, nil
 }
 
-func (s *Store) sessionMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func sessionMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -195,7 +195,7 @@ func sessionNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("sessions.%s", ns)
 }
 
-func (s *Store) validateSessionChecksTxn(tx *txn, session *structs.Session) error {
+func validateSessionChecksTxn(tx *txn, session *structs.Session) error {
 	// Go over the session checks and ensure they exist.
 	for _, checkID := range session.Checks {
 		// first check for a check within the sessions namespace

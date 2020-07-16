@@ -278,7 +278,7 @@ func policyNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-policies.%s", ns)
 }
 
-func (s *Store) aclPolicyInsert(tx *txn, policy *structs.ACLPolicy) error {
+func aclPolicyInsert(tx *txn, policy *structs.ACLPolicy) error {
 	// insert the policy into memdb
 	if err := tx.Insert("acl-policies", policy); err != nil {
 		return fmt.Errorf("failed inserting acl policy: %v", err)
@@ -297,7 +297,7 @@ func (s *Store) aclPolicyInsert(tx *txn, policy *structs.ACLPolicy) error {
 	return nil
 }
 
-func (s *Store) aclPolicyGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclPolicyGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-policies", "id", id)
 	if err != nil {
 		return nil, nil, err
@@ -322,12 +322,12 @@ func (s *Store) aclPolicyGetByID(tx *txn, id string, entMeta *structs.Enterprise
 	return nil, nil, nil
 }
 
-func (s *Store) aclPolicyGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclPolicyGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	// no need to manually check the namespace as the index itself takes care of it
 	return tx.FirstWatch("acl-policies", "name", entMeta.NamespaceOrDefault(), name)
 }
 
-func (s *Store) aclPolicyList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclPolicyList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -338,7 +338,7 @@ func (s *Store) aclPolicyList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.R
 	}
 }
 
-func (s *Store) aclPolicyDeleteWithPolicy(tx *txn, policy *structs.ACLPolicy, idx uint64) error {
+func aclPolicyDeleteWithPolicy(tx *txn, policy *structs.ACLPolicy, idx uint64) error {
 	// remove the policy
 	if err := tx.Delete("acl-policies", policy); err != nil {
 		return fmt.Errorf("failed deleting acl policy: %v", err)
@@ -356,7 +356,7 @@ func (s *Store) aclPolicyDeleteWithPolicy(tx *txn, policy *structs.ACLPolicy, id
 	return nil
 }
 
-func (s *Store) aclPolicyMaxIndex(tx *txn, policy *structs.ACLPolicy, entMeta *structs.EnterpriseMeta) uint64 {
+func aclPolicyMaxIndex(tx *txn, policy *structs.ACLPolicy, entMeta *structs.EnterpriseMeta) uint64 {
 	if policy != nil {
 		return maxIndexTxn(tx, policyNamespaceIndexName(policy.NamespaceOrDefault()))
 	}
@@ -370,7 +370,7 @@ func (s *Store) aclPolicyMaxIndex(tx *txn, policy *structs.ACLPolicy, entMeta *s
 	}
 }
 
-func (s *Store) aclPolicyUpsertValidateEnterprise(tx *txn, policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
+func aclPolicyUpsertValidateEnterprise(tx *txn, policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
 	if existing != nil {
 		// We don't allow changing namespaces
 		if policy.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
@@ -378,7 +378,7 @@ func (s *Store) aclPolicyUpsertValidateEnterprise(tx *txn, policy *structs.ACLPo
 		}
 	}
 
-	return s.validateNamespaceExistence(tx, policy.EnterpriseMeta.NamespaceOrDefault())
+	return validateNamespaceExistence(tx, policy.EnterpriseMeta.NamespaceOrDefault())
 }
 
 func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
@@ -388,7 +388,7 @@ func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, exi
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclPolicyUpsertValidateEnterprise(tx, policy, existing)
+	return aclPolicyUpsertValidateEnterprise(tx, policy, existing)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -399,7 +399,7 @@ func tokenNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-tokens.%s", ns)
 }
 
-func (s *Store) aclTokenInsert(tx *txn, token *structs.ACLToken) error {
+func aclTokenInsert(tx *txn, token *structs.ACLToken) error {
 	// insert the token into memdb
 	if err := tx.Insert("acl-tokens", token); err != nil {
 		return fmt.Errorf("failed inserting acl token: %v", err)
@@ -418,7 +418,7 @@ func (s *Store) aclTokenInsert(tx *txn, token *structs.ACLToken) error {
 	return nil
 }
 
-func (s *Store) aclTokenGetFromIndex(tx *txn, id string, index string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclTokenGetFromIndex(tx *txn, id string, index string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-tokens", index, id)
 	if err != nil {
 		return nil, nil, err
@@ -443,30 +443,29 @@ func (s *Store) aclTokenGetFromIndex(tx *txn, id string, index string, entMeta *
 	return nil, nil, nil
 }
 
-func (s *Store) aclTokenListAll(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListAll(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
 		// iterate through all policies in all namespaces
 		return tx.Get("acl-tokens", "id")
-	} else {
-		return tx.Get("acl-tokens", "namespace", ns)
 	}
+	return tx.Get("acl-tokens", "namespace", ns)
 }
 
-func (s *Store) aclTokenListLocal(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListLocal(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// if the namespace is the wildcard that will also be handled as the local index uses
 	// the NamespaceMultiIndex instead of the NamespaceIndex
 	return tx.Get("acl-tokens", "local", entMeta.NamespaceOrDefault(), true)
 }
 
-func (s *Store) aclTokenListGlobal(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListGlobal(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// if the namespace is the wildcard that will also be handled as the local index uses
 	// the NamespaceMultiIndex instead of the NamespaceIndex
 	return tx.Get("acl-tokens", "local", entMeta.NamespaceOrDefault(), false)
 }
 
-func (s *Store) aclTokenListByPolicy(tx *txn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -478,7 +477,7 @@ func (s *Store) aclTokenListByPolicy(tx *txn, policy string, entMeta *structs.En
 	return tx.Get("acl-tokens", "policies", ns, policy)
 }
 
-func (s *Store) aclTokenListByRole(tx *txn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -489,7 +488,7 @@ func (s *Store) aclTokenListByRole(tx *txn, role string, entMeta *structs.Enterp
 	return tx.Get("acl-tokens", "roles", entMeta.NamespaceOrDefault(), role)
 }
 
-func (s *Store) aclTokenListByAuthMethod(tx *txn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByAuthMethod(tx *txn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	methodNS := authMethodMeta.NamespaceOrDefault()
 
 	if methodNS == agentpb.NamespaceWildcardName {
@@ -503,7 +502,7 @@ func (s *Store) aclTokenListByAuthMethod(tx *txn, authMethod string, authMethodM
 	return tx.Get("acl-tokens", "authmethod", entMeta.NamespaceOrDefault(), authMethod, authMethodMeta.NamespaceOrDefault())
 }
 
-func (s *Store) aclTokenDeleteWithToken(tx *txn, token *structs.ACLToken, idx uint64) error {
+func aclTokenDeleteWithToken(tx *txn, token *structs.ACLToken, idx uint64) error {
 	// remove the token
 	if err := tx.Delete("acl-tokens", token); err != nil {
 		return fmt.Errorf("failed deleting acl token: %v", err)
@@ -521,7 +520,7 @@ func (s *Store) aclTokenDeleteWithToken(tx *txn, token *structs.ACLToken, idx ui
 	return nil
 }
 
-func (s *Store) aclTokenMaxIndex(tx *txn, token *structs.ACLToken, entMeta *structs.EnterpriseMeta) uint64 {
+func aclTokenMaxIndex(tx *txn, token *structs.ACLToken, entMeta *structs.EnterpriseMeta) uint64 {
 	if token != nil {
 		return maxIndexTxn(tx, tokenNamespaceIndexName(token.NamespaceOrDefault()))
 	}
@@ -529,12 +528,11 @@ func (s *Store) aclTokenMaxIndex(tx *txn, token *structs.ACLToken, entMeta *stru
 
 	if ns == agentpb.NamespaceWildcardName {
 		return maxIndexTxn(tx, "acl-tokens")
-	} else {
-		return maxIndexTxn(tx, tokenNamespaceIndexName(ns))
 	}
+	return maxIndexTxn(tx, tokenNamespaceIndexName(ns))
 }
 
-func (s *Store) aclTokenUpsertValidateEnterprise(tx *txn, token *structs.ACLToken, existing *structs.ACLToken) error {
+func aclTokenUpsertValidateEnterprise(tx *txn, token *structs.ACLToken, existing *structs.ACLToken) error {
 	if existing != nil {
 		// We don't allow changing namespaces
 		if token.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
@@ -542,7 +540,7 @@ func (s *Store) aclTokenUpsertValidateEnterprise(tx *txn, token *structs.ACLToke
 		}
 	}
 
-	return s.validateNamespaceExistence(tx, token.EnterpriseMeta.NamespaceOrDefault())
+	return validateNamespaceExistence(tx, token.EnterpriseMeta.NamespaceOrDefault())
 }
 
 func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
@@ -552,7 +550,7 @@ func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existi
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclTokenUpsertValidateEnterprise(tx, token, existing)
+	return aclTokenUpsertValidateEnterprise(tx, token, existing)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -563,7 +561,7 @@ func roleNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-roles.%s", ns)
 }
 
-func (s *Store) aclRoleInsert(tx *txn, role *structs.ACLRole) error {
+func aclRoleInsert(tx *txn, role *structs.ACLRole) error {
 	// insert the role into memdb
 	if err := tx.Insert("acl-roles", role); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
@@ -582,7 +580,7 @@ func (s *Store) aclRoleInsert(tx *txn, role *structs.ACLRole) error {
 	return nil
 }
 
-func (s *Store) aclRoleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclRoleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-roles", "id", id)
 	if err != nil {
 		return nil, nil, err
@@ -607,12 +605,12 @@ func (s *Store) aclRoleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMe
 	return nil, nil, nil
 }
 
-func (s *Store) aclRoleGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclRoleGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	// no need to manually check the namespace as the index will take care of it.
 	return tx.FirstWatch("acl-roles", "name", entMeta.NamespaceOrDefault(), name)
 }
 
-func (s *Store) aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -623,7 +621,7 @@ func (s *Store) aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.Res
 	}
 }
 
-func (s *Store) aclRoleListByPolicy(tx *txn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclRoleListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -636,7 +634,7 @@ func (s *Store) aclRoleListByPolicy(tx *txn, policy string, entMeta *structs.Ent
 	return tx.Get("acl-roles", "policies", entMeta.NamespaceOrDefault(), policy)
 }
 
-func (s *Store) aclRoleDeleteWithRole(tx *txn, role *structs.ACLRole, idx uint64) error {
+func aclRoleDeleteWithRole(tx *txn, role *structs.ACLRole, idx uint64) error {
 	// remove the role
 	if err := tx.Delete("acl-roles", role); err != nil {
 		return fmt.Errorf("failed deleting acl role: %v", err)
@@ -654,7 +652,7 @@ func (s *Store) aclRoleDeleteWithRole(tx *txn, role *structs.ACLRole, idx uint64
 	return nil
 }
 
-func (s *Store) aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs.EnterpriseMeta) uint64 {
+func aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs.EnterpriseMeta) uint64 {
 	if role != nil {
 		return maxIndexTxn(tx, roleNamespaceIndexName(role.NamespaceOrDefault()))
 	}
@@ -668,7 +666,7 @@ func (s *Store) aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs
 	}
 }
 
-func (s *Store) aclRoleUpsertValidateEnterprise(tx *txn, role *structs.ACLRole, existing *structs.ACLRole) error {
+func aclRoleUpsertValidateEnterprise(tx *txn, role *structs.ACLRole, existing *structs.ACLRole) error {
 	if existing != nil {
 		// We don't allow changing namespaces
 		if role.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
@@ -676,7 +674,7 @@ func (s *Store) aclRoleUpsertValidateEnterprise(tx *txn, role *structs.ACLRole, 
 		}
 	}
 
-	return s.validateNamespaceExistence(tx, role.NamespaceOrDefault())
+	return validateNamespaceExistence(tx, role.NamespaceOrDefault())
 }
 
 func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
@@ -685,7 +683,7 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclRoleUpsertValidateEnterprise(tx, role, existing)
+	return aclRoleUpsertValidateEnterprise(tx, role, existing)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -696,7 +694,7 @@ func bindingRuleNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-binding-rules.%s", ns)
 }
 
-func (s *Store) aclBindingRuleInsert(tx *txn, rule *structs.ACLBindingRule) error {
+func aclBindingRuleInsert(tx *txn, rule *structs.ACLBindingRule) error {
 	// insert the role into memdb
 	if err := tx.Insert("acl-binding-rules", rule); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
@@ -715,7 +713,7 @@ func (s *Store) aclBindingRuleInsert(tx *txn, rule *structs.ACLBindingRule) erro
 	return nil
 }
 
-func (s *Store) aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-binding-rules", "id", id)
 	if err != nil {
 		return nil, nil, err
@@ -740,7 +738,7 @@ func (s *Store) aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.Enter
 	return nil, nil, nil
 }
 
-func (s *Store) aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -751,7 +749,7 @@ func (s *Store) aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (me
 	}
 }
 
-func (s *Store) aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -763,7 +761,7 @@ func (s *Store) aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *
 	return tx.Get("acl-binding-rules", "authmethod", entMeta.NamespaceOrDefault(), method)
 }
 
-func (s *Store) aclBindingRuleDeleteWithRule(tx *txn, rule *structs.ACLBindingRule, idx uint64) error {
+func aclBindingRuleDeleteWithRule(tx *txn, rule *structs.ACLBindingRule, idx uint64) error {
 	// remove the rule
 	if err := tx.Delete("acl-binding-rules", rule); err != nil {
 		return fmt.Errorf("failed deleting acl binding rule: %v", err)
@@ -781,7 +779,7 @@ func (s *Store) aclBindingRuleDeleteWithRule(tx *txn, rule *structs.ACLBindingRu
 	return nil
 }
 
-func (s *Store) aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, entMeta *structs.EnterpriseMeta) uint64 {
+func aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, entMeta *structs.EnterpriseMeta) uint64 {
 	if rule != nil {
 		return maxIndexTxn(tx, bindingRuleNamespaceIndexName(rule.NamespaceOrDefault()))
 	}
@@ -794,7 +792,7 @@ func (s *Store) aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, en
 	}
 }
 
-func (s *Store) aclBindingRuleUpsertValidateEnterprise(tx *txn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
+func aclBindingRuleUpsertValidateEnterprise(tx *txn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
 	ns := rule.EnterpriseMeta.NamespaceOrDefault()
 
 	if existing != nil {
@@ -808,7 +806,7 @@ func (s *Store) aclBindingRuleUpsertValidateEnterprise(tx *txn, rule *structs.AC
 		return fmt.Errorf("Only binding rules in the %q namespace may using Node Identities", agentpb.NamespaceDefaultName)
 	}
 
-	return s.validateNamespaceExistence(tx, rule.EnterpriseMeta.NamespaceOrDefault())
+	return validateNamespaceExistence(tx, rule.EnterpriseMeta.NamespaceOrDefault())
 }
 
 func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
@@ -817,7 +815,7 @@ func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingR
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclBindingRuleUpsertValidateEnterprise(tx, rule, existing)
+	return aclBindingRuleUpsertValidateEnterprise(tx, rule, existing)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -828,7 +826,7 @@ func authMethodNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-auth-methods.%s", ns)
 }
 
-func (s *Store) aclAuthMethodInsert(tx *txn, method *structs.ACLAuthMethod) error {
+func aclAuthMethodInsert(tx *txn, method *structs.ACLAuthMethod) error {
 	// insert the auth method into memdb
 	if err := tx.Insert("acl-auth-methods", method); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
@@ -847,11 +845,11 @@ func (s *Store) aclAuthMethodInsert(tx *txn, method *structs.ACLAuthMethod) erro
 	return nil
 }
 
-func (s *Store) aclAuthMethodGetByName(tx *txn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclAuthMethodGetByName(tx *txn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	return tx.FirstWatch("acl-auth-methods", "id", entMeta.NamespaceOrDefault(), method)
 }
 
-func (s *Store) aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == agentpb.NamespaceWildcardName {
@@ -862,7 +860,7 @@ func (s *Store) aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (mem
 	}
 }
 
-func (s *Store) aclAuthMethodDeleteWithMethod(tx *txn, method *structs.ACLAuthMethod, idx uint64) error {
+func aclAuthMethodDeleteWithMethod(tx *txn, method *structs.ACLAuthMethod, idx uint64) error {
 	// remove the method
 	if err := tx.Delete("acl-auth-methods", method); err != nil {
 		return fmt.Errorf("failed deleting acl auth method: %v", err)
@@ -880,7 +878,7 @@ func (s *Store) aclAuthMethodDeleteWithMethod(tx *txn, method *structs.ACLAuthMe
 	return nil
 }
 
-func (s *Store) aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, entMeta *structs.EnterpriseMeta) uint64 {
+func aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, entMeta *structs.EnterpriseMeta) uint64 {
 	if method != nil {
 		return maxIndexTxn(tx, authMethodNamespaceIndexName(method.NamespaceOrDefault()))
 	}
@@ -894,10 +892,10 @@ func (s *Store) aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, en
 	}
 }
 
-func (s *Store) aclAuthMethodUpsertValidateEnterprise(tx *txn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
+func aclAuthMethodUpsertValidateEnterprise(tx *txn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
 	// since auth methods have no ids its impossible to attempt to change their namespace
 	// instead it would be just creating a new one.
-	return s.validateNamespaceExistence(tx, method.EnterpriseMeta.NamespaceOrDefault())
+	return validateNamespaceExistence(tx, method.EnterpriseMeta.NamespaceOrDefault())
 }
 
 func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMethod, existing *structs.ACLAuthMethod) error {
@@ -906,5 +904,5 @@ func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMet
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return s.aclAuthMethodUpsertValidateEnterprise(tx, method, existing)
+	return aclAuthMethodUpsertValidateEnterprise(tx, method, existing)
 }

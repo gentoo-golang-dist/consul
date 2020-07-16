@@ -10,7 +10,7 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 )
 
-func (s *Store) intentionListTxn(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func intentionListTxn(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
