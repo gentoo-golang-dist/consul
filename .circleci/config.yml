@@ -960,7 +960,7 @@ jobs:
             go version
           name: Setup Go
           working_directory: ~/
-      - run: *install_gotestsum
+      - run: *install-gotestsum
       - run: git clone "git@github.com:hashicorp/vault-enterprise.git" .
       - run:
           command: |
