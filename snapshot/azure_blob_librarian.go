@@ -30,8 +30,12 @@ func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, env azure.Environme
 	}, nil
 }
 
+func blobUrl(accountName, storageEndpointSuffix, containerName, fileName string) string {
+	return fmt.Sprintf("https://%s.blob.%s/%s/%s", accountName, storageEndpointSuffix, containerName, fileName)
+}
+
 func getBlockBlobURL(storageEndpointSuffix, accountName, accountKey, containerName, fileName string) (*azblob.BlockBlobURL, error) {
-	u, err := url.Parse(fmt.Sprintf("https://%s.%s/%s/%s", accountName, storageEndpointSuffix, containerName, fileName))
+	u, err := url.Parse(blobUrl(accountName, storageEndpointSuffix, containerName, fileName))
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +48,7 @@ func getBlockBlobURL(storageEndpointSuffix, accountName, accountKey, containerNa
 }
 
 func getContainerURL(storageEndpointSuffix, accountName, accountKey, containerName string) (*azblob.ContainerURL, error) {
-	url, err := url.Parse(fmt.Sprintf("https://%s.%s/%s", accountName, storageEndpointSuffix, containerName))
+	url, err := url.Parse(blobUrl(accountName, storageEndpointSuffix, containerName, ""))
 	if err != nil {
 		return nil, err
 	}
