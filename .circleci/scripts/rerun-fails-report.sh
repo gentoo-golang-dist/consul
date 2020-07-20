@@ -19,7 +19,7 @@ function pr_id {
 }
 
 function report {
-    echo ":repeat: gotestsum re-ran some tests"
+    echo ":repeat: gotestsum re-ran some tests in $CIRCLE_BUILD_URL"
     echo
     echo '```'
     cat "$report_filename"
