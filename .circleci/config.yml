@@ -963,18 +963,16 @@ jobs:
             - "07:45:3f:15:87:a2:97:e9:f1:8c:17:c8:5f:2b:68:d0" # GitHub deploy key with write permissions on consul-enterprise
       - run: .circleci/scripts/cherry-picker.sh
 
-  # run vault integration tests of consul storage backend
-  # TODO: once vault-enterprise can support arbitrary images, this job will need to be modified to support those nightly images. For now it is hard coded to run the 1.8.0 version.
+  # run vault integration tests of consul storage backend against the docker image built from a consul-enterprise commit
   vault-integ-test:
     machine: true
     shell: /usr/bin/env bash -euo pipefail -c
     working_directory: /go/src/github.com/hashicorp/vault
     environment:
-      <<: *ENVIRONMENT
       GO_TAGS: enterprise ent
       GO_VERSION: 1.13.8
       GO111MODULE: "off"
-      CONSUL_VERSION: 1.8.0
+      CONSUL_DOCKER_REPO: hashicorpdev/consul-enterprise
     steps:
       - add_ssh_keys:
           fingerprints:
@@ -997,18 +995,27 @@ jobs:
           working_directory: ~/
       - run: *install-gotestsum
       - run: git clone "git@github.com:hashicorp/vault-enterprise.git" .
+      # clone consul-enterprise to grab the ref to pass into the vault test command as the docker tag
+      - run:
+          name: get consul-enterprise short ref
+          command: |
+            git clone -b $CIRCLE_BRANCH --single-branch "git@github.com:hashicorp/consul-enterprise.git"
+            CONSUL_DOCKER_VERSION=$(cd consul-enterprise && git rev-parse --short HEAD)
+            echo "export CONSUL_DOCKER_VERSION=${CONSUL_DOCKER_VERSION}" >> "$BASH_ENV"
       - run:
           command: |
-            set -x
             # Run tests
             make prep
             mkdir -p test-results/go-test
+            echo "Running integration tests against: ${CONSUL_DOCKER_REPO}:${CONSUL_DOCKER_VERSION}"
             CGO_ENABLED= \
               VAULT_ADDR= \
               VAULT_TOKEN= \
               VAULT_DEV_ROOT_TOKEN_ID= \
               VAULT_ACC= \
-              CONSUL_DOCKER_VERSION=${CONSUL_VERSION} \
+              CONSUL_DOCKER_USERNAME=${DOCKER_USER} \
+              CONSUL_DOCKER_PASSWORD=${DOCKER_PASS} \
+              CONSUL_DOCKER_VERSION=${CONSUL_DOCKER_VERSION} \
               VAULT_INTEG_MIN_ITERATIONS=256 \
               VAULT_INTEG_MAX_ITERATIONS=512 \
               VAULT_INTEG_STORAGE_BACKENDS=consul \
@@ -1016,8 +1023,8 @@ jobs:
                 -tags "${GO_TAGS}" \
                 -timeout=60m \
                 -parallel=1 \
-                 \
-                ./integ/
+                ./integ/ \
+                -run="(TestInteg_Replication_(DR_(Seal_Unseal|Rekey_Rotate|MaskingToken|Token|Basic)|Performance_(Rekey_Rotate|MaskingToken|Enable_Disable|Promote_Demote|Basic)))/consul"
           name: Run Go integ tests
           no_output_timeout: 60m
       - store_artifacts:
@@ -1115,16 +1122,10 @@ workflows:
       - envoy-integration-test-1.14.4:
           requires:
             - dev-build
-  vault-integration:
-    triggers:
-      - schedule:
-          cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
-          filters:
-            branches:
-              only:
-                - master
-    jobs:
-      - vault-integ-test
+      - vault-integ-test:
+          # vault integration tests need to use a docker container so the commit container needs to be created first
+          requires:
+            - dev-upload-docker
   frontend:
     jobs:
       - frontend-cache:
