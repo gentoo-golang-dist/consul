@@ -5,11 +5,12 @@ package licensemanager
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"io/ioutil"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ed25519"
@@ -55,7 +56,7 @@ func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom,
 }
 
 func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
-	logger := testutil.NewDiscardLogger()
+	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
 	mgr, err := NewLicenseManager(logger, cfg)
 	require.NoError(t, err)
 	return mgr
