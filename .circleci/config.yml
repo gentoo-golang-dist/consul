@@ -20,6 +20,7 @@ references:
     GIT_AUTHOR_NAME: circleci-consul
     GIT_COMMITTER_NAME: circleci-consul
     S3_ARTIFACT_BUCKET: consul-dev-artifacts
+    S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts
     BASH_ENV: .circleci/bash_env.sh
     VAULT_BINARY_VERSION: 1.2.2
     GOPRIVATE: github.com/hashicorp
@@ -33,6 +34,17 @@ steps:
       url=https://github.com/gotestyourself/gotestsum/releases/download
       curl -sSL "${url}/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_amd64.tar.gz" | \
       sudo tar -xz --overwrite -C /usr/local/bin gotestsum
+  steps:
+    get-aws-cli: &get-aws-cli
+      run:
+        name: download and install AWS CLI
+        command: |
+          curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+          echo -e "${AWS_CLI_GPG_KEY}" | gpg --import
+          curl -o awscliv2.sig https://d1vvhvl2y92vvt.cloudfront.net/awscli-exe-linux-x86_64.zip.sig
+          gpg --verify awscliv2.sig awscliv2.zip
+          unzip awscliv2.zip
+          sudo ./aws/install
 
 jobs:
   build-go-cache:
@@ -467,6 +479,48 @@ jobs:
               echo "CircleCI - S3_ARTIFACT_PATH was not set"
               exit 1
             fi
+
+  # upload prem dev build to cloud
+  test-hcs-integration:
+    docker:
+      - image: *GOLANG_IMAGE
+    environment:
+      <<: *ENVIRONMENT
+      XC_OS: linux
+      XC_ARCH: amd64
+      GOTAGS: "consulent consulprem"
+    steps:
+      - add_ssh_keys:
+          fingerprints:
+            - c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98
+      - checkout
+      - *get-aws-cli
+      - run: make dev
+      - run:
+          name: package binary
+          command: |
+            pushd /go/bin
+            zip -r /tmp/consul.zip consul
+            popd
+      - run:
+          name: Upload to s3 dev bucket for cloud
+          command: |
+            version_ident=$(./build-support/scripts/version.sh)
+            version_ident=${version_ident%+ent}+prem
+
+            zipfile_name="${CIRCLE_PROJECT_REPONAME}_${version_ident}-${CIRCLE_SHA1}.zip"
+            echo "export VERSION_IDENT=${version_ident}" >> $BASH_ENV
+            echo "export CONSUL_ZIPFILE_NAME=${zipfile_name}" >> $BASH_ENV
+
+            aws s3 cp \
+            --metadata "CIRCLECI=${CIRCLECI},CIRCLE_BUILD_URL=${CIRCLE_BUILD_URL},CIRCLE_BRANCH=${CIRCLE_BRANCH}" \
+            "/tmp/consul.zip" "s3://${S3_ARTIFACT_BUCKET_CLOUD}/${zipfile_name}"
+
+      # need gettext-base for envsubst
+      - run: sudo apt-get update && sudo apt-get install -y gettext-base
+      - run:
+          name: trigger HCS pipeline
+          command: .circleci/scripts/hcs-nightly-integration.sh
 
   # upload dev docker image
   dev-upload-docker:
@@ -1207,6 +1261,17 @@ workflows:
                 - /release\/.*/
     jobs:
       - oss-merge
+      - test-hcs-integration:
+          requires:
+            - oss-merge
+          filters:
+            branches:
+              only:
+                # currently only 1.9 and 1.8 entries are in launchdarkly for HCS so I am not making this all release/* branches
+                # since we are still backporting fixes to 1.6 and 1.7 which HCS  doesn't run
+                - master
+                - release/1.8.x
+
   docker-build-and-publish:
     jobs:
       - dockerfile-lint:
