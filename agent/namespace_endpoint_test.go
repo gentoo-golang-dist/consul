@@ -13,8 +13,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/stretchr/testify/require"
 )
@@ -158,19 +160,19 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 	})
 
 	t.Run("Create", func(t *testing.T) {
-		ns := &agentpb.Namespace{
+		ns := &pbnamespace.Namespace{
 			Name: "foo",
 			Meta: map[string]string{
 				"foo": "bar",
 			},
 			Description: "newly created namespace",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["operator-read"],
 					},
 				},
-				RoleDefaults: []agentpb.ACLLink{
+				RoleDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["role-read"],
 					},
@@ -188,7 +190,7 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 		nsRaw, err := a.srv.NamespaceCreate(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, nsRaw)
-		ns, ok := nsRaw.(*agentpb.Namespace)
+		ns, ok := nsRaw.(*pbnamespace.Namespace)
 		require.True(t, ok)
 		require.NotNil(t, ns)
 		require.Len(t, ns.Meta, 1)
@@ -276,15 +278,15 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 	})
 
 	t.Run("Update", func(t *testing.T) {
-		ns := &agentpb.Namespace{
+		ns := &pbnamespace.Namespace{
 			Description: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["operator-read"],
 					},
 				},
-				RoleDefaults: []agentpb.ACLLink{
+				RoleDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["role-read"],
 					},
@@ -302,7 +304,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, nsRaw)
-		ns, ok := nsRaw.(*agentpb.Namespace)
+		ns, ok := nsRaw.(*pbnamespace.Namespace)
 		require.True(t, ok)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Name)
@@ -329,26 +331,26 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	// inject some test policies
 	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
 
-	req := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	req := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["operator-read"],
 					},
 				},
-				RoleDefaults: []agentpb.ACLLink{
+				RoleDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["role-read"],
 					},
 				},
 			},
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
 	}
-	var ns agentpb.Namespace
+	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
 
 	t.Run("Not Found", func(t *testing.T) {
@@ -383,7 +385,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, ns)
-		ns, ok := nsRaw.(*agentpb.Namespace)
+		ns, ok := nsRaw.(*pbnamespace.Namespace)
 		require.True(t, ok)
 		require.Equal(t, "foo", ns.Name)
 		require.NotNil(t, ns.ACLs)
@@ -408,34 +410,34 @@ func TestHTTP_Namespace_List(t *testing.T) {
 	// inject some test policies
 	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
 
-	writeReq := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	writeReq := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["operator-read"],
 					},
 				},
-				RoleDefaults: []agentpb.ACLLink{
+				RoleDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["role-read"],
 					},
 				},
 			},
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
 	}
-	var ns agentpb.Namespace
+	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
 
-	writeReq = agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	writeReq = pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: "bar",
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
 	}
 
 	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
@@ -447,7 +449,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 	raw, err := a.srv.NamespaceList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
-	namespaces, ok := raw.([]*agentpb.Namespace)
+	namespaces, ok := raw.([]*pbnamespace.Namespace)
 	require.True(t, ok)
 	require.Len(t, namespaces, 3)
 
@@ -479,26 +481,26 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 	// inject some test policies
 	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
 
-	req := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	req := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["operator-read"],
 					},
 				},
-				RoleDefaults: []agentpb.ACLLink{
+				RoleDefaults: []pbacl.ACLLink{
 					{
 						ID: nameMap["role-read"],
 					},
 				},
 			},
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     agentpb.WriteRequest{Token: TestDefaultMasterToken},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
 	}
-	var ns agentpb.Namespace
+	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
 
 	t.Run("No Name in URL", func(t *testing.T) {

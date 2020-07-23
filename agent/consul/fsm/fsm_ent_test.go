@@ -3,12 +3,12 @@
 package fsm
 
 import (
-	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func writeTestEntMeta(fsm *FSM) error {
 	return fsm.state.NamespaceWrite(3,
-		&agentpb.Namespace{
+		&pbnamespace.Namespace{
 			Name: "default",
 		}, false)
 }

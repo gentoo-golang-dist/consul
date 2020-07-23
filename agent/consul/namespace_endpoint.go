@@ -12,10 +12,11 @@ import (
 	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -35,7 +36,7 @@ var (
 	namespacesNotEnabled = errors.New(namespacesNotEnabledMessage)
 )
 
-func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
 	// Only warn for expiration of a read request
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
@@ -77,7 +78,7 @@ func (n *Namespace) Read(req *agentpb.NamespaceReadRequest, reply *agentpb.Names
 		})
 }
 
-func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Namespace) error {
+func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnamespace.Namespace) error {
 	// Strict enforcement for write requests - if not licensed then the request will be denied
 	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
@@ -169,8 +170,8 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		req.Namespace.ACLs.RoleDefaults = defaultRoles
 	}
 
-	raftReq := agentpb.NamespaceRaftWriteRequest{
-		Namespaces:         []*agentpb.Namespace{&req.Namespace},
+	raftReq := pbnamespace.NamespaceRaftWriteRequest{
+		Namespaces:         []*pbnamespace.Namespace{&req.Namespace},
 		AllowMissingACLIDs: false,
 	}
 
@@ -183,7 +184,7 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 		return respErr
 	}
 
-	if existing == nil && req.Namespace.Name != agentpb.NamespaceDefaultName {
+	if existing == nil && req.Namespace.Name != pbnamespace.DefaultName {
 		policyID, err := lib.GenerateUUID(n.srv.checkPolicyUUID)
 		if err != nil {
 			return fmt.Errorf("Failed to generate namespace-management policy id: %v", err)
@@ -235,7 +236,7 @@ func (n *Namespace) Write(req *agentpb.NamespaceWriteRequest, reply *agentpb.Nam
 	return nil
 }
 
-func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{}) error {
+func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struct{}) error {
 	// Strict enforcement for write request - if not licensed the request will be denied
 	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
@@ -282,8 +283,8 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 	// we are using a write request due to needing to perform a deferred deletion
 	// once all the namespaces associated data has been removed. The Raft leader
 	// will perform this and when done will raftApply the NamespaceRaftDeleteRequest
-	raftReq := agentpb.NamespaceRaftWriteRequest{
-		Namespaces: []*agentpb.Namespace{
+	raftReq := pbnamespace.NamespaceRaftWriteRequest{
+		Namespaces: []*pbnamespace.Namespace{
 			{
 				Name:      nsName,
 				DeletedAt: &deletionTime,
@@ -305,7 +306,7 @@ func (n *Namespace) Delete(req *agentpb.NamespaceDeleteRequest, reply *struct{})
 	return nil
 }
 
-func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.NamespacesResponse) error {
+func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespace.NamespacesResponse) error {
 	// Only warn for expiration of a read request
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
@@ -339,7 +340,7 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 
 			reply.Index = index
 
-			filtered := make([]*agentpb.Namespace, 0, len(namespaces))
+			filtered := make([]*pbnamespace.Namespace, 0, len(namespaces))
 			for _, ns := range namespaces {
 				if identityNS == ns.Name ||
 					authz == nil ||
@@ -353,7 +354,7 @@ func (n *Namespace) List(req *agentpb.NamespaceListRequest, reply *agentpb.Names
 		})
 }
 
-func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpdate, reply *struct{}) error {
+func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatusUpdate, reply *struct{}) error {
 	// ensure all namespace deletion status updates go to the primary DC
 	req.Datacenter = n.srv.config.PrimaryDatacenter
 
@@ -384,7 +385,7 @@ func (n *Namespace) UpdateDeletionStatus(req *agentpb.NamespaceDeletionStatusUpd
 		return nil
 	}
 
-	raftReq := agentpb.NamespaceRaftDeletionStatusUpdate{
+	raftReq := pbnamespace.NamespaceRaftDeletionStatusUpdate{
 		Name:              nsName,
 		UpdatedDatacenter: req.UpdatedDatacenter,
 		Status:            req.Status,
@@ -418,8 +419,8 @@ func validateNamespaceDelete(name string) error {
 	switch name {
 	case "system", "universal", "consul", "operator", "root":
 		return fmt.Errorf("Namespace %q is reserved for future internal use.", name)
-	case agentpb.NamespaceDefaultName:
-		return fmt.Errorf("The %q namespace is not allowed to be deleted.", agentpb.NamespaceDefaultName)
+	case pbnamespace.DefaultName:
+		return fmt.Errorf("The %q namespace is not allowed to be deleted.", pbnamespace.DefaultName)
 	default:
 		if !validNamespaceName.MatchString(name) {
 			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
@@ -428,8 +429,8 @@ func validateNamespaceDelete(name string) error {
 	}
 }
 
-func (n *Namespace) resolveACLLinks(links []agentpb.ACLLink, getID func(name string) (string, error)) ([]agentpb.ACLLink, error) {
-	var resolved []agentpb.ACLLink
+func (n *Namespace) resolveACLLinks(links []pbacl.ACLLink, getID func(name string) (string, error)) ([]pbacl.ACLLink, error) {
+	var resolved []pbacl.ACLLink
 	linkIDs := make(map[string]struct{})
 
 	// Validate all the link names and convert them to IDs

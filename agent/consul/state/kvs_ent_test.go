@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
 )
@@ -1178,7 +1178,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 		if d.Namespace == "foo" && d.Index != 6 {
 			t.Fatalf("bad index, got %d, expected %d", d.Index, 6)
 		}
-		if d.Namespace == agentpb.NamespaceDefaultName && d.Index != 4 {
+		if d.Namespace == pbnamespace.DefaultName && d.Index != 4 {
 			t.Fatalf("bad index, got %d, expected %d", d.Index, 4)
 		}
 	}

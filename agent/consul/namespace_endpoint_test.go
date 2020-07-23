@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -37,20 +39,20 @@ const (
 	testNamespaceRootToken = "a3482482-7cb1-416f-918d-e029f470f01f"
 )
 
-func upsertTestNamespace(codec rpc.ClientCodec, secret string, datacenter string, name string, modify func(ns *agentpb.Namespace)) error {
-	arg := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+func upsertTestNamespace(codec rpc.ClientCodec, secret string, datacenter string, name string, modify func(ns *pbnamespace.Namespace)) error {
+	arg := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: name,
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     agentpb.WriteRequest{Token: secret},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     pbcommon.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
 		modify(&arg.Namespace)
 	}
 
-	var out agentpb.Namespace
+	var out pbnamespace.Namespace
 	return msgpackrpc.CallWithCodec(codec, "Namespace.Write", &arg, &out)
 }
 
@@ -203,8 +205,8 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 func insertTestNamespaces(t *testing.T, srv *Server) {
 	t.Helper()
 
-	req := agentpb.NamespaceRaftWriteRequest{
-		Namespaces: []*agentpb.Namespace{
+	req := pbnamespace.NamespaceRaftWriteRequest{
+		Namespaces: []*pbnamespace.Namespace{
 			{
 				Name:        "default",
 				Description: "This is the default namespace",
@@ -219,13 +221,13 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 			{
 				Name:        "bar",
 				Description: "bar",
-				ACLs: &agentpb.NamespaceACLConfig{
-					PolicyDefaults: []agentpb.ACLLink{
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
 						{
 							ID: testPolicyOperatorReadID,
 						},
 					},
-					RoleDefaults: []agentpb.ACLLink{
+					RoleDefaults: []pbacl.ACLLink{
 						{
 							ID: testRoleReadID,
 						},
@@ -273,12 +275,12 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	insertTestNamespaces(t, s1)
 
 	t.Run("NonBlocking", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
+		var out pbnamespace.NamespaceResponse
 		// ensure that the lookup is case insensitive
-		args := agentpb.NamespaceReadRequest{
+		args := pbnamespace.NamespaceReadRequest{
 			Name:             "FoO",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenOperatorReadSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: testTokenOperatorReadSecret},
 		}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
 
@@ -289,11 +291,11 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	})
 
 	t.Run("ACL Denied", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
-		args := agentpb.NamespaceReadRequest{
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
 			Name:             "foo",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLReadSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: testTokenACLReadSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
 
@@ -302,11 +304,11 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	})
 
 	t.Run("Allow Token Namespace", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
-		args := agentpb.NamespaceReadRequest{
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
 			Name:             "default",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLDenySecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: testTokenACLDenySecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
 
@@ -315,10 +317,10 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	})
 
 	t.Run("Disallow Anonymous Token", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
-		args := agentpb.NamespaceReadRequest{
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
 			Name:             "default",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
 
@@ -327,11 +329,11 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
-		args := agentpb.NamespaceReadRequest{
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
 			Name:             "foo",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
 
@@ -345,11 +347,11 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
-		var out agentpb.NamespaceResponse
-		args := agentpb.NamespaceReadRequest{
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
 			Name:             "foo",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions: agentpb.QueryOptions{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions: pbcommon.QueryOptions{
 				Token:         testTokenOperatorReadSecret,
 				MinQueryIndex: ns.ModifyIndex,
 				MaxQueryTime:  time.Second,
@@ -359,8 +361,8 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		// write some other data, if our blocking is correct the future Namespace.Read shouldn't return
 		// until the update to the "foo" namespace is done. If the blocking is incorrect it will return
 		// immediately with incorrect results.
-		_, err = s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
-			Namespaces: []*agentpb.Namespace{
+		_, err = s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
+			Namespaces: []*pbnamespace.Namespace{
 				{
 					Name: "baz",
 				},
@@ -369,8 +371,8 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		require.NoError(t, err)
 
 		time.AfterFunc(250*time.Millisecond, func() {
-			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
-				Namespaces: []*agentpb.Namespace{
+			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
+				Namespaces: []*pbnamespace.Namespace{
 					{
 						Name:        "foo",
 						Description: "Updated",
@@ -412,14 +414,14 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	insertTestNamespaceACLResources(t, s1)
 
 	t.Run("ACL Denied", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name:        "foo",
 				Description: "foo",
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorReadSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorReadSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -428,14 +430,14 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name:        "foo",
 				Description: "foo",
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: "356eb15e-9dfb-4e26-a731-df4e80da03c2"},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: "356eb15e-9dfb-4e26-a731-df4e80da03c2"},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -446,13 +448,13 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	t.Run("Reserved Namespaces", func(t *testing.T) {
 		for _, reservedName := range []string{"system", "universal", "consul", "operator", "root"} {
 			t.Run(reservedName, func(t *testing.T) {
-				var out agentpb.Namespace
-				args := agentpb.NamespaceWriteRequest{
-					Namespace: agentpb.Namespace{
+				var out pbnamespace.Namespace
+				args := pbnamespace.NamespaceWriteRequest{
+					Namespace: pbnamespace.Namespace{
 						Name: reservedName,
 					},
-					TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-					WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+					TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+					WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 				}
 				err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -463,13 +465,13 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Invalid Namespace Name", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name: "_foo_",
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -477,13 +479,13 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Contains(t, err.Error(), "is not a valid DNS hostname")
 	})
 	t.Run("Invalid Namespace Name With Spaces", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name: "no spaces allowed",
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -492,18 +494,18 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Create", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name:        "CrEaTeD",
 				Description: "created",
-				ACLs: &agentpb.NamespaceACLConfig{
-					PolicyDefaults: []agentpb.ACLLink{{Name: "operator-read"}},
-					RoleDefaults:   []agentpb.ACLLink{{Name: "role1"}},
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{{Name: "operator-read"}},
+					RoleDefaults:   []pbacl.ACLLink{{Name: "role1"}},
 				},
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -529,16 +531,16 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Create Deleted", func(t *testing.T) {
-		var out agentpb.Namespace
+		var out pbnamespace.Namespace
 		dtime := time.Now().UTC()
 
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name:      "create-deleted",
 				DeletedAt: &dtime,
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -547,20 +549,20 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("No Such ACL Policy", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name: "no-such-policy",
-				ACLs: &agentpb.NamespaceACLConfig{
-					PolicyDefaults: []agentpb.ACLLink{
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
 						{
 							Name: "d17b6cbb-f0b5-48bb-a3da-ba4afe2f8bea",
 						},
 					},
 				},
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 		require.Error(t, err)
@@ -568,20 +570,20 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("No Such ACL Role", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name: "no-such-role",
-				ACLs: &agentpb.NamespaceACLConfig{
-					RoleDefaults: []agentpb.ACLLink{
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					RoleDefaults: []pbacl.ACLLink{
 						{
 							Name: "d17b6cbb-f0b5-48bb-a3da-ba4afe2f8bea",
 						},
 					},
 				},
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 		require.Error(t, err)
@@ -589,18 +591,18 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Updated", func(t *testing.T) {
-		var out agentpb.Namespace
-		args := agentpb.NamespaceWriteRequest{
-			Namespace: agentpb.Namespace{
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name:        "foo",
 				Description: "updated foo namespace",
-				ACLs: &agentpb.NamespaceACLConfig{
-					PolicyDefaults: []agentpb.ACLLink{{Name: "operator-read"}},
-					RoleDefaults:   []agentpb.ACLLink{{Name: "role1"}},
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{{Name: "operator-read"}},
+					RoleDefaults:   []pbacl.ACLLink{{Name: "role1"}},
 				},
 			},
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 
@@ -652,10 +654,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	t.Run("ACL Denied", func(t *testing.T) {
 		var out struct{}
-		args := agentpb.NamespaceDeleteRequest{
+		args := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorReadSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorReadSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -665,10 +667,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	t.Run("ACL Not Found", func(t *testing.T) {
 		var out struct{}
-		args := agentpb.NamespaceDeleteRequest{
+		args := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -678,10 +680,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	t.Run("Delete", func(t *testing.T) {
 		var out struct{}
-		args := agentpb.NamespaceDeleteRequest{
+		args := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -693,10 +695,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	t.Run("Default Namespace", func(t *testing.T) {
 		var out struct{}
-		args := agentpb.NamespaceDeleteRequest{
-			Name:             agentpb.NamespaceDefaultName,
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             pbnamespace.DefaultName,
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -708,10 +710,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		for _, reservedName := range []string{"system", "universal", "consul", "operator"} {
 			t.Run(reservedName, func(t *testing.T) {
 				var out struct{}
-				args := agentpb.NamespaceDeleteRequest{
+				args := pbnamespace.NamespaceDeleteRequest{
 					Name:             reservedName,
-					TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-					WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+					TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+					WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 				}
 				err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -723,10 +725,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	t.Run("No Such Namespace", func(t *testing.T) {
 		var out struct{}
-		args := agentpb.NamespaceDeleteRequest{
+		args := pbnamespace.NamespaceDeleteRequest{
 			Name:             "not-found",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -735,10 +737,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	t.Run("Invalid Namespace Name", func(t *testing.T) {
 		var out struct{}
-		args := agentpb.NamespaceDeleteRequest{
+		args := pbnamespace.NamespaceDeleteRequest{
 			Name:             "_foo_",
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     agentpb.WriteRequest{Token: testTokenOperatorWriteSecret},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
@@ -779,10 +781,10 @@ func TestNamespaceRPC_List(t *testing.T) {
 	insertTestNamespaces(t, s1)
 
 	t.Run("NonBlocking", func(t *testing.T) {
-		var out agentpb.NamespacesResponse
-		args := agentpb.NamespaceListRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenOperatorReadSecret},
+		var out pbnamespace.NamespacesResponse
+		args := pbnamespace.NamespaceListRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: testTokenOperatorReadSecret},
 		}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out))
 
@@ -805,10 +807,10 @@ func TestNamespaceRPC_List(t *testing.T) {
 	})
 
 	t.Run("ACL Filtered", func(t *testing.T) {
-		var out agentpb.NamespacesResponse
-		args := agentpb.NamespaceListRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenACLDenySecret},
+		var out pbnamespace.NamespacesResponse
+		args := pbnamespace.NamespaceListRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: testTokenACLDenySecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
@@ -818,9 +820,9 @@ func TestNamespaceRPC_List(t *testing.T) {
 		require.Len(t, out.Namespaces, 1)
 
 		out.Reset()
-		args = agentpb.NamespaceListRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: testTokenNSServiceReadSecret},
+		args = pbnamespace.NamespaceListRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: testTokenNSServiceReadSecret},
 		}
 		err = msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
@@ -830,9 +832,9 @@ func TestNamespaceRPC_List(t *testing.T) {
 	})
 
 	t.Run("Anonymous Token Disallowed", func(t *testing.T) {
-		var out agentpb.NamespacesResponse
-		args := agentpb.NamespaceListRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		var out pbnamespace.NamespacesResponse
+		args := pbnamespace.NamespaceListRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
@@ -843,10 +845,10 @@ func TestNamespaceRPC_List(t *testing.T) {
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {
-		var out agentpb.NamespaceResponse
-		args := agentpb.NamespaceListRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions:     agentpb.QueryOptions{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceListRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out)
 
@@ -859,10 +861,10 @@ func TestNamespaceRPC_List(t *testing.T) {
 		index, _, err := s1.fsm.State().NamespaceList(nil)
 		require.NoError(t, err)
 
-		var out agentpb.NamespacesResponse
-		args := agentpb.NamespaceListRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions: agentpb.QueryOptions{
+		var out pbnamespace.NamespacesResponse
+		args := pbnamespace.NamespaceListRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions: pbcommon.QueryOptions{
 				Token:         testTokenOperatorReadSecret,
 				MinQueryIndex: index,
 				MaxQueryTime:  time.Second,
@@ -870,8 +872,8 @@ func TestNamespaceRPC_List(t *testing.T) {
 		}
 
 		time.AfterFunc(250*time.Millisecond, func() {
-			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &agentpb.NamespaceRaftWriteRequest{
-				Namespaces: []*agentpb.Namespace{
+			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
+				Namespaces: []*pbnamespace.Namespace{
 					{
 						Name:        "foo",
 						Description: "Updated",

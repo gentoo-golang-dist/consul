@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-memdb"
 )
 
@@ -35,7 +35,7 @@ func kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, entMeta *struc
 	// and the "id" index (required by memdb) would be unused.
 	// That deviates from how we typically use the state store, so the change wasn't made.
 	var namespaces []string
-	if ns != agentpb.NamespaceWildcardName {
+	if ns != pbnamespace.WildcardName {
 		namespaces = []string{ns}
 	} else {
 		var err error
@@ -178,7 +178,7 @@ func (s *Store) treePrefix(prefix string, entMeta *structs.EnterpriseMeta) (stri
 func kvsMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "kvs", "tombstones")
 	}
 	return maxIndexTxn(tx, kvsNamespaceIndexName(ns), tombstoneNamespaceIndexName(ns))

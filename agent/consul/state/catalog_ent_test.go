@@ -5,9 +5,9 @@ package state
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
@@ -47,7 +47,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -73,7 +73,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -98,7 +98,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -124,7 +124,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -178,7 +178,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -206,7 +206,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -260,7 +260,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -288,7 +288,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -315,8 +315,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -348,7 +348,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 
 	t.Run("node-register-default", func(t *testing.T) {
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -406,7 +406,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := func() *structs.RegisterRequest {
@@ -449,7 +449,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -487,8 +487,8 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -541,8 +541,8 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		svcReq := &structs.RegisterRequest{
@@ -582,8 +582,8 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		svcReq := &structs.RegisterRequest{
@@ -688,7 +688,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -753,8 +753,8 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-		require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 		nodeID := makeRandomNodeID(t)
 		req := &structs.RegisterRequest{
@@ -842,8 +842,8 @@ func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	nodeID := makeRandomNodeID(t)
 	req := &structs.RegisterRequest{
@@ -960,8 +960,8 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	nodeID := makeRandomNodeID(t)
 	req := &structs.RegisterRequest{
@@ -1107,7 +1107,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 	namespaces := []string{"foo", "bar", "food"}
 
 	for _, ns := range namespaces {
-		require.NoError(t, s.NamespaceWrite(index, &agentpb.Namespace{Name: ns}, true))
+		require.NoError(t, s.NamespaceWrite(index, &pbnamespace.Namespace{Name: ns}, true))
 		index += 1
 	}
 
@@ -2174,8 +2174,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
@@ -2409,8 +2409,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
@@ -2661,8 +2661,8 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	defaultMeta := *structs.DefaultEnterpriseMeta()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
@@ -2827,8 +2827,8 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	defaultMeta := *structs.DefaultEnterpriseMeta()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
@@ -2989,8 +2989,8 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &agentpb.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	defaultMeta := *structs.DefaultEnterpriseMeta()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}

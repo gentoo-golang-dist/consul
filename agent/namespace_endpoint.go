@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func (s *HTTPServer) NamespaceCRUD(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
@@ -37,7 +39,7 @@ func (s *HTTPServer) NamespaceCRUD(resp http.ResponseWriter, req *http.Request) 
 }
 
 func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	var args agentpb.NamespaceListRequest
+	var args pbnamespace.NamespaceListRequest
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
@@ -46,7 +48,7 @@ func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) 
 		args.Datacenter = s.agent.config.Datacenter
 	}
 
-	var out agentpb.NamespacesResponse
+	var out pbnamespace.NamespacesResponse
 	defer setMeta(resp, &out.QueryMeta)
 	if err := s.agent.RPC("Namespace.List", &args, &out); err != nil {
 		return nil, err
@@ -55,16 +57,16 @@ func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) 
 	// This should never happen as we should always have at least 1 namespace but just in case we want to ensure
 	// that we never send back a JSON nil but instead an empty array.
 	if out.Namespaces == nil {
-		out.Namespaces = make([]*agentpb.Namespace, 0)
+		out.Namespaces = make([]*pbnamespace.Namespace, 0)
 	}
 
 	for _, ns := range out.Namespaces {
 		if ns.ACLs != nil {
 			if ns.ACLs.PolicyDefaults == nil {
-				ns.ACLs.PolicyDefaults = make([]agentpb.ACLLink, 0)
+				ns.ACLs.PolicyDefaults = make([]pbacl.ACLLink, 0)
 			}
 			if ns.ACLs.RoleDefaults == nil {
-				ns.ACLs.RoleDefaults = make([]agentpb.ACLLink, 0)
+				ns.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
 			}
 		}
 	}
@@ -77,14 +79,14 @@ func (s *HTTPServer) NamespaceCreate(resp http.ResponseWriter, req *http.Request
 }
 
 func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
-	args := agentpb.NamespaceReadRequest{
+	args := pbnamespace.NamespaceReadRequest{
 		Name: name,
 	}
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
 
-	var out agentpb.NamespaceResponse
+	var out pbnamespace.NamespaceResponse
 	defer setMeta(resp, &out.QueryMeta)
 	if err := s.agent.RPC("Namespace.Read", &args, &out); err != nil {
 		return nil, err
@@ -96,10 +98,10 @@ func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, 
 
 	if out.Namespace.ACLs != nil {
 		if out.Namespace.ACLs.PolicyDefaults == nil {
-			out.Namespace.ACLs.PolicyDefaults = make([]agentpb.ACLLink, 0)
+			out.Namespace.ACLs.PolicyDefaults = make([]pbacl.ACLLink, 0)
 		}
 		if out.Namespace.ACLs.RoleDefaults == nil {
-			out.Namespace.ACLs.RoleDefaults = make([]agentpb.ACLLink, 0)
+			out.Namespace.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
 		}
 	}
 
@@ -107,8 +109,8 @@ func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, 
 }
 
 func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
-	args := agentpb.NamespaceWriteRequest{
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+	args := pbnamespace.NamespaceWriteRequest{
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
 
@@ -131,17 +133,17 @@ func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request,
 		return nil, BadRequestError{Reason: "Namespace name is required in the payload when creating a new namespace."}
 	}
 
-	var out agentpb.Namespace
+	var out pbnamespace.Namespace
 	if err := s.agent.RPC("Namespace.Write", &args, &out); err != nil {
 		return nil, err
 	}
 
 	if out.ACLs != nil {
 		if out.ACLs.PolicyDefaults == nil {
-			out.ACLs.PolicyDefaults = make([]agentpb.ACLLink, 0)
+			out.ACLs.PolicyDefaults = make([]pbacl.ACLLink, 0)
 		}
 		if out.ACLs.RoleDefaults == nil {
-			out.ACLs.RoleDefaults = make([]agentpb.ACLLink, 0)
+			out.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
 		}
 	}
 
@@ -149,9 +151,9 @@ func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request,
 }
 
 func (s *HTTPServer) namespaceDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
-	args := agentpb.NamespaceDeleteRequest{
+	args := pbnamespace.NamespaceDeleteRequest{
 		Name:             name,
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
 

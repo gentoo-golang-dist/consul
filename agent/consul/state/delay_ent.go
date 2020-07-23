@@ -3,11 +3,12 @@
 package state
 
 import (
-	"github.com/hashicorp/consul/agent/agentpb"
-	"github.com/hashicorp/consul/agent/structs"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 // Delay is used to mark certain locks as unacquirable. When a lock is
@@ -32,7 +33,7 @@ type Delay struct {
 // NewDelay returns a new delay manager.
 func NewDelay() *Delay {
 	d := make(map[string]map[string]time.Time)
-	d[agentpb.NamespaceDefaultName] = make(map[string]time.Time)
+	d[pbnamespace.DefaultName] = make(map[string]time.Time)
 
 	return &Delay{delay: d}
 }

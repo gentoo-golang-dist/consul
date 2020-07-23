@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/agentpb"
+	pbacl "github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/stretchr/testify/require"
 )
 
@@ -28,14 +29,14 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	// test requiring the ability to write.
 	tx := s.db.WriteTxn(0)
 	defer tx.Abort()
-	err := tx.Insert(namespaceTableName, &agentpb.Namespace{
+	err := tx.Insert(namespaceTableName, &pbnamespace.Namespace{
 		Name:        "no-acls",
 		CreateIndex: 4,
 		ModifyIndex: 4,
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
 		Name:        "deleted",
 		DeletedAt:   &testDeletedAt,
 		CreateIndex: 5,
@@ -43,10 +44,10 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
 		Name: "acl-policy-defaults",
-		ACLs: &agentpb.NamespaceACLConfig{
-			PolicyDefaults: []agentpb.ACLLink{
+		ACLs: &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{
 				{ID: testPolicyID_A},
 				{ID: testPolicyID_C},
 			},
@@ -56,10 +57,10 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
 		Name: "acl-role-defaults",
-		ACLs: &agentpb.NamespaceACLConfig{
-			RoleDefaults: []agentpb.ACLLink{
+		ACLs: &pbnamespace.NamespaceACLConfig{
+			RoleDefaults: []pbacl.ACLLink{
 				{ID: testRoleID_A},
 				{ID: testRoleID_B},
 			},
@@ -69,14 +70,14 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &agentpb.Namespace{
+	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
 		Name: "acl-role-and-policy-defaults",
-		ACLs: &agentpb.NamespaceACLConfig{
-			PolicyDefaults: []agentpb.ACLLink{
+		ACLs: &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{
 				{ID: testPolicyID_A},
 				{ID: testPolicyID_C},
 			},
-			RoleDefaults: []agentpb.ACLLink{
+			RoleDefaults: []pbacl.ACLLink{
 				{ID: testRoleID_A},
 				{ID: testRoleID_B},
 			},
@@ -244,7 +245,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:      "foo",
 			DeletedAt: &testDeletedAt,
 		}, false)
@@ -257,7 +258,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 		}, false)
 		require.NoError(t, err)
@@ -275,13 +276,13 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{ID: testPolicyID_A},
 				},
-				RoleDefaults: []agentpb.ACLLink{
+				RoleDefaults: []pbacl.ACLLink{
 					{ID: testRoleID_A},
 				},
 			},
@@ -296,7 +297,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, nsRaw)
 
-		ns := nsRaw.(*agentpb.Namespace)
+		ns := nsRaw.(*pbnamespace.Namespace)
 		require.NotNil(t, ns.ACLs)
 		require.Len(t, ns.ACLs.PolicyDefaults, 1)
 		require.Len(t, ns.ACLs.RoleDefaults, 1)
@@ -308,10 +309,10 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{Name: "node-read"},
 				},
 			},
@@ -324,10 +325,10 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
 				},
 			},
@@ -340,10 +341,10 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				RoleDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				RoleDefaults: []pbacl.ACLLink{
 					{Name: "node-read-role"},
 				},
 			},
@@ -356,10 +357,10 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
-			ACLs: &agentpb.NamespaceACLConfig{
-				RoleDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				RoleDefaults: []pbacl.ACLLink{
 					{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
 				},
 			},
@@ -372,7 +373,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:      "no-acls",
 			DeletedAt: &testDeletedAt,
 		}, false)
@@ -393,7 +394,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
 
-		err := s.NamespaceWrite(42, &agentpb.Namespace{
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "deleted",
 		}, false)
 

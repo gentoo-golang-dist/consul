@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
@@ -75,7 +75,7 @@ func TestStateStore_SessionCreateGet_Namespaced(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -267,7 +267,7 @@ func TestStateStore_SessionList_SingleNamespace(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -350,13 +350,13 @@ func TestStateStore_SessionList_AllNamespaces(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "teamA",
 	}, false)
 	require.NoError(t, err)
 
 	// Create custom namespaces before associating new sessions
-	err = s.NamespaceWrite(43, &agentpb.Namespace{
+	err = s.NamespaceWrite(43, &pbnamespace.Namespace{
 		Name: "teamB",
 	}, false)
 	require.NoError(t, err)
@@ -417,7 +417,7 @@ func TestStateStore_NodeSessions_SingleNamespace(t *testing.T) {
 
 	// Create custom namespaces before associating new sessions
 	entMeta := structs.EnterpriseMeta{Namespace: "ops"}
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: entMeta.Namespace,
 	}, false)
 	require.NoError(t, err)
@@ -495,13 +495,13 @@ func TestStateStore_NodeSessions_AllNamespaces(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "teamA",
 	}, false)
 	require.NoError(t, err)
 
 	// Create custom namespaces before associating new sessions
-	err = s.NamespaceWrite(3, &agentpb.Namespace{
+	err = s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "teamB",
 	}, false)
 	require.NoError(t, err)
@@ -576,7 +576,7 @@ func TestStateStore_SessionDestroy_Namespaced(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -623,7 +623,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(idx, &agentpb.Namespace{
+	err := s.NamespaceWrite(idx, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -717,7 +717,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 		if err := s.writeTestEntMeta(); err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
-		err := s.NamespaceWrite(1, &agentpb.Namespace{
+		err := s.NamespaceWrite(1, &pbnamespace.Namespace{
 			Name: "product",
 		}, false)
 		require.NoError(t, err)
@@ -792,7 +792,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -842,7 +842,7 @@ func TestStateStore_SessionChecks_Namespaced(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -913,7 +913,7 @@ func TestStateStore_SessionChecks_Namespaced(t *testing.T) {
 func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	s := testStateStore(t)
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1037,7 +1037,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 	s := testStateStore(t)
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1150,7 +1150,7 @@ func TestStateStore_Session_Invalidate_Critical_NodeCheck_Namespaced(t *testing.
 	s := testStateStore(t)
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(2, &agentpb.Namespace{
+	err := s.NamespaceWrite(2, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1210,7 +1210,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Namespaced(t *testi
 	s := testStateStore(t)
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(2, &agentpb.Namespace{
+	err := s.NamespaceWrite(2, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1251,7 +1251,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Namespaced(t *testi
 		ServiceChecks: []structs.ServiceCheck{
 			{
 				ID:        "api",
-				Namespace: agentpb.NamespaceDefaultName,
+				Namespace: pbnamespace.DefaultName,
 			},
 		},
 		EnterpriseMeta: entMeta,
@@ -1291,7 +1291,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(2, &agentpb.Namespace{
+	err := s.NamespaceWrite(2, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1332,7 +1332,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 		ServiceChecks: []structs.ServiceCheck{
 			{
 				ID:        "api",
-				Namespace: agentpb.NamespaceDefaultName,
+				Namespace: pbnamespace.DefaultName,
 			},
 		},
 		EnterpriseMeta: entMeta,
@@ -1383,7 +1383,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(2, &agentpb.Namespace{
+	err := s.NamespaceWrite(2, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1424,7 +1424,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 		ServiceChecks: []structs.ServiceCheck{
 			{
 				ID:        "api",
-				Namespace: agentpb.NamespaceDefaultName,
+				Namespace: pbnamespace.DefaultName,
 			},
 		},
 		EnterpriseMeta: entMeta,
@@ -1478,7 +1478,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1572,7 +1572,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)
@@ -1661,7 +1661,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Namespaced(t *testin
 	}
 
 	// Create custom namespaces before associating new sessions
-	err := s.NamespaceWrite(3, &agentpb.Namespace{
+	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(t, err)

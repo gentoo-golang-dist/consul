@@ -6,16 +6,18 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"github.com/hashicorp/consul/agent/structs"
-	"golang.org/x/time/rate"
 	"os"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+
 	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
 )
 
 func TestLeader_CreateDefaultNamespace(t *testing.T) {
@@ -30,11 +32,11 @@ func TestLeader_CreateDefaultNamespace(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	_, ns, err := s1.fsm.State().NamespaceRead(nil, agentpb.NamespaceDefaultName)
+	_, ns, err := s1.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName)
 
 	require.NoError(t, err)
 	require.NotNil(t, ns)
-	require.Equal(t, agentpb.NamespaceDefaultName, ns.Name)
+	require.Equal(t, pbnamespace.DefaultName, ns.Name)
 	require.Nil(t, ns.ACLs)
 }
 
@@ -76,14 +78,14 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	// Create some new configuration entries
 	for i := 0; i < 50; i++ {
-		arg := agentpb.NamespaceWriteRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			Namespace: agentpb.Namespace{
+		arg := pbnamespace.NamespaceWriteRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			Namespace: pbnamespace.Namespace{
 				Name: fmt.Sprintf("ns-%d", i),
 			},
 		}
 
-		out := agentpb.Namespace{}
+		out := pbnamespace.Namespace{}
 		require.NoError(t, s1.RPC("Namespace.Write", &arg, &out))
 	}
 
@@ -110,15 +112,15 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	// Update those namespaces
 	for i := 0; i < 50; i++ {
-		arg := agentpb.NamespaceWriteRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
-			Namespace: agentpb.Namespace{
+		arg := pbnamespace.NamespaceWriteRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			Namespace: pbnamespace.Namespace{
 				Name:        fmt.Sprintf("ns-%d", i),
 				Description: fmt.Sprintf("ns-%d-desc", i),
 			},
 		}
 
-		out := agentpb.Namespace{}
+		out := pbnamespace.Namespace{}
 		require.NoError(t, s1.RPC("Namespace.Write", &arg, &out))
 	}
 
@@ -133,8 +135,8 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	// delete the namespaces
 	for i := 0; i < 50; i++ {
-		arg := agentpb.NamespaceDeleteRequest{
-			TargetDatacenter: agentpb.TargetDatacenter{Datacenter: "dc1"},
+		arg := pbnamespace.NamespaceDeleteRequest{
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			Name:             fmt.Sprintf("ns-%d", i),
 		}
 
@@ -179,7 +181,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 
 	store := s1.fsm.State()
 
-	err := store.NamespaceWrite(42, &agentpb.Namespace{Name: "foo"}, false)
+	err := store.NamespaceWrite(42, &pbnamespace.Namespace{Name: "foo"}, false)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

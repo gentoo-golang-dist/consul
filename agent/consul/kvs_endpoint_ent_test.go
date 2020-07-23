@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/assert"
@@ -321,7 +321,7 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 	getR := structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var allEntries structs.IndexedDirEntries
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &allEntries); err != nil {
@@ -459,7 +459,7 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 	getR := structs.KeyListRequest{
 		Datacenter:     "dc1",
 		Prefix:         "",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var allEntries structs.IndexedKeyList
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.ListKeys", &getR, &allEntries); err != nil {
@@ -613,7 +613,7 @@ namespace "default" {
 		if defaultEntries[e.Key] != string(e.Value) {
 			t.Fatalf("bad entry value: expected %s, got %s", defaultEntries[e.Key], e.Value)
 		}
-		if e.Namespace != agentpb.NamespaceDefaultName {
+		if e.Namespace != pbnamespace.DefaultName {
 			t.Fatalf("expected default ns, got %s", e.Namespace)
 		}
 	}
@@ -636,7 +636,7 @@ namespace "default" {
 	}
 	for _, e := range dirent.Entries {
 		switch e.Namespace {
-		case agentpb.NamespaceDefaultName:
+		case pbnamespace.DefaultName:
 			if string(e.Value) != defaultEntries[e.Key] {
 				t.Fatalf("bad value: expected %s, got %s", defaultEntries[e.Key], e.Value)
 			}

@@ -4,12 +4,13 @@ package structs
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/agent/agentpb"
+
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-multierror"
 )
 
 func (e *ProxyConfigEntry) validateEnterpriseMeta() error {
-	if e.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+	if e.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return fmt.Errorf("invalid namespace %q, proxy-defaults can only be set globally "+
 			"through the default namespace", e.Namespace)
 	}

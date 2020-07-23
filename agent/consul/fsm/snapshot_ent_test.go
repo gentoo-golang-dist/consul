@@ -6,8 +6,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +33,7 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 
 	req.NoError(fsm.state.LicenseSet(20, &lic))
 
-	req.NoError(fsm.state.NamespaceWrite(25, &agentpb.Namespace{
+	req.NoError(fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
 		Name: "foo",
 	}, true))
 

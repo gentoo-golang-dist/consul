@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	"github.com/stretchr/testify/require"
@@ -306,7 +306,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 	require.Equal(t, "bar", val["redis"].Namespace)
 
 	req, _ = http.NewRequest("GET", "/v1/agent/services", nil)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	obj, err = a.srv.AgentServices(nil, req)
 	require.Nil(t, obj)
 	bad, ok := err.(BadRequestError)
@@ -439,7 +439,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 
 	req, err = http.NewRequest("GET", "/v1/agent/service/web", nil)
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", svcReadBar.SecretID)
 	resp = httptest.NewRecorder()
 	raw, err = a.srv.AgentService(resp, req)
@@ -480,7 +480,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	// ensure wildcard meta cannot be used
 	req, err := http.NewRequest("PUT", "/v1/agent/service/register", jsonBody(args))
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
 	raw, err := a.srv.AgentRegisterService(resp, req)
@@ -571,7 +571,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	// ensure wildcard meta cannot be used
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
 	raw, err = a.srv.AgentDeregisterService(resp, req)
@@ -672,7 +672,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	// ensure wildcard meta cannot be used
 	req, err := http.NewRequest("PUT", "/v1/agent/service/maintenance/web?enable=true", nil)
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
 	raw, err := a.srv.AgentServiceMaintenance(resp, req)
@@ -826,7 +826,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 	// ensure wildcard meta cannot be used
 	req, err := http.NewRequest("GET", "/v1/agent/checks", nil)
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
 	raw, err := a.srv.AgentChecks(resp, req)
@@ -940,7 +940,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	// attempt to register check in the wildcard ns
 	req, err := http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp := httptest.NewRecorder()
 	raw, err := a.srv.AgentRegisterCheck(resp, req)
@@ -1006,7 +1006,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	// attempt to deregister check with a wildcard ns
 	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+	req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 	resp = httptest.NewRecorder()
 	raw, err = a.srv.AgentDeregisterCheck(resp, req)
@@ -1088,7 +1088,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
 		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Namespace", agentpb.NamespaceWildcardName)
+		req.Header.Add("X-Consul-Namespace", pbnamespace.WildcardName)
 		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 		resp := httptest.NewRecorder()
 
@@ -1278,13 +1278,13 @@ func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 	// verify it was signed easily.
 	ca1 := connect.TestCAConfigSet(t, a, nil)
 
-	nsReq := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	nsReq := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name:        "foo",
 			Description: "foo",
 		},
 	}
-	var fooNS agentpb.Namespace
+	var fooNS pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &nsReq, &fooNS))
 
 	// Register a local service

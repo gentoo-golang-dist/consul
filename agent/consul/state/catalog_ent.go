@@ -5,8 +5,8 @@ package state
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -199,7 +199,7 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseM
 	}
 
 	ns := entMeta.NamespaceOrDefault()
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return base
 	}
 
@@ -286,7 +286,7 @@ func catalogInsertService(tx *txn, svc *structs.ServiceNode) error {
 
 func catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "services")
 	} else {
 		return maxIndexTxn(tx, namespacedIndexEntryName(ns, "services"))
@@ -295,7 +295,7 @@ func catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 
 func catalogServiceMaxIndex(tx *txn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return nil, nil, fmt.Errorf("Must provide a Namespace to lookup the services index entry")
 	}
 
@@ -309,7 +309,7 @@ func catalogServiceKindMaxIndex(tx *txn, ws memdb.WatchSet, kind structs.Service
 func catalogServiceList(tx *txn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		if !allowWildcard {
 			return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
 		}
@@ -326,7 +326,7 @@ func catalogServiceListByKind(tx *txn, kind structs.ServiceKind, entMeta *struct
 func catalogServiceListByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		if !allowWildcard {
 			return nil, fmt.Errorf("Cannot list services by node with the wildcard namespace")
 		}
@@ -339,7 +339,7 @@ func catalogServiceListByNode(tx *txn, node string, entMeta *structs.EnterpriseM
 func catalogServiceNodeList(tx *txn, name string, index string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return nil, fmt.Errorf("Cannot list nodes for a service with a wildcard namespace")
 	}
 
@@ -349,7 +349,7 @@ func catalogServiceNodeList(tx *txn, name string, index string, entMeta *structs
 func catalogServiceLastExtinctionIndex(tx *txn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return tx.First("index", "id", serviceLastExtinctionIndexName)
 	} else {
 		return tx.First("index", "id", namespacedIndexEntryName(ns, serviceLastExtinctionIndexName))
@@ -363,7 +363,7 @@ func catalogMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta, checks bool) uint
 func catalogMaxIndexWatch(tx *txn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		if checks {
 			return maxIndexWatchTxn(tx, ws, "nodes", "services", "checks")
 		}
@@ -393,7 +393,7 @@ func catalogUpdateCheckIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseM
 func catalogChecksMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "checks")
 	} else {
 		return maxIndexTxn(tx, namespacedIndexEntryName(ns, "checks"))
@@ -406,7 +406,7 @@ func catalogListChecksByNode(tx *txn, node string, entMeta *structs.EnterpriseMe
 	iter, err := tx.Get("checks", "node", node)
 	if err != nil {
 		return nil, err
-	} else if ns == agentpb.NamespaceWildcardName {
+	} else if ns == pbnamespace.WildcardName {
 		return iter, nil
 	}
 
@@ -425,7 +425,7 @@ func catalogListChecksByNode(tx *txn, node string, entMeta *structs.EnterpriseMe
 func catalogListChecksByService(tx *txn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return nil, fmt.Errorf("Cannot list checks for a service with a wildcard namespace")
 	}
 
@@ -440,7 +440,7 @@ func catalogListChecksInState(tx *txn, state string, entMeta *structs.Enterprise
 func catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return tx.Get("checks", "id")
 	} else {
 		return tx.Get("checks", "id_prefix", ns, "")
@@ -448,13 +448,13 @@ func catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIt
 }
 
 func catalogListNodeChecks(tx *txn, node string) (memdb.ResultIterator, error) {
-	return tx.Get("checks", "node_service_check", agentpb.NamespaceDefaultName, node, false)
+	return tx.Get("checks", "node_service_check", pbnamespace.DefaultName, node, false)
 }
 
 func catalogListServiceChecks(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return nil, fmt.Errorf("Cannot list checks for a service with a wildcard namespace")
 	}
 
@@ -479,7 +479,7 @@ func catalogInsertCheck(tx *txn, chk *structs.HealthCheck, idx uint64) error {
 func catalogChecksForNodeService(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return nil, fmt.Errorf("Cannot list checks for a service instance with a wildcard namespace")
 	}
 
@@ -501,8 +501,8 @@ func validateRegisterRequestTxn(tx *txn, args *structs.RegisterRequest) (*struct
 		}
 
 		// ensure we don't allow registering mesh-gateway services in non-default namespaces
-		if ns != agentpb.NamespaceDefaultName && args.Service.Kind == structs.ServiceKindMeshGateway {
-			return nil, fmt.Errorf("Services with kind \"mesh-gateway\" can only be registered in the %q namespace", agentpb.NamespaceDefaultName)
+		if ns != pbnamespace.DefaultName && args.Service.Kind == structs.ServiceKindMeshGateway {
+			return nil, fmt.Errorf("Services with kind \"mesh-gateway\" can only be registered in the %q namespace", pbnamespace.DefaultName)
 		}
 
 		namespaces[ns] = &args.Service.EnterpriseMeta
@@ -519,8 +519,8 @@ func validateRegisterRequestTxn(tx *txn, args *structs.RegisterRequest) (*struct
 		}
 
 		// validate that node level checks only use the default namespace
-		if args.Check.ServiceID == "" && args.Check.ServiceName == "" && args.Check.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
-			return nil, fmt.Errorf("Node level checks cannot exist outside of the %s namespace", agentpb.NamespaceDefaultName)
+		if args.Check.ServiceID == "" && args.Check.ServiceName == "" && args.Check.NamespaceOrDefault() != pbnamespace.DefaultName {
+			return nil, fmt.Errorf("Node level checks cannot exist outside of the %s namespace", pbnamespace.DefaultName)
 		} else if args.Check.ServiceID != "" || args.Check.ServiceName != "" {
 			namespaces[ns] = &args.Check.EnterpriseMeta
 		}
@@ -536,8 +536,8 @@ func validateRegisterRequestTxn(tx *txn, args *structs.RegisterRequest) (*struct
 		}
 
 		// validate that node level checks only use the default namespace
-		if chk.ServiceID == "" && chk.ServiceName == "" && chk.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
-			return nil, fmt.Errorf("Node level checks cannot exist outside of the %s namespace", agentpb.NamespaceDefaultName)
+		if chk.ServiceID == "" && chk.ServiceName == "" && chk.NamespaceOrDefault() != pbnamespace.DefaultName {
+			return nil, fmt.Errorf("Node level checks cannot exist outside of the %s namespace", pbnamespace.DefaultName)
 		} else if chk.ServiceID != "" || chk.ServiceName != "" {
 			namespaces[ns] = &chk.EnterpriseMeta
 		}

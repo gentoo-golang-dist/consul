@@ -9,12 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/agent/event"
-	"github.com/hashicorp/go-uuid"
-
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/go-uuid"
 )
 
 // Compile-check that we meet the interface for ResponseWriter
@@ -99,7 +98,7 @@ func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
 
 func (s *HTTPServer) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	ns := s.parseEntMetaNS(req)
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
 

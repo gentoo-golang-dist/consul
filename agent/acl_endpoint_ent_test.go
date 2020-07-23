@@ -9,9 +9,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/go-uuid"
@@ -126,20 +127,20 @@ func upsertTestTokenWithPolicyRules(rpc rpcFn, secret, datacenter, rules string)
 	return token, nil
 }
 
-func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func(ns *agentpb.Namespace)) (*agentpb.Namespace, error) {
-	arg := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func(ns *pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
+	arg := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: name,
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     agentpb.WriteRequest{Token: secret},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     pbcommon.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
 		modify(&arg.Namespace)
 	}
 
-	var out agentpb.Namespace
+	var out pbnamespace.Namespace
 
 	err := rpc("Namespace.Write", &arg, &out)
 

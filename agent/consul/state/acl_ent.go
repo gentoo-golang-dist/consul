@@ -5,8 +5,8 @@ package state
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -303,7 +303,7 @@ func aclPolicyGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-ch
 		return nil, nil, err
 	}
 
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -330,7 +330,7 @@ func aclPolicyGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (
 func aclPolicyList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// iterate through all policies in all namespaces
 		return tx.Get("acl-policies", "id")
 	} else {
@@ -363,7 +363,7 @@ func aclPolicyMaxIndex(tx *txn, policy *structs.ACLPolicy, entMeta *structs.Ente
 
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "acl-policies")
 	} else {
 		return maxIndexTxn(tx, policyNamespaceIndexName(ns))
@@ -424,7 +424,7 @@ func aclTokenGetFromIndex(tx *txn, id string, index string, entMeta *structs.Ent
 		return nil, nil, err
 	}
 
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -446,7 +446,7 @@ func aclTokenGetFromIndex(tx *txn, id string, index string, entMeta *structs.Ent
 func aclTokenListAll(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// iterate through all policies in all namespaces
 		return tx.Get("acl-tokens", "id")
 	}
@@ -468,7 +468,7 @@ func aclTokenListGlobal(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultI
 func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// this just doesn't make sense as policies must be in the same namespace as the token.
 		// so get the policy and then make the token list request with the namespace of that policy
 		return nil, fmt.Errorf("Cannot list tokens by linked policy with the wildcard namespace specifier")
@@ -480,7 +480,7 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// this just doesn't make sense as roles must be in the same namespace as the token.
 		// so get the role and then make the token list request with the namespace of that role
 		return nil, fmt.Errorf("Cannot list tokens by linked role with the wildcard namespace specifier")
@@ -491,7 +491,7 @@ func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta
 func aclTokenListByAuthMethod(tx *txn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	methodNS := authMethodMeta.NamespaceOrDefault()
 
-	if methodNS == agentpb.NamespaceWildcardName {
+	if methodNS == pbnamespace.WildcardName {
 		// An auth method is uniquely identified within a namespace. We do not allow wildcard ops where things my
 		// happen to have the same name but really are distinct unrelated resources. Note that we do allow the
 		// tokens namespace to be wildcarded because an auth method in the default namespace can create tokens
@@ -526,7 +526,7 @@ func aclTokenMaxIndex(tx *txn, token *structs.ACLToken, entMeta *structs.Enterpr
 	}
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "acl-tokens")
 	}
 	return maxIndexTxn(tx, tokenNamespaceIndexName(ns))
@@ -586,7 +586,7 @@ func aclRoleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan
 		return nil, nil, err
 	}
 
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -613,7 +613,7 @@ func aclRoleGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-
 func aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// iterate through all roles in all namespaces
 		return tx.Get("acl-roles", "id")
 	} else {
@@ -624,7 +624,7 @@ func aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator
 func aclRoleListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// this just doesn't make sense as policies must be in the same namespace as the role.
 		// so get the policy and then make the role list request with the namespace of that policy
 		return nil, fmt.Errorf("Cannot list roles by linked policy with the wildcard namespace specifier")
@@ -659,7 +659,7 @@ func aclRoleMaxIndex(tx *txn, role *structs.ACLRole, entMeta *structs.Enterprise
 
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "acl-roles")
 	} else {
 		return maxIndexTxn(tx, roleNamespaceIndexName(ns))
@@ -719,7 +719,7 @@ func aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) 
 		return nil, nil, err
 	}
 
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == agentpb.NamespaceWildcardName {
+	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
 
@@ -741,7 +741,7 @@ func aclBindingRuleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) 
 func aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// iterate through all binding rules in all namespaces
 		return tx.Get("acl-binding-rules", "id")
 	} else {
@@ -752,7 +752,7 @@ func aclBindingRuleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultI
 func aclBindingRuleListByAuthMethod(tx *txn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// this just doesn't make sense as auth methods must be in the same namespace as the rule.
 		// so get the method and then make the rule list request with the namespace of that policy
 		return nil, fmt.Errorf("Cannot list binding rules by linked auth method with the wildcard namespace specifier")
@@ -785,7 +785,7 @@ func aclBindingRuleMaxIndex(tx *txn, rule *structs.ACLBindingRule, entMeta *stru
 	}
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "acl-binding-rules")
 	} else {
 		return maxIndexTxn(tx, bindingRuleNamespaceIndexName(ns))
@@ -802,8 +802,8 @@ func aclBindingRuleUpsertValidateEnterprise(tx *txn, rule *structs.ACLBindingRul
 		}
 	}
 
-	if ns != agentpb.NamespaceDefaultName && rule.BindType == structs.BindingRuleBindTypeNode {
-		return fmt.Errorf("Only binding rules in the %q namespace may using Node Identities", agentpb.NamespaceDefaultName)
+	if ns != pbnamespace.DefaultName && rule.BindType == structs.BindingRuleBindTypeNode {
+		return fmt.Errorf("Only binding rules in the %q namespace may using Node Identities", pbnamespace.DefaultName)
 	}
 
 	return validateNamespaceExistence(tx, rule.EnterpriseMeta.NamespaceOrDefault())
@@ -852,7 +852,7 @@ func aclAuthMethodGetByName(tx *txn, method string, entMeta *structs.EnterpriseM
 func aclAuthMethodList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		// iterate through all auth methods in all namespaces
 		return tx.Get("acl-auth-methods", "id")
 	} else {
@@ -885,7 +885,7 @@ func aclAuthMethodMaxIndex(tx *txn, method *structs.ACLAuthMethod, entMeta *stru
 
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "acl-auth-methods")
 	} else {
 		return maxIndexTxn(tx, authMethodNamespaceIndexName(ns))
