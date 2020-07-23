@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/stretchr/testify/require"
 )
 
@@ -29,13 +29,13 @@ func testEntACLStateStore(t *testing.T) *Store {
 	setupAnonymous(t, s)
 
 	// Insert the default Namespace
-	err := s.NamespaceWrite(123, &agentpb.Namespace{Name: "default"}, true)
+	err := s.NamespaceWrite(123, &pbnamespace.Namespace{Name: "default"}, true)
 	require.NoError(t, err)
 
-	err = s.NamespaceWrite(124, &agentpb.Namespace{Name: "foo"}, true)
+	err = s.NamespaceWrite(124, &pbnamespace.Namespace{Name: "foo"}, true)
 	require.NoError(t, err)
 
-	err = s.NamespaceWrite(125, &agentpb.Namespace{Name: "food"}, true)
+	err = s.NamespaceWrite(125, &pbnamespace.Namespace{Name: "food"}, true)
 	require.NoError(t, err)
 
 	return s
@@ -1765,7 +1765,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			// still only considering tokens from the foo namespace so we shouldn't consider the default token insertion.
 			require.Equal(t, maxIndices["foo"], idx)
 			require.Len(t, tokens, 1)
-			require.Equal(t, agentpb.NamespaceDefaultName, tokens[0].AuthMethodNamespace)
+			require.Equal(t, pbnamespace.DefaultName, tokens[0].AuthMethodNamespace)
 			require.Equal(t, "foo", tokens[0].NamespaceOrDefault())
 		})
 

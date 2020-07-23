@@ -11,8 +11,9 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
 	"golang.org/x/time/rate"
@@ -51,13 +52,13 @@ func (s *Server) initLeaderNamespaces() error {
 	}
 
 	if !s.DatacenterSupportsNamespaces() {
-		s.logger.Warn("not initializing the namespace - server versions not new enough", "namespace", agentpb.NamespaceDefaultName)
+		s.logger.Warn("not initializing the namespace - server versions not new enough", "namespace", pbnamespace.DefaultName)
 		return nil
 	}
 
-	_, ns, err := s.fsm.State().NamespaceRead(nil, agentpb.NamespaceDefaultName)
+	_, ns, err := s.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName)
 	if err != nil {
-		return fmt.Errorf("failed to lookup the builtin %q namespace: %v", agentpb.NamespaceDefaultName, err)
+		return fmt.Errorf("failed to lookup the builtin %q namespace: %v", pbnamespace.DefaultName, err)
 	}
 
 	// abort without error if the namespace already exists
@@ -65,10 +66,10 @@ func (s *Server) initLeaderNamespaces() error {
 		return nil
 	}
 
-	req := agentpb.NamespaceRaftWriteRequest{
-		Namespaces: []*agentpb.Namespace{
+	req := pbnamespace.NamespaceRaftWriteRequest{
+		Namespaces: []*pbnamespace.Namespace{
 			{
-				Name:        agentpb.NamespaceDefaultName,
+				Name:        pbnamespace.DefaultName,
 				Description: "Builtin Default Namespace",
 			},
 		},
@@ -82,10 +83,10 @@ func (s *Server) initLeaderNamespaces() error {
 	}
 
 	if err != nil {
-		return fmt.Errorf("failed to create the builtin %q namespace: %v", agentpb.NamespaceDefaultName, err)
+		return fmt.Errorf("failed to create the builtin %q namespace: %v", pbnamespace.DefaultName, err)
 	}
 
-	s.logger.Info("Created the builtin namespace", "namespace", agentpb.NamespaceDefaultName)
+	s.logger.Info("Created the builtin namespace", "namespace", pbnamespace.DefaultName)
 
 	return nil
 }
@@ -154,16 +155,16 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 		return 0, nil, 0, namespacesNotSupported
 	}
 
-	req := agentpb.NamespaceListRequest{
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: r.srv.config.PrimaryDatacenter},
-		QueryOptions: agentpb.QueryOptions{
+	req := pbnamespace.NamespaceListRequest{
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.srv.config.PrimaryDatacenter},
+		QueryOptions: pbcommon.QueryOptions{
 			AllowStale:    true,
 			MinQueryIndex: lastRemoteIndex,
 			Token:         r.srv.tokens.ReplicationToken(),
 		},
 	}
 
-	var response agentpb.NamespacesResponse
+	var response pbnamespace.NamespacesResponse
 	if err := r.srv.RPC("Namespace.List", &req, &response); err != nil {
 		return 0, nil, 0, err
 	}
@@ -179,18 +180,18 @@ func (r *NamespaceIndexReplicator) FetchLocal() (int, interface{}, error) {
 	return len(local), local, nil
 }
 
-func namespaceSort(namespaces []*agentpb.Namespace) {
+func namespaceSort(namespaces []*pbnamespace.Namespace) {
 	sort.Slice(namespaces, func(i, j int) bool {
 		return namespaces[i].Name < namespaces[j].Name
 	})
 }
 
 func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{}, remoteRaw interface{}, lastRemoteIndex uint64) (*IndexReplicatorDiff, error) {
-	local, ok := localRaw.([]*agentpb.Namespace)
+	local, ok := localRaw.([]*pbnamespace.Namespace)
 	if !ok {
 		return nil, fmt.Errorf("invalid type for local namespaces: %T", localRaw)
 	}
-	remote, ok := remoteRaw.([]*agentpb.Namespace)
+	remote, ok := remoteRaw.([]*pbnamespace.Namespace)
 	if !ok {
 		return nil, fmt.Errorf("invalid type for remote namespaces: %T", remoteRaw)
 	}
@@ -198,8 +199,8 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 	namespaceSort(local)
 	namespaceSort(remote)
 
-	var deletions []*agentpb.Namespace
-	var updates []*agentpb.Namespace
+	var deletions []*pbnamespace.Namespace
+	var updates []*pbnamespace.Namespace
 	var localIdx int
 	var remoteIdx int
 	var deletionCompletions []string
@@ -276,7 +277,7 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 	// Note that this function marks namespaces for deletion but does not itself actually remove them.
 	// The DiffRemoteAndLocalState function will only create a deletions list with namespaces that
 	// at the time were not already marked for deletion.
-	deletions, ok := deletionsRaw.([]*agentpb.Namespace)
+	deletions, ok := deletionsRaw.([]*pbnamespace.Namespace)
 	if !ok {
 		return false, fmt.Errorf("invalid type for namespace deletions list: %T", deletionsRaw)
 	}
@@ -285,7 +286,7 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 	defer ticker.Stop()
 
 	for i := 0; i < len(deletions); i += namespaceBatchWriteSize {
-		var batch []*agentpb.Namespace
+		var batch []*pbnamespace.Namespace
 
 		if i+namespaceBatchWriteSize > len(deletions) {
 			batch = deletions[i:]
@@ -298,7 +299,7 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 			ns.DeletedAt = &deletionTime
 		}
 
-		req := agentpb.NamespaceRaftWriteRequest{
+		req := pbnamespace.NamespaceRaftWriteRequest{
 			Namespaces: batch,
 		}
 
@@ -325,7 +326,7 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 }
 
 func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRaw interface{}) (exit bool, err error) {
-	updates, ok := updatesRaw.([]*agentpb.Namespace)
+	updates, ok := updatesRaw.([]*pbnamespace.Namespace)
 	if !ok {
 		return false, fmt.Errorf("invalid type for namespace updates list: %T", updatesRaw)
 	}
@@ -334,7 +335,7 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 	defer ticker.Stop()
 
 	for i := 0; i < len(updates); i += namespaceBatchWriteSize {
-		var batch []*agentpb.Namespace
+		var batch []*pbnamespace.Namespace
 
 		if i+namespaceBatchWriteSize > len(updates) {
 			batch = updates[i:]
@@ -342,7 +343,7 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 			batch = updates[i : i+namespaceBatchWriteSize]
 		}
 
-		req := agentpb.NamespaceRaftWriteRequest{
+		req := pbnamespace.NamespaceRaftWriteRequest{
 			Namespaces: batch,
 		}
 
@@ -466,7 +467,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
-	req := agentpb.NamespaceRaftDeleteRequest{
+	req := pbnamespace.NamespaceRaftDeleteRequest{
 		Names: []string{name},
 	}
 
@@ -531,14 +532,14 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 func (s *Server) sendNamespaceDeletionCompletion(name string) {
 	namespaceLogger := s.loggers.Named(logging.Namespace).With("namespace", name)
 	// update the deletion status with the primary DC
-	req := agentpb.NamespaceDeletionStatusUpdate{
+	req := pbnamespace.NamespaceDeletionStatusUpdate{
 		Name:              name,
 		UpdatedDatacenter: s.config.Datacenter,
-		Status: agentpb.NamespaceDatacenterDeletionStatus{
+		Status: pbnamespace.NamespaceDatacenterDeletionStatus{
 			Complete: true,
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: s.config.PrimaryDatacenter},
-		WriteRequest:     agentpb.WriteRequest{Token: s.tokens.ReplicationToken()},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.config.PrimaryDatacenter},
+		WriteRequest:     pbcommon.WriteRequest{Token: s.tokens.ReplicationToken()},
 	}
 
 	var out struct{}

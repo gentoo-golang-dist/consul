@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
@@ -135,14 +136,14 @@ func testRoleForIDEnterprise(roleID string) (bool, *structs.ACLRole, error) {
 type EnterpriseACLResolverTestDelegate struct {
 	localNamespaces    bool
 	namespaceCached    bool
-	namespaceResolveFn func(*agentpb.NamespaceReadRequest, *agentpb.NamespaceResponse) error
+	namespaceResolveFn func(*pbnamespace.NamespaceReadRequest, *pbnamespace.NamespaceResponse) error
 }
 
-func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
+func testNamespaceForName(name string) (bool, *pbnamespace.Namespace, error) {
 	switch name {
 	// normal namespace with no ACL policies
 	case "foo":
-		return true, &agentpb.Namespace{
+		return true, &pbnamespace.Namespace{
 			Name:        "foo",
 			CreateIndex: 1,
 			ModifyIndex: 2,
@@ -154,10 +155,10 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 		return true, nil, acl.ErrNotFound
 	// has policy defaults
 	case "baz":
-		return true, &agentpb.Namespace{
+		return true, &pbnamespace.Namespace{
 			Name: "baz",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: "ns-discovery-policy",
 					},
@@ -167,10 +168,10 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 			ModifyIndex: 2,
 		}, nil
 	case "bazrole":
-		return true, &agentpb.Namespace{
+		return true, &pbnamespace.Namespace{
 			Name: "baz",
-			ACLs: &agentpb.NamespaceACLConfig{
-				RoleDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				RoleDefaults: []pbacl.ACLLink{
 					{
 						ID: "ns-discovery-role",
 					},
@@ -180,10 +181,10 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 			ModifyIndex: 2,
 		}, nil
 	case "default":
-		return true, &agentpb.Namespace{
+		return true, &pbnamespace.Namespace{
 			Name: "default",
-			ACLs: &agentpb.NamespaceACLConfig{
-				PolicyDefaults: []agentpb.ACLLink{
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
 					{
 						ID: "ns-discovery-policy",
 					},
@@ -197,7 +198,7 @@ func testNamespaceForName(name string) (bool, *agentpb.Namespace, error) {
 	}
 }
 
-func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(name string) (bool, *agentpb.Namespace, error) {
+func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(name string) (bool, *pbnamespace.Namespace, error) {
 	if !d.localNamespaces {
 		return false, nil, nil
 	}
@@ -213,15 +214,15 @@ func (d *EnterpriseACLResolverTestDelegate) RPC(method string, args interface{},
 	switch method {
 	case "Namespace.Read":
 		if d.namespaceResolveFn != nil {
-			return true, d.namespaceResolveFn(args.(*agentpb.NamespaceReadRequest), reply.(*agentpb.NamespaceResponse))
+			return true, d.namespaceResolveFn(args.(*pbnamespace.NamespaceReadRequest), reply.(*pbnamespace.NamespaceResponse))
 		}
 		// unlike the OSS ones we have to have some default implementation here so that the general/oss tests can run
 		// with an enterprise build
-		resp := reply.(*agentpb.NamespaceResponse)
-		req := args.(*agentpb.NamespaceReadRequest)
-		if req.Name == agentpb.NamespaceDefaultName {
-			resp.Namespace = &agentpb.Namespace{
-				Name: agentpb.NamespaceDefaultName,
+		resp := reply.(*pbnamespace.NamespaceResponse)
+		req := args.(*pbnamespace.NamespaceReadRequest)
+		if req.Name == pbnamespace.DefaultName {
+			resp.Namespace = &pbnamespace.Namespace{
+				Name: pbnamespace.DefaultName,
 			}
 		} else {
 			resp.Namespace = nil
@@ -236,8 +237,8 @@ func (d *EnterpriseACLResolverTestDelegate) Reset() {
 	d.namespaceCached = false
 }
 
-func (d *EnterpriseACLResolverTestDelegate) defaultNamespaceReadFn(errAfterCached error) func(args *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
-	return func(args *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+func (d *EnterpriseACLResolverTestDelegate) defaultNamespaceReadFn(errAfterCached error) func(args *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
+	return func(args *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
 		if !d.namespaceCached {
 			err := d.plainNamespaceReadFn(args, reply)
 			d.namespaceCached = true
@@ -247,7 +248,7 @@ func (d *EnterpriseACLResolverTestDelegate) defaultNamespaceReadFn(errAfterCache
 	}
 }
 
-func (d *EnterpriseACLResolverTestDelegate) plainNamespaceReadFn(args *agentpb.NamespaceReadRequest, reply *agentpb.NamespaceResponse) error {
+func (d *EnterpriseACLResolverTestDelegate) plainNamespaceReadFn(args *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
 	_, ns, err := testNamespaceForName(args.Name)
 	if ns != nil {
 		reply.Namespace = ns
@@ -402,7 +403,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 			localRoles:    true,
 			EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
 				localNamespaces: false,
-				namespaceResolveFn: func(*agentpb.NamespaceReadRequest, *agentpb.NamespaceResponse) error {
+				namespaceResolveFn: func(*pbnamespace.NamespaceReadRequest, *pbnamespace.NamespaceResponse) error {
 					return errRPC
 				},
 			},
@@ -431,7 +432,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 			localRoles:    true,
 			EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
 				localNamespaces: false,
-				namespaceResolveFn: func(*agentpb.NamespaceReadRequest, *agentpb.NamespaceResponse) error {
+				namespaceResolveFn: func(*pbnamespace.NamespaceReadRequest, *pbnamespace.NamespaceResponse) error {
 					return errRPC
 				},
 			},
@@ -1341,7 +1342,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"no-service-write": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1361,7 +1362,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"no-service-write-wrong-ns": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1386,7 +1387,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"no-service-write-other": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1406,7 +1407,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"no-service-write-other-wrong-ns": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1431,7 +1432,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"no-service-write-other-check": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1451,7 +1452,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"no-service-write-check-wrong-ns": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1478,7 +1479,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 		"success": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 				{
@@ -1585,7 +1586,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 		"node-write": {
 			rules: []nsRules{
 				{
-					Name:  agentpb.NamespaceDefaultName,
+					Name:  pbnamespace.DefaultName,
 					Rules: []ruleInfo{nodeWrite},
 				},
 			},

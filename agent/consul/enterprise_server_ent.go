@@ -10,13 +10,13 @@ import (
 	"sync/atomic"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
 	"golang.org/x/time/rate"
@@ -251,7 +251,7 @@ func (s *Server) revokeEnterpriseLeadership() error {
 }
 
 func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
-	if entMeta.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+	if entMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
 		if err := s.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
 			return err
 		}
@@ -262,7 +262,7 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) error {
 	if ns == "" {
 		return nil
-	} else if strings.ToLower(ns) == agentpb.NamespaceDefaultName {
+	} else if strings.ToLower(ns) == pbnamespace.DefaultName {
 		return nil
 	}
 

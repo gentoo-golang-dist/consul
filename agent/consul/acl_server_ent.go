@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 const (
@@ -21,7 +21,7 @@ var (
 	ACLBootstrapMSPDisabledError = errors.New(ACLBootstrapMSPDisabledErrorMsg)
 )
 
-func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *agentpb.Namespace, error) {
+func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.Namespace, error) {
 	index, ns, err := s.fsm.State().NamespaceRead(nil, nsName)
 	if err != nil {
 		return true, nil, err

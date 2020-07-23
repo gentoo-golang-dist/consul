@@ -5,8 +5,8 @@ package state
 import (
 	"strings"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -20,7 +20,7 @@ func intentionListTxn(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIte
 		return nil, err
 	}
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return iter, nil
 	}
 

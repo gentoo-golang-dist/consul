@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -24,9 +24,9 @@ import (
 func insertTestNamespace(t *testing.T, a *TestAgent, ns string) {
 	t.Helper()
 
-	var out agentpb.Namespace
-	req := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	var out pbnamespace.Namespace
+	req := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name:        ns,
 			Description: ns,
 		},
@@ -380,7 +380,7 @@ func TestSessionList_Namespaced(t *testing.T) {
 	t.Run("list sessions in all namespaces", func(t *testing.T) {
 		// Add more sessions in a new namespace
 		for i := 0; i < 5; i++ {
-			makeTestNamespacedSession(t, a.srv, agentpb.NamespaceDefaultName)
+			makeTestNamespacedSession(t, a.srv, pbnamespace.DefaultName)
 		}
 
 		// List all sessions across all namespaces ("*")
@@ -448,7 +448,7 @@ func TestSessionsForNode_Namespaced(t *testing.T) {
 
 	t.Run("list node-sessions in all ns", func(t *testing.T) {
 		for i := 0; i < 5; i++ {
-			makeTestNamespacedSession(t, a.srv, agentpb.NamespaceDefaultName)
+			makeTestNamespacedSession(t, a.srv, pbnamespace.DefaultName)
 		}
 
 		req, _ := http.NewRequest("GET", "/v1/session/node/"+a.Config.NodeName+"?ns=*", nil)
@@ -524,7 +524,7 @@ func makeTestNamespacedSession(t *testing.T, srv *HTTPServer, ns string) string 
 	t.Helper()
 
 	url := "/v1/session/create"
-	if ns != "" && ns != agentpb.NamespaceDefaultName {
+	if ns != "" && ns != pbnamespace.DefaultName {
 		url += fmt.Sprintf("?ns=%s", ns)
 	}
 	req, _ := http.NewRequest("PUT", url, nil)
@@ -546,7 +546,7 @@ func makeTestNamespacedSessionDelete(t *testing.T, srv *HTTPServer, ns string) s
 	enc.Encode(raw)
 
 	url := "/v1/session/create"
-	if ns != "" && ns != agentpb.NamespaceDefaultName {
+	if ns != "" && ns != pbnamespace.DefaultName {
 		url += fmt.Sprintf("?ns=%s", ns)
 	}
 	req, _ := http.NewRequest("PUT", url, body)
@@ -569,7 +569,7 @@ func makeTestNamespacedSessionTTL(t *testing.T, srv *HTTPServer, ttl string, ns 
 	enc.Encode(raw)
 
 	url := "/v1/session/create"
-	if ns != "" && ns != agentpb.NamespaceDefaultName {
+	if ns != "" && ns != pbnamespace.DefaultName {
 		url += fmt.Sprintf("?ns=%s", ns)
 	}
 	req, _ := http.NewRequest("PUT", url, body)

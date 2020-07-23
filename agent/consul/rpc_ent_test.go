@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	tokenStore "github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -74,7 +74,7 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 	waitForNewACLReplication(t, s2, structs.ACLReplicateTokens, 1, 1, 0)
 
 	// Create one customized namespace.
-	_, err := upsertTestCustomizedNamespace(codec, "root", "dc1", "foo", func(ns *agentpb.Namespace) {
+	_, err := upsertTestCustomizedNamespace(codec, "root", "dc1", "foo", func(ns *pbnamespace.Namespace) {
 		ns.Description = "foo"
 	})
 	require.NoError(t, err)

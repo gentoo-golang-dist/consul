@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 type namespaceIndex struct {
@@ -39,7 +39,7 @@ func (index *namespaceIndex) FromObject(obj interface{}) (bool, []byte, error) {
 	}
 
 	if ns == "" {
-		ns = agentpb.NamespaceDefaultName
+		ns = pbnamespace.DefaultName
 	} else {
 		// ensure its lower case - not needed for the default case as its already correct
 		ns = strings.ToLower(ns)
@@ -60,7 +60,7 @@ func (index *namespaceIndex) FromArgs(args ...interface{}) ([]byte, error) {
 	}
 
 	if ns == "" {
-		ns = agentpb.NamespaceDefaultName
+		ns = pbnamespace.DefaultName
 	}
 
 	ns = strings.ToLower(ns)
@@ -93,7 +93,7 @@ func (index *namespaceMultiIndex) FromObject(raw interface{}) (bool, [][]byte, e
 	}
 
 	// This can be indexed using a real namespace or the wildcard ns
-	return true, [][]byte{val, []byte(agentpb.NamespaceWildcardName + "\x00")}, nil
+	return true, [][]byte{val, []byte(pbnamespace.WildcardName + "\x00")}, nil
 }
 
 func (index *namespaceMultiIndex) FromArgs(args ...interface{}) ([]byte, error) {

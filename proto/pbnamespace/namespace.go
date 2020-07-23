@@ -1,16 +1,17 @@
 // +build consulent
 
-package agentpb
+package pbnamespace
 
 import (
 	"time"
 
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbacl"
 )
 
 const (
-	NamespaceDefaultName  string = "default"
-	NamespaceWildcardName string = "*"
+	DefaultName  string = "default"
+	WildcardName string = "*"
 )
 
 func (msg *Namespace) UnmarshalJSON(data []byte) error {
@@ -36,8 +37,8 @@ func (msg *Namespace) UnmarshalJSON(data []byte) error {
 func (msg *NamespaceACLConfig) UnmarshalJSON(data []byte) error {
 	type Alias NamespaceACLConfig
 	aux := struct {
-		PolicyDefaultsSnake []ACLLink `json:"policy_defaults"`
-		RoleDefaultsSnake   []ACLLink `json:"role_defaults"`
+		PolicyDefaultsSnake []pbacl.ACLLink `json:"policy_defaults"`
+		RoleDefaultsSnake   []pbacl.ACLLink `json:"role_defaults"`
 		*Alias
 	}{
 		Alias: (*Alias)(msg),

@@ -7,8 +7,8 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/hashicorp/consul/types"
@@ -107,8 +107,8 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity
 		defer evaluator.Close()
 		aclConfig := &acl.Config{
 			EnterpriseConfig: acl.EnterpriseConfig{
-				DefaultNamespaceName:  agentpb.NamespaceDefaultName,
-				WildcardNamespaceName: agentpb.NamespaceWildcardName,
+				DefaultNamespaceName:  pbnamespace.DefaultName,
+				WildcardNamespaceName: pbnamespace.WildcardName,
 				Sentinel:              evaluator,
 			},
 		}
@@ -118,7 +118,7 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity
 			return nil, nil, err
 		}
 
-		policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: agentpb.NamespaceDefaultName})
+		policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: pbnamespace.DefaultName})
 		if err != nil {
 			return nil, nil, err
 		}

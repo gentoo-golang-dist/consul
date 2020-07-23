@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +47,7 @@ func TestStore_ConfigEntryCreateGetDelete_Namespaced(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create a custom namespace.
-	err := s.NamespaceWrite(0, &agentpb.Namespace{
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(err)
@@ -81,7 +81,7 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create a custom namespace.
-	err := s.NamespaceWrite(0, &agentpb.Namespace{
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(err)
@@ -123,7 +123,7 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create a custom namespace.
-	err := s.NamespaceWrite(0, &agentpb.Namespace{
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(err)
@@ -179,11 +179,11 @@ func TestStore_ConfigEntries_AllNamespaces(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom namespaces.
-	err := s.NamespaceWrite(0, &agentpb.Namespace{
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "teamA",
 	}, false)
 	require.NoError(err)
-	err = s.NamespaceWrite(1, &agentpb.Namespace{
+	err = s.NamespaceWrite(1, &pbnamespace.Namespace{
 		Name: "teamB",
 	}, false)
 	require.NoError(err)
@@ -238,7 +238,7 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create a custom namespace.
-	err := s.NamespaceWrite(0, &agentpb.Namespace{
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(err)
@@ -302,11 +302,11 @@ func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom namespaces.
-	err := s.NamespaceWrite(0, &agentpb.Namespace{
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "teamA",
 	}, false)
 	require.NoError(err)
-	err = s.NamespaceWrite(1, &agentpb.Namespace{
+	err = s.NamespaceWrite(1, &pbnamespace.Namespace{
 		Name: "teamB",
 	}, false)
 	require.NoError(err)
@@ -413,7 +413,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 
 	// Create a custom namespace.
 	idx := uint64(1)
-	err := s.NamespaceWrite(idx, &agentpb.Namespace{
+	err := s.NamespaceWrite(idx, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
 	require.NoError(err)
@@ -454,7 +454,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 	// Restore onto a new state store and verify the entries.
 	{
 		s := testStateStore(t)
-		err := s.NamespaceWrite(1, &agentpb.Namespace{
+		err := s.NamespaceWrite(1, &pbnamespace.Namespace{
 			Name: "product",
 		}, false)
 		require.NoError(err)
@@ -897,8 +897,8 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 
 		t.Run(name, func(t *testing.T) {
 			s := testStateStore(t)
-			require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "foo"}, false))
-			require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: "bar"}, false))
+			require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, false))
+			require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "bar"}, false))
 
 			for _, entry := range tc.entries {
 				// ensure we normalize the entries - this would normally be done in RPC code
@@ -928,7 +928,7 @@ func TestStore_ValidateGatewayNamesCannotBeShared_Enterprise(t *testing.T) {
 
 	defaultMeta := *structs.DefaultEnterpriseMeta()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	require.NoError(t, s.NamespaceWrite(1, &agentpb.Namespace{Name: fooMeta.Namespace}, true))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: fooMeta.Namespace}, true))
 
 	ingress := &structs.IngressGatewayConfigEntry{
 		Kind:           structs.IngressGateway,

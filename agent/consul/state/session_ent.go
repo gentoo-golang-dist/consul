@@ -9,9 +9,9 @@ import (
 
 	"github.com/hashicorp/consul/types"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-memdb"
 )
 
@@ -90,7 +90,7 @@ func insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax b
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             id,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceDefaultName},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -106,7 +106,7 @@ func insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax b
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(id),
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceDefaultName},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -161,9 +161,9 @@ func insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax b
 }
 
 // This wrapper is so that from catalog.go we can fetch all sessions in a node across all namespaces
-// without referencing the ent-only agentpb.NamespaceWildcardName
+// without referencing the ent-only pbnamespace.WildcardName
 func allNodeSessionsTxn(tx *txn, node string) (structs.Sessions, error) {
-	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName})
+	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName})
 }
 
 func nodeSessionsTxn(tx *txn,
@@ -185,7 +185,7 @@ func nodeSessionsTxn(tx *txn,
 func sessionMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "sessions")
 	}
 	return maxIndexTxn(tx, sessionNamespaceIndexName(ns))
@@ -304,7 +304,7 @@ func (index *CheckNamespaceIndex) FromObject(obj interface{}) (bool, []byte, err
 
 	ns := entMeta.Namespace
 	if ns == "" {
-		ns = agentpb.NamespaceDefaultName
+		ns = pbnamespace.DefaultName
 	}
 
 	// ensure it's lowercase

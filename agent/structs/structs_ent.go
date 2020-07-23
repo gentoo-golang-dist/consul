@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -37,11 +37,11 @@ type EnterpriseMeta struct {
 
 var (
 	defaultEnterpriseMeta = &EnterpriseMeta{
-		Namespace: agentpb.NamespaceDefaultName,
+		Namespace: pbnamespace.DefaultName,
 	}
 
 	wildcardEnterpriseMeta = &EnterpriseMeta{
-		Namespace: agentpb.NamespaceWildcardName,
+		Namespace: pbnamespace.WildcardName,
 	}
 )
 
@@ -55,14 +55,14 @@ func (m *EnterpriseMeta) addToHash(hasher hash.Hash, ignoreDefault bool) {
 	// In some circumstances we don't want to include the default namespace
 	// in a hash. The one big one is when generating the names of service/check
 	// registration files for on-disk persistence
-	if !ignoreDefault || ns != agentpb.NamespaceDefaultName {
+	if !ignoreDefault || ns != pbnamespace.DefaultName {
 		hasher.Write([]byte(ns))
 	}
 }
 
 func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	if m == nil || m.Namespace == "" {
-		return agentpb.NamespaceDefaultName
+		return pbnamespace.DefaultName
 	}
 
 	return strings.ToLower(m.Namespace)
@@ -93,7 +93,7 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 	}
 
 	// ovewrite the namespace if its empty and the new ns isn't the wildcard
-	if m.Namespace == "" && other.Namespace != agentpb.NamespaceWildcardName {
+	if m.Namespace == "" && other.Namespace != pbnamespace.WildcardName {
 		m.Namespace = other.Namespace
 	}
 }
@@ -104,7 +104,7 @@ func (m *EnterpriseMeta) Normalize() {
 	}
 
 	if m.Namespace == "" {
-		m.Namespace = agentpb.NamespaceDefaultName
+		m.Namespace = pbnamespace.DefaultName
 	} else {
 		m.Namespace = strings.ToLower(m.Namespace)
 
@@ -113,7 +113,7 @@ func (m *EnterpriseMeta) Normalize() {
 func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
 	ns := m.NamespaceOrDefault()
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return true
 	}
 
@@ -241,7 +241,7 @@ func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		Meta:            node.Meta,
 	}
 
-	ctx.Namespace = agentpb.NamespaceDefaultName
+	ctx.Namespace = pbnamespace.DefaultName
 
 	ctx.Scope = func() map[string]interface{} {
 		return sentinel.ScopeCatalogUpsert(n, nil)
@@ -352,7 +352,7 @@ func (cid *CheckID) String() string {
 }
 
 func (hc *HealthCheck) Validate() error {
-	if hc.ServiceID == "" && hc.ServiceName == "" && hc.EnterpriseMeta.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+	if hc.ServiceID == "" && hc.ServiceName == "" && hc.EnterpriseMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return fmt.Errorf("Node level check cannot be defined in a non-default namespace")
 	}
 	return nil

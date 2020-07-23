@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/local"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -42,9 +42,9 @@ var testNSRegisterRules = `
 func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token string) {
 	t.Helper()
 
-	var out agentpb.Namespace
-	req := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+	var out pbnamespace.Namespace
+	req := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name:        ns,
 			Description: ns,
 		},
@@ -228,7 +228,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	req := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           a.Config.NodeName,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 
 	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -424,7 +424,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	req := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           a.Config.NodeName,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	assert.Nil(a.RPC("Catalog.NodeServiceList", &req, &services))
 
@@ -886,7 +886,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 			QueryOptions: structs.QueryOptions{
 				Token: "root",
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
 		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -932,7 +932,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 			QueryOptions: structs.QueryOptions{
 				Token: "root",
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
 		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1233,7 +1233,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	req := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           a.Config.NodeName,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 
 	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1320,7 +1320,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 			QueryOptions: structs.QueryOptions{
 				Token: "root",
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
 		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1393,7 +1393,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		QueryOptions: structs.QueryOptions{
 			Token: "root",
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: agentpb.NamespaceWildcardName},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var checks structs.IndexedHealthChecks
 	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {

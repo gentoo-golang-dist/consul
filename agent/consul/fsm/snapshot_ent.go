@@ -3,9 +3,9 @@
 package fsm
 
 import (
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
 )
@@ -120,7 +120,7 @@ func (s *snapshot) persistNamespaces(sink raft.SnapshotSink, encoder *codec.Enco
 }
 
 func restoreNamespace(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
-	var ns agentpb.Namespace
+	var ns pbnamespace.Namespace
 
 	if err := decoder.Decode(&ns); err != nil {
 		return err
@@ -133,7 +133,7 @@ func restoreNamespace(header *snapshotHeader, restore *state.Restore, decoder *c
 }
 
 func restoreNamespaceDeletion(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
-	var status agentpb.NamespaceDeletionStatus
+	var status pbnamespace.NamespaceDeletionStatus
 
 	if err := decoder.Decode(&status); err != nil {
 		return err

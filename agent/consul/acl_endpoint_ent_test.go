@@ -12,10 +12,12 @@ import (
 	"time"
 
 	consulacl "github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -41,20 +43,20 @@ type entACLEndpointServer struct {
 	dir   string
 }
 
-func upsertTestCustomizedNamespace(codec rpc.ClientCodec, secret, datacenter, name string, modify func(*agentpb.Namespace)) (*agentpb.Namespace, error) {
-	req := agentpb.NamespaceWriteRequest{
-		Namespace: agentpb.Namespace{
+func upsertTestCustomizedNamespace(codec rpc.ClientCodec, secret, datacenter, name string, modify func(*pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
+	req := pbnamespace.NamespaceWriteRequest{
+		Namespace: pbnamespace.Namespace{
 			Name: name,
 		},
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     agentpb.WriteRequest{Token: secret},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     pbcommon.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
 		modify(&req.Namespace)
 	}
 
-	var out agentpb.Namespace
+	var out pbnamespace.Namespace
 
 	err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &req, &out)
 	if err != nil {
@@ -101,12 +103,12 @@ func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
 	dir, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *agentpb.Namespace) {
+	_, err := upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
 		ns.Description = "foo"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "bar", func(ns *agentpb.Namespace) {
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "bar", func(ns *pbnamespace.Namespace) {
 		ns.Description = "bar"
 	})
 	require.NoError(t, err)
@@ -139,7 +141,7 @@ func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 	}
 	var out structs.ACLToken
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
-	require.Equal(t, agentpb.NamespaceDefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
 }
 
 func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
@@ -195,7 +197,7 @@ func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.TokenSet", &req, &out))
 	require.Len(t, out.Policies, 1)
 	require.Equal(t, structs.ACLPolicyGlobalManagementID, out.Policies[0].ID)
-	require.Equal(t, agentpb.NamespaceDefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
 }
 
 func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
@@ -229,7 +231,7 @@ func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
 	// The configuration to automatically disable the ACL bootstrapping endpoints when
 	// an MSP token is configuration was turned off so this should be allowed.
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
-	require.Equal(t, agentpb.NamespaceDefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
 }
 
 func TestACLEndpoint_Bootstrap_MSPNotDisabled(t *testing.T) {
@@ -3067,9 +3069,9 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 	policy, err := upsertTestPolicyWithRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`)
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *agentpb.Namespace) {
-		ns.ACLs = &agentpb.NamespaceACLConfig{
-			PolicyDefaults: []agentpb.ACLLink{
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
+		ns.ACLs = &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{
 				{ID: policy.ID},
 			},
 		}
@@ -3125,9 +3127,9 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *agentpb.Namespace) {
-		ns.ACLs = &agentpb.NamespaceACLConfig{
-			RoleDefaults: []agentpb.ACLLink{
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
+		ns.ACLs = &pbnamespace.NamespaceACLConfig{
+			RoleDefaults: []pbacl.ACLLink{
 				{ID: role.ID},
 			},
 		}

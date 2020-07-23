@@ -5,8 +5,8 @@ package state
 import (
 	"strings"
 
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-memdb"
 )
 
@@ -39,7 +39,7 @@ func getWithTxn(tx *txn,
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
-	if ns == agentpb.NamespaceWildcardName {
+	if ns == pbnamespace.WildcardName {
 		return tx.Get(table, index, idxVal)
 	}
 	return tx.Get(table, index, ns, idxVal)

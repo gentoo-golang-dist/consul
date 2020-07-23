@@ -2,7 +2,9 @@
 
 syntax = "proto3";
 
-package agentpb;
+package namespace;
+
+option go_package = "github.com/hashicorp/consul/proto/pbnamespace";
 
 import "google/protobuf/timestamp.proto";
 
@@ -13,8 +15,8 @@ import "google/protobuf/timestamp.proto";
 // but its necessary.
 import "gogoproto/gogo.proto";
 
-import "common.proto";
-import "acl.proto";
+import "proto/pbcommon/common.proto";
+import "proto/pbacl/acl.proto";
 
 option (gogoproto.goproto_unkeyed_all) = false;
 option (gogoproto.goproto_unrecognized_all) = false;
@@ -39,12 +41,12 @@ message NamespaceWriteRequest {
 
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   TargetDatacenter TargetDatacenter = 2
+   common.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   WriteRequest WriteRequest = 3
+   common.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -57,12 +59,12 @@ message NamespaceReadRequest {
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. Read requests unlike write requests can be
    // serviced by any datacenter.
-   TargetDatacenter TargetDatacenter = 2
+   common.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // QueryOptions is a container for common options to "read" RPC
    // requests.
-   QueryOptions QueryOptions = 3
+   common.QueryOptions QueryOptions = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -74,21 +76,21 @@ message NamespaceDeleteRequest {
 
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   TargetDatacenter TargetDatacenter = 2
+   common.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   WriteRequest WriteRequest = 3
+   common.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
 // NamespaceListRequest is the RPC request struct to be passed to the
 // List method.
 message NamespaceListRequest {
-   TargetDatacenter TargetDatacenter = 1
+   common.TargetDatacenter TargetDatacenter = 1
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-   QueryOptions QueryOptions = 2
+   common.QueryOptions QueryOptions = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -101,7 +103,7 @@ message NamespaceResponse {
    
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   QueryMeta QueryMeta = 2
+   common.QueryMeta QueryMeta = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -113,7 +115,7 @@ message NamespacesResponse {
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   QueryMeta QueryMeta = 2
+   common.QueryMeta QueryMeta = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -130,12 +132,12 @@ message NamespaceDeletionStatusUpdate {
    
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   TargetDatacenter TargetDatacenter = 4
+   common.TargetDatacenter TargetDatacenter = 4
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   WriteRequest WriteRequest = 5
+   common.WriteRequest WriteRequest = 5
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -246,11 +248,11 @@ message NamespaceDatacenterDeletionStatus {
 message NamespaceACLConfig {
    // PolicyDefaults is the list of policies that should be used for the parent authorizer
    // of all tokens in the associated namespace.
-   repeated ACLLink PolicyDefaults = 1
+   repeated acl.ACLLink PolicyDefaults = 1
       [(gogoproto.nullable) = false];
 
    // RoleDefaults is the list of roles that should be used for the parent authorizer
    // of all tokens in the associated namespace.
-   repeated ACLLink RoleDefaults = 2
+   repeated acl.ACLLink RoleDefaults = 2
       [(gogoproto.nullable) = false];
 }

@@ -9,8 +9,9 @@ import (
 
 	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/hashicorp/go-hclog"
 )
@@ -51,7 +52,7 @@ func IsNamespaceRPCMissingError(err error) bool {
 
 // EnterpriseACLResolverDelegate stub
 type EnterpriseACLResolverDelegate interface {
-	ResolveEnterpriseNamespace(name string) (bool, *agentpb.Namespace, error)
+	ResolveEnterpriseNamespace(name string) (bool, *pbnamespace.Namespace, error)
 	DatacenterSupportsNamespaces() bool
 }
 
@@ -59,8 +60,8 @@ func newACLConfig(logger hclog.Logger) *acl.Config {
 	return &acl.Config{
 		WildcardName: structs.WildcardSpecifier,
 		EnterpriseConfig: acl.EnterpriseConfig{
-			DefaultNamespaceName:  agentpb.NamespaceDefaultName,
-			WildcardNamespaceName: agentpb.NamespaceWildcardName,
+			DefaultNamespaceName:  pbnamespace.DefaultName,
+			WildcardNamespaceName: pbnamespace.WildcardName,
 			Sentinel:              sentinel.New(logger),
 		},
 	}
@@ -71,7 +72,7 @@ func namespaceIdentityID(name string) string {
 }
 
 type namespaceACLIdentity struct {
-	Namespace *agentpb.Namespace
+	Namespace *pbnamespace.Namespace
 	Token     string
 }
 
@@ -198,7 +199,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIden
 			if IsNamespaceRPCMissingError(err) {
 				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
 				return nil, nil, nil
-			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == agentpb.NamespaceDefaultName {
+			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == pbnamespace.DefaultName {
 				// the default namespace always implicitly exists
 				return nil, nil, nil
 			}
@@ -251,7 +252,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndPolicies(identity structs.ACLI
 			if IsNamespaceRPCMissingError(err) {
 				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
 				return nil, nil, nil
-			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == agentpb.NamespaceDefaultName {
+			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == pbnamespace.DefaultName {
 				// the default namespace always implicitly exists
 				return nil, nil, nil
 			}
@@ -357,13 +358,13 @@ func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token
 func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
 	nsID := namespaceIdentityID(nsName)
 
-	req := agentpb.NamespaceReadRequest{
+	req := pbnamespace.NamespaceReadRequest{
 		Name:             nsName,
-		TargetDatacenter: agentpb.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter(false)},
-		QueryOptions:     agentpb.QueryOptions{Token: token},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter(false)},
+		QueryOptions:     pbcommon.QueryOptions{Token: token},
 	}
 
-	var resp agentpb.NamespaceResponse
+	var resp pbnamespace.NamespaceResponse
 	err := r.delegate.RPC("Namespace.Read", &req, &resp)
 	if err == nil {
 		if resp.Namespace == nil || (resp.Namespace.DeletedAt != nil && !resp.Namespace.DeletedAt.IsZero()) {

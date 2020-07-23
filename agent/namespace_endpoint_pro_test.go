@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/agentpb"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/stretchr/testify/require"
 )
@@ -22,7 +22,7 @@ func TestHTTP_Namespace_Write(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	ns := &agentpb.Namespace{
+	ns := &pbnamespace.Namespace{
 		Name:        "foo",
 		Description: "newly created namespace",
 	}
@@ -52,7 +52,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	raw, err := a.srv.NamespaceCRUD(resp, req)
 	require.NotNil(t, raw)
 	require.NoError(t, err)
-	ns, ok := raw.(*agentpb.Namespace)
+	ns, ok := raw.(*pbnamespace.Namespace)
 	require.True(t, ok)
 	require.Equal(t, "default", ns.Name)
 }
@@ -86,7 +86,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 	raw, err := a.srv.NamespaceList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
-	ns, ok := raw.([]*agentpb.Namespace)
+	ns, ok := raw.([]*pbnamespace.Namespace)
 	require.True(t, ok)
 	require.Len(t, ns, 1)
 }

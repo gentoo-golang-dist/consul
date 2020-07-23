@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib/stringslice"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -426,7 +426,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 			},
 		}
 		if i%2 == 0 {
-			arg.Session.Namespace = agentpb.NamespaceDefaultName
+			arg.Session.Namespace = pbnamespace.DefaultName
 		}
 
 		var out string
@@ -484,7 +484,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 		if s.Node != "bar" {
 			t.Fatalf("expected node bar, got %s", s.Node)
 		}
-		if s.Namespace != entMeta.Namespace && s.Namespace != agentpb.NamespaceDefaultName {
+		if s.Namespace != entMeta.Namespace && s.Namespace != pbnamespace.DefaultName {
 			t.Fatalf("expected namespace foo, got %s", s.Namespace)
 		}
 	}

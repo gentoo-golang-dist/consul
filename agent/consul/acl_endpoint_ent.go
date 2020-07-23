@@ -11,11 +11,11 @@ import (
 	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/agentpb"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib/template"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-bexpr"
 )
 
@@ -198,7 +198,7 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 	}
 
 	method.EnterpriseMeta.Normalize()
-	if method.EnterpriseMeta.NamespaceOrDefault() != agentpb.NamespaceDefaultName {
+	if method.EnterpriseMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return fmt.Errorf("Invalid Auth Method: NamespaceRules are only allowed in default namespace")
 	}
 
