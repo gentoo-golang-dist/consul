@@ -36,7 +36,7 @@ func addEnterpriseUsage(usageDeltas map[string]int, change memdb.Change) {
 // usage data. We need to split functions between OSS and Enterprise because we
 // use the serviceIndexName function to range over id_prefix in the 'index'
 // table, and that function computes different values between OSS and Ent.
-func (s *Store) compileServiceUsage(tx *txn, totalInstances int) (ServiceUsage, error) {
+func compileServiceUsage(tx ReadTxn, totalInstances int) (ServiceUsage, error) {
 	namespaceInstances := make(map[string]int)
 	namespaceServices := make(map[string]int)
 

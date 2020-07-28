@@ -327,7 +327,7 @@ func aclPolicyGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta
 	return tx.FirstWatch("acl-policies", "name", entMeta.NamespaceOrDefault(), name)
 }
 
-func aclPolicyList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclPolicyList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -610,7 +610,7 @@ func aclRoleGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) 
 	return tx.FirstWatch("acl-roles", "name", entMeta.NamespaceOrDefault(), name)
 }
 
-func aclRoleList(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclRoleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
