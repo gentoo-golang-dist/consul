@@ -85,10 +85,6 @@ const catalogFilter = searchBarFactory(freetextFilter, () =>
 const aclFilter = searchBarFactory(freetextFilter, () =>
   radiogroup('type', ['', 'management', 'client'])
 );
-const intentionFilter = searchBarFactory(freetextFilter, () =>
-  radiogroup('currentFilter', ['', 'allow', 'deny'])
-);
-
 const policyForm = policyFormFactory(submitable, cancelable, radiogroup, text);
 const policySelector = policySelectorFactory(clickable, deletable, collection, alias, policyForm);
 const roleForm = roleFormFactory(submitable, cancelable, policySelector);
@@ -154,7 +150,16 @@ export default {
     )
   ),
   service: create(
-    service(visitable, attribute, collection, text, consulIntentionList, catalogToolbar, tabgroup)
+    service(
+      visitable,
+      clickable,
+      attribute,
+      collection,
+      text,
+      consulIntentionList,
+      catalogToolbar,
+      tabgroup
+    )
   ),
   instance: create(instance(visitable, attribute, collection, text, tabgroup)),
   nodes: create(nodes(visitable, clickable, attribute, collection, catalogFilter)),
@@ -163,16 +168,18 @@ export default {
   kv: create(kv(visitable, attribute, submitable, deletable, cancelable, clickable)),
   acls: create(acls(visitable, deletable, creatable, clickable, attribute, collection, aclFilter)),
   acl: create(acl(visitable, submitable, deletable, cancelable, clickable)),
-  policies: create(policies(visitable, creatable, consulPolicyList, freetextFilter)),
+  policies: create(policies(visitable, creatable, consulPolicyList, popoverSelect)),
   policy: create(policy(visitable, submitable, deletable, cancelable, clickable, tokenList)),
-  roles: create(roles(visitable, creatable, consulRoleList, freetextFilter)),
+  roles: create(roles(visitable, creatable, consulRoleList, popoverSelect)),
   // TODO: This needs a policyList
   role: create(role(visitable, submitable, deletable, cancelable, policySelector, tokenList)),
-  tokens: create(tokens(visitable, creatable, text, consulTokenList, freetextFilter)),
+  tokens: create(tokens(visitable, creatable, text, consulTokenList, popoverSelect)),
   token: create(
     token(visitable, submitable, deletable, cancelable, clickable, policySelector, roleSelector)
   ),
-  intentions: create(intentions(visitable, creatable, consulIntentionList, intentionFilter)),
+  intentions: create(
+    intentions(visitable, creatable, clickable, consulIntentionList, popoverSelect)
+  ),
   intention: create(intention(visitable, submitable, deletable, cancelable)),
   nspaces: create(nspaces(visitable, creatable, consulNspaceList, freetextFilter)),
   nspace: create(

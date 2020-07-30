@@ -59,7 +59,7 @@ func TestArea_PoolDialTLS(t *testing.T) {
 	defer freeport.Return(ports)
 
 	dc := "dc1"
-	t1, err := tlsutil.NewConfigurator(tlsutil.Config{AutoEncryptTLS: true}, nil)
+	t1, err := tlsutil.NewConfigurator(tlsutil.Config{AutoTLS: true}, nil)
 	require.NoError(t, err)
 	t1.UpdateAreaPeerDatacenterUseTLS(dc, true)
 

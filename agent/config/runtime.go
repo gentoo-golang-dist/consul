@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
@@ -443,6 +444,9 @@ type RuntimeConfig struct {
 	// hcl: bootstrap_expect = int
 	// flag: -bootstrap-expect=int
 	BootstrapExpect int
+
+	// Cache represent cache configuration of agent
+	Cache cache.Options
 
 	// CAFile is a path to a certificate authority file. This is used with
 	// VerifyIncoming or VerifyOutgoing to verify the TLS connection.
@@ -1688,10 +1692,6 @@ func (c *RuntimeConfig) ClientAddress() (unixAddr, httpAddr, httpsAddr string) {
 }
 
 func (c *RuntimeConfig) ConnectCAConfiguration() (*structs.CAConfiguration, error) {
-	if !c.ConnectEnabled {
-		return nil, nil
-	}
-
 	ca := &structs.CAConfiguration{
 		Provider: "consul",
 		Config: map[string]interface{}{
@@ -1799,7 +1799,7 @@ func (c *RuntimeConfig) ToTLSUtilConfig() tlsutil.Config {
 		CipherSuites:             c.TLSCipherSuites,
 		PreferServerCipherSuites: c.TLSPreferServerCipherSuites,
 		EnableAgentTLSForChecks:  c.EnableAgentTLSForChecks,
-		AutoEncryptTLS:           c.AutoEncryptTLS,
+		AutoTLS:                  c.AutoEncryptTLS || c.AutoConfig.Enabled,
 	}
 }
 

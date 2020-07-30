@@ -10,12 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestCache returns a Cache instance configuring for testing.
-func TestCache(t testing.T) *Cache {
-	// Simple but lets us do some fine-tuning later if we want to.
-	return New(nil)
-}
-
 // TestCacheGetCh returns a channel that returns the result of the Get call.
 // This is useful for testing timing and concurrency with Get calls. Any
 // error will be logged, so the result value should always be asserted.
