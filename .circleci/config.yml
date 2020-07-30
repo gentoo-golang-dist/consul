@@ -47,11 +47,13 @@ steps:
           sudo ./aws/install
 
   # This step MUST be at the end of any set of steps due to the 'when' condition
+  # TODO (@alvin): When consul-enterprise tests are less flaky, we can enable this notification by removing the
+  # REPONAME conditional and modifying the $CIRCLE_ENDPOINT. Right now this step only notifies in consul OSS.
   notify-slack-failure: &notify-slack-failure
     name: notify-slack-failure
     when: on_fail
     command: |
-      if [[ $CIRCLE_BRANCH == "master" ]]; then
+      if [[ $CIRCLE_PROJECT_REPONAME == "consul" ]] && [[ $CIRCLE_BRANCH == "master" ]]; then
         CIRCLE_ENDPOINT="https://app.circleci.com/pipelines/github/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}?branch=${CIRCLE_BRANCH}"
         GITHUB_ENDPOINT="https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/commit/${CIRCLE_SHA1}"
         COMMIT_MESSAGE=$(git log -1 --pretty=%B | head -n1)
@@ -70,7 +72,7 @@ steps:
         ] \
         }" "${FEED_CONSUL_GH_URL}"
       else
-        echo "Not posting slack failure notifications for non-master branch"
+        echo "Not posting slack failure notifications for repos that are not hashicorp/consul and non-master branches"
       fi
 
 jobs:
