@@ -131,7 +131,7 @@ func (c *cmd) Run(args []string) int {
 	gatedWriter := logging.GatedWriter{Writer: &cli.UiWriter{Ui: c.UI}}
 	// Create the logger. This is shared with the Consul agent so logging
 	// will be similar.
-	logger, _, err := logging.Setup(&config.Logger, []io.Writer{&gatedWriter})
+	logger, err := logging.Setup(&config.Logger, []io.Writer{&gatedWriter})
 	if err != nil {
 		c.UI.Error(err.Error())
 		return 1

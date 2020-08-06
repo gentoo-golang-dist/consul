@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
@@ -103,9 +104,9 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config := lib.SerfDefaultConfig()
 	config.Init()
 	config.EnableNameConflictResolution = false
-	config.LogOutput = s.config.LogOutput
+	config.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	config.MemberlistConfig = memberlist.DefaultWANConfig()
-	config.MemberlistConfig.LogOutput = s.config.LogOutput
+	config.MemberlistConfig.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	config.NodeName = fmt.Sprintf("%s.%s", s.config.NodeName, s.config.Datacenter)
 	config.ProtocolVersion = protocolVersionMap[s.config.ProtocolVersion]
 	config.ReconnectTimeout = 3 * 24 * time.Hour
