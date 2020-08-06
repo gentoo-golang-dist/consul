@@ -3,7 +3,7 @@
 package area
 
 import (
-	"io"
+	"log"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -55,12 +55,12 @@ type PoolChoser struct {
 	pools        map[string]Pooler
 }
 
-func NewPoolChoser(dc string, srcAddr *net.TCPAddr, tlsConfigurator *tlsutil.Configurator, logOutput io.Writer, fn func(dc, addr string) bool) *PoolChoser {
+func NewPoolChoser(dc string, srcAddr *net.TCPAddr, tlsConfigurator *tlsutil.Configurator, logger *log.Logger, fn func(dc, addr string) bool) *PoolChoser {
 	p := PoolChoser{
 		canMultiplex: fn,
 		pools: map[string]Pooler{
 			"compat":    NewNoPool(dc, srcAddr, tlsConfigurator),
-			"multiplex": NewYamuxPool(dc, srcAddr, tlsConfigurator, logOutput),
+			"multiplex": NewYamuxPool(dc, srcAddr, tlsConfigurator, logger),
 		},
 	}
 	return &p
@@ -144,17 +144,17 @@ func (p *NoPool) GetConnection(dc, addr string) (net.Conn, error) {
 type YamuxPool struct {
 	mux                 sync.RWMutex
 	dc                  string
-	logOutput           io.Writer
+	logger              *log.Logger
 	sessions            map[string]*yamux.Session
 	srcAddr             *net.TCPAddr
 	tlsConfigurator     *tlsutil.Configurator
 	outgoingConnections int32
 }
 
-func NewYamuxPool(dc string, srcAddr *net.TCPAddr, tlsConfigurator *tlsutil.Configurator, logOutput io.Writer) *YamuxPool {
+func NewYamuxPool(dc string, srcAddr *net.TCPAddr, tlsConfigurator *tlsutil.Configurator, logger *log.Logger) *YamuxPool {
 	return &YamuxPool{
 		dc:              dc,
-		logOutput:       logOutput,
+		logger:          logger,
 		sessions:        map[string]*yamux.Session{},
 		srcAddr:         srcAddr,
 		tlsConfigurator: tlsConfigurator,
@@ -171,7 +171,8 @@ func (p *YamuxPool) newSession(dc, addr string) (*yamux.Session, error) {
 		return nil, err
 	}
 	conf := yamux.DefaultConfig()
-	conf.LogOutput = p.logOutput
+	conf.LogOutput = nil // must be set to nil to use Logger
+	conf.Logger = p.logger
 	session, err := yamux.Client(conn, nil)
 	if err != nil {
 		conn.Close()

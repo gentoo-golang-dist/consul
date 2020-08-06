@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
 	"golang.org/x/time/rate"
@@ -83,7 +84,8 @@ func (s *Server) canMultiplex(dc, addr string) bool {
 }
 
 func (s *Server) initEnterprise() error {
-	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, s.config.LogOutput, s.canMultiplex)
+	logger := s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
+	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, logger, s.canMultiplex)
 	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
 
 	if err := s.initLicensing(); err != nil {
