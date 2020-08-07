@@ -601,10 +601,7 @@ func TestGatewayService_Addresses(t *testing.T) {
 		},
 	}
 
-	for _, test := range cases {
-		// We explicitly copy the variable for the range statement so that can run
-		// tests in parallel.
-		tc := test
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			addresses := tc.input.Addresses(tc.argument)
 			require.ElementsMatch(t, tc.expected, addresses)
