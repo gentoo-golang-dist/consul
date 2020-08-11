@@ -1317,7 +1317,7 @@ workflows:
             branches:
               only:
                 - master
-                - /release\/.*/
+                - /release\/\d+\.\d+\.x$/
     jobs:
       - oss-merge
       - test-hcs-integration:
