@@ -17,7 +17,17 @@ type EnterpriseServiceUsage struct {
 	NamespaceServiceInstances map[string]int
 }
 
-func addEnterpriseUsage(usageDeltas map[string]int, change memdb.Change) {
+// addEnterpriseServiceUsage updates the usageDeltas map with any
+// enterprise-specific information, mostly related to tracking service usage
+// per namespace. instanceCount is used to identify whether or not a unique
+// service was added or removed.
+func addEnterpriseServiceUsage(usageDeltas map[string]int, change memdb.Change, serviceState uniqueServiceState) {
+	// Safety check just in case, below this we rely on the fact that we can
+	// cast interface{} to *structs.ServiceNode
+	if change.Table != servicesTableName {
+		return
+	}
+
 	var delta int
 	if change.Created() {
 		delta = 1
@@ -25,18 +35,19 @@ func addEnterpriseUsage(usageDeltas map[string]int, change memdb.Change) {
 		delta = -1
 	}
 
-	switch change.Table {
-	case "services":
-		svc := changeObject(change).(*structs.ServiceNode)
-		usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), "services")] += delta
+	svc := changeObject(change).(*structs.ServiceNode)
+	usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), servicesTableName)] += delta
+
+	if serviceState == Deleted {
+		usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), serviceNamesUsageTable)] += -1
+	} else if serviceState == Created {
+		usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), serviceNamesUsageTable)] += 1
 	}
+
+	return
 }
 
-// compileServiceUsage provides the logic for resolving OSS and Ent specific
-// usage data. We need to split functions between OSS and Enterprise because we
-// use the serviceIndexName function to range over id_prefix in the 'index'
-// table, and that function computes different values between OSS and Ent.
-func compileServiceUsage(tx ReadTxn, totalInstances int) (ServiceUsage, error) {
+func compileEnterpriseUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error) {
 	namespaceInstances := make(map[string]int)
 	namespaceServices := make(map[string]int)
 
@@ -46,39 +57,23 @@ func compileServiceUsage(tx ReadTxn, totalInstances int) (ServiceUsage, error) {
 	}
 
 	for _, ns := range namespaces {
-		var serviceCount int
-		results, err := tx.Get(
-			"index",
-			"id_prefix",
-			serviceIndexName("", &structs.EnterpriseMeta{Namespace: ns.Name}),
-		)
-		if err != nil {
-			return ServiceUsage{}, fmt.Errorf("failed namespaced services index lookup: %s", err)
-		}
-		for i := results.Next(); i != nil; i = results.Next() {
-			serviceCount += 1
-		}
-
-		namespaceUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(ns.Name, "services"))
+		namespaceInstanceUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(ns.Name, servicesTableName))
 		if err != nil {
 			return ServiceUsage{}, fmt.Errorf("failed namespace %q services lookup: %s", ns.Name, err)
 		}
 
-		namespaceInstances[ns.Name] = namespaceUsage.Count
-		namespaceServices[ns.Name] = serviceCount
+		namespaceNamesUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(ns.Name, serviceNamesUsageTable))
+		if err != nil {
+			return ServiceUsage{}, fmt.Errorf("failed namespace %q services lookup: %s", ns.Name, err)
+		}
+
+		namespaceInstances[ns.Name] = namespaceInstanceUsage.Count
+		namespaceServices[ns.Name] = namespaceNamesUsage.Count
 	}
 
-	var totalServices int
-	for _, count := range namespaceServices {
-		totalServices += count
+	usage.EnterpriseServiceUsage = EnterpriseServiceUsage{
+		NamespaceServiceInstances: namespaceInstances,
+		NamespaceServices:         namespaceServices,
 	}
-
-	return ServiceUsage{
-		Services:         totalServices,
-		ServiceInstances: totalInstances,
-		EnterpriseServiceUsage: EnterpriseServiceUsage{
-			NamespaceServices:         namespaceServices,
-			NamespaceServiceInstances: namespaceInstances,
-		},
-	}, nil
+	return usage, nil
 }

@@ -147,6 +147,73 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 	})
 }
 
+func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+
+	require.NoError(t, s.writeTestEntMeta())
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+	registerNodeAndNamepacedService(t, s, 5, "node1", "foo", "redis", "redis")
+	registerNodeAndNamepacedService(t, s, 6, "node1", "bar", "cache", "cache1")
+	registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2")
+
+	idx, usage, err := s.ServiceUsage()
+	require.NoError(t, err)
+	require.Equal(t, idx, uint64(7))
+	require.Equal(t, usage.Services, 2)
+	require.Equal(t, usage.ServiceInstances, 3)
+	require.Equal(t, usage.NamespaceServices, map[string]int{
+		"foo":     1,
+		"bar":     1,
+		"default": 0,
+	})
+	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
+		"foo":     1,
+		"bar":     2,
+		"default": 0,
+	})
+
+	// Create a new service "new-redis"
+	registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis")
+	idx, usage, err = s.ServiceUsage()
+	require.NoError(t, err)
+	require.Equal(t, idx, uint64(8))
+	require.Equal(t, usage.Services, 2)
+	require.Equal(t, usage.ServiceInstances, 3)
+	require.Equal(t, usage.NamespaceServices, map[string]int{
+		"foo":     1,
+		"bar":     1,
+		"default": 0,
+	})
+	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
+		"foo":     1,
+		"bar":     2,
+		"default": 0,
+	})
+
+	// Create a new service "new-cache"
+	registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2")
+	idx, usage, err = s.ServiceUsage()
+	require.NoError(t, err)
+	require.Equal(t, idx, uint64(9))
+	require.Equal(t, usage.Services, 3)
+	require.Equal(t, usage.ServiceInstances, 3)
+	require.Equal(t, usage.NamespaceServices, map[string]int{
+		"foo":     1,
+		"bar":     2,
+		"default": 0,
+	})
+	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
+		"foo":     1,
+		"bar":     2,
+		"default": 0,
+	})
+}
+
 func registerNodeAndNamepacedService(
 	t *testing.T,
 	s *Store,
