@@ -11,22 +11,25 @@ import (
 func TestEnterprise_API_ConnectIntentionCreateListGetUpdateDelete(t *testing.T) {
 	t.Parallel()
 
-	require := require.New(t)
 	c, s := makeClient(t)
 	defer s.Stop()
+
+	namespaces := c.Namespaces()
+	_, _, err := namespaces.Create(&Namespace{Name: "eng"}, nil)
+	require.NoError(t, err)
 
 	connect := c.Connect()
 
 	// Create
 	ixn := testIntentionNS()
 	id, _, err := connect.IntentionCreate(ixn, nil)
-	require.Nil(err)
-	require.NotEmpty(id)
+	require.Nil(t, err)
+	require.NotEmpty(t, id)
 
 	// List it
 	list, _, err := connect.Intentions(&QueryOptions{Namespace: "*"})
-	require.Nil(err)
-	require.Len(list, 1)
+	require.Nil(t, err)
+	require.Len(t, list, 1)
 
 	actual := list[0]
 	ixn.ID = id
@@ -35,42 +38,47 @@ func TestEnterprise_API_ConnectIntentionCreateListGetUpdateDelete(t *testing.T) 
 	ixn.CreateIndex = actual.CreateIndex
 	ixn.ModifyIndex = actual.ModifyIndex
 	ixn.Hash = actual.Hash
-	require.Equal(ixn, actual)
+	require.Equal(t, ixn, actual)
 
 	// Get it
 	actual, _, err = connect.IntentionGet(id, nil)
-	require.Nil(err)
-	require.Equal(ixn, actual)
+	require.Nil(t, err)
+	require.Equal(t, ixn, actual)
 
 	// Update it
 	ixn.SourceNS = ixn.SourceNS + "-different"
 	_, err = connect.IntentionUpdate(ixn, nil)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Get it
 	actual, _, err = connect.IntentionGet(id, nil)
-	require.NoError(err)
+	require.NoError(t, err)
 	ixn.UpdatedAt = actual.UpdatedAt
 	ixn.ModifyIndex = actual.ModifyIndex
 	ixn.Hash = actual.Hash
-	require.Equal(ixn, actual)
+	require.Equal(t, ixn, actual)
 
 	// Delete it
 	_, err = connect.IntentionDelete(id, nil)
-	require.Nil(err)
+	require.Nil(t, err)
 
 	// Get it (should be gone)
 	actual, _, err = connect.IntentionGet(id, nil)
-	require.Nil(err)
-	require.Nil(actual)
+	require.Nil(t, err)
+	require.Nil(t, actual)
 }
 
 func TestEnterprise_API_ConnectIntentionMatch(t *testing.T) {
 	t.Parallel()
 
-	require := require.New(t)
 	c, s := makeClient(t)
 	defer s.Stop()
+
+	namespaces := c.Namespaces()
+	for _, ns := range []string{"foo", "bar"} {
+		_, _, err := namespaces.Create(&Namespace{Name: ns}, nil)
+		require.NoError(t, err)
+	}
 
 	connect := c.Connect()
 
@@ -90,8 +98,8 @@ func TestEnterprise_API_ConnectIntentionMatch(t *testing.T) {
 			ixn.DestinationNS = v[0]
 			ixn.DestinationName = v[1]
 			id, _, err := connect.IntentionCreate(ixn, nil)
-			require.Nil(err)
-			require.NotEmpty(id)
+			require.Nil(t, err)
+			require.NotEmpty(t, id)
 		}
 	}
 
@@ -100,8 +108,8 @@ func TestEnterprise_API_ConnectIntentionMatch(t *testing.T) {
 		By:    IntentionMatchDestination,
 		Names: []string{"foo/bar"},
 	}, nil)
-	require.Nil(err)
-	require.Len(result, 1)
+	require.Nil(t, err)
+	require.Len(t, result, 1)
 
 	var actual [][]string
 	expected := [][]string{{"foo", "bar"}, {"foo", "*"}, {"*", "*"}}
@@ -109,15 +117,20 @@ func TestEnterprise_API_ConnectIntentionMatch(t *testing.T) {
 		actual = append(actual, []string{ixn.DestinationNS, ixn.DestinationName})
 	}
 
-	require.Equal(expected, actual)
+	require.Equal(t, expected, actual)
 }
 
 func TestEnterprise_API_ConnectIntentionCheck(t *testing.T) {
 	t.Parallel()
 
-	require := require.New(t)
 	c, s := makeClient(t)
 	defer s.Stop()
+
+	namespaces := c.Namespaces()
+	for _, ns := range []string{"foo", "bar"} {
+		_, _, err := namespaces.Create(&Namespace{Name: ns}, nil)
+		require.NoError(t, err)
+	}
 
 	connect := c.Connect()
 
@@ -135,8 +148,8 @@ func TestEnterprise_API_ConnectIntentionCheck(t *testing.T) {
 			ixn.DestinationName = v[3]
 			ixn.Action = IntentionActionDeny
 			id, _, err := connect.IntentionCreate(ixn, nil)
-			require.Nil(err)
-			require.NotEmpty(id)
+			require.Nil(t, err)
+			require.NotEmpty(t, id)
 		}
 	}
 
@@ -146,8 +159,8 @@ func TestEnterprise_API_ConnectIntentionCheck(t *testing.T) {
 			Source:      "foo/qux",
 			Destination: "foo/bar",
 		}, nil)
-		require.Nil(err)
-		require.False(result)
+		require.Nil(t, err)
+		require.False(t, result)
 	}
 
 	// Match it (non-matching)
@@ -156,8 +169,8 @@ func TestEnterprise_API_ConnectIntentionCheck(t *testing.T) {
 			Source:      "bar/qux",
 			Destination: "foo/bar",
 		}, nil)
-		require.Nil(err)
-		require.True(result)
+		require.Nil(t, err)
+		require.True(t, result)
 	}
 }
 
@@ -170,6 +183,5 @@ func testIntentionNS() *Intention {
 		Precedence:      9,
 		Action:          IntentionActionAllow,
 		SourceType:      IntentionSourceConsul,
-		Meta:            map[string]string{},
 	}
 }

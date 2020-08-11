@@ -531,8 +531,9 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 
 	// List all entries using the wildcard namespace first.
 	{
-		args := structs.DCSpecificRequest{
+		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 		var out structs.IndexedGenericConfigEntries
@@ -547,8 +548,9 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 
 	// List entries in the default namespace.
 	{
-		args := structs.DCSpecificRequest{
+		args := structs.ConfigEntryListAllRequest{
 			Datacenter: "dc1",
+			Kinds:      structs.AllConfigEntryKinds,
 		}
 		var out structs.IndexedGenericConfigEntries
 		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
@@ -562,8 +564,9 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 
 	// List entries in the custom namespace.
 	{
-		args := structs.DCSpecificRequest{
+		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		}
 		var out structs.IndexedGenericConfigEntries
@@ -652,10 +655,9 @@ namespace "default" {
 
 	// Listing entries in the default namespace should succeed.
 	{
-		args := structs.ConfigEntryQuery{
-			Kind:           structs.ServiceDefaults,
-			Name:           "foo",
+		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
 			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
@@ -668,10 +670,9 @@ namespace "default" {
 
 	// Listing entries using the wildcard should only return foo/bar
 	{
-		args := structs.ConfigEntryQuery{
-			Kind:           structs.ServiceDefaults,
-			Name:           "foo",
+		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
 			EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
@@ -1075,9 +1076,10 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 		require.Equal(t, structs.ServiceDefaults, serviceConf.Kind)
 	})
 
-	t.Run("List", func(t *testing.T) {
-		args := structs.DCSpecificRequest{
+	t.Run("ListAll", func(t *testing.T) {
+		args := structs.ConfigEntryListAllRequest{
 			Datacenter:   "dc1",
+			Kinds:        structs.AllConfigEntryKinds,
 			QueryOptions: structs.QueryOptions{Token: fooToken.SecretID},
 		}
 		var out structs.IndexedGenericConfigEntries

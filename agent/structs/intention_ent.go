@@ -16,6 +16,21 @@ func (ixn *Intention) DestinationEnterpriseMeta() *EnterpriseMeta {
 	return &entMeta
 }
 
+func (e *IntentionMatchEntry) GetEnterpriseMeta() *EnterpriseMeta {
+	entMeta := EnterpriseMetaInitializer(e.Namespace)
+	return &entMeta
+}
+
+func (e *IntentionQueryExact) SourceEnterpriseMeta() *EnterpriseMeta {
+	entMeta := EnterpriseMetaInitializer(e.SourceNS)
+	return &entMeta
+}
+
+func (e *IntentionQueryExact) DestinationEnterpriseMeta() *EnterpriseMeta {
+	entMeta := EnterpriseMetaInitializer(e.DestinationNS)
+	return &entMeta
+}
+
 // FillAuthzContext for the Intention will choose either the SourceNS or DestinationNS
 // of the intention to populate the AuthorizerContext.Namespace field.
 func (ixn *Intention) FillAuthzContext(authzContext *acl.AuthorizerContext, dest bool) {

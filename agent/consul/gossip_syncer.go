@@ -136,8 +136,15 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	// feature flag: advertise support for federation states
 	config.Tags["ft_fs"] = "1"
 
+	// feature flag: advertise support for service-intentions
+	config.Tags["ft_si"] = "1"
+
 	// add all the enterprise serf tags
 	s.addEnterpriseSerfTags(config.Tags)
+
+	if s.config.OverrideInitialSerfTags != nil {
+		s.config.OverrideInitialSerfTags(config.Tags)
+	}
 
 	// Figure out the advertise address that ended up in the WAN Serf. This
 	// is super jank but totally avoids adding even more address config, so

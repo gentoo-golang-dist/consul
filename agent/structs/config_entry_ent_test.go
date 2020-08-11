@@ -30,6 +30,8 @@ func TestConfigEntryQuery_CacheKey_NamespacedServices(t *testing.T) {
 	require.NotEqual(t, fooWebInfo.Key, barWebInfo.Key)
 }
 
+// TestDecodeConfigEntry_Namespaces is the 'structs' mirror image of
+// command/config/write/config_write_ent_test.go:TestParseConfigEntry_Namespaces
 func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 	t.Parallel()
 
@@ -219,6 +221,183 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						CertFile: "/etc/all/cert.pem",
 						KeyFile:  "/etc/all/tls.key",
 						SNI:      "my-alt-domain",
+					},
+				},
+			},
+		},
+		{
+			name: "service-intentions: kitchen sink",
+			snake: `
+				kind      = "service-intentions"
+				name      = "web"
+				namespace = "bizdev"
+				sources = [
+				  {
+					name        = "foo"
+					namespace   = "default"
+					action      = "deny"
+					type        = "consul"
+					description = "foo desc"
+				  },
+				  {
+					name        = "bar"
+					namespace   = "search"
+					action      = "allow"
+					description = "bar desc"
+				  },
+				  {
+					name        = "gir"
+					action      = "allow"
+					description = "gir desc"
+				  }
+				]
+				sources {
+				  name        = "*"
+				  action      = "deny"
+				  description = "wild desc"
+				}
+				sources {
+				  name        = "*"
+				  namespace   = "*"
+				  action      = "allow"
+				  description = "double wild desc"
+				}
+			`,
+			camel: `
+				Kind      = "service-intentions"
+				Name      = "web"
+				Namespace = "bizdev"
+				Sources = [
+				  {
+					Name        = "foo"
+					Namespace   = "default"
+					Action      = "deny"
+					Type        = "consul"
+					Description = "foo desc"
+				  },
+				  {
+					Name        = "bar"
+					Namespace   = "search"
+					Action      = "allow"
+					Description = "bar desc"
+				  },
+				  {
+					Name        = "gir"
+					Action      = "allow"
+					Description = "gir desc"
+				  }
+				]
+				Sources {
+				  Name        = "*"
+				  Action      = "deny"
+				  Description = "wild desc"
+				}
+				Sources {
+				  Name        = "*"
+				  Namespace   = "*"
+				  Action      = "allow"
+				  Description = "double wild desc"
+				}
+			`,
+			expect: &ServiceIntentionsConfigEntry{
+				Kind:           "service-intentions",
+				Name:           "web",
+				EnterpriseMeta: EnterpriseMeta{"bizdev"},
+				Sources: []*SourceIntention{
+					{
+						Name:           "foo",
+						EnterpriseMeta: EnterpriseMeta{"default"},
+						Action:         "deny",
+						Type:           "consul",
+						Description:    "foo desc",
+					},
+					{
+						Name:           "bar",
+						EnterpriseMeta: EnterpriseMeta{"search"},
+						Action:         "allow",
+						Description:    "bar desc",
+					},
+					{
+						Name:           "gir",
+						EnterpriseMeta: EnterpriseMeta{""},
+						Action:         "allow",
+						Description:    "gir desc",
+					},
+					{
+						Name:           "*",
+						EnterpriseMeta: EnterpriseMeta{""},
+						Action:         "deny",
+						Description:    "wild desc",
+					},
+					{
+						Name:           "*",
+						EnterpriseMeta: EnterpriseMeta{"*"},
+						Action:         "allow",
+						Description:    "double wild desc",
+					},
+				},
+			},
+		},
+		{
+			name: "service-intentions: wildcard destination",
+			snake: `
+				kind      = "service-intentions"
+				name      = "*"
+				namespace = "bizdev"
+				sources {
+				  name   = "foo"
+				  action = "deny"
+				}
+			`,
+			camel: `
+				Kind      = "service-intentions"
+				Name      = "*"
+				Namespace = "bizdev"
+				Sources {
+				  Name   = "foo"
+				  Action = "deny"
+				}
+			`,
+			expect: &ServiceIntentionsConfigEntry{
+				Kind:           "service-intentions",
+				Name:           "*",
+				EnterpriseMeta: EnterpriseMeta{"bizdev"},
+				Sources: []*SourceIntention{
+					{
+						Name:   "foo",
+						Action: "deny",
+					},
+				},
+			},
+		},
+		{
+			name: "service-intentions: double wildcard destination",
+			snake: `
+				kind      = "service-intentions"
+				name      = "*"
+				namespace = "*"
+				sources {
+				  name   = "foo"
+				  action = "deny"
+				}
+			`,
+			camel: `
+				Kind      = "service-intentions"
+				Name      = "*"
+				Namespace = "*"
+				Sources {
+				  Name   = "foo"
+				  Action = "deny"
+				}
+			`,
+			expect: &ServiceIntentionsConfigEntry{
+				Kind:           "service-intentions",
+				Name:           "*",
+				EnterpriseMeta: EnterpriseMeta{"*"},
+				Sources: []*SourceIntention{
+					{
+						Name:   "foo",
+						Action: "deny",
 					},
 				},
 			},
