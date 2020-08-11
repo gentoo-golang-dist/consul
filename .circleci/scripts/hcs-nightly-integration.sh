@@ -69,6 +69,12 @@ function init {
 function updateHCSMetadata {
   stage "==> ⬆️ Updating HCS integration environment metadata"
 
+  # install circleci-cli from hashicorp/cloud-makefiles
+  git clone git@github.com:hashicorp/cloud-makefiles.git
+  pushd cloud-makefiles
+  make PREFIX="$HOME/bin" JUST=circleci tools/install
+  popd
+
   # clone cloud-consul-host-manager
   git clone git@github.com:hashicorp/cloud-consul-host-manager.git
   pushd cloud-consul-host-manager
@@ -76,8 +82,13 @@ function updateHCSMetadata {
   # We use the consul-enterprise-nightly branch as a way to ad-hoc trigger jobs. This branch will always be
   # for this use case and will never be merged back into master with changes.
   git checkout consul-enterprise-nightly
-  make makefiles/init # init submodules
   git merge -X theirs origin/master --no-edit # pull in cloud-consul-host-manager@master
+  make makefiles/init # init submodules
+  make circleci/config
+  # if there are git changes, we commit them and update the circleci config file
+  if ! git diff --quiet; then
+    git commit -a -m "updating circleci config"
+  fi
 
   # need this expansion because CircleCI uses ~/project and  the tilde is treated as a string if passed into the subshell
   # script is from the base directory
@@ -97,8 +108,15 @@ function updateHCSMetadata {
   envsubst < .circleci/env.template > .circleci/env
   cat .circleci/env
 
-  git add .circleci/env
-  git commit -m "Adding env metadata for consul-enterprise commit ${CIRCLE_SHA1}"
+  # if there are git changes, we push the new consul-enterprise commit metadata
+  if ! git diff --quiet; then
+    git add .circleci/env
+    git commit -m "Adding env metadata for consul-enterprise commit ${CIRCLE_SHA1}"
+  else
+    echo "No changes in consul-enterprise to commit"
+    exit 0
+  fi
+
   git push origin consul-enterprise-nightly
   export CLOUD_CONSUL_HOST_MANAGER_COMMIT=$(git rev-parse HEAD)
   popd
@@ -114,9 +132,9 @@ function getHCSPipelineURL {
   timeout=0
   HCS_CIRCLECI_WORKFLOW_ID=""
 
+  # loop until we find the CircleCI workflow of the cloud-consul-host-manager run or timeout after 1 min
   until curl -s -u "$CIRCLECI_API_TOKEN:" "$CIRCLE_ENDPOINT" | jq -e -r "[.[] | select(.vcs_revision==\"${CLOUD_CONSUL_HOST_MANAGER_COMMIT}\")][0].workflows.workflow_id" > /dev/null; do
     echo -n "."
-    HCS_CIRCLECI_WORKFLOW_ID=$(curl -s -u "$CIRCLECI_API_TOKEN:" "$CIRCLE_ENDPOINT" | jq -r "[.[] | select(.vcs_revision==\"${CLOUD_CONSUL_HOST_MANAGER_COMMIT}\")][0].workflows.workflow_id")
 
     if [ "$timeout" -eq 60 ]; then
       error "Timed out waiting 1 minute for CircleCI workflow to start"
@@ -126,6 +144,7 @@ function getHCSPipelineURL {
     sleep 5
   done
 
+  HCS_CIRCLECI_WORKFLOW_ID=$(curl -s -u "$CIRCLECI_API_TOKEN:" "$CIRCLE_ENDPOINT" | jq -r "[.[] | select(.vcs_revision==\"${CLOUD_CONSUL_HOST_MANAGER_COMMIT}\")][0].workflows.workflow_id")
   status "HCS Cluster Creation Pipeline Started: https://circleci.hashicorp.engineering/workflow-run/${HCS_CIRCLECI_WORKFLOW_ID}"
 }
 
