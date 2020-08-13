@@ -297,7 +297,7 @@ func aclPolicyInsert(tx *txn, policy *structs.ACLPolicy) error {
 	return nil
 }
 
-func aclPolicyGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-policies", "id", id)
 	if err != nil {
 		return nil, nil, err
@@ -322,7 +322,7 @@ func aclPolicyGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-ch
 	return nil, nil, nil
 }
 
-func aclPolicyGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclPolicyGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	// no need to manually check the namespace as the index itself takes care of it
 	return tx.FirstWatch("acl-policies", "name", entMeta.NamespaceOrDefault(), name)
 }
@@ -580,7 +580,7 @@ func aclRoleInsert(tx *txn, role *structs.ACLRole) error {
 	return nil
 }
 
-func aclRoleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch("acl-roles", "id", id)
 	if err != nil {
 		return nil, nil, err
@@ -605,7 +605,7 @@ func aclRoleGetByID(tx *txn, id string, entMeta *structs.EnterpriseMeta) (<-chan
 	return nil, nil, nil
 }
 
-func aclRoleGetByName(tx *txn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclRoleGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	// no need to manually check the namespace as the index will take care of it.
 	return tx.FirstWatch("acl-roles", "name", entMeta.NamespaceOrDefault(), name)
 }

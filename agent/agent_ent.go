@@ -89,9 +89,8 @@ func (a *Agent) loadEnterpriseTokens(conf *config.RuntimeConfig) {
 
 // enterpriseConsulConfig sets up the Consul configuration with enterprise
 // config values from the runtime config
-func (a *Agent) enterpriseConsulConfig(base *consul.Config) (*consul.Config, error) {
-	base.ACLMSPDisableBootstrap = a.config.ACLMSPDisableBootstrap
-	return base, nil
+func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig) {
+	cfg.ACLMSPDisableBootstrap = runtimeCfg.ACLMSPDisableBootstrap
 }
 
 // WriteEvent hands off the event payload to the eventer.

@@ -261,7 +261,7 @@ func namespaceWriteTxn(tx *txn, idx uint64, ns *pbnamespace.Namespace, allowMiss
 }
 
 // namespaceReadTxn is the inner method used to retrieve a single Namespace from the store.
-func namespaceReadTxn(tx *txn, ws memdb.WatchSet, name string) (uint64, *pbnamespace.Namespace, error) {
+func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbnamespace.Namespace, error) {
 	// Retrieve the namespace.
 	watchCh, ns, err := tx.FirstWatch(namespaceTableName, "id", name)
 	if err != nil {
@@ -282,7 +282,7 @@ func namespaceReadTxn(tx *txn, ws memdb.WatchSet, name string) (uint64, *pbnames
 }
 
 // namespaceListTxn is the inner method used to retrieve all the Namespaces from the store.
-func namespaceListTxn(tx *txn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
+func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
 	iter, err := tx.Get(namespaceTableName, "id")
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -304,7 +304,7 @@ func namespaceListTxn(tx *txn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namesp
 	return idx, result, nil
 }
 
-func namespaceListDeletedTxn(tx *txn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
+func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
 	iter, err := tx.Get(namespaceTableName, "deleted", true)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -416,7 +416,7 @@ func namespaceDeleteTxn(tx *txn, idx uint64, name string) error {
 	return nil
 }
 
-func validateNamespaceExistence(tx *txn, name string) error {
+func validateNamespaceExistence(tx ReadTxn, name string) error {
 	if name == pbnamespace.DefaultName {
 		return nil
 	}
@@ -443,9 +443,9 @@ func allowNamespaceDelete(ns *pbnamespace.Namespace) error {
 	return nil
 }
 
-func resolveNamespaceACLLinks(tx *txn, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
+func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	if ns.ACLs != nil {
-		_, err := resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *txn, policyID string) (string, error) {
+		_, err := resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx ReadTxn, policyID string) (string, error) {
 			policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, nil)
 
 			if err != nil {
@@ -466,7 +466,7 @@ func resolveNamespaceACLLinks(tx *txn, ns *pbnamespace.Namespace, allowMissingPo
 			return err
 		}
 
-		_, err = resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *txn, roleID string) (string, error) {
+		_, err = resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
 			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMeta())
 
 			if err != nil {
@@ -491,12 +491,12 @@ func resolveNamespaceACLLinks(tx *txn, ns *pbnamespace.Namespace, allowMissingPo
 	return nil
 }
 
-func fixupNamespaceACLLinks(tx *txn, ns *pbnamespace.Namespace) (*pbnamespace.Namespace, error) {
+func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace.Namespace, error) {
 	if ns.ACLs == nil {
 		return ns, nil
 	}
 
-	fixedPolicies, policiesModified, err := fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx *txn, policyID string) (string, error) {
+	fixedPolicies, policiesModified, err := fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx ReadTxn, policyID string) (string, error) {
 		policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, nil)
 
 		if err != nil {
@@ -513,7 +513,7 @@ func fixupNamespaceACLLinks(tx *txn, ns *pbnamespace.Namespace) (*pbnamespace.Na
 		return nil, err
 	}
 
-	fixedRoles, rolesModified, err := fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx *txn, roleID string) (string, error) {
+	fixedRoles, rolesModified, err := fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
 		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMeta())
 
 		if err != nil {

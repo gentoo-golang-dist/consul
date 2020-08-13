@@ -6,7 +6,7 @@ package config
 // These can be overridden by the user and therefore this source should be merged in the
 // head and processed before user configuration.
 func DefaultEnterpriseSource() Source {
-	return Source{
+	return FileSource{
 		Name:   "enterprise-defaults",
 		Format: "hcl",
 		Data: `	
@@ -20,7 +20,7 @@ func DefaultEnterpriseSource() Source {
 // OverrideEnterpriseSource returns the consul agent configuration for the enterprise mode.
 // This should be merged in the tail after the DefaultConsulSource.
 func OverrideEnterpriseSource() Source {
-	return Source{
+	return FileSource{
 		Name:   "enterprise-overrides",
 		Format: "hcl",
 		Data: `
