@@ -81,12 +81,6 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 	return nil
 }
 
-// loadEnterpriseTokens will load all static enterprise specific tokens
-// into the token store
-func (a *Agent) loadEnterpriseTokens(conf *config.RuntimeConfig) {
-	a.tokens.UpdateServiceProviderTokens(conf.ACLServiceProviderTokens)
-}
-
 // enterpriseConsulConfig sets up the Consul configuration with enterprise
 // config values from the runtime config
 func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig) {

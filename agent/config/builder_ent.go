@@ -9,11 +9,11 @@ import (
 
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/go-uuid"
 )
 
-func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConfig, error) {
-
+func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) error {
 	// Auditing
 	var auditEnabled *bool
 	var auditSinks []event.AuditSink
@@ -31,8 +31,7 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConf
 			case "file":
 				t = event.FileSink
 			default:
-				return EnterpriseRuntimeConfig{},
-					fmt.Errorf("unknown sink type, type=%v", v.Type)
+				return fmt.Errorf("unknown sink type, type=%v", v.Type)
 			}
 
 			// Match the string "format" to a SinkFormat
@@ -41,8 +40,7 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConf
 			case "json":
 				f = event.JSONSinkFormat
 			default:
-				return EnterpriseRuntimeConfig{},
-					fmt.Errorf("unknown sink format, format=%v", v.Format)
+				return fmt.Errorf("unknown sink format, format=%v", v.Format)
 			}
 
 			path := b.stringVal(v.Path)
@@ -63,35 +61,35 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(c *Config) (EnterpriseRuntimeConf
 		}
 	}
 
-	entCfg := EnterpriseRuntimeConfig{
-		DNSPreferNamespace:       b.boolVal(c.DNS.PreferNamespace),
-		ACLServiceProviderTokens: b.mspTokenVal(c.ACL.Tokens.ManagedServiceProvider),
-		ACLMSPDisableBootstrap:   b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
-		AuditEnabled:             b.boolVal(auditEnabled),
-		AuditSinks:               auditSinks,
+	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
+		DNSPreferNamespace:     b.boolVal(c.DNS.PreferNamespace),
+		ACLMSPDisableBootstrap: b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
+		AuditEnabled:           b.boolVal(auditEnabled),
+		AuditSinks:             auditSinks,
 	}
 
+	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
+		ACLServiceProviderTokens: b.mspTokenVal(c.ACL.Tokens.ManagedServiceProvider),
+	}
+
+	return nil
+}
+
+func (b *Builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 	// Validate ACLServiceProviderTokens
-	for _, token := range entCfg.ACLServiceProviderTokens {
+	for _, token := range cfg.ACLTokens.ACLServiceProviderTokens {
 		if _, err := uuid.ParseUUID(token.SecretID); err != nil {
-			return EnterpriseRuntimeConfig{},
-				fmt.Errorf("acl.tokens.managed_service_provider contains an invalid UUID: %q", token.SecretID)
+			return fmt.Errorf("acl.tokens.managed_service_provider contains an invalid UUID: %q", token.SecretID)
 		}
 	}
 
 	// Validate that AuditEnabled can only be true if ACLs are enabled
-	aclEnabled := b.boolVal(c.ACL.Enabled)
-	if entCfg.AuditEnabled == true && !aclEnabled {
-		return EnterpriseRuntimeConfig{},
-			fmt.Errorf("audit.enabled cannot be true if ACLs are disabled, audit.enabled=%v acl.enabled=%v", entCfg.AuditEnabled, aclEnabled)
+	if cfg.AuditEnabled && !cfg.ACLsEnabled {
+		return fmt.Errorf("audit.enabled cannot be true if ACLs are disabled")
 	}
 
-	err := validateAuditSinks(entCfg.AuditSinks)
-	if err != nil {
-		return EnterpriseRuntimeConfig{}, err
-	}
-
-	return entCfg, nil
+	err := validateAuditSinks(cfg.AuditSinks)
+	return err
 }
 
 func (b *Builder) mspTokenVal(tokens []ServiceProviderToken) []structs.ServiceProviderToken {
