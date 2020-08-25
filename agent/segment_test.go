@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func TestSegment_Keyring(t *testing.T) {
@@ -61,6 +62,9 @@ func TestSegment_Keyring(t *testing.T) {
 		ports := freeport.MustTake(1)
 		defer freeport.Return(ports)
 
+		dataDir := testutil.TempDir(t, "keyfile")
+		writeKeyRings(t, key, dataDir)
+
 		hclConfig := `
 			bind_addr = "127.0.0.1"
 			advertise_addr = "127.0.0.1"
@@ -72,7 +76,7 @@ func TestSegment_Keyring(t *testing.T) {
 			}
 			segments = [{ name = "alpha"
 	                      port = ` + fmt.Sprintf("%d", ports[0]) + ` }] `
-		a2 := StartTestAgent(t, TestAgent{HCL: hclConfig, Key: key})
+		a2 := StartTestAgent(t, TestAgent{HCL: hclConfig, DataDir: dataDir})
 		defer a2.Shutdown()
 
 		c2 := a2.consulConfig()
