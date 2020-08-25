@@ -341,7 +341,7 @@ github.com/hashicorp/sentinel-sdk/encoding
 github.com/hashicorp/sentinel-sdk/framework
 github.com/hashicorp/sentinel-sdk/proto/go
 github.com/hashicorp/sentinel-sdk/rpc
-# github.com/hashicorp/serf v0.9.3
+# github.com/hashicorp/serf v0.9.4
 github.com/hashicorp/serf/coordinate
 github.com/hashicorp/serf/serf
 # github.com/hashicorp/vault/api v1.0.4
