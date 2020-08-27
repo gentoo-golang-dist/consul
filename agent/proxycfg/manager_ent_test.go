@@ -193,6 +193,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
+					Intentions:             TestIntentions().Matches[0],
+					IntentionsSet:          true,
 				},
 				Datacenter: "dc1",
 			},
@@ -242,6 +244,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
+					Intentions:             TestIntentions().Matches[0],
+					IntentionsSet:          true,
 				},
 				Datacenter: "dc1",
 			},
@@ -259,7 +263,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			// Setup initial values
 			types.roots.Set(rootsCacheKey, roots)
 			types.leaf.Set(leafCacheKey, leaf)
-			types.intentions.Set(intentionCacheKey, TestIntentions(t))
+			types.intentions.Set(intentionCacheKey, TestIntentions())
 			tt.setup(t, types)
 
 			expectSnapCopy, err := copystructure.Copy(tt.expectSnap)

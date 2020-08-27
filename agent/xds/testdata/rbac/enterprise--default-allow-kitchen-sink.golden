@@ -1,0 +1,176 @@
+{
+  "name": "envoy.filters.network.rbac",
+  "config": {
+      "rules": {
+            "action": "DENY",
+            "policies": {
+                  "consul-intentions": {
+                        "permissions": [
+                              {
+                                    "any": true
+                                  }
+                            ],
+                        "principals": [
+                              {
+                                    "authenticated": {
+                                          "principal_name": {
+                                                "safe_regex": {
+                                                      "google_re2": {
+                                                          },
+                                                      "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/web$"
+                                                    }
+                                              }
+                                        }
+                                  },
+                              {
+                                    "authenticated": {
+                                          "principal_name": {
+                                                "safe_regex": {
+                                                      "google_re2": {
+                                                          },
+                                                      "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/cron$"
+                                                    }
+                                              }
+                                        }
+                                  },
+                              {
+                                    "authenticated": {
+                                          "principal_name": {
+                                                "safe_regex": {
+                                                      "google_re2": {
+                                                          },
+                                                      "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/unsafe$"
+                                                    }
+                                              }
+                                        }
+                                  },
+                              {
+                                    "authenticated": {
+                                          "principal_name": {
+                                                "safe_regex": {
+                                                      "google_re2": {
+                                                          },
+                                                      "regex": "^spiffe://[^/]+/ns/wild-a/dc/[^/]+/svc/foo$"
+                                                    }
+                                              }
+                                        }
+                                  },
+                              {
+                                    "and_ids": {
+                                          "ids": [
+                                                {
+                                                      "authenticated": {
+                                                            "principal_name": {
+                                                                  "safe_regex": {
+                                                                        "google_re2": {
+                                                                            },
+                                                                        "regex": "^spiffe://[^/]+/ns/wild-b/dc/[^/]+/svc/[^/]+$"
+                                                                      }
+                                                                }
+                                                          }
+                                                    },
+                                                {
+                                                      "not_id": {
+                                                            "authenticated": {
+                                                                  "principal_name": {
+                                                                        "safe_regex": {
+                                                                              "google_re2": {
+                                                                                  },
+                                                                              "regex": "^spiffe://[^/]+/ns/wild-b/dc/[^/]+/svc/bar$"
+                                                                            }
+                                                                      }
+                                                                }
+                                                          }
+                                                    }
+                                              ]
+                                        }
+                                  },
+                              {
+                                    "and_ids": {
+                                          "ids": [
+                                                {
+                                                      "authenticated": {
+                                                            "principal_name": {
+                                                                  "safe_regex": {
+                                                                        "google_re2": {
+                                                                            },
+                                                                        "regex": "^spiffe://[^/]+/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                                                                      }
+                                                                }
+                                                          }
+                                                    },
+                                                {
+                                                      "not_id": {
+                                                            "authenticated": {
+                                                                  "principal_name": {
+                                                                        "safe_regex": {
+                                                                              "google_re2": {
+                                                                                  },
+                                                                              "regex": "^spiffe://[^/]+/ns/wild-b/dc/[^/]+/svc/bar$"
+                                                                            }
+                                                                      }
+                                                                }
+                                                          }
+                                                    },
+                                                {
+                                                      "not_id": {
+                                                            "authenticated": {
+                                                                  "principal_name": {
+                                                                        "safe_regex": {
+                                                                              "google_re2": {
+                                                                                  },
+                                                                              "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/cron$"
+                                                                            }
+                                                                      }
+                                                                }
+                                                          }
+                                                    },
+                                                {
+                                                      "not_id": {
+                                                            "authenticated": {
+                                                                  "principal_name": {
+                                                                        "safe_regex": {
+                                                                              "google_re2": {
+                                                                                  },
+                                                                              "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/web$"
+                                                                            }
+                                                                      }
+                                                                }
+                                                          }
+                                                    },
+                                                {
+                                                      "not_id": {
+                                                            "authenticated": {
+                                                                  "principal_name": {
+                                                                        "safe_regex": {
+                                                                              "google_re2": {
+                                                                                  },
+                                                                              "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/unsafe$"
+                                                                            }
+                                                                      }
+                                                                }
+                                                          }
+                                                    },
+                                                {
+                                                      "not_id": {
+                                                            "authenticated": {
+                                                                  "principal_name": {
+                                                                        "safe_regex": {
+                                                                              "google_re2": {
+                                                                                  },
+                                                                              "regex": "^spiffe://[^/]+/ns/wild-a/dc/[^/]+/svc/[^/]+$"
+                                                                            }
+                                                                      }
+                                                                }
+                                                          }
+                                                    }
+                                              ]
+                                        }
+                                  }
+                            ]
+                      }
+                }
+          },
+      "stat_prefix": "connect_authz"
+    }
+}

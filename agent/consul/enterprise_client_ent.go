@@ -76,7 +76,7 @@ func (c *Client) DatacenterSupportsNamespaces() bool {
 	}
 
 	// check the servers in the local DC
-	c.routers.CheckServers(state.update)
+	c.router.CheckServers(c.config.Datacenter, state.update)
 
 	// Only enable this once we are licensed
 	if state.supported && state.found {
