@@ -1103,7 +1103,7 @@ jobs:
       - checkout
       - add_ssh_keys:
           fingerprints:
-            - "07:45:3f:15:87:a2:97:e9:f1:8c:17:c8:5f:2b:68:d0" # GitHub deploy key with write permissions on consul-enterprise
+            - "dd:a3:c2:6c:d3:b6:a3:11:58:2e:48:98:c9:7e:b3:1c" # GitHub deploy key with write permissions on consul-enterprise
       - run: .circleci/scripts/cherry-picker.sh
       - run: *notify-slack-failure
 
