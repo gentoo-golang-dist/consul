@@ -6,7 +6,7 @@ set -eu -o pipefail
 
 # Don't report rerun tests on non-PRs. CircleCI sets a CIRCLE_PULL_REQUEST variable when a PR
 # is created. https://circleci.com/docs/2.0/env-vars/#built-in-environment-variables
-if [ -z "$CIRCLE_PULL_REQUEST" ]; then
+if [ -z "${CIRCLE_PULL_REQUEST-}" ]; then
   echo "CIRCLE_PULL_REQUEST isn't set. Not posting rerun test report for non-PRs."
   exit 0
 fi
