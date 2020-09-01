@@ -33,6 +33,8 @@ function report {
     echo '```'
 }
 
+cat "$report_filename"
+
 pr_id="$(pr_id)"
 body=$(jq --null-input --arg body "$(report)" '{body: $body}')
 
