@@ -29,7 +29,7 @@ steps:
   install-gotestsum: &install-gotestsum
     name: install gotestsum
     environment:
-      GOTESTSUM_RELEASE: 0.5.2
+      GOTESTSUM_RELEASE: 0.5.3
     command: |
       url=https://github.com/gotestyourself/gotestsum/releases/download
       curl -sSL "${url}/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_amd64.tar.gz" | \
@@ -256,7 +256,6 @@ jobs:
           name: "Re-run fails report"
           when: always
           command: |
-            cat /tmp/gotestsum-rerun-fails
             .circleci/scripts/rerun-fails-report.sh /tmp/gotestsum-rerun-fails
       - run: &codecov_upload
           name: codecov upload
