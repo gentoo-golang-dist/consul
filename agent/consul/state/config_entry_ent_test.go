@@ -531,6 +531,19 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		}
 	}
 
+	versionedSubsetsAltOpt := func() resolverOpt {
+		return func(res *structs.ServiceResolverConfigEntry) {
+			res.Subsets = map[string]structs.ServiceResolverSubset{
+				"v3": {
+					Filter: "Service.Meta.version == v3",
+				},
+				"v4": {
+					Filter: "Service.Meta.version == v4",
+				},
+			}
+		}
+	}
+
 	failoverOpt := func(service, namespace, subset string) resolverOpt {
 		return func(res *structs.ServiceResolverConfigEntry) {
 			res.Failover = map[string]structs.ServiceResolverFailover{
@@ -627,6 +640,22 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 	}
 
 	cases := map[string]tcase{
+		"namespaces are part of speculative compilation": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				genResolver("main", "foo", versionedSubsetsOpt()),    // foo/main has v1/v2
+				genResolver("main", "bar", versionedSubsetsAltOpt()), // bar/main has v3/v4
+				serviceSplitter("main", "foo", setupSubsetSplit),
+				serviceRouter("main", "foo",
+					serviceHTTPPathRoute("/other", routeToNamespace("bar")),
+				),
+			},
+			op: func(t *testing.T, s *Store) error {
+				// deleting bar/web's resolver should be fine
+				return s.DeleteConfigEntry(0, structs.ServiceResolver, "main",
+					&structs.EnterpriseMeta{Namespace: "bar"})
+			},
+		},
 		// ensures we don't pickup the default proto for the same named
 		// service in the default namespace
 		"splitter fails without default protocol": {
