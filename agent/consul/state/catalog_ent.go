@@ -284,7 +284,7 @@ func catalogInsertService(tx *txn, svc *structs.ServiceNode) error {
 	return nil
 }
 
-func catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogServicesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, "services")
@@ -293,7 +293,7 @@ func catalogServicesMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	}
 }
 
-func catalogServiceMaxIndex(tx *txn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
 		return nil, nil, fmt.Errorf("Must provide a Namespace to lookup the services index entry")
@@ -302,11 +302,11 @@ func catalogServiceMaxIndex(tx *txn, serviceName string, entMeta *structs.Enterp
 	return tx.FirstWatch("index", "id", serviceIndexName(serviceName, entMeta))
 }
 
-func catalogServiceKindMaxIndex(tx *txn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) uint64 {
 	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta))
 }
 
-func catalogServiceList(tx *txn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceList(tx ReadTxn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -319,11 +319,11 @@ func catalogServiceList(tx *txn, entMeta *structs.EnterpriseMeta, allowWildcard 
 	}
 }
 
-func catalogServiceListByKind(tx *txn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	return tx.Get("services", "kind", entMeta.NamespaceOrDefault(), string(kind))
 }
 
-func catalogServiceListByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -336,7 +336,7 @@ func catalogServiceListByNode(tx *txn, node string, entMeta *structs.EnterpriseM
 	}
 }
 
-func catalogServiceNodeList(tx *txn, name string, index string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogServiceNodeList(tx ReadTxn, name string, index string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -346,7 +346,7 @@ func catalogServiceNodeList(tx *txn, name string, index string, entMeta *structs
 	return tx.Get("services", index, ns, name)
 }
 
-func catalogServiceLastExtinctionIndex(tx *txn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
+func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -356,11 +356,11 @@ func catalogServiceLastExtinctionIndex(tx *txn, entMeta *structs.EnterpriseMeta)
 	}
 }
 
-func catalogMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+func catalogMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
 	return catalogMaxIndexWatch(tx, nil, entMeta, checks)
 }
 
-func catalogMaxIndexWatch(tx *txn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -390,7 +390,7 @@ func catalogUpdateCheckIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseM
 	return nil
 }
 
-func catalogChecksMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogChecksMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -400,7 +400,7 @@ func catalogChecksMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
 	}
 }
 
-func catalogListChecksByNode(tx *txn, node string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecksByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	iter, err := tx.Get("checks", "node", node)
@@ -422,7 +422,7 @@ func catalogListChecksByNode(tx *txn, node string, entMeta *structs.EnterpriseMe
 	}), nil
 }
 
-func catalogListChecksByService(tx *txn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecksByService(tx ReadTxn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -432,12 +432,12 @@ func catalogListChecksByService(tx *txn, service string, entMeta *structs.Enterp
 	return tx.Get("checks", "service", ns, service)
 }
 
-func catalogListChecksInState(tx *txn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecksInState(tx ReadTxn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// simpler than normal due to the use of the CompoundMultiIndex
 	return tx.Get("checks", "status", entMeta.NamespaceOrDefault(), state)
 }
 
-func catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListChecks(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -447,11 +447,11 @@ func catalogListChecks(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIt
 	}
 }
 
-func catalogListNodeChecks(tx *txn, node string) (memdb.ResultIterator, error) {
+func catalogListNodeChecks(tx ReadTxn, node string) (memdb.ResultIterator, error) {
 	return tx.Get("checks", "node_service_check", pbnamespace.DefaultName, node, false)
 }
 
-func catalogListServiceChecks(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogListServiceChecks(tx ReadTxn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -476,7 +476,7 @@ func catalogInsertCheck(tx *txn, chk *structs.HealthCheck, idx uint64) error {
 	return nil
 }
 
-func catalogChecksForNodeService(tx *txn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogChecksForNodeService(tx ReadTxn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -486,7 +486,7 @@ func catalogChecksForNodeService(tx *txn, node string, service string, entMeta *
 	return tx.Get("checks", "node_service", ns, node, service)
 }
 
-func validateRegisterRequestTxn(tx *txn, args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {
+func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {
 	args.EnterpriseMeta.Normalize()
 
 	namespaces := make(map[string]*structs.EnterpriseMeta)
