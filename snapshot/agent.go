@@ -59,6 +59,9 @@ type AgentConfig struct {
 	// simultaneously with one active and automatic failover.
 	LockKey string
 
+	// LockDelay is the delay applied before a lock can be reacquired
+	LockDelay time.Duration
+
 	// MaxFailures is the number of snapshot-related failures after which,
 	// this agent will give up leadership and attempt to let another
 	// instance take over. This allows an agent that is able to hold the
@@ -384,13 +387,18 @@ LEADER_WAIT:
 		if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
 			a.logger.Error("Failed to set agent TTL check to critical", "error", err)
 		}
+		go a.monitorLeadershipTransfer(serviceID, shutdownCh)
 	}
 
 	// Wait to get the leader lock before running snapshots.
 	a.logger.Info("Waiting to obtain leadership...")
 	if lock == nil {
 		var err error
-		lock, err = a.client.LockKey(a.config.LockKey)
+		lock, err = a.client.LockOpts(&api.LockOptions{
+			Key:         a.config.LockKey,
+			SessionName: serviceID,
+			LockDelay:   a.config.LockDelay,
+		})
 		if err != nil {
 			a.logger.Error("Error trying to create leader lock (will retry)", "error", err)
 			time.Sleep(retryTime)
@@ -552,4 +560,46 @@ func (a *Agent) hasCheck(checkID string) bool {
 
 	_, ok := checks[checkID]
 	return ok
+}
+
+// monitorLeadershipTransfer will deregister this agent's snapshot check once a new agent
+// has acquired leadership
+func (a *Agent) monitorLeadershipTransfer(serviceID string, shutdownCh chan struct{}) {
+	for {
+		select {
+		case <-shutdownCh:
+			return
+		default:
+		}
+
+		kv, _, err := a.client.KV().Get("consul-snapshot/lock", nil)
+		if err != nil {
+			a.logger.Error("Error trying to fetch lock key", "error", err)
+			time.Sleep(retryTime)
+			continue
+		}
+		// If a session is present, someone holds the lock
+		if kv.Session != "" {
+			s, _, err := a.client.Session().Info(kv.Session, nil)
+			if err != nil {
+				a.logger.Error("Error trying to fetch lock session", "error", err)
+				time.Sleep(retryTime)
+				continue
+			}
+			if s.Name == serviceID {
+				// Agent regained leadership, stop monitoring for transfer
+				return
+			}
+			// A different service gained leadership, deregister our snapshot check if present
+			cid := fmt.Sprintf("%s:snapshot-ttl", serviceID)
+			if a.hasCheck(cid) {
+				if err := a.client.Agent().CheckDeregister(cid); err != nil {
+					a.logger.Error("Error deregistering snapshot check", "error", err)
+					time.Sleep(retryTime)
+					continue
+				}
+			}
+			return
+		}
+	}
 }

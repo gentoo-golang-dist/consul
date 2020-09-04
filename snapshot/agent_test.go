@@ -345,3 +345,228 @@ func TestAgentRotationDisabled(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 }
+
+func TestAgent_LeaderTransfer(t *testing.T) {
+	c1, s1 := makeServerAndClient(t, true)
+	defer s1.Stop()
+
+	c2, s2 := makeServerAndClient(t, false)
+	defer s2.Stop()
+
+	c3, s3 := makeServerAndClient(t, false)
+	defer s3.Stop()
+
+	s2.JoinLAN(t, s1.LANAddr)
+	s3.JoinLAN(t, s1.LANAddr)
+
+	s3.WaitForLeader(t)
+
+	// Build a pair of agents, each with their own librarian.
+	agentConfig := &AgentConfig{
+		Interval:    10 * time.Millisecond,
+		Retain:      5,
+		Service:     "consul-snapshot",
+		LockKey:     "consul-snapshot/lock",
+		MaxFailures: 3,
+		LockDelay:   50 * time.Millisecond,
+	}
+	logger := testutil.Logger(t)
+	l1 := &testLibrarian{rotationEnabled: true}
+	l2 := &testLibrarian{rotationEnabled: true}
+	l3 := &testLibrarian{rotationEnabled: true}
+
+	shutdownCh := make(chan struct{})
+	errCh := make(chan error)
+
+	a1, err := NewAgent(agentConfig, logger, c1, l1)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	a2, err := NewAgent(agentConfig, logger, c2, l2)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	a3, err := NewAgent(agentConfig, logger, c3, l3)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Run each agent in a goroutine so we can run checks in parallel.
+	go func() {
+		errCh <- a1.Run(shutdownCh)
+	}()
+	go func() {
+		errCh <- a2.Run(shutdownCh)
+	}()
+	go func() {
+		errCh <- a3.Run(shutdownCh)
+	}()
+
+	var (
+		n1, n2, n3 int
+		ldrClient  *api.Client
+		ldrAgent   *Agent
+	)
+	retry.Run(t, func(r *retry.R) {
+		ids1, err := l1.List()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		ids2, err := l2.List()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		ids3, err := l3.List()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+
+		n1, n2, n3 = len(ids1), len(ids2), len(ids3)
+
+		// The leader agent should have a full set of IDs, and the
+		// standby agents should have none.
+		if n1 == 5 && n2 == 0 && n3 == 0 ||
+			n1 == 0 && n2 == 5 && n3 == 0 ||
+			n1 == 0 && n2 == 0 && n3 == 5 {
+			return
+		}
+		r.Fatal("agents are not in correct configuration ", n1, n2, n3)
+	})
+
+	switch {
+	case n1 == 5:
+		ldrClient = c1
+		ldrAgent = a1
+
+	case n2 == 5:
+		ldrClient = c2
+		ldrAgent = a2
+
+	case n3 == 5:
+		ldrClient = c3
+		ldrAgent = a3
+
+	}
+
+	retry.Run(t, func(r *retry.R) {
+		// Verify snapshot check is present
+		services, err := ldrClient.Agent().Services()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		checks, err := ldrClient.Agent().Checks()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+
+		var hasSnapCheck bool
+
+		for id := range services {
+			if !strings.HasPrefix(id, "consul-snapshot:") {
+				continue
+			}
+			_, hasSnapCheck = checks[fmt.Sprintf("%s:snapshot-ttl", id)]
+
+			break
+		}
+		if !hasSnapCheck {
+			r.Fatal("missing snapshotting check")
+		}
+	})
+
+	var entry *api.KVPair
+
+	// Force a leadership transfer
+	entry, _, err = ldrClient.KV().Get("consul-snapshot/lock", nil)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if entry.Session == "" {
+		t.Fatalf("no one holds lock anymore")
+	}
+	if _, err := ldrClient.Session().Destroy(entry.Session, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Need to exceed default lock delay configured in the agent config above
+	// Leadership will not be transferred before this elapses
+	time.Sleep(50 * time.Millisecond)
+
+	retry.Run(t, func(r *retry.R) {
+		entry, _, err = ldrClient.KV().Get("consul-snapshot/lock", nil)
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		if entry.Session == "" {
+			r.Fatalf("lock has not been re-acquired: %+v", entry)
+		}
+	})
+
+	// Get the name of the agent with the session by looking at the session name
+	sess, _, err := ldrClient.Session().Info(entry.Session, nil)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	var regained bool
+	sid := fmt.Sprintf("consul-snapshot:%s", ldrAgent.id)
+	if sess.Name == sid {
+		regained = true
+	}
+
+	// ensure that either:
+	// - leadership was regained and snapshot check is still present
+	// - leadership was transferred and snapshot check was removed
+	retry.Run(t, func(r *retry.R) {
+		services, err := ldrClient.Agent().Services()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+		checks, err := ldrClient.Agent().Checks()
+		if err != nil {
+			r.Fatalf("err: %v", err)
+		}
+
+		var hasSnapCheck bool
+
+		for id := range services {
+			if !strings.HasPrefix(id, "consul-snapshot:") {
+				continue
+			}
+			_, hasSnapCheck = checks[fmt.Sprintf("%s:snapshot-ttl", id)]
+
+			break
+		}
+		if hasSnapCheck && !regained {
+			r.Fatal("lost leadership, snapshotting check should have been removed")
+		}
+		if !hasSnapCheck && regained {
+			r.Fatal("regained leadership, snapshotting check should be present")
+		}
+	})
+
+	// Stop the agent and make sure it doesn't exit with any errors.
+	close(shutdownCh)
+	if err := <-errCh; err != nil {
+		t.Fatalf("err: %v", err)
+	}
+}
+
+func makeServerAndClient(t *testing.T, bootstrap bool) (*api.Client, *testutil.TestServer) {
+	s, err := testutil.NewTestServerConfigT(t, func(c *testutil.TestServerConfig) {
+		c.Bootstrap = bootstrap
+	})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	clientConfig := api.DefaultConfig()
+	clientConfig.Address = s.HTTPAddr
+	clientConfig.HttpClient = s.HTTPClient
+
+	c, err := api.NewClient(clientConfig)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	return c, s
+}
