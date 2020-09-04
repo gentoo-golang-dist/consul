@@ -20,7 +20,7 @@ references:
     GIT_AUTHOR_NAME: circleci-consul
     GIT_COMMITTER_NAME: circleci-consul
     S3_ARTIFACT_BUCKET: consul-dev-artifacts-v2
-    S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts
+    S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts-v2
     BASH_ENV: .circleci/bash_env.sh
     VAULT_BINARY_VERSION: 1.2.2
     GOPRIVATE: github.com/hashicorp
@@ -566,6 +566,7 @@ jobs:
       - *add-private-ssh-key
       - checkout
       - *get-aws-cli
+      - *aws-assume-role
       - run: make dev
       - run:
           name: package binary
