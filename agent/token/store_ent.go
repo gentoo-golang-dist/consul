@@ -12,6 +12,10 @@ const (
 	TokenKindMSP TokenKind = 128
 )
 
+type EnterpriseConfig struct {
+	ACLServiceProviderTokens []structs.ServiceProviderToken
+}
+
 type enterpriseTokens struct {
 	// serviceProviderTokens are special tokens loaded from config
 	// that provide cluster management access to managed service providers.
@@ -61,4 +65,10 @@ func (t *Store) enterpriseAgentToken() string {
 	}
 
 	return t.serviceProviderTokens[0].SecretID
+}
+
+// loadEnterpriseTokens will load all static enterprise specific tokens
+// into the token store
+func loadEnterpriseTokens(store *Store, cfg Config) {
+	store.UpdateServiceProviderTokens(cfg.EnterpriseConfig.ACLServiceProviderTokens)
 }

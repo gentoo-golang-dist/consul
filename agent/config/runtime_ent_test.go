@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -16,27 +17,36 @@ var entMetaJSON = `{"Namespace": ""}`
 
 var entRuntimeConfigSanitize = `{
 	"ACLMSPDisableBootstrap": false,
-	"ACLServiceProviderTokens": [],
 	"DNSPreferNamespace": false,
 	"AuditEnabled": false,
 	"AuditSinks": []
 }`
 
-var entFullRuntimeConfig = EnterpriseRuntimeConfig{
-	ACLMSPDisableBootstrap: true,
-	DNSPreferNamespace:     true,
-	ACLServiceProviderTokens: []structs.ServiceProviderToken{
-		{
-			AccessorID: "first",
-			SecretID:   "fb0cee1f-2847-467c-99db-a897cff5fd4d",
-		},
-		{
-			AccessorID: "second",
-			SecretID:   "1046c8da-e166-4667-897a-aefb343db9db",
-		},
+var entTokenConfigSanitize = `
+	"EnterpriseConfig": {
+		"ACLServiceProviderTokens": []
 	},
-	AuditEnabled: false,
-	AuditSinks:   nil,
+`
+
+func entFullRuntimeConfig(rt *RuntimeConfig) {
+	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
+		ACLMSPDisableBootstrap: true,
+		DNSPreferNamespace:     true,
+		AuditEnabled:           false,
+		AuditSinks:             nil,
+	}
+	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
+		ACLServiceProviderTokens: []structs.ServiceProviderToken{
+			{
+				AccessorID: "first",
+				SecretID:   "fb0cee1f-2847-467c-99db-a897cff5fd4d",
+			},
+			{
+				AccessorID: "second",
+				SecretID:   "1046c8da-e166-4667-897a-aefb343db9db",
+			},
+		},
+	}
 }
 
 // Enterprise equivalent of TestConfigFlagsAndEdgecases
