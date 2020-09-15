@@ -126,9 +126,9 @@ func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
 	return err
 }
 
-func (s *HTTPServer) addEnterpriseHTMLTemplateVars(vars map[string]interface{}) {
-	vars["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
-	vars["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
+func (s *HTTPServer) addEnterpriseUIENVVars(vars map[string]interface{}) {
+	vars["CONSUL_NSPACES_ENABLED"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
+	vars["CONSUL_SSO_ENABLED"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
 }
 
 // auditReq takes an http request, builds an event payload, writes the event, and returns the payload for use in
