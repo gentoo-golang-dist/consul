@@ -932,7 +932,7 @@ jobs:
             # Wait for OSS merge branch CircleCI pipeline to finish
             # return shallow results for better performance
             # only checks for the jobs we care about rather than all the jobs in the pipeline which includes flaky go tests
-            project_url="https://circleci.hashicorp.engineering/api/v1.1/project/github/hashicorp/consul-enterprise/tree/${git_merge_branch}?shallow=true"
+            project_url="https://circleci.com/api/v1.1/project/github/hashicorp/consul-enterprise/tree/${git_merge_branch}?shallow=true"
             echo "Waiting for merge branch CI pipeline to finish..."
             builds=
             unfinished_builds="will be populated in the until loop below"
