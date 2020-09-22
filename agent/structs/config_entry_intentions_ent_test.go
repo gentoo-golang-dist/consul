@@ -168,6 +168,52 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				}, entry.Sources)
 			},
 		},
+		"permissions not allowed on wildcarded destinations (exact ns)": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: WildcardSpecifier,
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "bar",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						Permissions: []*IntentionPermission{
+							{
+								Action: IntentionActionAllow,
+								HTTP: &IntentionHTTPPermission{
+									PathPrefix: "/foo",
+								},
+							},
+						},
+					},
+				},
+			},
+			validateErr: `Sources[0].Permissions cannot be specified on intentions with wildcarded destinations`,
+		},
+		"permissions not allowed on wildcarded destinations (wild ns)": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: WildcardSpecifier,
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: WildcardSpecifier,
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						Permissions: []*IntentionPermission{
+							{
+								Action: IntentionActionAllow,
+								HTTP: &IntentionHTTPPermission{
+									PathPrefix: "/foo",
+								},
+							},
+						},
+					},
+				},
+			},
+			validateErr: `Sources[0].Permissions cannot be specified on intentions with wildcarded destinations`,
+		},
 	}
 	for name, tc := range cases {
 		tc := tc
