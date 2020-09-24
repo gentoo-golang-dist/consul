@@ -685,7 +685,7 @@ func TestKVSEndpoint_DELETE_ConflictingFlags_Namespaced(t *testing.T) {
 	}
 }
 
-func makeTestEntSession(t *testing.T, srv *HTTPServer, ns string) string {
+func makeTestEntSession(t *testing.T, srv *HTTPHandlers, ns string) string {
 	url := fmt.Sprintf("/v1/session/create?ns=%s", ns)
 	req, _ := http.NewRequest("PUT", url, nil)
 	resp := httptest.NewRecorder()

@@ -13,7 +13,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func (s *HTTPServer) NamespaceCRUD(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) NamespaceCRUD(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var fn func(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error)
 
 	switch req.Method {
@@ -38,7 +38,7 @@ func (s *HTTPServer) NamespaceCRUD(resp http.ResponseWriter, req *http.Request) 
 	return fn(resp, req, name)
 }
 
-func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args pbnamespace.NamespaceListRequest
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
@@ -74,11 +74,11 @@ func (s *HTTPServer) NamespaceList(resp http.ResponseWriter, req *http.Request) 
 	return out.Namespaces, nil
 }
 
-func (s *HTTPServer) NamespaceCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) NamespaceCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	return s.namespaceWrite(resp, req, "")
 }
 
-func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
+func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceReadRequest{
 		Name: name,
 	}
@@ -108,7 +108,7 @@ func (s *HTTPServer) namespaceRead(resp http.ResponseWriter, req *http.Request, 
 	return out.Namespace, nil
 }
 
-func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
+func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceWriteRequest{
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
@@ -150,7 +150,7 @@ func (s *HTTPServer) namespaceWrite(resp http.ResponseWriter, req *http.Request,
 	return &out, nil
 }
 
-func (s *HTTPServer) namespaceDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
+func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceDeleteRequest{
 		Name:             name,
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},

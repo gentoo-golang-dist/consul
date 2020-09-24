@@ -46,7 +46,7 @@ func (_ *MockPinger) Ping(_ string, _ string, _ net.Addr) (bool, error) {
 
 func TestEntServer_canMultiplex(t *testing.T) {
 	s := Server{config: &Config{Datacenter: "dc1"}}
-	s.router = router.NewRouter(nil, "dc1", "s1")
+	s.router = router.NewRouter(nil, "dc1", "s1", nil)
 	cluster := &MockCluster{members: []serf.Member{
 		{Tags: map[string]string{"role": "consul", "dc": "dc2", "build": "1.7.2", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.1")},
 		{Tags: map[string]string{"role": "consul", "dc": "dc3", "build": "1.7.3", "vsn": "2", "port": "8300"}, Addr: net.ParseIP("127.0.0.2")},

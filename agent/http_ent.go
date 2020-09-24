@@ -48,7 +48,7 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 }
 
 // enterpriseHandler adds enterprise-only functionality to the set of http handlers
-func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
+func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 	if !s.canUseAuditLogging() {
 		return next
 	}
@@ -75,7 +75,7 @@ func (s *HTTPServer) enterpriseHandler(next http.Handler) http.Handler {
 
 // canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
 // has a valid license.
-func (s *HTTPServer) canUseAuditLogging() bool {
+func (s *HTTPHandlers) canUseAuditLogging() bool {
 	// Short circuit if we don't have a valid license configured
 	if err := s.agent.delegate.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
 		return false
@@ -84,7 +84,7 @@ func (s *HTTPServer) canUseAuditLogging() bool {
 	return s.agent.config.AuditEnabled
 }
 
-func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
+func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
 	ns := ""
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
 		ns = headerNS
@@ -96,7 +96,7 @@ func (s *HTTPServer) parseEntMetaNS(req *http.Request) string {
 	return ns
 }
 
-func (s *HTTPServer) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	ns := s.parseEntMetaNS(req)
 	if ns == pbnamespace.WildcardName {
 		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
@@ -106,12 +106,12 @@ func (s *HTTPServer) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.
 	return nil
 }
 
-func (s *HTTPServer) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	entMeta.Namespace = s.parseEntMetaNS(req)
 	return nil
 }
 
-func (s *HTTPServer) validateEnterpriseIntentionNamespace(logName, ns string, wildOK bool) error {
+func (s *HTTPHandlers) validateEnterpriseIntentionNamespace(logName, ns string, wildOK bool) error {
 	if ns == structs.WildcardSpecifier {
 		if wildOK {
 			return nil
@@ -122,18 +122,18 @@ func (s *HTTPServer) validateEnterpriseIntentionNamespace(logName, ns string, wi
 	return nil
 }
 
-func (s *HTTPServer) rewordUnknownEnterpriseFieldError(err error) error {
+func (s *HTTPHandlers) rewordUnknownEnterpriseFieldError(err error) error {
 	return err
 }
 
-func (s *HTTPServer) addEnterpriseUIENVVars(vars map[string]interface{}) {
+func (s *HTTPHandlers) addEnterpriseUIENVVars(vars map[string]interface{}) {
 	vars["CONSUL_NSPACES_ENABLED"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
 	vars["CONSUL_SSO_ENABLED"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
 }
 
 // auditReq takes an http request, builds an event payload, writes the event, and returns the payload for use in
 //  downstream events.
-func (s *HTTPServer) auditReq(req *http.Request) interface{} {
+func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	payload := event.AuditPayload{
 		Version:   event.V1,
 		Type:      event.HTTPEvent,
@@ -179,7 +179,7 @@ func (s *HTTPServer) auditReq(req *http.Request) interface{} {
 }
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
-func (s *HTTPServer) auditResp(reqPayload interface{}, httpCode int) {
+func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
 	// Convert the response struct because we return nil in oss
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
@@ -220,7 +220,7 @@ func (s *HTTPServer) auditResp(reqPayload interface{}, httpCode int) {
 
 // getAuditAuth takes a secretID and attempts to resolve it via the agent's ACLResolver. We then serialize everything
 // into a struct that can be attached to the audit event payload.
-func (s *HTTPServer) getAuditAuth(secretID string) event.Auth {
+func (s *HTTPHandlers) getAuditAuth(secretID string) event.Auth {
 	var auth event.Auth
 	var errStr string
 

@@ -520,7 +520,7 @@ func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
 	}
 }
 
-func makeTestNamespacedSession(t *testing.T, srv *HTTPServer, ns string) string {
+func makeTestNamespacedSession(t *testing.T, srv *HTTPHandlers, ns string) string {
 	t.Helper()
 
 	url := "/v1/session/create"
@@ -536,7 +536,7 @@ func makeTestNamespacedSession(t *testing.T, srv *HTTPServer, ns string) string 
 	return sessResp.ID
 }
 
-func makeTestNamespacedSessionDelete(t *testing.T, srv *HTTPServer, ns string) string {
+func makeTestNamespacedSessionDelete(t *testing.T, srv *HTTPHandlers, ns string) string {
 	// Create Session with delete behavior
 	body := bytes.NewBuffer(nil)
 	enc := json.NewEncoder(body)
@@ -559,7 +559,7 @@ func makeTestNamespacedSessionDelete(t *testing.T, srv *HTTPServer, ns string) s
 	return sessResp.ID
 }
 
-func makeTestNamespacedSessionTTL(t *testing.T, srv *HTTPServer, ttl string, ns string) string {
+func makeTestNamespacedSessionTTL(t *testing.T, srv *HTTPHandlers, ttl string, ns string) string {
 	// Create Session with TTL
 	body := bytes.NewBuffer(nil)
 	enc := json.NewEncoder(body)

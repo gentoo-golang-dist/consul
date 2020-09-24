@@ -62,7 +62,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 		KVMaxValueSize: 12345678,
 		Datacenter:     "dc1",
 	}
-	srv := HTTPServer{agent: &Agent{config: &cfg}}
+	srv := HTTPHandlers{agent: &Agent{config: &cfg}}
 	converted, _, ok := srv.convertOps(resp, req)
 	require.True(t, ok)
 
