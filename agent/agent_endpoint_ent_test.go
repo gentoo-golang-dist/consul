@@ -409,7 +409,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 	req.Header.Add("X-Consul-Token", webReadFoo.SecretID)
 	resp = httptest.NewRecorder()
 	_, err = a.srv.AgentService(resp, req)
-	require.Equal(t, err, acl.ErrPermissionDenied)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// retrieve the web service from ns bar with the right token
 	req, err = http.NewRequest("GET", "/v1/agent/service/web?ns=bar", nil)
@@ -566,7 +566,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	raw, err = a.srv.AgentRegisterService(resp, req)
 	require.Error(t, err)
 	require.Nil(t, raw)
-	require.Equal(t, err, acl.ErrPermissionDenied)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// ensure wildcard meta cannot be used
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
@@ -590,7 +590,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	raw, err = a.srv.AgentDeregisterService(resp, req)
 	require.Error(t, err)
 	require.Nil(t, raw)
-	require.Equal(t, err, acl.ErrPermissionDenied)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// now deregister with permissions
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
@@ -693,7 +693,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	resp = httptest.NewRecorder()
 	raw, err = a.srv.AgentServiceMaintenance(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 	require.Nil(t, raw)
 
 	verifyServiceState(t, "foo", false)
@@ -1025,7 +1025,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	raw, err = a.srv.AgentDeregisterCheck(resp, req)
 	require.Nil(t, raw)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// now actually deregister
 	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
@@ -1108,7 +1108,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 
 		raw, err := exec(a.srv, resp, req)
 		require.Nil(t, raw)
-		require.Equal(t, acl.ErrPermissionDenied, err)
+		require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 	}
 
 	wrongNamespace := func(t *testing.T, method, part string, exec func(*HTTPHandlers, http.ResponseWriter, *http.Request) (interface{}, error)) {
