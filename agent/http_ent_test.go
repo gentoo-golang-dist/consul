@@ -39,7 +39,7 @@ func TestParseEntMeta(t *testing.T) {
 	}
 
 	for _, tc := range tt {
-		srv := HTTPServer{}
+		srv := HTTPHandlers{}
 
 		url, err := url.Parse(tc.url)
 		if err != nil {

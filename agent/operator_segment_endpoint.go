@@ -10,7 +10,7 @@ import (
 )
 
 // OperatorSegmentList lists the available network segments
-func (s *HTTPServer) OperatorSegmentList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) OperatorSegmentList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	if err := s.agent.delegate.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
 		return nil, err
 	}

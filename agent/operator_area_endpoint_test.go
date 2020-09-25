@@ -170,7 +170,7 @@ func TestOperator_AreaUpdate(t *testing.T) {
 	})
 }
 
-func populateAreas(t *testing.T, srv *HTTPServer, n int) map[types.AreaID]struct{} {
+func populateAreas(t *testing.T, srv *HTTPHandlers, n int) map[types.AreaID]struct{} {
 	ids := make(map[types.AreaID]struct{})
 	for i := 0; i < n; i++ {
 		args := structs.AreaRequest{

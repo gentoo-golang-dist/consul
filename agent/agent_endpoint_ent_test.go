@@ -409,7 +409,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 	req.Header.Add("X-Consul-Token", webReadFoo.SecretID)
 	resp = httptest.NewRecorder()
 	_, err = a.srv.AgentService(resp, req)
-	require.Equal(t, err, acl.ErrPermissionDenied)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// retrieve the web service from ns bar with the right token
 	req, err = http.NewRequest("GET", "/v1/agent/service/web?ns=bar", nil)
@@ -566,7 +566,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	raw, err = a.srv.AgentRegisterService(resp, req)
 	require.Error(t, err)
 	require.Nil(t, raw)
-	require.Equal(t, err, acl.ErrPermissionDenied)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// ensure wildcard meta cannot be used
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
@@ -590,7 +590,7 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 	raw, err = a.srv.AgentDeregisterService(resp, req)
 	require.Error(t, err)
 	require.Nil(t, raw)
-	require.Equal(t, err, acl.ErrPermissionDenied)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// now deregister with permissions
 	req, err = http.NewRequest("DELETE", "/v1/agent/service/deregister/web", nil)
@@ -693,7 +693,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	resp = httptest.NewRecorder()
 	raw, err = a.srv.AgentServiceMaintenance(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 	require.Nil(t, raw)
 
 	verifyServiceState(t, "foo", false)
@@ -1025,7 +1025,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	raw, err = a.srv.AgentDeregisterCheck(resp, req)
 	require.Nil(t, raw)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrPermissionDenied, err)
+	require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 
 	// now actually deregister
 	req, err = http.NewRequest("DELETE", "/v1/agent/check/deregister/api:health", nil)
@@ -1083,7 +1083,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	require.Nil(t, raw)
 	require.NoError(t, err)
 
-	wildcardNotAccepted := func(t *testing.T, method, part string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+	wildcardNotAccepted := func(t *testing.T, method, part string, exec func(*HTTPHandlers, http.ResponseWriter, *http.Request) (interface{}, error)) {
 		t.Helper()
 		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
 		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
@@ -1097,7 +1097,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		require.Equal(t, BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}, err)
 	}
 
-	permissionDenied := func(t *testing.T, method, part string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+	permissionDenied := func(t *testing.T, method, part string, exec func(*HTTPHandlers, http.ResponseWriter, *http.Request) (interface{}, error)) {
 		t.Helper()
 		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
 		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
@@ -1108,10 +1108,10 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 
 		raw, err := exec(a.srv, resp, req)
 		require.Nil(t, raw)
-		require.Equal(t, acl.ErrPermissionDenied, err)
+		require.True(t, acl.IsErrPermissionDenied(err), "%v", err)
 	}
 
-	wrongNamespace := func(t *testing.T, method, part string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+	wrongNamespace := func(t *testing.T, method, part string, exec func(*HTTPHandlers, http.ResponseWriter, *http.Request) (interface{}, error)) {
 		t.Helper()
 		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
 		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "critical"}`)))
@@ -1126,7 +1126,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		require.Contains(t, err.Error(), "Unknown check \"bar/web:health\"")
 	}
 
-	updateSuccess := func(t *testing.T, method, part, status string, exec func(*HTTPServer, http.ResponseWriter, *http.Request) (interface{}, error)) {
+	updateSuccess := func(t *testing.T, method, part, status string, exec func(*HTTPHandlers, http.ResponseWriter, *http.Request) (interface{}, error)) {
 		t.Helper()
 		url := fmt.Sprintf("/v1/agent/check/%s/web:health", part)
 		req, err := http.NewRequest(method, url, bytes.NewReader([]byte(`{"Status": "`+status+`"}`)))
@@ -1145,28 +1145,28 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	}
 
 	// no wildcard meta allowed
-	wildcardNotAccepted(t, "GET", "pass", (*HTTPServer).AgentCheckPass)
-	wildcardNotAccepted(t, "GET", "warn", (*HTTPServer).AgentCheckWarn)
-	wildcardNotAccepted(t, "GET", "fail", (*HTTPServer).AgentCheckFail)
-	wildcardNotAccepted(t, "PUT", "update", (*HTTPServer).AgentCheckUpdate)
+	wildcardNotAccepted(t, "GET", "pass", (*HTTPHandlers).AgentCheckPass)
+	wildcardNotAccepted(t, "GET", "warn", (*HTTPHandlers).AgentCheckWarn)
+	wildcardNotAccepted(t, "GET", "fail", (*HTTPHandlers).AgentCheckFail)
+	wildcardNotAccepted(t, "PUT", "update", (*HTTPHandlers).AgentCheckUpdate)
 
 	// namespaced acls enforced properly
-	permissionDenied(t, "GET", "pass", (*HTTPServer).AgentCheckPass)
-	permissionDenied(t, "GET", "warn", (*HTTPServer).AgentCheckWarn)
-	permissionDenied(t, "GET", "fail", (*HTTPServer).AgentCheckFail)
-	permissionDenied(t, "PUT", "update", (*HTTPServer).AgentCheckUpdate)
+	permissionDenied(t, "GET", "pass", (*HTTPHandlers).AgentCheckPass)
+	permissionDenied(t, "GET", "warn", (*HTTPHandlers).AgentCheckWarn)
+	permissionDenied(t, "GET", "fail", (*HTTPHandlers).AgentCheckFail)
+	permissionDenied(t, "PUT", "update", (*HTTPHandlers).AgentCheckUpdate)
 
 	// attempt to update the TTL check status for check in another namespace
-	wrongNamespace(t, "GET", "pass", (*HTTPServer).AgentCheckPass)
-	wrongNamespace(t, "GET", "warn", (*HTTPServer).AgentCheckWarn)
-	wrongNamespace(t, "GET", "fail", (*HTTPServer).AgentCheckFail)
-	wrongNamespace(t, "PUT", "update", (*HTTPServer).AgentCheckUpdate)
+	wrongNamespace(t, "GET", "pass", (*HTTPHandlers).AgentCheckPass)
+	wrongNamespace(t, "GET", "warn", (*HTTPHandlers).AgentCheckWarn)
+	wrongNamespace(t, "GET", "fail", (*HTTPHandlers).AgentCheckFail)
+	wrongNamespace(t, "PUT", "update", (*HTTPHandlers).AgentCheckUpdate)
 
 	// successful updates
-	updateSuccess(t, "GET", "pass", "passing", (*HTTPServer).AgentCheckPass)
-	updateSuccess(t, "GET", "warn", "warning", (*HTTPServer).AgentCheckWarn)
-	updateSuccess(t, "GET", "fail", "critical", (*HTTPServer).AgentCheckFail)
-	updateSuccess(t, "PUT", "update", "passing", (*HTTPServer).AgentCheckUpdate)
+	updateSuccess(t, "GET", "pass", "passing", (*HTTPHandlers).AgentCheckPass)
+	updateSuccess(t, "GET", "warn", "warning", (*HTTPHandlers).AgentCheckWarn)
+	updateSuccess(t, "GET", "fail", "critical", (*HTTPHandlers).AgentCheckFail)
+	updateSuccess(t, "PUT", "update", "passing", (*HTTPHandlers).AgentCheckUpdate)
 }
 
 func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {

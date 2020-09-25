@@ -13,7 +13,7 @@ import (
 // POST /v1/acl/oidc/auth-url
 //
 // Request an authorization URL to start an OIDC login flow.
-func (s *HTTPServer) ACLOIDCAuthURL(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) ACLOIDCAuthURL(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	if s.checkACLDisabled(resp, req) {
 		return nil, nil
 	}
@@ -42,7 +42,7 @@ func (s *HTTPServer) ACLOIDCAuthURL(resp http.ResponseWriter, req *http.Request)
 // GET /v1/acl/oidc/callback
 //
 // Callback endpoint to complete an OIDC login.
-func (s *HTTPServer) ACLOIDCCallback(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) ACLOIDCCallback(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	if s.checkACLDisabled(resp, req) {
 		return nil, nil
 	}

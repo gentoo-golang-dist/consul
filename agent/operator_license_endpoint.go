@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/consul/api"
 )
 
-func (s *HTTPServer) operatorLicenseReset(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) operatorLicenseReset(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.LicenseResetRequest
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
@@ -28,7 +28,7 @@ func (s *HTTPServer) operatorLicenseReset(resp http.ResponseWriter, req *http.Re
 	return reply, nil
 }
 
-func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) operatorLicensePut(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.LicensePutRequest
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
@@ -57,7 +57,7 @@ func (s *HTTPServer) operatorLicensePut(resp http.ResponseWriter, req *http.Requ
 	return reply, nil
 }
 
-func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) operatorLicenseGet(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args structs.LicenseGetRequest
 	s.parseDC(req, &args.Datacenter)
 	s.parseToken(req, &args.Token)
@@ -80,7 +80,7 @@ func (s *HTTPServer) operatorLicenseGet(resp http.ResponseWriter, req *http.Requ
 	}
 }
 
-func (s *HTTPServer) OperatorLicenseGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) OperatorLicenseGeneral(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	switch req.Method {
 	case "PUT":
 		return s.operatorLicensePut(resp, req)
