@@ -10,13 +10,16 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/go-version"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func makeSegment(name string) NetworkSegment {
+func makeSegment(name string, port int) NetworkSegment {
 	segment := NetworkSegment{
 		Name:      name,
 		Bind:      "127.0.0.1",
@@ -24,7 +27,7 @@ func makeSegment(name string) NetworkSegment {
 	}
 	segment.SerfConfig = lib.SerfDefaultConfig()
 	segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
-	segment.SerfConfig.MemberlistConfig.BindPort = 0
+	segment.SerfConfig.MemberlistConfig.BindPort = port
 	segment.SerfConfig.MemberlistConfig.SuspicionMult = 2
 	segment.SerfConfig.MemberlistConfig.ProbeTimeout = 50 * time.Millisecond
 	segment.SerfConfig.MemberlistConfig.ProbeInterval = 100 * time.Millisecond
@@ -36,6 +39,9 @@ func TestSegment_KeyringOperation(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
+	segPort := freeport.MustTake(1)
+	defer freeport.Return(segPort)
+
 	key1 := "H1dfkSZOVnP/JUnaBfTzXg=="
 	keyBytes1, err := base64.StdEncoding.DecodeString(key1)
 	if err != nil {
@@ -45,7 +51,7 @@ func TestSegment_KeyringOperation(t *testing.T) {
 		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.SerfWANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.Segments = []NetworkSegment{
-			makeSegment("alpha"),
+			makeSegment("alpha", segPort[0]),
 		}
 
 	})
@@ -97,19 +103,25 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 	defer func() { minSegmentAddrRPCVersion = old }()
 
 	// Set up two servers with segments.
-	configFn := func(c *Config) {
-		c.Segments = []NetworkSegment{
-			makeSegment("alpha"),
-			makeSegment("beta"),
-			makeSegment("gamma"),
+	configFn := func(t *testing.T) func(c *Config) {
+		segPorts := freeport.MustTake(3)
+		t.Cleanup(func() {
+			freeport.Return(segPorts)
+		})
+		return func(c *Config) {
+			c.Segments = []NetworkSegment{
+				makeSegment("alpha", segPorts[0]),
+				makeSegment("beta", segPorts[1]),
+				makeSegment("gamma", segPorts[2]),
+			}
 		}
 	}
-	dir1, s1 := testServerWithConfig(t, configFn)
+	dir1, s1 := testServerWithConfig(t, configFn(t))
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
 	dir2, s2 := testServerWithConfig(t, func(conf *Config) {
-		configFn(conf)
+		configFn(t)(conf)
 		conf.Bootstrap = false
 	})
 	defer os.RemoveAll(dir2)
@@ -136,23 +148,29 @@ func TestSegment_Reconcile(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	configFn := func(c *Config) {
-		c.Bootstrap = false
-		c.BootstrapExpect = 3
-		c.Segments = []NetworkSegment{
-			makeSegment("alpha"),
+	segPorts := freeport.MustTake(3)
+	defer freeport.Return(segPorts)
+
+	configFn := func(port int) func(c *Config) {
+		return func(c *Config) {
+			c.Build = "1.7.3" // Ensure we can use Operator.SegmentAddr capability
+			c.Bootstrap = false
+			c.BootstrapExpect = 3
+			c.Segments = []NetworkSegment{
+				makeSegment("alpha", port),
+			}
 		}
 	}
 
-	dir1, s1 := testServerWithConfig(t, configFn)
+	dir1, s1 := testServerWithConfig(t, configFn(segPorts[0]))
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 
-	dir2, s2 := testServerWithConfig(t, configFn)
+	dir2, s2 := testServerWithConfig(t, configFn(segPorts[1]))
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
 
-	dir3, s3 := testServerWithConfig(t, configFn)
+	dir3, s3 := testServerWithConfig(t, configFn(segPorts[2]))
 	defer os.RemoveAll(dir3)
 	defer s3.Shutdown()
 
@@ -170,7 +188,24 @@ func TestSegment_Reconcile(t *testing.T) {
 	// Now join the servers so we get an election.
 	joinLAN(t, s1, s2)
 	joinLAN(t, s1, s3)
-	waitForLeader(s1, s2)
+	waitForLeader(s1, s2, s3)
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc1")
+	testrpc.WaitForLeader(t, s3.RPC, "dc1")
+
+	retry.Run(t, func(r *retry.R) {
+		m1, err := s1.LANMembersAllSegments()
+		require.NoError(r, err)
+		m2, err := s2.LANMembersAllSegments()
+		require.NoError(r, err)
+		m3, err := s3.LANMembersAllSegments()
+		require.NoError(r, err)
+
+		assert.Equal(r, 4, len(m1))
+		assert.Equal(r, 4, len(m2))
+		assert.Equal(r, 4, len(m3))
+	})
 
 	// Make sure the client gets registered.
 	retry.Run(t, func(r *retry.R) {

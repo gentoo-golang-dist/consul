@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -212,11 +213,14 @@ func TestSegment_UpdateACLAdvertisement(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
+	segPort := freeport.MustTake(1)
+	defer freeport.Return(segPort)
+
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true
 		c.ACLMasterToken = "root"
 		c.Segments = []NetworkSegment{
-			makeSegment("alpha"),
+			makeSegment("alpha", segPort[0]),
 		}
 	})
 	defer os.RemoveAll(dir1)
