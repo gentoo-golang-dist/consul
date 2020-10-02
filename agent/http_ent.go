@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/uiserver"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-uuid"
 )
@@ -124,11 +126,6 @@ func (s *HTTPHandlers) validateEnterpriseIntentionNamespace(logName, ns string, 
 
 func (s *HTTPHandlers) rewordUnknownEnterpriseFieldError(err error) error {
 	return err
-}
-
-func (s *HTTPHandlers) addEnterpriseUIENVVars(vars map[string]interface{}) {
-	vars["CONSUL_NSPACES_ENABLED"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
-	vars["CONSUL_SSO_ENABLED"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
 }
 
 // auditReq takes an http request, builds an event payload, writes the event, and returns the payload for use in
@@ -291,4 +288,14 @@ func redactTokens(params map[string][]string) map[string][]string {
 func isMachineEndpoint(endpoint string) bool {
 	return strings.Contains(endpoint, "/status") ||
 		strings.Contains(endpoint, "/acl/replication")
+}
+
+// uiTemplateDataTransform returns an options uiserver.UIDataTransform to allow
+// altering UI data in enterprise.
+func (s *HTTPHandlers) uiTemplateDataTransform() uiserver.UIDataTransform {
+	return func(cfg *config.RuntimeConfig, data map[string]interface{}) error {
+		data["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
+		data["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
+		return nil
+	}
 }

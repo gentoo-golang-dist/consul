@@ -4,10 +4,12 @@ package agent
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseEntMeta(t *testing.T) {
@@ -57,5 +59,24 @@ func TestParseEntMeta(t *testing.T) {
 			t.Fatalf("bad namespace, expected %s, got %s", tc.expect, meta.Namespace)
 		}
 	}
+}
 
+// TestWebUIEntEnv is more-or-less a copy of TestEnableWebUI but just
+// validates that the plumbing worked for setting the enterprise-only ENV
+// variables in the UI.
+func TestWebUIEntEnv(t *testing.T) {
+	t.Parallel()
+	a := NewTestAgent(t, `
+		ui_config {
+			enabled = true
+		}
+	`)
+	defer a.Shutdown()
+
+	req, _ := http.NewRequest("GET", "/ui/", nil)
+	resp := httptest.NewRecorder()
+	a.srv.handler(true).ServeHTTP(resp, req)
+	require.Equal(t, http.StatusOK, resp.Code)
+
+	require.Contains(t, resp.Body.String(), `%22CONSUL_NSPACES_ENABLED%22%3Atrue`)
 }
