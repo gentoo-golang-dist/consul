@@ -183,7 +183,7 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 		raw, err := a.srv.UIServices(resp, req)
 		require.NoError(t, err)
 
-		services, ok := raw.([]*ServiceSummary)
+		services, ok := raw.([]*ServiceListingSummary)
 		require.True(t, ok)
 
 		require.Len(t, services, 3)
@@ -209,7 +209,7 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 		raw, err := a.srv.UIServices(resp, req)
 		require.NoError(t, err)
 
-		services, ok := raw.([]*ServiceSummary)
+		services, ok := raw.([]*ServiceListingSummary)
 		require.True(t, ok)
 
 		require.Len(t, services, 5)
