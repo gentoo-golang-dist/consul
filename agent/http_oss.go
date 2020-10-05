@@ -69,7 +69,7 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 	return next
 }
 
-// uiTemplateDataTransform returns an options uiserver.UIDataTransform to allow
+// uiTemplateDataTransform returns an optional uiserver.UIDataTransform to allow
 // altering UI data in enterprise.
 func (s *HTTPHandlers) uiTemplateDataTransform() uiserver.UIDataTransform {
 	return nil

@@ -290,7 +290,7 @@ func isMachineEndpoint(endpoint string) bool {
 		strings.Contains(endpoint, "/acl/replication")
 }
 
-// uiTemplateDataTransform returns an options uiserver.UIDataTransform to allow
+// uiTemplateDataTransform returns an optional uiserver.UIDataTransform to allow
 // altering UI data in enterprise.
 func (s *HTTPHandlers) uiTemplateDataTransform() uiserver.UIDataTransform {
 	return func(cfg *config.RuntimeConfig, data map[string]interface{}) error {
