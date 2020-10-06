@@ -458,11 +458,17 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 	})
 }
 
-func TestEnterprise_IntentionsMatch_basic(t *testing.T) {
+func TestEnterprise_IntentionMatch_basic(t *testing.T) {
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	for _, ns := range []string{"foo", "bar"} {
+		_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", ns, nil)
+		require.NoError(t, err)
+	}
 
 	// Create some intentions
 	{
@@ -522,11 +528,17 @@ func TestEnterprise_IntentionsMatch_basic(t *testing.T) {
 	require.Equal(t, expected, actual)
 }
 
-func TestIntentionsCheck_Enterprise_basic(t *testing.T) {
+func TestEnterprise_IntentionCheck_basic(t *testing.T) {
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	for _, ns := range []string{"foo", "bar"} {
+		_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", ns, nil)
+		require.NoError(t, err)
+	}
 
 	// Create some intentions
 	{
@@ -645,6 +657,125 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		allowed, err := doCheck("", fooToken.SecretID, "s3", "s4")
 		require.NoError(t, err)
 		require.True(t, allowed)
+	})
+}
+
+func TestEnterprise_IntentionPutExact(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// insert test namespaces
+	for _, ns := range []string{"foo", "bar"} {
+		_, err := upsertTestNamespace(a.RPC, "", "dc1", ns, nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("success", func(t *testing.T) {
+		ixn := structs.TestIntention(t)
+		ixn.SourceNS = "foo"
+		ixn.SourceName = "oof"
+		ixn.DestinationNS = "bar"
+		ixn.DestinationName = "rab"
+		req, err := http.NewRequest("PUT", "/v1/connect/intentions?source=foo/oof&destination=bar/rab", jsonReader(ixn))
+		require.NoError(t, err)
+
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.IntentionExact(resp, req)
+		require.NoError(t, err)
+		require.True(t, obj.(bool))
+
+		// Read the value
+		{
+			req := &structs.IntentionQueryRequest{
+				Datacenter: "dc1",
+				Exact:      ixn.ToExact(),
+			}
+
+			var resp structs.IndexedIntentions
+			require.NoError(t, a.RPC("Intention.Get", req, &resp))
+			require.Len(t, resp.Intentions, 1)
+			actual := resp.Intentions[0]
+			require.Equal(t, "foo", actual.SourceNS)
+			require.Equal(t, "oof", actual.SourceName)
+			require.Equal(t, "bar", actual.DestinationNS)
+			require.Equal(t, "rab", actual.DestinationName)
+			require.Empty(t, actual.ID) // new style
+		}
+	})
+}
+
+func TestEnterprise_IntentionDeleteExact(t *testing.T) {
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// insert test namespaces
+	for _, ns := range []string{"foo", "bar"} {
+		_, err := upsertTestNamespace(a.RPC, "", "dc1", ns, nil)
+		require.NoError(t, err)
+	}
+
+	ixn := structs.TestIntention(t)
+	ixn.SourceNS = "foo"
+	ixn.SourceName = "oof"
+	ixn.DestinationNS = "bar"
+	ixn.DestinationName = "rab"
+
+	exact := ixn.ToExact()
+
+	// Create an intention directly
+	{
+		req := structs.IntentionRequest{
+			Datacenter: "dc1",
+			Op:         structs.IntentionOpUpsert,
+			Intention:  ixn,
+		}
+		var ignored string
+		require.NoError(t, a.RPC("Intention.Apply", &req, &ignored))
+	}
+
+	// Sanity check that the intention exists
+	{
+		req := &structs.IntentionQueryRequest{
+			Datacenter: "dc1",
+			Exact:      exact,
+		}
+		var resp structs.IndexedIntentions
+		require.NoError(t, a.RPC("Intention.Get", req, &resp))
+		require.Len(t, resp.Intentions, 1)
+		actual := resp.Intentions[0]
+		require.Equal(t, "foo", actual.SourceNS)
+		require.Equal(t, "oof", actual.SourceName)
+		require.Equal(t, "bar", actual.DestinationNS)
+		require.Equal(t, "rab", actual.DestinationName)
+		require.Empty(t, actual.ID) // new style
+	}
+
+	t.Run("success", func(t *testing.T) {
+		// Delete the intention
+		req, err := http.NewRequest("DELETE", "/v1/connect/intentions/exact?source=foo/oof&destination=bar/rab", nil)
+		require.NoError(t, err)
+
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.IntentionExact(resp, req)
+		require.NoError(t, err)
+		require.Equal(t, true, obj)
+
+		// Verify the intention is gone
+		{
+			req := &structs.IntentionQueryRequest{
+				Datacenter: "dc1",
+				Exact:      exact,
+			}
+			var resp structs.IndexedIntentions
+			err := a.RPC("Intention.Get", req, &resp)
+			testutil.RequireErrorContains(t, err, "not found")
+		}
 	})
 }
 
@@ -847,7 +978,7 @@ func createTestIntentions(t *testing.T, a *TestAgent, rest ...string) {
 func resetIntentions(t *testing.T, a *TestAgent) {
 	t.Helper()
 	entMeta := structs.WildcardEnterpriseMeta()
-	args := structs.DCSpecificRequest{
+	args := structs.IntentionListRequest{
 		Datacenter:     "dc1",
 		EnterpriseMeta: *entMeta,
 	}
@@ -867,67 +998,57 @@ func resetIntentions(t *testing.T, a *TestAgent) {
 	}
 }
 
-func TestEnterprise_ParseIntentionMatchEntry(t *testing.T) {
+func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 	cases := []struct {
-		Namespace string
-		Input     string
-		Expected  structs.IntentionMatchEntry
-		Err       bool
+		Namespace                string
+		Input                    string
+		ExpectedNS, ExpectedName string
+		Err                      bool
 	}{
 		{
 			"",
 			"foo",
-			structs.IntentionMatchEntry{
-				Name: "foo",
-			},
+			"", "foo",
 			false,
 		},
 		{
 			"default",
 			"foo",
-			structs.IntentionMatchEntry{
-				Namespace: "default",
-				Name:      "foo",
-			},
+			"default", "foo",
 			false,
 		},
 		{
 			"blah",
 			"foo",
-			structs.IntentionMatchEntry{
-				Namespace: "blah",
-				Name:      "foo",
-			},
+			"blah", "foo",
 			false,
 		},
 		{
 			"default",
 			"foo/bar",
-			structs.IntentionMatchEntry{
-				Namespace: "foo",
-				Name:      "bar",
-			},
+			"foo", "bar",
 			false,
 		},
 		{
 			"default",
 			"foo/bar/baz",
-			structs.IntentionMatchEntry{},
+			"", "",
 			true,
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.Input, func(t *testing.T) {
-			assert := assert.New(t)
 			entMeta := &structs.EnterpriseMeta{Namespace: tc.Namespace}
-			actual, err := parseIntentionMatchEntry(tc.Input, entMeta)
-			assert.Equal(err != nil, tc.Err, err)
-			if err != nil {
-				return
-			}
+			ns, name, err := parseIntentionStringComponent(tc.Input, entMeta)
+			if tc.Err {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
 
-			assert.Equal(tc.Expected, actual)
+				assert.Equal(t, tc.ExpectedNS, ns)
+				assert.Equal(t, tc.ExpectedName, name)
+			}
 		})
 	}
 }

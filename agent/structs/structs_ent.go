@@ -81,7 +81,7 @@ func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 		return
 	}
 
-	// ovewrite the namespace if its empty
+	// overwrite the namespace if its empty
 	if m.Namespace == "" {
 		m.Namespace = other.Namespace
 	}
@@ -92,7 +92,7 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 		return
 	}
 
-	// ovewrite the namespace if its empty and the new ns isn't the wildcard
+	// overwrite the namespace if its empty and the new ns isn't the wildcard
 	if m.Namespace == "" && other.Namespace != pbnamespace.WildcardName {
 		m.Namespace = other.Namespace
 	}

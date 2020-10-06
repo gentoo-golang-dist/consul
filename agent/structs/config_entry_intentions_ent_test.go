@@ -1,0 +1,413 @@
+// +build consulent
+
+package structs
+
+import (
+	"testing"
+	"time"
+
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
+	type testcase struct {
+		entry        *ServiceIntentionsConfigEntry
+		legacy       bool
+		normalizeErr string
+		validateErr  string
+		// check is called between normalize and validate
+		check func(t *testing.T, entry *ServiceIntentionsConfigEntry)
+	}
+
+	defaultMeta := DefaultEnterpriseMeta()
+
+	cases := map[string]testcase{
+		"dest namespace has partial wildcard": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "foo*",
+				},
+			},
+			validateErr: `Namespace: wildcard character '*' cannot be used with partial values`,
+		},
+		"dest namespace is wild but name is not": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind:           ServiceIntentions,
+				Name:           "test",
+				EnterpriseMeta: *WildcardEnterpriseMeta(),
+			},
+			validateErr: `Name: exact value cannot follow wildcard namespace`,
+		},
+		"source namespace has partial wildcard": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name: "foo*",
+						EnterpriseMeta: EnterpriseMeta{
+							Namespace: "foo*",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Namespace: wildcard character '*' cannot be used with partial values`,
+		},
+		"source namespace is wild but name is not": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:           "foo",
+						EnterpriseMeta: *WildcardEnterpriseMeta(),
+						Action:         IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Name: exact value cannot follow wildcard namespace`,
+		},
+		"empty namespaces become default": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:   "foo",
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
+				assert.Equal(t, *defaultMeta, entry.EnterpriseMeta)
+				assert.Equal(t, []*SourceIntention{
+					{
+						Name:           "foo",
+						EnterpriseMeta: *defaultMeta,
+						Action:         IntentionActionAllow,
+						Precedence:     9,
+						Type:           IntentionSourceConsul,
+					},
+				}, entry.Sources)
+			},
+		},
+		"namespaces are lowercased": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "BAR",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Namespace: "BAZ",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
+				assert.Equal(t, EnterpriseMeta{Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, []*SourceIntention{
+					{
+						Name:           "foo",
+						EnterpriseMeta: EnterpriseMeta{Namespace: "baz"},
+						Action:         IntentionActionAllow,
+						Precedence:     9,
+						Type:           IntentionSourceConsul,
+					},
+				}, entry.Sources)
+			},
+		},
+		"sources inherit the namespaces of the destination": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "bar",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						// omitted namespace
+						Action: IntentionActionAllow,
+					},
+					{
+						Name: "gir",
+						EnterpriseMeta: EnterpriseMeta{
+							Namespace: "default", // explicitly default
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
+				assert.Equal(t, EnterpriseMeta{Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, []*SourceIntention{
+					{
+						Name:           "foo",
+						EnterpriseMeta: EnterpriseMeta{Namespace: "bar"},
+						Action:         IntentionActionAllow,
+						Precedence:     9,
+						Type:           IntentionSourceConsul,
+					},
+					{
+						Name:           "gir",
+						EnterpriseMeta: EnterpriseMeta{Namespace: "default"},
+						Action:         IntentionActionAllow,
+						Precedence:     9,
+						Type:           IntentionSourceConsul,
+					},
+				}, entry.Sources)
+			},
+		},
+	}
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			var err error
+			if tc.legacy {
+				err = tc.entry.LegacyNormalize()
+			} else {
+				err = tc.entry.Normalize()
+			}
+			if tc.normalizeErr != "" {
+				// require.Error(t, err)
+				// require.Contains(t, err.Error(), tc.normalizeErr)
+				testutil.RequireErrorContains(t, err, tc.normalizeErr)
+				return
+			}
+			require.NoError(t, err)
+
+			if tc.check != nil {
+				tc.check(t, tc.entry)
+			}
+
+			if tc.legacy {
+				err = tc.entry.LegacyValidate()
+			} else {
+				err = tc.entry.Validate()
+			}
+			if tc.validateErr != "" {
+				// require.Error(t, err)
+				// require.Contains(t, err.Error(), tc.validateErr)
+				testutil.RequireErrorContains(t, err, tc.validateErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestEnterprise_MigrateIntentions(t *testing.T) {
+	type testcase struct {
+		in     Intentions
+		expect []*ServiceIntentionsConfigEntry
+	}
+
+	legacyIDs := []string{
+		generateUUID(),
+		generateUUID(),
+		generateUUID(),
+	}
+
+	// defaultMeta := DefaultEnterpriseMeta()
+
+	anyTime := time.Now().UTC()
+
+	cases := map[string]testcase{
+		"nil": {},
+		"one": {
+			in: Intentions{
+				{
+					ID:              legacyIDs[0],
+					Description:     "desc",
+					SourceNS:        "gir",
+					SourceName:      "foo",
+					DestinationNS:   "zim",
+					DestinationName: "bar",
+					SourceType:      IntentionSourceConsul,
+					Action:          IntentionActionAllow,
+					Meta: map[string]string{
+						"key1": "val1",
+					},
+					Precedence: 9,
+					CreatedAt:  anyTime,
+					UpdatedAt:  anyTime,
+				},
+			},
+			expect: []*ServiceIntentionsConfigEntry{
+				{
+					Kind:           ServiceIntentions,
+					Name:           "bar",
+					EnterpriseMeta: EnterpriseMeta{Namespace: "zim"},
+					Sources: []*SourceIntention{
+						{
+							LegacyID:       legacyIDs[0],
+							Description:    "desc",
+							Name:           "foo",
+							EnterpriseMeta: EnterpriseMeta{Namespace: "gir"},
+							Type:           IntentionSourceConsul,
+							Action:         IntentionActionAllow,
+							LegacyMeta: map[string]string{
+								"key1": "val1",
+							},
+						},
+					},
+				},
+			},
+		},
+		"two in same": {
+			in: Intentions{
+				{
+					ID:              legacyIDs[0],
+					Description:     "desc",
+					SourceNS:        "gir",
+					SourceName:      "foo",
+					DestinationNS:   "zim",
+					DestinationName: "bar",
+					SourceType:      IntentionSourceConsul,
+					Action:          IntentionActionAllow,
+					Meta: map[string]string{
+						"key1": "val1",
+					},
+					Precedence: 9,
+					CreatedAt:  anyTime,
+					UpdatedAt:  anyTime,
+				},
+				{
+					ID:              legacyIDs[1],
+					Description:     "desc2",
+					SourceNS:        "dib",
+					SourceName:      "*",
+					DestinationNS:   "zim",
+					DestinationName: "bar",
+					SourceType:      IntentionSourceConsul,
+					Action:          IntentionActionDeny,
+					Meta: map[string]string{
+						"key2": "val2",
+					},
+					Precedence: 9,
+					CreatedAt:  anyTime,
+					UpdatedAt:  anyTime,
+				},
+			},
+			expect: []*ServiceIntentionsConfigEntry{
+				{
+					Kind:           ServiceIntentions,
+					Name:           "bar",
+					EnterpriseMeta: EnterpriseMeta{Namespace: "zim"},
+					Sources: []*SourceIntention{
+						{
+							LegacyID:       legacyIDs[0],
+							Description:    "desc",
+							Name:           "foo",
+							EnterpriseMeta: EnterpriseMeta{Namespace: "gir"},
+							Type:           IntentionSourceConsul,
+							Action:         IntentionActionAllow,
+							LegacyMeta: map[string]string{
+								"key1": "val1",
+							},
+						},
+						{
+							LegacyID:       legacyIDs[1],
+							Description:    "desc2",
+							Name:           "*",
+							EnterpriseMeta: EnterpriseMeta{Namespace: "dib"},
+							Type:           IntentionSourceConsul,
+							Action:         IntentionActionDeny,
+							LegacyMeta: map[string]string{
+								"key2": "val2",
+							},
+						},
+					},
+				},
+			},
+		},
+		"two in different": {
+			in: Intentions{
+				{
+					ID:              legacyIDs[0],
+					Description:     "desc",
+					SourceName:      "foo",
+					DestinationNS:   "gir",
+					DestinationName: "bar",
+					SourceType:      IntentionSourceConsul,
+					Action:          IntentionActionAllow,
+					Meta: map[string]string{
+						"key1": "val1",
+					},
+					Precedence: 9,
+					CreatedAt:  anyTime,
+					UpdatedAt:  anyTime,
+				},
+				{
+					ID:              legacyIDs[1],
+					Description:     "desc2",
+					SourceName:      "*",
+					DestinationNS:   "zim",
+					DestinationName: "bar",
+					SourceType:      IntentionSourceConsul,
+					Action:          IntentionActionDeny,
+					Meta: map[string]string{
+						"key2": "val2",
+					},
+					Precedence: 9,
+					CreatedAt:  anyTime,
+					UpdatedAt:  anyTime,
+				},
+			},
+			expect: []*ServiceIntentionsConfigEntry{
+				{
+					Kind:           ServiceIntentions,
+					Name:           "bar",
+					EnterpriseMeta: EnterpriseMeta{Namespace: "gir"},
+					Sources: []*SourceIntention{
+						{
+							LegacyID:    legacyIDs[0],
+							Description: "desc",
+							Name:        "foo",
+							Type:        IntentionSourceConsul,
+							Action:      IntentionActionAllow,
+							LegacyMeta: map[string]string{
+								"key1": "val1",
+							},
+						},
+					},
+				},
+				{
+					Kind:           ServiceIntentions,
+					Name:           "bar",
+					EnterpriseMeta: EnterpriseMeta{Namespace: "zim"},
+					Sources: []*SourceIntention{
+						{
+							LegacyID:    legacyIDs[1],
+							Description: "desc2",
+							Name:        "*",
+							Type:        IntentionSourceConsul,
+							Action:      IntentionActionDeny,
+							LegacyMeta: map[string]string{
+								"key2": "val2",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			got := MigrateIntentions(tc.in)
+			require.ElementsMatch(t, tc.expect, got)
+		})
+	}
+}

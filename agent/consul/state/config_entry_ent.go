@@ -59,6 +59,18 @@ func configTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer:      &namespaceIndex{},
 			},
+			"intention-legacy-id": {
+				Name:         "intention-legacy-id",
+				AllowMissing: true,
+				Unique:       true,
+				Indexer:      &ServiceIntentionLegacyIDIndex{},
+			},
+			"intention-source": {
+				Name:         "intention-source",
+				AllowMissing: true,
+				Unique:       false,
+				Indexer:      &ServiceIntentionSourceIndex{},
+			},
 		},
 	}
 }
@@ -82,6 +94,12 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 
 	ns := conf.GetEnterpriseMeta().NamespaceOrDefault()
 
+	if ns == structs.WildcardSpecifier && conf.GetKind() == structs.ServiceIntentions {
+		// The wildcard namespace is currently only permitted to be used for
+		// service-intentions.
+		return nil
+	}
+
 	if err := validateNamespaceExistence(tx, ns); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
 	}
@@ -104,4 +122,24 @@ func getConfigEntryKindsWithTxn(tx ReadTxn,
 		return tx.Get(configTableName, "kind_prefix", kind, "")
 	}
 	return tx.Get(configTableName, "kind", kind, ns)
+}
+
+func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {
+	ns := entMeta.NamespaceOrDefault()
+	nsWild := ns == structs.WildcardSpecifier
+
+	var results structs.Intentions
+	for v := iter.Next(); v != nil; v = iter.Next() {
+		entry := v.(*structs.ServiceIntentionsConfigEntry)
+		for _, src := range entry.Sources {
+			ixn := entry.ToIntention(src)
+			if nsWild || ixn.SourceNS == structs.WildcardSpecifier ||
+				ixn.DestinationNS == structs.WildcardSpecifier ||
+				ixn.SourceNS == ns ||
+				ixn.DestinationNS == ns {
+				results = append(results, ixn)
+			}
+		}
+	}
+	return results
 }

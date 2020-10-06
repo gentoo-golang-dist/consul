@@ -3,18 +3,20 @@
 package state
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/sdk/testutil"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 )
 
 func TestStore_ConfigEntry_DefaultNamespace(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	entry := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
@@ -42,9 +44,141 @@ func TestStore_ConfigEntry_DefaultNamespace(t *testing.T) {
 	require.Equal(expected, result)
 }
 
+func TestStore_ConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
+	s := testConfigStateStore(t)
+
+	// Activate L7 across the board for the test to avoid heartache.
+	require.NoError(t, s.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+		Kind: structs.ProxyDefaults,
+		Name: structs.ProxyConfigGlobal,
+		Config: map[string]interface{}{
+			"protocol": "http",
+		},
+	}, structs.DefaultEnterpriseMeta(),
+	))
+
+	type testcase struct {
+		entry structs.ConfigEntry
+		ok    bool
+	}
+
+	cases := []testcase{
+		{
+			&structs.ProxyConfigEntry{
+				Kind:           structs.ProxyDefaults,
+				Name:           structs.ProxyConfigGlobal,
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+			},
+			false,
+		},
+		{
+			&structs.ServiceConfigEntry{
+				Kind:           structs.ServiceDefaults,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+			},
+			false,
+		},
+		{
+			&structs.ServiceResolverConfigEntry{
+				Kind:           structs.ServiceResolver,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+			},
+			false,
+		},
+		{
+			&structs.ServiceSplitterConfigEntry{
+				Kind:           structs.ServiceSplitter,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				Splits: []structs.ServiceSplit{
+					{Weight: 100},
+				},
+			},
+			false,
+		},
+		{
+			&structs.ServiceRouterConfigEntry{
+				Kind:           structs.ServiceRouter,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				Routes: []structs.ServiceRoute{
+					{
+						Match: &structs.ServiceRouteMatch{
+							HTTP: &structs.ServiceRouteHTTPMatch{
+								PathPrefix: "/",
+							},
+						},
+						Destination: &structs.ServiceRouteDestination{
+							Service: "bar",
+						},
+					},
+				},
+			},
+			false,
+		},
+		{
+			&structs.IngressGatewayConfigEntry{
+				Kind:           structs.IngressGateway,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				Listeners: []structs.IngressListener{
+					{
+						Port:     8080,
+						Protocol: "http",
+						Services: []structs.IngressService{
+							{Name: "bar"},
+						},
+					},
+				},
+			},
+			false,
+		},
+		{
+			&structs.TerminatingGatewayConfigEntry{
+				Kind:           structs.TerminatingGateway,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				Services: []structs.LinkedService{
+					{Name: "bar"},
+				},
+			},
+			false,
+		},
+		{
+			&structs.ServiceIntentionsConfigEntry{
+				Kind:           structs.ServiceIntentions,
+				Name:           "foo",
+				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				Sources: []*structs.SourceIntention{
+					{
+						Name:   "bar",
+						Action: structs.IntentionActionAllow,
+					},
+				},
+			},
+			true,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		name := fmt.Sprintf("%s__%s__%s", tc.entry.GetKind(), tc.entry.GetEnterpriseMeta().NamespaceOrDefault(), tc.entry.GetName())
+		t.Run(name, func(t *testing.T) {
+			err := s.EnsureConfigEntry(1, tc.entry, tc.entry.GetEnterpriseMeta())
+			if tc.ok {
+				require.NoError(t, err)
+			} else {
+				testutil.RequireErrorContains(t, err, "cannot insert config entry into invalid namespace")
+			}
+		})
+	}
+}
+
 func TestStore_ConfigEntryCreateGetDelete_Namespaced(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
@@ -78,7 +212,7 @@ func TestStore_ConfigEntryCreateGetDelete_Namespaced(t *testing.T) {
 
 func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
@@ -120,7 +254,7 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 
 func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
@@ -176,7 +310,7 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 
 func TestStore_ConfigEntries_AllNamespaces(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create custom namespaces.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
@@ -235,7 +369,7 @@ func TestStore_ConfigEntries_AllNamespaces(t *testing.T) {
 
 func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
@@ -299,7 +433,7 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 
 func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create custom namespaces.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
@@ -409,7 +543,7 @@ func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
 
 func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 	require := require.New(t)
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	idx := uint64(1)
@@ -453,7 +587,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 
 	// Restore onto a new state store and verify the entries.
 	{
-		s := testStateStore(t)
+		s := testConfigStateStore(t)
 		err := s.NamespaceWrite(1, &pbnamespace.Namespace{
 			Name: "product",
 		}, false)
@@ -925,7 +1059,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		tc := tc
 
 		t.Run(name, func(t *testing.T) {
-			s := testStateStore(t)
+			s := testConfigStateStore(t)
 			require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, false))
 			require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "bar"}, false))
 
@@ -953,7 +1087,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 }
 
 func TestStore_ValidateGatewayNamesCannotBeShared_Enterprise(t *testing.T) {
-	s := testStateStore(t)
+	s := testConfigStateStore(t)
 
 	defaultMeta := *structs.DefaultEnterpriseMeta()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}

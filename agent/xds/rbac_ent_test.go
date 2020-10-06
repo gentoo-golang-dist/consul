@@ -22,6 +22,7 @@ func TestEnterprise_MakeRBACNetworkFilter(t *testing.T) {
 		ixn.DestinationNS = dstNS
 		ixn.DestinationName = dst
 		ixn.Action = action
+		//nolint:staticcheck
 		ixn.UpdatePrecedence()
 		return ixn
 	}
@@ -144,6 +145,7 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 		ixn.SourceName = src
 		ixn.DestinationNS = dstNS
 		ixn.DestinationName = dst
+		//nolint:staticcheck
 		ixn.UpdatePrecedence()
 		return ixn
 	}

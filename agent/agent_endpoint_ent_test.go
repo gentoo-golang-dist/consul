@@ -1179,6 +1179,11 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 	target := "db"
 	targetNS := "bar"
 
+	for _, ns := range []string{"foo", targetNS} {
+		_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", ns, nil)
+		require.NoError(t, err)
+	}
+
 	// Create an intention
 	var ixnId string
 	{

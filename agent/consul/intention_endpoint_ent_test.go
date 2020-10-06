@@ -18,6 +18,8 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
+	insertTestNamespaces(t, srv)
+
 	fooWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
 	fooRead, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "read" } }`)
@@ -33,16 +35,16 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	multiWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
 
-	doIntentionCreate := func(t *testing.T, token string, source, dest string, deny bool) string {
+	doIntentionCreate := func(t *testing.T, token string, sourceNS, destNS, dest string, deny bool) string {
 		t.Helper()
 		ixn := structs.IntentionRequest{
 			Datacenter: "dc1",
 			Op:         structs.IntentionOpCreate,
 			Intention: &structs.Intention{
-				SourceNS:        source,
+				SourceNS:        sourceNS,
 				SourceName:      "*",
-				DestinationNS:   dest,
-				DestinationName: "*",
+				DestinationNS:   destNS,
+				DestinationName: dest,
 				Action:          structs.IntentionActionAllow,
 				SourceType:      structs.IntentionSourceConsul,
 			},
@@ -63,16 +65,16 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 
 	t.Run("deny-write-for-read-token", func(t *testing.T) {
 		// ensures that all the read tokens cannot write intentions
-		doIntentionCreate(t, fooRead.SecretID, "bar", "foo", true)
-		doIntentionCreate(t, fooRead.SecretID, "foo", "bar", true)
-		doIntentionCreate(t, barRead.SecretID, "bar", "foo", true)
-		doIntentionCreate(t, barRead.SecretID, "foo", "bar", true)
+		doIntentionCreate(t, fooRead.SecretID, "bar", "foo", "*", true)
+		doIntentionCreate(t, fooRead.SecretID, "foo", "bar", "*", true)
+		doIntentionCreate(t, barRead.SecretID, "bar", "foo", "*", true)
+		doIntentionCreate(t, barRead.SecretID, "foo", "bar", "*", true)
 	})
 
 	t.Run("deny-write-for-ns-mistmatch", func(t *testing.T) {
 		// these tokens have write access in the source namespace but not the destination
-		doIntentionCreate(t, fooWrite.SecretID, "foo", "bar", true)
-		doIntentionCreate(t, barWrite.SecretID, "bar", "foo", true)
+		doIntentionCreate(t, fooWrite.SecretID, "foo", "bar", "*", true)
+		doIntentionCreate(t, barWrite.SecretID, "bar", "foo", "*", true)
 	})
 
 	foobarIntention := ""
@@ -81,9 +83,9 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	allowWriteOk := t.Run("allow-write", func(t *testing.T) {
 		// the tokens used DO have write access in the destination namespace
 		// and therefore these should be allowed
-		foobarIntention = doIntentionCreate(t, barWrite.SecretID, "foo", "bar", false)
-		barfooIntention = doIntentionCreate(t, fooWrite.SecretID, "bar", "foo", false)
-		bazbarIntention = doIntentionCreate(t, barWrite.SecretID, "baz", "bar", false)
+		foobarIntention = doIntentionCreate(t, barWrite.SecretID, "foo", "bar", "*", false)
+		barfooIntention = doIntentionCreate(t, fooWrite.SecretID, "bar", "foo", "*", false)
+		bazbarIntention = doIntentionCreate(t, barWrite.SecretID, "baz", "bar", "*", false)
 	})
 
 	requireAllowWrite := func(t *testing.T) {
@@ -143,7 +145,7 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	doIntentionList := func(t *testing.T, token string, deny bool, expectedIntentions int) {
 		t.Helper()
 		requireAllowWrite(t)
-		req := &structs.DCSpecificRequest{
+		req := &structs.IntentionListRequest{
 			Datacenter:     "dc1",
 			QueryOptions:   structs.QueryOptions{Token: token},
 			EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
@@ -235,7 +237,7 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 		doIntentionMatch(t, denyToken.SecretID, structs.IntentionMatchDestination, "baz", true, 0)
 	})
 
-	doIntentionUpdate := func(t *testing.T, token string, intentionID string, dest string, deny bool) {
+	doIntentionUpdate := func(t *testing.T, token string, intentionID, destNS, description string, deny bool) {
 		t.Helper()
 		requireAllowWrite(t)
 		ixn := structs.IntentionRequest{
@@ -245,8 +247,9 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 				ID:              intentionID,
 				SourceNS:        "default",
 				SourceName:      "*",
-				DestinationNS:   dest,
+				DestinationNS:   destNS,
 				DestinationName: "*",
+				Description:     description,
 				Action:          structs.IntentionActionAllow,
 				SourceType:      structs.IntentionSourceConsul,
 			},
@@ -263,14 +266,15 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	}
 
 	t.Run("deny-update-for-foo-token", func(t *testing.T) {
-		// have permissions on the new destination ns but not the old
-		doIntentionUpdate(t, fooWrite.SecretID, foobarIntention, "foo", true)
-		// have permissions on the old destination ns but not the new
-		doIntentionUpdate(t, fooWrite.SecretID, barfooIntention, "bar", true)
+		// token with foo privs can only edit intentions in the foo namespace
+		doIntentionUpdate(t, fooWrite.SecretID, barfooIntention, "foo", "bar-desc", false)
+		doIntentionUpdate(t, fooWrite.SecretID, foobarIntention, "bar", "foo-desc", true)
 	})
 
 	t.Run("allow-update-for-multi-token", func(t *testing.T) {
-		doIntentionUpdate(t, multiWrite.SecretID, bazbarIntention, "baz", false)
+		// this token can edit multiple namespaces
+		doIntentionUpdate(t, multiWrite.SecretID, bazbarIntention, "bar", "baz-desc", false)
+		doIntentionUpdate(t, multiWrite.SecretID, barfooIntention, "foo", "bar-desc", false)
 	})
 
 	doIntentionDelete := func(t *testing.T, token string, intentionID string, deny bool) {
@@ -319,6 +323,8 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
+	insertTestNamespaces(t, srv)
+
 	// create some test policies.
 
 	writeToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } }`)
@@ -332,7 +338,7 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	denyToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "deny" }}`)
 	require.NoError(t, err)
 
-	doIntentionCreate := func(t *testing.T, token string, deny bool) string {
+	doIntentionCreate := func(t *testing.T, token string, destNS string, deny bool) string {
 		t.Helper()
 		ixn := structs.IntentionRequest{
 			Datacenter: "dc1",
@@ -340,7 +346,7 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 			Intention: &structs.Intention{
 				SourceNS:        "*",
 				SourceName:      "*",
-				DestinationNS:   "*",
+				DestinationNS:   destNS,
 				DestinationName: "*",
 				Action:          structs.IntentionActionAllow,
 				SourceType:      structs.IntentionSourceConsul,
@@ -363,7 +369,7 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	t.Run("deny-write-for-read-token", func(t *testing.T) {
 		// This tests ensures that tokens with only read access to all intentions
 		// cannot create a wildcard intention
-		doIntentionCreate(t, readToken.SecretID, true)
+		doIntentionCreate(t, readToken.SecretID, "*", true)
 	})
 
 	t.Run("deny-write-for-restricted-token", func(t *testing.T) {
@@ -371,14 +377,18 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 		// in most namespaces isn't enough. The policy doesn't grant write access
 		// in a single namespace and therefore this token does not have permissions
 		// to create/update wildcard rules as they would affect that namespace.
-		doIntentionCreate(t, writeRestrictedToken.SecretID, true)
+		doIntentionCreate(t, writeRestrictedToken.SecretID, "*", true)
 	})
 
-	var intentionID string
+	var (
+		intentionID    string
+		fooIntentionID string
+	)
 	allowWriteOk := t.Run("allow-write", func(t *testing.T) {
 		// tests that a token with all the required privileges can create
 		// intentions with a wildcard destination
-		intentionID = doIntentionCreate(t, writeToken.SecretID, false)
+		intentionID = doIntentionCreate(t, writeToken.SecretID, "*", false)
+		fooIntentionID = doIntentionCreate(t, writeToken.SecretID, "foo", false)
 	})
 
 	requireAllowWrite := func(t *testing.T) {
@@ -428,10 +438,10 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 		doIntentionRead(t, denyToken.SecretID, true)
 	})
 
-	doIntentionList := func(t *testing.T, token string, deny bool) {
+	doIntentionList := func(t *testing.T, token string, expectDest []string, deny bool) {
 		t.Helper()
 		requireAllowWrite(t)
-		req := &structs.DCSpecificRequest{
+		req := &structs.IntentionListRequest{
 			Datacenter:   "dc1",
 			QueryOptions: structs.QueryOptions{Token: token},
 		}
@@ -443,21 +453,25 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 		if deny {
 			require.Empty(t, resp.Intentions)
 		} else {
-			require.Len(t, resp.Intentions, 1)
-			require.Equal(t, "*", resp.Intentions[0].DestinationName)
+			var got []string
+			for _, ixn := range resp.Intentions {
+				sn := ixn.DestinationServiceName()
+				got = append(got, sn.String())
+			}
+			require.Equal(t, expectDest, got)
 		}
 	}
 
 	t.Run("allow-list-for-write-token", func(t *testing.T) {
-		doIntentionList(t, writeToken.SecretID, false)
+		doIntentionList(t, writeToken.SecretID, []string{"foo/*", "*/*"}, false)
 	})
 
 	t.Run("allow-list-for-read-token", func(t *testing.T) {
-		doIntentionList(t, readToken.SecretID, false)
+		doIntentionList(t, readToken.SecretID, []string{"foo/*", "*/*"}, false)
 	})
 
 	t.Run("deny-list-for-deny-token", func(t *testing.T) {
-		doIntentionList(t, denyToken.SecretID, true)
+		doIntentionList(t, denyToken.SecretID, []string{"foo/*", "*/*"}, true)
 	})
 
 	doIntentionMatch := func(t *testing.T, token string, deny bool) {
@@ -502,7 +516,7 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 		doIntentionMatch(t, denyToken.SecretID, true)
 	})
 
-	doIntentionUpdate := func(t *testing.T, token string, dest string, deny bool) {
+	doIntentionUpdate := func(t *testing.T, token string, intentionID, destNS, description string, deny bool) {
 		t.Helper()
 		requireAllowWrite(t)
 		ixn := structs.IntentionRequest{
@@ -512,8 +526,9 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 				ID:              intentionID,
 				SourceNS:        "default",
 				SourceName:      "*",
-				DestinationNS:   dest,
+				DestinationNS:   destNS,
 				DestinationName: "*",
+				Description:     description,
 				Action:          structs.IntentionActionAllow,
 				SourceType:      structs.IntentionSourceConsul,
 			},
@@ -529,17 +544,18 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 		}
 	}
 
+	wildIntentionID := intentionID
+
 	t.Run("deny-update-for-foo-token", func(t *testing.T) {
-		doIntentionUpdate(t, fooToken.SecretID, "foo", true)
+		// token with foo privs can only edit intentions in the foo namespace
+		doIntentionUpdate(t, fooToken.SecretID, fooIntentionID, "foo", "foo-desc", false)
+		doIntentionUpdate(t, fooToken.SecretID, wildIntentionID, "*", "foo-desc", true)
 	})
 
 	t.Run("allow-update-for-prefix-token", func(t *testing.T) {
-		// this tests that regardless of going from a wildcard intention
-		// to a non-wildcard or the opposite direction that the permissions
-		// are checked correctly. This also happens to leave the intention
-		// in a state ready for verifying similar things with deletion
-		doIntentionUpdate(t, writeToken.SecretID, "foo", false)
-		doIntentionUpdate(t, writeToken.SecretID, "*", false)
+		// this token can edit multiple namespaces
+		doIntentionUpdate(t, writeToken.SecretID, fooIntentionID, "foo", "foo-desc-two", false)
+		doIntentionUpdate(t, writeToken.SecretID, wildIntentionID, "*", "wild-desc-two", false)
 	})
 
 	doIntentionDelete := func(t *testing.T, token string, deny bool) {
@@ -624,15 +640,16 @@ func TestIntentionApply_Enterprise_deleteGood(t *testing.T) {
 	defer codec.Close()
 
 	waitForLeaderEstablishment(t, s1)
+	insertTestNamespaces(t, s1)
 
 	// Setup a basic record to create
 	ixn := structs.IntentionRequest{
 		Datacenter: "dc1",
 		Op:         structs.IntentionOpCreate,
 		Intention: &structs.Intention{
-			SourceNS:        "test",
+			SourceNS:        "foo",
 			SourceName:      "test",
-			DestinationNS:   "test",
+			DestinationNS:   "foo",
 			DestinationName: "test",
 			Action:          structs.IntentionActionAllow,
 		},
@@ -667,6 +684,7 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
+	insertTestNamespaces(t, srv)
 
 	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `
 	namespace "foo" {
@@ -893,6 +911,7 @@ func TestIntentionMatch_Enterprise_acl(t *testing.T) {
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
+	insertTestNamespaces(t, srv)
 
 	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service "bar" { policy = "write" } }`)
 	require.NoError(t, err)
@@ -985,6 +1004,7 @@ func TestIntentionMatch_Enterprise_good(t *testing.T) {
 	defer codec.Close()
 
 	waitForLeaderEstablishment(t, s1)
+	insertTestNamespaces(t, s1)
 
 	// Create some records
 	{
@@ -1067,6 +1087,7 @@ func TestIntentionGet_Enterprise_acl(t *testing.T) {
 	defer codec.Close()
 
 	waitForLeaderEstablishment(t, s1)
+	insertTestNamespaces(t, s1)
 
 	// Create an ACL with service write permissions. This will grant
 	// intentions read on either end of an intention.

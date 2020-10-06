@@ -94,3 +94,672 @@ func TestConfigWrite_Enterprise(t *testing.T) {
 		require.Equal(t, "http", svc.Protocol)
 	}
 }
+
+// TestParseConfigEntry_Namespaces is the 'api' mirror image of
+// agent/structs/config_entry_ent_test.go:TestDecodeConfigEntry_Namespaces
+func TestParseConfigEntry_Namespaces(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name             string
+		camel, camelJSON string
+		snake, snakeJSON string
+		expect           api.ConfigEntry
+		expectJSON       api.ConfigEntry
+		expectErr        string
+	}{
+		{
+			name: "ingress-gateway: kitchen sink",
+			snake: `
+				kind = "ingress-gateway"
+				name = "ingress-web"
+				listeners = [
+				  {
+					port     = 8080
+					protocol = "http"
+					services = [
+					  {
+						namespace = "frontend"
+						name      = "web"
+					  },
+					  {
+						name = "db"
+					  }
+					]
+				  },
+				  {
+					port     = 9999
+					protocol = "tcp"
+					services = [
+					  {
+						namespace = "ops"
+						name      = "mysql"
+					  }
+					]
+				  },
+				  {
+					port     = 2234
+					protocol = "tcp"
+					services = [
+					  {
+						name = "postgres"
+					  }
+					]
+				  }
+				]
+			`,
+			camel: `
+				Kind = "ingress-gateway"
+				Name = "ingress-web"
+				Listeners = [
+				  {
+					Port     = 8080
+					Protocol = "http"
+					Services = [
+					  {
+						Namespace = "frontend"
+						Name      = "web"
+					  },
+					  {
+						Name = "db"
+					  }
+					]
+				  },
+				  {
+					Port     = 9999
+					Protocol = "tcp"
+					Services = [
+					  {
+						Namespace = "ops"
+						Name      = "mysql"
+					  }
+					]
+				  },
+				  {
+					Port     = 2234
+					Protocol = "tcp"
+					Services = [
+					  {
+						Name = "postgres"
+					  }
+					]
+				  }
+				]
+			`,
+			snakeJSON: `
+			{
+				"kind": "ingress-gateway",
+				"name": "ingress-web",
+				"listeners": [
+					{
+						"port": 8080,
+						"protocol": "http",
+						"services": [
+							{
+								"namespace": "frontend",
+								"name": "web"
+							},
+							{
+								"name": "db"
+							}
+						]
+					},
+					{
+						"port": 9999,
+						"protocol": "tcp",
+						"services": [
+							{
+								"namespace": "ops",
+								"name": "mysql"
+							}
+						]
+					},
+					{
+						"port": 2234,
+						"protocol": "tcp",
+						"services": [
+							{
+								"name": "postgres"
+							}
+						]
+					}
+				]
+			}
+			`,
+			camelJSON: `
+			{
+				"Kind": "ingress-gateway",
+				"Name": "ingress-web",
+				"Listeners": [
+					{
+						"Port": 8080,
+						"Protocol": "http",
+						"Services": [
+							{
+								"Namespace": "frontend",
+								"Name": "web"
+							},
+							{
+								"Name": "db"
+							}
+						]
+					},
+					{
+						"Port": 9999,
+						"Protocol": "tcp",
+						"Services": [
+							{
+								"Namespace": "ops",
+								"Name": "mysql"
+							}
+						]
+					},
+					{
+						"Port": 2234,
+						"Protocol": "tcp",
+						"Services": [
+							{
+								"Name": "postgres"
+							}
+						]
+					}
+				]
+			}
+			`,
+			expect: &api.IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				Listeners: []api.IngressListener{
+					{
+						Port:     8080,
+						Protocol: "http",
+						Services: []api.IngressService{
+							{
+								Name:      "web",
+								Namespace: "frontend",
+							},
+							{
+								Name: "db",
+							},
+						},
+					},
+					{
+						Port:     9999,
+						Protocol: "tcp",
+						Services: []api.IngressService{
+							{
+								Name:      "mysql",
+								Namespace: "ops",
+							},
+						},
+					},
+					{
+						Port:     2234,
+						Protocol: "tcp",
+						Services: []api.IngressService{
+							{
+								Name: "postgres",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "terminating-gateway: kitchen sink",
+			snake: `
+				kind = "terminating-gateway"
+				name = "terminating-gw-west"
+				services = [
+				  {
+					namespace = "finance"
+					name      = "payments",
+					ca_file   = "/etc/payments/ca.pem",
+					cert_file = "/etc/payments/cert.pem",
+					key_file  = "/etc/payments/tls.key",
+					sni       = "mydomain",
+				  },
+				  {
+					name      = "*",
+					ca_file   = "/etc/all/ca.pem",
+					cert_file = "/etc/all/cert.pem",
+					key_file  = "/etc/all/tls.key",
+					sni       = "my-alt-domain",
+				  },
+				]
+			`,
+			camel: `
+				Kind = "terminating-gateway"
+				Name = "terminating-gw-west"
+				Services = [
+				  {
+					Namespace = "finance"
+					Name      = "payments",
+					CAFile    = "/etc/payments/ca.pem",
+					CertFile  = "/etc/payments/cert.pem",
+					KeyFile   = "/etc/payments/tls.key",
+					SNI       = "mydomain",
+				  },
+				  {
+					Name     = "*",
+					CAFile   = "/etc/all/ca.pem",
+					CertFile = "/etc/all/cert.pem",
+					KeyFile  = "/etc/all/tls.key",
+					SNI      = "my-alt-domain",
+				  },
+				]
+			`,
+			snakeJSON: `
+			{
+				"kind": "terminating-gateway",
+				"name": "terminating-gw-west",
+				"services": [
+					{
+						"namespace": "finance",
+						"name": "payments",
+						"ca_file": "/etc/payments/ca.pem",
+						"cert_file": "/etc/payments/cert.pem",
+						"key_file": "/etc/payments/tls.key",
+						"sni": "mydomain"
+					},
+					{
+						"name": "*",
+						"ca_file": "/etc/all/ca.pem",
+						"cert_file": "/etc/all/cert.pem",
+						"key_file": "/etc/all/tls.key",
+						"sni": "my-alt-domain"
+					}
+				]
+			}
+			`,
+			camelJSON: `
+			{
+				"Kind": "terminating-gateway",
+				"Name": "terminating-gw-west",
+				"Services": [
+					{
+						"Namespace": "finance",
+						"Name": "payments",
+						"CAFile": "/etc/payments/ca.pem",
+						"CertFile": "/etc/payments/cert.pem",
+						"KeyFile": "/etc/payments/tls.key",
+						"SNI": "mydomain"
+					},
+					{
+						"Name": "*",
+						"CAFile": "/etc/all/ca.pem",
+						"CertFile": "/etc/all/cert.pem",
+						"KeyFile": "/etc/all/tls.key",
+						"SNI": "my-alt-domain"
+					}
+				]
+			}
+			`,
+			expect: &api.TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw-west",
+				Services: []api.LinkedService{
+					{
+						Name:      "payments",
+						CAFile:    "/etc/payments/ca.pem",
+						CertFile:  "/etc/payments/cert.pem",
+						KeyFile:   "/etc/payments/tls.key",
+						SNI:       "mydomain",
+						Namespace: "finance",
+					},
+					{
+						Name:     "*",
+						CAFile:   "/etc/all/ca.pem",
+						CertFile: "/etc/all/cert.pem",
+						KeyFile:  "/etc/all/tls.key",
+						SNI:      "my-alt-domain",
+					},
+				},
+			},
+		},
+		{
+			name: "service-intentions: kitchen sink",
+			snake: `
+				kind      = "service-intentions"
+				name      = "web"
+				namespace = "bizdev"
+				sources = [
+				  {
+					name        = "foo"
+					namespace   = "default"
+					action      = "deny"
+					type        = "consul"
+					description = "foo desc"
+				  },
+				  {
+					name        = "bar"
+					namespace   = "search"
+					action      = "allow"
+					description = "bar desc"
+				  },
+				  {
+					name        = "gir"
+					action      = "allow"
+					description = "gir desc"
+				  }
+				]
+				sources {
+				  name        = "*"
+				  action      = "deny"
+				  description = "wild desc"
+				}
+				sources {
+				  name        = "*"
+				  namespace   = "*"
+				  action      = "allow"
+				  description = "double wild desc"
+				}
+			`,
+			camel: `
+				Kind      = "service-intentions"
+				Name      = "web"
+				Namespace = "bizdev"
+				Sources = [
+				  {
+					Name        = "foo"
+					Namespace   = "default"
+					Action      = "deny"
+					Type        = "consul"
+					Description = "foo desc"
+				  },
+				  {
+					Name        = "bar"
+					Namespace   = "search"
+					Action      = "allow"
+					Description = "bar desc"
+				  },
+				  {
+					Name        = "gir"
+					Action      = "allow"
+					Description = "gir desc"
+				  }
+				]
+				Sources {
+				  Name        = "*"
+				  Action      = "deny"
+				  Description = "wild desc"
+				}
+				Sources {
+				  Name        = "*"
+				  Namespace   = "*"
+				  Action      = "allow"
+				  Description = "double wild desc"
+				}
+			`,
+			snakeJSON: `
+			{
+				"kind": "service-intentions",
+				"name": "web",
+				"namespace": "bizdev",
+				"sources": [
+					{
+						"name": "foo",
+						"namespace": "default",
+						"action": "deny",
+						"type": "consul",
+						"description": "foo desc"
+					},
+					{
+						"name": "bar",
+						"namespace": "search",
+						"action": "allow",
+						"description": "bar desc"
+					},
+					{
+						"name": "gir",
+						"action": "allow",
+						"description": "gir desc"
+					},
+					{
+						"name": "*",
+						"action": "deny",
+						"description": "wild desc"
+					},
+					{
+						"name": "*",
+						"namespace": "*",
+						"action": "allow",
+						"description": "double wild desc"
+					}
+				]
+			}
+			`,
+			camelJSON: `
+			{
+				"Kind": "service-intentions",
+				"Name": "web",
+				"Namespace": "bizdev",
+				"Sources": [
+					{
+						"Name": "foo",
+						"Namespace": "default",
+						"Action": "deny",
+						"Type": "consul",
+						"Description": "foo desc"
+					},
+					{
+						"Name": "bar",
+						"Namespace": "search",
+						"Action": "allow",
+						"Description": "bar desc"
+					},
+					{
+						"Name": "gir",
+						"Action": "allow",
+						"Description": "gir desc"
+					},
+					{
+						"Name": "*",
+						"Action": "deny",
+						"Description": "wild desc"
+					},
+					{
+						"Name": "*",
+						"Namespace": "*",
+						"Action": "allow",
+						"Description": "double wild desc"
+					}
+				]
+			}
+		`,
+			expect: &api.ServiceIntentionsConfigEntry{
+				Kind:      "service-intentions",
+				Name:      "web",
+				Namespace: "bizdev",
+				Sources: []*api.SourceIntention{
+					{
+						Name:        "foo",
+						Namespace:   "default",
+						Action:      "deny",
+						Type:        "consul",
+						Description: "foo desc",
+					},
+					{
+						Name:        "bar",
+						Namespace:   "search",
+						Action:      "allow",
+						Description: "bar desc",
+					},
+					{
+						Name:        "gir",
+						Namespace:   "",
+						Action:      "allow",
+						Description: "gir desc",
+					},
+					{
+						Name:        "*",
+						Namespace:   "",
+						Action:      "deny",
+						Description: "wild desc",
+					},
+					{
+						Name:        "*",
+						Namespace:   "*",
+						Action:      "allow",
+						Description: "double wild desc",
+					},
+				},
+			},
+		},
+		{
+			name: "service-intentions: wildcard destination",
+			snake: `
+				kind      = "service-intentions"
+				name      = "*"
+				namespace = "bizdev"
+				sources {
+				  name   = "foo"
+				  action = "deny"
+				}
+			`,
+			camel: `
+				Kind      = "service-intentions"
+				Name      = "*"
+				Namespace = "bizdev"
+				Sources {
+				  Name   = "foo"
+				  Action = "deny"
+				}
+			`,
+			snakeJSON: `
+			{
+				"kind": "service-intentions",
+				"name": "*",
+				"namespace": "bizdev",
+				"sources": [
+					{
+						"name": "foo",
+						"action": "deny"
+					}
+				]
+			}
+			`,
+			camelJSON: `
+			{
+				"Kind": "service-intentions",
+				"Name": "*",
+				"Namespace": "bizdev",
+				"Sources": [
+					{
+						"Name": "foo",
+						"Action": "deny"
+					}
+				]
+			}
+			`,
+			expect: &api.ServiceIntentionsConfigEntry{
+				Kind:      "service-intentions",
+				Name:      "*",
+				Namespace: "bizdev",
+				Sources: []*api.SourceIntention{
+					{
+						Name:   "foo",
+						Action: "deny",
+					},
+				},
+			},
+		},
+		{
+			name: "service-intentions: double wildcard destination",
+			snake: `
+				kind      = "service-intentions"
+				name      = "*"
+				namespace = "*"
+				sources {
+				  name   = "foo"
+				  action = "deny"
+				}
+			`,
+			camel: `
+				Kind      = "service-intentions"
+				Name      = "*"
+				Namespace = "*"
+				Sources {
+				  Name   = "foo"
+				  Action = "deny"
+				}
+			`,
+			snakeJSON: `
+			{
+				"kind": "service-intentions",
+				"name": "*",
+				"namespace": "*",
+				"sources": [
+					{
+						"name": "foo",
+						"action": "deny"
+					}
+				]
+			}
+			`,
+			camelJSON: `
+			{
+				"Kind": "service-intentions",
+				"Name": "*",
+				"Namespace": "*",
+				"Sources": [
+					{
+						"Name": "foo",
+						"Action": "deny"
+					}
+				]
+			}
+			`,
+			expect: &api.ServiceIntentionsConfigEntry{
+				Kind:      "service-intentions",
+				Name:      "*",
+				Namespace: "*",
+				Sources: []*api.SourceIntention{
+					{
+						Name:   "foo",
+						Action: "deny",
+					},
+				},
+			},
+		},
+	} {
+		tc := tc
+
+		testbody := func(t *testing.T, body string, expect api.ConfigEntry) {
+			t.Helper()
+			got, err := parseConfigEntry(body)
+			if tc.expectErr != "" {
+				require.Nil(t, got)
+				require.Error(t, err)
+				requireContainsLower(t, err.Error(), tc.expectErr)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, expect, got)
+			}
+		}
+
+		t.Run(tc.name+" (hcl snake case)", func(t *testing.T) {
+			testbody(t, tc.snake, tc.expect)
+		})
+		t.Run(tc.name+" (hcl camel case)", func(t *testing.T) {
+			testbody(t, tc.camel, tc.expect)
+		})
+		if tc.snakeJSON != "" {
+			t.Run(tc.name+" (json snake case)", func(t *testing.T) {
+				if tc.expectJSON != nil {
+					testbody(t, tc.snakeJSON, tc.expectJSON)
+				} else {
+					testbody(t, tc.snakeJSON, tc.expect)
+				}
+			})
+		}
+		if tc.camelJSON != "" {
+			t.Run(tc.name+" (json camel case)", func(t *testing.T) {
+				if tc.expectJSON != nil {
+					testbody(t, tc.camelJSON, tc.expectJSON)
+				} else {
+					testbody(t, tc.camelJSON, tc.expect)
+				}
+			})
+		}
+	}
+}
