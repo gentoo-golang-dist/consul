@@ -797,10 +797,8 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     steps:
+      - *add-private-ssh-key
       - checkout
-      - add_ssh_keys: # needs a key to push updated static asset commit back to github
-          fingerprints:
-            - "c9:04:b7:85:bf:0e:ce:93:5f:b8:0e:68:8e:16:f3:71"
       - attach_workspace:
           at: .
       - run:
