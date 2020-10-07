@@ -940,13 +940,13 @@ jobs:
             latest_oss_commit="$(git rev-parse --short oss/${BRANCH})"
             echo "Trying to merge the latest oss commit - ${latest_oss_commit} from oss/${BRANCH} into ent/${BRANCH}"
             if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
-              # Check if there is only one merge conflict in 'agent/bindata_assetfs.go'.
+              # Check if there is only one merge conflict in 'agent/uiserver/bindata_assetfs.go'.
               # If it is, take the oss one and merge. This is the only merge conflict
               # we can automatically fix
               conflicts=$(git diff --name-only --diff-filter=U)
-              if [[ $(echo "$conflicts" | wc -l) -eq 1 ]] && echo "$conflicts" | grep agent/bindata_assetfs.go; then
-                git checkout --theirs agent/bindata_assetfs.go
-                git add agent/bindata_assetfs.go
+              if [[ $(echo "$conflicts" | wc -l) -eq 1 ]] && echo "$conflicts" | grep agent/uiserver/bindata_assetfs.go; then
+                git checkout --ours agent/uiserver/bindata_assetfs.go
+                git add agent/uiserver/bindata_assetfs.go
                 git commit --no-edit
               else
                 printf "oss/${BRANCH} merge into ent/${BRANCH} failed because git was unable to auto-merge!\n${errors}"
