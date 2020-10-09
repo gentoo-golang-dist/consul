@@ -2090,7 +2090,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 		fooMethod := structs.ACLAuthMethod{}
 
 		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &fooMethod)
-		testutil.RequireErrorContains(t, err, "Invalid Auth Method: invalid NamespaceRules[0].BindNamespace: parse error: syntax error")
+		testutil.RequireErrorContains(t, err, "Invalid Auth Method: invalid NamespaceRules[0].BindNamespace: parse error")
 	})
 
 	t.Run("bind-namespace-fails-bad-selector", func(t *testing.T) {
