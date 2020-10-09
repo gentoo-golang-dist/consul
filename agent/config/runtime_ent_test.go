@@ -13,6 +13,7 @@ import (
 
 var enterpriseConfigKeyWarnings []string
 var enterpriseNonVotingServerWarnings []string
+var authMethodEntFields = `{"NamespaceRules": []}`
 var entMetaJSON = `{"Namespace": ""}`
 
 var entRuntimeConfigSanitize = `{
