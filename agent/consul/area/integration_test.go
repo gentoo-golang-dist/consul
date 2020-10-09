@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/ipaddr"
-	"github.com/hashicorp/consul/lib"
+	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
@@ -99,7 +99,7 @@ func TestArea_Integration(t *testing.T) {
 	}
 	defer ls.Close()
 
-	config := lib.SerfDefaultConfig()
+	config := libserf.DefaultConfig()
 	config.NodeName = "local"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = ls.Port()
@@ -119,7 +119,7 @@ func TestArea_Integration(t *testing.T) {
 	}
 	defer rs.Close()
 
-	config = lib.SerfDefaultConfig()
+	config = libserf.DefaultConfig()
 	config.NodeName = "remote"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = rs.Port()

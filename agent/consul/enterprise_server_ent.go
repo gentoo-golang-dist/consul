@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/lib"
+	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
@@ -286,13 +286,13 @@ func (s *Server) addEnterpriseSerfTags(tags map[string]string) {
 // are not the normal LAN or WAN serf instances (network segments and network areas)
 func (s *Server) updateEnterpriseSerfTags(key, value string) {
 	for _, segment := range s.segmentLAN {
-		lib.UpdateSerfTag(segment, key, value)
+		libserf.UpdateTag(segment, key, value)
 	}
 
 	// Update all the network areas
 	for _, id := range s.gossipNetwork.ListAreas() {
 		if cluster, ok := s.gossipNetwork.GetArea(id); ok {
-			lib.UpdateSerfTag(cluster, key, value)
+			libserf.UpdateTag(cluster, key, value)
 		}
 	}
 }
