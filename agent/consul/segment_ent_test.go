@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/lib"
+	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
@@ -25,7 +25,7 @@ func makeSegment(name string, port int) NetworkSegment {
 		Bind:      "127.0.0.1",
 		Advertise: "127.0.0.1",
 	}
-	segment.SerfConfig = lib.SerfDefaultConfig()
+	segment.SerfConfig = libserf.DefaultConfig()
 	segment.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"
 	segment.SerfConfig.MemberlistConfig.BindPort = port
 	segment.SerfConfig.MemberlistConfig.SuspicionMult = 2

@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
@@ -101,7 +102,7 @@ func (s *Server) serfSnapshotPath(areaID types.AreaID) string {
 // gossipSerfConfig returns a base Serf configuration for a gossip network.
 func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.Event, error) {
 	// Create a base configuration, similar to the WAN Serf.
-	config := lib.SerfDefaultConfig()
+	config := libserf.DefaultConfig()
 	config.Init()
 	config.EnableNameConflictResolution = false
 	config.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
@@ -278,7 +279,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// acls cannot be enabled while online so we just need to check if we transitioned from legacy
 			// to new acls between creating the config and starting serf.
 			if s.acls.ACLsEnabled() && !s.UseLegacyACLs() && config.Tags["acls"] == string(structs.ACLModeLegacy) {
-				lib.UpdateSerfTag(cluster, "acls", string(structs.ACLModeEnabled))
+				libserf.UpdateTag(cluster, "acls", string(structs.ACLModeEnabled))
 			}
 
 			// Register the area with the router, which will make it
