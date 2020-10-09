@@ -938,15 +938,41 @@ jobs:
             latest_oss_commit="$(git rev-parse --short oss/${BRANCH})"
             echo "Trying to merge the latest oss commit - ${latest_oss_commit} from oss/${BRANCH} into ent/${BRANCH}"
             if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
-              # Check if there is only one merge conflict in 'agent/uiserver/bindata_assetfs.go'.
-              # If it is, take the oss one and merge. This is the only merge conflict
-              # we can automatically fix
+              # Try to auto resolve conflicts in agent/uiserver/bindata_assetfs.go, version/version.go, go.sum and vendor/
               conflicts=$(git diff --name-only --diff-filter=U)
-              if [[ $(echo "$conflicts" | wc -l) -eq 1 ]] && echo "$conflicts" | grep agent/uiserver/bindata_assetfs.go; then
-                git checkout --ours agent/uiserver/bindata_assetfs.go
-                git add agent/uiserver/bindata_assetfs.go
-                git commit --no-edit
-              else
+              printf "Found conflicts:\n${conflicts}\n"
+              # try to resolve bindata
+              if echo "$conflicts" | grep -q agent/*/bindata_assetfs.go; then
+                # check if it was before bindata was moved to agent/uiserver
+                if test -f "agent/uiserver/bindata_assetfs.go"; then
+                  echo "Checking out ent agent/uiserver/bindata_assetfs.go..."
+                  git checkout --ours agent/uiserver/bindata_assetfs.go
+                  git add agent/uiserver/bindata_assetfs.go
+                else
+                  echo "Checking out ent agent/bindata_assetfs.go..."
+                  git checkout --ours agent/bindata_assetfs.go
+                  git add agent/bindata_assetfs.go
+                fi
+                echo
+              fi
+
+              # resolve version/version.go by taking oss
+              if echo "$conflicts" | grep -q version/version.go; then
+                echo "Checking out oss version/version.go..."
+                git checkout --theirs version/version.go
+                git add version/version.go
+              fi
+
+              # try to resolve go.sum/vendor automatically with `make update-vendor`
+              # if there is a go.mod error we can't resolve it automatically
+              if ! (echo "$conflicts" | grep -q "go.mod")  && (echo "$conflicts" | grep -q "go.sum\|vendor/"); then
+                echo "Running make update-vendor..."
+                make update-vendor
+                git add go.sum vendor/*
+              fi
+
+              # If we can commit all the changes without conflict, we have resolved everything automatically
+              if ! git commit --no-edit; then
                 printf "oss/${BRANCH} merge into ent/${BRANCH} failed because git was unable to auto-merge!\n${errors}"
                 curl -X POST -H 'Content-type: application/json' \
                 --data \
@@ -973,32 +999,41 @@ jobs:
             git push origin "${git_merge_branch}"
             sleep 15  # Wait for merge branch to start CircleCI pipeline
             # Wait for OSS merge branch CircleCI pipeline to finish
-            # return shallow results for better performance
-            # only checks for the jobs we care about rather than all the jobs in the pipeline which includes flaky go tests
+
+            pipeline_id=$(curl -s -X GET -H "Circle-Token: ${CIRCLECI_API_TOKEN}" "https://circleci.com/api/v2/project/gh/hashicorp/consul-enterprise/pipeline?branch=${git_merge_branch}" | jq -r '.items[].id')
+            oss_merge_pipeline_url="https://app.circleci.com/pipelines/github/hashicorp/consul-enterprise?branch=${git_merge_branch}"
+            echo "oss-merge pipeline at: ${oss_merge_pipeline_url}"
+            pipeline_workflows_url="https://circleci.com/api/v2/pipeline/${pipeline_id}/workflow"
             project_url="https://circleci.com/api/v1.1/project/github/hashicorp/consul-enterprise/tree/${git_merge_branch}?shallow=true"
             echo "Waiting for merge branch CI pipeline to finish..."
-            builds=
-            unfinished_builds="will be populated in the until loop below"
-            min_waited=0
-            until [[ -z "${unfinished_builds}" ]]; do
-              builds="$(curl \
+            sec_waited=0
+            # timeout after 15 mins
+            until [[ ${sec_waited} -eq 900 ]]; do
+              go_tests_status="$(curl \
                 --header 'Accept: application/json' \
                 --show-error \
                 --silent \
                 --user "${CIRCLECI_API_TOKEN}:" \
-                "${project_url}")"
-              unfinished_builds="$(echo "${builds}" \
-                | jq --raw-output '.[] | select(.lifecycle!="finished" and .workflows.job_name == ("check-vendor","lint-consul-retry","lint","dev-build")) | .workflows.job_name')"
-              sleep 60
-              let "min_waited += 1"
-              echo "Waited ${min_waited} min..."
+                "${pipeline_workflows_url}" | jq -r '.items[] | select(.name=="go-tests") | .status')"
+
+              if [[ "${go_tests_status}" == "success" || "${go_tests_status}" == "failed" || "${go_tests_status}" == "error" || "${go_tests_status}" == "canceled" || "${go_tests_status}" == "unauthorized" ]]; then
+                break;
+              fi
+              sleep 30
+              let "sec_waited += 30"
+              echo "Waited ${sec_waited} secs...go-tests in status: ${go_tests_status}"
             done
-            # Fail this job if the merge branch CI pipeline failed
-            # unsuccessful_builds will be a multiline string variable with a line format of "  $job_name: $build_url"
-            unsuccessful_builds="$(echo "${builds}" \
-              | jq --raw-output '.[] | select(.outcome!="success" and .workflows.job_name == ("check-vendor","lint-consul-retry","lint","dev-build")) | "\(.workflows.job_name): \(.build_url)"')"
-            if [[ -n "${unsuccessful_builds}" ]]; then
-              printf "${BRANCH} merge CI pipeline jobs failed:\n${unsuccessful_builds}\n"
+            message=
+            # Fail this job if the merge branch CI pipeline timed out or failed
+            if [[ ${sec_waited} -eq 900 ]]; then
+              message="The go-tests workflow timed out after 15 minutes"
+            fi
+            if [[ ${go_test_status} != "success" ]]; then
+              message="The go-tests workflow failed with status: ${go_test_status}"
+            fi
+            # if we have a failure message, post a slack notification
+            if [ ! -z "${message}" ]; then
+              echo "${BRANCH} merge CI pipeline workflows failed!"
               git push --delete origin "${git_merge_branch}"
               curl -X POST -H 'Content-type: application/json' \
               --data \
@@ -1006,7 +1041,7 @@ jobs:
                 \"attachments\": [ \
                   { \
                     \"fallback\": \"oss/${BRANCH} merge into ent/${BRANCH} failed!\", \
-                    \"text\": \"*oss/${BRANCH}* merge into *ent/${BRANCH}* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\nCI pipeline jobs failed:\n${unsuccessful_builds}\", \
+                    \"text\": \"*oss/${BRANCH}* merge into *ent/${BRANCH}* failed!\n\nBuild Log: ${CIRCLE_BUILD_URL}\n\n${message}\n\nMerge branch Pipeline URL: ${oss_merge_pipeline_url}\", \
                     \"footer\": \"${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}\", \
                     \"ts\": \"$(date +%s)\", \
                     \"color\": \"danger\" \
@@ -1265,7 +1300,14 @@ workflows:
       - go-test-sdk: *filter-ignore-non-go-branches
   build-distros:
     jobs:
-      - check-vendor: *filter-ignore-non-go-branches
+      - check-vendor: &filter-ignore-non-go-and-oss-merge-branches
+          filters:
+            branches:
+              ignore:
+                - stable-website
+                - /^docs\/.*/
+                - /^ui\/.*/
+                - /ci\/oss-merge-.*/ # ignore oss-merge branches
       - build-386: &require-check-vendor
           requires:
             - check-vendor
@@ -1309,7 +1351,7 @@ workflows:
           context: consul-ci
   test-integrations:
     jobs:
-      - dev-build: *filter-ignore-non-go-branches
+      - dev-build: *filter-ignore-non-go-and-oss-merge-branches
       - dev-upload-s3: &dev-upload
           requires:
             - dev-build
