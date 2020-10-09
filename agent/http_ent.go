@@ -294,8 +294,8 @@ func isMachineEndpoint(endpoint string) bool {
 // altering UI data in enterprise.
 func (s *HTTPHandlers) uiTemplateDataTransform() uiserver.UIDataTransform {
 	return func(cfg *config.RuntimeConfig, data map[string]interface{}) error {
-		data["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, true, false) == nil
-		data["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, true, false) == nil
+		data["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, false, false) == nil
+		data["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, false, false) == nil
 		return nil
 	}
 }
