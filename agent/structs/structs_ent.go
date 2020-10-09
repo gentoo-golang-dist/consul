@@ -368,10 +368,7 @@ func (hc *HealthCheck) Validate() error {
 
 func enterpriseRequestType(m MessageType) (string, bool) {
 	s, ok := requestTypeStrings[m]
-	if ok {
-		return s, true
-	}
-	return "", false
+	return s, ok
 }
 
 // ValidateNamespaceMetadata validates a set of key/value pairs from the agent
