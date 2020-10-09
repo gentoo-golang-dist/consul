@@ -30,7 +30,7 @@ func newStateStore() (*state.Store, error) {
 	return s, nil
 }
 
-func TestUsageReporter_emitEnterpriseUsage_Enterprise(t *testing.T) {
+func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 	type testCase struct {
 		modfiyStateStore func(t *testing.T, s *state.Store)
 		expectedGauges   map[string]metrics.GaugeValue
@@ -42,20 +42,6 @@ func TestUsageReporter_emitEnterpriseUsage_Enterprise(t *testing.T) {
 					Name:   "consul.usage.test.consul.state.nodes",
 					Value:  0,
 					Labels: []metrics.Label{{Name: "datacenter", Value: "dc1"}},
-				},
-				"consul.usage.test.consul.state.services;datacenter=dc1": {
-					Name:  "consul.usage.test.consul.state.services",
-					Value: 0,
-					Labels: []metrics.Label{
-						{Name: "datacenter", Value: "dc1"},
-					},
-				},
-				"consul.usage.test.consul.state.service_instances;datacenter=dc1": {
-					Name:  "consul.usage.test.consul.state.service_instances",
-					Value: 0,
-					Labels: []metrics.Label{
-						{Name: "datacenter", Value: "dc1"},
-					},
 				},
 				"consul.usage.test.consul.state.services;datacenter=dc1;namespace=default": {
 					Name:  "consul.usage.test.consul.state.services",
@@ -127,20 +113,6 @@ func TestUsageReporter_emitEnterpriseUsage_Enterprise(t *testing.T) {
 					Name:   "consul.usage.test.consul.state.nodes",
 					Value:  2,
 					Labels: []metrics.Label{{Name: "datacenter", Value: "dc1"}},
-				},
-				"consul.usage.test.consul.state.services;datacenter=dc1": {
-					Name:  "consul.usage.test.consul.state.services",
-					Value: 2,
-					Labels: []metrics.Label{
-						{Name: "datacenter", Value: "dc1"},
-					},
-				},
-				"consul.usage.test.consul.state.service_instances;datacenter=dc1": {
-					Name:  "consul.usage.test.consul.state.service_instances",
-					Value: 3,
-					Labels: []metrics.Label{
-						{Name: "datacenter", Value: "dc1"},
-					},
 				},
 				"consul.usage.test.consul.state.services;datacenter=dc1;namespace=default": {
 					Name:  "consul.usage.test.consul.state.services",

@@ -7,7 +7,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 )
 
-func (u *UsageMetricsReporter) emitEnterpriseUsage(serviceUsage state.ServiceUsage) {
+func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage) {
 	for ns, serviceCount := range serviceUsage.NamespaceServices {
 		metrics.SetGaugeWithLabels(
 			[]string{"consul", "state", "services"},
