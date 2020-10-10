@@ -22,6 +22,14 @@ const (
 	LicenseDeleteRequestType                       = 68
 )
 
+var requestTypeStrings = map[MessageType]string{
+	LicenseRequestType:                 "License",
+	NamespaceWriteRequestType:          "Namespace",
+	NamespaceDeleteRequestType:         "NamespaceDelete",
+	NamespaceDeletionStatusRequestType: "NamespaceDeletionStatus",
+	LicenseDeleteRequestType:           "LicenseDelete",
+}
+
 // EnterpriseMeta contains common Consul Enterprise specific metadata
 // about data stored in in Raft/FSM
 //
@@ -356,6 +364,11 @@ func (hc *HealthCheck) Validate() error {
 		return fmt.Errorf("Node level check cannot be defined in a non-default namespace")
 	}
 	return nil
+}
+
+func enterpriseRequestType(m MessageType) (string, bool) {
+	s, ok := requestTypeStrings[m]
+	return s, ok
 }
 
 // ValidateNamespaceMetadata validates a set of key/value pairs from the agent
