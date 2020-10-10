@@ -48,7 +48,7 @@ func (s *snapshot) persistAreas(sink raft.SnapshotSink, encoder *codec.Encoder) 
 	return nil
 }
 
-func restoreArea(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+func restoreArea(header *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
 	var req structs.Area
 	if err := decoder.Decode(&req); err != nil {
 		return err
@@ -77,7 +77,7 @@ func (s *snapshot) persistLicense(sink raft.SnapshotSink, encoder *codec.Encoder
 	return nil
 }
 
-func restoreLicense(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+func restoreLicense(header *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
 	var req structs.StoredLicense
 	if err := decoder.Decode(&req); err != nil {
 		return err
@@ -119,7 +119,7 @@ func (s *snapshot) persistNamespaces(sink raft.SnapshotSink, encoder *codec.Enco
 	return nil
 }
 
-func restoreNamespace(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+func restoreNamespace(header *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
 	var ns pbnamespace.Namespace
 
 	if err := decoder.Decode(&ns); err != nil {
@@ -132,7 +132,7 @@ func restoreNamespace(header *snapshotHeader, restore *state.Restore, decoder *c
 	return nil
 }
 
-func restoreNamespaceDeletion(header *snapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+func restoreNamespaceDeletion(header *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
 	var status pbnamespace.NamespaceDeletionStatus
 
 	if err := decoder.Decode(&status); err != nil {

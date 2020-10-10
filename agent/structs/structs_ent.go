@@ -22,7 +22,7 @@ const (
 	LicenseDeleteRequestType                       = 68
 )
 
-var requestTypeStrings = map[MessageType]string{
+var requestTypeEnterpriseStrings = map[MessageType]string{
 	LicenseRequestType:                 "License",
 	NamespaceWriteRequestType:          "Namespace",
 	NamespaceDeleteRequestType:         "NamespaceDelete",
@@ -367,7 +367,7 @@ func (hc *HealthCheck) Validate() error {
 }
 
 func enterpriseRequestType(m MessageType) (string, bool) {
-	s, ok := requestTypeStrings[m]
+	s, ok := requestTypeEnterpriseStrings[m]
 	return s, ok
 }
 
