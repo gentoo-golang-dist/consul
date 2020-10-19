@@ -5,54 +5,59 @@ package consul
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/consul/autopilot"
-	"github.com/hashicorp/consul/agent/consul/autopilot_ent"
-	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/raft"
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/metadata"
+	autopilot "github.com/hashicorp/raft-autopilot"
+	autopilotent "github.com/hashicorp/raft-autopilot-enterprise"
 )
 
-func (s *Server) initAutopilot(config *Config) {
-	delegate := &AdvancedAutopilotDelegate{
-		AutopilotDelegate: AutopilotDelegate{server: s},
+type AutopilotEntDelegate struct {
+	srv *Server
+}
+
+func (p *AutopilotEntDelegate) LicenseCheck(feature autopilotent.LicensedFeature, allowPrevious bool, emitLog bool) error {
+	var consulFeature license.Features
+	switch feature {
+	case autopilotent.FeatureRedundancyZones:
+		consulFeature = license.FeatureRedundancyZone
+	case autopilotent.FeatureReadReplicas:
+		consulFeature = license.FeatureReadScalability
+	case autopilotent.FeatureAutoUpgrades:
+		consulFeature = license.FeatureAutoUpgrades
+	default:
+		return fmt.Errorf("the autopilot feature %s is unknown", feature)
 	}
 
-	delegate.promoter = autopilot_ent.NewAdvancedPromoter(s.logger, delegate, s.getNodeMeta, s.FeatureCheck)
-	s.autopilot = autopilot.NewAutopilot(s.logger, delegate, config.AutopilotInterval, config.ServerHealthInterval)
+	return p.srv.FeatureCheck(consulFeature, allowPrevious, emitLog)
 }
 
-// AdvancedAutopilotDelegate defines a policy for promoting non-voting servers in a way
-// that maintains an odd-numbered voter count while respecting configured redundancy
-// zones, servers marked non-voter, and any upgrade migrations to perform.
-type AdvancedAutopilotDelegate struct {
-	AutopilotDelegate
+func (s *Server) autopilotPromoter() autopilot.Promoter {
+	p, err := autopilotent.NewPromoter(&AutopilotEntDelegate{srv: s}, autopilotent.WithLogger(s.logger))
 
-	promoter *autopilot_ent.AdvancedPromoter
-}
-
-func (d *AdvancedAutopilotDelegate) PromoteNonVoters(conf *autopilot.Config, health autopilot.OperatorHealthReply) ([]raft.Server, error) {
-	minRaftProtocol, err := d.server.autopilot.MinRaftProtocol()
 	if err != nil {
-		return nil, fmt.Errorf("error getting server raft protocol versions: %s", err)
+		s.logger.Error("Failed to create the enterprise autopilot promoter", "error", err)
+		return autopilot.DefaultPromoter()
 	}
 
-	// If we don't meet the minimum version for non-voter features, bail early
-	if minRaftProtocol < 3 {
-		return nil, nil
-	}
-
-	return d.promoter.PromoteNonVoters(conf, health)
+	return p
 }
 
-// getNodeMeta tries to fetch a node's metadata
-func (s *Server) getNodeMeta(id raft.ServerID) (map[string]string, error) {
-	state := s.fsm.State()
-	_, node, err := state.GetNodeID(types.NodeID(id))
-	if err != nil {
-		return nil, fmt.Errorf("error retrieving node from state store: %s", err)
+func (s *Server) autopilotServerExt(srv *metadata.Server) interface{} {
+	// Most of the enterprise specific autopilot features are pulled later
+	// when Autopilot calls out to the enterprise promoters GetServerExt function.
+	// However because marking a server as a read replica comes through a serf tag
+	// instead of in Node metadata in the catalog we have to provide it here and the
+	// promoter will not overrite this value.
+	//
+	// TODO (autopilot) In the future we should think more holistically about how
+	// the various autopilot information about a server (zone, upgrade version, read replica)
+	// are made known to autopilot. Having some in serf tags and others in node meta doesnt
+	// seem great. Personally I would love to see all of it in serf tags and get rid of the
+	// autopilot configurations for the zone tag and upgrade version tag as well as making
+	// those concepts top level knowledge in the Consul configuration. That is a topic
+	// for a future RFC though.
+	return &autopilotent.Server{
+		ReadReplica: srv.NonVoter,
+		// The redundancy zone and auto-ugprade version will be filled in by the promoter
 	}
-	if node == nil {
-		return nil, fmt.Errorf("no catalog entry for server ID %q", id)
-	}
-
-	return node.Meta, nil
 }

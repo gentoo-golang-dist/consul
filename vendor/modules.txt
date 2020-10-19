@@ -316,6 +316,8 @@ github.com/hashicorp/net-rpc-msgpackrpc
 github.com/hashicorp/raft
 # github.com/hashicorp/raft-autopilot v0.1.1
 github.com/hashicorp/raft-autopilot
+# github.com/hashicorp/raft-autopilot-enterprise v0.1.2
+github.com/hashicorp/raft-autopilot-enterprise
 # github.com/hashicorp/raft-boltdb v0.0.0-20171010151810-6e5ba93211ea
 github.com/hashicorp/raft-boltdb
 # github.com/hashicorp/sentinel v0.16.0
@@ -706,15 +708,12 @@ gopkg.in/square/go-jose.v2/json
 gopkg.in/square/go-jose.v2/jwt
 # gopkg.in/yaml.v2 v2.2.8
 gopkg.in/yaml.v2
-<<<<<<< HEAD
+# gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c
+gopkg.in/yaml.v3
 # gotest.tools/gotestsum v0.3.5
 gotest.tools/gotestsum
 gotest.tools/gotestsum/internal/junitxml
 gotest.tools/gotestsum/testjson
-=======
-# gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c
-gopkg.in/yaml.v3
->>>>>>> local-oss/master
 # k8s.io/api v0.16.9
 k8s.io/api/admissionregistration/v1
 k8s.io/api/admissionregistration/v1beta1
