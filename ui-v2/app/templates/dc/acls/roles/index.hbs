@@ -9,8 +9,13 @@
   @authorized={{isAuthorized}}
   @enabled={{isEnabled}}
   >
-  <BlockSlot @name="notification" as |status type|>
-    {{partial 'dc/acls/roles/notifications'}}
+  <BlockSlot @name="notification" as |status type item error|>
+    <Consul::Role::Notifications
+      @type={{type}}
+      @status={{status}}
+      @item={{item}}
+      @error={{error}}
+    />
   </BlockSlot>
   <BlockSlot @name="header">
     <h1>
@@ -27,7 +32,7 @@
   </BlockSlot>
   <BlockSlot @name="toolbar">
   {{#if (gt items.length 0) }}
-    <ConsulRoleSearchBar
+    <Consul::Role::SearchBar
       @search={{search}}
       @onsearch={{action (mut search) value="target.value"}}
 
@@ -40,7 +45,7 @@
   {{#let (sort-by (comparator 'role' sort) items) as |sorted|}}
     <ChangeableSet @dispatcher={{searchable 'role' sorted}} @terms={{search}}>
       <BlockSlot @name="set" as |filtered|>
-        <ConsulRoleList
+        <Consul::Role::List
           @items={{filtered}}
           @ondelete={{action send 'delete'}}
         />

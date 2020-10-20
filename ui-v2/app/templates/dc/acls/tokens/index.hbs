@@ -12,8 +12,13 @@
       @authorized={{isAuthorized}}
       @enabled={{isEnabled}}
       >
-      <BlockSlot @name="notification" as |status type subject|>
-        {{partial 'dc/acls/tokens/notifications'}}
+      <BlockSlot @name="notification" as |status type item error|>
+        <Consul::Token::Notifications
+          @type={{type}}
+          @status={{status}}
+          @item={{item}}
+          @error={{error}}
+        />
       </BlockSlot>
       <BlockSlot @name="header">
         <h1>
@@ -30,7 +35,7 @@
       </BlockSlot>
       <BlockSlot @name="toolbar">
     {{#if (gt items.length 0)}}
-        <ConsulTokenSearchBar
+        <Consul::Token::SearchBar
           @search={{search}}
           @onsearch={{action (mut search) value="target.value"}}
 
@@ -52,7 +57,7 @@
       {{#let (sort-by (comparator 'token' sort) filtered) as |sorted|}}
         <ChangeableSet @dispatcher={{searchable 'token' sorted}} @terms={{search}}>
           <BlockSlot @name="set" as |searched|>
-            <ConsulTokenList
+            <Consul::Token::List
               @items={{searched}}
               @token={{token}}
               @onuse={{action send 'use'}}
