@@ -1029,8 +1029,8 @@ jobs:
             if [[ ${sec_waited} -eq 900 ]]; then
               message="The go-tests workflow timed out after 15 minutes"
             fi
-            if [[ ${go_test_status} != "success" ]]; then
-              message="The go-tests workflow failed with status: ${go_test_status}"
+            if [[ ${go_tests_status} != "success" ]]; then
+              message="The go-tests workflow failed with status: ${go_tests_status}"
             fi
             # if we have a failure message, post a slack notification
             if [ ! -z "${message}" ]; then
