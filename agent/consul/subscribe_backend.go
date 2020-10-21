@@ -1,6 +1,7 @@
 package consul
 
 import (
+	"github.com/hashicorp/consul/agent/structs"
 	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/acl"
