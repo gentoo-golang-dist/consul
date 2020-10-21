@@ -1,0 +1,16 @@
+// +build consulent
+
+package pbservice
+
+import (
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
+)
+
+func EnterpriseMetaToStructs(s pbcommon.EnterpriseMeta) structs.EnterpriseMeta {
+	return structs.EnterpriseMeta{Namespace: s.Namespace}
+}
+
+func NewEnterpriseMetaFromStructs(t structs.EnterpriseMeta) pbcommon.EnterpriseMeta {
+	return pbcommon.EnterpriseMeta{Namespace: t.Namespace}
+}
