@@ -1374,7 +1374,7 @@ workflows:
           context: team-consul
           requires:
             - dev-build
-    - envoy-integration-test-1.13.6:
+      - envoy-integration-test-1.13.6:
           context: team-consul
           requires:
             - dev-build
