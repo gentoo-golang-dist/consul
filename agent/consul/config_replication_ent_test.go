@@ -140,6 +140,11 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 
 	insertTestNamespaces(t, s1)
 
+	// Wait for namespaces to replicate so our config entries aren't dropped
+	// when the namespace replicator and config entry replicator race the wrong
+	// way.
+	waitForNamespaces(t, s1, s2)
+
 	// Create some new configuration entries with overlapping names
 	// in two different namespaces.
 	var entries []structs.ConfigEntry
@@ -325,6 +330,11 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 
 	insertTestNamespaces(t, s1)
 
+	// Wait for namespaces to replicate so our config entries aren't dropped
+	// when the namespace replicator and config entry replicator race the wrong
+	// way.
+	waitForNamespaces(t, s1, s2)
+
 	// Create 2 config entries with overlapping names in different namespaces.
 	barEntry := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
@@ -421,5 +431,27 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
 		checkSame(r)
+	})
+}
+
+func waitForNamespaces(t *testing.T, servers ...*Server) {
+	if len(servers) < 2 {
+		return
+	}
+
+	retry.Run(t, func(t *retry.R) {
+		_, first, err := servers[0].fsm.State().NamespaceList(nil)
+		require.NoError(t, err)
+
+		expect := len(first)
+
+		for i := 1; i < len(servers); i++ {
+			srv := servers[i]
+			_, next, err := srv.fsm.State().NamespaceList(nil)
+			require.NoError(t, err)
+			require.Len(t, next, expect, "namespace count mismatch between %q (n=%d) and %q (n=%d)",
+				servers[0].config.Datacenter, expect,
+				srv.config.Datacenter, len(next))
+		}
 	})
 }
