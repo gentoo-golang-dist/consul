@@ -168,6 +168,14 @@ jobs:
             GOTAGS: "consulent consulpro"
           command: *lintcmd
       - run:
+          name: lint oss
+          environment:
+            GOTAGS: ""
+          # Run the linter without the consulent build tag to find some changes that need to
+          # be backported to OSS. Linters will fail if an _oss.go file is missing a symbol
+          # that exists in _ent.go
+          command: *lintcmd
+      - run:
           name: lint api
           working_directory: api
           command: *lintcmd
