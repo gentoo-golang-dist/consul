@@ -48,7 +48,7 @@ func (f *RuleTrace) String() string {
 
 	// Do other rules, first sort by their name
 	keys := make([]string, 0, len(f.Rules))
-	for k, _ := range f.Rules {
+	for k := range f.Rules {
 		if k != "main" {
 			keys = append(keys, k)
 		}

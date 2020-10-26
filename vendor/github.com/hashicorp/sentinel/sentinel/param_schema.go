@@ -7,7 +7,7 @@ import "fmt"
 // prompt for values or understand what policies expect a value.
 type ParamSchema struct {
 	// The name of the parameter.
-	Name string
+	Name string `json:"name"`
 
 	// The policy that this parameter applies to. This will correspond
 	// to the ID of the policy, or in other words, the friendly name,

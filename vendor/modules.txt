@@ -316,8 +316,7 @@ github.com/hashicorp/net-rpc-msgpackrpc
 github.com/hashicorp/raft
 # github.com/hashicorp/raft-boltdb v0.0.0-20171010151810-6e5ba93211ea
 github.com/hashicorp/raft-boltdb
-# github.com/hashicorp/sentinel v0.15.3
-github.com/hashicorp/sentinel/cmd/format
+# github.com/hashicorp/sentinel v0.16.0
 github.com/hashicorp/sentinel/imports/decimal
 github.com/hashicorp/sentinel/imports/http
 github.com/hashicorp/sentinel/imports/json
@@ -330,6 +329,7 @@ github.com/hashicorp/sentinel/imports/strings
 github.com/hashicorp/sentinel/imports/time
 github.com/hashicorp/sentinel/imports/types
 github.com/hashicorp/sentinel/imports/units
+github.com/hashicorp/sentinel/imports/version
 github.com/hashicorp/sentinel/lang/ast
 github.com/hashicorp/sentinel/lang/object
 github.com/hashicorp/sentinel/lang/parser
@@ -339,6 +339,7 @@ github.com/hashicorp/sentinel/lang/semantic
 github.com/hashicorp/sentinel/lang/token
 github.com/hashicorp/sentinel/runtime/encoding
 github.com/hashicorp/sentinel/runtime/eval
+github.com/hashicorp/sentinel/runtime/format
 github.com/hashicorp/sentinel/runtime/importer
 github.com/hashicorp/sentinel/runtime/localast
 github.com/hashicorp/sentinel/runtime/parameterizer
@@ -346,7 +347,7 @@ github.com/hashicorp/sentinel/runtime/parameterizer/scoped
 github.com/hashicorp/sentinel/runtime/trace
 github.com/hashicorp/sentinel/sentinel
 github.com/hashicorp/sentinel/version
-# github.com/hashicorp/sentinel-sdk v0.3.7
+# github.com/hashicorp/sentinel-sdk v0.3.10
 github.com/hashicorp/sentinel-sdk
 github.com/hashicorp/sentinel-sdk/encoding
 github.com/hashicorp/sentinel-sdk/framework

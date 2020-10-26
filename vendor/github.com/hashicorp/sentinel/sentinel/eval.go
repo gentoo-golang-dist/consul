@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/sentinel/cmd/format"
 	"github.com/hashicorp/sentinel/imports/static"
 	"github.com/hashicorp/sentinel/lang/object"
 	"github.com/hashicorp/sentinel/runtime/eval"
+	"github.com/hashicorp/sentinel/runtime/format"
 	"github.com/hashicorp/sentinel/runtime/parameterizer/scoped"
 	"github.com/hashicorp/sentinel/runtime/trace"
 	"github.com/mitchellh/go-wordwrap"

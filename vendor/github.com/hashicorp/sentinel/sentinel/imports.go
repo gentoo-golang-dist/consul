@@ -11,7 +11,7 @@ import (
 
 	"github.com/hashicorp/go-multierror"
 	goplugin "github.com/hashicorp/go-plugin"
-	"github.com/hashicorp/sentinel-sdk"
+	sdk "github.com/hashicorp/sentinel-sdk"
 	sentinelrpc "github.com/hashicorp/sentinel-sdk/rpc"
 	"github.com/hashicorp/sentinel/imports/stdlib"
 )
@@ -63,17 +63,17 @@ func (m ImportsMap) Configure(cfg map[string]map[string]interface{}) {
 	}
 }
 
-// Blacklist can be called to remove matching imports from the map. This is
+// Denylist can be called to remove matching imports from the map. This is
 // useful for excluding standard libraries from the imports map.
-func (m ImportsMap) Blacklist(keys []string) {
+func (m ImportsMap) Denylist(keys []string) {
 	for _, k := range keys {
 		delete(m, k)
 	}
 }
 
-// Whitelist filters the map to only the given keys. This is useful for
+// Allow filters the map to only the given keys. This is useful for
 // only allowing specific imports in the map.
-func (m ImportsMap) Whitelist(keys []string) {
+func (m ImportsMap) Allowlist(keys []string) {
 	keyMap := make(map[string]struct{})
 	for _, k := range keys {
 		keyMap[k] = struct{}{}

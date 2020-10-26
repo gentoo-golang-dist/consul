@@ -13,6 +13,7 @@ import (
 	i_time "github.com/hashicorp/sentinel/imports/time"
 	i_types "github.com/hashicorp/sentinel/imports/types"
 	i_units "github.com/hashicorp/sentinel/imports/units"
+	i_version "github.com/hashicorp/sentinel/imports/version"
 )
 
 // Imports is the map of built-in imports.
@@ -34,4 +35,5 @@ var Imports = map[string]func() sdk.Import{
 	"time":     i_time.New,
 	"types":    i_types.New,
 	"units":    i_units.New,
+	"version":  i_version.New,
 }

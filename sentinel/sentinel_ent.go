@@ -27,7 +27,7 @@ func NewSentinelEvaluator(evalTimeout time.Duration, logger hclog.Logger) *Senti
 
 	// Grab all of the standard library imports, this includes time/string etc
 	stdlib := sentinel.ImportsMap(sentinel.StdImports())
-	stdlib.Blacklist([]string{"http"})
+	stdlib.Denylist([]string{"http"})
 
 	sentinel := sentinel.New(&sentinel.Config{
 		EvalTimeout: evalTimeout,
