@@ -31,29 +31,25 @@ load helpers
 }
 
 @test "foo/s1 -> bar/s2 denied" {
-  run retry_default assert_intention_denied foo/s1 bar/s2
-  echo "$output"
-  [ "$status" -eq 0 ]
+  retry_default assert_intention_denied foo/s1 bar/s2
+}
+
+@test "s2 should have network rbac rules loaded from xDS" {
+  retry_default assert_envoy_network_rbac_policy_count localhost:19001 1
 }
 
 @test "s1 upstream should not be able to connect to s2" {
-  run curl -s -f -d hello localhost:5000
-  [ "$status" -ne 0 ]
+  retry_default must_fail_tcp_connection localhost:5000
 }
 
 @test "intention updated to allow connection" {
-  run update_intention "foo/s1" "bar/s2" "allow"
-  [ "$status" -eq 0 ]
+  upsert_l4_intention "foo/s1" "bar/s2" "allow"
 }
 
 @test "foo/s1 -> bar/s2 allowed" {
-  run retry_default assert_intention_allowed foo/s1 bar/s2
-  echo "$output"
-  [ "$status" -eq 0 ]
+  retry_default assert_intention_allowed foo/s1 bar/s2
 }
 
 @test "s1 upstream should be able to connect to s2" {
-  run retry_default curl -s -f -d hello localhost:5000
-  [ "$status" -eq 0 ]
-  [ "$output" = "hello" ]
+  retry_default must_pass_tcp_connection localhost:5000
 }
