@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-func (g *Graveyard) insertTombstoneWithTxn(tx *txn,
-	table string, stone *Tombstone, updateMax bool) error {
+func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
+	_ string, stone *Tombstone, updateMax bool) error {
 
 	stone.Namespace = stone.EnterpriseMeta.NamespaceOrDefault()
 	if err := tx.Insert("tombstones", stone); err != nil {

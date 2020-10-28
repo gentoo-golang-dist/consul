@@ -5,12 +5,13 @@ package state
 import (
 	"strings"
 
+	memdb "github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	memdb "github.com/hashicorp/go-memdb"
 )
 
-func intentionListTxn(tx *txn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func intentionListTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 

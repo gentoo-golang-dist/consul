@@ -5,9 +5,10 @@ package state
 import (
 	"fmt"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-memdb"
 )
 
 // areasTableSchema returns a new table schema used for storing areas.
@@ -128,7 +129,7 @@ func (s *Store) AreaSet(idx uint64, area *structs.Area) error {
 
 // areaCreateTxn is the inner method used to create an area with the proper indexes
 // in the state store.
-func areaCreateTxn(tx *txn, idx uint64, area *structs.Area) error {
+func areaCreateTxn(tx WriteTxn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
 	}
@@ -183,7 +184,7 @@ func (s *Store) AreaUpdate(idx uint64, area *structs.Area) error {
 
 // areaUpdateTxn is the inner method used to update an area with the proper indexes
 // in the state store.
-func areaUpdateTxn(tx *txn, idx uint64, area *structs.Area) error {
+func areaUpdateTxn(tx WriteTxn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
 	}
@@ -249,7 +250,7 @@ func (s *Store) AreaList(ws memdb.WatchSet) (uint64, structs.Areas, error) {
 }
 
 // areaListTxn is used to list out all of the areas in the state store.
-func areaListTxn(tx *txn, ws memdb.WatchSet) (structs.Areas, error) {
+func areaListTxn(tx ReadTxn, ws memdb.WatchSet) (structs.Areas, error) {
 	// Query all of the areas in the state store.
 	iter, err := tx.Get("areas", "id")
 	if err != nil {
@@ -281,7 +282,7 @@ func (s *Store) AreaDelete(idx uint64, areaID types.AreaID) error {
 
 // areaDeleteTxn is used to delete an area from the state store within
 // an existing transaction.
-func areaDeleteTxn(tx *txn, idx uint64, areaID types.AreaID) error {
+func areaDeleteTxn(tx WriteTxn, idx uint64, areaID types.AreaID) error {
 	// Look up the existing area.
 	area, err := tx.First("areas", "id", areaID)
 	if err != nil {

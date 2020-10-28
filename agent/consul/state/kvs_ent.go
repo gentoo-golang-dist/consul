@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/go-memdb"
 )
 
 func kvsIndexer() *memdb.CompoundIndex {
@@ -25,7 +26,7 @@ func kvsIndexer() *memdb.CompoundIndex {
 	}
 }
 
-func kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, entMeta *structs.EnterpriseMeta) (uint64, structs.DirEntries, error) {
+func kvsListEntriesTxn(tx ReadTxn, ws memdb.WatchSet, prefix string, entMeta *structs.EnterpriseMeta) (uint64, structs.DirEntries, error) {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
@@ -72,7 +73,7 @@ func kvsListEntriesTxn(tx *txn, ws memdb.WatchSet, prefix string, entMeta *struc
 	return lindex, ents, nil
 }
 
-func insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) error {
+func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool) error {
 	entry.Namespace = entry.EnterpriseMeta.NamespaceOrDefault()
 	entry.Namespace = strings.ToLower(entry.Namespace)
 
@@ -107,7 +108,7 @@ func insertKVTxn(tx *txn, entry *structs.DirEntry, updateMax bool) error {
 	return nil
 }
 
-func kvsDeleteWithEntry(tx *txn, entry *structs.DirEntry, idx uint64) error {
+func kvsDeleteWithEntry(tx WriteTxn, entry *structs.DirEntry, idx uint64) error {
 	// Delete the entry and update the index.
 	if err := tx.Delete("kvs", entry); err != nil {
 		return fmt.Errorf("failed deleting kvs entry: %s", err)
@@ -129,7 +130,7 @@ func kvsDeleteWithEntry(tx *txn, entry *structs.DirEntry, idx uint64) error {
 
 // kvsDeleteTreeTxn is the inner method that does a recursive delete inside an
 // existing transaction.
-func (s *Store) kvsDeleteTreeTxn(tx *txn, idx uint64, prefix string, entMeta *structs.EnterpriseMeta) error {
+func (s *Store) kvsDeleteTreeTxn(tx WriteTxn, idx uint64, prefix string, entMeta *structs.EnterpriseMeta) error {
 	pfx, err := s.treePrefix(prefix, entMeta)
 	if err != nil {
 		return err
@@ -175,7 +176,7 @@ func (s *Store) treePrefix(prefix string, entMeta *structs.EnterpriseMeta) (stri
 	return string(pfx), nil
 }
 
-func kvsMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func kvsMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {

@@ -5,9 +5,10 @@ package state
 import (
 	"fmt"
 
+	memdb "github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	memdb "github.com/hashicorp/go-memdb"
 )
 
 // servicesTableSchema returns a new table schema used to store information
@@ -210,7 +211,7 @@ func namespacedIndexEntryName(ns string, entry string) string {
 	return fmt.Sprintf("namespace.%s:%s", ns, entry)
 }
 
-func catalogUpdateServicesIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	ns := entMeta.NamespaceOrDefault()
 
 	// overall services index
@@ -226,7 +227,7 @@ func catalogUpdateServicesIndexes(tx *txn, idx uint64, entMeta *structs.Enterpri
 	return nil
 }
 
-func catalogUpdateServiceKindIndexes(tx *txn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// service-kind index
 	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, structs.WildcardEnterpriseMeta())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -240,7 +241,7 @@ func catalogUpdateServiceKindIndexes(tx *txn, kind structs.ServiceKind, idx uint
 	return nil
 }
 
-func catalogUpdateServiceIndexes(tx *txn, serviceName string, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// per-service index
 	if err := indexUpdateMaxTxn(tx, idx, serviceIndexName(serviceName, entMeta)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -249,7 +250,7 @@ func catalogUpdateServiceIndexes(tx *txn, serviceName string, idx uint64, entMet
 	return nil
 }
 
-func catalogUpdateServiceExtinctionIndex(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	if err := tx.Insert("index", &IndexEntry{serviceLastExtinctionIndexName, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
@@ -261,7 +262,7 @@ func catalogUpdateServiceExtinctionIndex(tx *txn, idx uint64, entMeta *structs.E
 	return nil
 }
 
-func catalogInsertService(tx *txn, svc *structs.ServiceNode) error {
+func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 	// ensure that the Namespace is always non-empty within the state store
 	svc.EnterpriseMeta.Normalize()
 
@@ -377,7 +378,7 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 	}
 }
 
-func catalogUpdateCheckIndexes(tx *txn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// update the universal index entry
 	if err := indexUpdateMaxTxn(tx, idx, "checks"); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -461,7 +462,7 @@ func catalogListServiceChecks(tx ReadTxn, node string, service string, entMeta *
 	return tx.Get("checks", "node_service", ns, node, service)
 }
 
-func catalogInsertCheck(tx *txn, chk *structs.HealthCheck, idx uint64) error {
+func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
 	chk.EnterpriseMeta.Normalize()
 
 	// Insert the check
