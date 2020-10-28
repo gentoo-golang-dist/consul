@@ -9,10 +9,11 @@ import (
 
 	"github.com/hashicorp/consul/types"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/go-memdb"
 )
 
 func sessionIndexer() *memdb.CompoundIndex {
@@ -53,7 +54,7 @@ func nodeChecksIndexer() *memdb.CompoundIndex {
 	}
 }
 
-func sessionDeleteWithSession(tx *txn, session *structs.Session, idx uint64) error {
+func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64) error {
 	if err := tx.Delete("sessions", session); err != nil {
 		return fmt.Errorf("failed deleting session: %s", err)
 	}
@@ -72,7 +73,7 @@ func sessionDeleteWithSession(tx *txn, session *structs.Session, idx uint64) err
 	return nil
 }
 
-func insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax bool) error {
+func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateMax bool) error {
 	session.Namespace = session.EnterpriseMeta.NamespaceOrDefault()
 	session.Namespace = strings.ToLower(session.Namespace)
 
@@ -162,11 +163,11 @@ func insertSessionTxn(tx *txn, session *structs.Session, idx uint64, updateMax b
 
 // This wrapper is so that from catalog.go we can fetch all sessions in a node across all namespaces
 // without referencing the ent-only pbnamespace.WildcardName
-func allNodeSessionsTxn(tx *txn, node string) (structs.Sessions, error) {
+func allNodeSessionsTxn(tx ReadTxn, node string) (structs.Sessions, error) {
 	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName})
 }
 
-func nodeSessionsTxn(tx *txn,
+func nodeSessionsTxn(tx ReadTxn,
 	ws memdb.WatchSet, node string, entMeta *structs.EnterpriseMeta) (structs.Sessions, error) {
 
 	sessions, err := tx.Get("sessions", "node", entMeta.NamespaceOrDefault(), node)
@@ -182,7 +183,7 @@ func nodeSessionsTxn(tx *txn,
 	return result, nil
 }
 
-func sessionMaxIndex(tx *txn, entMeta *structs.EnterpriseMeta) uint64 {
+func sessionMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -195,7 +196,7 @@ func sessionNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("sessions.%s", ns)
 }
 
-func validateSessionChecksTxn(tx *txn, session *structs.Session) error {
+func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 	// Go over the session checks and ensure they exist.
 	for _, checkID := range session.Checks {
 		// first check for a check within the sessions namespace

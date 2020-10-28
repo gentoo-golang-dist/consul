@@ -5,9 +5,10 @@ package state
 import (
 	"fmt"
 
+	memdb "github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	memdb "github.com/hashicorp/go-memdb"
 )
 
 const (
@@ -194,7 +195,7 @@ func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, name string, datacente
 }
 
 // namespaceWriteTxn is the inner method used to create or update a single Namespace in the store.
-func namespaceWriteTxn(tx *txn, idx uint64, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
+func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	existingRaw, err := tx.First(namespaceTableName, "id", ns.Name)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
@@ -324,7 +325,7 @@ func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamesp
 	return idx, result, nil
 }
 
-func namespaceDeletionStatusTxn(tx *txn, ws memdb.WatchSet, name string) (uint64, *pbnamespace.NamespaceDeletionStatus, error) {
+func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbnamespace.NamespaceDeletionStatus, error) {
 	watchCh, raw, err := tx.FirstWatch(namespaceDeletionsTableName, "id", name)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace deletion lookup: %v", err)
@@ -340,7 +341,7 @@ func namespaceDeletionStatusTxn(tx *txn, ws memdb.WatchSet, name string) (uint64
 	return status.ModifyIndex, status, nil
 }
 
-func namespaceDeletionStatusUpdateTxn(tx *txn, idx uint64, name string, datacenter string, status *pbnamespace.NamespaceDatacenterDeletionStatus) error {
+func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, name string, datacenter string, status *pbnamespace.NamespaceDatacenterDeletionStatus) error {
 	_, existing, err := namespaceDeletionStatusTxn(tx, nil, name)
 	if err != nil {
 		return err
@@ -376,7 +377,7 @@ func namespaceDeletionStatusUpdateTxn(tx *txn, idx uint64, name string, datacent
 
 // namespaceDeleteTxn is the inner method used to delete a namespace. This should only be called
 // after all the data associated with the Namespace has been deleted.
-func namespaceDeleteTxn(tx *txn, idx uint64, name string) error {
+func namespaceDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 	existing, err := tx.First(namespaceTableName, "id", name)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
