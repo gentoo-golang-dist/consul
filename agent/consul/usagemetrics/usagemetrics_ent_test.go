@@ -15,14 +15,11 @@ import (
 )
 
 func newStateStore() (*state.Store, error) {
-	s, err := state.NewStateStore(nil)
-	if err != nil {
-		return nil, err
-	}
+	s := state.NewStateStore(nil)
 
 	// Register the default namespaces, since this happens in the leader
 	// establisment goroutine of the server.
-	err = s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "default"}, true)
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "default"}, true)
 	if err != nil {
 		return nil, err
 	}

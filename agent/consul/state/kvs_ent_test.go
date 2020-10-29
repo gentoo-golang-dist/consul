@@ -26,10 +26,7 @@ func TestStateStore_GC_Namespaced(t *testing.T) {
 
 	// Enable it and attach it to the state store.
 	gc.SetEnabled(true)
-	s, err := NewStateStore(gc)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
+	s := NewStateStore(gc)
 	if err := s.writeTestEntMeta(); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
