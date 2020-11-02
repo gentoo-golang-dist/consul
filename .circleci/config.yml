@@ -1226,7 +1226,7 @@ jobs:
     working_directory: /go/src/github.com/hashicorp/vault
     environment:
       GO_TAGS: enterprise ent
-      GO_VERSION: 1.14.7
+      GO_VERSION: 1.15.3
       GO111MODULE: "off"
       CONSUL_DOCKER_REPO: hashicorpdev/consul-enterprise
     steps:
