@@ -1083,7 +1083,7 @@ jobs:
   # Lints all *.dockerfile but don't fail at this time
   dockerfile-lint:
     docker:
-      - image: hadolint/hadolint:latest-debian
+      - image: docker.mirror.hashicorp.services/hadolint/hadolint:latest-debian
     steps:
       - run: apt-get -qq update; apt-get -y install git # the hadolint container doesn't have git
       - checkout
