@@ -2,8 +2,8 @@
 
 set -eEuo pipefail
 
-wait_for_namespace foo
-wait_for_namespace bar
+wait_for_namespace foo secondary
+wait_for_namespace bar secondary
 
 gen_envoy_bootstrap s2 19001 secondary 0 "-namespace bar"
 gen_envoy_bootstrap mesh-gateway 19003 secondary true
