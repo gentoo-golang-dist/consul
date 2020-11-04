@@ -507,6 +507,30 @@ func (n *namespaceAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 	return Default
 }
 
+func (n *namespaceAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.allAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.NodeReadAll(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.NodeReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.NodeReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+
+	return Default
+}
+
 // NodeWrite checks for permission to create or update (register) given node.
 func (n *namespaceAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
 	// NodeWrite can only be granted in the default namespace but we allow other namespaces to be set in the
@@ -575,6 +599,29 @@ func (n *namespaceAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	}
 	if prefixAuthz != nil {
 		if decision := prefixAuthz.ServiceRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+func (n *namespaceAuthorizer) ServiceReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.allAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.ServiceReadAll(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceReadAll(ctx); decision != Default {
 			return decision
 		}
 	}
