@@ -3,13 +3,13 @@
 package consul
 
 import (
+	"os"
+	"testing"
+
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"os"
-	"testing"
 
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -46,7 +46,7 @@ func TestMSPToken_AutopilotEndpoints(t *testing.T) {
 			Datacenter:   "dc1",
 			QueryOptions: structs.QueryOptions{Token: "root"},
 		}
-		var out autopilot.Config
+		var out structs.AutopilotConfig
 
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AutopilotGetConfiguration", &arg, &out)
 		if !acl.IsErrPermissionDenied(err) {
@@ -88,7 +88,7 @@ func TestMSPToken_AutopilotEndpoints(t *testing.T) {
 			Datacenter:   "dc1",
 			QueryOptions: structs.QueryOptions{Token: "root"},
 		}
-		var out autopilot.OperatorHealthReply
+		var out structs.AutopilotHealthReply
 
 		err := msgpackrpc.CallWithCodec(codec, "Operator.ServerHealth", &arg, &out)
 		if !acl.IsErrPermissionDenied(err) {

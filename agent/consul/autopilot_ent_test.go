@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/consul/autopilot"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/raft"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
@@ -21,7 +21,7 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
 		c.BootstrapExpect = 2
-		c.RaftConfig.ProtocolVersion = 3
+		c.AutopilotConfig.ServerStabilizationTime = 100 * time.Millisecond
 	}
 	dir1, s1 := testServerWithConfig(t, conf)
 	defer os.RemoveAll(dir1)
@@ -37,18 +37,20 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
 		c.NonVoter = true
-		c.RaftConfig.ProtocolVersion = 3
 	})
 	defer os.RemoveAll(dir3)
 	defer s3.Shutdown()
 
 	joinLAN(t, s2, s1)
 	joinLAN(t, s3, s1)
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc1")
+	testrpc.WaitForLeader(t, s3.RPC, "dc1")
 	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3})) })
 
 	// Wait twice the server stabilization threshold to give the server
 	// time to be promoted
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
 	time.Sleep(2 * s1.config.AutopilotConfig.ServerStabilizationTime)
 
 	future := s1.raft.GetConfiguration()
@@ -57,15 +59,22 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 	}
 
 	nonVoters := 0
+	staging := 0
+	voters := 0
 	for _, s := range future.Configuration().Servers {
-		if !autopilot.IsPotentialVoter(s.Suffrage) {
+		switch s.Suffrage {
+		case raft.Nonvoter:
 			nonVoters++
+		case raft.Voter:
+			voters++
+		case raft.Staging:
+			staging++
 		}
 	}
 
-	if nonVoters != 1 {
-		t.Fatalf("bad: %v", future.Configuration().Servers)
-	}
+	require.Equal(t, 2, voters)
+	require.Equal(t, 1, nonVoters)
+	require.Equal(t, 0, staging)
 }
 
 func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
@@ -73,7 +82,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
-		c.RaftConfig.ProtocolVersion = 3
 		c.AutopilotConfig.RedundancyZoneTag = "az"
 	})
 	defer os.RemoveAll(dir1)
@@ -84,7 +92,6 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 	}
 	dir2, s2 := testServerWithConfig(t, conf)
 	defer os.RemoveAll(dir2)
@@ -179,7 +186,6 @@ func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
-		c.RaftConfig.ProtocolVersion = 3
 		c.AutopilotConfig.RedundancyZoneTag = ""
 	})
 	defer os.RemoveAll(dir1)
@@ -190,7 +196,6 @@ func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 	}
 	dir2, s2 := testServerWithConfig(t, conf)
 	defer os.RemoveAll(dir2)
@@ -234,9 +239,19 @@ func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
 	setAZ("a3", s5)
 	setAZ("a3", s6)
 
-	for _, s := range []*Server{s2, s3, s4, s5, s6} {
-		joinLAN(t, s, s1)
-	}
+	// join these first and wait for autopilot to notice them so that we can ensure
+	// autopilot should keep these as voters.
+	joinLAN(t, s3, s1)
+	joinLAN(t, s3, s5)
+
+	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s3, s5})) })
+
+	// Wait past the stabilization time to give the servers a chance to be promoted
+	time.Sleep(s1.config.AutopilotInterval)
+
+	joinLAN(t, s2, s1)
+	joinLAN(t, s4, s1)
+	joinLAN(t, s6, s1)
 	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s2, s3, s4, s5, s6})) })
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
@@ -274,27 +289,11 @@ func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
 	time.Sleep(2*s1.config.AutopilotConfig.ServerStabilizationTime + s1.config.AutopilotInterval)
 
 	// Now we should have one voter per zone.
-	desiredVoters := map[raft.ServerID]bool{
-		s1.config.RaftConfig.LocalID: true,
-		s3.config.RaftConfig.LocalID: true,
-		s5.config.RaftConfig.LocalID: true,
-	}
 	retry.Run(t, func(r *retry.R) {
 		r.Check(wantRaft([]*Server{s1, s2, s3, s4, s5, s6}))
-		future := s1.raft.GetConfiguration()
-		if err := future.Error(); err != nil {
-			r.Fatal(err)
-		}
-		servers := future.Configuration().Servers
-		for _, s := range servers {
-			if desiredVoters[s.ID] {
-				if s.Suffrage != raft.Voter {
-					r.Fatalf("server %q should be voter: %v", s.ID, servers)
-				}
-			} else if s.Suffrage != raft.Nonvoter {
-				r.Fatalf("server %q should be nonvoter: %v", s.ID, servers)
-			}
-		}
+		numVoters, err := s1.autopilot.NumVoters()
+		require.NoError(r, err)
+		require.Equal(r, 3, numVoters)
 	})
 }
 
@@ -303,7 +302,6 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
-		c.RaftConfig.ProtocolVersion = 3
 		c.Build = "0.8.0"
 	})
 	defer os.RemoveAll(dir1)
@@ -314,7 +312,6 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 		c.Build = "0.8.1"
 	})
 	defer os.RemoveAll(dir2)
@@ -356,7 +353,6 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
-		c.RaftConfig.ProtocolVersion = 3
 		c.AutopilotConfig.RedundancyZoneTag = "az"
 	})
 	defer os.RemoveAll(dir1)
@@ -367,7 +363,6 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 	}
 	dir2, s2 := testServerWithConfig(t, conf)
 	defer os.RemoveAll(dir2)
@@ -400,9 +395,7 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 				"az": az,
 			},
 		}
-		if err := state.EnsureNode(0, node); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, state.EnsureNode(0, node))
 	}
 	setAZ("a", s1)
 	setAZ("a", s2)
@@ -413,23 +406,18 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 
 	joinLAN(t, s3, s1)
 	joinLAN(t, s5, s1)
-	retry.Run(t, func(r *retry.R) { r.Check(wantRaft([]*Server{s1, s3, s5})) })
+	retry.Run(t, func(r *retry.R) { require.NoError(r, wantRaft([]*Server{s1, s3, s5})) })
 
 	// Wait past the stabilization time to give the servers a chance to be promoted
 	// Now s3 and s5 should be voters
 	retry.Run(t, func(r *retry.R) {
 		future := s1.raft.GetConfiguration()
-		if err := future.Error(); err != nil {
-			r.Fatal(err)
-		}
+		require.NoError(r, future.Error())
 		servers := future.Configuration().Servers
-		if len(servers) != 3 {
-			r.Fatalf("bad: %v", servers)
-		}
+		require.Equal(r, 3, len(servers), "bad servers: %v", servers)
 		// s3 and s5 should be voters now
-		if servers[1].Suffrage != raft.Voter && servers[2].Suffrage != raft.Voter {
-			r.Fatalf("bad: %v", servers)
-		}
+		require.Equal(r, raft.Voter, servers[1].Suffrage)
+		require.Equal(r, raft.Voter, servers[2].Suffrage)
 	})
 
 	// Join s2, s4 and s6
@@ -441,52 +429,62 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 	var servers []raft.Server
 	retry.Run(t, func(r *retry.R) {
 		future := s1.raft.GetConfiguration()
-		if err := future.Error(); err != nil {
-			r.Fatal(err)
-		}
+		require.NoError(r, future.Error())
 		servers = future.Configuration().Servers
-		if len(servers) < 6 {
-			r.Fatalf("bad server count: %v", servers)
-		}
+		require.True(r, len(servers) >= 6, "bad server count: %v", servers)
 	})
 	if servers[3].Suffrage == raft.Voter ||
 		servers[4].Suffrage == raft.Voter ||
 		servers[5].Suffrage == raft.Voter {
-		t.Fatalf("bad: %v", servers)
+		t.Fatalf("bad server suffrage: %v", servers)
 	}
 
 	// Remove s5.
 	s6.Shutdown()
 	retry.Run(t, func(r *retry.R) {
 		future := s1.raft.GetConfiguration()
-		if err := future.Error(); err != nil {
-			r.Fatal(err)
-		}
+		require.NoError(r, future.Error())
 		servers := future.Configuration().Servers
-		if len(servers) != 5 {
-			r.Fatalf("bad server count: %v", servers)
-		}
+		require.Len(r, servers, 5)
 	})
 
 	// Shut down the last server in zone c.
+	s5ID := s5.config.RaftConfig.LocalID
 	s5.Shutdown()
 
 	// s1 and s3 should still be the only voters
 	retry.Run(t, func(r *retry.R) {
-		r.Check(wantRaft([]*Server{s1, s2, s3, s4}))
+		require.NoError(r, wantRaft([]*Server{s1, s2, s3, s4, s5}))
 		future := s1.raft.GetConfiguration()
-		if err := future.Error(); err != nil {
-			r.Fatal(err)
-		}
+		require.NoError(r, future.Error())
 		servers := future.Configuration().Servers
-		for i, s := range servers {
-			if s.Suffrage != raft.Voter && i < 2 {
-				r.Fatalf("bad: %v", servers)
-			} else if s.Suffrage == raft.Voter && i >= 2 {
-				r.Fatalf("bad: %v", servers)
+		for _, s := range servers {
+			// this should be demoted once another server
+			// is promoted in its place
+			if s.ID == s5ID {
+				require.Equal(r, raft.Nonvoter, s.Suffrage)
 			}
 		}
 	})
+
+	future := s1.raft.GetConfiguration()
+	require.NoError(t, future.Error())
+	servers = future.Configuration().Servers
+	voters := 0
+	nonVoters := 0
+	for _, s := range servers {
+		if s.Suffrage == raft.Voter {
+			voters++
+		} else {
+			nonVoters++
+		}
+	}
+	// while we will prevent removal of s5 as its the last server
+	// in the zone we should promote server from another zone in
+	// its place and demote it. So we should still maintain 3
+	// voters and 2 non voters
+	require.Equal(t, 3, voters)
+	require.Equal(t, 2, nonVoters)
 }
 
 func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
@@ -494,7 +492,6 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
-		c.RaftConfig.ProtocolVersion = 3
 		c.AutopilotConfig.UpgradeVersionTag = "build"
 	})
 	defer os.RemoveAll(dir1)
@@ -505,7 +502,6 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -566,7 +562,6 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
-		c.RaftConfig.ProtocolVersion = 3
 		c.AutopilotConfig.DisableUpgradeMigration = true
 		c.Build = "0.8.0"
 	})
@@ -580,7 +575,6 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 		c.Build = "0.8.0"
 	})
 	defer os.RemoveAll(dir2)
@@ -589,7 +583,6 @@ func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
 	dir3, s3 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.RaftConfig.ProtocolVersion = 3
 		c.Build = "0.8.1"
 	})
 	defer os.RemoveAll(dir3)
