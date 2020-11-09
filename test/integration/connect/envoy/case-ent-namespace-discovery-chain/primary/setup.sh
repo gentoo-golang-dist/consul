@@ -16,6 +16,8 @@ docker_consul_exec primary consul config write - < ${CASE_DIR}/data/s3.foo.servi
 docker_consul_exec primary consul config write - < ${CASE_DIR}/data/s2.bar.service-splitter.hcl
 docker_consul_exec primary consul config write - < ${CASE_DIR}/data/s3.foo.service-router.hcl  
 
+register_services primary
+
 # s1 is in namespace default
 gen_envoy_bootstrap s1 19000 primary false
 # s3 is in namespace foo
