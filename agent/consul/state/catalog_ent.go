@@ -487,7 +487,7 @@ func catalogChecksForNodeService(tx ReadTxn, node string, service string, entMet
 	return tx.Get("checks", "node_service", ns, node, service)
 }
 
-func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {
+func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, restore bool) (*structs.EnterpriseMeta, error) {
 	args.EnterpriseMeta.Normalize()
 
 	namespaces := make(map[string]*structs.EnterpriseMeta)
@@ -497,7 +497,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest) (*str
 
 		ns := args.Service.NamespaceOrDefault()
 		// ensure the namespace of the service being registered exists
-		if err := validateNamespaceExistence(tx, ns); err != nil {
+		if err := validateNamespaceExistence(tx, ns, restore); err != nil {
 			return nil, err
 		}
 
@@ -515,7 +515,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest) (*str
 
 		ns := args.Check.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
-		if err := validateNamespaceExistence(tx, ns); err != nil {
+		if err := validateNamespaceExistence(tx, ns, restore); err != nil {
 			return nil, err
 		}
 
@@ -532,7 +532,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest) (*str
 		chk.EnterpriseMeta.Normalize()
 		ns := chk.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
-		if err := validateNamespaceExistence(tx, ns); err != nil {
+		if err := validateNamespaceExistence(tx, ns, restore); err != nil {
 			return nil, err
 		}
 
@@ -566,5 +566,5 @@ func (s *Store) ValidateRegisterRequest(args *structs.RegisterRequest) (*structs
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return validateRegisterRequestTxn(tx, args)
+	return validateRegisterRequestTxn(tx, args, false)
 }

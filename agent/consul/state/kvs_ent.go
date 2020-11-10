@@ -73,11 +73,11 @@ func kvsListEntriesTxn(tx ReadTxn, ws memdb.WatchSet, prefix string, entMeta *st
 	return lindex, ents, nil
 }
 
-func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool) error {
+func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool, restore bool) error {
 	entry.Namespace = entry.EnterpriseMeta.NamespaceOrDefault()
 	entry.Namespace = strings.ToLower(entry.Namespace)
 
-	if err := validateNamespaceExistence(tx, entry.Namespace); err != nil {
+	if err := validateNamespaceExistence(tx, entry.Namespace, restore); err != nil {
 		return fmt.Errorf("cannot insert KV entry into invalid namespace: %v", err)
 	}
 

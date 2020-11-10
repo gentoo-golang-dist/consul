@@ -100,7 +100,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 		return nil
 	}
 
-	if err := validateNamespaceExistence(tx, ns); err != nil {
+	if err := validateNamespaceExistence(tx, ns, false); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
 	}
 

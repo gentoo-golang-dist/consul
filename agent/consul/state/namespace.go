@@ -11,6 +11,18 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
+type NamespaceExistenceError struct {
+	Namespace          string
+	DeletionInProgress bool
+}
+
+func (e *NamespaceExistenceError) Error() string {
+	if e.DeletionInProgress {
+		return fmt.Sprintf("Namespace %q is currently being delete", e.Namespace)
+	}
+	return fmt.Sprintf("Namespace %q does not exist", e.Namespace)
+}
+
 const (
 	namespaceTableName          string = "namespace"
 	namespaceDeletionsTableName string = "namespace-deletions"
@@ -417,8 +429,20 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 	return nil
 }
 
-func validateNamespaceExistence(tx ReadTxn, name string) error {
+func validateNamespaceExistence(tx ReadTxn, name string, restore bool) error {
 	if name == pbnamespace.DefaultName {
+		return nil
+	}
+
+	// During snapshot restores we don't validate namespaces as they already have been validated
+	// Not only is the double validation undesirable it can cause problems. In particular
+	// if a snapshot was made after a namespace was marked for deletion but prior to it actually
+	// being removed along with any data it contains, then previously we would have failed to
+	// load that snapshot during a restore as the data validation for the namespace of the
+	// resources would error. One approach could have been to just catch this error and
+	// ignore the insertion during a restore. However that could potentially leave the state of
+	// data on different servers in an inconsistent state.
+	if restore {
 		return nil
 	}
 
@@ -427,10 +451,8 @@ func validateNamespaceExistence(tx ReadTxn, name string) error {
 		return err
 	}
 
-	if ns == nil {
-		return fmt.Errorf("Namespace %q does not exist", name)
-	} else if ns.DeletedAt != nil && !ns.DeletedAt.IsZero() {
-		return fmt.Errorf("Namespace %q is currently being deleted", name)
+	if ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()) {
+		return &NamespaceExistenceError{Namespace: name, DeletionInProgress: ns != nil}
 	}
 
 	return nil
