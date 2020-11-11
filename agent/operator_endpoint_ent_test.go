@@ -569,7 +569,7 @@ func TestAutopilotEntStateToAPIConversion(t *testing.T) {
 			string(zone2VoterID),
 			string(zone3VoterID),
 		},
-		OptimisitcFailureTolerance: 10,
+		OptimisticFailureTolerance: 10,
 		ReadReplicas: []string{
 			string(readReplicaID),
 		},
