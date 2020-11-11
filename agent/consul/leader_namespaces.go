@@ -375,7 +375,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	canDelete := true
 
 	// delete the namespaced ACL Tokens
-	if globalDataRemains, err := s.deleteNamespacedACLTokens(ctx, limiter, name, inPrimaryDC); err != nil {
+	if globalDataRemains, err := s.deleteAllACLTokensInNamespace(ctx, limiter, name, inPrimaryDC); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Tokens for namespace", "error", err)
 		return
 	} else if globalDataRemains {
@@ -384,7 +384,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete the namespaced ACL Roles
-	if globalDataRemains, err := s.deleteNamespacedACLRoles(ctx, limiter, name, inPrimaryDC); err != nil {
+	if globalDataRemains, err := s.deleteAllACLRolesInNamespace(ctx, limiter, name, inPrimaryDC); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Roles for namespace", "error", err)
 		return
 	} else if globalDataRemains {
@@ -393,7 +393,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete the namespaced ACL Policies
-	if globalDataRemains, err := s.deleteNamespacedACLPolicies(ctx, limiter, name, inPrimaryDC); err != nil {
+	if globalDataRemains, err := s.deleteAllACLPoliciesInNamespace(ctx, limiter, name, inPrimaryDC); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Policies for namespace", "error", err)
 		return
 	} else if globalDataRemains {
@@ -402,32 +402,48 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete the namespaced ACL BindingRules
-	if err := s.deleteNamespacedACLBindingRules(ctx, limiter, name); err != nil {
+	if err := s.deleteAllACLBindingRulesInNamespace(ctx, limiter, name); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Binding Rules for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced ACL AuthMethods
-	if err := s.deleteNamespacedACLAuthMethods(ctx, limiter, name); err != nil {
+	if err := s.deleteAllACLAuthMethodsInNamespace(ctx, limiter, name); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Auth Methods for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced KV entries
-	if err := s.deleteNamespacedKVS(ctx, limiter, name); err != nil {
+	if err := s.deleteAllKVSInNamespace(ctx, limiter, name); err != nil {
 		namespaceLogger.Error("Failed to remove KV entries for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced Sessions
-	if err := s.deleteNamespacedSessions(ctx, limiter, name); err != nil {
+	if err := s.deleteAllSessionsInNamespace(ctx, limiter, name); err != nil {
 		namespaceLogger.Error("Failed to remove Sessions for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced Config entries
-	if err := s.deleteNamespacedConfigEntries(ctx, limiter, name); err != nil {
+	if err := s.deleteAllConfigEntriesInNamespace(ctx, limiter, name); err != nil {
 		s.logger.Error("Failed to remove Config entries for namespace", "namespace", name, "error", err)
+		return
+	}
+
+	// delete namespaced services
+	if err := s.deleteAllServicesInNamespace(ctx, limiter, name); err != nil {
+		s.logger.Error("Failed to remove Services for namespace", "namespace", name, "error", err)
+		return
+	}
+
+	// delete namespaced checks
+	// In theory removal of the services first should have the side effect of removing the checks as well
+	// and therefore this shouldn't be needed. In that case this would become a no-op as no checks should
+	// still exist. However its good to have this in place to ensure things get removed properly even if
+	// the underlying FSM doesn't delete all service checks in future, or we introduce other namespaced checks.
+	if err := s.deleteAllChecksInNamespace(ctx, limiter, name); err != nil {
+		s.logger.Error("Failed to remove Checks for namespace", "namespace", name, "error", err)
 		return
 	}
 
@@ -548,7 +564,7 @@ func (s *Server) sendNamespaceDeletionCompletion(name string) {
 	}
 }
 
-func (s *Server) deleteNamespacedACLTokens(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
+func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 
 	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", nil, &entMeta)
@@ -599,7 +615,7 @@ func (s *Server) deleteNamespacedACLTokens(ctx context.Context, limiter *rate.Li
 	}
 }
 
-func (s *Server) deleteNamespacedACLPolicies(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
+func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 
 	_, policies, err := s.fsm.State().ACLPolicyList(nil, &entMeta)
@@ -643,7 +659,7 @@ func (s *Server) deleteNamespacedACLPolicies(ctx context.Context, limiter *rate.
 	}
 }
 
-func (s *Server) deleteNamespacedACLRoles(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
+func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 
 	_, roles, err := s.fsm.State().ACLRoleList(nil, "", &entMeta)
@@ -687,7 +703,7 @@ func (s *Server) deleteNamespacedACLRoles(ctx context.Context, limiter *rate.Lim
 	}
 }
 
-func (s *Server) deleteNamespacedACLBindingRules(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 
 	_, rules, err := s.fsm.State().ACLBindingRuleList(nil, "", &entMeta)
@@ -728,7 +744,7 @@ func (s *Server) deleteNamespacedACLBindingRules(ctx context.Context, limiter *r
 	}
 }
 
-func (s *Server) deleteNamespacedACLAuthMethods(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 
 	_, methods, err := s.fsm.State().ACLAuthMethodList(nil, &entMeta)
@@ -770,7 +786,7 @@ func (s *Server) deleteNamespacedACLAuthMethods(ctx context.Context, limiter *ra
 	}
 }
 
-func (s *Server) deleteNamespacedKVS(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
 	// Same as ACL batch upsert size
 	kvBatchSizeBytes := 256 * 1024
 
@@ -828,7 +844,7 @@ func (s *Server) deleteNamespacedKVS(ctx context.Context, limiter *rate.Limiter,
 	return nil
 }
 
-func (s *Server) deleteNamespacedSessions(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
 	// Same as ACL batch size
 	sessionBatchDeleteSize := 4096
 
@@ -885,7 +901,7 @@ func (s *Server) deleteNamespacedSessions(ctx context.Context, limiter *rate.Lim
 	return nil
 }
 
-func (s *Server) deleteNamespacedConfigEntries(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
 	entMeta := structs.EnterpriseMeta{Namespace: ns}
 	_, entries, err := s.fsm.State().ConfigEntries(nil, &entMeta)
 	if err != nil {
@@ -912,6 +928,119 @@ func (s *Server) deleteNamespacedConfigEntries(ctx context.Context, limiter *rat
 		}
 		if respErr, ok := resp.(error); ok {
 			return respErr
+		}
+	}
+
+	return nil
+}
+
+func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	// Same as ACL batch upsert size
+	serviceBatchSizeBytes := 256 * 1024
+
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+	_, checkServiceNodes, err := s.fsm.State().ServiceDump(nil, "", false, &entMeta)
+	if err != nil {
+		return err
+	}
+	if len(checkServiceNodes) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		var ops structs.TxnOps
+		for batchSize := 0; batchSize < serviceBatchSizeBytes && i < len(checkServiceNodes); i++ {
+			entry := checkServiceNodes[i]
+
+			op := structs.TxnOp{
+				Service: &structs.TxnServiceOp{
+					Verb:    api.ServiceDelete,
+					Node:    entry.Node.Node,
+					Service: structs.NodeService{ID: entry.Service.ID, EnterpriseMeta: entMeta},
+				},
+			}
+			ops = append(ops, &op)
+
+			// Add entries to the transaction until it reaches the max batch size
+			batchSize += len(entry.Node.Node) + len(entry.Service.ID) + len(ns)
+		}
+
+		// Send each batch as a TXN Req to avoid sending one at a time
+		req := structs.TxnRequest{
+			Datacenter: s.config.Datacenter,
+			Ops:        ops,
+		}
+		if len(req.Ops) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+		} else {
+			break
+		}
+	}
+
+	return nil
+}
+
+func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
+	// Same as ACL batch upsert size
+	checkBatchSizeBytes := 256 * 1024
+
+	entMeta := structs.EnterpriseMeta{Namespace: ns}
+	_, checks, err := s.fsm.State().ChecksInState(nil, api.HealthAny, &entMeta)
+	if err != nil {
+		return err
+	}
+	if len(checks) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		var ops structs.TxnOps
+		for batchSize := 0; batchSize < checkBatchSizeBytes && i < len(checks); i++ {
+			entry := checks[i]
+
+			op := structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb:  api.CheckDelete,
+					Check: structs.HealthCheck{Node: entry.Node, CheckID: entry.CheckID, EnterpriseMeta: entMeta},
+				},
+			}
+			ops = append(ops, &op)
+
+			// Add entries to the transaction until it reaches the max batch size
+			batchSize += len(entry.Node) + len(entry.CheckID) + len(ns)
+		}
+
+		// Send each batch as a TXN Req to avoid sending one at a time
+		req := structs.TxnRequest{
+			Datacenter: s.config.Datacenter,
+			Ops:        ops,
+		}
+		if len(req.Ops) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			if err != nil {
+				return err
+			}
+			if respErr, ok := resp.(error); ok {
+				return respErr
+			}
+		} else {
+			break
 		}
 	}
 

@@ -6,19 +6,105 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"net/rpc"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/time/rate"
 )
+
+// TODO - we should move these upsert helpers from the various files they live in into some common place
+func upsertTestDirEntry(codec rpc.ClientCodec, secret string, datacenter string, modify func(entry *structs.DirEntry)) (*structs.DirEntry, error) {
+	req := structs.KVSRequest{
+		Datacenter: datacenter,
+		Op:         api.KVSet,
+		DirEnt: structs.DirEntry{
+			Key:   "foo",
+			Value: []byte("bar"),
+		},
+		WriteRequest: structs.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&req.DirEnt)
+	}
+
+	var out bool
+
+	err := msgpackrpc.CallWithCodec(codec, "KVS.Apply", &req, &out)
+	if err != nil {
+		return nil, err
+	}
+
+	return &req.DirEnt, nil
+}
+
+// TODO - we should move these upsert helpers from the various files they live in into some common place
+func upsertTestSession(codec rpc.ClientCodec, secret string, datacenter string, modify func(*structs.Session)) (*structs.Session, error) {
+	req := structs.SessionRequest{
+		Datacenter: datacenter,
+		Op:         structs.SessionCreate,
+		Session: structs.Session{
+			Name:     "foo",
+			Node:     "testSessionNode",
+			Behavior: structs.SessionKeysRelease,
+		},
+		WriteRequest: structs.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&req.Session)
+	}
+
+	var out string
+
+	err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &req, &out)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Session.ID = out
+
+	return &req.Session, nil
+}
+
+// TODO - we should move these upsert helpers from the various files they live in into some common place
+func upsertTestConfigEntry(codec rpc.ClientCodec, secret string, datacenter string, kind string, modify func(structs.ConfigEntry)) (structs.ConfigEntry, error) {
+	entry, err := structs.MakeConfigEntry(kind, "foo")
+	if err != nil {
+		return nil, err
+	}
+
+	req := structs.ConfigEntryRequest{
+		Op:           structs.ConfigEntryUpsert,
+		Datacenter:   datacenter,
+		Entry:        entry,
+		WriteRequest: structs.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(entry)
+	}
+
+	var reply bool
+
+	err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &req, &reply)
+	if err != nil {
+		return nil, err
+	}
+
+	return entry, nil
+}
 
 func TestLeader_CreateDefaultNamespace(t *testing.T) {
 	maybeSkipEntTest(t)
@@ -38,6 +124,155 @@ func TestLeader_CreateDefaultNamespace(t *testing.T) {
 	require.NotNil(t, ns)
 	require.Equal(t, pbnamespace.DefaultName, ns.Name)
 	require.Nil(t, ns.ACLs)
+}
+
+func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
+	maybeSkipEntTest(t)
+	_, srv, codec := testACLServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.7.0"
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+	}, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// create the namespace
+	require.NoError(t, upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil))
+
+	// add 1 resource of every type that is namespaced
+	policy, err := upsertTestCustomizedPolicy(codec, TestDefaultMasterToken, "dc1", func(p *structs.ACLPolicy) {
+		p.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	role, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
+		r.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	token, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+		t.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	method, err := upsertTestCustomizedAuthMethod(codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	rule, err := upsertTestCustomizedBindingRule(codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = method.Name
+		rule.EnterpriseMeta.Namespace = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "test-service"
+	})
+	require.NoError(t, err)
+
+	kv, err := upsertTestDirEntry(codec, TestDefaultMasterToken, "dc1", func(ent *structs.DirEntry) {
+		ent.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	// we have to insert a node before the session, service and check but the deferred deletion shouldn't delete this
+	svcNode := "test-node"
+	err = upsertTestNode(codec, TestDefaultMasterToken, "dc1", svcNode, nil)
+	require.NoError(t, err)
+
+	session, err := upsertTestSession(codec, TestDefaultMasterToken, "dc1", func(s *structs.Session) {
+		s.Node = svcNode
+		s.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	cfg, err := upsertTestConfigEntry(codec, TestDefaultMasterToken, "dc1", structs.ServiceDefaults, func(cfg structs.ConfigEntry) {
+		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	svcName := "test-service"
+	err = upsertTestService(codec, TestDefaultMasterToken, "dc1", svcName, svcNode, func(s *structs.NodeService) {
+		s.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	checkName := "test-check"
+	err = upsertTestCheck(codec, TestDefaultMasterToken, "dc1", checkName, svcNode, func(c *structs.HealthCheck) {
+		c.ServiceID = svcName
+		c.ServiceName = svcName
+		c.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	// now delete the namespace
+	deleteRequest := pbnamespace.NamespaceDeleteRequest{
+		Name:             "foo",
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+	}
+	var ignored struct{}
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
+
+	// wait for the namespace to actually be deleted
+	retry.Run(t, func(r *retry.R) {
+		_, ns, err := srv.fsm.State().NamespaceRead(nil, "foo")
+		require.NoError(r, err)
+		require.Nil(r, ns)
+	})
+
+	// ensure that all namespaced resources were deleted
+	store := srv.fsm.State()
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+	// ensure that the token was deleted
+	_, rtoken, err := store.ACLTokenGetByAccessor(nil, token.AccessorID, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rtoken)
+
+	// ensure that the role was deleted
+	_, rrole, err := store.ACLRoleGetByID(nil, role.ID, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rrole)
+
+	// ensure that the policy was deleted
+	_, rpolicy, err := store.ACLPolicyGetByID(nil, policy.ID, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rpolicy)
+
+	// ensure that the auth method was removed
+	_, rmethod, err := store.ACLAuthMethodGetByName(nil, method.Name, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rmethod)
+
+	// ensure that the binding rule was removed
+	_, rrule, err := store.ACLBindingRuleGetByID(nil, rule.ID, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rrule)
+
+	// ensure that the kv entry was removed
+	_, rkv, err := store.KVSGet(nil, kv.Key, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rkv)
+
+	// ensure that the session was removed
+	_, rsession, err := store.SessionGet(nil, session.ID, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rsession)
+
+	// ensure that the config entry was removed
+	_, rcfg, err := store.ConfigEntry(nil, cfg.GetKind(), cfg.GetName(), &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rcfg)
+
+	// ensure that the service was removed
+	_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta)
+	require.NoError(t, err)
+	require.Nil(t, rsvc)
+
+	// ensure that the check was removed
+	_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta)
+	require.NoError(t, err)
+	require.Empty(t, checks)
 }
 
 func TestReplication_Namespaces(t *testing.T) {
@@ -270,7 +505,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	limiter := rate.NewLimiter(s1.config.NamespaceDeletionApplyRate, int(s1.config.NamespaceDeletionApplyRate))
 
 	// Delete the KV entries
-	if err := s1.deleteNamespacedKVS(context.Background(), limiter, fooMeta.Namespace); err != nil {
+	if err := s1.deleteAllKVSInNamespace(context.Background(), limiter, fooMeta.Namespace); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -300,7 +535,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	})
 
 	// Delete the sessions next
-	if err := s1.deleteNamespacedSessions(context.Background(), limiter, fooMeta.Namespace); err != nil {
+	if err := s1.deleteAllSessionsInNamespace(context.Background(), limiter, fooMeta.Namespace); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

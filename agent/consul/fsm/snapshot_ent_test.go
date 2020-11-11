@@ -5,12 +5,303 @@ package fsm
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
 )
+
+func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
+	logger := testutil.Logger(t)
+	fsm, err := New(nil, logger)
+	require.NoError(t, err)
+
+	// insert 2 namespaces
+	require.NoError(t, fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
+		Name: "foo",
+	}, true))
+	require.NoError(t, fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
+		Name: "bar",
+	}, true))
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+
+	// insert acl tokens
+	require.NoError(t, fsm.state.ACLTokenSet(26, &structs.ACLToken{
+		AccessorID:     "feda355f-54bb-4287-8b33-dd0b70101905",
+		SecretID:       "87fa5749-2479-4332-8c51-283cc0ca6ac1",
+		EnterpriseMeta: fooMeta,
+	}, false))
+
+	require.NoError(t, fsm.state.ACLTokenSet(26, &structs.ACLToken{
+		AccessorID:     "4f5884ae-a8bf-4204-901b-5ec3d4829494",
+		SecretID:       "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2",
+		EnterpriseMeta: barMeta,
+	}, false))
+
+	// insert acl roles
+	require.NoError(t, fsm.state.ACLRoleSet(26, &structs.ACLRole{
+		ID:             "feda355f-54bb-4287-8b33-dd0b70101905",
+		Name:           "87fa5749-2479-4332-8c51-283cc0ca6ac1",
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.ACLRoleSet(26, &structs.ACLRole{
+		ID:             "4f5884ae-a8bf-4204-901b-5ec3d4829494",
+		Name:           "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2",
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert acl policies
+	require.NoError(t, fsm.state.ACLPolicySet(26, &structs.ACLPolicy{
+		ID:             "feda355f-54bb-4287-8b33-dd0b70101905",
+		Name:           "87fa5749-2479-4332-8c51-283cc0ca6ac1",
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.ACLPolicySet(26, &structs.ACLPolicy{
+		ID:             "4f5884ae-a8bf-4204-901b-5ec3d4829494",
+		Name:           "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2",
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert acl auth methods
+	require.NoError(t, fsm.state.ACLAuthMethodSet(26, &structs.ACLAuthMethod{
+		Name:           "feda355f-54bb-4287-8b33-dd0b70101905",
+		Type:           "87fa5749-2479-4332-8c51-283cc0ca6ac1",
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.ACLAuthMethodSet(26, &structs.ACLAuthMethod{
+		Name:           "4f5884ae-a8bf-4204-901b-5ec3d4829494",
+		Type:           "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2",
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert acl binding rules
+	require.NoError(t, fsm.state.ACLBindingRuleSet(26, &structs.ACLBindingRule{
+		AuthMethod:     "feda355f-54bb-4287-8b33-dd0b70101905",
+		ID:             "87fa5749-2479-4332-8c51-283cc0ca6ac1",
+		BindType:       structs.BindingRuleBindTypeService,
+		BindName:       "test-service",
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.ACLBindingRuleSet(26, &structs.ACLBindingRule{
+		AuthMethod:     "4f5884ae-a8bf-4204-901b-5ec3d4829494",
+		ID:             "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2",
+		BindType:       structs.BindingRuleBindTypeService,
+		BindName:       "test-service",
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert kv entries
+	require.NoError(t, fsm.state.KVSSet(26, &structs.DirEntry{
+		Key:            "test",
+		Value:          []byte("value"),
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.KVSSet(26, &structs.DirEntry{
+		Key:            "test",
+		Value:          []byte("value"),
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert a node
+	require.NoError(t, fsm.state.EnsureNode(26, &structs.Node{
+		ID:         "a9332874-14c2-41b8-824a-0d80c3a8416c",
+		Node:       "test-node",
+		Address:    "198.18.0.1",
+		Datacenter: "dc1",
+	}))
+
+	// insert some sessions
+	require.NoError(t, fsm.state.SessionCreate(26, &structs.Session{
+		ID:             "88b78723-61cd-43bf-bb6b-6ae3a49bc3ee",
+		Behavior:       structs.SessionKeysRelease,
+		Node:           "test-node",
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.SessionCreate(26, &structs.Session{
+		ID:             "bd48c545-9326-49b3-8da3-574b9f046ce8",
+		Behavior:       structs.SessionKeysRelease,
+		Node:           "test-node",
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert some config entries
+	require.NoError(t, fsm.state.EnsureConfigEntry(26, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test-service",
+		EnterpriseMeta: fooMeta,
+	}, &fooMeta))
+
+	require.NoError(t, fsm.state.EnsureConfigEntry(26, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "test-service",
+		EnterpriseMeta: barMeta,
+	}, &barMeta))
+
+	// insert some services
+	require.NoError(t, fsm.state.EnsureService(26, "test-node", &structs.NodeService{
+		ID:             "test-service",
+		Service:        "test-service",
+		Port:           1234,
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.EnsureService(26, "test-node", &structs.NodeService{
+		ID:             "test-service",
+		Service:        "test-service",
+		Port:           1234,
+		EnterpriseMeta: barMeta,
+	}))
+
+	// insert some checks
+	require.NoError(t, fsm.state.EnsureCheck(26, &structs.HealthCheck{
+		Node:           "test-node",
+		CheckID:        "test-check",
+		Name:           "test-check",
+		ServiceID:      "test-service",
+		ServiceName:    "test-service",
+		EnterpriseMeta: fooMeta,
+	}))
+
+	require.NoError(t, fsm.state.EnsureCheck(26, &structs.HealthCheck{
+		Node:           "test-node",
+		CheckID:        "test-check",
+		Name:           "test-check",
+		ServiceID:      "test-service",
+		ServiceName:    "test-service",
+		EnterpriseMeta: barMeta,
+	}))
+
+	// now mark both for deletion
+	now := time.Now()
+	require.NoError(t, fsm.state.NamespaceWrite(27, &pbnamespace.Namespace{
+		Name:      "foo",
+		DeletedAt: &now,
+	}, true))
+	require.NoError(t, fsm.state.NamespaceWrite(27, &pbnamespace.Namespace{
+		Name:      "bar",
+		DeletedAt: &now,
+	}, true))
+
+	// actually delete the "bar" namespace"
+	require.NoError(t, fsm.state.NamespaceDelete(28, "bar"))
+
+	// Create the new snapshot
+	snap, err := fsm.Snapshot()
+	require.NoError(t, err)
+	defer snap.Release()
+
+	// Persist the data to the snapshot
+	buf := bytes.NewBuffer(nil)
+	sink := &MockSink{buf, false}
+	require.NoError(t, snap.Persist(sink))
+
+	// Try to restore on a new FSM
+	fsm2, err := New(nil, logger)
+	require.NoError(t, err)
+
+	// Do a restore - we should not get errors about restoring the data
+	require.NoError(t, fsm2.Restore(sink))
+
+	// check that the tokens got restored
+	_, token, err := fsm.state.ACLTokenGetByAccessor(nil, "feda355f-54bb-4287-8b33-dd0b70101905", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, token)
+
+	_, token, err = fsm.state.ACLTokenGetByAccessor(nil, "4f5884ae-a8bf-4204-901b-5ec3d4829494", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, token)
+
+	// check that the roles got restored
+	_, role, err := fsm.state.ACLRoleGetByID(nil, "feda355f-54bb-4287-8b33-dd0b70101905", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, role)
+
+	_, role, err = fsm.state.ACLRoleGetByID(nil, "4f5884ae-a8bf-4204-901b-5ec3d4829494", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, role)
+
+	// check that the policies got restored
+	_, policy, err := fsm.state.ACLPolicyGetByID(nil, "feda355f-54bb-4287-8b33-dd0b70101905", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, policy)
+
+	_, policy, err = fsm.state.ACLPolicyGetByID(nil, "4f5884ae-a8bf-4204-901b-5ec3d4829494", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, policy)
+
+	// check that the auth methods got restored
+	_, method, err := fsm.state.ACLAuthMethodGetByName(nil, "feda355f-54bb-4287-8b33-dd0b70101905", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, method)
+
+	_, method, err = fsm.state.ACLAuthMethodGetByName(nil, "4f5884ae-a8bf-4204-901b-5ec3d4829494", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, method)
+
+	// check that the binding rules got restored
+	_, rule, err := fsm.state.ACLBindingRuleGetByID(nil, "87fa5749-2479-4332-8c51-283cc0ca6ac1", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, rule)
+
+	_, rule, err = fsm.state.ACLBindingRuleGetByID(nil, "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, rule)
+
+	// check that the kv entries were restored
+	_, kv, err := fsm.state.KVSGet(nil, "test", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, kv)
+
+	_, kv, err = fsm.state.KVSGet(nil, "test", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, kv)
+
+	// check that the sessions were restored
+	_, sess, err := fsm.state.SessionGet(nil, "88b78723-61cd-43bf-bb6b-6ae3a49bc3ee", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, sess)
+
+	_, sess, err = fsm.state.SessionGet(nil, "bd48c545-9326-49b3-8da3-574b9f046ce8", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, sess)
+
+	// check that the config entries were restored
+	_, entry, err := fsm.state.ConfigEntry(nil, structs.ServiceDefaults, "test-service", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, entry)
+
+	_, entry, err = fsm.state.ConfigEntry(nil, structs.ServiceDefaults, "test-service", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, entry)
+
+	// check that the services were restored
+	_, svc, err := fsm.state.NodeService("test-node", "test-service", &fooMeta)
+	require.NoError(t, err)
+	require.NotNil(t, svc)
+
+	_, svc, err = fsm.state.NodeService("test-node", "test-service", &barMeta)
+	require.NoError(t, err)
+	require.NotNil(t, svc)
+
+	// ensure that the checks were restored
+	_, chks, err := fsm.state.ServiceChecks(nil, "test-service", &fooMeta)
+	require.NoError(t, err)
+	require.Len(t, chks, 1)
+
+	_, chks, err = fsm.state.ServiceChecks(nil, "test-service", &barMeta)
+	require.NoError(t, err)
+	require.Len(t, chks, 1)
+}
 
 func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	t.Parallel()
