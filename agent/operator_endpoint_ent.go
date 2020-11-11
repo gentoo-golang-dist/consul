@@ -22,12 +22,18 @@ func autopilotToAPIStateEnterprise(state *autopilot.State, apiState *api.Autopil
 	// then help to simplify the test shared with oss. As an added bonus we don't allocated
 	// slices to not fill them and to discard due to their emptiness.
 
+	// with no enterprise state we just perform the same behavior as OSS
+	if state.Ext == nil {
+		apiState.OptimisticFailureTolerance = state.FailureTolerance
+		return
+	}
+
 	var extState autopilotent.State
 	if err := mapstructure.Decode(state.Ext, &extState); err != nil {
 		return
 	}
 
-	apiState.OptimisitcFailureTolerance = extState.OptimisticFailureTolerance
+	apiState.OptimisticFailureTolerance = extState.OptimisticFailureTolerance
 
 	if len(extState.ReadReplicas) > 0 {
 		apiState.ReadReplicas = stringIDs(extState.ReadReplicas)
