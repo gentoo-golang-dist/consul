@@ -535,7 +535,7 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 			ws.Add(ctx.Done())
 
 			// wait for a namespace to be deleted or the routine to be cancelled
-			ws.Watch(nil)
+			ws.WatchCtx(ctx)
 			continue
 		}
 
