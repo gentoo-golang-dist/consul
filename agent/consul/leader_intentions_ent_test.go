@@ -91,5 +91,12 @@ func appendLegacyIntentionsForMigrationTestEnterprise(t *testing.T, srv *Server,
 		makeIxn("dying", "gone", true),
 		makeIxn("gone", "gone", true),
 		makeIxn("*", "*", false),
+		// invalid sources
+		makeIxn("_foo_", "real", true),
+		makeIxn("-foo", "real", true),
+		makeIxn("foo-", "real", true),
+		makeIxn("-foo-", "real", true),
+		makeIxn("-foo-bar-", "real", true),
+		makeIxn("no spaces allowed", "real", true),
 	)
 }

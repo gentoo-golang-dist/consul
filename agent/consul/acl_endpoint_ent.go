@@ -299,7 +299,7 @@ func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[s
 		return "", false, err
 	}
 
-	valid := validNamespaceName.MatchString(bindNamespace)
+	valid := acl.IsValidNamespace(bindNamespace)
 
 	return bindNamespace, valid, nil
 }
