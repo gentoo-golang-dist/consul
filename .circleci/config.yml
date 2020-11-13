@@ -320,7 +320,7 @@ jobs:
               -tags="$GOTAGS" -p 2 \
               -race -gcflags=all=-d=checkptr=0 \
               ./agent/{ae,cache,cache-types,checks,config,pool,proxycfg,router}/... \
-              ./agent/consul/{authmethod,autopilot,fsm,state,stream}/... \
+              ./agent/consul/{authmethod,fsm,state,stream}/... \
               ./agent/{grpc,rpc,rpcclient,submatview}/...
 
       - store_test_results:
@@ -1348,6 +1348,7 @@ workflows:
             branches:
               only:
                 - master
+                - /release\/\d+\.\d+\.x$/
           requires:
             - build-static-assets
       - dev-build:
