@@ -37,6 +37,8 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 				SourceType:      structs.IntentionSourceConsul,
 				Action:          structs.IntentionActionAllow,
 				Meta:            map[string]string{},
+				CreatedAt:       testTimeA,
+				UpdatedAt:       testTimeA,
 			}
 		}
 
@@ -59,13 +61,15 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 					EnterpriseMeta: structs.EnterpriseMeta{
 						Namespace: srcNS,
 					},
-					Action: structs.IntentionActionAllow,
+					Action:           structs.IntentionActionAllow,
+					LegacyCreateTime: &testTimeA,
+					LegacyUpdateTime: &testTimeA,
 				})
 			}
 			return conf
 		}
 
-		clearIrrelevantFields := func(ixns []*structs.Intention) {
+		clearIrrelevantFields := func(ixns ...*structs.Intention) {
 			// Clear fields irrelevant for comparison.
 			for _, ixn := range ixns {
 				ixn.Hash = nil
@@ -83,7 +87,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 			require.Equal(t, !legacy, fromConfig)
 			require.Equal(t, lastIndex, idx)
 
-			clearIrrelevantFields(actual)
+			clearIrrelevantFields(actual...)
 			require.Equal(t, expected, actual)
 		}
 
@@ -100,12 +104,14 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 		}
 
 		cmpIntention := func(ixn *structs.Intention) *structs.Intention {
-			ixn.ID = idMap[memorykey{
-				ixn.SourceNS, ixn.SourceName, ixn.DestinationNS, ixn.DestinationName,
+			ixn2 := ixn.Clone()
+			ixn2.ID = idMap[memorykey{
+				ixn2.SourceNS, ixn2.SourceName, ixn2.DestinationNS, ixn2.DestinationName,
 			}]
+			clearIrrelevantFields(ixn2)
 			//nolint:staticcheck
-			ixn.UpdatePrecedence()
-			return ixn
+			ixn2.UpdatePrecedence()
+			return ixn2
 		}
 
 		// Create a custom namespaces.
