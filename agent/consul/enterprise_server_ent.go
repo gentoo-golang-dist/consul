@@ -253,7 +253,7 @@ func (s *Server) revokeEnterpriseLeadership() error {
 }
 
 func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
-	if entMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
+	if entMeta.NamespaceOrDefault() != pbnamespace.DefaultName && entMeta.NamespaceOrDefault() != pbnamespace.WildcardName {
 		if err := s.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
 			return err
 		}

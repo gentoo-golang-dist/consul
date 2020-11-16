@@ -73,7 +73,7 @@ type LicenseManager struct {
 }
 
 type LicensingConfig struct {
-	AdditionalPublicKeys    ed25519.PublicKey
+	AdditionalPublicKey     ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
 	IsServer                bool
@@ -139,8 +139,8 @@ func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseMana
 	manager.signed.Store("")
 
 	keys := []ed25519.PublicKey{publicKey}
-	if len(conf.AdditionalPublicKeys) > 0 {
-		keys = append(keys, conf.AdditionalPublicKeys)
+	if len(conf.AdditionalPublicKey) > 0 {
+		keys = append(keys, conf.AdditionalPublicKey)
 	}
 
 	err = manager.setupWatcher(signedTemp, keys)

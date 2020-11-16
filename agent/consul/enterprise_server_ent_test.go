@@ -3,15 +3,24 @@
 package consul
 
 import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"net"
 	"os"
 	"testing"
+	"time"
 
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/go-hclog"
+	licensing "github.com/hashicorp/go-licensing"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/hashicorp/serf/serf"
@@ -127,4 +136,92 @@ func TestAgent_HandleEnterpriseLeave(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestValidateEnterpriseRequest(t *testing.T) {
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	now := time.Now()
+
+	withoutNamespaces := &licensing.License{
+		LicenseID:      "c1798f17-9634-481b-9d23-481fb324847c",
+		CustomerID:     "1dd456a3-30cb-4c40-9949-dd96ba568a8e",
+		IssueTime:      now,
+		StartTime:      now,
+		ExpirationTime: now.Add(30 * time.Second),
+		Product:        "consul",
+		InstallationID: "*",
+		Flags: map[string]interface{}{
+			"modules": []string{
+				"global-visibility-routing-scale",
+			},
+		},
+	}
+
+	withoutNamespacesSigned, err := withoutNamespaces.SignedString(privateKey)
+	require.NoError(t, err)
+
+	withNamespaces := &licensing.License{
+		LicenseID:      "c1798f17-9634-481b-9d23-481fb324847c",
+		CustomerID:     "1dd456a3-30cb-4c40-9949-dd96ba568a8e",
+		IssueTime:      now,
+		StartTime:      now,
+		ExpirationTime: now.Add(30 * time.Second),
+		Product:        "consul",
+		InstallationID: "*",
+		Flags: map[string]interface{}{
+			"modules": []string{
+				"global-visibility-routing-scale",
+				"governance-policy",
+			},
+		},
+	}
+
+	withNamespacesSigned, err := withNamespaces.SignedString(privateKey)
+	require.NoError(t, err)
+
+	licenseConfig := licensemanager.LicensingConfig{
+		ExpirationCheckInterval: time.Second * 30,
+		IsServer:                true,
+		ErrorFn:                 nil,
+		PropagateFn:             nil,
+		AdditionalPublicKey:     publicKey,
+	}
+
+	mgr, err := licensemanager.NewLicenseManager(hclog.NewNullLogger(), &licenseConfig)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() {
+		mgr.Start(ctx.Done())
+	}()
+
+	srv := Server{
+		EnterpriseServer: EnterpriseServer{
+			licenseManager: mgr,
+		},
+	}
+
+	_, err = mgr.SetLicense(withoutNamespacesSigned)
+	require.NoError(t, err)
+
+	retry.Run(t, func(r *retry.R) {
+		require.Zero(r, mgr.Features()&license.FeatureNamespaces)
+	})
+
+	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName}, true))
+	require.Error(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: "foo"}, true))
+
+	_, err = mgr.SetLicense(withNamespacesSigned)
+	require.NoError(t, err)
+	retry.Run(t, func(r *retry.R) {
+		require.Equal(r, license.FeatureNamespaces, mgr.Features()&license.FeatureNamespaces)
+	})
+
+	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: "foo"}, true))
 }
