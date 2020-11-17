@@ -20,8 +20,6 @@ func (m *mockAuthorizer) NamespaceWrite(segment string, ctx *AuthorizerContext) 
 }
 
 func TestACL_enforceEnterprise(t *testing.T) {
-	t.Parallel()
-
 	type testCase struct {
 		method   string
 		resource Resource

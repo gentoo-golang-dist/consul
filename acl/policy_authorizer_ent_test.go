@@ -7,9 +7,10 @@ import (
 	"testing"
 
 	"github.com/armon/go-radix"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
-	"github.com/stretchr/testify/require"
 )
 
 // Note that many of the policy authorizer tests still live in acl_test.go. These utilize a default policy or layer
@@ -17,8 +18,6 @@ import (
 // ensure compatibility from version to version those tests have been only minimally altered. The tests in this
 // file are specific to the newer functionality.
 func TestPolicyAuthorizerEnt(t *testing.T) {
-	t.Parallel()
-
 	type aclCheck struct {
 		name   string
 		prefix string
@@ -1116,8 +1115,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		name := name
 		tcase := tcase
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
 			for _, check := range tcase.checks {
 				checkName := check.name
 				if check.prefix != "" {
@@ -1125,7 +1122,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				}
 				t.Run(checkName, func(t *testing.T) {
 					check := check
-					t.Parallel()
 
 					logger := testutil.Logger(t)
 					evaluator := sentinel.New(logger)
@@ -1175,8 +1171,6 @@ func (authz *anyAllAuthorizer) NodeWrite(prefix string, ctx *AuthorizerContext) 
 }
 
 func TestAnyAllowedEnt(t *testing.T) {
-	t.Parallel()
-
 	type radixInsertion struct {
 		segment string
 		value   *namespaceAuthorizerRadixLeaf
@@ -1404,8 +1398,6 @@ func TestAnyAllowedEnt(t *testing.T) {
 }
 
 func TestAllAllowedEnt(t *testing.T) {
-	t.Parallel()
-
 	type radixInsertion struct {
 		segment string
 		value   *namespaceAuthorizerRadixLeaf

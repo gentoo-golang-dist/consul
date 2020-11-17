@@ -13,35 +13,25 @@ func (authz testAuthorizer) NamespaceWrite(string, *AuthorizerContext) Enforceme
 }
 
 func TestChainedAuthorizerEnt(t *testing.T) {
-	t.Parallel()
-
 	t.Run("No Authorizers", func(t *testing.T) {
-		t.Parallel()
-
 		authz := NewChainedAuthorizer([]Authorizer{})
 		checkDenyNamespaceRead(t, authz, "foo", nil)
 		checkDenyNamespaceWrite(t, authz, "foo", nil)
 	})
 
 	t.Run("Authorizer Defaults", func(t *testing.T) {
-		t.Parallel()
-
 		authz := NewChainedAuthorizer([]Authorizer{testAuthorizer(Default)})
 		checkDenyNamespaceRead(t, authz, "foo", nil)
 		checkDenyNamespaceWrite(t, authz, "foo", nil)
 	})
 
 	t.Run("Authorizer No Defaults", func(t *testing.T) {
-		t.Parallel()
-
 		authz := NewChainedAuthorizer([]Authorizer{testAuthorizer(Allow)})
 		checkAllowNamespaceRead(t, authz, "foo", nil)
 		checkAllowNamespaceWrite(t, authz, "foo", nil)
 	})
 
 	t.Run("First Found", func(t *testing.T) {
-		t.Parallel()
-
 		authz := NewChainedAuthorizer([]Authorizer{testAuthorizer(Deny), testAuthorizer(Allow)})
 		checkDenyNamespaceRead(t, authz, "foo", nil)
 		checkDenyNamespaceWrite(t, authz, "foo", nil)
