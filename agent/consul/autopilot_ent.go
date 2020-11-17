@@ -57,7 +57,7 @@ func (s *Server) autopilotServerExt(srv *metadata.Server) interface{} {
 	// those concepts top level knowledge in the Consul configuration. That is a topic
 	// for a future RFC though.
 	return &autopilotent.Server{
-		ReadReplica: srv.NonVoter,
+		ReadReplica: srv.ReadReplica,
 		// The redundancy zone and auto-ugprade version will be filled in by the promoter
 	}
 }

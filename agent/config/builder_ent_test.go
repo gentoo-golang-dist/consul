@@ -22,11 +22,20 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 	cases := map[string]testCase{
 		"non_voting_server": {
 			config: Config{
-				NonVotingServer: &boolVal,
+				ReadReplica: &boolVal,
 			},
 			keys: []string{"non_voting_server"},
 			check: func(t *testing.T, c *Config) {
-				require.Equal(t, &boolVal, c.NonVotingServer)
+				require.Equal(t, &boolVal, c.ReadReplica)
+			},
+		},
+		"read_replica": {
+			config: Config{
+				ReadReplica: &boolVal,
+			},
+			keys: []string{"read_replica"},
+			check: func(t *testing.T, c *Config) {
+				require.Equal(t, &boolVal, c.ReadReplica)
 			},
 		},
 		"segment": {
