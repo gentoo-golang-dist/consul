@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
+func TestAdvancedAutopilot_ReadReplica(t *testing.T) {
 	maybeSkipEntTest(t)
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
@@ -36,7 +36,7 @@ func TestAdvancedAutopilot_DesignateNonVoter(t *testing.T) {
 	dir3, s3 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = false
-		c.NonVoter = true
+		c.ReadReplica = true
 	})
 	defer os.RemoveAll(dir3)
 	defer s3.Shutdown()
