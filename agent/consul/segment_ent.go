@@ -4,6 +4,7 @@ package consul
 
 import (
 	"fmt"
+	"github.com/armon/go-metrics/prometheus"
 	"net"
 	"strconv"
 	"time"
@@ -17,6 +18,8 @@ import (
 )
 
 const serfLANSegmentSnapshot = "serf/local-segment-%s.snapshot"
+
+var SegmentOSSSummaries []prometheus.SummaryDefinition
 
 // LANMembersAllSegments returns members from all segments.
 func (s *Server) LANMembersAllSegments() ([]serf.Member, error) {
