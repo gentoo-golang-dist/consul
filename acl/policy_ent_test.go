@@ -5,9 +5,10 @@ package acl
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
-	"github.com/stretchr/testify/require"
 )
 
 const allTheRules = `
@@ -424,11 +425,6 @@ var allTheRulesPolicy *Policy = &Policy{
 }
 
 func TestPolicySourceParseEnt(t *testing.T) {
-	t.Parallel()
-	// ljoin := func(lines ...string) string {
-	// 	return strings.Join(lines, "\n")
-	// }
-
 	type policyTest struct {
 		Rules           string
 		PolicyNamespace string
@@ -640,8 +636,6 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		name := name
 		tc := tc
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
 			logger := testutil.Logger(t)
 			evaluator := sentinel.New(logger)
 			defer evaluator.Close()
