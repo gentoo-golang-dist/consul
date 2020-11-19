@@ -9,13 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-uuid"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/uiserver"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/go-uuid"
 )
 
 // Compile-check that we meet the interface for ResponseWriter
@@ -78,6 +79,9 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 // canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
 // has a valid license.
 func (s *HTTPHandlers) canUseAuditLogging() bool {
+	if s.agent.delegate == nil {
+		return false
+	}
 	// Short circuit if we don't have a valid license configured
 	if err := s.agent.delegate.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
 		return false
