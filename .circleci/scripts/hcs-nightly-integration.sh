@@ -127,7 +127,7 @@ function getHCSPipelineURL {
   stage "===> Getting HCS Pipeline URL"
 
   sleep 10 # wait for GitHub commit to get to GitHub
-  CIRCLE_ENDPOINT="https://circleci.hashicorp.engineering/api/v1.1/project/github/hashicorp/cloud-consul-host-manager/tree/consul-enterprise-nightly?shallow=true&limit=10"
+  CIRCLE_ENDPOINT="https://circleci.com/api/v1.1/project/github/hashicorp/cloud-consul-host-manager/tree/consul-enterprise-nightly?shallow=true&limit=10"
 
   timeout=0
   HCS_CIRCLECI_WORKFLOW_ID=""
@@ -145,7 +145,7 @@ function getHCSPipelineURL {
   done
 
   HCS_CIRCLECI_WORKFLOW_ID=$(curl -s -u "$CIRCLECI_API_TOKEN:" "$CIRCLE_ENDPOINT" | jq -r "[.[] | select(.vcs_revision==\"${CLOUD_CONSUL_HOST_MANAGER_COMMIT}\")][0].workflows.workflow_id")
-  status "HCS Cluster Creation Pipeline Started: https://circleci.hashicorp.engineering/workflow-run/${HCS_CIRCLECI_WORKFLOW_ID}"
+  status "HCS Cluster Creation Pipeline Started: https://circleci.com/workflow-run/${HCS_CIRCLECI_WORKFLOW_ID}"
 }
 
 function main {
