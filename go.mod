@@ -32,8 +32,8 @@ require (
 	github.com/google/gofuzz v1.2.0
 	github.com/google/tcpproxy v0.0.0-20180808230851-dfa16c61dad2
 	github.com/hashicorp/consul-licensing v0.0.3
-	github.com/hashicorp/consul/api v1.7.0
-	github.com/hashicorp/consul/sdk v0.6.0
+	github.com/hashicorp/consul/api v1.8.0
+	github.com/hashicorp/consul/sdk v0.7.0
 	github.com/hashicorp/errwrap v1.0.0
 	github.com/hashicorp/eventlogger v0.0.0-20200324143450-f52a74294b17
 	github.com/hashicorp/go-bexpr v0.1.2
