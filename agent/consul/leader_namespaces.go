@@ -344,7 +344,8 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 		}
 
 		req := pbnamespace.NamespaceRaftWriteRequest{
-			Namespaces: batch,
+			Namespaces:         batch,
+			AllowMissingACLIDs: true,
 		}
 
 		resp, err := r.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)

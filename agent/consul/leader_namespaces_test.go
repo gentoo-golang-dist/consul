@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -278,20 +279,16 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 func TestReplication_Namespaces(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
-	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+	_, s1, client := testACLServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.Build = "1.7.0"
 		c.NamespaceDeletionRoundRate = 10
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
-	})
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
+	}, false)
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	client := rpcClient(t, s1)
-	defer client.Close()
 
-	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+	_, s2, _ := testACLServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
 		c.Build = "1.7.0"
 		c.PrimaryDatacenter = "dc1"
@@ -301,14 +298,11 @@ func TestReplication_Namespaces(t *testing.T) {
 		c.NamespaceDeletionRoundRate = 10
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
-	})
+	}, true)
 	testrpc.WaitForLeader(t, s2.RPC, "dc2")
-	defer os.RemoveAll(dir2)
-	defer s2.Shutdown()
 
 	// Try to join.
 	joinWAN(t, s2, s1)
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	testrpc.WaitForLeader(t, s1.RPC, "dc2")
 
 	// Create some new configuration entries
@@ -318,11 +312,53 @@ func TestReplication_Namespaces(t *testing.T) {
 			Namespace: pbnamespace.Namespace{
 				Name: fmt.Sprintf("ns-%d", i),
 			},
+			WriteRequest: pbcommon.WriteRequest{
+				Token: TestDefaultMasterToken,
+			},
 		}
 
 		out := pbnamespace.Namespace{}
 		require.NoError(t, s1.RPC("Namespace.Write", &arg, &out))
 	}
+
+	// stop ACL replication in the secondary to prevent the policy and role from being
+	// replicated to force the scenario where the ACL policy and role are missing when
+	// a ns is replicated
+	s2.stopACLReplication()
+
+	policy, err := upsertTestCustomizedPolicy(client, TestDefaultMasterToken, "dc1", nil)
+	require.NoError(t, err)
+
+	role, err := upsertTestCustomizedRole(client, TestDefaultMasterToken, "dc1", nil)
+	require.NoError(t, err)
+
+	// when this ns is replicated the policy and role ids will not exist in the secondary
+	// dc. However it should still be inserted as the replication code marks the request
+	// as allowing missing policy and role ids.
+	args := pbnamespace.NamespaceWriteRequest{
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		Namespace: pbnamespace.Namespace{
+			Name: "ns-missing-ids",
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
+					{
+						ID: policy.ID,
+					},
+				},
+				RoleDefaults: []pbacl.ACLLink{
+					{
+						ID: role.ID,
+					},
+				},
+			},
+		},
+		WriteRequest: pbcommon.WriteRequest{
+			Token: TestDefaultMasterToken,
+		},
+	}
+
+	var out pbnamespace.Namespace
+	require.NoError(t, s1.RPC("Namespace.Write", &args, &out))
 
 	checkSame := func(t *retry.R, expectedNamespaces int) error {
 		_, remote, err := s1.fsm.State().NamespaceList(nil)
@@ -341,8 +377,8 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
-		// default + 50 we just created
-		checkSame(r, 51)
+		// default + 50 we just created + one with broken acl links
+		checkSame(r, 52)
 	})
 
 	// Update those namespaces
@@ -353,6 +389,9 @@ func TestReplication_Namespaces(t *testing.T) {
 				Name:        fmt.Sprintf("ns-%d", i),
 				Description: fmt.Sprintf("ns-%d-desc", i),
 			},
+			WriteRequest: pbcommon.WriteRequest{
+				Token: TestDefaultMasterToken,
+			},
 		}
 
 		out := pbnamespace.Namespace{}
@@ -361,8 +400,8 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
-		// default + 50 we created
-		checkSame(r, 51)
+		// default + 50 we created + one with broken acl links
+		checkSame(r, 52)
 	})
 
 	// stop deferred deletion in the secondary
@@ -373,6 +412,9 @@ func TestReplication_Namespaces(t *testing.T) {
 		arg := pbnamespace.NamespaceDeleteRequest{
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			Name:             fmt.Sprintf("ns-%d", i),
+			WriteRequest: pbcommon.WriteRequest{
+				Token: TestDefaultMasterToken,
+			},
 		}
 
 		var out struct{}
@@ -381,7 +423,7 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
-		checkSame(r, 51)
+		checkSame(r, 52)
 		_, local, err := s2.fsm.State().NamespaceList(nil)
 		require.NoError(r, err)
 		deletedCount := 0
@@ -397,7 +439,7 @@ func TestReplication_Namespaces(t *testing.T) {
 
 	retry.Run(t, func(r *retry.R) {
 		// all the deleted namespaces should be removed
-		checkSame(r, 1)
+		checkSame(r, 2)
 	})
 }
 

@@ -321,6 +321,27 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.Contains(t, err.Error(), "Encountered an ACL resource linked by Name in the state store")
 	})
 
+	t.Run("acl-missing-policy-id-allowed", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
+			Name: "foo",
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
+					{
+						ID:   "a5c167c9-e245-42f0-8f68-ed9bc29312ac",
+						Name: "some-policy",
+					},
+				},
+			},
+		}, true)
+		require.NoError(t, err)
+		_, ns, err := s.NamespaceRead(nil, "foo")
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+	})
+
 	t.Run("acl-unresolvable-policy-id", func(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
@@ -351,6 +372,27 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		}, false)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Encountered an ACL resource linked by Name in the state store")
+	})
+
+	t.Run("acl-missing-role-id-allowed", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
+			Name: "foo",
+			ACLs: &pbnamespace.NamespaceACLConfig{
+				RoleDefaults: []pbacl.ACLLink{
+					{
+						ID:   "82830a01-ccea-4b9a-aa14-60d03bd1bd57",
+						Name: "node-read-role",
+					},
+				},
+			},
+		}, true)
+		require.NoError(t, err)
+		_, ns, err := s.NamespaceRead(nil, "foo")
+		require.NoError(t, err)
+		require.NotNil(t, ns)
 	})
 
 	t.Run("acl-unresolvable-role-id", func(t *testing.T) {
