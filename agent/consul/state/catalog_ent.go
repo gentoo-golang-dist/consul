@@ -11,177 +11,61 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-// servicesTableSchema returns a new table schema used to store information
-// about services.
-func servicesTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "services",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Node",
-							Lowercase: true,
-						},
-						&memdb.StringFieldIndex{
-							Field:     "ServiceID",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-			"node": {
-				Name:         "node",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "Node",
-					Lowercase: true,
-				},
-			},
-			"service": {
-				Name:         "service",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "ServiceName",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-			"connect": {
-				Name:         "connect",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&IndexConnectService{},
-					},
-				},
-			},
-			"kind": {
-				Name:         "kind",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceMultiIndex{},
-						&IndexServiceKind{},
-					},
-				},
-			},
-		},
+func withEnterpriseSchema(schema *memdb.DBSchema) {
+	for _, table := range schema.Tables {
+		switch table.Name {
+		case tableServices:
+			addEnterpriseIndexTableServices(table)
+		case tableChecks:
+			addEnterpriseIndexTableChecks(table)
+		}
 	}
 }
 
-// checksTableSchema returns a new table schema used for storing and indexing
-// health check information. Health checks have a number of different attributes
-// we want to filter by, so this table is a bit more complex.
-func checksTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "checks",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Node",
-							Lowercase: true,
-						},
-						&memdb.StringFieldIndex{
-							Field:     "CheckID",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-			"status": {
-				Name:         "status",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceMultiIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Status",
-							Lowercase: false,
-						},
-					},
-				},
-			},
-			"service": {
-				Name:         "service",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "ServiceName",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-			"node": {
-				Name:         "node",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "Node",
-					Lowercase: true,
-				},
-			},
-			"node_service_check": {
-				Name:         "node_service_check",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Node",
-							Lowercase: true,
-						},
-						&memdb.FieldSetIndex{
-							Field: "ServiceID",
-						},
-					},
-				},
-			},
-			"node_service": {
-				Name:         "node_service",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Node",
-							Lowercase: true,
-						},
-						&memdb.StringFieldIndex{
-							Field:     "ServiceID",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-		},
+func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexID])
+	addNamespaceIndex(table.Indexes[indexServiceName])
+	addNamespaceIndex(table.Indexes[indexConnect])
+	addNamespaceMultiIndex(table.Indexes[indexKind])
+}
+
+func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexID])
+	addNamespaceMultiIndex(table.Indexes[indexStatus])
+	addNamespaceIndex(table.Indexes[indexServiceName])
+	addNamespaceIndex(table.Indexes[indexNodeServiceCheck])
+	addNamespaceIndex(table.Indexes[indexNodeService])
+}
+
+// addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
+// If the indexer is a memdb.CompoundIndex or memdb.CompoundMultiIndex a
+// namespaceIndex is prepended.
+// If the indexer is some other type, a new CompoundIndex will be created so that the
+// namespaceIndex can be prepended.
+func addNamespaceIndex(schema *memdb.IndexSchema) {
+	indexer := schema.Indexer
+	switch i := indexer.(type) {
+	case *memdb.CompoundIndex:
+		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
+	case *memdb.CompoundMultiIndex:
+		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
+	default:
+		schema.Indexer = &memdb.CompoundIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, i}}
+	}
+}
+
+// addNamespaceMultiIndex prepends a namespaceMultiIndex to the slice of indexes.
+// If the indexer is a memdb.CompoundMultiIndex a
+// namespaceMultiIndex is prepended.
+// If the indexer is some other type, a new memdb.CompoundMultiIndex will be created
+// so that the namespaceMultiIndex can be prepended.
+func addNamespaceMultiIndex(schema *memdb.IndexSchema) {
+	indexer := schema.Indexer
+	switch i := indexer.(type) {
+	case *memdb.CompoundMultiIndex:
+		i.Indexes = append([]memdb.Indexer{&namespaceMultiIndex{}}, i.Indexes...)
+	default:
+		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceMultiIndex{}, i}}
 	}
 }
 
