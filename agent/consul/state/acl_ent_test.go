@@ -1507,6 +1507,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 				},
 			},
 			AuthMethod:     "test",
+			Local:          true,
 			EnterpriseMeta: defaultMeta,
 		}
 		require.NoError(t, s.ACLTokenSet(300, token, false))
