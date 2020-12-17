@@ -1093,25 +1093,6 @@ jobs:
               hadolint $file || true
             done
 
-  # Builds and publishes Docker Container to Dockerhub
-  docker-build:
-    docker:
-      - image: circleci/golang:1.12
-    steps:
-      - checkout
-      - setup_remote_docker:
-          docker_layer_caching: true
-      - run:
-          name: wait for release package
-          command: |
-            CONSUL_VERSION=$(echo ${CIRCLE_TAG} | sed 's/v\(.*\)/\1/')
-            echo "curl-ing https://releases.hashicorp.com/consul/${CONSUL_VERSION}/consul_${CONSUL_VERSION}_linux_amd64.zip"
-            until [ $SECONDS -ge 300 ] && exit 1; do
-              curl -o /dev/null --fail --silent "https://releases.hashicorp.com/consul/${CONSUL_VERSION}/consul_${CONSUL_VERSION}_linux_amd64.zip" && exit
-              echo -n "."
-              sleep 2
-            done
-      - run: make ent-docker-publish
   # Envoy integration tests. Require docker dev binary to be built already
   envoy-integration-test-1.13.6: &ENVOY_TESTS
     docker:
@@ -1466,11 +1447,3 @@ workflows:
           filters:
             tags:
               only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
-      - docker-build:
-          requires:
-            - dockerfile-lint
-          filters:
-            tags:
-              only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
-            branches:
-              ignore: /.*/

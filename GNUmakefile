@@ -140,13 +140,6 @@ else
 DEV_PUSH_ARG=--no-push
 endif
 
-# Consul Enterprise Docker Image Build Variables #
-DOCKER_IMAGE_NAME=consul-enterprise
-DOCKER_ORG=hashicorp
-
-export DOCKER_IMAGE_NAME
-export DOCKER_ORG
-
 # all builds binaries for all targets
 all: bin
 
@@ -357,10 +350,6 @@ consul-docker: go-build-image
 ui-docker: ui-build-image
 	@$(SHELL) $(CURDIR)/build-support/scripts/build-docker.sh ui
 
-.PHONY: ent-docker-publish
-ent-docker-publish:
-	@echo "Building and Publishing Docker containers"
-	@$(SHELL) $(CURDIR)/build-support/scripts/publish-docker.sh
 test-envoy-integ: $(ENVOY_INTEG_DEPS)
 	@go test -v -timeout=30m -tags integration ./test/integration/connect/envoy
 
