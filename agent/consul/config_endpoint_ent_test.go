@@ -15,6 +15,10 @@ import (
 )
 
 func TestConfigEntry_Apply_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServer(t)
@@ -83,6 +87,10 @@ func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 }
 
 func TestConfigEntry_Apply_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -166,6 +174,10 @@ namespace "default" {
 }
 
 func TestConfigEntry_Get_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	require := require.New(t)
@@ -204,6 +216,10 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 }
 
 func TestConfigEntry_Get_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -283,6 +299,10 @@ namespace "default" {
 }
 
 func TestConfigEntry_List_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	require := require.New(t)
@@ -380,6 +400,10 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 }
 
 func TestConfigEntry_List_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -487,6 +511,10 @@ namespace "default" {
 }
 
 func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	require := require.New(t)
@@ -581,6 +609,10 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 }
 
 func TestConfigEntry_ListAll_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -685,6 +717,10 @@ namespace "default" {
 }
 
 func TestConfigEntry_Delete_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServer(t)
@@ -730,6 +766,10 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 }
 
 func TestConfigEntry_Delete_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -848,6 +888,10 @@ namespace "default" {
 }
 
 func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	require := require.New(t)
 
@@ -922,6 +966,10 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 }
 
 func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	require := require.New(t)
 
@@ -1001,6 +1049,10 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 }
 
 func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

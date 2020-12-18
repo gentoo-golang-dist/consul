@@ -134,6 +134,10 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 }
 
 func TestGossipEndpoint_TLSToTLS(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	// Set up a server with TLS configured
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -165,6 +169,10 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 }
 
 func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	// Set up a server with no TLS configured
 	dir1, s1 := testServer(t)
@@ -188,6 +196,10 @@ func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
 }
 
 func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	// Set up a server with TLS and VerifyIncoming set
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {

@@ -21,6 +21,10 @@ import (
 // for the shared OSS tests and other discovery chain tests
 // will be handled in the Compiler tests.
 func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

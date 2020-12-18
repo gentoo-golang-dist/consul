@@ -74,6 +74,10 @@ func TestEntServer_canMultiplex(t *testing.T) {
 }
 
 func TestAgent_HandleEnterpriseLeave(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)

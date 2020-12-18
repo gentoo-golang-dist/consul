@@ -10,6 +10,10 @@ import (
 )
 
 func TestHTTPAPI_MethodNotAllowed_Ent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	tests := []struct {
 		methods, uri string
 	}{

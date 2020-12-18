@@ -108,6 +108,10 @@ func upsertTestConfigEntry(codec rpc.ClientCodec, secret string, datacenter stri
 }
 
 func TestLeader_CreateDefaultNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -128,6 +132,10 @@ func TestLeader_CreateDefaultNamespace(t *testing.T) {
 }
 
 func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	_, srv, codec := testACLServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
@@ -277,6 +285,10 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 }
 
 func TestReplication_Namespaces(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 	_, s1, client := testACLServerWithConfig(t, func(c *Config) {
@@ -444,6 +456,10 @@ func TestReplication_Namespaces(t *testing.T) {
 }
 
 func TestKVSessionDeletion_Namespaces(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"

@@ -16,6 +16,10 @@ import (
 )
 
 func TestOperator_AreaCreate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("create area", func(t *testing.T) {
 		a := NewTestAgent(t, "")
@@ -94,6 +98,10 @@ func TestOperator_AreaCreate(t *testing.T) {
 }
 
 func TestOperator_AreaUpdate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("update area", func(t *testing.T) {
 		a := NewTestAgent(t, "")
@@ -190,6 +198,10 @@ func populateAreas(t *testing.T, srv *HTTPHandlers, n int) map[types.AreaID]stru
 }
 
 func TestOperator_AreaList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("empty list", func(t *testing.T) {
 		a := NewTestAgent(t, "")
@@ -252,6 +264,10 @@ func TestOperator_AreaList(t *testing.T) {
 }
 
 func TestOperator_AreaGet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("unknown area", func(t *testing.T) {
 		a := NewTestAgent(t, "")
@@ -309,6 +325,10 @@ func TestOperator_AreaGet(t *testing.T) {
 }
 
 func TestOperator_AreaMembers(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("unknown area", func(t *testing.T) {
 		a := NewTestAgent(t, "")
@@ -366,6 +386,10 @@ func TestOperator_AreaMembers(t *testing.T) {
 }
 
 func TestOperator_AreaDelete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("valid areas", func(t *testing.T) {
 		a := NewTestAgent(t, "")
@@ -403,6 +427,10 @@ func TestOperator_AreaDelete(t *testing.T) {
 }
 
 func TestOperator_AreaJoin(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	t.Run("unknown area", func(t *testing.T) {
 		a := NewTestAgent(t, "")

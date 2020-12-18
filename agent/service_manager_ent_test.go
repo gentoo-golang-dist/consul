@@ -16,6 +16,10 @@ import (
 )
 
 func TestServiceManager_Enterprise_RegisterService(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	a := NewTestAgent(t, "enable_central_service_config = true")
 	defer a.Shutdown()
 
@@ -67,6 +71,10 @@ func TestServiceManager_Enterprise_RegisterService(t *testing.T) {
 }
 
 func TestServiceManager_Enterprise_RegisterSidecar(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	a := NewTestAgent(t, "enable_central_service_config = true")
 	defer a.Shutdown()
 
@@ -164,6 +172,10 @@ func TestServiceManager_Enterprise_RegisterSidecar(t *testing.T) {
 }
 
 func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	// This is the ServiceManager version of TestAgent_PersistService  and
 	// TestAgent_PurgeService.
 	t.Parallel()
@@ -393,6 +405,10 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 }
 
 func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	// This is the ServiceManager version of TestAgent_PersistService  and
 	// TestAgent_PurgeService but for config files.
 	t.Parallel()

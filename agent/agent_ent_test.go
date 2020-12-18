@@ -10,6 +10,10 @@ import (
 
 // The MSP tokens should be loaded from config into the internal token store
 func TestAgent_loadTokens_Ent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, `
 		acl = {

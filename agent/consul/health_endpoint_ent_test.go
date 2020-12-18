@@ -95,6 +95,10 @@ func healthServiceNodes(codec rpc.ClientCodec, secret, datacenter, svc string, m
 }
 
 func TestHealth_Enterprise_InferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -225,6 +229,10 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 }
 
 func TestHealth_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

@@ -12,6 +12,10 @@ import (
 )
 
 func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -113,6 +117,10 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 }
 
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, `dns_config { prefer_namespace = true}`)
 	defer a.Shutdown()

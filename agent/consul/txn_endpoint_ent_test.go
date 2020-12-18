@@ -24,6 +24,10 @@ import (
 // various functions that are used to perform the authorization.
 
 func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -94,6 +98,10 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 }
 
 func TestTxn_Enterprise_Apply(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)

@@ -19,6 +19,10 @@ import (
 // various helper functions used throughout are shared with the Catalog HTTP enterprise
 // tests and are defined with those other tests.
 func TestHealth_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()

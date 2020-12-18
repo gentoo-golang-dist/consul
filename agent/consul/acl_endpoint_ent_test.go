@@ -122,6 +122,10 @@ func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
 
 // This test is mainly to ensure that the bootstrap generated token is put explicitly into the default namespace
 func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -145,6 +149,10 @@ func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 }
 
 func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -201,6 +209,10 @@ func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
 }
 
 func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -235,6 +247,10 @@ func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
 }
 
 func TestACLEndpoint_Bootstrap_MSPNotDisabled(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -268,6 +284,10 @@ func TestACLEndpoint_Bootstrap_MSPNotDisabled(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -389,6 +409,10 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -481,6 +505,10 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -644,6 +672,10 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -742,6 +774,10 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -830,6 +866,10 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -911,6 +951,10 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -961,6 +1005,10 @@ func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1115,6 +1163,10 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1235,6 +1287,10 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1323,6 +1379,10 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 // will be done here but rather the ACLResolver will have enterprise specific tests.
 
 func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1424,6 +1484,10 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1475,6 +1539,10 @@ func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1649,6 +1717,10 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1769,6 +1841,10 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1855,6 +1931,10 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 // will be done here but rather the ACLResolver will have enterprise specific tests.
 
 func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1935,6 +2015,10 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2137,6 +2221,10 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2257,6 +2345,10 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2339,6 +2431,10 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2427,6 +2523,10 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 
 }
 func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2586,6 +2686,10 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 	})
 }
 func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2716,6 +2820,10 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	})
 }
 func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2814,6 +2922,10 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2893,6 +3005,10 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -2986,6 +3102,10 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	s := newEntACLEndpointServer(t)
@@ -3058,6 +3178,10 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 }
 
 func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -3109,6 +3233,10 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -3171,6 +3299,10 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -3281,6 +3413,10 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_Login_oidc_Fails(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -3343,6 +3479,10 @@ func TestACLEndpoint_Enterprise_Login_oidc_Fails(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -3443,6 +3583,10 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {

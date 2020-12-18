@@ -17,6 +17,10 @@ import (
 )
 
 func TestGossipSyncer_syncGossip(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -113,6 +117,10 @@ func TestGossipSyncer_syncGossip(t *testing.T) {
 }
 
 func TestGossipSyncer_updateArea(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.VerifyOutgoing = true
@@ -186,6 +194,10 @@ func TestGossipSyncer_updateArea(t *testing.T) {
 }
 
 func TestGossipSyncer_retryJoinArea(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)

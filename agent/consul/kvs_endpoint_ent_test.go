@@ -18,6 +18,10 @@ import (
 )
 
 func TestKVS_Apply_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -102,6 +106,10 @@ func TestKVS_Apply_Namespaced(t *testing.T) {
 }
 
 func TestKVS_Apply_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -213,6 +221,10 @@ namespace "default" {
 }
 
 func TestKVS_Get_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -262,6 +274,10 @@ func TestKVS_Get_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_List_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -400,6 +416,10 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -520,6 +540,10 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_List_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -667,6 +691,10 @@ namespace "default" {
 }
 
 func TestKVSEndpoint_ListKeys_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -812,6 +840,10 @@ namespace "default" {
 }
 
 func TestKVS_Apply_LockDelay_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	dir1, s1 := testServer(t)
@@ -915,6 +947,10 @@ func TestKVS_Apply_LockDelay_Namespaced(t *testing.T) {
 }
 
 func TestKVS_Enterprise_InferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

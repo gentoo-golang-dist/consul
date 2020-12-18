@@ -13,6 +13,10 @@ import (
 )
 
 func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
@@ -316,6 +320,10 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 }
 
 func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	// this test is specifically designed to exercise enforcement of ACLs
 	// with regards to wildcarded namespaces.
 	t.Parallel()
@@ -591,6 +599,10 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 }
 
 func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	// Intention.Check only requires service:read on the destination of the query
 	// so this test is just ensuring that ACL enforcement based on namespaces works
 	t.Parallel()
@@ -630,6 +642,10 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 }
 
 func TestIntentionApply_Enterprise_deleteGood(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	require := require.New(t)
@@ -680,6 +696,10 @@ func TestIntentionApply_Enterprise_deleteGood(t *testing.T) {
 }
 
 func TestIntentionCheck_Enterprise_match(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
@@ -757,6 +777,10 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 
 // Test the Check method defaults to allow with no ACL set.
 func TestIntentionCheck_Enterprise_defaultNoACL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServer(t)
@@ -785,6 +809,10 @@ func TestIntentionCheck_Enterprise_defaultNoACL(t *testing.T) {
 
 // Test the Check method defaults to deny with allowlist ACLs.
 func TestIntentionCheck_Enterprise_defaultACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -819,6 +847,10 @@ func TestIntentionCheck_Enterprise_defaultACLDeny(t *testing.T) {
 
 // Test the Check method defaults to deny with denylist ACLs.
 func TestIntentionCheck_Enterprise_defaultACLAllow(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -853,6 +885,10 @@ func TestIntentionCheck_Enterprise_defaultACLAllow(t *testing.T) {
 
 // Test the Check method requires service:read permission.
 func TestIntentionCheck_Enterprise_aclDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
@@ -907,6 +943,10 @@ service "bar" {
 }
 
 func TestIntentionMatch_Enterprise_acl(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
@@ -995,6 +1035,10 @@ func TestIntentionMatch_Enterprise_acl(t *testing.T) {
 // Test basic matching. We don't need to exhaustively test inputs since this
 // is tested in the agent/consul/state package.
 func TestIntentionMatch_Enterprise_good(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServer(t)
@@ -1073,6 +1117,10 @@ func TestIntentionMatch_Enterprise_good(t *testing.T) {
 }
 
 func TestIntentionGet_Enterprise_acl(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {

@@ -15,6 +15,10 @@ import (
 )
 
 func TestInternalEndpoints_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -235,6 +239,10 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 }
 
 func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	var (
