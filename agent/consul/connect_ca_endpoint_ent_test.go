@@ -13,6 +13,10 @@ import (
 )
 
 func TestConnectCASignValidation_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)

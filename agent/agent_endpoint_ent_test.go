@@ -24,6 +24,10 @@ import (
 )
 
 func TestAgent_Enterprise_InferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -225,6 +229,10 @@ func TestAgent_Enterprise_InferNamespace(t *testing.T) {
 }
 
 func TestAgent_Enterprise_Services(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -315,6 +323,10 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 }
 
 func TestAgent_Enterprise_Services_ACLFilter(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfig())
@@ -350,6 +362,10 @@ func TestAgent_Enterprise_Services_ACLFilter(t *testing.T) {
 }
 
 func TestAgent_Enterprise_Service(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -451,6 +467,10 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 }
 
 func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -610,6 +630,10 @@ func TestAgent_Enterprise_ServiceRegisterAndDeregister(t *testing.T) {
 }
 
 func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -738,6 +762,10 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 }
 
 func TestAgent_Enterprise_Checks(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -892,6 +920,10 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 }
 
 func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1041,6 +1073,10 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 }
 
 func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -1170,6 +1206,10 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 }
 
 func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
@@ -1272,6 +1312,10 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 }
 
 func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, "")

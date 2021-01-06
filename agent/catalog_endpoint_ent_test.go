@@ -92,6 +92,10 @@ func requireWildcardNSError(t *testing.T, err error) {
 }
 
 func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()
@@ -435,6 +439,10 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 // as they are just read-only operations anyways. This prevents having to spin up tons more
 // concurrent test agents.
 func TestCatalog_Enterprise_Listings(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 
 	t.Parallel()

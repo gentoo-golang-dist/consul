@@ -16,6 +16,10 @@ import (
 // The only enterprise specific logic being tested in the Config endpoint
 // is that the namespace argument is passed through correctly.
 func TestConfig_Get_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -102,6 +106,10 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 }
 
 func TestConfig_Delete_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	require := require.New(t)
@@ -184,6 +192,10 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 }
 
 func TestConfig_Apply_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	require := require.New(t)

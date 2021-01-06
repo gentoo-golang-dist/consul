@@ -16,6 +16,10 @@ import (
 )
 
 func TestKVSEndpoint_PUT_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -33,6 +37,10 @@ func TestKVSEndpoint_PUT_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -123,6 +131,10 @@ func TestKVSEndpoint_Wildcard_PUT_GET_DELETE(t *testing.T) {
 }
 
 func TestKVSEndpoint_PUT_GET_DELETE_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -185,6 +197,10 @@ func TestKVSEndpoint_PUT_GET_DELETE_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_Recurse_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -286,6 +302,10 @@ func TestKVSEndpoint_Recurse_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_DELETE_CAS_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -393,6 +413,10 @@ func TestKVSEndpoint_DELETE_CAS_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_CAS_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -502,6 +526,10 @@ func TestKVSEndpoint_CAS_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_ListKeys_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -575,6 +603,10 @@ func TestKVSEndpoint_ListKeys_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_AcquireRelease_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -667,6 +699,10 @@ func TestKVSEndpoint_AcquireRelease_Namespaced(t *testing.T) {
 }
 
 func TestKVSEndpoint_DELETE_ConflictingFlags_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()

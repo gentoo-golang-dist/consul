@@ -11,6 +11,10 @@ import (
 )
 
 func TestSegment_Keyring(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	key := "tbLJg26ZJyJ9pK3qhc9jig=="

@@ -16,6 +16,10 @@ import (
 )
 
 func TestAdvancedAutopilot_ReadReplica(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	conf := func(c *Config) {
 		c.Datacenter = "dc1"
@@ -78,6 +82,10 @@ func TestAdvancedAutopilot_ReadReplica(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
@@ -183,6 +191,10 @@ func TestAdvancedAutopilot_RedundancyZone(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -298,6 +310,10 @@ func TestAdvancedAutopilot_DemoteRedundantZoneVoters(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
@@ -350,6 +366,10 @@ func TestAdvancedAutopilot_UpgradeMigration(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
 		c.Bootstrap = true
@@ -488,6 +508,10 @@ func TestAdvancedAutopilot_RedundancyZone_FailedZone(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"
@@ -558,6 +582,10 @@ func TestAdvancedAutopilot_CustomUpgradeMigration(t *testing.T) {
 }
 
 func TestAdvancedAutopilot_DisableUpgradeMigration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc1"

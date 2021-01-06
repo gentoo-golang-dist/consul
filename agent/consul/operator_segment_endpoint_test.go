@@ -16,6 +16,10 @@ import (
 )
 
 func TestOperator_SegmentList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(conf *Config) {
 		segment := NetworkSegment{
@@ -53,6 +57,10 @@ func TestOperator_SegmentList(t *testing.T) {
 }
 
 func TestOperator_SegmentAddr(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(conf *Config) {
 		segment := NetworkSegment{
@@ -90,6 +98,10 @@ func TestOperator_SegmentAddr(t *testing.T) {
 }
 
 func TestOperator_SegmentList_ACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"

@@ -103,6 +103,9 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 }
 
 func TestHTTP_Namespace_Create(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
@@ -211,6 +214,10 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 }
 
 func TestHTTP_Namespace_Update(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -322,6 +329,10 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 }
 
 func TestHTTP_Namespace_Read(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -401,6 +412,10 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 }
 
 func TestHTTP_Namespace_List(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -472,6 +487,10 @@ func TestHTTP_Namespace_List(t *testing.T) {
 }
 
 func TestHTTP_Namespace_Delete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()

@@ -17,6 +17,10 @@ import (
 )
 
 func TestOperator_AreaApply(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -108,6 +112,10 @@ func TestOperator_AreaApply(t *testing.T) {
 }
 
 func TestOperator_AreaApply_ACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -179,6 +187,10 @@ func TestOperator_AreaApply_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -225,6 +237,10 @@ func TestOperator_AreaList(t *testing.T) {
 }
 
 func TestOperator_AreaList_ACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -295,6 +311,10 @@ func TestOperator_AreaList_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaGet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -342,6 +362,10 @@ func TestOperator_AreaGet(t *testing.T) {
 }
 
 func TestOperator_AreaGet_ACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -413,6 +437,10 @@ func TestOperator_AreaGet_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaMembers(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -461,6 +489,10 @@ func TestOperator_AreaMembers(t *testing.T) {
 }
 
 func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -533,6 +565,10 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 }
 
 func TestOperator_AreaJoin(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -587,6 +623,10 @@ func TestOperator_AreaJoin(t *testing.T) {
 }
 
 func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"

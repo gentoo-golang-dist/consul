@@ -22,6 +22,10 @@ import (
 // for the RPC endpoint (ACLs) and the discovery chain compilation or graph
 // validation unit tests.
 func TestDiscoveryChainRead_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

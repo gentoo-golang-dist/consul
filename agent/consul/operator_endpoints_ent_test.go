@@ -15,6 +15,10 @@ import (
 )
 
 func TestMSPToken_AutopilotEndpoints(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true
@@ -105,6 +109,10 @@ func TestMSPToken_AutopilotEndpoints(t *testing.T) {
 }
 
 func TestMSPToken_KeyringEndpoints(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true
@@ -217,6 +225,10 @@ func TestMSPToken_KeyringEndpoints(t *testing.T) {
 }
 
 func TestMSPToken_RaftEndpoints(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true
@@ -284,6 +296,10 @@ func TestMSPToken_RaftEndpoints(t *testing.T) {
 }
 
 func TestMSPToken_LicenseEndpoints(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true
@@ -374,6 +390,10 @@ func TestMSPToken_LicenseEndpoints(t *testing.T) {
 }
 
 func TestMSPToken_AllowAnyMSP(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true

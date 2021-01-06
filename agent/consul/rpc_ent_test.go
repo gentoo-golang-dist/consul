@@ -25,6 +25,10 @@ import (
 // the other acl tests in rpc_test.go
 
 func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

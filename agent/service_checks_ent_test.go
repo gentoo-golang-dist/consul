@@ -20,6 +20,10 @@ import (
 // This is just ensuring that the cache type and check fetcher pass through the
 // namespace/ent meta as expected.
 func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, "")

@@ -65,6 +65,10 @@ func TestParseEntMeta(t *testing.T) {
 // validates that the plumbing worked for setting the enterprise-only ENV
 // variables in the UI.
 func TestWebUIEntEnv(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, `
 		ui_config {

@@ -36,6 +36,10 @@ func makeSegment(name string, port int) NetworkSegment {
 }
 
 func TestSegment_KeyringOperation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -145,6 +149,10 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 }
 
 func TestSegment_Reconcile(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

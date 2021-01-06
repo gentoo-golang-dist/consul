@@ -21,6 +21,10 @@ import (
 )
 
 func TestSession_ApplyGet_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 
@@ -114,6 +118,10 @@ func TestSession_ApplyGet_Namespaced(t *testing.T) {
 }
 
 func TestSession_DeleteApply_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -184,6 +192,10 @@ func TestSession_DeleteApply_Namespaced(t *testing.T) {
 }
 
 func TestSession_List_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -276,6 +288,10 @@ func TestSession_List_Namespaced(t *testing.T) {
 }
 
 func TestSession_Renew_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	// Timing test, do not run in Parallel
 	ttl := 100 * time.Millisecond
 	TTL := ttl.String()
@@ -402,6 +418,10 @@ func TestSession_Renew_Namespaced(t *testing.T) {
 }
 
 func TestSession_NodeSessions_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -491,6 +511,10 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 }
 
 func TestSession_Apply_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -580,6 +604,10 @@ namespace "foo" {
 }
 
 func TestSession_Get_List_NodeSessions_ACLFilter_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -700,6 +728,10 @@ namespace "foo" {
 }
 
 func TestSession_Renew_ACLDeny_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLDatacenter = "dc1"
@@ -767,6 +799,10 @@ namespace "foo" {
 }
 
 func TestSessions_Enterprise_InferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

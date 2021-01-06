@@ -210,6 +210,10 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 }
 
 func TestSegment_UpdateACLAdvertisement(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

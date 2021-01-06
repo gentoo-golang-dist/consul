@@ -17,6 +17,10 @@ import (
 )
 
 func TestEnterprise_IntentionList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -159,6 +163,10 @@ func expectIntentions(t *testing.T, expect [][]string, got structs.Intentions) {
 }
 
 func TestEnterprise_IntentionCreate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -273,6 +281,10 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 }
 
 func TestEnterprise_IntentionMatch(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -459,6 +471,10 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 }
 
 func TestEnterprise_IntentionMatch_basic(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
@@ -529,6 +545,10 @@ func TestEnterprise_IntentionMatch_basic(t *testing.T) {
 }
 
 func TestEnterprise_IntentionCheck_basic(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
@@ -590,6 +610,10 @@ func TestEnterprise_IntentionCheck_basic(t *testing.T) {
 }
 
 func TestEnterprise_IntentionCheck(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -661,6 +685,10 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 }
 
 func TestEnterprise_IntentionPutExact(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
@@ -708,6 +736,10 @@ func TestEnterprise_IntentionPutExact(t *testing.T) {
 }
 
 func TestEnterprise_IntentionDeleteExact(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
@@ -780,6 +812,10 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 }
 
 func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()

@@ -244,6 +244,10 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 }
 
 func TestNamespaceRPC_Read(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -386,6 +390,10 @@ func TestNamespaceRPC_Read(t *testing.T) {
 }
 
 func TestNamespaceRPC_Write(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -622,6 +630,10 @@ func TestNamespaceRPC_Write(t *testing.T) {
 }
 
 func TestNamespaceRPC_Delete(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -750,6 +762,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 }
 
 func TestNamespaceRPC_List(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

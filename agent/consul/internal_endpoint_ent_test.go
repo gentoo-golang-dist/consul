@@ -11,6 +11,10 @@ import (
 )
 
 func TestInternal_InferNamespace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 
@@ -130,6 +134,10 @@ func TestInternal_InferNamespace(t *testing.T) {
 }
 
 func TestInternal_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	maybeSkipEntTest(t)
 	t.Parallel()
 

@@ -25,6 +25,10 @@ import (
 // that build does not include SSO.
 
 func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
@@ -120,6 +124,10 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_LoginLogout_oidc_fails(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
@@ -171,6 +179,10 @@ func TestACLEndpoint_Enterprise_LoginLogout_oidc_fails(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
@@ -266,6 +278,10 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 }
 
 func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))

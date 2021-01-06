@@ -59,6 +59,10 @@ func verifyNamespacedSession(t *testing.T, r *retry.R, a *TestAgent, want struct
 }
 
 func TestSessionCreate_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -184,6 +188,10 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 }
 
 func TestSessionDestroy_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -202,6 +210,10 @@ func TestSessionDestroy_Namespaced(t *testing.T) {
 }
 
 func TestSessionTTLRenew_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	// t.Parallel() // timing test. no parallel
 	ttl := 250 * time.Millisecond
 	a := NewTestAgent(t, `
@@ -281,6 +293,10 @@ func TestSessionTTLRenew_Namespaced(t *testing.T) {
 }
 
 func TestSessionGet_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -308,6 +324,10 @@ func TestSessionGet_Namespaced(t *testing.T) {
 }
 
 func TestSessionList_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -403,6 +423,10 @@ func TestSessionList_Namespaced(t *testing.T) {
 }
 
 func TestSessionsForNode_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
@@ -468,6 +492,10 @@ func TestSessionsForNode_Namespaced(t *testing.T) {
 }
 
 func TestSessionDeleteDestroy_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()

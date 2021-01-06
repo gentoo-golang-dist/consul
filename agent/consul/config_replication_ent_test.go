@@ -112,6 +112,10 @@ func TestReplication_ConfigSort_Namespaced(t *testing.T) {
 }
 
 func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
@@ -302,6 +306,10 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 }
 
 func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
