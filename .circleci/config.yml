@@ -727,7 +727,7 @@ jobs:
 
       - run:
           name: install yarn packages
-          command: cd ui/packages/consul-ui && yarn install --focus
+          command: cd ui && yarn install
 
       - save_cache:
           key: *YARN_CACHE_KEY
@@ -841,6 +841,20 @@ jobs:
       - run:
           working_directory: ui/packages/consul-ui
           command: make test-node
+      - run: *notify-slack-failure
+  # run yarn workspace wide checks/tests
+  workspace-tests:
+    docker:
+      - image: *EMBER_IMAGE
+    steps:
+      - checkout
+      - restore_cache:
+          key: *YARN_CACHE_KEY
+      - attach_workspace:
+          at: ui
+      - run:
+          working_directory: ui
+          command: make test-workspace
       - run: *notify-slack-failure
 
   # run ember frontend tests
@@ -1311,13 +1325,12 @@ workflows:
       - build-arm: *require-check-vendor
       - build-arm-prem: *require-check-vendor
       - build-arm-pro: *require-check-vendor
-      # every commit on ui-staging and master will have a rebuilt UI
+      # every commit on master will have a rebuilt UI
       - frontend-cache:
           filters:
             branches:
               only:
                 - master
-                - ui-staging
       - ember-build-prod:
           requires:
             - frontend-cache
@@ -1353,7 +1366,6 @@ workflows:
               ignore:
                 - /^pull\/.*$/ # only push dev builds from non forks
                 - master # all master dev uploads will include a UI rebuild in build-distros
-                - ui-staging # all ui-staging dev uploads will include a UI rebuild in build-distros
       - dev-upload-docker:
           <<: *dev-upload
       - nomad-integration-master:
@@ -1391,8 +1403,10 @@ workflows:
             branches:
               only:
                 - master
-                - ui-staging
                 - /^ui\/.*/
+      - workspace-tests:
+          requires:
+            - frontend-cache
       - node-tests:
           requires:
             - frontend-cache
@@ -1408,6 +1422,8 @@ workflows:
       - ember-test-ent:
           requires:
             - ember-build-ent
+      # ember-coverage in CI uses the dist/ folder to run tests so it requires
+      # either/or ent/oss to be built first
       - ember-coverage:
           requires:
             - ember-build-ent
