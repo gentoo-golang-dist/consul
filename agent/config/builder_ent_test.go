@@ -138,9 +138,8 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 
 	for name, tcase := range cases {
 		t.Run(name, func(t *testing.T) {
-			b := &Builder{}
-
-			require.NoError(t, b.validateEnterpriseConfigKeys(&tcase.config, tcase.keys))
+			errs := validateEnterpriseConfigKeys(&tcase.config)
+			require.Len(t, errs, 0)
 			if tcase.check != nil {
 				tcase.check(t, &tcase.config)
 			}
