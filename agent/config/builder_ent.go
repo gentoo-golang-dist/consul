@@ -7,10 +7,11 @@ import (
 	"os"
 	"reflect"
 
+	"github.com/hashicorp/go-uuid"
+
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
-	"github.com/hashicorp/go-uuid"
 )
 
 func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) error {
@@ -111,7 +112,7 @@ func (b *Builder) mspTokenVal(tokens []ServiceProviderToken) []structs.ServicePr
 // configuration items after Parsing but before merging into the overall
 // configuration. The original intent is to use it to ensure that we warn
 // for enterprise configurations used in OSS.
-func (b *Builder) validateEnterpriseConfigKeys(_ *Config, _ []string) error {
+func validateEnterpriseConfigKeys(_ *Config) []error {
 	return nil
 }
 
