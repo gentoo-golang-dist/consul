@@ -328,7 +328,7 @@ func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
 	return input, DefaultEnterpriseMeta()
 }
 
-func (sid *ServiceID) String() string {
+func (sid ServiceID) String() string {
 	return ServiceIDString(sid.ID, &sid.EnterpriseMeta)
 }
 
@@ -349,7 +349,7 @@ func ParseServiceNameString(input string) (string, *EnterpriseMeta) {
 	return input, DefaultEnterpriseMeta()
 }
 
-func (n *ServiceName) String() string {
+func (n ServiceName) String() string {
 	return ServiceIDString(n.Name, &n.EnterpriseMeta)
 }
 
@@ -361,7 +361,7 @@ func ServiceNameFromString(input string) ServiceName {
 	}
 }
 
-func (cid *CheckID) String() string {
+func (cid CheckID) String() string {
 	return fmt.Sprintf("%s/%s", cid.NamespaceOrDefault(), cid.ID)
 }
 
