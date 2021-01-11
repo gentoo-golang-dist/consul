@@ -24,11 +24,11 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 
 		// Sinks
 		for k, v := range c.Audit.Sinks {
-			name := b.stringVal(&k)
+			name := stringVal(&k)
 
 			// Match the string "type" to a SinkType
 			var t event.SinkType
-			switch b.stringVal(v.Type) {
+			switch stringVal(v.Type) {
 			case "file":
 				t = event.FileSink
 			default:
@@ -37,18 +37,18 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 
 			// Match the string "format" to a SinkFormat
 			var f event.SinkFormat
-			switch b.stringVal(v.Format) {
+			switch stringVal(v.Format) {
 			case "json":
 				f = event.JSONSinkFormat
 			default:
 				return fmt.Errorf("unknown sink format, format=%v", v.Format)
 			}
 
-			path := b.stringVal(v.Path)
-			deliveryGuarantee := b.stringVal(v.DeliveryGuarantee)
-			rotateBytes := b.intVal(v.RotateBytes)
+			path := stringVal(v.Path)
+			deliveryGuarantee := stringVal(v.DeliveryGuarantee)
+			rotateBytes := intVal(v.RotateBytes)
 			rotateDuration := b.durationVal("hours", v.RotateDuration)
-			rotateMaxFiles := b.intVal(v.RotateMaxFiles)
+			rotateMaxFiles := intVal(v.RotateMaxFiles)
 			auditSinks = append(auditSinks, event.AuditSink{
 				Name:              name,
 				Type:              t,
@@ -63,9 +63,9 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 	}
 
 	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
-		DNSPreferNamespace:     b.boolVal(c.DNS.PreferNamespace),
-		ACLMSPDisableBootstrap: b.boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
-		AuditEnabled:           b.boolVal(auditEnabled),
+		DNSPreferNamespace:     boolVal(c.DNS.PreferNamespace),
+		ACLMSPDisableBootstrap: boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
+		AuditEnabled:           boolVal(auditEnabled),
 		AuditSinks:             auditSinks,
 	}
 
@@ -101,8 +101,8 @@ func (b *Builder) mspTokenVal(tokens []ServiceProviderToken) []structs.ServicePr
 	out := make([]structs.ServiceProviderToken, len(tokens))
 	for i, t := range tokens {
 		out[i] = structs.ServiceProviderToken{
-			AccessorID: b.stringVal(t.AccessorID),
-			SecretID:   b.stringVal(t.SecretID),
+			AccessorID: stringVal(t.AccessorID),
+			SecretID:   stringVal(t.SecretID),
 		}
 	}
 	return out
