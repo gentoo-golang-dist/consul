@@ -6,7 +6,7 @@ import "github.com/hashicorp/consul/agent/structs"
 
 // EnterpriseMeta embeds fields we only use in consul-enterprise on service and check definitions
 type EnterpriseMeta struct {
-	Namespace *string `json:"namespace,omitempty" hcl:"namespace" mapstructure:"namespace"`
+	Namespace *string `mapstructure:"namespace"`
 }
 
 func (entMeta *EnterpriseMeta) ToStructs() structs.EnterpriseMeta {
