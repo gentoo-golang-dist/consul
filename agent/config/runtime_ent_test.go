@@ -13,21 +13,8 @@ import (
 
 var enterpriseConfigKeyWarnings []string
 var enterpriseReadReplicaWarnings []string
-var authMethodEntFields = `{"NamespaceRules": []}`
-var entMetaJSON = `{"Namespace": ""}`
 
-var entRuntimeConfigSanitize = `{
-	"ACLMSPDisableBootstrap": false,
-	"DNSPreferNamespace": false,
-	"AuditEnabled": false,
-	"AuditSinks": []
-}`
-
-var entTokenConfigSanitize = `
-	"EnterpriseConfig": {
-		"ACLServiceProviderTokens": []
-	},
-`
+var testRuntimeConfigSanitizeExpectedFilename = "TestRuntimeConfig_Sanitize-enterprise.golden"
 
 func entFullRuntimeConfig(rt *RuntimeConfig) {
 	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
