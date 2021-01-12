@@ -17,17 +17,9 @@ type EnterpriseServiceUsage struct {
 	NamespaceServiceInstances map[string]int
 }
 
-// addEnterpriseServiceUsage updates the usageDeltas map with any
-// enterprise-specific information, mostly related to tracking service usage
-// per namespace. instanceCount is used to identify whether or not a unique
-// service was added or removed.
-func addEnterpriseServiceUsage(usageDeltas map[string]int, change memdb.Change, serviceState uniqueServiceState) {
-	// Safety check just in case, below this we rely on the fact that we can
-	// cast interface{} to *structs.ServiceNode
-	if change.Table != servicesTableName {
-		return
-	}
-
+// addEnterpriseServiceInstanceUsage updates the usageDeltas for
+// enterprise-specific service instance changes.
+func addEnterpriseServiceInstanceUsage(usageDeltas map[string]int, change memdb.Change) {
 	var delta int
 	if change.Created() {
 		delta = 1
@@ -37,11 +29,18 @@ func addEnterpriseServiceUsage(usageDeltas map[string]int, change memdb.Change, 
 
 	svc := changeObject(change).(*structs.ServiceNode)
 	usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), servicesTableName)] += delta
+}
 
-	if serviceState == Deleted {
-		usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), serviceNamesUsageTable)] += -1
-	} else if serviceState == Created {
-		usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), serviceNamesUsageTable)] += 1
+// addEnterpriseServiceUsage updates the usageDeltas map with any
+// enterprise-specific information, mostly related to tracking service usage
+// per namespace.
+func addEnterpriseServiceUsage(usageDeltas map[string]int, serviceStates map[structs.ServiceName]uniqueServiceState) {
+	for svc, serviceState := range serviceStates {
+		if serviceState == Deleted {
+			usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), serviceNamesUsageTable)] += -1
+		} else if serviceState == Created {
+			usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), serviceNamesUsageTable)] += 1
+		}
 	}
 
 	return
