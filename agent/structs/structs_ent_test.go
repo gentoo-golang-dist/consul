@@ -11,6 +11,10 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
+// this is set to an invalid field name so that we do not exclude the field from
+// fuzz testing of the cache key.
+var enterpriseMetaField = "_"
+
 func TestCheckServiceNode_CanRead_WithNamespaces(t *testing.T) {
 	type testCase struct {
 		name     string
