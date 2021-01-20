@@ -601,7 +601,7 @@ jobs:
       - *add-private-ssh-key
       - checkout
       - *get-aws-cli
-      - *aws-assume-role
+      - assume-role
       - run: make dev
       - run:
           name: package binary
@@ -1468,19 +1468,19 @@ workflows:
           context: team-consul
           requires:
             - dev-build
-      - envoy-integration-test-1.13_6:
+      - envoy-integration-test-1_13_6:
           context: team-consul
           requires:
             - dev-build
-      - envoy-integration-test-1.14_5:
+      - envoy-integration-test-1_14_5:
           context: team-consul
           requires:
             - dev-build
-      - envoy-integration-test-1.15_2:
+      - envoy-integration-test-1_15_2:
           context: team-consul
           requires:
             - dev-build
-      - envoy-integration-test-1.16_0:
+      - envoy-integration-test-1_16_0:
           context: team-consul
           requires:
             - dev-build
