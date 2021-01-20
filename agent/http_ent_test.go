@@ -82,5 +82,5 @@ func TestWebUIEntEnv(t *testing.T) {
 	a.srv.handler(true).ServeHTTP(resp, req)
 	require.Equal(t, http.StatusOK, resp.Code)
 
-	require.Contains(t, resp.Body.String(), `%22CONSUL_NSPACES_ENABLED%22%3Atrue`)
+	require.Contains(t, resp.Body.String(), `"NamespacesEnabled": true`)
 }
