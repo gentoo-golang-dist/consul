@@ -82,7 +82,7 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 			return fmt.Errorf("Invalid Namespace name prefix %q", p.Namespace)
 		}
 	} else {
-		if !validNamespaceName.MatchString(p.Namespace) {
+		if !IsValidNamespace(p.Namespace) {
 			return fmt.Errorf("Invalid Namespace name %q is not a valid DNS hostname", p.Namespace)
 		}
 	}
@@ -318,4 +318,15 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 	}
 
 	return p, nil
+}
+
+func IsValidNamespace(name string) bool {
+	return validNamespaceName.MatchString(name)
+}
+
+func IsValidNamespaceOrWildcard(name string) bool {
+	if name == WildcardName {
+		return true
+	}
+	return validNamespaceName.MatchString(name)
 }

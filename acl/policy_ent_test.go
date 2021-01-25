@@ -665,3 +665,39 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		})
 	}
 }
+
+func TestIsValidNamespace(t *testing.T) {
+	cases := map[string]bool{
+		"CrEaTeD":           true,
+		"created":           true,
+		"create-deleted":    true,
+		"foo":               true,
+		"":                  false,
+		"_foo_":             false,
+		"-foo":              false,
+		"foo-":              false,
+		"-foo-":             false,
+		"-foo-bar-":         false,
+		"no spaces allowed": false,
+	}
+
+	t.Run("*", func(t *testing.T) {
+		t.Run("IsValidNamespace", func(t *testing.T) {
+			require.False(t, IsValidNamespace("*"))
+		})
+		t.Run("IsValidNamespaceOrWildcard", func(t *testing.T) {
+			require.True(t, IsValidNamespaceOrWildcard("*"))
+		})
+	})
+
+	for name, expect := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Run("IsValidNamespace", func(t *testing.T) {
+				require.Equal(t, expect, IsValidNamespace(name))
+			})
+			t.Run("IsValidNamespaceOrWildcard", func(t *testing.T) {
+				require.Equal(t, expect, IsValidNamespaceOrWildcard(name))
+			})
+		})
+	}
+}

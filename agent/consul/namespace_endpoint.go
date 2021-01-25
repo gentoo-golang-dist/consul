@@ -5,7 +5,6 @@ package consul
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -23,10 +22,6 @@ import (
 type Namespace struct {
 	srv *Server
 }
-
-var (
-	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
-)
 
 const (
 	namespacesNotEnabledMessage = "Namespaces are currently disabled until all servers in the datacenter supports the feature"
@@ -408,7 +403,7 @@ func validateNamespaceWrite(name string) error {
 	case "system", "universal", "consul", "operator", "root":
 		return fmt.Errorf("Namespace %q is reserved for future internal use", name)
 	default:
-		if !validNamespaceName.MatchString(name) {
+		if !acl.IsValidNamespace(name) {
 			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
 		}
 		return nil
@@ -422,7 +417,7 @@ func validateNamespaceDelete(name string) error {
 	case pbnamespace.DefaultName:
 		return fmt.Errorf("The %q namespace is not allowed to be deleted.", pbnamespace.DefaultName)
 	default:
-		if !validNamespaceName.MatchString(name) {
+		if !acl.IsValidNamespace(name) {
 			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
 		}
 		return nil

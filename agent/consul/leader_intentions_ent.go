@@ -3,12 +3,36 @@
 package consul
 
 import (
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func migrateIntentionsToConfigEntries(ixns structs.Intentions) []*structs.ServiceIntentionsConfigEntry {
-	return structs.MigrateIntentions(ixns)
+	entries := structs.MigrateIntentions(ixns)
+
+	out := make([]*structs.ServiceIntentionsConfigEntry, 0, len(entries))
+	for _, entry := range entries {
+		// Ensure the destination namespace is valid.
+		if !acl.IsValidNamespaceOrWildcard(entry.NamespaceOrDefault()) {
+			continue
+		}
+
+		// Sources just have to be valid
+		newSources := make([]*structs.SourceIntention, 0, len(entry.Sources))
+		for _, src := range entry.Sources {
+			if acl.IsValidNamespaceOrWildcard(src.NamespaceOrDefault()) {
+				newSources = append(newSources, src)
+			}
+		}
+		entry.Sources = newSources
+
+		if len(entry.Sources) > 0 {
+			out = append(out, entry)
+		}
+	}
+
+	return out
 }
 
 func (s *Server) filterMigratedLegacyIntentions(entries []structs.ConfigEntry) ([]structs.ConfigEntry, error) {

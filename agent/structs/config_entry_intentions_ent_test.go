@@ -168,6 +168,30 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				}, entry.Sources)
 			},
 		},
+		"invalid source namespace": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "bar",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						// omitted namespace
+						Action: IntentionActionAllow,
+					},
+					{
+						Name: "gir",
+						EnterpriseMeta: EnterpriseMeta{
+							Namespace: "bad.ns",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[1].Namespace: "bad.ns" is not a valid namespace`,
+		},
 		"permissions not allowed on wildcarded destinations (exact ns)": {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
