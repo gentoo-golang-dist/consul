@@ -7,12 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/cache"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/checks"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/require"
 )
 
 // This is basically a duplicate of the non-enterprise test with the change
@@ -68,7 +69,12 @@ func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
 		},
 	}
 	// Adding TTL type should lead to a timeout, since only HTTP-based checks are watched
-	if err := a.AddService(&service, chkTypes[2:], false, "", ConfigSourceLocal); err != nil {
+	req := AddServiceRequest{
+		Service:  &service,
+		chkTypes: chkTypes[2:],
+		Source:   ConfigSourceLocal,
+	}
+	if err := a.AddService(req); err != nil {
 		t.Fatalf("failed to add service: %v", err)
 	}
 
@@ -86,7 +92,12 @@ func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
 		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
 	}
 
-	if err := a.AddService(&defaultService, chkTypes[0:2], false, "", ConfigSourceLocal); err != nil {
+	req = AddServiceRequest{
+		Service:  &defaultService,
+		chkTypes: chkTypes[0:2],
+		Source:   ConfigSourceLocal,
+	}
+	if err := a.AddService(req); err != nil {
 		t.Fatalf("failed to add service in default namespace: %v", err)
 	}
 
@@ -97,7 +108,12 @@ func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
 	}
 
 	// Adding service with HTTP checks should lead notification for them
-	if err := a.AddService(&service, chkTypes[0:2], false, "", ConfigSourceLocal); err != nil {
+	req = AddServiceRequest{
+		Service:  &service,
+		chkTypes: chkTypes[0:2],
+		Source:   ConfigSourceLocal,
+	}
+	if err := a.AddService(req); err != nil {
 		t.Fatalf("failed to add service: %v", err)
 	}
 
