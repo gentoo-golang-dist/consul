@@ -8,11 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/require"
 )
 
 func TestServiceManager_Enterprise_RegisterService(t *testing.T) {
@@ -52,7 +53,7 @@ func TestServiceManager_Enterprise_RegisterService(t *testing.T) {
 		Port:           8000,
 		EnterpriseMeta: fooMeta,
 	}
-	require.NoError(t, a.AddService(svc, nil, false, "", ConfigSourceLocal))
+	require.NoError(t, a.AddService(AddServiceRequest{Service: svc, Source: ConfigSourceLocal}))
 
 	// Verify both the service and sidecar.
 	redisService := a.State.Service(structs.NewServiceID("redis", &fooMeta))
@@ -132,7 +133,7 @@ func TestServiceManager_Enterprise_RegisterSidecar(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	require.NoError(t, a.AddService(svc, nil, false, "", ConfigSourceLocal))
+	require.NoError(t, a.AddService(AddServiceRequest{Service: svc, Source: ConfigSourceLocal}))
 
 	// Verify sidecar got global config loaded
 	sidecarService := a.State.Service(structs.NewServiceID("web-sidecar-proxy", &fooMeta))
@@ -296,12 +297,18 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 	configFile := filepath.Join(a.Config.DataDir, serviceConfigDir, svcID.StringHash())
 
 	// Service is not persisted unless requested, but we always persist service configs.
-	require.NoError(t, a.AddService(svc, nil, false, "", ConfigSourceRemote))
+	require.NoError(t, a.AddService(AddServiceRequest{Service: svc, Source: ConfigSourceRemote}))
 	requireFileIsAbsent(t, svcFile)
 	requireFileIsPresent(t, configFile)
 
 	// Persists to file if requested
-	require.NoError(t, a.AddService(svc, nil, true, "mytoken", ConfigSourceRemote))
+	req := AddServiceRequest{
+		Service: svc,
+		token:   "mytoken",
+		persist: true,
+		Source:  ConfigSourceRemote,
+	}
+	require.NoError(t, a.AddService(req))
 	requireFileIsPresent(t, svcFile)
 	requireFileIsPresent(t, configFile)
 
@@ -342,7 +349,13 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 
 	// Updates service definition on disk
 	svc.Proxy.LocalServicePort = 8001
-	require.NoError(t, a.AddService(svc, nil, true, "mytoken", ConfigSourceRemote))
+	req = AddServiceRequest{
+		Service: svc,
+		token:   "mytoken",
+		persist: true,
+		Source:  ConfigSourceRemote,
+	}
+	require.NoError(t, a.AddService(req))
 	requireFileIsPresent(t, svcFile)
 	requireFileIsPresent(t, configFile)
 
