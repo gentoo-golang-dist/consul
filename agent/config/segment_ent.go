@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/consul/ipaddr"
 )
 
-func (b *Builder) validateSegments(rt RuntimeConfig) error {
+func (b *builder) validateSegments(rt RuntimeConfig) error {
 	if rt.ServerMode && rt.SegmentName != "" {
 		return fmt.Errorf("Segment name can only be set on agents (server = false)")
 	}
