@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/token"
 )
 
-func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) error {
+func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) error {
 	// Auditing
 	var auditEnabled *bool
 	var auditSinks []event.AuditSink
@@ -76,7 +76,7 @@ func (b *Builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 	return nil
 }
 
-func (b *Builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
+func (b *builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 	// Validate ACLServiceProviderTokens
 	for _, token := range cfg.ACLTokens.ACLServiceProviderTokens {
 		if _, err := uuid.ParseUUID(token.SecretID); err != nil {
@@ -93,7 +93,7 @@ func (b *Builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 	return err
 }
 
-func (b *Builder) mspTokenVal(tokens []ServiceProviderToken) []structs.ServiceProviderToken {
+func (b *builder) mspTokenVal(tokens []ServiceProviderToken) []structs.ServiceProviderToken {
 	if tokens == nil {
 		return []structs.ServiceProviderToken{}
 	}
