@@ -92,11 +92,11 @@ func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, en
 }
 
 func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
-	if err := tx.Insert("index", &IndexEntry{serviceLastExtinctionIndexName, idx}); err != nil {
+	if err := tx.Insert("index", &IndexEntry{indexServiceExtinction, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
-	index := namespacedIndexEntryName(entMeta.NamespaceOrDefault(), serviceLastExtinctionIndexName)
+	index := namespacedIndexEntryName(entMeta.NamespaceOrDefault(), indexServiceExtinction)
 	if err := tx.Insert("index", &IndexEntry{index, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
@@ -192,9 +192,9 @@ func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMe
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return tx.First("index", "id", serviceLastExtinctionIndexName)
+		return tx.First("index", "id", indexServiceExtinction)
 	} else {
-		return tx.First("index", "id", namespacedIndexEntryName(ns, serviceLastExtinctionIndexName))
+		return tx.First("index", "id", namespacedIndexEntryName(ns, indexServiceExtinction))
 	}
 }
 
