@@ -11,29 +11,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func withEnterpriseSchema(schema *memdb.DBSchema) {
-	for _, table := range schema.Tables {
-		switch table.Name {
-		case tableServices:
-			addEnterpriseIndexTableServices(table)
-		case tableChecks:
-			addEnterpriseIndexTableChecks(table)
-		case tableACLTokens:
-			addEnterpriseIndexTableACLTokens(table)
-		case tableACLPolicies:
-			addEnterpriseIndexTableACLPolicies(table)
-		case tableACLRoles:
-			addEnterpriseIndexTableACLRoles(table)
-		case tableACLBindingRules:
-			addEnterpriseIndexTableACLBindingRules(table)
-		case tableACLAuthMethods:
-			addEnterpriseIndexTableACLAuthMethods(table)
-		case tableConfigEntries:
-			addEnterpriseIndexTableConfigEntries(table)
-		}
-	}
-}
-
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
 	addNamespaceIndex(table.Indexes[indexServiceName])
@@ -47,42 +24,6 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexServiceName])
 	addNamespaceIndex(table.Indexes[indexNodeServiceCheck])
 	addNamespaceIndex(table.Indexes[indexNodeService])
-}
-
-// addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
-// If the indexer is a memdb.CompoundIndex or memdb.CompoundMultiIndex a
-// namespaceIndex is prepended.
-// If the indexer implements memdb.MultiIndexer, a new CompoundMultiIndex will
-// be created so that the namespaceIndex can be prepended.
-// Otherwise, a new CompoundIndex will be created so that the
-// namespaceIndex can be prepended.
-func addNamespaceIndex(schema *memdb.IndexSchema) {
-	indexer := schema.Indexer
-	switch i := indexer.(type) {
-	case *memdb.CompoundIndex:
-		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
-	case *memdb.CompoundMultiIndex:
-		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
-	case memdb.MultiIndexer:
-		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, indexer}}
-	default:
-		schema.Indexer = &memdb.CompoundIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, i}}
-	}
-}
-
-// addNamespaceMultiIndex prepends a namespaceMultiIndex to the slice of indexes.
-// If the indexer is a memdb.CompoundMultiIndex a
-// namespaceMultiIndex is prepended.
-// If the indexer is some other type, a new memdb.CompoundMultiIndex will be created
-// so that the namespaceMultiIndex can be prepended.
-func addNamespaceMultiIndex(schema *memdb.IndexSchema) {
-	indexer := schema.Indexer
-	switch i := indexer.(type) {
-	case *memdb.CompoundMultiIndex:
-		i.Indexes = append([]memdb.Indexer{&namespaceMultiIndex{}}, i.Indexes...)
-	default:
-		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceMultiIndex{}, i}}
-	}
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
