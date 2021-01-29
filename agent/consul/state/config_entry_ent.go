@@ -35,13 +35,13 @@ func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
 func firstConfigEntryWithTxn(tx ReadTxn,
 	kind, name string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 
-	return tx.First(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
+	return tx.First(tableConfigEntries, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
 func firstWatchConfigEntryWithTxn(tx ReadTxn,
 	kind, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 
-	return tx.FirstWatch(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
+	return tx.FirstWatch(tableConfigEntries, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
 func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
@@ -66,9 +66,9 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 
 func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	if entMeta.NamespaceOrDefault() == "*" {
-		return tx.Get(configTableName, "id")
+		return tx.Get(tableConfigEntries, "id")
 	}
-	return tx.Get(configTableName, "namespace", entMeta.NamespaceOrDefault())
+	return tx.Get(tableConfigEntries, "namespace", entMeta.NamespaceOrDefault())
 }
 
 func getConfigEntryKindsWithTxn(tx ReadTxn,
@@ -76,9 +76,9 @@ func getConfigEntryKindsWithTxn(tx ReadTxn,
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == structs.WildcardSpecifier {
-		return tx.Get(configTableName, "kind_prefix", kind, "")
+		return tx.Get(tableConfigEntries, "kind_prefix", kind, "")
 	}
-	return tx.Get(configTableName, "kind", kind, ns)
+	return tx.Get(tableConfigEntries, "kind", kind, ns)
 }
 
 func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {
