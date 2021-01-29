@@ -28,6 +28,8 @@ func withEnterpriseSchema(schema *memdb.DBSchema) {
 			addEnterpriseIndexTableACLBindingRules(table)
 		case tableACLAuthMethods:
 			addEnterpriseIndexTableACLAuthMethods(table)
+		case configTableName:
+			addEnterpriseIndexTableConfigEntries(table)
 		}
 	}
 }
