@@ -4,8 +4,15 @@ package state
 
 import "github.com/hashicorp/go-memdb"
 
-func withEnterpriseSchema(schema *memdb.DBSchema) {
-	for _, table := range schema.Tables {
+func withEnterpriseSchema(db *memdb.DBSchema) {
+	addTableSchemas(db,
+		areasTableSchema,
+		licenseTableSchema,
+		namespaceDeletionsTableSchema,
+		namespaceTableSchema,
+	)
+
+	for _, table := range db.Tables {
 		switch table.Name {
 		case tableServices:
 			addEnterpriseIndexTableServices(table)
