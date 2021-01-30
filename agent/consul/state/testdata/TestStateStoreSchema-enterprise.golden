@@ -28,7 +28,7 @@ table=acl-tokens
   index=accessor unique allow-missing
     indexer=github.com/hashicorp/go-memdb.UUIDFieldIndex Field=AccessorID
   index=authmethod allow-missing
-    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=AuthMethod Lowercase=false, github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=AuthMethodNamespace] AllowMissing=false
+    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceWildcardIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=AuthMethod Lowercase=false, github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=AuthMethodNamespace] AllowMissing=false
   index=expires-global allow-missing
     indexer=github.com/hashicorp/consul/agent/consul/state.TokenExpirationIndex LocalFilter=false
   index=expires-local allow-missing
@@ -36,7 +36,7 @@ table=acl-tokens
   index=id unique
     indexer=github.com/hashicorp/go-memdb.StringFieldIndex Field=SecretID Lowercase=false
   index=local
-    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.ConditionalIndex Conditional=github.com/hashicorp/consul/agent/consul/state.tokensTableSchema.func1] AllowMissing=false
+    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceWildcardIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.ConditionalIndex Conditional=github.com/hashicorp/consul/agent/consul/state.tokensTableSchema.func1] AllowMissing=false
   index=namespace
     indexer=github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=
   index=needs-upgrade
@@ -68,7 +68,7 @@ table=checks
   index=service allow-missing
     indexer=github.com/hashicorp/go-memdb.CompoundIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=, github.com/hashicorp/go-memdb.StringFieldIndex Field=ServiceName Lowercase=true] AllowMissing=false
   index=status
-    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=Status Lowercase=false] AllowMissing=false
+    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceWildcardIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=Status Lowercase=false] AllowMissing=false
 
 table=config-entries
   index=id unique
@@ -180,7 +180,7 @@ table=services
   index=id unique
     indexer=github.com/hashicorp/go-memdb.CompoundIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=, github.com/hashicorp/go-memdb.StringFieldIndex Field=Node Lowercase=true, github.com/hashicorp/go-memdb.StringFieldIndex Field=ServiceID Lowercase=true] AllowMissing=false
   index=kind
-    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=<nil>, github.com/hashicorp/consul/agent/consul/state.IndexServiceKind] AllowMissing=false
+    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceWildcardIndex namespaceIndex=<nil>, github.com/hashicorp/consul/agent/consul/state.IndexServiceKind] AllowMissing=false
   index=node
     indexer=github.com/hashicorp/go-memdb.StringFieldIndex Field=Node Lowercase=true
   index=service allow-missing
@@ -198,7 +198,7 @@ table=sessions
   index=id unique
     indexer=github.com/hashicorp/go-memdb.CompoundIndex Indexes=[github.com/hashicorp/go-memdb.StringFieldIndex Field=Namespace Lowercase=false, github.com/hashicorp/go-memdb.UUIDFieldIndex Field=ID] AllowMissing=false
   index=node
-    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=Node Lowercase=true] AllowMissing=false
+    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceWildcardIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=Node Lowercase=true] AllowMissing=false
 
 table=system-metadata
   index=id unique
