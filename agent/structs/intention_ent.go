@@ -7,27 +7,27 @@ import (
 )
 
 func (ixn *Intention) SourceEnterpriseMeta() *EnterpriseMeta {
-	entMeta := EnterpriseMetaInitializer(ixn.SourceNS)
+	entMeta := NewEnterpriseMeta(ixn.SourceNS)
 	return &entMeta
 }
 
 func (ixn *Intention) DestinationEnterpriseMeta() *EnterpriseMeta {
-	entMeta := EnterpriseMetaInitializer(ixn.DestinationNS)
+	entMeta := NewEnterpriseMeta(ixn.DestinationNS)
 	return &entMeta
 }
 
 func (e *IntentionMatchEntry) GetEnterpriseMeta() *EnterpriseMeta {
-	entMeta := EnterpriseMetaInitializer(e.Namespace)
+	entMeta := NewEnterpriseMeta(e.Namespace)
 	return &entMeta
 }
 
 func (e *IntentionQueryExact) SourceEnterpriseMeta() *EnterpriseMeta {
-	entMeta := EnterpriseMetaInitializer(e.SourceNS)
+	entMeta := NewEnterpriseMeta(e.SourceNS)
 	return &entMeta
 }
 
 func (e *IntentionQueryExact) DestinationEnterpriseMeta() *EnterpriseMeta {
-	entMeta := EnterpriseMetaInitializer(e.DestinationNS)
+	entMeta := NewEnterpriseMeta(e.DestinationNS)
 	return &entMeta
 }
 

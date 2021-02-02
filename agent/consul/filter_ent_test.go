@@ -5,9 +5,10 @@ package consul
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFilter_Enterprise_DirEnt(t *testing.T) {
@@ -16,12 +17,12 @@ func TestFilter_Enterprise_DirEnt(t *testing.T) {
 	aclR, _ := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
 
 	in := structs.DirEntries{
-		&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.EnterpriseMetaInitializer("foo")},
-		&structs.DirEntry{Key: "foo/priv/nope", EnterpriseMeta: structs.EnterpriseMetaInitializer("foo")},
-		&structs.DirEntry{Key: "foo/other", EnterpriseMeta: structs.EnterpriseMetaInitializer("bar")},
-		&structs.DirEntry{Key: "zoo", EnterpriseMeta: structs.EnterpriseMetaInitializer("bar")},
+		&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
+		&structs.DirEntry{Key: "foo/priv/nope", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
+		&structs.DirEntry{Key: "foo/other", EnterpriseMeta: structs.NewEnterpriseMeta("bar")},
+		&structs.DirEntry{Key: "zoo", EnterpriseMeta: structs.NewEnterpriseMeta("bar")},
 	}
-	expected := structs.DirEntries{&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.EnterpriseMetaInitializer("foo")}}
+	expected := structs.DirEntries{&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")}}
 
 	out := FilterDirEnt(aclR, in)
 	require.Equal(t, expected, out)
@@ -32,8 +33,8 @@ func TestFilter_Enterprise_TxnResults(t *testing.T) {
 	policy, _ := acl.NewPolicyFromSource("", 0, testFilterRulesEnt, acl.SyntaxCurrent, nil, &acl.EnterprisePolicyMeta{Namespace: "foo"})
 	aclR, _ := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
 
-	fooMeta := structs.EnterpriseMetaInitializer("foo")
-	barMeta := structs.EnterpriseMetaInitializer("bar")
+	fooMeta := structs.NewEnterpriseMeta("foo")
+	barMeta := structs.NewEnterpriseMeta("bar")
 
 	in := structs.TxnResults{
 		&structs.TxnResult{KV: &structs.DirEntry{Key: "foo/test", EnterpriseMeta: fooMeta}},

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -16,7 +18,6 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
-	"github.com/stretchr/testify/require"
 )
 
 func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, error) {
@@ -1696,14 +1697,14 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 			Check: structs.HealthCheck{
 				ServiceName:    "web",
 				ServiceID:      "web",
-				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+				EnterpriseMeta: structs.NewEnterpriseMeta("foo"),
 			},
 		}
 		nodeCheckOp := &structs.TxnCheckOp{
 			Verb: api.CheckGet,
 			Check: structs.HealthCheck{
 				Node:           "test",
-				EnterpriseMeta: structs.EnterpriseMetaInitializer("default"),
+				EnterpriseMeta: structs.NewEnterpriseMeta("default"),
 			},
 		}
 		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
@@ -1718,14 +1719,14 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 			Check: structs.HealthCheck{
 				ServiceName:    "web",
 				ServiceID:      "web",
-				EnterpriseMeta: structs.EnterpriseMetaInitializer("bar"),
+				EnterpriseMeta: structs.NewEnterpriseMeta("bar"),
 			},
 		}
 		nodeCheckOp := &structs.TxnCheckOp{
 			Verb: api.CheckGet,
 			Check: structs.HealthCheck{
 				Node:           "test",
-				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+				EnterpriseMeta: structs.NewEnterpriseMeta("foo"),
 			},
 		}
 		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
@@ -1750,7 +1751,7 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 		op := &structs.TxnServiceOp{
 			Service: structs.NodeService{
 				Service:        "web",
-				EnterpriseMeta: structs.EnterpriseMetaInitializer("foo"),
+				EnterpriseMeta: structs.NewEnterpriseMeta("foo"),
 			},
 		}
 
@@ -1762,7 +1763,7 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 		op := &structs.TxnServiceOp{
 			Service: structs.NodeService{
 				Service:        "web",
-				EnterpriseMeta: structs.EnterpriseMetaInitializer("bar"),
+				EnterpriseMeta: structs.NewEnterpriseMeta("bar"),
 			},
 		}
 
