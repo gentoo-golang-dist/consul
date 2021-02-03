@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
+	memdb "github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
-	memdb "github.com/hashicorp/go-memdb"
-	"github.com/stretchr/testify/require"
 )
 
 func TestStore_ConfigEntry_DefaultNamespace(t *testing.T) {
@@ -25,11 +26,11 @@ func TestStore_ConfigEntry_DefaultNamespace(t *testing.T) {
 	}
 
 	// Shouldn't be able to create a config entry with invalid namespace.
-	require.Error(s.EnsureConfigEntry(0, entry, &entry.EnterpriseMeta), "cannot insert config entry into invalid namespace")
+	require.Error(s.EnsureConfigEntry(0, entry), "cannot insert config entry into invalid namespace")
 
 	// Should be able to register with the default namespace.
 	entry.EnterpriseMeta = *structs.DefaultEnterpriseMeta()
-	err := s.EnsureConfigEntry(0, entry, &entry.EnterpriseMeta)
+	err := s.EnsureConfigEntry(0, entry)
 	require.NoError(err)
 
 	// Retrieve the config entry and make sure it has the default namespace inferred.
@@ -54,8 +55,7 @@ func TestStore_ConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 		Config: map[string]interface{}{
 			"protocol": "http",
 		},
-	}, structs.DefaultEnterpriseMeta(),
-	))
+	}))
 
 	type testcase struct {
 		entry structs.ConfigEntry
@@ -166,7 +166,7 @@ func TestStore_ConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 		tc := tc
 		name := fmt.Sprintf("%s__%s__%s", tc.entry.GetKind(), tc.entry.GetEnterpriseMeta().NamespaceOrDefault(), tc.entry.GetName())
 		t.Run(name, func(t *testing.T) {
-			err := s.EnsureConfigEntry(1, tc.entry, tc.entry.GetEnterpriseMeta())
+			err := s.EnsureConfigEntry(1, tc.entry)
 			if tc.ok {
 				require.NoError(t, err)
 			} else {
@@ -193,7 +193,7 @@ func TestStore_ConfigEntryCreateGetDelete_Namespaced(t *testing.T) {
 	}
 
 	// Should be able to register .
-	require.NoError(s.EnsureConfigEntry(1, expected, expected.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(1, expected))
 
 	// Retrieve the config entry and make sure it has the default namespace inferred.
 	idx, result, err := s.ConfigEntry(nil, structs.ServiceDefaults, "foo", expected.GetEnterpriseMeta())
@@ -226,7 +226,7 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 		Name:           "foo",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}
-	require.NoError(s.EnsureConfigEntry(1, serviceConf, serviceConf.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(1, serviceConf))
 
 	ws := memdb.NewWatchSet()
 	_, _, err = s.ConfigEntry(ws, structs.ServiceDefaults, "foo", serviceConf.GetEnterpriseMeta())
@@ -240,12 +240,12 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 			"DestinationServiceName": "foo",
 		},
 	}
-	require.NoError(s.EnsureConfigEntry(2, unrelated, nil))
+	require.NoError(s.EnsureConfigEntry(2, unrelated))
 	require.False(watchFired(ws))
 
 	// Update the watched config and make sure it fires.
 	serviceConf.Protocol = "http"
-	require.NoError(s.EnsureConfigEntry(3, serviceConf, serviceConf.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(3, serviceConf))
 	require.True(watchFired(ws))
 
 	// Delete
@@ -279,9 +279,9 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}
 
-	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(1, entry1))
+	require.NoError(s.EnsureConfigEntry(2, entry2))
+	require.NoError(s.EnsureConfigEntry(3, entry3))
 
 	// Get all entries from the custom namespace.
 	ws := memdb.NewWatchSet()
@@ -299,7 +299,7 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 		Name:           "test2",
 		Protocol:       "tcp",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
-	}, nil))
+	}))
 	require.True(watchFired(ws))
 
 	// There should not be any entries in the default namespace
@@ -338,9 +338,9 @@ func TestStore_ConfigEntries_AllNamespaces(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
 	}
 
-	require.NoError(s.EnsureConfigEntry(2, entry1, entry1.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(3, entry2, entry2.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(4, entry3, entry3.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(2, entry1))
+	require.NoError(s.EnsureConfigEntry(3, entry2))
+	require.NoError(s.EnsureConfigEntry(4, entry3))
 
 	// Get all entries using the wildcard namespace.
 	idx, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "*"})
@@ -394,9 +394,9 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}
 
-	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(1, entry1))
+	require.NoError(s.EnsureConfigEntry(2, entry2))
+	require.NoError(s.EnsureConfigEntry(3, entry3))
 
 	// Get all entries from the custom namespace.
 	ws := memdb.NewWatchSet()
@@ -419,7 +419,7 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 		Name:           "test2",
 		Protocol:       "tcp",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
-	}, nil))
+	}))
 	require.True(watchFired(ws))
 
 	// There should not be any entries in the default namespace
@@ -476,12 +476,12 @@ func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
 		ConnectTimeout: 33 * time.Second,
 	}
 
-	require.NoError(s.EnsureConfigEntry(1, entry1, entry1.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(2, entry2, entry2.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(3, entry3, entry3.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(4, entry4, entry4.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(5, entry5, entry5.GetEnterpriseMeta()))
-	require.NoError(s.EnsureConfigEntry(6, entry6, entry6.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(1, entry1))
+	require.NoError(s.EnsureConfigEntry(2, entry2))
+	require.NoError(s.EnsureConfigEntry(3, entry3))
+	require.NoError(s.EnsureConfigEntry(4, entry4))
+	require.NoError(s.EnsureConfigEntry(5, entry5))
+	require.NoError(s.EnsureConfigEntry(6, entry6))
 
 	// Get all entries using the wildcard namespace.
 	{
@@ -565,9 +565,9 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 
 	// Should be able to register.
 	idx++
-	require.NoError(s.EnsureConfigEntry(idx, entry1, entry1.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(idx, entry1))
 	idx++
-	require.NoError(s.EnsureConfigEntry(idx, entry2, entry2.GetEnterpriseMeta()))
+	require.NoError(s.EnsureConfigEntry(idx, entry2))
 
 	// Snapshot the config entry.
 	snap := s.Snapshot()
@@ -800,7 +800,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceSplitter("main", "foo", setupSubsetSplit)
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
@@ -815,7 +815,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceSplitter("main", "foo", setupSubsetSplit)
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 		},
 		// basic test for namespaced defaults/splitter/resolver
@@ -826,7 +826,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceSplitter("main", "foo", setupSubsetSplit)
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 		},
 		// ensures that validating the router finds the correct
@@ -838,7 +838,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
@@ -852,7 +852,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
@@ -911,7 +911,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceDefaults("main", "foo", "tcp")
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
@@ -936,7 +936,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceDefaults("main", "foo", "tcp")
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
@@ -954,7 +954,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 						{Weight: 10, Service: "other", Namespace: "bar"},
 					}
 				})
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
@@ -966,7 +966,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
@@ -980,7 +980,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := genResolver("main", "foo", failoverOpt("other", "bar", ""))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
@@ -994,7 +994,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
@@ -1006,7 +1006,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v2"))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 		},
 		"cannot redirect to a subset that does not exist": {
@@ -1015,7 +1015,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v3"))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      `does not have a subset named "v3"`,
 			expectGraphErr: true,
@@ -1027,7 +1027,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			},
 			op: func(t *testing.T, s *Store) error {
 				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      `detected circular resolver redirect`,
 			expectGraphErr: true,
@@ -1047,7 +1047,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 						{Weight: 100, Service: "other", Namespace: "bar"},
 					}
 				})
-				return s.EnsureConfigEntry(0, entry, entry.GetEnterpriseMeta())
+				return s.EnsureConfigEntry(0, entry)
 			},
 			expectErr:      `detected circular reference`,
 			expectGraphErr: true,
@@ -1066,7 +1066,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			for _, entry := range tc.entries {
 				// ensure we normalize the entries - this would normally be done in RPC code
 				require.NoError(t, entry.Normalize())
-				require.NoError(t, s.EnsureConfigEntry(1, entry, entry.GetEnterpriseMeta()))
+				require.NoError(t, s.EnsureConfigEntry(1, entry))
 			}
 
 			err := tc.op(t, s)
@@ -1098,7 +1098,7 @@ func TestStore_ValidateGatewayNamesCannotBeShared_Enterprise(t *testing.T) {
 		Name:           "gateway",
 		EnterpriseMeta: defaultMeta,
 	}
-	require.NoError(t, s.EnsureConfigEntry(0, ingress, nil))
+	require.NoError(t, s.EnsureConfigEntry(0, ingress))
 
 	terminating := &structs.TerminatingGatewayConfigEntry{
 		Kind:           structs.TerminatingGateway,
@@ -1106,17 +1106,17 @@ func TestStore_ValidateGatewayNamesCannotBeShared_Enterprise(t *testing.T) {
 		EnterpriseMeta: defaultMeta,
 	}
 	// Cannot have 2 gateways with same service name and namespace
-	require.Error(t, s.EnsureConfigEntry(1, terminating, terminating.GetEnterpriseMeta()))
+	require.Error(t, s.EnsureConfigEntry(1, terminating))
 
 	// Adding the terminating gateway to a different namespace (foo) should work
 	terminating.EnterpriseMeta = fooMeta
-	require.NoError(t, s.EnsureConfigEntry(2, terminating, terminating.GetEnterpriseMeta()))
+	require.NoError(t, s.EnsureConfigEntry(2, terminating))
 
 	// Adding an ingress gateway with the same name to namespace foo should not work
 	ingress.EnterpriseMeta = fooMeta
-	require.Error(t, s.EnsureConfigEntry(3, ingress, ingress.GetEnterpriseMeta()))
+	require.Error(t, s.EnsureConfigEntry(3, ingress))
 
 	// Deleting the terminating gateway from namespace foo should allow the ingress gateway to be registered there
 	require.NoError(t, s.DeleteConfigEntry(4, structs.TerminatingGateway, "gateway", &fooMeta))
-	require.NoError(t, s.EnsureConfigEntry(5, ingress, ingress.GetEnterpriseMeta()))
+	require.NoError(t, s.EnsureConfigEntry(5, ingress))
 }

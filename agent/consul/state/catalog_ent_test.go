@@ -5,12 +5,13 @@ package state
 import (
 	"testing"
 
+	"github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-memdb"
-	"github.com/stretchr/testify/require"
 )
 
 func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
@@ -2195,7 +2196,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 			},
 		}
 		require.NoError(t, terminatingFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(3, terminatingFoo, terminatingFoo.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(3, terminatingFoo))
 
 		terminatingBar := &structs.TerminatingGatewayConfigEntry{
 			Kind:           structs.TerminatingGateway,
@@ -2208,7 +2209,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 			},
 		}
 		require.NoError(t, terminatingBar.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(4, terminatingBar, terminatingBar.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(4, terminatingBar))
 
 		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
 		require.NoError(t, err)
@@ -2253,7 +2254,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 			Services:       []structs.LinkedService{},
 		}
 		require.NoError(t, terminatingFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(5, terminatingFoo, terminatingFoo.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(5, terminatingFoo))
 
 		// Only gateway in namespace foo was updated
 		require.True(t, watchFired(wsFoo))
@@ -2298,7 +2299,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 			},
 		}
 		require.NoError(t, terminatingFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, terminatingFoo, terminatingFoo.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(6, terminatingFoo))
 
 		// Only gateway in namespace foo was updated
 		require.True(t, watchFired(wsFoo))
@@ -2434,7 +2435,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 			},
 		}
 		require.NoError(t, ingressFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(3, ingressFoo, ingressFoo.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(3, ingressFoo))
 
 		ingressBar := &structs.IngressGatewayConfigEntry{
 			Kind:           structs.IngressGateway,
@@ -2451,7 +2452,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 			},
 		}
 		require.NoError(t, ingressBar.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(4, ingressBar, ingressBar.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(4, ingressBar))
 
 		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
 		require.NoError(t, err)
@@ -2498,7 +2499,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 			Listeners:      []structs.IngressListener{},
 		}
 		require.NoError(t, ingressFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(5, ingressFoo, ingressFoo.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(5, ingressFoo))
 
 		// Only gateway in namespace foo was updated
 		require.True(t, watchFired(wsFoo))
@@ -2548,7 +2549,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 			},
 		}
 		require.NoError(t, ingressFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, ingressFoo, ingressFoo.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(6, ingressFoo))
 
 		// Only gateway in namespace foo was updated
 		require.True(t, watchFired(wsFoo))
@@ -2694,7 +2695,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 			},
 		}
 		require.NoError(t, eastConfig.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, eastConfig, eastConfig.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(6, eastConfig))
 
 		terminatingWest := &structs.TerminatingGatewayConfigEntry{
 			Kind:           structs.TerminatingGateway,
@@ -2708,7 +2709,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 			},
 		}
 		require.NoError(t, terminatingWest.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(7, terminatingWest, terminatingWest.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(7, terminatingWest))
 	}
 
 	// Register the associated typical services in each namespace
@@ -2860,7 +2861,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 			},
 		}
 		require.NoError(t, eastConfig.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, eastConfig, eastConfig.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(6, eastConfig))
 
 		terminatingWest := &structs.TerminatingGatewayConfigEntry{
 			Kind:           structs.TerminatingGateway,
@@ -2874,7 +2875,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 			},
 		}
 		require.NoError(t, terminatingWest.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(7, terminatingWest, terminatingWest.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(7, terminatingWest))
 	}
 
 	// Register the associated typical services in each namespace
@@ -3026,7 +3027,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 			},
 		}
 		require.NoError(t, eastConfig.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, eastConfig, eastConfig.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(6, eastConfig))
 
 		ingressWest := &structs.IngressGatewayConfigEntry{
 			Kind:           structs.IngressGateway,
@@ -3044,7 +3045,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 			},
 		}
 		require.NoError(t, ingressWest.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(7, ingressWest, ingressWest.GetEnterpriseMeta()))
+		require.NoError(t, s.EnsureConfigEntry(7, ingressWest))
 	}
 
 	// Register the associated typical services in each namespace

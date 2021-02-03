@@ -6,10 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbnamespace"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func TestStore_Enterprise_IntentionsList(t *testing.T) {
@@ -174,7 +175,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 				require.NoError(t, conf.LegacyNormalize())
 				require.NoError(t, conf.LegacyValidate())
 				lastIndex++
-				require.NoError(t, s.EnsureConfigEntry(lastIndex, conf, &conf.EnterpriseMeta))
+				require.NoError(t, s.EnsureConfigEntry(lastIndex, conf))
 
 				for _, src := range conf.Sources {
 					remember(src.LegacyID,
@@ -420,7 +421,7 @@ func TestStore_Enterprise_IntentionMatch_table(t *testing.T) {
 				require.NoError(t, conf.LegacyNormalize())
 				require.NoError(t, conf.LegacyValidate())
 				lastIndex++
-				require.NoError(t, s.EnsureConfigEntry(lastIndex, conf, &conf.EnterpriseMeta))
+				require.NoError(t, s.EnsureConfigEntry(lastIndex, conf))
 			}
 		}
 
@@ -648,7 +649,7 @@ func TestStore_Enterprise_IntentionMatchOne_table(t *testing.T) {
 				require.NoError(t, conf.LegacyNormalize())
 				require.NoError(t, conf.LegacyValidate())
 				lastIndex++
-				require.NoError(t, s.EnsureConfigEntry(lastIndex, conf, &conf.EnterpriseMeta))
+				require.NoError(t, s.EnsureConfigEntry(lastIndex, conf))
 			}
 		}
 
