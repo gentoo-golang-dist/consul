@@ -5,72 +5,29 @@ package state
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
-// configTableSchema returns a new table schema used to store global
-// config entries.
-func configTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: configTableName,
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Kind",
-							Lowercase: true,
-						},
-						&memdb.StringFieldIndex{
-							Field:     "Name",
-							Lowercase: true,
-						},
-					},
-				},
+func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexID])
+
+	table.Indexes[indexNamespace] = &memdb.IndexSchema{
+		Name:         indexNamespace,
+		AllowMissing: false,
+		Unique:       false,
+		Indexer:      &namespaceIndex{},
+	}
+
+	// TODO: why is this the only place where the namespace index is appended and not prepended?
+	table.Indexes[indexKind].Indexer = &memdb.CompoundIndex{
+		Indexes: []memdb.Indexer{
+			&memdb.StringFieldIndex{
+				Field:     "Kind",
+				Lowercase: true,
 			},
-			"kind": {
-				Name:         "kind",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field:     "Kind",
-							Lowercase: true,
-						},
-						&namespaceIndex{},
-					},
-				},
-			},
-			"link": {
-				Name:         "link",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer:      &ConfigEntryLinkIndex{},
-			},
-			"namespace": {
-				Name:         "namespace",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer:      &namespaceIndex{},
-			},
-			"intention-legacy-id": {
-				Name:         "intention-legacy-id",
-				AllowMissing: true,
-				Unique:       true,
-				Indexer:      &ServiceIntentionLegacyIDIndex{},
-			},
-			"intention-source": {
-				Name:         "intention-source",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer:      &ServiceIntentionSourceIndex{},
-			},
+			&namespaceIndex{},
 		},
 	}
 }
@@ -78,13 +35,13 @@ func configTableSchema() *memdb.TableSchema {
 func firstConfigEntryWithTxn(tx ReadTxn,
 	kind, name string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 
-	return tx.First(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
+	return tx.First(tableConfigEntries, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
 func firstWatchConfigEntryWithTxn(tx ReadTxn,
 	kind, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 
-	return tx.FirstWatch(configTableName, "id", entMeta.NamespaceOrDefault(), kind, name)
+	return tx.FirstWatch(tableConfigEntries, "id", entMeta.NamespaceOrDefault(), kind, name)
 }
 
 func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
@@ -109,9 +66,9 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 
 func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	if entMeta.NamespaceOrDefault() == "*" {
-		return tx.Get(configTableName, "id")
+		return tx.Get(tableConfigEntries, "id")
 	}
-	return tx.Get(configTableName, "namespace", entMeta.NamespaceOrDefault())
+	return tx.Get(tableConfigEntries, "namespace", entMeta.NamespaceOrDefault())
 }
 
 func getConfigEntryKindsWithTxn(tx ReadTxn,
@@ -119,9 +76,9 @@ func getConfigEntryKindsWithTxn(tx ReadTxn,
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == structs.WildcardSpecifier {
-		return tx.Get(configTableName, "kind_prefix", kind, "")
+		return tx.Get(tableConfigEntries, "kind_prefix", kind, "")
 	}
-	return tx.Get(configTableName, "kind", kind, ns)
+	return tx.Get(tableConfigEntries, "kind", kind, ns)
 }
 
 func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {

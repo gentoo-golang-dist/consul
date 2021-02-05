@@ -602,7 +602,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 		restore.Commit()
 
 		// Check that the index was updated.
-		if index := s.maxIndex(configTableName); index != idx-1 {
+		if index := s.maxIndex(tableConfigEntries); index != idx-1 {
 			t.Fatalf("bad index: %d", index)
 		}
 
