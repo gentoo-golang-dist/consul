@@ -11,269 +11,61 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-///////////////////////////////////////////////////////////////////////////////
-/////                          ACL Table Schemas                          /////
-///////////////////////////////////////////////////////////////////////////////
+const (
+	indexNamespace = "namespace"
+)
 
-func tokensTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "acl-tokens",
-		Indexes: map[string]*memdb.IndexSchema{
-			// Accessor IDs are unique across all namespaces so the extra namespace indexing is unneeded
-			"accessor": {
-				Name: "accessor",
-				// DEPRECATED (ACL-Legacy-Compat) - we should not AllowMissing here once legacy compat is removed
-				AllowMissing: true,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "AccessorID",
-				},
-			},
-			// Secret IDs are unique across all namespaces so the extra namespace indexing is unneeded
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "SecretID",
-					Lowercase: false,
-				},
-			},
-			"policies": {
-				Name: "policies",
-				// Need to allow missing for the anonymous token
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&TokenPoliciesIndex{},
-					},
-				},
-			},
-			"roles": {
-				Name:         "roles",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&TokenRolesIndex{},
-					},
-				},
-			},
-			"authmethod": {
-				Name:         "authmethod",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceMultiIndex{&namespaceIndex{fieldName: "Namespace"}},
-						&memdb.StringFieldIndex{
-							Field:     "AuthMethod",
-							Lowercase: false,
-						},
-						&namespaceIndex{fieldName: "AuthMethodNamespace"},
-					},
-				},
-			},
-			"local": {
-				Name:         "local",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceMultiIndex{},
-						&memdb.ConditionalIndex{
-							Conditional: func(obj interface{}) (bool, error) {
-								if token, ok := obj.(*structs.ACLToken); ok {
-									return token.Local, nil
-								}
-								return false, nil
-							},
-						},
-					},
-				},
-			},
-			"namespace": {
-				Name:         "namespace",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer:      &namespaceIndex{},
-			},
-			// Note: this index is only ever used internally for expired token
-			// reaping so its fine if the index doesn't take the namespace into account
-			"expires-global": {
-				Name:         "expires-global",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer:      &TokenExpirationIndex{LocalFilter: false},
-			},
-			// Note: this index is only ever used internally for expired token
-			// reaping so its fine if the index doesn't take the namespace into account
-			"expires-local": {
-				Name:         "expires-local",
-				AllowMissing: true,
-				Unique:       false,
-				Indexer:      &TokenExpirationIndex{LocalFilter: true},
-			},
+func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexPolicies])
+	addNamespaceIndex(table.Indexes[indexRoles])
+	addNamespaceMultiIndex(table.Indexes[indexLocal])
 
-			//DEPRECATED (ACL-Legacy-Compat) - This index is only needed while we support upgrading v1 to v2 acls
-			// This table indexes all the ACL tokens that do not have an AccessorID
-			// Note: this index is only ever used internally for by the leader to assign accessors to
-			// legacy tokens so its fine if the index doesn't take the namespace into account
-			"needs-upgrade": {
-				Name:         "needs-upgrade",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.ConditionalIndex{
-					Conditional: func(obj interface{}) (bool, error) {
-						if token, ok := obj.(*structs.ACLToken); ok {
-							return token.AccessorID == "", nil
-						}
-						return false, nil
-					},
-				},
-			},
+	table.Indexes[indexAuthMethod].Indexer = &memdb.CompoundMultiIndex{
+		Indexes: []memdb.Indexer{
+			&namespaceMultiIndex{},
+			table.Indexes[indexAuthMethod].Indexer, // the OSS index
+			&namespaceIndex{fieldName: "AuthMethodNamespace"},
 		},
+	}
+
+	table.Indexes[indexNamespace] = &memdb.IndexSchema{
+		Name:         indexNamespace,
+		AllowMissing: false,
+		Unique:       false,
+		Indexer:      &namespaceIndex{},
+	}
+
+	// Note: the expires-global and expires-local indexes are only used
+	// internally for expired token reaping so its fine if the index doesn't
+	// take the namespace into account.
+}
+
+func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexName])
+	// The ID index does not need to be namespace aware as we will enforce that all
+	// policy ids are unique across namespaces
+}
+
+func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexName])
+	addNamespaceIndex(table.Indexes[indexPolicies])
+}
+
+func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexAuthMethod])
+
+	// TODO: this IndexSchema is the same in a few tables
+	table.Indexes[indexNamespace] = &memdb.IndexSchema{
+		Name:         indexNamespace,
+		AllowMissing: false,
+		Unique:       false,
+		Indexer:      &namespaceIndex{},
 	}
 }
 
-func policiesTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "acl-policies",
-		Indexes: map[string]*memdb.IndexSchema{
-			// This index does not need to be namespace aware as we will enforce that all
-			// policy ids are unique across namespaces
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "ID",
-				},
-			},
-			"name": {
-				Name:         "name",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Name",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-		},
-	}
+func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
+	addNamespaceIndex(table.Indexes[indexID])
 }
-
-func rolesTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "acl-roles",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "ID",
-				},
-			},
-			"name": {
-				Name:         "name",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Name",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-			"policies": {
-				Name: "policies",
-				// Need to allow missing for the anonymous token
-				AllowMissing: true,
-				Unique:       false,
-				Indexer: &memdb.CompoundMultiIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&RolePoliciesIndex{},
-					},
-				},
-			},
-		},
-	}
-}
-
-func bindingRulesTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "acl-binding-rules",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "ID",
-				},
-			},
-			"authmethod": {
-				Name:         "authmethod",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "AuthMethod",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-			"namespace": {
-				Name:         "namespace",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer:      &namespaceIndex{},
-			},
-		},
-	}
-}
-
-func authMethodsTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "acl-auth-methods",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&namespaceIndex{},
-						&memdb.StringFieldIndex{
-							Field:     "Name",
-							Lowercase: true,
-						},
-					},
-				},
-			},
-		},
-	}
-}
-
-///////////////////////////////////////////////////////////////////////////////
-/////                        ACL Policy Functions                         /////
-///////////////////////////////////////////////////////////////////////////////
 
 func policyNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("acl-policies.%s", ns)

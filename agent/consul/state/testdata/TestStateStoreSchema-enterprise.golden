@@ -28,7 +28,7 @@ table=acl-tokens
   index=accessor unique allow-missing
     indexer=github.com/hashicorp/go-memdb.UUIDFieldIndex Field=AccessorID
   index=authmethod allow-missing
-    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=&{Namespace}, github.com/hashicorp/go-memdb.StringFieldIndex Field=AuthMethod Lowercase=false, github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=AuthMethodNamespace] AllowMissing=false
+    indexer=github.com/hashicorp/go-memdb.CompoundMultiIndex Indexes=[github.com/hashicorp/consul/agent/consul/state.namespaceMultiIndex namespaceIndex=<nil>, github.com/hashicorp/go-memdb.StringFieldIndex Field=AuthMethod Lowercase=false, github.com/hashicorp/consul/agent/consul/state.namespaceIndex fieldName=AuthMethodNamespace] AllowMissing=false
   index=expires-global allow-missing
     indexer=github.com/hashicorp/consul/agent/consul/state.TokenExpirationIndex LocalFilter=false
   index=expires-local allow-missing

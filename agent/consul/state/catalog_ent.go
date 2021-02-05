@@ -18,6 +18,16 @@ func withEnterpriseSchema(schema *memdb.DBSchema) {
 			addEnterpriseIndexTableServices(table)
 		case tableChecks:
 			addEnterpriseIndexTableChecks(table)
+		case tableACLTokens:
+			addEnterpriseIndexTableACLTokens(table)
+		case tableACLPolicies:
+			addEnterpriseIndexTableACLPolicies(table)
+		case tableACLRoles:
+			addEnterpriseIndexTableACLRoles(table)
+		case tableACLBindingRules:
+			addEnterpriseIndexTableACLBindingRules(table)
+		case tableACLAuthMethods:
+			addEnterpriseIndexTableACLAuthMethods(table)
 		}
 	}
 }
@@ -40,7 +50,9 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 // addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
 // If the indexer is a memdb.CompoundIndex or memdb.CompoundMultiIndex a
 // namespaceIndex is prepended.
-// If the indexer is some other type, a new CompoundIndex will be created so that the
+// If the indexer implements memdb.MultiIndexer, a new CompoundMultiIndex will
+// be created so that the namespaceIndex can be prepended.
+// Otherwise, a new CompoundIndex will be created so that the
 // namespaceIndex can be prepended.
 func addNamespaceIndex(schema *memdb.IndexSchema) {
 	indexer := schema.Indexer
@@ -49,6 +61,8 @@ func addNamespaceIndex(schema *memdb.IndexSchema) {
 		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
 	case *memdb.CompoundMultiIndex:
 		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
+	case memdb.MultiIndexer:
+		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, indexer}}
 	default:
 		schema.Indexer = &memdb.CompoundIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, i}}
 	}
