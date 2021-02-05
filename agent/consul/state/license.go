@@ -5,8 +5,9 @@ package state
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func licenseTableSchema() *memdb.TableSchema {
@@ -23,10 +24,6 @@ func licenseTableSchema() *memdb.TableSchema {
 			},
 		},
 	}
-}
-
-func init() {
-	registerSchema(licenseTableSchema)
 }
 
 // License is used to pull the license blob from the snapshot

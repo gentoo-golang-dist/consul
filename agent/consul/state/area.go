@@ -35,10 +35,6 @@ func areasTableSchema() *memdb.TableSchema {
 	}
 }
 
-func init() {
-	registerSchema(areasTableSchema)
-}
-
 // areaIndex wraps a UUID indexer to make it compatible with our strong
 // types.AreaID.
 type areaIndex struct {

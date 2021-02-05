@@ -75,11 +75,6 @@ func namespaceDeletionsTableSchema() *memdb.TableSchema {
 	}
 }
 
-func init() {
-	registerSchema(namespaceTableSchema)
-	registerSchema(namespaceDeletionsTableSchema)
-}
-
 func (s *Snapshot) Namespaces() (memdb.ResultIterator, error) {
 	iter, err := s.tx.Get(tableNamespace, "id")
 	if err != nil {
