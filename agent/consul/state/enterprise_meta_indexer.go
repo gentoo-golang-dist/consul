@@ -7,9 +7,52 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
+// addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
+// If the indexer is a memdb.CompoundIndex or memdb.CompoundMultiIndex a
+// namespaceIndex is prepended.
+// If the indexer implements memdb.MultiIndexer, a new CompoundMultiIndex will
+// be created so that the namespaceIndex can be prepended.
+// Otherwise, a new CompoundIndex will be created so that the
+// namespaceIndex can be prepended.
+func addNamespaceIndex(schema *memdb.IndexSchema) {
+	indexer := schema.Indexer
+	switch i := indexer.(type) {
+	case *memdb.CompoundIndex:
+		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
+	case *memdb.CompoundMultiIndex:
+		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
+	case memdb.MultiIndexer:
+		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, indexer}}
+	default:
+		schema.Indexer = &memdb.CompoundIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, i}}
+	}
+}
+
+// addNamespaceWildcardIndex prepends a namespaceWildcardIndex to the slice of indexes.
+// If the indexer is a memdb.CompoundMultiIndex a
+// namespaceWildcardIndex is prepended.
+// If the indexer is some other type, a new memdb.CompoundMultiIndex will be created
+// so that the namespaceWildcardIndex can be prepended.
+func addNamespaceWildcardIndex(schema *memdb.IndexSchema) {
+	indexer := schema.Indexer
+	switch i := indexer.(type) {
+	case *memdb.CompoundMultiIndex:
+		i.Indexes = append([]memdb.Indexer{&namespaceWildcardIndex{}}, i.Indexes...)
+	default:
+		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceWildcardIndex{}, i}}
+	}
+}
+
+// namespaceIndex is a memdb.SingleIndexer which indexes all items by their
+// namespace name.
+//
+// By default the namespace name is read from the field Namespace. To specify
+// a different field set fieldName to the name of the field.
 type namespaceIndex struct {
 	fieldName string
 }
@@ -82,11 +125,17 @@ func (index *namespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, error)
 	return []byte(strings.ToLower(ns)), nil
 }
 
-type namespaceMultiIndex struct {
+// namespaceWildcardIndex is a memdb.MultiIndexer which indexes all items with
+// both their namespace name and the wildcard namespace.
+//
+// By default the namespace name is read from the field Namespace. To specify
+// a different field set namespaceIndex.fieldName to the name of the
+// field.
+type namespaceWildcardIndex struct {
 	*namespaceIndex
 }
 
-func (index *namespaceMultiIndex) FromObject(raw interface{}) (bool, [][]byte, error) {
+func (index *namespaceWildcardIndex) FromObject(raw interface{}) (bool, [][]byte, error) {
 	ok, val, err := index.namespaceIndex.FromObject(raw)
 	if err != nil || !ok {
 		return false, nil, err
@@ -96,10 +145,10 @@ func (index *namespaceMultiIndex) FromObject(raw interface{}) (bool, [][]byte, e
 	return true, [][]byte{val, []byte(pbnamespace.WildcardName + "\x00")}, nil
 }
 
-func (index *namespaceMultiIndex) FromArgs(args ...interface{}) ([]byte, error) {
+func (index *namespaceWildcardIndex) FromArgs(args ...interface{}) ([]byte, error) {
 	return index.namespaceIndex.FromArgs(args...)
 }
 
-func (index *namespaceMultiIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
+func (index *namespaceWildcardIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
 	return index.namespaceIndex.PrefixFromArgs(args...)
 }

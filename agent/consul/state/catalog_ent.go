@@ -11,78 +11,19 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func withEnterpriseSchema(schema *memdb.DBSchema) {
-	for _, table := range schema.Tables {
-		switch table.Name {
-		case tableServices:
-			addEnterpriseIndexTableServices(table)
-		case tableChecks:
-			addEnterpriseIndexTableChecks(table)
-		case tableACLTokens:
-			addEnterpriseIndexTableACLTokens(table)
-		case tableACLPolicies:
-			addEnterpriseIndexTableACLPolicies(table)
-		case tableACLRoles:
-			addEnterpriseIndexTableACLRoles(table)
-		case tableACLBindingRules:
-			addEnterpriseIndexTableACLBindingRules(table)
-		case tableACLAuthMethods:
-			addEnterpriseIndexTableACLAuthMethods(table)
-		case tableConfigEntries:
-			addEnterpriseIndexTableConfigEntries(table)
-		}
-	}
-}
-
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
 	addNamespaceIndex(table.Indexes[indexServiceName])
 	addNamespaceIndex(table.Indexes[indexConnect])
-	addNamespaceMultiIndex(table.Indexes[indexKind])
+	addNamespaceWildcardIndex(table.Indexes[indexKind])
 }
 
 func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
-	addNamespaceMultiIndex(table.Indexes[indexStatus])
+	addNamespaceWildcardIndex(table.Indexes[indexStatus])
 	addNamespaceIndex(table.Indexes[indexServiceName])
 	addNamespaceIndex(table.Indexes[indexNodeServiceCheck])
 	addNamespaceIndex(table.Indexes[indexNodeService])
-}
-
-// addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
-// If the indexer is a memdb.CompoundIndex or memdb.CompoundMultiIndex a
-// namespaceIndex is prepended.
-// If the indexer implements memdb.MultiIndexer, a new CompoundMultiIndex will
-// be created so that the namespaceIndex can be prepended.
-// Otherwise, a new CompoundIndex will be created so that the
-// namespaceIndex can be prepended.
-func addNamespaceIndex(schema *memdb.IndexSchema) {
-	indexer := schema.Indexer
-	switch i := indexer.(type) {
-	case *memdb.CompoundIndex:
-		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
-	case *memdb.CompoundMultiIndex:
-		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
-	case memdb.MultiIndexer:
-		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, indexer}}
-	default:
-		schema.Indexer = &memdb.CompoundIndex{Indexes: []memdb.Indexer{&namespaceIndex{}, i}}
-	}
-}
-
-// addNamespaceMultiIndex prepends a namespaceMultiIndex to the slice of indexes.
-// If the indexer is a memdb.CompoundMultiIndex a
-// namespaceMultiIndex is prepended.
-// If the indexer is some other type, a new memdb.CompoundMultiIndex will be created
-// so that the namespaceMultiIndex can be prepended.
-func addNamespaceMultiIndex(schema *memdb.IndexSchema) {
-	indexer := schema.Indexer
-	switch i := indexer.(type) {
-	case *memdb.CompoundMultiIndex:
-		i.Indexes = append([]memdb.Indexer{&namespaceMultiIndex{}}, i.Indexes...)
-	default:
-		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceMultiIndex{}, i}}
-	}
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
@@ -151,11 +92,11 @@ func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, en
 }
 
 func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
-	if err := tx.Insert("index", &IndexEntry{serviceLastExtinctionIndexName, idx}); err != nil {
+	if err := tx.Insert("index", &IndexEntry{indexServiceExtinction, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
-	index := namespacedIndexEntryName(entMeta.NamespaceOrDefault(), serviceLastExtinctionIndexName)
+	index := namespacedIndexEntryName(entMeta.NamespaceOrDefault(), indexServiceExtinction)
 	if err := tx.Insert("index", &IndexEntry{index, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
@@ -251,9 +192,9 @@ func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMe
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return tx.First("index", "id", serviceLastExtinctionIndexName)
+		return tx.First("index", "id", indexServiceExtinction)
 	} else {
-		return tx.First("index", "id", namespacedIndexEntryName(ns, serviceLastExtinctionIndexName))
+		return tx.First("index", "id", namespacedIndexEntryName(ns, indexServiceExtinction))
 	}
 }
 

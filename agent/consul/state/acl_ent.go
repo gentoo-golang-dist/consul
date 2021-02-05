@@ -18,11 +18,11 @@ const (
 func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexPolicies])
 	addNamespaceIndex(table.Indexes[indexRoles])
-	addNamespaceMultiIndex(table.Indexes[indexLocal])
+	addNamespaceWildcardIndex(table.Indexes[indexLocal])
 
 	table.Indexes[indexAuthMethod].Indexer = &memdb.CompoundMultiIndex{
 		Indexes: []memdb.Indexer{
-			&namespaceMultiIndex{},
+			&namespaceWildcardIndex{},
 			table.Indexes[indexAuthMethod].Indexer, // the OSS index
 			&namespaceIndex{fieldName: "AuthMethodNamespace"},
 		},

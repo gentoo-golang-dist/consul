@@ -16,7 +16,7 @@ func intentionListTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.Result
 	ns = strings.ToLower(ns)
 
 	// Get all intentions
-	iter, err := tx.Get(intentionsTableName, "id")
+	iter, err := tx.Get(tableConnectIntentions, "id")
 	if err != nil {
 		return nil, err
 	}

@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	pbacl "github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -29,14 +30,14 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	// test requiring the ability to write.
 	tx := s.db.WriteTxn(0)
 	defer tx.Abort()
-	err := tx.Insert(namespaceTableName, &pbnamespace.Namespace{
+	err := tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name:        "no-acls",
 		CreateIndex: 4,
 		ModifyIndex: 4,
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
+	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name:        "deleted",
 		DeletedAt:   &testDeletedAt,
 		CreateIndex: 5,
@@ -44,7 +45,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
+	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-policy-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
 			PolicyDefaults: []pbacl.ACLLink{
@@ -57,7 +58,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
+	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-role-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
 			RoleDefaults: []pbacl.ACLLink{
@@ -70,7 +71,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(namespaceTableName, &pbnamespace.Namespace{
+	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-role-and-policy-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
 			PolicyDefaults: []pbacl.ACLLink{
@@ -87,7 +88,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert("index", &IndexEntry{namespaceTableName, 8})
+	err = tx.Insert("index", &IndexEntry{tableNamespace, 8})
 	require.NoError(t, err)
 	tx.Commit()
 }
@@ -293,7 +294,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		nsRaw, err := tx.First(namespaceTableName, "id", "foo")
+		nsRaw, err := tx.First(tableNamespace, "id", "foo")
 		require.NoError(t, err)
 		require.NotNil(t, nsRaw)
 

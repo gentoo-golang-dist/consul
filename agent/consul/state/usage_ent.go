@@ -5,8 +5,9 @@ package state
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 type EnterpriseServiceUsage struct {
@@ -28,7 +29,7 @@ func addEnterpriseServiceInstanceUsage(usageDeltas map[string]int, change memdb.
 	}
 
 	svc := changeObject(change).(*structs.ServiceNode)
-	usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), servicesTableName)] += delta
+	usageDeltas[namespacedIndexEntryName(svc.NamespaceOrDefault(), tableServices)] += delta
 }
 
 // addEnterpriseServiceUsage updates the usageDeltas map with any
@@ -56,7 +57,7 @@ func compileEnterpriseUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error
 	}
 
 	for _, ns := range namespaces {
-		namespaceInstanceUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(ns.Name, servicesTableName))
+		namespaceInstanceUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(ns.Name, tableServices))
 		if err != nil {
 			return ServiceUsage{}, fmt.Errorf("failed namespace %q services lookup: %s", ns.Name, err)
 		}
