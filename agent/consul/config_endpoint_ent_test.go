@@ -8,10 +8,11 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestConfigEntry_Apply_Namespaced(t *testing.T) {
@@ -198,7 +199,7 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}
 	state := s1.fsm.State()
-	require.NoError(state.EnsureConfigEntry(2, entry, nil))
+	require.NoError(state.EnsureConfigEntry(2, entry))
 
 	args := structs.ConfigEntryQuery{
 		Kind:           structs.ServiceDefaults,
@@ -340,10 +341,10 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 			},
 		},
 	}
-	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0], nil))
-	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1], nil))
-	require.NoError(state.EnsureConfigEntry(3, entries.Entries[2], nil))
-	require.NoError(state.EnsureConfigEntry(4, entries.Entries[3], nil))
+	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0]))
+	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1]))
+	require.NoError(state.EnsureConfigEntry(3, entries.Entries[2]))
+	require.NoError(state.EnsureConfigEntry(4, entries.Entries[3]))
 
 	// List all entries using the wildcard namespace first.
 	{
@@ -552,10 +553,10 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 			},
 		},
 	}
-	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0], nil))
-	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1], nil))
-	require.NoError(state.EnsureConfigEntry(3, entries.Entries[2], nil))
-	require.NoError(state.EnsureConfigEntry(4, entries.Entries[3], nil))
+	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0]))
+	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1]))
+	require.NoError(state.EnsureConfigEntry(3, entries.Entries[2]))
+	require.NoError(state.EnsureConfigEntry(4, entries.Entries[3]))
 
 	// List all entries using the wildcard namespace first.
 	{
@@ -739,7 +740,7 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}
 	state := s1.fsm.State()
-	require.NoError(t, state.EnsureConfigEntry(1, entry, entry.GetEnterpriseMeta()))
+	require.NoError(t, state.EnsureConfigEntry(1, entry))
 
 	// Verify it's there.
 	_, existing, err := state.ConfigEntry(nil, structs.ServiceDefaults, "foo", entry.GetEnterpriseMeta())
@@ -912,24 +913,24 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 		Config: map[string]interface{}{
 			"foo": 1,
 		},
-	}, nil))
+	}))
 	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
 		Kind:     structs.ServiceDefaults,
 		Name:     "foo",
 		Protocol: "http",
-	}, nil))
+	}))
 	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-	}, nil))
+	}))
 	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-	}, nil))
+	}))
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
 	args := structs.ServiceConfigRequest{
@@ -990,24 +991,24 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 		Config: map[string]interface{}{
 			"foo": 1,
 		},
-	}, nil))
+	}))
 	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
 		Kind:     structs.ServiceDefaults,
 		Name:     "foo",
 		Protocol: "http",
-	}, nil))
+	}))
 	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-	}, nil))
+	}))
 	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-	}, nil))
+	}))
 
 	upstreamSid := structs.NewServiceID("baz", &structs.EnterpriseMeta{Namespace: "bar"})
 

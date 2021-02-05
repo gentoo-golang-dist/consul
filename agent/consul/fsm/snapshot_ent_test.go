@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
@@ -139,13 +140,13 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 		Kind:           structs.ServiceDefaults,
 		Name:           "test-service",
 		EnterpriseMeta: fooMeta,
-	}, &fooMeta))
+	}))
 
 	require.NoError(t, fsm.state.EnsureConfigEntry(26, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test-service",
 		EnterpriseMeta: barMeta,
-	}, &barMeta))
+	}))
 
 	// insert some services
 	require.NoError(t, fsm.state.EnsureService(26, "test-node", &structs.NodeService{
