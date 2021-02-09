@@ -4,6 +4,7 @@ package state
 
 import (
 	"fmt"
+	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
 
@@ -11,8 +12,6 @@ import (
 )
 
 func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexID])
-
 	table.Indexes[indexNamespace] = &memdb.IndexSchema{
 		Name:         indexNamespace,
 		AllowMissing: false,
@@ -32,16 +31,34 @@ func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
 	}
 }
 
-func firstConfigEntryWithTxn(tx ReadTxn,
-	kind, name string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
+func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
+	n, ok := arg.(ConfigEntryKindName)
+	if !ok {
+		return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
+	}
 
-	return tx.First(tableConfigEntries, "id", entMeta.NamespaceOrDefault(), kind, name)
+	var b indexBuilder
+	b.String(n.NamespaceOrDefault())
+	b.String(strings.ToLower(n.Kind))
+	b.String(strings.ToLower(n.Name))
+	return b.Bytes(), nil
 }
 
-func firstWatchConfigEntryWithTxn(tx ReadTxn,
-	kind, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func indexFromConfigEntry(raw interface{}) ([]byte, error) {
+	c, ok := raw.(structs.ConfigEntry)
+	if !ok {
+		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
+	}
 
-	return tx.FirstWatch(tableConfigEntries, "id", entMeta.NamespaceOrDefault(), kind, name)
+	if c.GetName() == "" || c.GetKind() == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(c.GetEnterpriseMeta().NamespaceOrDefault())
+	b.String(strings.ToLower(c.GetKind()))
+	b.String(strings.ToLower(c.GetName()))
+	return b.Bytes(), nil
 }
 
 func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
@@ -66,7 +83,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 
 func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	if entMeta.NamespaceOrDefault() == "*" {
-		return tx.Get(tableConfigEntries, "id")
+		return tx.Get(tableConfigEntries, indexID)
 	}
 	return tx.Get(tableConfigEntries, "namespace", entMeta.NamespaceOrDefault())
 }
