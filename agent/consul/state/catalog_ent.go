@@ -290,7 +290,7 @@ func catalogListChecks(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.Resul
 }
 
 func catalogListNodeChecks(tx ReadTxn, node string) (memdb.ResultIterator, error) {
-	return tx.Get("checks", "node_service_check", pbnamespace.DefaultName, node, false)
+	return tx.Get("checks", indexNodeServiceCheck, pbnamespace.DefaultName, node, false)
 }
 
 func catalogListServiceChecks(tx ReadTxn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -300,7 +300,7 @@ func catalogListServiceChecks(tx ReadTxn, node string, service string, entMeta *
 		return nil, fmt.Errorf("Cannot list checks for a service with a wildcard namespace")
 	}
 
-	return tx.Get("checks", "node_service", ns, node, service)
+	return tx.Get("checks", indexNodeService, ns, node, service)
 }
 
 func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
@@ -316,16 +316,6 @@ func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error
 	}
 
 	return nil
-}
-
-func catalogChecksForNodeService(tx ReadTxn, node string, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return nil, fmt.Errorf("Cannot list checks for a service instance with a wildcard namespace")
-	}
-
-	return tx.Get("checks", "node_service", ns, node, service)
 }
 
 func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, restore bool) (*structs.EnterpriseMeta, error) {
