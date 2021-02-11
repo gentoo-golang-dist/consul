@@ -25,21 +25,21 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexServiceName])
 }
 
-func indexNodeServiceFromHealthCheck(raw interface{}) (bool, []byte, error) {
+func indexNodeServiceFromHealthCheck(raw interface{}) ([]byte, error) {
 	hc, ok := raw.(*structs.HealthCheck)
 	if !ok {
-		return false, nil, fmt.Errorf("unexpected type %T for structs.HealthCheck index", raw)
+		return nil, fmt.Errorf("unexpected type %T for structs.HealthCheck index", raw)
 	}
 
 	if hc.Node == "" {
-		return false, nil, nil
+		return nil, errMissingValueForIndex
 	}
 
 	var b indexBuilder
 	b.String(hc.EnterpriseMeta.NamespaceOrDefault())
 	b.String(strings.ToLower(hc.Node))
 	b.String(strings.ToLower(hc.ServiceID))
-	return true, b.Bytes(), nil
+	return b.Bytes(), nil
 }
 
 func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
