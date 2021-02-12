@@ -41,7 +41,6 @@ func indexNodeServiceFromHealthCheck(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// TODO: accept wildcard validation as an op
 func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	q, ok := arg.(NodeServiceQuery)
 	if !ok {
@@ -65,6 +64,21 @@ func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	b.String(strings.ToLower(q.Node))
 	b.String(strings.ToLower(q.Service))
 	return b.Bytes(), nil
+}
+
+func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
+	var b indexBuilder
+	switch v := arg.(type) {
+	case structs.EnterpriseMeta:
+		b.String(v.NamespaceOrDefault())
+		return b.Bytes(), nil
+	case Query:
+		b.String(v.NamespaceOrDefault())
+		b.String(strings.ToLower(v.Value))
+		return b.Bytes(), nil
+	}
+
+	return nil, fmt.Errorf("unexpected type %T for NodeServiceQuery prefix index", arg)
 }
 
 func indexFromNode(raw interface{}) ([]byte, error) {
@@ -271,7 +285,7 @@ func catalogServiceList(tx ReadTxn, entMeta *structs.EnterpriseMeta, allowWildca
 		}
 		return tx.Get(tableServices, indexID)
 	}
-	return tx.Get(tableServices, indexID+"_prefix", NodeServiceQuery{EnterpriseMeta: *entMeta})
+	return tx.Get(tableServices, indexID+"_prefix", *entMeta)
 }
 
 func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -292,7 +306,7 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 		}
 		return tx.Get(tableServices, indexNode, Query{Value: node, EnterpriseMeta: *entMeta})
 	} else {
-		return tx.Get(tableServices, indexID+"_prefix", NodeServiceQuery{EnterpriseMeta: *entMeta, Node: node})
+		return tx.Get(tableServices, indexID+"_prefix", Query{EnterpriseMeta: *entMeta, Value: node})
 	}
 }
 
