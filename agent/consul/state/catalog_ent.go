@@ -13,7 +13,6 @@ import (
 )
 
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexID])
 	addNamespaceIndex(table.Indexes[indexService])
 	addNamespaceIndex(table.Indexes[indexConnect])
 	addNamespaceWildcardIndex(table.Indexes[indexKind])
@@ -42,6 +41,7 @@ func indexNodeServiceFromHealthCheck(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
+// TODO: accept wildcard validation as an op
 func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	q, ok := arg.(NodeServiceQuery)
 	if !ok {
@@ -49,9 +49,16 @@ func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	}
 
 	ns := q.EnterpriseMeta.NamespaceOrDefault()
-	if ns == pbnamespace.WildcardName {
-		return nil, fmt.Errorf("the wildcard namespace is not indexed")
-	}
+	// TODO: the wildcard namespace seems to be handled differently in some cases.
+	// For the checks.node_service index it was explicitly erroring (even though
+	// it wouldn't return any results anyway).
+	// For the services.id index it was expected no error, and for the results to
+	// be empty.
+	// Is there a reason for this inconsistency? Either way it seems safe.
+	//
+	//if ns == pbnamespace.WildcardName {
+	//	return nil, fmt.Errorf("the wildcard namespace is not indexed")
+	//}
 
 	var b indexBuilder
 	b.String(ns)
@@ -108,6 +115,23 @@ func indexFromNodeIdentity(raw interface{}) ([]byte, error) {
 	var b indexBuilder
 	// TODO: b.String(n.NodeEnterpriseMeta.NamespaceOrDefault())
 	b.String(strings.ToLower(id.ID))
+	return b.Bytes(), nil
+}
+
+func indexFromServiceNode(raw interface{}) ([]byte, error) {
+	n, ok := raw.(*structs.ServiceNode)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ServiceNode index", raw)
+	}
+
+	if n.Node == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(n.EnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(n.Node))
+	b.String(strings.ToLower(n.ServiceID))
 	return b.Bytes(), nil
 }
 
@@ -193,7 +217,7 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 	svc.EnterpriseMeta.Normalize()
 
 	// Insert the service and update the index
-	if err := tx.Insert("services", svc); err != nil {
+	if err := tx.Insert(tableServices, svc); err != nil {
 		return fmt.Errorf("failed inserting service: %s", err)
 	}
 
@@ -233,17 +257,21 @@ func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.Serv
 	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta))
 }
 
+// TODO: remove
 func catalogServiceList(tx ReadTxn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
+
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMeta()
+	}
 
 	if ns == pbnamespace.WildcardName {
 		if !allowWildcard {
 			return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
 		}
-		return tx.Get("services", "id")
-	} else {
-		return tx.Get("services", "id_prefix", ns, "")
+		return tx.Get(tableServices, indexID)
 	}
+	return tx.Get(tableServices, indexID+"_prefix", NodeServiceQuery{EnterpriseMeta: *entMeta})
 }
 
 func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -264,7 +292,7 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 		}
 		return tx.Get(tableServices, indexNode, Query{Value: node, EnterpriseMeta: *entMeta})
 	} else {
-		return tx.Get("services", "id_prefix", ns, node, "")
+		return tx.Get(tableServices, indexID+"_prefix", NodeServiceQuery{EnterpriseMeta: *entMeta, Node: node})
 	}
 }
 
