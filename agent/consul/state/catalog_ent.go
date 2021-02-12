@@ -92,6 +92,25 @@ func indexFromNodeQuery(arg interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
+func indexFromNodeIdentity(raw interface{}) ([]byte, error) {
+	n, ok := raw.(interface {
+		NodeIdentity() structs.Identity
+	})
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for index, type must provide NodeIdentity()", raw)
+	}
+
+	id := n.NodeIdentity()
+	if id.ID == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	// TODO: b.String(n.NodeEnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(id.ID))
+	return b.Bytes(), nil
+}
+
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
 	return namespacedIndexEntryName(entMeta.NamespaceOrDefault(), fmt.Sprintf("service.%s", name))
 }
@@ -234,11 +253,16 @@ func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *str
 func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
+	// TODO: accept non-pointer value for entMeta
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMeta()
+	}
+
 	if ns == pbnamespace.WildcardName {
 		if !allowWildcard {
 			return nil, fmt.Errorf("Cannot list services by node with the wildcard namespace")
 		}
-		return tx.Get("services", "node", node)
+		return tx.Get(tableServices, indexNode, Query{Value: node, EnterpriseMeta: *entMeta})
 	} else {
 		return tx.Get("services", "id_prefix", ns, node, "")
 	}
@@ -308,10 +332,10 @@ func catalogChecksMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	}
 }
 
-func catalogListChecksByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
+func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) {
+	ns := q.EnterpriseMeta.NamespaceOrDefault()
 
-	iter, err := tx.Get("checks", "node", node)
+	iter, err := tx.Get(tableChecks, indexNode, q)
 	if err != nil {
 		return nil, err
 	} else if ns == pbnamespace.WildcardName {

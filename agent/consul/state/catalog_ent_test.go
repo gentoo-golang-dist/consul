@@ -34,6 +34,23 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				expected: []byte("ns1\x00node\x00service\x00"),
 			},
 		},
+		indexNode: {
+			read: indexValue{
+				source: Query{
+					Value:          "NoDe",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("node\x00"),
+			},
+			write: indexValue{
+				source: &structs.HealthCheck{
+					Node:           "NoDe",
+					ServiceID:      "SeRvIcE",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("node\x00"),
+			},
+		},
 	}
 }
 
@@ -51,6 +68,28 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Node: "NoDeId",
 				},
 				expected: []byte("nodeid\x00"),
+			},
+		},
+	}
+}
+
+func testIndexerTableServices() map[string]indexerTestCase {
+	return map[string]indexerTestCase{
+		indexNode: {
+			read: indexValue{
+				source: Query{
+					Value:          "NoDe",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("node\x00"),
+			},
+			write: indexValue{
+				source: &structs.ServiceNode{
+					Node:           "NoDe",
+					ServiceID:      "SeRvIcE",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("node\x00"),
 			},
 		},
 	}
