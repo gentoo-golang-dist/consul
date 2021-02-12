@@ -25,14 +25,6 @@ func firstWatchWithTxn(tx ReadTxn,
 	return tx.FirstWatch(table, index, entMeta.NamespaceOrDefault(), idxVal)
 }
 
-// TODO: remove once all indexes are converted
-func firstWatchCompoundWithTxn(tx ReadTxn,
-	table, index string, entMeta *structs.EnterpriseMeta, idxVals ...interface{}) (<-chan struct{}, interface{}, error) {
-	args := []interface{}{entMeta.NamespaceOrDefault()}
-	args = append(args, idxVals...)
-	return tx.FirstWatch(table, index, args...)
-}
-
 // This should only be called when multiple values are expected, like when listing items
 // These kinds of operations are compatible with using a wildcard for the namespace
 func getWithTxn(tx ReadTxn,

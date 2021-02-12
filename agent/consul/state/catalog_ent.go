@@ -19,9 +19,42 @@ func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexID])
 	addNamespaceWildcardIndex(table.Indexes[indexStatus])
 	addNamespaceIndex(table.Indexes[indexService])
+}
+
+func indexFromHealthCheck(raw interface{}) ([]byte, error) {
+	hc, ok := raw.(*structs.HealthCheck)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.HealthCheck index", raw)
+	}
+
+	if hc.Node == "" || hc.CheckID == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(hc.EnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(hc.Node))
+	b.String(strings.ToLower(string(hc.CheckID)))
+	return b.Bytes(), nil
+}
+
+func indexFromNodeCheckID(raw interface{}) ([]byte, error) {
+	hc, ok := raw.(NodeCheckID)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for NodeCheckID index", raw)
+	}
+
+	if hc.Node == "" || hc.CheckID == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(hc.EnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(hc.Node))
+	b.String(strings.ToLower(hc.CheckID))
+	return b.Bytes(), nil
 }
 
 func indexNodeServiceFromHealthCheck(raw interface{}) ([]byte, error) {
@@ -378,16 +411,6 @@ func catalogListChecksByService(tx ReadTxn, service string, entMeta *structs.Ent
 func catalogListChecksInState(tx ReadTxn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// simpler than normal due to the use of the CompoundMultiIndex
 	return tx.Get("checks", "status", entMeta.NamespaceOrDefault(), state)
-}
-
-func catalogListChecks(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return tx.Get("checks", "id")
-	} else {
-		return tx.Get("checks", "id_prefix", ns, "")
-	}
 }
 
 func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
