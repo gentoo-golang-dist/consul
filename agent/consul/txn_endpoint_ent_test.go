@@ -7,12 +7,13 @@ import (
 	"os"
 	"testing"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/require"
 )
 
 // NOTES:
@@ -54,7 +55,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 			{
 				KV: &structs.TxnKVOp{
 					Verb:   api.KVCheckNotExists,
-					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.EnterpriseMetaInitializer("bar")},
+					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMeta("bar")},
 				},
 			},
 		},
@@ -66,7 +67,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 			{
 				KV: &structs.TxnKVOp{
 					Verb:   api.KVCheckNotExists,
-					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.EnterpriseMetaInitializer("foo")},
+					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
 				},
 			},
 		},
@@ -78,7 +79,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 			{
 				KV: &structs.TxnKVOp{
 					Verb:   api.KVSet,
-					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.EnterpriseMetaInitializer("foo")},
+					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
 				},
 			},
 		},
@@ -116,8 +117,8 @@ func TestTxn_Enterprise_Apply(t *testing.T) {
 	err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMetaInitializer("foo")
-	barMeta := structs.EnterpriseMetaInitializer("bar")
+	fooMeta := structs.NewEnterpriseMeta("foo")
+	barMeta := structs.NewEnterpriseMeta("bar")
 
 	// Do a super basic request. The state store test covers the details so
 	// we just need to be sure that the transaction is sent correctly and
