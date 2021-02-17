@@ -3,6 +3,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"testing"
 
@@ -39,11 +40,11 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 
 // Enterprise equivalent of TestConfigFlagsAndEdgecases
 // used for flags validated in ent-only code
-func TestEntConfigFlagsAndEdgecases(t *testing.T) {
+func TestLoad_IntegrationWithFlags_Enterprise(t *testing.T) {
 	dataDir := testutil.TempDir(t, "consul")
 	defer os.RemoveAll(dataDir)
 
-	tests := []configTest{
+	tests := []testCase{
 		{
 			desc: "managed_service_provider cannot contain empty string",
 			args: []string{`-data-dir=` + dataDir},
@@ -63,7 +64,7 @@ func TestEntConfigFlagsAndEdgecases(t *testing.T) {
 					]
 				} 
 			}`},
-			err: "acl.tokens.managed_service_provider contains an invalid UUID: \"\"",
+			expectedErr: "acl.tokens.managed_service_provider contains an invalid UUID: \"\"",
 		},
 		{
 			desc: "All tokens in managed_service_provider must be UUIDs",
@@ -86,9 +87,14 @@ func TestEntConfigFlagsAndEdgecases(t *testing.T) {
 					]
 				} 
 			}`},
-			err: "acl.tokens.managed_service_provider contains an invalid UUID",
+			expectedErr: "acl.tokens.managed_service_provider contains an invalid UUID",
 		},
 	}
 
-	testConfig(t, tests, dataDir)
+	for _, tc := range tests {
+		for _, format := range []string{"json", "hcl"} {
+			name := fmt.Sprintf("%v_%v", tc.desc, format)
+			t.Run(name, tc.run(format, dataDir))
+		}
+	}
 }

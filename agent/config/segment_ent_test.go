@@ -17,16 +17,16 @@ func TestSegments(t *testing.T) {
 
 	longName := strings.Repeat("a", 256)
 
-	tests := []configTest{
+	tests := []testCase{
 		{
 			desc: "segments.name empty",
 			args: []string{
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"", "port": 123 }] }`},
-			hcl:  []string{`segments = [{ name = "" port = 123 }]`},
-			err:  `segment name cannot be empty`,
+			json:        []string{`{ "segments":[{ "name":"", "port": 123 }] }`},
+			hcl:         []string{`segments = [{ name = "" port = 123 }]`},
+			expectedErr: `segment name cannot be empty`,
 		},
 		{
 			desc: "segments.name too long",
@@ -34,9 +34,9 @@ func TestSegments(t *testing.T) {
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{fmt.Sprintf(`{ "segments":[{ "name":"%s", "port": 123 }] }`, longName)},
-			hcl:  []string{fmt.Sprintf(`segments = [{ name = "%s" port = 123 }]`, longName)},
-			err:  `name is too long`,
+			json:        []string{fmt.Sprintf(`{ "segments":[{ "name":"%s", "port": 123 }] }`, longName)},
+			hcl:         []string{fmt.Sprintf(`segments = [{ name = "%s" port = 123 }]`, longName)},
+			expectedErr: `name is too long`,
 		},
 		{
 			desc: "segments.name duplicate",
@@ -44,9 +44,9 @@ func TestSegments(t *testing.T) {
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"dup", "port": 123 }, { "name":"dup", "port": 456 }] }`},
-			hcl:  []string{`segments = [{ name = "dup" port = 123 }, { name = "dup" port = 456 }]`},
-			err:  `name is already in use`,
+			json:        []string{`{ "segments":[{ "name":"dup", "port": 123 }, { "name":"dup", "port": 456 }] }`},
+			hcl:         []string{`segments = [{ name = "dup" port = 123 }, { name = "dup" port = 456 }]`},
+			expectedErr: `name is already in use`,
 		},
 		{
 			desc: "segments.port duplicate",
@@ -54,9 +54,9 @@ func TestSegments(t *testing.T) {
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"a", "port":123 }, { "name":"b", "port": 123 }] }`},
-			hcl:  []string{`segments = [{ name = "a" port = 123 }, { name = "b" port = 123 }]`},
-			err:  `port 123 overlaps with segment`,
+			json:        []string{`{ "segments":[{ "name":"a", "port":123 }, { "name":"b", "port": 123 }] }`},
+			hcl:         []string{`segments = [{ name = "a" port = 123 }, { name = "b" port = 123 }]`},
+			expectedErr: `port 123 overlaps with segment`,
 		},
 		{
 			desc: "segments.advertise any",
@@ -64,9 +64,9 @@ func TestSegments(t *testing.T) {
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"x", "advertise": "::", "port": 123 }] }`},
-			hcl:  []string{`segments = [{ name = "x" advertise = "::" port = 123 }]`},
-			err:  `segments[x].advertise cannot be 0.0.0.0, :: or [::]`,
+			json:        []string{`{ "segments":[{ "name":"x", "advertise": "::", "port": 123 }] }`},
+			hcl:         []string{`segments = [{ name = "x" advertise = "::" port = 123 }]`},
+			expectedErr: `segments[x].advertise cannot be 0.0.0.0, :: or [::]`,
 		},
 		{
 			desc: "segments.advertise socket",
@@ -74,18 +74,18 @@ func TestSegments(t *testing.T) {
 				`-data-dir=` + dataDir,
 				`-server=true`,
 			},
-			json: []string{`{ "segments":[{ "name":"x", "advertise": "unix:///foo", "port": 123 }] }`},
-			hcl:  []string{`segments = [{ name = "x" advertise = "unix:///foo" port = 123 }]`},
-			err:  `segments[x].advertise cannot be a unix socket`,
+			json:        []string{`{ "segments":[{ "name":"x", "advertise": "unix:///foo", "port": 123 }] }`},
+			hcl:         []string{`segments = [{ name = "x" advertise = "unix:///foo" port = 123 }]`},
+			expectedErr: `segments[x].advertise cannot be a unix socket`,
 		},
 		{
 			desc: "segment name only on agents",
 			args: []string{
 				`-data-dir=` + dataDir,
 			},
-			json: []string{`{ "server": true, "segment": "a" }`},
-			hcl:  []string{` server = true segment = "a" `},
-			err:  "Segment name can only be set on agents (server = false)",
+			json:        []string{`{ "server": true, "segment": "a" }`},
+			hcl:         []string{` server = true segment = "a" `},
+			expectedErr: "Segment name can only be set on agents (server = false)",
 		},
 		{
 			desc: "segments only on servers",
@@ -96,9 +96,14 @@ func TestSegments(t *testing.T) {
 			hcl: []string{`
                                 server = false
                                 segments = [ { name = "a" port = 123 } ]`},
-			err: "Segments can only be configured on servers (server = true)",
+			expectedErr: "Segments can only be configured on servers (server = true)",
 		},
 	}
 
-	testConfig(t, tests, dataDir)
+	for _, tc := range tests {
+		for _, format := range []string{"json", "hcl"} {
+			name := fmt.Sprintf("%v_%v", tc.desc, format)
+			t.Run(name, tc.run(format, dataDir))
+		}
+	}
 }
