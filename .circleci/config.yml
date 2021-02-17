@@ -1059,7 +1059,7 @@ jobs:
             echo "Waiting for merge branch CI pipeline to finish..."
             sec_waited=0
             # timeout after 15 mins
-            until [[ ${sec_waited} -eq 900 ]]; do
+            until [[ ${sec_waited} -eq 1200 ]]; do
               go_tests_status="$(curl \
                 --header 'Accept: application/json' \
                 --show-error \
