@@ -42,6 +42,7 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 		},
 	}
 
+	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
 	for _, envoyVersion := range proxysupport.EnvoyVersions {
 		sf, err := determineSupportedProxyFeaturesFromString(envoyVersion)
 		require.NoError(t, err)
@@ -57,11 +58,11 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 					// files workable. Note we don't update these otherwise they'd change
 					// golden files for every test case and so not be any use!
 					if snap.ConnectProxy.Leaf != nil {
-						snap.ConnectProxy.Leaf.CertPEM = golden(t, "test-leaf-cert", "", "")
-						snap.ConnectProxy.Leaf.PrivateKeyPEM = golden(t, "test-leaf-key", "", "")
+						snap.ConnectProxy.Leaf.CertPEM = loadTestResource(t, "test-leaf-cert")
+						snap.ConnectProxy.Leaf.PrivateKeyPEM = loadTestResource(t, "test-leaf-key")
 					}
 					if snap.Roots != nil {
-						snap.Roots.Roots[0].RootCert = golden(t, "test-root-cert", "", "")
+						snap.Roots.Roots[0].RootCert = loadTestResource(t, "test-root-cert")
 					}
 
 					if tt.setup != nil {
@@ -93,7 +94,7 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 						gName = tt.overrideGoldenName
 					}
 
-					require.JSONEq(goldenEnvoy(t, filepath.Join("endpoints", gName), envoyVersion, gotJSON), gotJSON)
+					require.JSONEq(goldenEnvoy(t, filepath.Join("endpoints", gName), envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
 				})
 			}
 		})
