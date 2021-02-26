@@ -30,16 +30,16 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					Services: []structs.LinkedService{
 						{
 							Name:           "srv1",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns1"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 						},
 						{
 							Name:           "srv2",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns2"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMetaInitializer("ns-tgate"),
+					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
 				}
-				return ensureConfigEntryTxn(tx, tx.Index, configEntry, configEntry.GetEnterpriseMeta())
+				return ensureConfigEntryTxn(tx, tx.Index, configEntry)
 			},
 			Mutate: func(s *Store, tx *txn) error {
 				if err := s.ensureRegistrationTxn(
@@ -108,16 +108,16 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					Services: []structs.LinkedService{
 						{
 							Name:           "srv1",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns1"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 						},
 						{
 							Name:           "srv2",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns2"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMetaInitializer("ns-tgate"),
+					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
 				}
-				err := ensureConfigEntryTxn(tx, tx.Index, configEntry, configEntry.GetEnterpriseMeta())
+				err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
 				if err != nil {
 					return err
 				}
@@ -132,7 +132,7 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace, regNode2), false)
 			},
 			Mutate: func(s *Store, tx *txn) error {
-				entMeta := structs.EnterpriseMetaInitializer("ns-tgate")
+				entMeta := structs.NewEnterpriseMeta("ns-tgate")
 				if err := s.deleteServiceTxn(tx, tx.Index, "node1", "tgate1", &entMeta); err != nil {
 					return err
 				}
@@ -194,12 +194,12 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					Services: []structs.LinkedService{
 						{
 							Name:           "srv1",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns1"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMetaInitializer("ns-tgate"),
+					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
 				}
-				err := ensureConfigEntryTxn(tx, tx.Index, configEntry, configEntry.GetEnterpriseMeta())
+				err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
 				if err != nil {
 					return err
 				}
@@ -213,16 +213,16 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					Services: []structs.LinkedService{
 						{
 							Name:           "srv1",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns1"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 						},
 						{
 							Name:           "srv2",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns2"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMetaInitializer("ns-tgate"),
+					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
 				}
-				return ensureConfigEntryTxn(tx, tx.Index, configEntry, configEntry.GetEnterpriseMeta())
+				return ensureConfigEntryTxn(tx, tx.Index, configEntry)
 			},
 			WantEvents: []stream.Event{
 				testServiceHealthEvent(nil,
@@ -252,16 +252,16 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					Services: []structs.LinkedService{
 						{
 							Name:           "srv1",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns1"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 						},
 						{
 							Name:           "srv2",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns2"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMetaInitializer("ns-tgate"),
+					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
 				}
-				err := ensureConfigEntryTxn(tx, tx.Index, configEntry, configEntry.GetEnterpriseMeta())
+				err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
 				if err != nil {
 					return err
 				}
@@ -275,12 +275,12 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 					Services: []structs.LinkedService{
 						{
 							Name:           "srv1",
-							EnterpriseMeta: structs.EnterpriseMetaInitializer("ns1"),
+							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMetaInitializer("ns-tgate"),
+					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
 				}
-				return ensureConfigEntryTxn(tx, tx.Index, configEntry, configEntry.GetEnterpriseMeta())
+				return ensureConfigEntryTxn(tx, tx.Index, configEntry)
 			},
 			WantEvents: []stream.Event{
 				testServiceHealthDeregistrationEvent(nil,
@@ -296,8 +296,8 @@ func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHe
 
 // regNamespace option alters the base registration to be on a different namespace.
 func regNamespace(req *structs.RegisterRequest) error {
-	req.Service.EnterpriseMeta = structs.EnterpriseMetaInitializer("ns-tgate")
-	req.Checks[1].EnterpriseMeta = structs.EnterpriseMetaInitializer("ns-tgate")
+	req.Service.EnterpriseMeta = structs.NewEnterpriseMeta("ns-tgate")
+	req.Checks[1].EnterpriseMeta = structs.NewEnterpriseMeta("ns-tgate")
 	return nil
 }
 
@@ -306,10 +306,10 @@ func evServiceNamespace(namespace string) func(e *stream.Event) error {
 	return func(e *stream.Event) error {
 		csn := getPayloadCheckServiceNode(e.Payload)
 
-		csn.Service.EnterpriseMeta = structs.EnterpriseMetaInitializer(namespace)
+		csn.Service.EnterpriseMeta = structs.NewEnterpriseMeta(namespace)
 
 		if len(csn.Checks) > 1 {
-			csn.Checks[1].EnterpriseMeta = structs.EnterpriseMetaInitializer(namespace)
+			csn.Checks[1].EnterpriseMeta = structs.NewEnterpriseMeta(namespace)
 		}
 
 		return nil
