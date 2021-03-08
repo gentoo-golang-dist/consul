@@ -129,12 +129,12 @@ func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, en
 }
 
 func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
-	if err := tx.Insert("index", &IndexEntry{indexServiceExtinction, idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{indexServiceExtinction, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
 	index := namespacedIndexEntryName(entMeta.NamespaceOrDefault(), indexServiceExtinction)
-	if err := tx.Insert("index", &IndexEntry{index, idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{index, idx}); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 	return nil
@@ -178,7 +178,7 @@ func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *structs.Ent
 		return nil, nil, fmt.Errorf("Must provide a Namespace to lookup the services index entry")
 	}
 
-	return tx.FirstWatch("index", "id", serviceIndexName(serviceName, entMeta))
+	return tx.FirstWatch(tableIndex, "id", serviceIndexName(serviceName, entMeta))
 }
 
 func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) uint64 {
@@ -215,9 +215,9 @@ func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMe
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return tx.First("index", "id", indexServiceExtinction)
+		return tx.First(tableIndex, "id", indexServiceExtinction)
 	} else {
-		return tx.First("index", "id", namespacedIndexEntryName(ns, indexServiceExtinction))
+		return tx.First(tableIndex, "id", namespacedIndexEntryName(ns, indexServiceExtinction))
 	}
 }
 

@@ -96,12 +96,12 @@ func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool, restore b
 			return fmt.Errorf("failed updating namespaced kvs index: %v", err)
 		}
 	} else {
-		if err := tx.Insert("index", &IndexEntry{"kvs", entry.ModifyIndex}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{"kvs", entry.ModifyIndex}); err != nil {
 			return fmt.Errorf("failed updating kvs index: %s", err)
 		}
 
 		entry := IndexEntry{kvsNamespaceIndexName(entry.EnterpriseMeta.NamespaceOrDefault()), entry.ModifyIndex}
-		if err := tx.Insert("index", &entry); err != nil {
+		if err := tx.Insert(tableIndex, &entry); err != nil {
 			return fmt.Errorf("failed updating namespaced kvs index: %s", err)
 		}
 	}
@@ -114,11 +114,11 @@ func kvsDeleteWithEntry(tx WriteTxn, entry *structs.DirEntry, idx uint64) error 
 		return fmt.Errorf("failed deleting kvs entry: %s", err)
 	}
 
-	if err := tx.Insert("index", &IndexEntry{"kvs", idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{"kvs", idx}); err != nil {
 		return fmt.Errorf("failed updating kvs index: %s", err)
 	}
 
-	if err := tx.Insert("index", &IndexEntry{
+	if err := tx.Insert(tableIndex, &IndexEntry{
 		kvsNamespaceIndexName(entry.EnterpriseMeta.NamespaceOrDefault()),
 		idx,
 	}); err != nil {
@@ -149,11 +149,11 @@ func (s *Store) kvsDeleteTreeTxn(tx WriteTxn, idx uint64, prefix string, entMeta
 			}
 		}
 
-		if err := tx.Insert("index", &IndexEntry{"kvs", idx}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{"kvs", idx}); err != nil {
 			return fmt.Errorf("failed updating index: %s", err)
 		}
 
-		if err := tx.Insert("index", &IndexEntry{
+		if err := tx.Insert(tableIndex, &IndexEntry{
 			kvsNamespaceIndexName(entMeta.NamespaceOrDefault()),
 			idx,
 		}); err != nil {

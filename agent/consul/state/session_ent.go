@@ -60,12 +60,12 @@ func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64)
 	}
 
 	// Update the indexes
-	err := tx.Insert("index", &IndexEntry{"sessions", idx})
+	err := tx.Insert(tableIndex, &IndexEntry{"sessions", idx})
 	if err != nil {
 		return fmt.Errorf("failed updating sessions index: %v", err)
 	}
 
-	err = tx.Insert("index", &IndexEntry{sessionNamespaceIndexName(session.Namespace), idx})
+	err = tx.Insert(tableIndex, &IndexEntry{sessionNamespaceIndexName(session.Namespace), idx})
 	if err != nil {
 		return fmt.Errorf("failed updating sessions index: %v", err)
 	}
@@ -148,12 +148,12 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			return fmt.Errorf("failed updating namespaced sessions index: %v", err)
 		}
 	} else {
-		if err := tx.Insert("index", &IndexEntry{"sessions", idx}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{"sessions", idx}); err != nil {
 			return fmt.Errorf("failed updating sessions index: %v", err)
 		}
 
 		entry := IndexEntry{sessionNamespaceIndexName(session.Namespace), idx}
-		if err := tx.Insert("index", &entry); err != nil {
+		if err := tx.Insert(tableIndex, &entry); err != nil {
 			return fmt.Errorf("failed updating namespaced sessions index: %v", err)
 		}
 	}
