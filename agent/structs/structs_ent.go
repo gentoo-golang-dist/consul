@@ -164,12 +164,6 @@ func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	ctx.Namespace = m.NamespaceOrDefault()
 }
 
-// GetNamespace exists to make OSS compatibility easier. In OSS this method
-// always returns the empty string.
-func (m *EnterpriseMeta) GetNamespace() string {
-	return m.Namespace
-}
-
 func (d *DirEntry) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
