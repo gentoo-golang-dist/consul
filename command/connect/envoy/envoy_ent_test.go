@@ -31,7 +31,8 @@ func enterpriseGenerateConfigTestCases() []generateConfigTestCase {
 				// final output _should_ include the actual namespace (default) for the
 				// service returned by the agent - see the golden file which should have
 				// a stats tag for test-ns.
-				Namespace: "",
+				Namespace:            "",
+				PrometheusScrapePath: "/metrics",
 			},
 		},
 		{
@@ -55,6 +56,7 @@ func enterpriseGenerateConfigTestCases() []generateConfigTestCase {
 				AdminBindPort:         "19000",
 				LocalAgentClusterName: xds.LocalAgentClusterName,
 				Namespace:             "test-ns",
+				PrometheusScrapePath:  "/metrics",
 			},
 		},
 	}
