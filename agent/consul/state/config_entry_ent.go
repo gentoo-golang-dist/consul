@@ -11,27 +11,8 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
-	// TODO: why is this the only place where the namespace index is appended and not prepended?
-	table.Indexes[indexKind].Indexer = &memdb.CompoundIndex{
-		Indexes: []memdb.Indexer{
-			&memdb.StringFieldIndex{
-				Field:     "Kind",
-				Lowercase: true,
-			},
-			&namespaceIndex{},
-		},
-	}
-}
-
 func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	switch n := arg.(type) {
-	case ConfigEntryKindName:
-		var b indexBuilder
-		b.String(n.NamespaceOrDefault())
-		b.String(strings.ToLower(n.Kind))
-		b.String(strings.ToLower(n.Name))
-		return b.Bytes(), nil
 	case *structs.EnterpriseMeta:
 		var b indexBuilder
 		b.String(n.NamespaceOrDefault())
@@ -39,6 +20,17 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	case structs.EnterpriseMeta:
 		var b indexBuilder
 		b.String(n.NamespaceOrDefault())
+		return b.Bytes(), nil
+	case ConfigEntryKindQuery:
+		var b indexBuilder
+		b.String(n.NamespaceOrDefault())
+		b.String(strings.ToLower(n.Kind))
+		return b.Bytes(), nil
+	case ConfigEntryKindName:
+		var b indexBuilder
+		b.String(n.NamespaceOrDefault())
+		b.String(strings.ToLower(n.Kind))
+		b.String(strings.ToLower(n.Name))
 		return b.Bytes(), nil
 	}
 
@@ -59,6 +51,36 @@ func indexFromConfigEntry(raw interface{}) ([]byte, error) {
 	b.String(c.GetEnterpriseMeta().NamespaceOrDefault())
 	b.String(strings.ToLower(c.GetKind()))
 	b.String(strings.ToLower(c.GetName()))
+	return b.Bytes(), nil
+}
+
+// indexKindFromConfigEntry indexes kinds without a namespace for any config
+// entries that span all namespaces.
+func indexKindFromConfigEntry(raw interface{}) ([]byte, error) {
+	c, ok := raw.(structs.ConfigEntry)
+	if !ok {
+		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
+	}
+
+	if c.GetKind() == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	// TODO(domains):
+	b.String(strings.ToLower(c.GetKind()))
+	return b.Bytes(), nil
+}
+
+func indexFromConfigEntryKindQuery(raw interface{}) ([]byte, error) {
+	q, ok := raw.(ConfigEntryKindQuery)
+	if !ok {
+		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
+	}
+
+	var b indexBuilder
+	// TODO(domains):
+	b.String(strings.ToLower(q.Kind))
 	return b.Bytes(), nil
 }
 
@@ -89,14 +111,21 @@ func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (me
 	return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta)
 }
 
-func getConfigEntryKindsWithTxn(tx ReadTxn,
-	kind string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == structs.WildcardSpecifier {
-		return tx.Get(tableConfigEntries, "kind_prefix", kind, "")
+func getConfigEntryKindsWithTxn(
+	tx ReadTxn,
+	kind string,
+	entMeta *structs.EnterpriseMeta,
+) (memdb.ResultIterator, error) {
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMeta()
 	}
-	return tx.Get(tableConfigEntries, "kind", kind, ns)
+	q := ConfigEntryKindQuery{Kind: kind, EnterpriseMeta: *entMeta}
+
+	ns := entMeta.NamespaceOrDefault()
+	if ns == structs.WildcardSpecifier {
+		return tx.Get(tableConfigEntries, indexKind, q)
+	}
+	return tx.Get(tableConfigEntries, indexID+"_prefix", q)
 }
 
 func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {
