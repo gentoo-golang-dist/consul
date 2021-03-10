@@ -12,13 +12,6 @@ import (
 )
 
 func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
-	table.Indexes[indexNamespace] = &memdb.IndexSchema{
-		Name:         indexNamespace,
-		AllowMissing: false,
-		Unique:       false,
-		Indexer:      &namespaceIndex{},
-	}
-
 	// TODO: why is this the only place where the namespace index is appended and not prepended?
 	table.Indexes[indexKind].Indexer = &memdb.CompoundIndex{
 		Indexes: []memdb.Indexer{
@@ -32,16 +25,24 @@ func addEnterpriseIndexTableConfigEntries(table *memdb.TableSchema) {
 }
 
 func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
-	n, ok := arg.(ConfigEntryKindName)
-	if !ok {
-		return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
+	switch n := arg.(type) {
+	case ConfigEntryKindName:
+		var b indexBuilder
+		b.String(n.NamespaceOrDefault())
+		b.String(strings.ToLower(n.Kind))
+		b.String(strings.ToLower(n.Name))
+		return b.Bytes(), nil
+	case *structs.EnterpriseMeta:
+		var b indexBuilder
+		b.String(n.NamespaceOrDefault())
+		return b.Bytes(), nil
+	case structs.EnterpriseMeta:
+		var b indexBuilder
+		b.String(n.NamespaceOrDefault())
+		return b.Bytes(), nil
 	}
 
-	var b indexBuilder
-	b.String(n.NamespaceOrDefault())
-	b.String(strings.ToLower(n.Kind))
-	b.String(strings.ToLower(n.Name))
-	return b.Bytes(), nil
+	return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
 }
 
 func indexFromConfigEntry(raw interface{}) ([]byte, error) {
@@ -85,7 +86,7 @@ func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (me
 	if entMeta.NamespaceOrDefault() == "*" {
 		return tx.Get(tableConfigEntries, indexID)
 	}
-	return tx.Get(tableConfigEntries, "namespace", entMeta.NamespaceOrDefault())
+	return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta)
 }
 
 func getConfigEntryKindsWithTxn(tx ReadTxn,
