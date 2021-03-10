@@ -1710,9 +1710,9 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeService", func(t *testing.T) {
 		t.Run("wildcard-no-service-found", func(t *testing.T) {
-			_, service, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMeta())
-			require.NoError(t, err)
-			require.Nil(t, service)
+			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMeta())
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 		t.Run("found", func(t *testing.T) {
 			_, service, err := s.NodeService("test-node", "redis", &fooMeta)

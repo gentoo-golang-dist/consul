@@ -48,16 +48,9 @@ func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	}
 
 	ns := q.EnterpriseMeta.NamespaceOrDefault()
-	// TODO: the wildcard namespace seems to be handled differently in some cases.
-	// For the checks.node_service index it was explicitly erroring (even though
-	// it wouldn't return any results anyway).
-	// For the services.id index it was expected no error, and for the results to
-	// be empty.
-	// Is there a reason for this inconsistency? Either way it seems safe.
-	//
-	//if ns == pbnamespace.WildcardName {
-	//	return nil, fmt.Errorf("the wildcard namespace is not indexed")
-	//}
+	if ns == pbnamespace.WildcardName {
+		return nil, fmt.Errorf("cannot query using wildcard namespace")
+	}
 
 	var b indexBuilder
 	b.String(ns)
@@ -69,7 +62,18 @@ func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
 	var b indexBuilder
 	switch v := arg.(type) {
+	case *structs.EnterpriseMeta:
+		if v != nil && v.Namespace == pbnamespace.WildcardName {
+			return nil, nil
+		}
+
+		b.String(v.NamespaceOrDefault())
+		return b.Bytes(), nil
 	case structs.EnterpriseMeta:
+		if v.Namespace == pbnamespace.WildcardName {
+			return nil, nil
+		}
+
 		b.String(v.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case Query:
@@ -271,21 +275,12 @@ func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.Serv
 	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta))
 }
 
-// TODO: remove
-func catalogServiceList(tx ReadTxn, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceListNoWildcard(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
-
-	if entMeta == nil {
-		entMeta = structs.DefaultEnterpriseMeta()
-	}
-
 	if ns == pbnamespace.WildcardName {
-		if !allowWildcard {
-			return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
-		}
-		return tx.Get(tableServices, indexID)
+		return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
 	}
-	return tx.Get(tableServices, indexID+"_prefix", *entMeta)
+	return tx.Get(tableServices, indexID+"_prefix", entMeta)
 }
 
 func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
