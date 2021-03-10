@@ -60,6 +60,38 @@ func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
+func indexFromNode(raw interface{}) ([]byte, error) {
+	n, ok := raw.(*structs.Node)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
+	}
+
+	if n.Node == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	// TODO(domains): b.String(n.EnterpriseMeta.DomainOrDefault())
+	b.String(strings.ToLower(n.Node))
+	return b.Bytes(), nil
+}
+
+// indexFromNodeQuery builds an index key where Query.Value is lowercase, and is
+// a required value.
+// This indexer is specific to Nodes because nodes, unlike other entities, are
+// not namespaced.
+func indexFromNodeQuery(arg interface{}) ([]byte, error) {
+	q, ok := arg.(Query)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for Query index", arg)
+	}
+
+	var b indexBuilder
+	// TODO(domains): b.String(q.EnterpriseMeta.DomainOrDefault())
+	b.String(strings.ToLower(q.Value))
+	return b.Bytes(), nil
+}
+
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
 	return namespacedIndexEntryName(entMeta.NamespaceOrDefault(), fmt.Sprintf("service.%s", name))
 }
