@@ -14,6 +14,29 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
+func testIndexerTableChecks() map[string]indexerTestCase {
+	return map[string]indexerTestCase{
+		indexNodeService: {
+			read: indexValue{
+				source: NodeServiceQuery{
+					Node:           "NoDe",
+					Service:        "SeRvIcE",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00node\x00service\x00"),
+			},
+			write: indexValue{
+				source: &structs.HealthCheck{
+					Node:           "NoDe",
+					ServiceID:      "SeRvIcE",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00node\x00service\x00"),
+			},
+		},
+	}
+}
+
 func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 	maybeSkipEntTest(t)
 
