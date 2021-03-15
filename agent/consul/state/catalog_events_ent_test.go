@@ -3,295 +3,300 @@
 package state
 
 import (
+	"testing"
+
 	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func withServiceHealthEnterpriseCases(cases []serviceHealthTestCase) []serviceHealthTestCase {
+func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 	setupIndex := uint64(10)
 
-	return append(cases,
-		serviceHealthTestCase{
-			Name: "terminating gateway registered in a different namespace from its linked services",
-			Setup: func(s *Store, tx *txn) error {
-				for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
-					err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
-						Name: ns,
-					}, true)
-					if err != nil {
-						return err
-					}
-				}
+	run := func(t *testing.T, tc eventsTestCase) {
+		t.Helper()
+		runCase(t, tc.Name, tc.run)
+	}
 
-				configEntry := &structs.TerminatingGatewayConfigEntry{
-					Kind: structs.TerminatingGateway,
-					Name: "tgate1",
-					Services: []structs.LinkedService{
-						{
-							Name:           "srv1",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
-						},
-						{
-							Name:           "srv2",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
-						},
-					},
-					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
-				}
-				return ensureConfigEntryTxn(tx, tx.Index, configEntry)
-			},
-			Mutate: func(s *Store, tx *txn) error {
-				if err := s.ensureRegistrationTxn(
-					tx, tx.Index, false,
-					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false,
-				); err != nil {
-					return err
-				}
-				return s.ensureRegistrationTxn(
-					tx, tx.Index, false,
-					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace, regNode2), false)
-			},
-			WantEvents: []stream.Event{
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evServiceTermingGateway("tgate1"),
-					evServiceNamespace("ns-tgate")),
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv1"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns1")),
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv2"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns2")),
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evServiceTermingGateway("tgate1"),
-					evServiceNamespace("ns-tgate"),
-					evNode2),
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv1"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns1"),
-					evNode2),
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv2"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns2"),
-					evNode2),
-			},
-		},
-		serviceHealthTestCase{
-			Name: "terminating gateway deregistered in a different namespace from its linked services",
-			Setup: func(s *Store, tx *txn) error {
-				for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
-					err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
-						Name: ns,
-					}, true)
-					if err != nil {
-						return err
-					}
-				}
-
-				configEntry := &structs.TerminatingGatewayConfigEntry{
-					Kind: structs.TerminatingGateway,
-					Name: "tgate1",
-					Services: []structs.LinkedService{
-						{
-							Name:           "srv1",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
-						},
-						{
-							Name:           "srv2",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
-						},
-					},
-					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
-				}
-				err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+	run(t, eventsTestCase{
+		Name: "terminating gateway registered in a different namespace from its linked services",
+		Setup: func(s *Store, tx *txn) error {
+			for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
+				err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
+					Name: ns,
+				}, true)
 				if err != nil {
 					return err
 				}
+			}
 
-				err = s.ensureRegistrationTxn(tx, tx.Index, false,
-					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false)
+			configEntry := &structs.TerminatingGatewayConfigEntry{
+				Kind: structs.TerminatingGateway,
+				Name: "tgate1",
+				Services: []structs.LinkedService{
+					{
+						Name:           "srv1",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+					},
+					{
+						Name:           "srv2",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+			}
+			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
+		},
+		Mutate: func(s *Store, tx *txn) error {
+			if err := s.ensureRegistrationTxn(
+				tx, tx.Index, false,
+				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false,
+			); err != nil {
+				return err
+			}
+			return s.ensureRegistrationTxn(
+				tx, tx.Index, false,
+				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace, regNode2), false)
+		},
+		WantEvents: []stream.Event{
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evServiceTermingGateway("tgate1"),
+				evServiceNamespace("ns-tgate")),
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv1"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns1")),
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv2"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns2")),
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evServiceTermingGateway("tgate1"),
+				evServiceNamespace("ns-tgate"),
+				evNode2),
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv1"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns1"),
+				evNode2),
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv2"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns2"),
+				evNode2),
+		},
+	})
+	run(t, eventsTestCase{
+		Name: "terminating gateway deregistered in a different namespace from its linked services",
+		Setup: func(s *Store, tx *txn) error {
+			for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
+				err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
+					Name: ns,
+				}, true)
 				if err != nil {
 					return err
 				}
+			}
 
-				return s.ensureRegistrationTxn(tx, tx.Index, false,
-					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace, regNode2), false)
-			},
-			Mutate: func(s *Store, tx *txn) error {
-				entMeta := structs.NewEnterpriseMeta("ns-tgate")
-				if err := s.deleteServiceTxn(tx, tx.Index, "node1", "tgate1", &entMeta); err != nil {
-					return err
-				}
-				return s.deleteServiceTxn(tx, tx.Index, "node2", "tgate1", &entMeta)
-			},
-			WantEvents: []stream.Event{
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evServiceTermingGateway("tgate1"),
-					evServiceNamespace("ns-tgate")),
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv1"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns1")),
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv2"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns2")),
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evServiceTermingGateway("tgate1"),
-					evServiceNamespace("ns-tgate"),
-					evNode2),
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv1"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns1"),
-					evNode2),
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv2"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns2"),
-					evNode2),
-			},
-		},
-		serviceHealthTestCase{
-			Name: "change the terminating gateway config entry to add a linked service in a namespace",
-			Setup: func(s *Store, tx *txn) error {
-				for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
-					err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
-						Name: ns,
-					}, true)
-					if err != nil {
-						return err
-					}
-				}
-
-				configEntry := &structs.TerminatingGatewayConfigEntry{
-					Kind: structs.TerminatingGateway,
-					Name: "tgate1",
-					Services: []structs.LinkedService{
-						{
-							Name:           "srv1",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
-						},
+			configEntry := &structs.TerminatingGatewayConfigEntry{
+				Kind: structs.TerminatingGateway,
+				Name: "tgate1",
+				Services: []structs.LinkedService{
+					{
+						Name:           "srv1",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 					},
-					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
-				}
-				err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+					{
+						Name:           "srv2",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+			}
+			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			if err != nil {
+				return err
+			}
+
+			err = s.ensureRegistrationTxn(tx, tx.Index, false,
+				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false)
+			if err != nil {
+				return err
+			}
+
+			return s.ensureRegistrationTxn(tx, tx.Index, false,
+				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace, regNode2), false)
+		},
+		Mutate: func(s *Store, tx *txn) error {
+			entMeta := structs.NewEnterpriseMeta("ns-tgate")
+			if err := s.deleteServiceTxn(tx, tx.Index, "node1", "tgate1", &entMeta); err != nil {
+				return err
+			}
+			return s.deleteServiceTxn(tx, tx.Index, "node2", "tgate1", &entMeta)
+		},
+		WantEvents: []stream.Event{
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evServiceTermingGateway("tgate1"),
+				evServiceNamespace("ns-tgate")),
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv1"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns1")),
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv2"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns2")),
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evServiceTermingGateway("tgate1"),
+				evServiceNamespace("ns-tgate"),
+				evNode2),
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv1"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns1"),
+				evNode2),
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv2"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns2"),
+				evNode2),
+		},
+	})
+	run(t, eventsTestCase{
+		Name: "change the terminating gateway config entry to add a linked service in a namespace",
+		Setup: func(s *Store, tx *txn) error {
+			for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
+				err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
+					Name: ns,
+				}, true)
 				if err != nil {
 					return err
 				}
-				return s.ensureRegistrationTxn(tx, tx.Index, false,
-					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false)
-			},
-			Mutate: func(s *Store, tx *txn) error {
-				configEntry := &structs.TerminatingGatewayConfigEntry{
-					Kind: structs.TerminatingGateway,
-					Name: "tgate1",
-					Services: []structs.LinkedService{
-						{
-							Name:           "srv1",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
-						},
-						{
-							Name:           "srv2",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
-						},
-					},
-					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
-				}
-				return ensureConfigEntryTxn(tx, tx.Index, configEntry)
-			},
-			WantEvents: []stream.Event{
-				testServiceHealthEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv2"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns2"),
-					evServiceIndex(setupIndex)),
-			},
-		},
-		serviceHealthTestCase{
-			Name: "change the terminating gateway config entry to remove a linked service in a namespace",
-			Setup: func(s *Store, tx *txn) error {
-				for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
-					err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
-						Name: ns,
-					}, true)
-					if err != nil {
-						return err
-					}
-				}
+			}
 
-				configEntry := &structs.TerminatingGatewayConfigEntry{
-					Kind: structs.TerminatingGateway,
-					Name: "tgate1",
-					Services: []structs.LinkedService{
-						{
-							Name:           "srv1",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
-						},
-						{
-							Name:           "srv2",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
-						},
+			configEntry := &structs.TerminatingGatewayConfigEntry{
+				Kind: structs.TerminatingGateway,
+				Name: "tgate1",
+				Services: []structs.LinkedService{
+					{
+						Name:           "srv1",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 					},
-					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
-				}
-				err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+				},
+				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+			}
+			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			if err != nil {
+				return err
+			}
+			return s.ensureRegistrationTxn(tx, tx.Index, false,
+				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false)
+		},
+		Mutate: func(s *Store, tx *txn) error {
+			configEntry := &structs.TerminatingGatewayConfigEntry{
+				Kind: structs.TerminatingGateway,
+				Name: "tgate1",
+				Services: []structs.LinkedService{
+					{
+						Name:           "srv1",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+					},
+					{
+						Name:           "srv2",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+			}
+			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
+		},
+		WantEvents: []stream.Event{
+			testServiceHealthEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv2"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns2"),
+				evServiceIndex(setupIndex)),
+		},
+	})
+	run(t, eventsTestCase{
+		Name: "change the terminating gateway config entry to remove a linked service in a namespace",
+		Setup: func(s *Store, tx *txn) error {
+			for _, ns := range []string{"ns1", "ns2", "ns-tgate"} {
+				err := namespaceWriteTxn(tx, tx.Index, &pbnamespace.Namespace{
+					Name: ns,
+				}, true)
 				if err != nil {
 					return err
 				}
-				return s.ensureRegistrationTxn(tx, tx.Index, false,
-					testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false)
-			},
-			Mutate: func(s *Store, tx *txn) error {
-				configEntry := &structs.TerminatingGatewayConfigEntry{
-					Kind: structs.TerminatingGateway,
-					Name: "tgate1",
-					Services: []structs.LinkedService{
-						{
-							Name:           "srv1",
-							EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
-						},
+			}
+
+			configEntry := &structs.TerminatingGatewayConfigEntry{
+				Kind: structs.TerminatingGateway,
+				Name: "tgate1",
+				Services: []structs.LinkedService{
+					{
+						Name:           "srv1",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
 					},
-					EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
-				}
-				return ensureConfigEntryTxn(tx, tx.Index, configEntry)
-			},
-			WantEvents: []stream.Event{
-				testServiceHealthDeregistrationEvent(nil,
-					"tgate1",
-					evConnectTopic,
-					evServiceTermingGateway("srv2"),
-					evServiceNamespace("ns-tgate"),
-					evOverrideNamespace("ns2")),
-			},
+					{
+						Name:           "srv2",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+			}
+			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			if err != nil {
+				return err
+			}
+			return s.ensureRegistrationTxn(tx, tx.Index, false,
+				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace), false)
 		},
-	)
+		Mutate: func(s *Store, tx *txn) error {
+			configEntry := &structs.TerminatingGatewayConfigEntry{
+				Kind: structs.TerminatingGateway,
+				Name: "tgate1",
+				Services: []structs.LinkedService{
+					{
+						Name:           "srv1",
+						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+			}
+			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
+		},
+		WantEvents: []stream.Event{
+			testServiceHealthDeregistrationEvent(nil,
+				"tgate1",
+				evConnectTopic,
+				evServiceTermingGateway("srv2"),
+				evServiceNamespace("ns-tgate"),
+				evOverrideNamespace("ns2")),
+		},
+	})
 }
 
 // regNamespace option alters the base registration to be on a different namespace.
