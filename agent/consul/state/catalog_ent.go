@@ -14,7 +14,7 @@ import (
 
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
-	addNamespaceIndex(table.Indexes[indexServiceName])
+	addNamespaceIndex(table.Indexes[indexService])
 	addNamespaceIndex(table.Indexes[indexConnect])
 	addNamespaceWildcardIndex(table.Indexes[indexKind])
 }
@@ -22,7 +22,7 @@ func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
 	addNamespaceWildcardIndex(table.Indexes[indexStatus])
-	addNamespaceIndex(table.Indexes[indexServiceName])
+	addNamespaceIndex(table.Indexes[indexService])
 }
 
 func indexNodeServiceFromHealthCheck(raw interface{}) ([]byte, error) {
