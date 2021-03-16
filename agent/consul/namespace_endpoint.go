@@ -389,6 +389,10 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	return nil
 }
 
+func validateTenantWrite(name string) error {
+	return validateNamespaceWrite(name)
+}
+
 func validateNamespaceWrite(name string) error {
 	switch name {
 	case "system", "universal", "consul", "operator", "root":
@@ -399,6 +403,10 @@ func validateNamespaceWrite(name string) error {
 		}
 		return nil
 	}
+}
+
+func validateTenantDelete(name string) error {
+	return validateNamespaceDelete(name)
 }
 
 func validateNamespaceDelete(name string) error {
