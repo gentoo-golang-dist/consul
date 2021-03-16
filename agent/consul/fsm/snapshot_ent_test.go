@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -329,6 +330,10 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 		Name: "foo",
 	}, true))
 
+	req.NoError(fsm.state.TenantWrite(30, &pbtenant.Tenant{
+		Name: "bar",
+	}))
+
 	// Snapshot
 	snap, err := fsm.Snapshot()
 	req.NoError(err)
@@ -367,6 +372,12 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 
 	idx, _, _ := fsm2.state.NamespaceRead(nil, "doesnt-exist")
 	req.Equal(uint64(25), idx)
+
+	// Verify tenant is restored
+	_, tenantRestored, err := fsm2.state.TenantRead(nil, "bar")
+	req.NoError(err)
+	req.NotNil(tenantRestored)
+	req.Equal("bar", tenantRestored.Name)
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()

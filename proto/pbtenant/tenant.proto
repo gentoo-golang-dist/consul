@@ -1,0 +1,42 @@
+// +build consulent
+
+syntax = "proto3";
+
+package tenant;
+
+option go_package = "github.com/hashicorp/consul/proto/pbtenant";
+
+// Go Modules now includes the version in the filepath for packages within GOPATH/pkg/mode
+// Therefore unless we want to hardcode a version here like
+// github.com/gogo/protobuf@v1.3.0/gogoproto/gogo.proto then the only other choice is to
+// have a more relative import and pass the right import path to protoc. I don't like it
+// but its necessary.
+import "gogoproto/gogo.proto";
+
+option (gogoproto.goproto_unkeyed_all) = false;
+option (gogoproto.goproto_unrecognized_all) = false;
+option (gogoproto.goproto_getters_all) = false;
+option (gogoproto.goproto_sizecache_all) = false;
+
+// Tenant is the definition of a Tenant
+message Tenant {
+    // Name is the name of the Tenant. It must be unique and
+    // must be a DNS hostname. There are also other reserved names
+    // that may not be used.
+    string Name = 1;
+ 
+    // Description is where the user puts any information they want
+    // about the tenant. It is not used internally.
+    string Description = 2;
+
+    // Meta is a mapping of some string value to any other string value
+    map<string, string> Meta = 3;
+ 
+    // CreateIndex is the Raft index at which the Tenant was created
+    uint64 CreateIndex = 4
+       [(gogoproto.moretags) = "bexpr:\"-\""];
+       
+    // ModifyIndex is the latest Raft index at which the Tenant was modified.
+    uint64 ModifyIndex = 5
+       [(gogoproto.moretags) = "bexpr:\"-\""];
+ }
