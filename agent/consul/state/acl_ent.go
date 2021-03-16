@@ -4,6 +4,7 @@ package state
 
 import (
 	"fmt"
+	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
 
@@ -40,12 +41,6 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	// take the namespace into account.
 }
 
-func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexName])
-	// The ID index does not need to be namespace aware as we will enforce that all
-	// policy ids are unique across namespaces
-}
-
 func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexName])
 	addNamespaceIndex(table.Indexes[indexPolicies])
@@ -65,6 +60,22 @@ func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 
 func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
+}
+
+func indexNameFromACLPolicy(raw interface{}) ([]byte, error) {
+	p, ok := raw.(*structs.ACLPolicy)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ACLPolicy index", raw)
+	}
+
+	if p.Name == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(p.EnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(p.Name))
+	return b.Bytes(), nil
 }
 
 func policyNamespaceIndexName(ns string) string {
@@ -96,6 +107,7 @@ func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<
 		return nil, nil, err
 	}
 
+	// TODO(domains):
 	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
@@ -113,22 +125,6 @@ func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<
 
 	// no match so make it look like the policy doesn't exist
 	return nil, nil, nil
-}
-
-func aclPolicyGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	// no need to manually check the namespace as the index itself takes care of it
-	return tx.FirstWatch(tableACLPolicies, indexName, entMeta.NamespaceOrDefault(), name)
-}
-
-func aclPolicyList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// iterate through all policies in all namespaces
-		return tx.Get(tableACLPolicies, indexID)
-	} else {
-		return tx.Get(tableACLPolicies, indexName+"_prefix", ns, "")
-	}
 }
 
 func aclPolicyDeleteWithPolicy(tx WriteTxn, policy *structs.ACLPolicy, idx uint64) error {

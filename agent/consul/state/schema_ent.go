@@ -20,8 +20,6 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 			addEnterpriseIndexTableChecks(table)
 		case tableACLTokens:
 			addEnterpriseIndexTableACLTokens(table)
-		case tableACLPolicies:
-			addEnterpriseIndexTableACLPolicies(table)
 		case tableACLRoles:
 			addEnterpriseIndexTableACLRoles(table)
 		case tableACLBindingRules:

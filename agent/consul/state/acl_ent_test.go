@@ -33,7 +33,9 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 		},
 		indexName: {
 			read: indexValue{
-				source:   []interface{}{"Ns1", "PolicyName"},
+				source: Query{
+					Value:          "PolicyName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"}},
 				expected: []byte("ns1\x00policyname\x00"),
 			},
 			write: indexValue{
