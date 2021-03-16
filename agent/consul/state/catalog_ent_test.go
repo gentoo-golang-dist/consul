@@ -92,7 +92,6 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 					Name:           "UpStReAm",
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-
 				expected: []byte("ns1/upstream\x00"),
 			},
 			write: indexValue{
@@ -106,12 +105,74 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 					Name:           "DownStream",
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
 				},
-
 				expected: []byte("ns2/downstream\x00"),
 			},
 			write: indexValue{
 				source:   obj,
 				expected: []byte("ns2/downstream\x00"),
+			},
+		},
+	}
+}
+
+func testIndexerTableGatewayServices() map[string]indexerTestCase {
+	obj := &structs.GatewayService{
+		Gateway: structs.ServiceName{
+			Name:           "GateWay",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		},
+		Service: structs.ServiceName{
+			Name:           "SerVice",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+		},
+		Port: 50123,
+	}
+	encodedPort := string([]byte{0x96, 0x8f, 0x06, 0, 0, 0, 0, 0, 0, 0})
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: []interface{}{
+					structs.ServiceName{
+						Name:           "GateWay",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					},
+					structs.ServiceName{
+						Name:           "SerVice",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+					},
+					50123,
+				},
+				expected: []byte("ns1/gateway\x00ns2/service\x00" + encodedPort),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1/gateway\x00ns2/service\x00" + encodedPort),
+			},
+		},
+		indexGateway: {
+			read: indexValue{
+				source: structs.ServiceName{
+					Name:           "GateWay",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1/gateway\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1/gateway\x00"),
+			},
+		},
+		indexService: {
+			read: indexValue{
+				source: structs.ServiceName{
+					Name:           "SerVice",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+				},
+				expected: []byte("ns2/service\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns2/service\x00"),
 			},
 		},
 	}
