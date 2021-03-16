@@ -54,6 +54,69 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 	}
 }
 
+func testIndexerTableMeshTopology() map[string]indexerTestCase {
+	obj := structs.UpstreamDownstream{
+		Upstream: structs.ServiceName{
+			Name:           "UpStReAm",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		},
+		Downstream: structs.ServiceName{
+			Name:           "DownStream",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+		},
+	}
+
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: []interface{}{
+					structs.ServiceName{
+						Name:           "UpStReAm",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					},
+					structs.ServiceName{
+						Name:           "DownStream",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+					},
+				},
+				expected: []byte("ns1/upstream\x00ns2/downstream\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1/upstream\x00ns2/downstream\x00"),
+			},
+		},
+		indexUpstream: {
+			read: indexValue{
+				source: structs.ServiceName{
+					Name:           "UpStReAm",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+
+				expected: []byte("ns1/upstream\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1/upstream\x00"),
+			},
+		},
+		indexDownstream: {
+			read: indexValue{
+				source: structs.ServiceName{
+					Name:           "DownStream",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+				},
+
+				expected: []byte("ns2/downstream\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns2/downstream\x00"),
+			},
+		},
+	}
+}
+
 func testIndexerTableNodes() map[string]indexerTestCase {
 	return map[string]indexerTestCase{
 		indexID: {
