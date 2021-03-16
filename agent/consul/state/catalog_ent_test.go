@@ -55,7 +55,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 }
 
 func testIndexerTableMeshTopology() map[string]indexerTestCase {
-	obj := structs.UpstreamDownstream{
+	obj := upstreamDownstream{
 		Upstream: structs.ServiceName{
 			Name:           "UpStReAm",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
