@@ -73,12 +73,12 @@ func policyNamespaceIndexName(ns string) string {
 
 func aclPolicyInsert(tx WriteTxn, policy *structs.ACLPolicy) error {
 	// insert the policy into memdb
-	if err := tx.Insert("acl-policies", policy); err != nil {
+	if err := tx.Insert(tableACLPolicies, policy); err != nil {
 		return fmt.Errorf("failed inserting acl policy: %v", err)
 	}
 
 	// update the overall acl-policies index
-	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, "acl-policies"); err != nil {
+	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, tableACLPolicies); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
@@ -91,7 +91,7 @@ func aclPolicyInsert(tx WriteTxn, policy *structs.ACLPolicy) error {
 }
 
 func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	watchCh, raw, err := tx.FirstWatch("acl-policies", "id", id)
+	watchCh, raw, err := tx.FirstWatch(tableACLPolicies, indexID, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -117,7 +117,7 @@ func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<
 
 func aclPolicyGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	// no need to manually check the namespace as the index itself takes care of it
-	return tx.FirstWatch("acl-policies", "name", entMeta.NamespaceOrDefault(), name)
+	return tx.FirstWatch(tableACLPolicies, indexName, entMeta.NamespaceOrDefault(), name)
 }
 
 func aclPolicyList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -125,20 +125,20 @@ func aclPolicyList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIte
 
 	if ns == pbnamespace.WildcardName {
 		// iterate through all policies in all namespaces
-		return tx.Get("acl-policies", "id")
+		return tx.Get(tableACLPolicies, indexID)
 	} else {
-		return tx.Get("acl-policies", "name_prefix", ns, "")
+		return tx.Get(tableACLPolicies, indexName+"_prefix", ns, "")
 	}
 }
 
 func aclPolicyDeleteWithPolicy(tx WriteTxn, policy *structs.ACLPolicy, idx uint64) error {
 	// remove the policy
-	if err := tx.Delete("acl-policies", policy); err != nil {
+	if err := tx.Delete(tableACLPolicies, policy); err != nil {
 		return fmt.Errorf("failed deleting acl policy: %v", err)
 	}
 
 	// update the overall acl-policies index
-	if err := indexUpdateMaxTxn(tx, idx, "acl-policies"); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tableACLPolicies); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
@@ -157,7 +157,7 @@ func aclPolicyMaxIndex(tx ReadTxn, policy *structs.ACLPolicy, entMeta *structs.E
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "acl-policies")
+		return maxIndexTxn(tx, tableACLPolicies)
 	} else {
 		return maxIndexTxn(tx, policyNamespaceIndexName(ns))
 	}

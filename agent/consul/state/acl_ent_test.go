@@ -6,11 +6,43 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/stretchr/testify/require"
 )
+
+func testIndexerTableACLPolicies() map[string]indexerTestCase {
+	obj := &structs.ACLPolicy{
+		ID:             "123e4567-e89b-12d3-a456-426614174abc",
+		Name:           "PoLiCyNaMe",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+	}
+	encodedID := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x4a, 0xbc}
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source:   obj.ID,
+				expected: encodedID,
+			},
+			write: indexValue{
+				source:   obj,
+				expected: encodedID,
+			},
+		},
+		indexName: {
+			read: indexValue{
+				source:   []interface{}{"Ns1", "PolicyName"},
+				expected: []byte("ns1\x00policyname\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00policyname\x00"),
+			},
+		},
+	}
+}
 
 const (
 	testRoleID_C = "8fb230ed-07d6-47c0-8379-83cf9a37a8c0"
