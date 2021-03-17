@@ -42,7 +42,6 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexName])
 	addNamespaceIndex(table.Indexes[indexPolicies])
 }
 
@@ -66,6 +65,22 @@ func indexNameFromACLPolicy(raw interface{}) ([]byte, error) {
 	p, ok := raw.(*structs.ACLPolicy)
 	if !ok {
 		return nil, fmt.Errorf("unexpected type %T for structs.ACLPolicy index", raw)
+	}
+
+	if p.Name == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(p.EnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(p.Name))
+	return b.Bytes(), nil
+}
+
+func indexNameFromACLRole(raw interface{}) ([]byte, error) {
+	p, ok := raw.(*structs.ACLRole)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ACLRole index", raw)
 	}
 
 	if p.Name == "" {
@@ -375,6 +390,7 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 		return nil, nil, err
 	}
 
+	// TODO(domains):
 	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
@@ -392,22 +408,6 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 
 	// no match so make it look like the role doesn't exist
 	return nil, nil, nil
-}
-
-func aclRoleGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	// no need to manually check the namespace as the index will take care of it.
-	return tx.FirstWatch(tableACLRoles, indexName, entMeta.NamespaceOrDefault(), name)
-}
-
-func aclRoleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// iterate through all roles in all namespaces
-		return tx.Get(tableACLRoles, indexID)
-	} else {
-		return tx.Get(tableACLRoles, indexName+"_prefix", ns, "")
-	}
 }
 
 func aclRoleListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {

@@ -69,9 +69,9 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 		},
 		indexName: {
 			read: indexValue{
-				source: []interface{}{
-					"Ns1",
-					"RoLe",
+				source: Query{
+					Value:          "RoLe",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
 				expected: []byte("ns1\x00role\x00"),
 			},
