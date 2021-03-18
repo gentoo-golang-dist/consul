@@ -1288,7 +1288,23 @@ jobs:
           name: Setup Go
           working_directory: ~/
       - run: *install-gotestsum
-      - run: git clone "git@github.com:hashicorp/vault-enterprise.git" .
+      - run:
+          name: clone latest vault-enterprise
+          command: |
+            # vault-enterprise doesn't currently push git tags so this is a roundabout way to get the
+            # latest vault-enterprise commit SHA through the latest non-prerelease binary from releases.hashicorp.com
+
+            # get latest vault-ent release version
+            latest_vault_ent=$(curl -s https://releases.hashicorp.com/vault/index.json | jq --raw-output '.versions |= with_entries(select(.key|match("^\\d+\\.\\d+\\.\\d+\\+ent$"))) | .versions | keys[]' | sort -rV | head -n1)
+            wget "https://releases.hashicorp.com/vault/${latest_vault_ent}/vault_${latest_vault_ent}_linux_amd64.zip"
+            unzip "vault_${latest_vault_ent}_linux_amd64.zip" -d /tmp
+            rm "vault_${latest_vault_ent}_linux_amd64.zip"
+
+            # get latest vault-ent SHA
+            git clone "git@github.com:hashicorp/vault-enterprise.git" .
+            latest_sha=$(/tmp/vault version | sed 's/.*(\(.*\))/\1/')
+
+            git reset --hard "$latest_sha"
       # clone consul-enterprise to grab the ref to pass into the vault test command as the docker tag
       - run:
           name: get consul-enterprise short ref
