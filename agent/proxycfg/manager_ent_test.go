@@ -3,6 +3,7 @@
 package proxycfg
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -71,6 +72,10 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			},
 		)
 	}
+
+	upstreams := structs.TestUpstreams_Enterprise(t)
+	upstreamMap := upstreams.ToMap()
+
 	webProxy := &structs.NodeService{
 		Kind:           structs.ServiceKindConnectProxy,
 		ID:             "web-sidecar-proxy",
@@ -180,7 +185,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
 							"bar/db": dbDefaultChain(),
 						},
-						WatchedUpstreams: nil, // Clone() clears this out
+						WatchedDiscoveryChains: map[string]context.CancelFunc{},
+						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"bar/db": {
 								"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
@@ -190,6 +196,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"bar/db": {},
 						},
+						UpstreamConfig: upstreamMap,
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
@@ -225,12 +232,12 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				Roots:           roots,
 				ConnectProxy: configSnapshotConnectProxy{
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
-
 						Leaf: leaf,
 						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
 							"bar/db": dbSplitChain(),
 						},
-						WatchedUpstreams: nil, // Clone() clears this out
+						WatchedDiscoveryChains: map[string]context.CancelFunc{},
+						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"bar/db": {
 								"v1.db.bar.dc1": TestUpstreamNodes_Enterprise(t),
@@ -241,6 +248,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"bar/db": {},
 						},
+						UpstreamConfig: upstreamMap,
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},

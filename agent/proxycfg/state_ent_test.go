@@ -470,11 +470,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			// setup the ctx as initWatches expects this to be there
 			state.ctx, state.cancel = context.WithCancel(context.Background())
 
-			// ensure the initial watch setup did not error
-			require.NoError(t, state.initWatches())
-
 			// get the initial configuration snapshot
 			snap := state.initialConfigSnapshot()
+
+			// ensure the initial watch setup did not error
+			require.NoError(t, state.initWatches(&snap))
 
 			//--------------------------------------------------------------------
 			//
@@ -1188,11 +1188,11 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			// setup the ctx as initWatches expects this to be there
 			state.ctx, state.cancel = context.WithCancel(context.Background())
 
-			// ensure the initial watch setup did not error
-			require.NoError(t, state.initWatches())
-
 			// get the initial configuration snapshot
 			snap := state.initialConfigSnapshot()
+
+			// ensure the initial watch setup did not error
+			require.NoError(t, state.initWatches(&snap))
 
 			//--------------------------------------------------------------------
 			//

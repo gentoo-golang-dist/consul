@@ -115,3 +115,55 @@ func TestServiceName_String(t *testing.T) {
 		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", &sn))
 	})
 }
+
+func TestIntention_HasWildcardSource(t *testing.T) {
+	t.Run("double wildcard", func(t *testing.T) {
+		ixn := Intention{
+			SourceName: WildcardSpecifier,
+			SourceNS:   WildcardSpecifier,
+		}
+		require.True(t, ixn.HasWildcardSource())
+	})
+
+	t.Run("single wildcard", func(t *testing.T) {
+		ixn := Intention{
+			SourceName: "web",
+			SourceNS:   WildcardSpecifier,
+		}
+		require.False(t, ixn.HasWildcardSource())
+	})
+
+	t.Run("false", func(t *testing.T) {
+		ixn := Intention{
+			SourceName: "web",
+			SourceNS:   "frontend",
+		}
+		require.False(t, ixn.HasWildcardDestination())
+	})
+}
+
+func TestIntention_HasWildcardDestination(t *testing.T) {
+	t.Run("double wildcard", func(t *testing.T) {
+		ixn := Intention{
+			DestinationName: WildcardSpecifier,
+			DestinationNS:   WildcardSpecifier,
+		}
+		require.True(t, ixn.HasWildcardDestination())
+	})
+
+	t.Run("single wildcard", func(t *testing.T) {
+		ixn := Intention{
+			DestinationName: "web",
+			DestinationNS:   WildcardSpecifier,
+		}
+		require.False(t, ixn.HasWildcardDestination())
+	})
+
+	t.Run("false", func(t *testing.T) {
+		ixn := Intention{
+			DestinationName: "web",
+			DestinationNS:   "frontend",
+		}
+		require.False(t, ixn.HasWildcardDestination())
+	})
+}

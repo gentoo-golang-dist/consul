@@ -366,6 +366,14 @@ func (hc *HealthCheck) Validate() error {
 	return nil
 }
 
+func (t *Intention) HasWildcardSource() bool {
+	return t.SourceName == WildcardSpecifier && t.SourceNS == WildcardSpecifier
+}
+
+func (t *Intention) HasWildcardDestination() bool {
+	return t.DestinationName == WildcardSpecifier && t.DestinationNS == WildcardSpecifier
+}
+
 func enterpriseRequestType(m MessageType) (string, bool) {
 	s, ok := requestTypeEnterpriseStrings[m]
 	return s, ok
