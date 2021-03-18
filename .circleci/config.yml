@@ -1347,6 +1347,7 @@ jobs:
     docker:
       - image: hashicorp/terraform:latest
     environment:
+      <<: *ENVIRONMENT
       AWS_DEFAULT_REGION: us-east-2
       BUCKET: consul-ci-load-tests
     steps:
