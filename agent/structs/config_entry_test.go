@@ -1566,6 +1566,7 @@ func TestServiceConfigEntry_Normalize(t *testing.T) {
 					},
 					UpstreamDefaults: &UpstreamConfig{ConnectTimeoutMs: -20},
 				},
+				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
 			expect: ServiceConfigEntry{
 				Kind: ServiceDefaults,
