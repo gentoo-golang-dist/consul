@@ -1531,8 +1531,9 @@ func TestServiceConfigEntry_Normalize(t *testing.T) {
 				Name: "web",
 			},
 			expect: ServiceConfigEntry{
-				Kind: ServiceDefaults,
-				Name: "web",
+				Kind:           ServiceDefaults,
+				Name:           "web",
+				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
 		},
 		{
@@ -1543,9 +1544,10 @@ func TestServiceConfigEntry_Normalize(t *testing.T) {
 				Protocol: "PrOtoCoL",
 			},
 			expect: ServiceConfigEntry{
-				Kind:     ServiceDefaults,
-				Name:     "web",
-				Protocol: "protocol",
+				Kind:           ServiceDefaults,
+				Name:           "web",
+				Protocol:       "protocol",
+				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
 		},
 		{
@@ -1582,6 +1584,7 @@ func TestServiceConfigEntry_Normalize(t *testing.T) {
 						ConnectTimeoutMs: 5000,
 					},
 				},
+				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
 		},
 	}
