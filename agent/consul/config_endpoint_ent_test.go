@@ -1027,8 +1027,8 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 			"foo":      int64(1),
 			"protocol": "http",
 		},
-		UpstreamIDConfigs: structs.UpstreamConfigs{
-			structs.UpstreamConfig{
+		UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
+			structs.OpaqueUpstreamConfig{
 				Upstream: upstreamSid,
 				Config: map[string]interface{}{
 					"protocol": "grpc",
