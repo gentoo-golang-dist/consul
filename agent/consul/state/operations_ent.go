@@ -5,9 +5,10 @@ package state
 import (
 	"strings"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/go-memdb"
 )
 
 func (s *Store) DeleteLockDelayNamespace(ns string) {
@@ -24,6 +25,7 @@ func firstWatchWithTxn(tx ReadTxn,
 	return tx.FirstWatch(table, index, entMeta.NamespaceOrDefault(), idxVal)
 }
 
+// TODO: remove once all indexes are converted
 func firstWatchCompoundWithTxn(tx ReadTxn,
 	table, index string, entMeta *structs.EnterpriseMeta, idxVals ...interface{}) (<-chan struct{}, interface{}, error) {
 	args := []interface{}{entMeta.NamespaceOrDefault()}

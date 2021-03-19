@@ -199,6 +199,45 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 
 func testIndexerTableServices() map[string]indexerTestCase {
 	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: NodeServiceQuery{
+					Node:           "NoDeId",
+					Service:        "SeRvIcE",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00nodeid\x00service\x00"),
+			},
+			write: indexValue{
+				source: &structs.ServiceNode{
+					Node:           "NoDeId",
+					ServiceID:      "SeRviCe",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00nodeid\x00service\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   (*structs.EnterpriseMeta)(nil),
+					expected: []byte("default\x00"),
+				},
+				{
+					source:   structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+					expected: nil,
+				},
+				{
+					source:   structs.EnterpriseMeta{Namespace: "Ns1"},
+					expected: []byte("ns1\x00"),
+				},
+				{
+					source: Query{
+						Value:          "NoDeId",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					},
+					expected: []byte("ns1\x00nodeid\x00"),
+				},
+			},
+		},
 		indexNode: {
 			read: indexValue{
 				source: Query{
@@ -1710,9 +1749,9 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeService", func(t *testing.T) {
 		t.Run("wildcard-no-service-found", func(t *testing.T) {
-			_, service, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMeta())
-			require.NoError(t, err)
-			require.Nil(t, service)
+			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMeta())
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 		t.Run("found", func(t *testing.T) {
 			_, service, err := s.NodeService("test-node", "redis", &fooMeta)
