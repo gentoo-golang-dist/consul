@@ -85,6 +85,10 @@ func namespacedIndexEntryName(ns string, entry string) string {
 	return fmt.Sprintf("namespace.%s:%s", ns, entry)
 }
 
+func tenantIndexEntryName(tenant string, entry string) string {
+	return fmt.Sprintf("tenant.%s:%s", tenant, entry)
+}
+
 func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	ns := entMeta.NamespaceOrDefault()
 

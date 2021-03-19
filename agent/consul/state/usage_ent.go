@@ -51,7 +51,8 @@ func compileEnterpriseUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error
 	namespaceInstances := make(map[string]int)
 	namespaceServices := make(map[string]int)
 
-	_, namespaces, err := namespaceListTxn(tx, nil)
+	// todo(tenants): Make this function tenant-aware
+	_, namespaces, err := namespaceListTxn(tx, nil, nil)
 	if err != nil {
 		return ServiceUsage{}, err
 	}

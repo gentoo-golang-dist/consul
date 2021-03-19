@@ -125,14 +125,14 @@ func TestStateStore_Tenant_List(t *testing.T) {
 	require.ElementsMatch(t, tenantNames, []string{"no-acls", "foo", "bar"})
 }
 
-// todo(kyhavlov): update for deferred deletion
+// todo(tenants): update for deferred deletion
 func TestStateStore_Tenant_Delete(t *testing.T) {
 	s := testTenantStore(t)
 
 	err := s.TenantDelete(9, "no-acls")
 	require.NoError(t, err)
 
-	_, ns, err := s.NamespaceRead(nil, "no-acls")
+	_, ns, err := s.TenantRead(nil, "no-acls")
 	require.NoError(t, err)
 	require.Nil(t, ns)
 }

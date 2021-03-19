@@ -130,7 +130,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name:           "web",
-								EnterpriseMeta: EnterpriseMeta{"frontend"},
+								EnterpriseMeta: EnterpriseMeta{Namespace: "frontend"},
 							},
 							{
 								Name: "db",
@@ -143,7 +143,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name:           "mysql",
-								EnterpriseMeta: EnterpriseMeta{"ops"},
+								EnterpriseMeta: EnterpriseMeta{Namespace: "ops"},
 							},
 						},
 					},
@@ -213,7 +213,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						CertFile:       "/etc/payments/cert.pem",
 						KeyFile:        "/etc/payments/tls.key",
 						SNI:            "mydomain",
-						EnterpriseMeta: EnterpriseMeta{"finance"},
+						EnterpriseMeta: EnterpriseMeta{Namespace: "finance"},
 					},
 					{
 						Name:     "*",
@@ -302,36 +302,36 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 			expect: &ServiceIntentionsConfigEntry{
 				Kind:           "service-intentions",
 				Name:           "web",
-				EnterpriseMeta: EnterpriseMeta{"bizdev"},
+				EnterpriseMeta: EnterpriseMeta{Namespace: "bizdev"},
 				Sources: []*SourceIntention{
 					{
 						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{"default"},
+						EnterpriseMeta: EnterpriseMeta{Namespace: "default"},
 						Action:         "deny",
 						Type:           "consul",
 						Description:    "foo desc",
 					},
 					{
 						Name:           "bar",
-						EnterpriseMeta: EnterpriseMeta{"search"},
+						EnterpriseMeta: EnterpriseMeta{Namespace: "search"},
 						Action:         "allow",
 						Description:    "bar desc",
 					},
 					{
 						Name:           "gir",
-						EnterpriseMeta: EnterpriseMeta{""},
+						EnterpriseMeta: EnterpriseMeta{Namespace: ""},
 						Action:         "allow",
 						Description:    "gir desc",
 					},
 					{
 						Name:           "*",
-						EnterpriseMeta: EnterpriseMeta{""},
+						EnterpriseMeta: EnterpriseMeta{Namespace: ""},
 						Action:         "deny",
 						Description:    "wild desc",
 					},
 					{
 						Name:           "*",
-						EnterpriseMeta: EnterpriseMeta{"*"},
+						EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
 						Action:         "allow",
 						Description:    "double wild desc",
 					},
@@ -361,7 +361,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 			expect: &ServiceIntentionsConfigEntry{
 				Kind:           "service-intentions",
 				Name:           "*",
-				EnterpriseMeta: EnterpriseMeta{"bizdev"},
+				EnterpriseMeta: EnterpriseMeta{Namespace: "bizdev"},
 				Sources: []*SourceIntention{
 					{
 						Name:   "foo",
@@ -393,7 +393,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 			expect: &ServiceIntentionsConfigEntry{
 				Kind:           "service-intentions",
 				Name:           "*",
-				EnterpriseMeta: EnterpriseMeta{"*"},
+				EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
 				Sources: []*SourceIntention{
 					{
 						Name:   "foo",

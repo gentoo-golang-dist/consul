@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 // addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
@@ -270,4 +271,102 @@ func (index *namespaceWildcardIndex) FromArgs(args ...interface{}) ([]byte, erro
 
 func (index *namespaceWildcardIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
 	return index.namespaceIndex.PrefixFromArgs(args...)
+}
+
+// addTenantIndex prepends a tenantIndex to the slice of indexes.
+// If the indexer is a memdb.CompoundIndex or memdb.CompoundMultiIndex a
+// tenantIndex is prepended.
+// If the indexer implements memdb.MultiIndexer, a new CompoundMultiIndex will
+// be created so that the tenantIndex can be prepended.
+// Otherwise, a new CompoundIndex will be created so that the
+// tenantIndex can be prepended.
+func addTenantIndex(schema *memdb.IndexSchema) {
+	indexer := schema.Indexer
+	switch i := indexer.(type) {
+	case *memdb.CompoundIndex:
+		i.Indexes = append([]memdb.Indexer{&tenantIndex{}}, i.Indexes...)
+	case *memdb.CompoundMultiIndex:
+		i.Indexes = append([]memdb.Indexer{&tenantIndex{}}, i.Indexes...)
+	case memdb.MultiIndexer:
+		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&tenantIndex{}, indexer}}
+	default:
+		schema.Indexer = &memdb.CompoundIndex{Indexes: []memdb.Indexer{&tenantIndex{}, i}}
+	}
+}
+
+// tenantIndex is a memdb.SingleIndexer which indexes all items by their
+// tenant name.
+//
+// By default the tenant name is read from the field Tenant. To specify
+// a different field set fieldName to the name of the field.
+type tenantIndex struct {
+	fieldName string
+}
+
+func (index *tenantIndex) FromObject(obj interface{}) (bool, []byte, error) {
+	v := reflect.ValueOf(obj)
+	v = reflect.Indirect(v) // Dereference the pointer if any
+
+	fieldName := "Tenant"
+	if index != nil && index.fieldName != "" {
+		fieldName = index.fieldName
+	}
+
+	// We embed the EnterpriseMeta struct in others
+	fv := v.FieldByName(fieldName)
+	isPtr := fv.Kind() == reflect.Ptr
+	fv = reflect.Indirect(fv)
+	if !isPtr && !fv.IsValid() {
+		return false, nil,
+			fmt.Errorf("field '%s' for %#v is invalid %v ", fieldName, obj, isPtr)
+	}
+
+	// if its a pointer and nil then default it
+	tenant := ""
+	if !isPtr || fv.IsValid() {
+		tenant = fv.String()
+	}
+
+	if tenant == "" {
+		tenant = pbtenant.DefaultName
+	} else {
+		// ensure its lower case - not needed for the default case as its already correct
+		tenant = strings.ToLower(tenant)
+	}
+
+	// Add the null character as a terminator
+	tenant += "\x00"
+	return true, []byte(tenant), nil
+}
+
+func (index *tenantIndex) FromArgs(args ...interface{}) ([]byte, error) {
+	if len(args) != 1 {
+		return nil, fmt.Errorf("must provide only a single argument")
+	}
+	tenant, ok := args[0].(string)
+	if !ok {
+		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
+	}
+
+	if tenant == "" {
+		tenant = pbtenant.DefaultName
+	}
+
+	tenant = strings.ToLower(tenant)
+
+	// Add the null character as a terminator
+	tenant += "\x00"
+	return []byte(tenant), nil
+}
+
+func (index *tenantIndex) PrefixFromArgs(args ...interface{}) ([]byte, error) {
+	if len(args) != 1 {
+		return nil, fmt.Errorf("must provide only a single argument")
+	}
+	tenant, ok := args[0].(string)
+	if !ok {
+		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
+	}
+
+	return []byte(strings.ToLower(tenant)), nil
 }
