@@ -4,4 +4,4 @@ package pbcommon
 
 import "github.com/hashicorp/consul/acl"
 
-var DefaultEnterpriseMeta = EnterpriseMeta{Namespace: acl.DefaultNamespaceName}
+var DefaultEnterpriseMeta = EnterpriseMeta{Tenant: acl.DefaultTenantName, Namespace: acl.DefaultNamespaceName}

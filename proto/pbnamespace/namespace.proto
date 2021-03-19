@@ -66,6 +66,10 @@ message NamespaceReadRequest {
    // requests.
    common.QueryOptions QueryOptions = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // EnterpriseMeta is the Consul Enterprise specific metadata
+   common.EnterpriseMeta EnterpriseMeta = 4
+      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
 }
 
 // NamespaceDeleteRequest is the RPC request struct to be passed to the
@@ -83,6 +87,10 @@ message NamespaceDeleteRequest {
    // we implemented some interfaces on to enable RPC routing.
    common.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // EnterpriseMeta is the Consul Enterprise specific metadata
+   common.EnterpriseMeta EnterpriseMeta = 4
+      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
 }
 
 // NamespaceListRequest is the RPC request struct to be passed to the
@@ -92,6 +100,8 @@ message NamespaceListRequest {
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
    common.QueryOptions QueryOptions = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.EnterpriseMeta EnterpriseMeta = 3
+      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
 }
 
 // NamespaceResponse is the type to return from the Read RPC. It
@@ -139,6 +149,10 @@ message NamespaceDeletionStatusUpdate {
    // we implemented some interfaces on to enable RPC routing.
    common.WriteRequest WriteRequest = 5
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // EnterpriseMeta is the Consul Enterprise specific metadata
+   common.EnterpriseMeta EnterpriseMeta = 6
+      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
 }
 
 
@@ -205,6 +219,10 @@ message Namespace {
    // This is nullable so that we can omit if empty when encoding in JSON
    google.protobuf.Timestamp DeletedAt = 5 [(gogoproto.stdtime) = true];
 
+   // EnterpriseMeta is the Consul Enterprise specific metadata
+   common.EnterpriseMeta EnterpriseMeta = 8
+      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+
    // CreateIndex is the Raft index at which the Namespace was created
    uint64 CreateIndex = 6
       [(gogoproto.moretags) = "bexpr:\"-\""];
@@ -226,7 +244,11 @@ message NamespaceDeletionStatus {
    // Statuses is a map of datacenter name to deletion status for that
    // datacenter.
    map<string, NamespaceDatacenterDeletionStatus> Statuses = 3;
-   
+
+   // EnterpriseMeta is the Consul Enterprise specific metadata
+   common.EnterpriseMeta EnterpriseMeta = 6
+      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+
    // CreateIndex is the Raft index at which the Namespace was created
    uint64 CreateIndex = 4
       [(gogoproto.moretags) = "bexpr:\"-\""];
