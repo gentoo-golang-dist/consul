@@ -85,7 +85,7 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 
 	// Wait for it to replicate
 	retry.Run(t, func(r *retry.R) {
-		_, n, err := s2.fsm.State().NamespaceRead(nil, "foo")
+		_, n, err := s2.fsm.State().NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
 		require.Nil(r, err)
 		require.NotNil(r, n)
 	})

@@ -22,7 +22,8 @@ var (
 )
 
 func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.Namespace, error) {
-	index, ns, err := s.fsm.State().NamespaceRead(nil, nsName)
+	// todo(kyhavlov): update for tenants when incorporating ACLs
+	index, ns, err := s.fsm.State().NamespaceRead(nil, nsName, structs.DefaultEnterpriseMeta())
 	if err != nil {
 		return true, nil, err
 	} else if ns != nil {

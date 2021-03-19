@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbservice"
+	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 type NamespaceExistenceError struct {
@@ -327,7 +328,8 @@ func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterprise
 }
 
 func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
-	iter, err := tx.Get(tableNamespace, "deleted", true)
+	// todo(tenants): pass the tenant here when handling deferred deletion
+	iter, err := tx.Get(tableNamespace, "deleted", pbtenant.DefaultName, true)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
 	}

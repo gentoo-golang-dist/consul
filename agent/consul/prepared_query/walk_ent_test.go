@@ -2,4 +2,7 @@
 
 package prepared_query
 
-var entMetaWalkFields = []string{".Namespace:default"}
+var entMetaWalkFields = []string{
+	".Namespace:default",
+	".Tenant:",
+}

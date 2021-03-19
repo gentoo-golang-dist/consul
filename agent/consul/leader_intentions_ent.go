@@ -37,7 +37,7 @@ func migrateIntentionsToConfigEntries(ixns structs.Intentions) []*structs.Servic
 
 func (s *Server) filterMigratedLegacyIntentions(entries []structs.ConfigEntry) ([]structs.ConfigEntry, error) {
 	// Compile a list of all of the namespaces that actually exist.
-	_, namespaces, err := s.fsm.State().NamespaceList(nil)
+	_, namespaces, err := s.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 	if err != nil {
 		return nil, err
 	}

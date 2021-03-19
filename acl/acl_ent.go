@@ -5,6 +5,7 @@ package acl
 import "github.com/hashicorp/consul/sentinel"
 
 const (
+	DefaultTenantName    = ""
 	DefaultNamespaceName = "default"
 )
 

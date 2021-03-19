@@ -56,7 +56,7 @@ func (s *Server) initLeaderNamespaces() error {
 		return nil
 	}
 
-	_, ns, err := s.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName)
+	_, ns, err := s.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName, structs.DefaultEnterpriseMeta())
 	if err != nil {
 		return fmt.Errorf("failed to lookup the builtin %q namespace: %v", pbnamespace.DefaultName, err)
 	}
@@ -106,6 +106,7 @@ func (s *Server) stopNamespaceReplication() {
 }
 
 func (s *Server) startNamespaceDeferredDeletion() {
+	// todo(tenants): add deferred deletions for tenants
 	s.leaderRoutineManager.Start(namespaceDeletionRoutineName, s.runNamespaceDeletions)
 }
 
@@ -173,7 +174,8 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 }
 
 func (r *NamespaceIndexReplicator) FetchLocal() (int, interface{}, error) {
-	_, local, err := r.srv.fsm.State().NamespaceList(nil)
+	// Only replicate namespaces in the default tenant for now.
+	_, local, err := r.srv.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 	if err != nil {
 		return 0, nil, err
 	}
@@ -455,7 +457,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 
 	if inPrimaryDC {
 		// ensure the Primary waits for all secondaries to complete their deletion
-		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, name)
+		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, name, structs.DefaultEnterpriseMeta())
 		if err != nil {
 			namespaceLogger.Error("Failed to retrieve secondary datacenter deletion statuses for namespace", "error", err)
 			return

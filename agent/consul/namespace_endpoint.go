@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbservice"
 	memdb "github.com/hashicorp/go-memdb"
 )
 
@@ -58,7 +59,8 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			index, ns, err := state.NamespaceRead(ws, nsName)
+			entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
+			index, ns, err := state.NamespaceRead(ws, nsName, &entMeta)
 			if err != nil {
 				return err
 			}
@@ -110,7 +112,8 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	state := n.srv.fsm.State()
-	_, existing, err := state.NamespaceRead(nil, req.Namespace.Name)
+	entMeta := pbservice.EnterpriseMetaToStructs(req.Namespace.EnterpriseMeta)
+	_, existing, err := state.NamespaceRead(nil, req.Namespace.Name, &entMeta)
 	if err != nil {
 		return err
 	}
@@ -219,7 +222,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name))
 
-	_, ns, err := n.srv.fsm.State().NamespaceRead(nil, req.Namespace.Name)
+	_, ns, err := n.srv.fsm.State().NamespaceRead(nil, req.Namespace.Name, &entMeta)
 	if err != nil {
 		return fmt.Errorf("Failed namespace lookup after applying the write request: %v", err)
 	}
@@ -263,7 +266,8 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	state := n.srv.fsm.State()
-	_, existing, err := state.NamespaceRead(nil, nsName)
+	entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
+	_, existing, err := state.NamespaceRead(nil, nsName, &entMeta)
 	if err != nil {
 		return err
 	}
@@ -328,7 +332,8 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			index, namespaces, err := state.NamespaceList(ws)
+			entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
+			index, namespaces, err := state.NamespaceList(ws, &entMeta)
 			if err != nil {
 				return err
 			}
@@ -368,7 +373,8 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	}
 
 	state := n.srv.fsm.State()
-	_, existing, err := state.NamespaceDeletionStatus(nil, nsName)
+	entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
+	_, existing, err := state.NamespaceDeletionStatus(nil, nsName, &entMeta)
 	if err != nil {
 		return err
 	}

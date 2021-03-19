@@ -123,7 +123,7 @@ func TestLeader_CreateDefaultNamespace(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	_, ns, err := s1.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName)
+	_, ns, err := s1.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName, structs.DefaultEnterpriseMeta())
 
 	require.NoError(t, err)
 	require.NotNil(t, ns)
@@ -224,7 +224,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	// wait for the namespace to actually be deleted
 	retry.Run(t, func(r *retry.R) {
-		_, ns, err := srv.fsm.State().NamespaceRead(nil, "foo")
+		_, ns, err := srv.fsm.State().NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
 		require.NoError(r, err)
 		require.Nil(r, ns)
 	})
@@ -373,9 +373,9 @@ func TestReplication_Namespaces(t *testing.T) {
 	require.NoError(t, s1.RPC("Namespace.Write", &args, &out))
 
 	checkSame := func(t *retry.R, expectedNamespaces int) error {
-		_, remote, err := s1.fsm.State().NamespaceList(nil)
+		_, remote, err := s1.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 		require.NoError(t, err)
-		_, local, err := s2.fsm.State().NamespaceList(nil)
+		_, local, err := s2.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 		require.NoError(t, err)
 
 		require.Len(t, local, expectedNamespaces)
@@ -436,7 +436,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
 		checkSame(r, 52)
-		_, local, err := s2.fsm.State().NamespaceList(nil)
+		_, local, err := s2.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 		require.NoError(r, err)
 		deletedCount := 0
 		for _, ns := range local {

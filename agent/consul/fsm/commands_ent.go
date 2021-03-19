@@ -106,5 +106,5 @@ func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) inter
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "deletion-status-update"}})
 
-	return c.state.NamespaceDeletionStatusUpdate(index, req.Name, req.UpdatedDatacenter, &req.Status)
+	return c.state.NamespaceDeletionStatusUpdate(index, req.Name, structs.DefaultEnterpriseMeta(), req.UpdatedDatacenter, &req.Status)
 }

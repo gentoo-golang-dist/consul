@@ -195,7 +195,7 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	}, true))
 
 	// actually delete the "bar" namespace"
-	require.NoError(t, fsm.state.NamespaceDelete(28, "bar"))
+	require.NoError(t, fsm.state.NamespaceDelete(28, "bar", structs.DefaultEnterpriseMeta()))
 
 	// Create the new snapshot
 	snap, err := fsm.Snapshot()
@@ -365,12 +365,12 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.Equal(lic.Signed, licRestored.Signed)
 
 	// Verify namespace is restored
-	_, nsRestored, err := fsm2.state.NamespaceRead(nil, "foo")
+	_, nsRestored, err := fsm2.state.NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
 	req.NoError(err)
 	req.NotNil(nsRestored)
 	req.Equal("foo", nsRestored.Name)
 
-	idx, _, _ := fsm2.state.NamespaceRead(nil, "doesnt-exist")
+	idx, _, _ := fsm2.state.NamespaceRead(nil, "doesnt-exist", structs.DefaultEnterpriseMeta())
 	req.Equal(uint64(25), idx)
 
 	// Verify tenant is restored

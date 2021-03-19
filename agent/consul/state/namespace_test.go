@@ -597,7 +597,7 @@ func TestStateStore_Namespace_Delete(t *testing.T) {
 		require.Equal(t, uint64(9), idx)
 		require.Nil(t, ns)
 	})
-	t.Run("default-tenant", func(t *testing.T) {
+	t.Run("foo-tenant", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
 

@@ -448,14 +448,14 @@ func waitForNamespaces(t *testing.T, servers ...*Server) {
 	}
 
 	retry.Run(t, func(t *retry.R) {
-		_, first, err := servers[0].fsm.State().NamespaceList(nil)
+		_, first, err := servers[0].fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 		require.NoError(t, err)
 
 		expect := len(first)
 
 		for i := 1; i < len(servers); i++ {
 			srv := servers[i]
-			_, next, err := srv.fsm.State().NamespaceList(nil)
+			_, next, err := srv.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
 			require.NoError(t, err)
 			require.Len(t, next, expect, "namespace count mismatch between %q (n=%d) and %q (n=%d)",
 				servers[0].config.Datacenter, expect,
