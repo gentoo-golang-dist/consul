@@ -41,10 +41,6 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	// take the namespace into account.
 }
 
-func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexPolicies])
-}
-
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexAuthMethod])
 
@@ -91,6 +87,28 @@ func indexNameFromACLRole(raw interface{}) ([]byte, error) {
 	b.String(p.EnterpriseMeta.NamespaceOrDefault())
 	b.String(strings.ToLower(p.Name))
 	return b.Bytes(), nil
+}
+
+func multiIndexPolicyFromACLRole(raw interface{}) ([][]byte, error) {
+	role, ok := raw.(*structs.ACLRole)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ACLRole index", raw)
+	}
+
+	count := len(role.Policies)
+	if count == 0 {
+		return nil, errMissingValueForIndex
+	}
+
+	vals := make([][]byte, 0, count)
+	for _, link := range role.Policies {
+		var b indexBuilder
+		b.String(role.EnterpriseMeta.NamespaceOrDefault())
+		b.String(strings.ToLower(link.ID))
+		vals = append(vals, b.Bytes())
+	}
+
+	return vals, nil
 }
 
 func policyNamespaceIndexName(ns string) string {
@@ -408,19 +426,6 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 
 	// no match so make it look like the role doesn't exist
 	return nil, nil, nil
-}
-
-func aclRoleListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// this just doesn't make sense as policies must be in the same namespace as the role.
-		// so get the policy and then make the role list request with the namespace of that policy
-		return nil, fmt.Errorf("Cannot list roles by linked policy with the wildcard namespace specifier")
-	}
-	// if the namespace is the wildcard that will also be handled as the policies index uses
-	// the NamespaceMultiIndex instead of the NamespaceIndex
-	return tx.Get(tableACLRoles, indexPolicies, entMeta.NamespaceOrDefault(), policy)
 }
 
 func aclRoleDeleteWithRole(tx WriteTxn, role *structs.ACLRole, idx uint64) error {

@@ -82,17 +82,17 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 		},
 		indexPolicies: {
 			read: indexValue{
-				source: []interface{}{
-					"Ns1",
-					"PolicyId1",
+				source: Query{
+					Value:          "PolicyId1",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00PolicyId1\x00"),
+				expected: []byte("ns1\x00policyid1\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ns1\x00PolicyId1\x00"),
-					[]byte("ns1\x00PolicyId2\x00"),
+					[]byte("ns1\x00policyid1\x00"),
+					[]byte("ns1\x00policyid2\x00"),
 				},
 			},
 		},
@@ -913,7 +913,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		// Should not be able to list by policy with wildcard
 		_, _, err := s.ACLRoleList(nil, testPolicyID_A, &structs.EnterpriseMeta{Namespace: "*"})
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "Cannot list roles by linked policy with the wildcard namespace specifier")
+		require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 
 		// list the entries in the default namespace
 		idx, roles, err := s.ACLRoleList(nil, testPolicyID_C, &structs.EnterpriseMeta{Namespace: "default"})

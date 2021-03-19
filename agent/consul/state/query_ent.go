@@ -11,11 +11,16 @@ import (
 )
 
 // indexFromQuery builds an index key where Query.Value is lowercase, and is
-// a required value.
+// a required value. An error is returned if the namespace is the wildcard
+// namespace.
 func indexFromQuery(arg interface{}) ([]byte, error) {
 	q, ok := arg.(Query)
 	if !ok {
 		return nil, fmt.Errorf("unexpected type %T for Query index", arg)
+	}
+
+	if q.EnterpriseMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return nil, fmt.Errorf("cannot query using wildcard namespace")
 	}
 
 	var b indexBuilder
