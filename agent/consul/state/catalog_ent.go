@@ -59,32 +59,6 @@ func indexFromNodeServiceQuery(arg interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
-	var b indexBuilder
-	switch v := arg.(type) {
-	case *structs.EnterpriseMeta:
-		if v != nil && v.Namespace == pbnamespace.WildcardName {
-			return nil, nil
-		}
-
-		b.String(v.NamespaceOrDefault())
-		return b.Bytes(), nil
-	case structs.EnterpriseMeta:
-		if v.Namespace == pbnamespace.WildcardName {
-			return nil, nil
-		}
-
-		b.String(v.NamespaceOrDefault())
-		return b.Bytes(), nil
-	case Query:
-		b.String(v.NamespaceOrDefault())
-		b.String(strings.ToLower(v.Value))
-		return b.Bytes(), nil
-	}
-
-	return nil, fmt.Errorf("unexpected type %T for NodeServiceQuery prefix index", arg)
-}
-
 func indexFromNode(raw interface{}) ([]byte, error) {
 	n, ok := raw.(*structs.Node)
 	if !ok {
