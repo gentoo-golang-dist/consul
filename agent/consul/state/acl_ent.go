@@ -104,7 +104,11 @@ func multiIndexPolicyFromACLRole(raw interface{}) ([][]byte, error) {
 	for _, link := range role.Policies {
 		var b indexBuilder
 		b.String(role.EnterpriseMeta.NamespaceOrDefault())
-		b.String(strings.ToLower(link.ID))
+		v, err := uuidStringToBytes(link.ID)
+		if err != nil {
+			return nil, err
+		}
+		b.Raw(v)
 		vals = append(vals, b.Bytes())
 	}
 
