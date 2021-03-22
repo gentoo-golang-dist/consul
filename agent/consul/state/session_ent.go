@@ -200,14 +200,14 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 	// Go over the session checks and ensure they exist.
 	for _, checkID := range session.Checks {
 		// first check for a check within the sessions namespace
-		_, check, err := tx.FirstWatch(tableChecks, indexID, NodeCheckID{EnterpriseMeta: session.EnterpriseMeta, Node: session.Node, CheckID: string(checkID)})
+		check, err := tx.First(tableChecks, indexID, NodeCheckID{EnterpriseMeta: session.EnterpriseMeta, Node: session.Node, CheckID: string(checkID)})
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}
 
 		if check == nil {
 			// fallback to looking for a node check
-			_, raw, err := tx.FirstWatch(tableChecks, indexID, NodeCheckID{EnterpriseMeta: *structs.DefaultEnterpriseMeta(), Node: session.Node, CheckID: string(checkID)})
+			raw, err := tx.First(tableChecks, indexID, NodeCheckID{EnterpriseMeta: *structs.DefaultEnterpriseMeta(), Node: session.Node, CheckID: string(checkID)})
 			if err != nil {
 				return fmt.Errorf("failed check lookup: %s", err)
 			}
@@ -238,7 +238,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 		}
 		entMeta := structs.EnterpriseMeta{Namespace: ns}
 
-		_, check, err := tx.FirstWatch(tableChecks, indexID, NodeCheckID{EnterpriseMeta: entMeta, Node: session.Node, CheckID: serviceCheck.ID})
+		check, err := tx.First(tableChecks, indexID, NodeCheckID{EnterpriseMeta: entMeta, Node: session.Node, CheckID: serviceCheck.ID})
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}
@@ -255,7 +255,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 
 	// Go over the node checks and ensure they exist.
 	for _, checkID := range session.NodeChecks {
-		_, raw, err := tx.FirstWatch(tableChecks, indexID, NodeCheckID{EnterpriseMeta: *structs.DefaultEnterpriseMeta(), Node: session.Node, CheckID: checkID})
+		raw, err := tx.First(tableChecks, indexID, NodeCheckID{EnterpriseMeta: *structs.DefaultEnterpriseMeta(), Node: session.Node, CheckID: checkID})
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}
