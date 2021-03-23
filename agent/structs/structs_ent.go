@@ -20,6 +20,7 @@ const (
 	NamespaceDeleteRequestType                     = 66
 	NamespaceDeletionStatusRequestType             = 67
 	LicenseDeleteRequestType                       = 68
+	TenantWriteRequestType                         = 69
 )
 
 var requestTypeEnterpriseStrings = map[MessageType]string{
@@ -28,6 +29,7 @@ var requestTypeEnterpriseStrings = map[MessageType]string{
 	NamespaceDeleteRequestType:         "NamespaceDelete",
 	NamespaceDeletionStatusRequestType: "NamespaceDeletionStatus",
 	LicenseDeleteRequestType:           "LicenseDelete",
+	TenantWriteRequestType:             "Tenant",
 }
 
 // EnterpriseMeta contains common Consul Enterprise specific metadata

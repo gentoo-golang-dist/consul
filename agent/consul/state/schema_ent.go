@@ -10,6 +10,7 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 		licenseTableSchema,
 		namespaceDeletionsTableSchema,
 		namespaceTableSchema,
+		tenantTableSchema,
 	)
 
 	for _, table := range db.Tables {

@@ -200,6 +200,10 @@ table=system-metadata
   index=id unique
     indexer=github.com/hashicorp/go-memdb.StringFieldIndex Field=Key Lowercase=true
 
+table=tenant
+  index=id unique
+    indexer=github.com/hashicorp/go-memdb.StringFieldIndex Field=Name Lowercase=true
+
 table=tombstones
   index=id unique
     indexer=github.com/hashicorp/go-memdb.CompoundIndex Indexes=[github.com/hashicorp/go-memdb.StringFieldIndex Field=Namespace Lowercase=false, github.com/hashicorp/go-memdb.StringFieldIndex Field=Key Lowercase=false] AllowMissing=false
