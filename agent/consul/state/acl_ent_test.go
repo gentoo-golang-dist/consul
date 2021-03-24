@@ -46,6 +46,63 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 	}
 }
 
+func testIndexerTableACLRoles() map[string]indexerTestCase {
+	policyID1 := "123e4567-e89a-12d7-a456-426614174001"
+	policyID2 := "123e4567-e89a-12d7-a456-426614174002"
+	obj := &structs.ACLRole{
+		ID:             "123e4567-e89a-12d7-a456-426614174abc",
+		Name:           "RoLe",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		Policies: []structs.ACLRolePolicyLink{
+			{ID: policyID1}, {ID: policyID2},
+		},
+	}
+	encodedID := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x4a, 0xbc}
+	encodedPID1 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x01}
+	encodedPID2 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x02}
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source:   obj.ID,
+				expected: encodedID,
+			},
+			write: indexValue{
+				source:   obj,
+				expected: encodedID,
+			},
+		},
+		indexName: {
+			read: indexValue{
+				source: Query{
+					Value:          "RoLe",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00role\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00role\x00"),
+			},
+		},
+		indexPolicies: {
+			read: indexValue{
+				source: Query{
+					Value:          policyID1,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: append([]byte("ns1\x00"), encodedPID1...),
+			},
+			writeMulti: indexValueMulti{
+				source: obj,
+				expected: [][]byte{
+					append([]byte("ns1\x00"), encodedPID1...),
+					append([]byte("ns1\x00"), encodedPID2...),
+				},
+			},
+		},
+	}
+}
+
 const (
 	testRoleID_C = "8fb230ed-07d6-47c0-8379-83cf9a37a8c0"
 	testRoleID_D = "2f2c9c6c-e2a3-4014-8869-0e9ccfdfd7bb"
@@ -860,7 +917,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		// Should not be able to list by policy with wildcard
 		_, _, err := s.ACLRoleList(nil, testPolicyID_A, &structs.EnterpriseMeta{Namespace: "*"})
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "Cannot list roles by linked policy with the wildcard namespace specifier")
+		require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 
 		// list the entries in the default namespace
 		idx, roles, err := s.ACLRoleList(nil, testPolicyID_C, &structs.EnterpriseMeta{Namespace: "default"})

@@ -41,11 +41,6 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	// take the namespace into account.
 }
 
-func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexName])
-	addNamespaceIndex(table.Indexes[indexPolicies])
-}
-
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexAuthMethod])
 
@@ -76,6 +71,48 @@ func indexNameFromACLPolicy(raw interface{}) ([]byte, error) {
 	b.String(p.EnterpriseMeta.NamespaceOrDefault())
 	b.String(strings.ToLower(p.Name))
 	return b.Bytes(), nil
+}
+
+func indexNameFromACLRole(raw interface{}) ([]byte, error) {
+	p, ok := raw.(*structs.ACLRole)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ACLRole index", raw)
+	}
+
+	if p.Name == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(p.EnterpriseMeta.NamespaceOrDefault())
+	b.String(strings.ToLower(p.Name))
+	return b.Bytes(), nil
+}
+
+func multiIndexPolicyFromACLRole(raw interface{}) ([][]byte, error) {
+	role, ok := raw.(*structs.ACLRole)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ACLRole index", raw)
+	}
+
+	count := len(role.Policies)
+	if count == 0 {
+		return nil, errMissingValueForIndex
+	}
+
+	vals := make([][]byte, 0, count)
+	for _, link := range role.Policies {
+		var b indexBuilder
+		b.String(role.EnterpriseMeta.NamespaceOrDefault())
+		v, err := uuidStringToBytes(link.ID)
+		if err != nil {
+			return nil, err
+		}
+		b.Raw(v)
+		vals = append(vals, b.Bytes())
+	}
+
+	return vals, nil
 }
 
 func policyNamespaceIndexName(ns string) string {
@@ -352,12 +389,12 @@ func roleNamespaceIndexName(ns string) string {
 
 func aclRoleInsert(tx WriteTxn, role *structs.ACLRole) error {
 	// insert the role into memdb
-	if err := tx.Insert("acl-roles", role); err != nil {
+	if err := tx.Insert(tableACLRoles, role); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
 	}
 
 	// update the overall acl-roles index
-	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, "acl-roles"); err != nil {
+	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, tableACLRoles); err != nil {
 		return fmt.Errorf("failed updating acl roles index: %v", err)
 	}
 
@@ -370,11 +407,12 @@ func aclRoleInsert(tx WriteTxn, role *structs.ACLRole) error {
 }
 
 func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	watchCh, raw, err := tx.FirstWatch("acl-roles", "id", id)
+	watchCh, raw, err := tx.FirstWatch(tableACLRoles, indexID, id)
 	if err != nil {
 		return nil, nil, err
 	}
 
+	// TODO(domains):
 	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
@@ -394,43 +432,14 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 	return nil, nil, nil
 }
 
-func aclRoleGetByName(tx ReadTxn, name string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	// no need to manually check the namespace as the index will take care of it.
-	return tx.FirstWatch("acl-roles", "name", entMeta.NamespaceOrDefault(), name)
-}
-
-func aclRoleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// iterate through all roles in all namespaces
-		return tx.Get("acl-roles", "id")
-	} else {
-		return tx.Get("acl-roles", "name_prefix", ns, "")
-	}
-}
-
-func aclRoleListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// this just doesn't make sense as policies must be in the same namespace as the role.
-		// so get the policy and then make the role list request with the namespace of that policy
-		return nil, fmt.Errorf("Cannot list roles by linked policy with the wildcard namespace specifier")
-	}
-	// if the namespace is the wildcard that will also be handled as the policies index uses
-	// the NamespaceMultiIndex instead of the NamespaceIndex
-	return tx.Get("acl-roles", "policies", entMeta.NamespaceOrDefault(), policy)
-}
-
 func aclRoleDeleteWithRole(tx WriteTxn, role *structs.ACLRole, idx uint64) error {
 	// remove the role
-	if err := tx.Delete("acl-roles", role); err != nil {
+	if err := tx.Delete(tableACLRoles, role); err != nil {
 		return fmt.Errorf("failed deleting acl role: %v", err)
 	}
 
 	// update the overall acl-roles index
-	if err := indexUpdateMaxTxn(tx, idx, "acl-roles"); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tableACLRoles); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
@@ -449,7 +458,7 @@ func aclRoleMaxIndex(tx ReadTxn, role *structs.ACLRole, entMeta *structs.Enterpr
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "acl-roles")
+		return maxIndexTxn(tx, tableACLRoles)
 	} else {
 		return maxIndexTxn(tx, roleNamespaceIndexName(ns))
 	}

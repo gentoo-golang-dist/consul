@@ -21,8 +21,6 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 			addEnterpriseIndexTableChecks(table)
 		case tableACLTokens:
 			addEnterpriseIndexTableACLTokens(table)
-		case tableACLRoles:
-			addEnterpriseIndexTableACLRoles(table)
 		case tableACLBindingRules:
 			addEnterpriseIndexTableACLBindingRules(table)
 		case tableACLAuthMethods:
