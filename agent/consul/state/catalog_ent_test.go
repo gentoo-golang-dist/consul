@@ -15,7 +15,45 @@ import (
 )
 
 func testIndexerTableChecks() map[string]indexerTestCase {
+	obj := &structs.HealthCheck{
+		Node:           "NoDe",
+		ServiceID:      "SeRvIcE",
+		CheckID:        "CheckID",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+	}
+
 	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: NodeCheckQuery{
+					Node:           "NoDe",
+					CheckID:        "CheckId",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00node\x00checkid\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00node\x00checkid\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   structs.EnterpriseMeta{Namespace: "Ns1"},
+					expected: []byte("ns1\x00"),
+				},
+				{
+					source:   structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+					expected: nil,
+				},
+				{
+					source: Query{
+						Value:          "nOdE",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					},
+					expected: []byte("ns1\x00node\x00"),
+				},
+			},
+		},
 		indexNodeService: {
 			read: indexValue{
 				source: NodeServiceQuery{
@@ -26,11 +64,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				expected: []byte("ns1\x00node\x00service\x00"),
 			},
 			write: indexValue{
-				source: &structs.HealthCheck{
-					Node:           "NoDe",
-					ServiceID:      "SeRvIcE",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
-				},
+				source:   obj,
 				expected: []byte("ns1\x00node\x00service\x00"),
 			},
 		},
@@ -43,11 +77,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				expected: []byte("node\x00"),
 			},
 			write: indexValue{
-				source: &structs.HealthCheck{
-					Node:           "NoDe",
-					ServiceID:      "SeRvIcE",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
-				},
+				source:   obj,
 				expected: []byte("node\x00"),
 			},
 		},
