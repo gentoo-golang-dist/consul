@@ -12,10 +12,8 @@ import (
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/agent/uiserver"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -296,10 +294,8 @@ func isMachineEndpoint(endpoint string) bool {
 
 // uiTemplateDataTransform returns an optional uiserver.UIDataTransform to allow
 // altering UI data in enterprise.
-func (s *HTTPHandlers) uiTemplateDataTransform() uiserver.UIDataTransform {
-	return func(cfg *config.RuntimeConfig, data map[string]interface{}) error {
-		data["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, false, false) == nil
-		data["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, false, false) == nil
-		return nil
-	}
+func (s *HTTPHandlers) uiTemplateDataTransform(data map[string]interface{}) error {
+	data["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, false, false) == nil
+	data["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, false, false) == nil
+	return nil
 }
