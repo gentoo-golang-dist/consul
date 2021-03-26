@@ -314,6 +314,25 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				expected: []byte("ns1\x00connectname\x00"),
 			},
 		},
+		indexKind: {
+			read: indexValue{
+				source: []interface{}{
+					"Ns1",
+					"connect-proxy",
+				},
+				expected: []byte("ns1\x00connect-proxy\x00"),
+			},
+			writeMulti: indexValueMulti{
+				source: &structs.ServiceNode{
+					ServiceKind:    structs.ServiceKindConnectProxy,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: [][]byte{
+					[]byte("ns1\x00connect-proxy\x00"),
+					[]byte("*\x00connect-proxy\x00"),
+				},
+			},
+		},
 	}
 }
 
