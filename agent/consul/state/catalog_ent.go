@@ -18,8 +18,16 @@ func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 		prefixIndex: prefixIndexFromQuery,
 	}
 
-	addNamespaceIndex(table.Indexes[indexService])
-	addNamespaceIndex(table.Indexes[indexConnect])
+	table.Indexes[indexService].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
+		writeIndex: indexWithEnterpriseIndexable(indexServiceNameFromServiceNode),
+	}
+
+	table.Indexes[indexConnect].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
+		writeIndex: indexWithEnterpriseIndexable(indexConnectNameFromServiceNode),
+	}
+
 	addNamespaceWildcardIndex(table.Indexes[indexKind])
 }
 
@@ -191,16 +199,6 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 	} else {
 		return tx.Get(tableServices, indexID+"_prefix", Query{EnterpriseMeta: *entMeta, Value: node})
 	}
-}
-
-func catalogServiceNodeList(tx ReadTxn, name string, index string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return nil, fmt.Errorf("Cannot list nodes for a service with a wildcard namespace")
-	}
-
-	return tx.Get(tableServices, index, ns, name)
 }
 
 func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) (interface{}, error) {

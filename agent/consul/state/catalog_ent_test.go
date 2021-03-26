@@ -1723,7 +1723,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ConnectServiceNodes(nil, "api", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -1739,7 +1739,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceNodes(nil, "api", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -1755,7 +1755,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -2097,7 +2097,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, _, err := s.CheckServiceNodes(nil, "redis", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -2126,7 +2126,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, _, err := s.CheckServiceTagNodes(nil, "redis", []string{"connect"}, structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
