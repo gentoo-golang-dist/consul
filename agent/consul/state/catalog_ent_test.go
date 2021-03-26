@@ -228,6 +228,13 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 }
 
 func testIndexerTableServices() map[string]indexerTestCase {
+	obj := &structs.ServiceNode{
+		Node:           "NoDeId",
+		ServiceID:      "SeRviCe",
+		ServiceName:    "ServiceName",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+	}
+
 	return map[string]indexerTestCase{
 		indexID: {
 			read: indexValue{
@@ -239,11 +246,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				expected: []byte("ns1\x00nodeid\x00service\x00"),
 			},
 			write: indexValue{
-				source: &structs.ServiceNode{
-					Node:           "NoDeId",
-					ServiceID:      "SeRviCe",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
-				},
+				source:   obj,
 				expected: []byte("ns1\x00nodeid\x00service\x00"),
 			},
 			prefix: []indexValue{
@@ -271,18 +274,44 @@ func testIndexerTableServices() map[string]indexerTestCase {
 		indexNode: {
 			read: indexValue{
 				source: Query{
-					Value:          "NoDe",
+					Value:          "NoDeId",
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-				expected: []byte("node\x00"),
+				expected: []byte("nodeid\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("nodeid\x00"),
+			},
+		},
+		indexService: {
+			read: indexValue{
+				source: Query{
+					Value:          "ServiceName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00servicename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00servicename\x00"),
+			},
+		},
+		indexConnect: {
+			read: indexValue{
+				source: Query{
+					Value:          "ConnectName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00connectname\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceNode{
-					Node:           "NoDe",
-					ServiceID:      "SeRvIcE",
+					ServiceName:    "ConnectName",
+					ServiceConnect: structs.ServiceConnect{Native: true},
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-				expected: []byte("node\x00"),
+				expected: []byte("ns1\x00connectname\x00"),
 			},
 		},
 	}
