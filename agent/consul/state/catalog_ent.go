@@ -71,12 +71,12 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Ente
 	ns := entMeta.NamespaceOrDefault()
 
 	// overall services index
-	if err := indexUpdateMaxTxn(tx, idx, "services"); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
 	// namespace index
-	if err := indexUpdateMaxTxn(tx, idx, namespacedIndexEntryName(ns, "services")); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, namespacedIndexEntryName(ns, tableServices)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -144,9 +144,9 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 func catalogServicesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "services")
+		return maxIndexTxn(tx, tableServices)
 	} else {
-		return maxIndexTxn(tx, namespacedIndexEntryName(ns, "services"))
+		return maxIndexTxn(tx, namespacedIndexEntryName(ns, tableServices))
 	}
 }
 
@@ -172,7 +172,7 @@ func catalogServiceListNoWildcard(tx ReadTxn, entMeta *structs.EnterpriseMeta) (
 }
 
 func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	return tx.Get("services", "kind", entMeta.NamespaceOrDefault(), string(kind))
+	return tx.Get(tableServices, "kind", entMeta.NamespaceOrDefault(), string(kind))
 }
 
 func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
@@ -200,7 +200,7 @@ func catalogServiceNodeList(tx ReadTxn, name string, index string, entMeta *stru
 		return nil, fmt.Errorf("Cannot list nodes for a service with a wildcard namespace")
 	}
 
-	return tx.Get("services", index, ns, name)
+	return tx.Get(tableServices, index, ns, name)
 }
 
 func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
@@ -222,15 +222,15 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 
 	if ns == pbnamespace.WildcardName {
 		if checks {
-			return maxIndexWatchTxn(tx, ws, "nodes", "services", "checks")
+			return maxIndexWatchTxn(tx, ws, "nodes", tableServices, "checks")
 		}
-		return maxIndexWatchTxn(tx, ws, "nodes", "services")
+		return maxIndexWatchTxn(tx, ws, "nodes", tableServices)
 	} else {
 		// node.checks will be updated when checks not associated with services for a node are updated.
 		if checks {
-			return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, "services"), "node.checks", namespacedIndexEntryName(ns, "checks"))
+			return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices), "node.checks", namespacedIndexEntryName(ns, "checks"))
 		}
-		return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, "services"))
+		return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices))
 	}
 }
 
