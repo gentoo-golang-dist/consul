@@ -316,9 +316,9 @@ func testIndexerTableServices() map[string]indexerTestCase {
 		},
 		indexKind: {
 			read: indexValue{
-				source: []interface{}{
-					"Ns1",
-					"connect-proxy",
+				source: Query{
+					Value:          "connect-proxy",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
 				expected: []byte("ns1\x00connect-proxy\x00"),
 			},

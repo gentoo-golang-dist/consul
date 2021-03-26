@@ -28,7 +28,10 @@ func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 		writeIndex: indexWithEnterpriseIndexable(indexConnectNameFromServiceNode),
 	}
 
-	addNamespaceWildcardIndex(table.Indexes[indexKind])
+	table.Indexes[indexKind].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
+		writeIndexMulti: indexWithWildcardNamespace(indexKindFromServiceNode),
+	}
 }
 
 func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
@@ -177,10 +180,6 @@ func catalogServiceListNoWildcard(tx ReadTxn, entMeta *structs.EnterpriseMeta) (
 		return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
 	}
 	return tx.Get(tableServices, indexID+"_prefix", entMeta)
-}
-
-func catalogServiceListByKind(tx ReadTxn, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	return tx.Get(tableServices, "kind", entMeta.NamespaceOrDefault(), string(kind))
 }
 
 func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
