@@ -21,7 +21,7 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
 		ACLMSPDisableBootstrap: true,
 		DNSPreferNamespace:     true,
-		AuditEnabled:           false,
+		AuditEnabled:           true,
 		AuditSinks:             nil,
 	}
 	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
