@@ -96,6 +96,38 @@ func validateNotWildcardNamespace(e enterpriseIndexable) error {
 	return nil
 }
 
+func multiIndexWithEnterpriseIndexable(
+	fn func(interface{}) ([][]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		results, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		ns := e.NamespaceOrDefault()
+		for i, v := range results {
+			b := newIndexBuilder(len(v) + len(ns) + 1)
+			b.String(ns)
+			b.Raw(v)
+			results[i] = b.Bytes()
+		}
+		return results, nil
+	}
+}
+
 // namespaceIndex is a memdb.SingleIndexer which indexes all items by their
 // namespace name.
 //

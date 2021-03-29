@@ -4,7 +4,6 @@ package state
 
 import (
 	"fmt"
-	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
 
@@ -41,6 +40,27 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	// take the namespace into account.
 }
 
+func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
+	table.Indexes[indexName].Indexer = indexerSingleWithPrefix{
+		readIndex:   indexFromQuery,
+		writeIndex:  indexWithEnterpriseIndexable(indexNameFromACLPolicy),
+		prefixIndex: prefixIndexFromQuery,
+	}
+}
+
+func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
+	table.Indexes[indexName].Indexer = indexerSingleWithPrefix{
+		readIndex:   indexFromQuery,
+		writeIndex:  indexWithEnterpriseIndexable(indexNameFromACLRole),
+		prefixIndex: prefixIndexFromQuery,
+	}
+
+	table.Indexes[indexPolicies].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery, validateNotWildcardNamespace),
+		writeIndexMulti: multiIndexWithEnterpriseIndexable(multiIndexPolicyFromACLRole),
+	}
+}
+
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexAuthMethod])
 
@@ -55,64 +75,6 @@ func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 
 func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
 	addNamespaceIndex(table.Indexes[indexID])
-}
-
-func indexNameFromACLPolicy(raw interface{}) ([]byte, error) {
-	p, ok := raw.(*structs.ACLPolicy)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.ACLPolicy index", raw)
-	}
-
-	if p.Name == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	var b indexBuilder
-	b.String(p.EnterpriseMeta.NamespaceOrDefault())
-	b.String(strings.ToLower(p.Name))
-	return b.Bytes(), nil
-}
-
-func indexNameFromACLRole(raw interface{}) ([]byte, error) {
-	p, ok := raw.(*structs.ACLRole)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.ACLRole index", raw)
-	}
-
-	if p.Name == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	var b indexBuilder
-	b.String(p.EnterpriseMeta.NamespaceOrDefault())
-	b.String(strings.ToLower(p.Name))
-	return b.Bytes(), nil
-}
-
-func multiIndexPolicyFromACLRole(raw interface{}) ([][]byte, error) {
-	role, ok := raw.(*structs.ACLRole)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.ACLRole index", raw)
-	}
-
-	count := len(role.Policies)
-	if count == 0 {
-		return nil, errMissingValueForIndex
-	}
-
-	vals := make([][]byte, 0, count)
-	for _, link := range role.Policies {
-		var b indexBuilder
-		b.String(role.EnterpriseMeta.NamespaceOrDefault())
-		v, err := uuidStringToBytes(link.ID)
-		if err != nil {
-			return nil, err
-		}
-		b.Raw(v)
-		vals = append(vals, b.Bytes())
-	}
-
-	return vals, nil
 }
 
 func policyNamespaceIndexName(ns string) string {
