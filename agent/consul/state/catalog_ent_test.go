@@ -18,7 +18,9 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 	obj := &structs.HealthCheck{
 		Node:           "NoDe",
 		ServiceID:      "SeRvIcE",
+		ServiceName:    "ServiceName",
 		CheckID:        "CheckID",
+		Status:         "PASSING",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 	}
 
@@ -52,6 +54,35 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					},
 					expected: []byte("ns1\x00node\x00"),
 				},
+			},
+		},
+		indexStatus: {
+			read: indexValue{
+				source: []interface{}{
+					"Ns1",
+					"PASSING",
+				},
+				expected: []byte("ns1\x00PASSING\x00"),
+			},
+			writeMulti: indexValueMulti{
+				source: obj,
+				expected: [][]byte{
+					[]byte("ns1\x00PASSING\x00"),
+					[]byte("*\x00PASSING\x00"),
+				},
+			},
+		},
+		indexService: {
+			read: indexValue{
+				source: []interface{}{
+					"Ns1",
+					"ServiceName",
+				},
+				expected: []byte("ns1\x00servicename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00servicename\x00"),
 			},
 		},
 		indexNodeService: {
