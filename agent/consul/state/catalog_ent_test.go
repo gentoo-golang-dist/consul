@@ -74,9 +74,9 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 		},
 		indexService: {
 			read: indexValue{
-				source: []interface{}{
-					"Ns1",
-					"ServiceName",
+				source: Query{
+					Value:          "ServiceName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
 				expected: []byte("ns1\x00servicename\x00"),
 			},
@@ -2006,7 +2006,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceChecks(nil, "redis", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list checks for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -2022,7 +2022,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list checks for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {

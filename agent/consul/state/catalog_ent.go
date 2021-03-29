@@ -53,7 +53,10 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 		writeIndexMulti: indexWithWildcardNamespace(indexStatusFromHealthCheck),
 	}
 
-	addNamespaceIndex(table.Indexes[indexService])
+	table.Indexes[indexService].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
+		writeIndex: indexWithEnterpriseIndexable(indexServiceNameFromHealthCheck),
+	}
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
@@ -278,16 +281,6 @@ func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) 
 		}
 		return true
 	}), nil
-}
-
-func catalogListChecksByService(tx ReadTxn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return nil, fmt.Errorf("Cannot list checks for a service with a wildcard namespace")
-	}
-
-	return tx.Get(tableChecks, indexService, ns, service)
 }
 
 func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
