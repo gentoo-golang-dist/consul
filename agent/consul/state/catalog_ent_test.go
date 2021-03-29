@@ -58,17 +58,17 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 		},
 		indexStatus: {
 			read: indexValue{
-				source: []interface{}{
-					"Ns1",
-					"PASSING",
+				source: Query{
+					Value:          "PASSING",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00PASSING\x00"),
+				expected: []byte("ns1\x00passing\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ns1\x00PASSING\x00"),
-					[]byte("*\x00PASSING\x00"),
+					[]byte("ns1\x00passing\x00"),
+					[]byte("*\x00passing\x00"),
 				},
 			},
 		},

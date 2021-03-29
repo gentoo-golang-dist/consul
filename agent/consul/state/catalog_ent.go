@@ -48,7 +48,11 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 		writeIndex: indexWithEnterpriseIndexable(indexNodeServiceFromHealthCheck),
 	}
 
-	addNamespaceWildcardIndex(table.Indexes[indexStatus])
+	table.Indexes[indexStatus].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
+		writeIndexMulti: indexWithWildcardNamespace(indexStatusFromHealthCheck),
+	}
+
 	addNamespaceIndex(table.Indexes[indexService])
 }
 
@@ -284,11 +288,6 @@ func catalogListChecksByService(tx ReadTxn, service string, entMeta *structs.Ent
 	}
 
 	return tx.Get(tableChecks, indexService, ns, service)
-}
-
-func catalogListChecksInState(tx ReadTxn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	// simpler than normal due to the use of the CompoundMultiIndex
-	return tx.Get(tableChecks, indexStatus, entMeta.NamespaceOrDefault(), state)
 }
 
 func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
