@@ -42,7 +42,7 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 
 func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
 	table.Indexes[indexName].Indexer = indexerSingleWithPrefix{
-		readIndex:   indexFromQuery,
+		readIndex:   indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex:  indexWithEnterpriseIndexable(indexNameFromACLPolicy),
 		prefixIndex: prefixIndexFromQuery,
 	}
@@ -50,7 +50,7 @@ func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
 
 func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
 	table.Indexes[indexName].Indexer = indexerSingleWithPrefix{
-		readIndex:   indexFromQuery,
+		readIndex:   indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex:  indexWithEnterpriseIndexable(indexNameFromACLRole),
 		prefixIndex: prefixIndexFromQuery,
 	}
