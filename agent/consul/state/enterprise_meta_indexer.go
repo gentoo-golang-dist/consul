@@ -25,18 +25,11 @@ func addNamespaceIndex(schema *memdb.IndexSchema) {
 	indexer := schema.Indexer
 	switch i := indexer.(type) {
 	case indexerSingle:
-		schema.Indexer = indexerSingle{
-			readIndex:  indexWithEnterpriseIndexable(i.readIndex),
-			writeIndex: indexWithEnterpriseIndexable(i.writeIndex),
-		}
+		panic("not implemented")
 	case indexerMulti:
-		panic("not implemented yet")
+		panic("not implemented")
 	case indexerSingleWithPrefix:
-		schema.Indexer = indexerSingleWithPrefix{
-			readIndex:   indexWithEnterpriseIndexable(i.readIndex),
-			writeIndex:  indexWithEnterpriseIndexable(i.writeIndex),
-			prefixIndex: indexWithEnterpriseIndexable(i.prefixIndex),
-		}
+		panic("not implemented")
 	case *memdb.CompoundIndex:
 		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
 	case *memdb.CompoundMultiIndex:
@@ -67,7 +60,10 @@ type enterpriseIndexable interface {
 	NamespaceOrDefault() string
 }
 
-func indexWithEnterpriseIndexable(fn func(interface{}) ([]byte, error)) func(interface{}) ([]byte, error) {
+func indexWithEnterpriseIndexable(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([]byte, error) {
 	return func(raw interface{}) ([]byte, error) {
 		v, err := fn(raw)
 		if err != nil {
@@ -79,12 +75,25 @@ func indexWithEnterpriseIndexable(fn func(interface{}) ([]byte, error)) func(int
 			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
 		}
 
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
 		ns := e.NamespaceOrDefault()
 		b := newIndexBuilder(len(v) + len(ns) + 1)
 		b.String(ns)
 		b.Raw(v)
 		return b.Bytes(), nil
 	}
+}
+
+func validateNotWildcardNamespace(e enterpriseIndexable) error {
+	if e.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return fmt.Errorf("cannot query using wildcard namespace")
+	}
+	return nil
 }
 
 // namespaceIndex is a memdb.SingleIndexer which indexes all items by their
