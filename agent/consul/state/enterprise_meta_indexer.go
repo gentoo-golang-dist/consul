@@ -19,9 +19,24 @@ import (
 // be created so that the namespaceIndex can be prepended.
 // Otherwise, a new CompoundIndex will be created so that the
 // namespaceIndex can be prepended.
+//
+// TODO: rename
 func addNamespaceIndex(schema *memdb.IndexSchema) {
 	indexer := schema.Indexer
 	switch i := indexer.(type) {
+	case indexerSingle:
+		schema.Indexer = indexerSingle{
+			readIndex:  indexWithEnterpriseIndexable(i.readIndex),
+			writeIndex: indexWithEnterpriseIndexable(i.writeIndex),
+		}
+	case indexerMulti:
+		panic("not implemented yet")
+	case indexerSingleWithPrefix:
+		schema.Indexer = indexerSingleWithPrefix{
+			readIndex:   indexWithEnterpriseIndexable(i.readIndex),
+			writeIndex:  indexWithEnterpriseIndexable(i.writeIndex),
+			prefixIndex: indexWithEnterpriseIndexable(i.prefixIndex),
+		}
 	case *memdb.CompoundIndex:
 		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
 	case *memdb.CompoundMultiIndex:
@@ -45,6 +60,30 @@ func addNamespaceWildcardIndex(schema *memdb.IndexSchema) {
 		i.Indexes = append([]memdb.Indexer{&namespaceWildcardIndex{}}, i.Indexes...)
 	default:
 		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceWildcardIndex{}, i}}
+	}
+}
+
+type enterpriseIndexable interface {
+	NamespaceOrDefault() string
+}
+
+func indexWithEnterpriseIndexable(fn func(interface{}) ([]byte, error)) func(interface{}) ([]byte, error) {
+	return func(raw interface{}) ([]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		ns := e.NamespaceOrDefault()
+		b := newIndexBuilder(len(v) + len(ns) + 1)
+		b.String(ns)
+		b.Raw(v)
+		return b.Bytes(), nil
 	}
 }
 
