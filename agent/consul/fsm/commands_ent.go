@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -94,7 +95,7 @@ func (c *FSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "delete"}})
 
-	return c.state.NamespaceBatchDelete(index, req.Names)
+	return c.state.NamespaceBatchDelete(index, req)
 }
 
 func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) interface{} {
@@ -106,5 +107,5 @@ func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) inter
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "namespace"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "deletion-status-update"}})
 
-	return c.state.NamespaceDeletionStatusUpdate(index, req.Name, structs.DefaultEnterpriseMeta(), req.UpdatedDatacenter, &req.Status)
+	return c.state.NamespaceDeletionStatusUpdate(index, req)
 }

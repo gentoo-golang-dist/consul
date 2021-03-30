@@ -9,6 +9,8 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
+	memdb "github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -17,7 +19,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbservice"
-	memdb "github.com/hashicorp/go-memdb"
 )
 
 type Namespace struct {
@@ -390,6 +391,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		Name:              nsName,
 		UpdatedDatacenter: req.UpdatedDatacenter,
 		Status:            req.Status,
+		// TODO(tenants): set tenant value here as well?
 	}
 
 	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceDeletionStatusRequestType, &raftReq)

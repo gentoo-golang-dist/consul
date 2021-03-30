@@ -9,7 +9,6 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbservice"
 	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
@@ -40,26 +39,78 @@ func namespaceTableSchema() *memdb.TableSchema {
 				Name:         indexID,
 				AllowMissing: false,
 				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "Name",
-					Lowercase: true,
+				Indexer: indexerSingle{
+					readIndex:  indexNamespaceFromQuery,
+					writeIndex: indexFromNamespace,
 				},
 			},
 			indexDeleted: {
-				Name:         "deleted",
+				Name:         indexDeleted,
 				AllowMissing: false,
 				Unique:       false,
-				Indexer: &memdb.ConditionalIndex{
-					Conditional: func(obj interface{}) (bool, error) {
-						if ns, ok := obj.(*pbnamespace.Namespace); ok {
-							return !ns.IsActive(), nil
-						}
-						return false, nil
-					},
+				Indexer: indexerSingle{
+					readIndex:  indexDeletedFromBoolQuery,
+					writeIndex: indexDeletedFromNamespace,
 				},
 			},
 		},
 	}
+}
+
+func indexNamespaceFromQuery(raw interface{}) ([]byte, error) {
+	q, ok := raw.(Query)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for Query index", raw)
+	}
+
+	var b indexBuilder
+	b.String(q.TenantOrDefault())
+	b.String(q.Value)
+	return b.Bytes(), nil
+}
+
+func indexFromNamespace(raw interface{}) ([]byte, error) {
+	ns, ok := raw.(*pbnamespace.Namespace)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for *pbnamespace.Namespace index", raw)
+	}
+
+	var b indexBuilder
+	b.String(ns.Tenant)
+	b.String(ns.Name)
+	return b.Bytes(), nil
+}
+
+func indexDeletedFromNamespace(raw interface{}) ([]byte, error) {
+	ns, ok := raw.(*pbnamespace.Namespace)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for *pbnamespace.Namespace index", raw)
+	}
+
+	var b indexBuilder
+	b.String(ns.Tenant)
+	b.Raw([]byte{intFromBool(!ns.IsActive())})
+	return b.Bytes(), nil
+}
+
+// intFromBool returns 1 if cond is true, 0 otherwise.
+func intFromBool(cond bool) byte {
+	if cond {
+		return 1
+	}
+	return 0
+}
+
+func indexDeletedFromBoolQuery(raw interface{}) ([]byte, error) {
+	q, ok := raw.(BoolQuery)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for BoolQuery index", raw)
+	}
+
+	var b indexBuilder
+	b.String(q.TenantOrDefault())
+	b.Raw([]byte{intFromBool(q.Value)})
+	return b.Bytes(), nil
 }
 
 func namespaceDeletionsTableSchema() *memdb.TableSchema {
@@ -70,22 +121,25 @@ func namespaceDeletionsTableSchema() *memdb.TableSchema {
 				Name:         indexID,
 				AllowMissing: false,
 				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "Name",
-					Lowercase: true,
+				Indexer: indexerSingle{
+					readIndex:  indexNamespaceFromQuery,
+					writeIndex: indexFromNamespaceDeletionStatus,
 				},
 			},
 		},
 	}
 }
 
-func addEnterpriseIndexTableNamespace(table *memdb.TableSchema) {
-	addTenantIndex(table.Indexes[indexID])
-	addTenantIndex(table.Indexes[indexDeleted])
-}
+func indexFromNamespaceDeletionStatus(raw interface{}) ([]byte, error) {
+	ns, ok := raw.(*pbnamespace.NamespaceDeletionStatus)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for *pbnamespace.Namespace index", raw)
+	}
 
-func addEnterpriseIndexTableNamespaceDeletions(table *memdb.TableSchema) {
-	addTenantIndex(table.Indexes[indexID])
+	var b indexBuilder
+	b.String(ns.Tenant)
+	b.String(ns.Name)
+	return b.Bytes(), nil
 }
 
 func (s *Snapshot) Namespaces() (memdb.ResultIterator, error) {
@@ -147,41 +201,42 @@ func (s *Store) NamespaceBatchWrite(idx uint64, namespaces []*pbnamespace.Namesp
 }
 
 // NamespaceRead will retrieve a single Namespace from the state store.
-func (s *Store) NamespaceRead(ws memdb.WatchSet, name string, entMeta *structs.EnterpriseMeta) (uint64, *pbnamespace.Namespace, error) {
+func (s *Store) NamespaceRead(ws memdb.WatchSet, q Query) (uint64, *pbnamespace.Namespace, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return namespaceReadTxn(tx, ws, name, entMeta)
+	return namespaceReadTxn(tx, ws, q)
 }
 
 // NamespaceList will return a list of all Namespaces both active and deleted.
-func (s *Store) NamespaceList(ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) (uint64, []*pbnamespace.Namespace, error) {
+func (s *Store) NamespaceList(ws memdb.WatchSet, tenant string) (uint64, []*pbnamespace.Namespace, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return namespaceListTxn(tx, ws, entMeta)
+	return namespaceListTxn(tx, ws, tenant)
 }
 
 // NamespaceDelete will remove a Namespace from memdb. This does not remove any linked
 // data and should only be called after all the other data associated with a namespace
 // has been removed. If other data exists, this will fail to delete the Namespace.
-func (s *Store) NamespaceDelete(idx uint64, name string, entMeta *structs.EnterpriseMeta) error {
+func (s *Store) NamespaceDelete(idx uint64, q Query) error {
 	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
-	if err := namespaceDeleteTxn(tx, idx, name, entMeta); err != nil {
+	if err := namespaceDeleteTxn(tx, idx, q); err != nil {
 		return err
 	}
 
 	return tx.Commit()
 }
 
-func (s *Store) NamespaceBatchDelete(idx uint64, names []string) error {
+func (s *Store) NamespaceBatchDelete(idx uint64, req pbnamespace.NamespaceRaftDeleteRequest) error {
 	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
-	for _, name := range names {
-		if err := namespaceDeleteTxn(tx, idx, name, structs.DefaultEnterpriseMeta()); err != nil {
+	for _, name := range req.Names {
+		q := Query{Value: name, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+		if err := namespaceDeleteTxn(tx, idx, q); err != nil {
 			return err
 		}
 	}
@@ -196,18 +251,18 @@ func (s *Store) NamespaceListDeleted(ws memdb.WatchSet) (uint64, []*pbnamespace.
 	return namespaceListDeletedTxn(tx, ws)
 }
 
-func (s *Store) NamespaceDeletionStatus(ws memdb.WatchSet, name string, entMeta *structs.EnterpriseMeta) (uint64, *pbnamespace.NamespaceDeletionStatus, error) {
+func (s *Store) NamespaceDeletionStatus(ws memdb.WatchSet, q Query) (uint64, *pbnamespace.NamespaceDeletionStatus, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return namespaceDeletionStatusTxn(tx, ws, name, entMeta)
+	return namespaceDeletionStatusTxn(tx, ws, q)
 }
 
-func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, name string, entMeta *structs.EnterpriseMeta, datacenter string, status *pbnamespace.NamespaceDatacenterDeletionStatus) error {
+func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, req pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
 	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
-	if err := namespaceDeletionStatusUpdateTxn(tx, idx, name, entMeta, datacenter, status); err != nil {
+	if err := namespaceDeletionStatusUpdateTxn(tx, idx, req); err != nil {
 		return err
 	}
 
@@ -254,20 +309,20 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 
 	if !ns.IsActive() {
 		// ensure we are tracking deletion progress
-		entMeta := pbservice.EnterpriseMetaToStructs(ns.EnterpriseMeta)
-		_, existingStatus, err := namespaceDeletionStatusTxn(tx, nil, ns.Name, &entMeta)
+		q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Tenant: ns.Tenant}}
+		_, existingStatus, err := namespaceDeletionStatusTxn(tx, nil, q)
 		if err != nil {
 			return err
 		}
 
 		if existingStatus == nil {
 			newStatus := &pbnamespace.NamespaceDeletionStatus{
-				Name:           ns.Name,
-				DeletedAt:      ns.DeletedAt,
-				CreateIndex:    idx,
-				ModifyIndex:    idx,
-				Statuses:       nil,
-				EnterpriseMeta: ns.EnterpriseMeta,
+				Name:        ns.Name,
+				DeletedAt:   ns.DeletedAt,
+				CreateIndex: idx,
+				ModifyIndex: idx,
+				Statuses:    nil,
+				Tenant:      ns.Tenant,
 			}
 
 			if err := tx.Insert(tableNamespaceDeletions, newStatus); err != nil {
@@ -284,9 +339,9 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 }
 
 // namespaceReadTxn is the inner method used to retrieve a single Namespace from the store.
-func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, name string, entMeta *structs.EnterpriseMeta) (uint64, *pbnamespace.Namespace, error) {
+func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64, *pbnamespace.Namespace, error) {
 	// Retrieve the namespace.
-	watchCh, ns, err := tx.FirstWatch(tableNamespace, "id", entMeta.TenantOrDefault(), name)
+	watchCh, ns, err := tx.FirstWatch(tableNamespace, indexID, q)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
 	}
@@ -294,7 +349,7 @@ func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, name string, entMeta *struc
 	ws.Add(watchCh)
 	if ns == nil {
 		// Return the tables index and watch it for changes if the tenant doesn't exist
-		return maxIndexWatchTxn(tx, ws, tenantIndexEntryName(entMeta.TenantOrDefault(), tableNamespace)), nil, nil
+		return maxIndexWatchTxn(tx, ws, tenantIndexEntryName(q.TenantOrDefault(), tableNamespace)), nil, nil
 	}
 
 	fixed, err := fixupNamespaceACLLinks(tx, ns.(*pbnamespace.Namespace))
@@ -305,8 +360,8 @@ func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, name string, entMeta *struc
 }
 
 // namespaceListTxn is the inner method used to retrieve all the Namespaces from the store.
-func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) (uint64, []*pbnamespace.Namespace, error) {
-	iter, err := tx.Get(tableNamespace, "id_prefix", entMeta.TenantOrDefault(), "")
+func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, tenant string) (uint64, []*pbnamespace.Namespace, error) {
+	iter, err := tx.Get(tableNamespace, indexID+"_prefix", tenant)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
 	}
@@ -329,7 +384,7 @@ func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterprise
 
 func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
 	// todo(tenants): pass the tenant here when handling deferred deletion
-	iter, err := tx.Get(tableNamespace, "deleted", pbtenant.DefaultName, true)
+	iter, err := tx.Get(tableNamespace, indexDeleted, pbtenant.DefaultName, true)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
 	}
@@ -348,8 +403,8 @@ func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamesp
 	return idx, result, nil
 }
 
-func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, name string, entMeta *structs.EnterpriseMeta) (uint64, *pbnamespace.NamespaceDeletionStatus, error) {
-	watchCh, raw, err := tx.FirstWatch(tableNamespaceDeletions, "id", entMeta.Tenant, name)
+func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64, *pbnamespace.NamespaceDeletionStatus, error) {
+	watchCh, raw, err := tx.FirstWatch(tableNamespaceDeletions, indexID, q)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace deletion lookup: %v", err)
 	}
@@ -365,14 +420,16 @@ func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, name string, entM
 	return status.ModifyIndex, status, nil
 }
 
-func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, name string, entMeta *structs.EnterpriseMeta, datacenter string, status *pbnamespace.NamespaceDatacenterDeletionStatus) error {
-	_, existing, err := namespaceDeletionStatusTxn(tx, nil, name, entMeta)
+func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
+	// TODO(tenants): need tenant value from request
+	q := Query{Value: req.Name, EnterpriseMeta: structs.EnterpriseMeta{}}
+	_, existing, err := namespaceDeletionStatusTxn(tx, nil, q)
 	if err != nil {
 		return err
 	}
 
 	if existing == nil {
-		return fmt.Errorf("Namespace %q is not currently being deleted", entMeta.Namespace)
+		return fmt.Errorf("Namespace %q is not currently being deleted", req.Name)
 	}
 
 	newStatus := &pbnamespace.NamespaceDeletionStatus{
@@ -386,7 +443,7 @@ func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, name string, entM
 	for dc, dcStatus := range existing.Statuses {
 		newStatus.Statuses[dc] = dcStatus
 	}
-	newStatus.Statuses[datacenter] = status
+	newStatus.Statuses[req.UpdatedDatacenter] = &req.Status
 
 	if err := tx.Insert(tableNamespaceDeletions, newStatus); err != nil {
 		return fmt.Errorf("failed inserting namespace deletion status: %v", err)
@@ -401,8 +458,8 @@ func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, name string, entM
 
 // namespaceDeleteTxn is the inner method used to delete a namespace. This should only be called
 // after all the data associated with the Namespace has been deleted.
-func namespaceDeleteTxn(tx WriteTxn, idx uint64, name string, entMeta *structs.EnterpriseMeta) error {
-	existing, err := tx.First(tableNamespace, "id", entMeta.Tenant, name)
+func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
+	existing, err := tx.First(tableNamespace, indexID, q)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
 	}
@@ -418,12 +475,12 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, name string, entMeta *structs.E
 	if err := tx.Delete(tableNamespace, existing); err != nil {
 		return fmt.Errorf("failed deleting namespace: %v", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{tenantIndexEntryName(entMeta.TenantOrDefault(), tableNamespace), idx}); err != nil {
+	if err := tx.Insert("index", &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespace), idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
 	// remove any deletion statuses
-	_, status, err := namespaceDeletionStatusTxn(tx, nil, name, entMeta)
+	_, status, err := namespaceDeletionStatusTxn(tx, nil, q)
 	if err != nil {
 		return fmt.Errorf("failed looking up deletion status for namespace %s: %v", entMeta.Namespace, err)
 	}
