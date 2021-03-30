@@ -65,9 +65,17 @@ func (msg *Namespace) IsActive() bool {
 }
 
 func (msg *Namespace) TenantOrDefault() string {
-	if msg == nil || msg.EnterpriseMeta.Tenant == "" {
+	if msg == nil || msg.Tenant == "" {
 		return pbtenant.DefaultName
 	}
 
-	return strings.ToLower(msg.EnterpriseMeta.Tenant)
+	return strings.ToLower(msg.Tenant)
+}
+
+func (msg *NamespaceDeletionStatus) TenantOrDefault() string {
+	if msg == nil || msg.Tenant == "" {
+		return pbtenant.DefaultName
+	}
+
+	return strings.ToLower(msg.Tenant)
 }

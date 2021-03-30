@@ -48,6 +48,9 @@ message NamespaceWriteRequest {
    // we implemented some interfaces on to enable RPC routing.
    common.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // Tenant which contains the Namespace.
+   string Tenant = 4;
 }
 
 // NamespaceReadRequest is the RPC request struct to be passed to the
@@ -67,9 +70,8 @@ message NamespaceReadRequest {
    common.QueryOptions QueryOptions = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
-   // EnterpriseMeta is the Consul Enterprise specific metadata
-   common.EnterpriseMeta EnterpriseMeta = 4
-      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+   // Tenant which contains the Namespace.
+   string Tenant = 4;
 }
 
 // NamespaceDeleteRequest is the RPC request struct to be passed to the
@@ -88,9 +90,8 @@ message NamespaceDeleteRequest {
    common.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
-   // EnterpriseMeta is the Consul Enterprise specific metadata
-   common.EnterpriseMeta EnterpriseMeta = 4
-      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+   // Tenant which contains the Namespace.
+   string Tenant = 4;
 }
 
 // NamespaceListRequest is the RPC request struct to be passed to the
@@ -100,8 +101,9 @@ message NamespaceListRequest {
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
    common.QueryOptions QueryOptions = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-   common.EnterpriseMeta EnterpriseMeta = 3
-      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+
+   // Tenant which contains the Namespace.
+   string Tenant = 3;
 }
 
 // NamespaceResponse is the type to return from the Read RPC. It
@@ -150,9 +152,8 @@ message NamespaceDeletionStatusUpdate {
    common.WriteRequest WriteRequest = 5
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
-   // EnterpriseMeta is the Consul Enterprise specific metadata
-   common.EnterpriseMeta EnterpriseMeta = 6
-      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+   // Tenant which contains the Namespace.
+   string Tenant = 6;
 }
 
 
@@ -182,6 +183,8 @@ message NamespaceRaftWriteRequest {
 message NamespaceRaftDeleteRequest {
    // Names is a list of Namespace names that should be deleted.
    repeated string Names = 1;
+   // Tenant which contains the Namespaces.
+   string Tenant = 2;
 }
 
 message NamespaceRaftDeletionStatusUpdate {
@@ -219,9 +222,8 @@ message Namespace {
    // This is nullable so that we can omit if empty when encoding in JSON
    google.protobuf.Timestamp DeletedAt = 5 [(gogoproto.stdtime) = true];
 
-   // EnterpriseMeta is the Consul Enterprise specific metadata
-   common.EnterpriseMeta EnterpriseMeta = 8
-      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+   // Tenant which contains the Namespace.
+   string Tenant = 8;
 
    // CreateIndex is the Raft index at which the Namespace was created
    uint64 CreateIndex = 6
@@ -245,9 +247,8 @@ message NamespaceDeletionStatus {
    // datacenter.
    map<string, NamespaceDatacenterDeletionStatus> Statuses = 3;
 
-   // EnterpriseMeta is the Consul Enterprise specific metadata
-   common.EnterpriseMeta EnterpriseMeta = 6
-      [(gogoproto.embed) = true, (gogoproto.nullable) = false];
+   // Tenant which contains the Namespace.
+   string Tenant = 6;
 
    // CreateIndex is the Raft index at which the Namespace was created
    uint64 CreateIndex = 4
