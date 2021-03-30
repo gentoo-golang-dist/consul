@@ -4,12 +4,14 @@ package state
 
 import (
 	"fmt"
+	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/proto/pbtenant"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 type NamespaceExistenceError struct {
@@ -66,7 +68,7 @@ func indexNamespaceFromQuery(raw interface{}) ([]byte, error) {
 
 	var b indexBuilder
 	b.String(q.TenantOrDefault())
-	b.String(q.Value)
+	b.String(strings.ToLower(q.Value))
 	return b.Bytes(), nil
 }
 
@@ -77,8 +79,8 @@ func indexFromNamespace(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(ns.Tenant)
-	b.String(ns.Name)
+	b.String(ns.TenantOrDefault())
+	b.String(strings.ToLower(ns.Name))
 	return b.Bytes(), nil
 }
 
@@ -89,7 +91,7 @@ func indexDeletedFromNamespace(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(ns.Tenant)
+	b.String(ns.TenantOrDefault())
 	b.Raw([]byte{intFromBool(!ns.IsActive())})
 	return b.Bytes(), nil
 }
@@ -121,7 +123,7 @@ func indexFromString(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(q)
+	b.String(strings.ToLower(q))
 	return b.Bytes(), nil
 }
 
@@ -149,13 +151,13 @@ func indexFromNamespaceDeletionStatus(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(ns.Tenant)
-	b.String(ns.Name)
+	b.String(ns.TenantOrDefault())
+	b.String(strings.ToLower(ns.Name))
 	return b.Bytes(), nil
 }
 
 func (s *Snapshot) Namespaces() (memdb.ResultIterator, error) {
-	iter, err := s.tx.Get(tableNamespace, "id")
+	iter, err := s.tx.Get(tableNamespace, indexID)
 	if err != nil {
 		return nil, err
 	}

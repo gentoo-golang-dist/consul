@@ -18,6 +18,71 @@ var (
 	testDeletedAt time.Time = time.Date(2019, 9, 15, 12, 0, 0, 0, time.UTC)
 )
 
+func testIndexerTableNamespace() map[string]indexerTestCase {
+	now := time.Now()
+	obj := &pbnamespace.Namespace{
+		Name:      "TheName",
+		Tenant:    "TenAnt",
+		DeletedAt: &now,
+	}
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: Query{
+					Value:          "TheNAME",
+					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+				},
+				expected: []byte("tenant\x00thename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("tenant\x00thename\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   "TenAnt",
+					expected: []byte("tenant\x00"),
+				},
+			},
+		},
+		indexDeleted: {
+			read: indexValue{
+				source: BoolQuery{
+					Value:          true,
+					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+				},
+				expected: []byte("tenant\x00\x01"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("tenant\x00\x01"),
+			},
+		},
+	}
+}
+
+func testIndexerTableNamespaceDeletions() map[string]indexerTestCase {
+	obj := &pbnamespace.NamespaceDeletionStatus{
+		Name:   "TheName",
+		Tenant: "TenAnt",
+	}
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: Query{
+					Value:          "TheNAME",
+					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+				},
+				expected: []byte("tenant\x00thename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("tenant\x00thename\x00"),
+			},
+		},
+	}
+}
+
 func insertTestNamespaces(t *testing.T, s *Store) {
 	t.Helper()
 
