@@ -10,7 +10,6 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	pbacl "github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
 )
@@ -92,35 +91,35 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:           "no-acls-default-tenant",
-		CreateIndex:    9,
-		ModifyIndex:    9,
-		EnterpriseMeta: pbcommon.DefaultEnterpriseMeta,
+		Name:        "no-acls-default-tenant",
+		CreateIndex: 9,
+		ModifyIndex: 9,
+		Tenant:      pbtenant.DefaultName,
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:           "no-acls-foo-tenant",
-		CreateIndex:    10,
-		ModifyIndex:    10,
-		EnterpriseMeta: pbcommon.EnterpriseMeta{Tenant: "foo"},
+		Name:        "no-acls-foo-tenant",
+		CreateIndex: 10,
+		ModifyIndex: 10,
+		Tenant:      "foo",
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:           "no-acls-foo-tenant-2",
-		CreateIndex:    11,
-		ModifyIndex:    11,
-		EnterpriseMeta: pbcommon.EnterpriseMeta{Tenant: "foo"},
+		Name:        "no-acls-foo-tenant-2",
+		CreateIndex: 11,
+		ModifyIndex: 11,
+		Tenant:      "foo",
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:           "deleted-foo-tenant",
-		DeletedAt:      &testDeletedAt,
-		CreateIndex:    12,
-		ModifyIndex:    12,
-		EnterpriseMeta: pbcommon.EnterpriseMeta{Tenant: "foo"},
+		Name:        "deleted-foo-tenant",
+		DeletedAt:   &testDeletedAt,
+		CreateIndex: 12,
+		ModifyIndex: 12,
+		Tenant:      "foo",
 	})
 	require.NoError(t, err)
 
@@ -144,7 +143,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("no-acls", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "no-acls", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(4), idx)
 		require.Equal(t, "no-acls", ns.Name)
@@ -157,7 +156,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("deleted", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "deleted", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "deleted"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(5), idx)
 		require.Equal(t, "deleted", ns.Name)
@@ -170,7 +169,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("acl-policy-defaults", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "acl-policy-defaults", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "acl-policy-defaults"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(6), idx)
 		require.Equal(t, "acl-policy-defaults", ns.Name)
@@ -189,7 +188,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("acl-role-defaults", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "acl-role-defaults", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "acl-role-defaults"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(7), idx)
 		require.Equal(t, "acl-role-defaults", ns.Name)
@@ -208,7 +207,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("acl-role-and-policy-defaults", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "acl-role-and-policy-defaults", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "acl-role-and-policy-defaults"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(8), idx)
 		require.Equal(t, "acl-role-and-policy-defaults", ns.Name)
@@ -231,7 +230,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("not-found", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "not-found", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "not-found"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
 		require.Nil(t, ns)
@@ -240,7 +239,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("no-acls-default-tenant", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "no-acls-default-tenant", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls-default-tenant"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
 		require.NotNil(t, ns)
@@ -253,7 +252,8 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("no-acls-foo-tenant", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "no-acls-foo-tenant", &structs.EnterpriseMeta{Tenant: "foo"})
+		q := Query{Value: "no-acls-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(10), idx)
 		require.NotNil(t, ns)
@@ -266,7 +266,8 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	t.Run("not-found-tenant", func(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, "not-found-foo-tenant", &structs.EnterpriseMeta{Tenant: "foo"})
+		q := Query{Value: "not-found-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
 		require.Nil(t, ns)
@@ -279,7 +280,7 @@ func TestStateStore_Namespace_List(t *testing.T) {
 
 	t.Run("default-tenant", func(t *testing.T) {
 		t.Parallel()
-		idx, namespaces, err := s.NamespaceList(nil, structs.DefaultEnterpriseMeta())
+		idx, namespaces, err := s.NamespaceList(nil, pbtenant.DefaultName)
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
@@ -317,7 +318,7 @@ func TestStateStore_Namespace_List(t *testing.T) {
 
 	t.Run("foo-tenant", func(t *testing.T) {
 		t.Parallel()
-		idx, namespaces, err := s.NamespaceList(nil, &structs.EnterpriseMeta{Tenant: "foo"})
+		idx, namespaces, err := s.NamespaceList(nil, "foo")
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
@@ -359,7 +360,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		}, false)
 		require.NoError(t, err)
 
-		idx, ns, err := s.NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, ns)
@@ -373,20 +374,21 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
-			Name:           "foo",
-			Description:    "a",
-			EnterpriseMeta: pbcommon.EnterpriseMeta{Tenant: "first"},
+			Name:        "foo",
+			Description: "a",
+			Tenant:      "first",
 		}, false)
 		require.NoError(t, err)
 
 		err = s.NamespaceWrite(43, &pbnamespace.Namespace{
-			Name:           "foo",
-			Description:    "b",
-			EnterpriseMeta: pbcommon.EnterpriseMeta{Tenant: "second"},
+			Name:        "foo",
+			Description: "b",
+			Tenant:      "second",
 		}, false)
 		require.NoError(t, err)
 
-		idx, ns, err := s.NamespaceRead(nil, "foo", &structs.EnterpriseMeta{Tenant: "first"})
+		q := Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "first"}}
+		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, ns)
@@ -396,7 +398,8 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.Equal(t, uint64(42), ns.CreateIndex)
 		require.Equal(t, uint64(42), ns.ModifyIndex)
 
-		idx, ns, err = s.NamespaceRead(nil, "foo", &structs.EnterpriseMeta{Tenant: "second"})
+		q = Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "second"}}
+		idx, ns, err = s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(43), idx)
 		require.NotNil(t, ns)
@@ -428,7 +431,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		nsRaw, err := tx.First(tableNamespace, "id", pbtenant.DefaultName, "foo")
+		nsRaw, err := tx.First(tableNamespace, indexID, Query{Value: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, nsRaw)
 
@@ -472,7 +475,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			},
 		}, true)
 		require.NoError(t, err)
-		_, ns, err := s.NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+		_, ns, err := s.NamespaceRead(nil, Query{Value: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 	})
@@ -525,7 +528,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 			},
 		}, true)
 		require.NoError(t, err)
-		_, ns, err := s.NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+		_, ns, err := s.NamespaceRead(nil, Query{Value: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 	})
@@ -557,7 +560,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.NoError(t, err)
 
 		// ensure the update took effect and raft indices got updated accordingly
-		idx, ns, err := s.NamespaceRead(nil, "no-acls", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, ns)
@@ -585,14 +588,14 @@ func TestStateStore_Namespace_Delete(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
 
-		err := s.NamespaceDelete(9, "no-acls", structs.DefaultEnterpriseMeta())
+		err := s.NamespaceDelete(9, Query{Value: "no-acls"})
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot delete a namespace without first marking for deletion")
 
-		err = s.NamespaceDelete(9, "deleted", structs.DefaultEnterpriseMeta())
+		err = s.NamespaceDelete(9, Query{Value: "deleted"})
 		require.NoError(t, err)
 
-		idx, ns, err := s.NamespaceRead(nil, "deleted", structs.DefaultEnterpriseMeta())
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "deleted"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
 		require.Nil(t, ns)
@@ -601,14 +604,16 @@ func TestStateStore_Namespace_Delete(t *testing.T) {
 		t.Parallel()
 		s := testNamespaceStore(t)
 
-		err := s.NamespaceDelete(12, "no-acls-foo-tenant", &structs.EnterpriseMeta{Tenant: "foo"})
+		q := Query{Value: "no-acls-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		err := s.NamespaceDelete(12, q)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot delete a namespace without first marking for deletion")
 
-		err = s.NamespaceDelete(12, "deleted-foo-tenant", &structs.EnterpriseMeta{Tenant: "foo"})
+		q = Query{Value: "deleted-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		err = s.NamespaceDelete(12, q)
 		require.NoError(t, err)
 
-		idx, ns, err := s.NamespaceRead(nil, "deleted-foo-tenant", &structs.EnterpriseMeta{Tenant: "foo"})
+		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
 		require.Nil(t, ns)

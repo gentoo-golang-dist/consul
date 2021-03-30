@@ -40,7 +40,7 @@ func kvsListEntriesTxn(tx ReadTxn, ws memdb.WatchSet, prefix string, entMeta *st
 		namespaces = []string{ns}
 	} else {
 		var err error
-		_, nsRaw, err := namespaceListTxn(tx, nil, entMeta)
+		_, nsRaw, err := namespaceListTxn(tx, nil, entMeta.TenantOrDefault())
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed to lookup namespaces: %v", err)
 		}
