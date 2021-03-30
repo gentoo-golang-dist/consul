@@ -25,19 +25,23 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	switch n := arg.(type) {
 	case *structs.EnterpriseMeta:
 		var b indexBuilder
+		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case structs.EnterpriseMeta:
 		var b indexBuilder
+		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case ConfigEntryKindQuery:
 		var b indexBuilder
+		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		b.String(strings.ToLower(n.Kind))
 		return b.Bytes(), nil
 	case ConfigEntryKindName:
 		var b indexBuilder
+		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		b.String(strings.ToLower(n.Kind))
 		b.String(strings.ToLower(n.Name))

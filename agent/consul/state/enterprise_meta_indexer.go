@@ -57,6 +57,7 @@ func addNamespaceWildcardIndex(schema *memdb.IndexSchema) {
 }
 
 type enterpriseIndexable interface {
+	PartitionOrDefault() string
 	NamespaceOrDefault() string
 }
 
@@ -81,8 +82,10 @@ func indexWithEnterpriseIndexable(
 			}
 		}
 
+		ap := e.PartitionOrDefault()
 		ns := e.NamespaceOrDefault()
-		b := newIndexBuilder(len(v) + len(ns) + 1)
+		b := newIndexBuilder(len(v) + len(ns) + len(ap) + 2)
+		b.String(ap)
 		b.String(ns)
 		b.Raw(v)
 		return b.Bytes(), nil
@@ -117,9 +120,11 @@ func multiIndexWithEnterpriseIndexable(
 			}
 		}
 
+		ap := e.PartitionOrDefault()
 		ns := e.NamespaceOrDefault()
 		for i, v := range results {
-			b := newIndexBuilder(len(v) + len(ns) + 1)
+			b := newIndexBuilder(len(v) + len(ns) + len(ap) + 2)
+			b.String(ap)
 			b.String(ns)
 			b.Raw(v)
 			results[i] = b.Bytes()
@@ -152,18 +157,19 @@ func indexWithWildcardNamespace(
 			}
 		}
 
+		ap := e.PartitionOrDefault()
 		result := make([][]byte, 0, 2)
 		for _, ns := range []string{
 			e.NamespaceOrDefault(),
 			pbnamespace.WildcardName,
 		} {
-			b := newIndexBuilder(len(v) + len(ns) + 1)
+			b := newIndexBuilder(len(v) + len(ns) + len(ap) + 2)
+			b.String(ap)
 			b.String(ns)
 			b.Raw(v)
 			result = append(result, b.Bytes())
 		}
 		return result, nil
-
 	}
 }
 

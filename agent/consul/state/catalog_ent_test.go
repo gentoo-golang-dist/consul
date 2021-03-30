@@ -21,7 +21,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 		ServiceName:    "ServiceName",
 		CheckID:        "CheckID",
 		Status:         "PASSING",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 
 	return map[string]indexerTestCase{
@@ -30,29 +30,29 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				source: NodeCheckQuery{
 					Node:           "NoDe",
 					CheckID:        "CheckId",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00node\x00checkid\x00"),
+				expected: []byte("ap1\x00ns1\x00node\x00checkid\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00node\x00checkid\x00"),
+				expected: []byte("ap1\x00ns1\x00node\x00checkid\x00"),
 			},
 			prefix: []indexValue{
 				{
-					source:   structs.EnterpriseMeta{Namespace: "Ns1"},
-					expected: []byte("ns1\x00"),
+					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					expected: []byte("ap1\x00ns1\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
-					expected: nil,
+					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
+					expected: []byte("ap1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "nOdE",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ns1\x00node\x00"),
+					expected: []byte("ap1\x00ns1\x00node\x00"),
 				},
 			},
 		},
@@ -60,15 +60,15 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "PASSING",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00passing\x00"),
+				expected: []byte("ap1\x00ns1\x00passing\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ns1\x00passing\x00"),
-					[]byte("*\x00passing\x00"),
+					[]byte("ap1\x00ns1\x00passing\x00"),
+					[]byte("ap1\x00*\x00passing\x00"),
 				},
 			},
 		},
@@ -76,13 +76,13 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "ServiceName",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00ns1\x00servicename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00ns1\x00servicename\x00"),
 			},
 		},
 		indexNodeService: {
@@ -90,20 +90,20 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				source: NodeServiceQuery{
 					Node:           "NoDe",
 					Service:        "SeRvIcE",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00node\x00service\x00"),
+				expected: []byte("ap1\x00ns1\x00node\x00service\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00node\x00service\x00"),
+				expected: []byte("ap1\x00ns1\x00node\x00service\x00"),
 			},
 		},
 		indexNode: {
 			read: indexValue{
 				source: Query{
 					Value:          "NoDe",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("node\x00"),
 			},
@@ -119,7 +119,7 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 	obj := upstreamDownstream{
 		Upstream: structs.ServiceName{
 			Name:           "UpStReAm",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		},
 		Downstream: structs.ServiceName{
 			Name:           "DownStream",
@@ -133,7 +133,7 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 				source: []interface{}{
 					structs.ServiceName{
 						Name:           "UpStReAm",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					structs.ServiceName{
 						Name:           "DownStream",
@@ -151,7 +151,7 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "UpStReAm",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ns1/upstream\x00"),
 			},
@@ -180,7 +180,7 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 	obj := &structs.GatewayService{
 		Gateway: structs.ServiceName{
 			Name:           "GateWay",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		},
 		Service: structs.ServiceName{
 			Name:           "SerVice",
@@ -195,7 +195,7 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 				source: []interface{}{
 					structs.ServiceName{
 						Name:           "GateWay",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					structs.ServiceName{
 						Name:           "SerVice",
@@ -214,7 +214,7 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "GateWay",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ns1/gateway\x00"),
 			},
@@ -263,7 +263,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 		Node:           "NoDeId",
 		ServiceID:      "SeRviCe",
 		ServiceName:    "ServiceName",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 
 	return map[string]indexerTestCase{
@@ -272,33 +272,33 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				source: NodeServiceQuery{
 					Node:           "NoDeId",
 					Service:        "SeRvIcE",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00nodeid\x00service\x00"),
+				expected: []byte("ap1\x00ns1\x00nodeid\x00service\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00nodeid\x00service\x00"),
+				expected: []byte("ap1\x00ns1\x00nodeid\x00service\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*structs.EnterpriseMeta)(nil),
-					expected: []byte("default\x00"),
+					expected: []byte("\x00default\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
-					expected: nil,
+					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
+					expected: []byte("ap1\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Namespace: "Ns1"},
-					expected: []byte("ns1\x00"),
+					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					expected: []byte("ap1\x00ns1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ns1\x00nodeid\x00"),
+					expected: []byte("ap1\x00ns1\x00nodeid\x00"),
 				},
 			},
 		},
@@ -306,7 +306,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "NoDeId",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("nodeid\x00"),
 			},
@@ -319,30 +319,30 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "ServiceName",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00ns1\x00servicename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00ns1\x00servicename\x00"),
 			},
 		},
 		indexConnect: {
 			read: indexValue{
 				source: Query{
 					Value:          "ConnectName",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00connectname\x00"),
+				expected: []byte("ap1\x00ns1\x00connectname\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceNode{
 					ServiceName:    "ConnectName",
 					ServiceConnect: structs.ServiceConnect{Native: true},
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00connectname\x00"),
+				expected: []byte("ap1\x00ns1\x00connectname\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -353,9 +353,9 @@ func testIndexerTableServices() map[string]indexerTestCase {
 							ServiceProxy: structs.ConnectProxyConfig{
 								DestinationServiceName: "ConnectName",
 							},
-							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+							EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
-						expected: []byte("ns1\x00connectname\x00"),
+						expected: []byte("ap1\x00ns1\x00connectname\x00"),
 					},
 				},
 				{
@@ -383,18 +383,18 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "connect-proxy",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00connect-proxy\x00"),
+				expected: []byte("ap1\x00ns1\x00connect-proxy\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.ServiceNode{
 					ServiceKind:    structs.ServiceKindConnectProxy,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: [][]byte{
-					[]byte("ns1\x00connect-proxy\x00"),
-					[]byte("*\x00connect-proxy\x00"),
+					[]byte("ap1\x00ns1\x00connect-proxy\x00"),
+					[]byte("ap1\x00*\x00connect-proxy\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -403,11 +403,11 @@ func testIndexerTableServices() map[string]indexerTestCase {
 						source: &structs.ServiceNode{
 							ServiceName:    "ServiceName",
 							ServiceKind:    structs.ServiceKindTypical,
-							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+							EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
 						expected: [][]byte{
-							[]byte("ns1\x00\x00"),
-							[]byte("*\x00\x00"),
+							[]byte("ap1\x00ns1\x00\x00"),
+							[]byte("ap1\x00*\x00\x00"),
 						},
 					},
 				},
