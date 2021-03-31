@@ -29,17 +29,16 @@ func TestNewDBSchema_Indexers(t *testing.T) {
 	require.NoError(t, schema.Validate())
 
 	var testcases = map[string]func() map[string]indexerTestCase{
-		tableACLPolicies:        testIndexerTableACLPolicies,
-		tableACLRoles:           testIndexerTableACLRoles,
-		tableChecks:             testIndexerTableChecks,
-		tableServices:           testIndexerTableServices,
-		tableNodes:              testIndexerTableNodes,
-		tableConfigEntries:      testIndexerTableConfigEntries,
-		tableMeshTopology:       testIndexerTableMeshTopology,
-		tableGatewayServices:    testIndexerTableGatewayServices,
-		tableNamespace:          testIndexerTableNamespace,
-		tableNamespaceDeletions: testIndexerTableNamespaceDeletions,
+		tableACLPolicies:     testIndexerTableACLPolicies,
+		tableACLRoles:        testIndexerTableACLRoles,
+		tableChecks:          testIndexerTableChecks,
+		tableServices:        testIndexerTableServices,
+		tableNodes:           testIndexerTableNodes,
+		tableConfigEntries:   testIndexerTableConfigEntries,
+		tableMeshTopology:    testIndexerTableMeshTopology,
+		tableGatewayServices: testIndexerTableGatewayServices,
 	}
+	addEnterpriseIndexerTestCases(testcases)
 
 	for _, table := range schema.Tables {
 		if testcases[table.Name] == nil {

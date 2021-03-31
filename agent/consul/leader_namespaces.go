@@ -9,14 +9,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 
-	"github.com/hashicorp/consul/agent/structs"
 	memdb "github.com/hashicorp/go-memdb"
 	"golang.org/x/time/rate"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 const (
@@ -56,7 +59,7 @@ func (s *Server) initLeaderNamespaces() error {
 		return nil
 	}
 
-	_, ns, err := s.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName, structs.DefaultEnterpriseMeta())
+	_, ns, err := s.fsm.State().NamespaceRead(nil, state.Query{Value: pbnamespace.DefaultName})
 	if err != nil {
 		return fmt.Errorf("failed to lookup the builtin %q namespace: %v", pbnamespace.DefaultName, err)
 	}
@@ -175,7 +178,7 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 
 func (r *NamespaceIndexReplicator) FetchLocal() (int, interface{}, error) {
 	// Only replicate namespaces in the default tenant for now.
-	_, local, err := r.srv.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
+	_, local, err := r.srv.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -455,9 +458,10 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
+	// TODO(tenants): delete non-default tenant namespaces in secondary DCs
 	if inPrimaryDC {
 		// ensure the Primary waits for all secondaries to complete their deletion
-		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, name, structs.DefaultEnterpriseMeta())
+		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, state.Query{Value: name})
 		if err != nil {
 			namespaceLogger.Error("Failed to retrieve secondary datacenter deletion statuses for namespace", "error", err)
 			return

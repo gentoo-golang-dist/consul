@@ -7,9 +7,8 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/consul/proto/pbtenant"
-
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 type EnterpriseServiceUsage struct {

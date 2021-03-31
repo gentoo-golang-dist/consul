@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
@@ -195,7 +196,7 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	}, true))
 
 	// actually delete the "bar" namespace"
-	require.NoError(t, fsm.state.NamespaceDelete(28, "bar", structs.DefaultEnterpriseMeta()))
+	require.NoError(t, fsm.state.NamespaceDelete(28, state.Query{Value: "bar"}))
 
 	// Create the new snapshot
 	snap, err := fsm.Snapshot()
@@ -365,12 +366,12 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.Equal(lic.Signed, licRestored.Signed)
 
 	// Verify namespace is restored
-	_, nsRestored, err := fsm2.state.NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+	_, nsRestored, err := fsm2.state.NamespaceRead(nil, state.Query{Value: "foo"})
 	req.NoError(err)
 	req.NotNil(nsRestored)
 	req.Equal("foo", nsRestored.Name)
 
-	idx, _, _ := fsm2.state.NamespaceRead(nil, "doesnt-exist", structs.DefaultEnterpriseMeta())
+	idx, _, _ := fsm2.state.NamespaceRead(nil, state.Query{Value: "doesnt-exist"})
 	req.Equal(uint64(25), idx)
 
 	// Verify tenant is restored

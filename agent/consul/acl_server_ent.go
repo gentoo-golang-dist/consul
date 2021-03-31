@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -22,8 +23,9 @@ var (
 )
 
 func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.Namespace, error) {
-	// todo(kyhavlov): update for tenants when incorporating ACLs
-	index, ns, err := s.fsm.State().NamespaceRead(nil, nsName, structs.DefaultEnterpriseMeta())
+	// todo(tenants): update for tenants when incorporating ACLs
+	q := state.Query{Value: nsName}
+	index, ns, err := s.fsm.State().NamespaceRead(nil, q)
 	if err != nil {
 		return true, nil, err
 	} else if ns != nil {

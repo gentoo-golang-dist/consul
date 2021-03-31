@@ -2,4 +2,7 @@
 
 package state
 
-var stateStoreSchemaExpected = "TestStateStoreSchema-enterprise.golden"
+func addEnterpriseIndexerTestCases(testcases map[string]func() map[string]indexerTestCase) {
+	testcases[tableNamespace] = testIndexerTableNamespace
+	testcases[tableNamespaceDeletions] = testIndexerTableNamespaceDeletions
+}

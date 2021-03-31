@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbservice"
 )
 
 type Namespace struct {
@@ -59,9 +58,9 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	}
 
 	return n.srv.blockingQuery(req, reply,
-		func(ws memdb.WatchSet, state *state.Store) error {
-			entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
-			index, ns, err := state.NamespaceRead(ws, nsName, &entMeta)
+		func(ws memdb.WatchSet, store *state.Store) error {
+			q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+			index, ns, err := store.NamespaceRead(ws, q)
 			if err != nil {
 				return err
 			}
@@ -112,9 +111,12 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		return err
 	}
 
-	state := n.srv.fsm.State()
-	entMeta := pbservice.EnterpriseMetaToStructs(req.Namespace.EnterpriseMeta)
-	_, existing, err := state.NamespaceRead(nil, req.Namespace.Name, &entMeta)
+	store := n.srv.fsm.State()
+	q := state.Query{
+		Value:          req.Namespace.Name,
+		EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant},
+	}
+	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return err
 	}
@@ -132,7 +134,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 	if req.Namespace.ACLs != nil {
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
-			_, policy, err := state.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMeta())
+			_, policy, err := store.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMeta())
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
 			}
@@ -151,7 +153,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
 
 		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
-			_, role, err := state.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMeta())
+			_, role, err := store.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMeta())
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
 			}
@@ -223,7 +225,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name))
 
-	_, ns, err := n.srv.fsm.State().NamespaceRead(nil, req.Namespace.Name, &entMeta)
+	_, ns, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return fmt.Errorf("Failed namespace lookup after applying the write request: %v", err)
 	}
@@ -266,9 +268,9 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return err
 	}
 
-	state := n.srv.fsm.State()
-	entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
-	_, existing, err := state.NamespaceRead(nil, nsName, &entMeta)
+	store := n.srv.fsm.State()
+	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return err
 	}
@@ -333,8 +335,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
-			index, namespaces, err := state.NamespaceList(ws, &entMeta)
+			index, namespaces, err := state.NamespaceList(ws, req.Tenant)
 			if err != nil {
 				return err
 			}
@@ -373,9 +374,9 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		return acl.ErrPermissionDenied
 	}
 
-	state := n.srv.fsm.State()
-	entMeta := pbservice.EnterpriseMetaToStructs(req.EnterpriseMeta)
-	_, existing, err := state.NamespaceDeletionStatus(nil, nsName, &entMeta)
+	store := n.srv.fsm.State()
+	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+	_, existing, err := store.NamespaceDeletionStatus(nil, q)
 	if err != nil {
 		return err
 	}

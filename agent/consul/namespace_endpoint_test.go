@@ -9,10 +9,12 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 	"github.com/hashicorp/consul/testrpc"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -347,7 +349,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 
 	t.Run("Blocking", func(t *testing.T) {
 
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
@@ -522,7 +524,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Equal(t, "created", out.Name)
 		require.NotEqual(t, uint64(0), out.CreateIndex)
 		require.NotEqual(t, uint64(0), out.ModifyIndex)
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, "created", structs.DefaultEnterpriseMeta())
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "created"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.NotNil(t, ns.ACLs)
@@ -617,7 +619,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "foo", out.Name)
 		require.Equal(t, "updated foo namespace", out.Description)
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "updated foo namespace", ns.Description)
@@ -700,7 +702,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
 		require.NoError(t, err)
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, "foo", structs.DefaultEnterpriseMeta())
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
 		require.NoError(t, err)
 		require.True(t, ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()))
 	})
@@ -874,7 +876,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 
 	t.Run("Blocking", func(t *testing.T) {
 
-		index, _, err := s1.fsm.State().NamespaceList(nil, structs.DefaultEnterpriseMeta())
+		index, _, err := s1.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
 		require.NoError(t, err)
 
 		var out pbnamespace.NamespacesResponse
