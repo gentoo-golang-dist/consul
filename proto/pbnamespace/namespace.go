@@ -3,10 +3,12 @@
 package pbnamespace
 
 import (
+	"strings"
 	"time"
 
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 const (
@@ -60,4 +62,20 @@ func (msg *NamespaceACLConfig) UnmarshalJSON(data []byte) error {
 
 func (msg *Namespace) IsActive() bool {
 	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
+}
+
+func (msg *Namespace) TenantOrDefault() string {
+	if msg == nil || msg.Tenant == "" {
+		return pbtenant.DefaultName
+	}
+
+	return strings.ToLower(msg.Tenant)
+}
+
+func (msg *NamespaceDeletionStatus) TenantOrDefault() string {
+	if msg == nil || msg.Tenant == "" {
+		return pbtenant.DefaultName
+	}
+
+	return strings.ToLower(msg.Tenant)
 }

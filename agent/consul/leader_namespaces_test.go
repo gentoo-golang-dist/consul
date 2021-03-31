@@ -11,17 +11,19 @@ import (
 	"testing"
 	"time"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
+
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-
-	"github.com/stretchr/testify/require"
-	"golang.org/x/time/rate"
 )
 
 // TODO - we should move these upsert helpers from the various files they live in into some common place
@@ -123,7 +125,7 @@ func TestLeader_CreateDefaultNamespace(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	_, ns, err := s1.fsm.State().NamespaceRead(nil, pbnamespace.DefaultName)
+	_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: pbnamespace.DefaultName})
 
 	require.NoError(t, err)
 	require.NotNil(t, ns)
@@ -224,7 +226,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	// wait for the namespace to actually be deleted
 	retry.Run(t, func(r *retry.R) {
-		_, ns, err := srv.fsm.State().NamespaceRead(nil, "foo")
+		_, ns, err := srv.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
 		require.NoError(r, err)
 		require.Nil(r, ns)
 	})
@@ -373,9 +375,9 @@ func TestReplication_Namespaces(t *testing.T) {
 	require.NoError(t, s1.RPC("Namespace.Write", &args, &out))
 
 	checkSame := func(t *retry.R, expectedNamespaces int) error {
-		_, remote, err := s1.fsm.State().NamespaceList(nil)
+		_, remote, err := s1.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
 		require.NoError(t, err)
-		_, local, err := s2.fsm.State().NamespaceList(nil)
+		_, local, err := s2.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
 		require.NoError(t, err)
 
 		require.Len(t, local, expectedNamespaces)
@@ -436,7 +438,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
 		checkSame(r, 52)
-		_, local, err := s2.fsm.State().NamespaceList(nil)
+		_, local, err := s2.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
 		require.NoError(r, err)
 		deletedCount := 0
 		for _, ns := range local {

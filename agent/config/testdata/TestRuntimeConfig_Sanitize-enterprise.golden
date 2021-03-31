@@ -40,7 +40,8 @@
                 "Description": "",
                 "DisplayName": "",
                 "EnterpriseMeta": {
-                    "Namespace": ""
+                    "Namespace": "",
+                    "Tenant": ""
                 },
                 "MaxTokenTTL": "0s",
                 "Name": "",
@@ -96,7 +97,8 @@
             "DeregisterCriticalServiceAfter": "0s",
             "DockerContainerID": "",
             "EnterpriseMeta": {
-                "Namespace": ""
+                "Namespace": "",
+                "Tenant": ""
             },
             "FailuresBeforeCritical": 0,
             "GRPC": "",
@@ -330,7 +332,8 @@
             "Connect": null,
             "EnableTagOverride": false,
             "EnterpriseMeta": {
-                "Namespace": ""
+                "Namespace": "",
+                "Tenant": ""
             },
             "ID": "",
             "Kind": "",

@@ -11,8 +11,8 @@ import (
 func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 	t.Parallel()
 
-	customMeta := EnterpriseMeta{"custom"}
-	otherMeta := EnterpriseMeta{"other"}
+	customMeta := EnterpriseMeta{Namespace: "custom"}
+	otherMeta := EnterpriseMeta{Namespace: "other"}
 
 	cases := []struct {
 		name     string
@@ -198,7 +198,7 @@ func TestIngressConfigEntry_Validate_Namespaces(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name:           "db",
-								EnterpriseMeta: EnterpriseMeta{"*"},
+								EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
 							},
 						},
 					},
@@ -228,8 +228,8 @@ func TestIngressConfigEntry_Validate_Namespaces(t *testing.T) {
 func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 	t.Parallel()
 
-	customMeta := EnterpriseMeta{"custom"}
-	otherMeta := EnterpriseMeta{"other"}
+	customMeta := EnterpriseMeta{Namespace: "custom"}
+	otherMeta := EnterpriseMeta{Namespace: "other"}
 
 	cases := []struct {
 		name     string
@@ -363,7 +363,7 @@ func TestTerminatingConfigEntry_Validate_Namespaces(t *testing.T) {
 				Services: []LinkedService{
 					{
 						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{"*"},
+						EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
 					},
 					{
 						Name: "foo",

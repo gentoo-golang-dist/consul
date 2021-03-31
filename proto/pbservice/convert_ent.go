@@ -8,9 +8,9 @@ import (
 )
 
 func EnterpriseMetaToStructs(s pbcommon.EnterpriseMeta) structs.EnterpriseMeta {
-	return structs.EnterpriseMeta{Namespace: s.Namespace}
+	return structs.EnterpriseMeta{Tenant: s.Tenant, Namespace: s.Namespace}
 }
 
 func NewEnterpriseMetaFromStructs(t structs.EnterpriseMeta) pbcommon.EnterpriseMeta {
-	return pbcommon.EnterpriseMeta{Namespace: t.Namespace}
+	return pbcommon.EnterpriseMeta{Tenant: t.Tenant, Namespace: t.Namespace}
 }

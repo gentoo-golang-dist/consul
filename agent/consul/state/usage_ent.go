@@ -8,6 +8,7 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 type EnterpriseServiceUsage struct {
@@ -51,7 +52,8 @@ func compileEnterpriseUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error
 	namespaceInstances := make(map[string]int)
 	namespaceServices := make(map[string]int)
 
-	_, namespaces, err := namespaceListTxn(tx, nil)
+	// todo(tenants): Make this function tenant-aware
+	_, namespaces, err := namespaceListTxn(tx, nil, pbtenant.DefaultName)
 	if err != nil {
 		return ServiceUsage{}, err
 	}

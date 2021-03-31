@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -41,12 +42,16 @@ var requestTypeEnterpriseStrings = map[MessageType]string{
 //   and we do equality operations on it with ==. The compiler SHOULD
 //   complain if incompatible fields are added but if it does, this is why.
 type EnterpriseMeta struct {
+	// Tenant is the Consul Enterprise Tenant the data resides within - this is a layer of
+	// isolation above namespaces.
+	Tenant string `json:",omitempty"`
 	// Namespace is the Consul Enterprise Namespace the data resides within
 	Namespace string `json:",omitempty"`
 }
 
 var (
 	defaultEnterpriseMeta = &EnterpriseMeta{
+		Tenant:    pbtenant.DefaultName,
 		Namespace: pbnamespace.DefaultName,
 	}
 
@@ -60,14 +65,34 @@ func (m *EnterpriseMeta) estimateSize() int {
 }
 
 func (m *EnterpriseMeta) addToHash(hasher hash.Hash, ignoreDefault bool) {
+	tenant := m.TenantOrDefault()
 	ns := m.NamespaceOrDefault()
 
-	// In some circumstances we don't want to include the default namespace
+	// In some circumstances we don't want to include the default tenant/namespace
 	// in a hash. The one big one is when generating the names of service/check
 	// registration files for on-disk persistence
+	if !ignoreDefault || tenant != pbtenant.DefaultName {
+		hasher.Write([]byte(tenant))
+	}
 	if !ignoreDefault || ns != pbnamespace.DefaultName {
 		hasher.Write([]byte(ns))
 	}
+}
+
+func (m *EnterpriseMeta) TenantOrDefault() string {
+	if m == nil || m.Tenant == "" {
+		return pbtenant.DefaultName
+	}
+
+	return strings.ToLower(m.Tenant)
+}
+
+func (m *EnterpriseMeta) TenantOrEmpty() string {
+	if m == nil || m.Tenant == "" {
+		return ""
+	}
+
+	return strings.ToLower(m.Tenant)
 }
 
 func (m *EnterpriseMeta) NamespaceOrDefault() string {
@@ -91,6 +116,10 @@ func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 		return
 	}
 
+	// overwrite the tenant if its empty
+	if m.Tenant == "" {
+		m.Tenant = other.Tenant
+	}
 	// overwrite the namespace if its empty
 	if m.Namespace == "" {
 		m.Namespace = other.Namespace
@@ -102,6 +131,10 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 		return
 	}
 
+	// overwrite the tenant if its empty and the new tenant isn't the wildcard
+	if m.Tenant == "" && other.Tenant != pbtenant.WildcardName {
+		m.Tenant = other.Tenant
+	}
 	// overwrite the namespace if its empty and the new ns isn't the wildcard
 	if m.Namespace == "" && other.Namespace != pbnamespace.WildcardName {
 		m.Namespace = other.Namespace
@@ -113,33 +146,51 @@ func (m *EnterpriseMeta) Normalize() {
 		return
 	}
 
+	if m.Tenant == "" {
+		m.Tenant = pbtenant.DefaultName
+	} else {
+		m.Tenant = strings.ToLower(m.Tenant)
+	}
+
 	if m.Namespace == "" {
 		m.Namespace = pbnamespace.DefaultName
 	} else {
 		m.Namespace = strings.ToLower(m.Namespace)
-
 	}
 }
+
 func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
+	tenant := m.TenantOrDefault()
 	ns := m.NamespaceOrDefault()
 
-	if ns == pbnamespace.WildcardName {
-		return true
+	otherTenant := other.TenantOrDefault()
+	if tenant == otherTenant || tenant == pbtenant.WildcardName || otherTenant == pbtenant.WildcardName {
+		otherNS := other.NamespaceOrDefault()
+		if ns == otherNS || ns == pbnamespace.WildcardName || otherNS == pbnamespace.WildcardName {
+			return true
+		}
 	}
 
-	return ns == other.NamespaceOrDefault()
+	return false
 }
 
 func (m *EnterpriseMeta) IsSame(other *EnterpriseMeta) bool {
-	return m.NamespaceOrDefault() == other.NamespaceOrDefault()
+	return m.NamespaceOrDefault() == other.NamespaceOrDefault() && m.TenantOrDefault() == other.TenantOrDefault()
 }
 
 func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
+	if m.TenantOrDefault() != other.TenantOrDefault() {
+		return m.TenantOrDefault() < other.TenantOrDefault()
+	}
 	return m.NamespaceOrDefault() < other.NamespaceOrDefault()
 }
 
 func NewEnterpriseMeta(ns string) EnterpriseMeta {
-	return EnterpriseMeta{Namespace: ns}
+	return EnterpriseMeta{Tenant: pbtenant.DefaultName, Namespace: ns}
+}
+
+func NewEnterpriseMetaWithTenant(tenant, ns string) EnterpriseMeta {
+	return EnterpriseMeta{Tenant: tenant, Namespace: ns}
 }
 
 func ReplicationEnterpriseMeta() *EnterpriseMeta {
@@ -210,6 +261,7 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	}
 }
 
+// todo(tenants): update for tenants when supporting catalog indexing by tenant
 func (r *RegisterRequest) GetEnterpriseMeta() *EnterpriseMeta {
 	// service meta takes precedence
 	if r.Service != nil && r.Service.EnterpriseMeta.Namespace != "" {
@@ -337,12 +389,7 @@ func ServiceIDFromString(input string) ServiceID {
 }
 
 func ParseServiceNameString(input string) (string, *EnterpriseMeta) {
-	parts := strings.SplitN(input, "/", 2)
-	if len(parts) == 2 {
-		return parts[1], &EnterpriseMeta{Namespace: parts[0]}
-	}
-
-	return input, DefaultEnterpriseMeta()
+	return ParseServiceIDString(input)
 }
 
 func (n ServiceName) String() string {
