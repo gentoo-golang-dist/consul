@@ -9,6 +9,7 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
@@ -36,13 +37,23 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	case ConfigEntryKindQuery:
 		var b indexBuilder
 		b.String(n.PartitionOrDefault())
-		b.String(n.NamespaceOrDefault())
+
+		ns := n.NamespaceOrDefault()
+		if n.Kind == structs.ProxyDefaults {
+			ns = pbnamespace.DefaultName
+		}
+		b.String(ns)
 		b.String(strings.ToLower(n.Kind))
 		return b.Bytes(), nil
 	case ConfigEntryKindName:
 		var b indexBuilder
 		b.String(n.PartitionOrDefault())
-		b.String(n.NamespaceOrDefault())
+
+		ns := n.NamespaceOrDefault()
+		if n.Kind == structs.ProxyDefaults {
+			ns = pbnamespace.DefaultName
+		}
+		b.String(ns)
 		b.String(strings.ToLower(n.Kind))
 		b.String(strings.ToLower(n.Name))
 		return b.Bytes(), nil
@@ -113,4 +124,13 @@ func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.E
 		}
 	}
 	return results
+}
+
+// Normalize the EnterpriseMeta fields. This method is required so that
+// ConfigEntryKindName can be used as a key in a map.
+func (c *ConfigEntryKindName) Normalize() {
+	c.EnterpriseMeta.Normalize()
+	if c.Kind == structs.ProxyDefaults {
+		c.EnterpriseMeta.Namespace = pbnamespace.DefaultName
+	}
 }
