@@ -11,6 +11,16 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
+	schema.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+		readIndex:   indexFromConfigEntryKindName,
+		writeIndex:  indexWithEnterpriseIndexable(indexFromConfigEntry),
+		prefixIndex: indexFromConfigEntryKindName,
+	}
+
+	// TODO(domains): prefix indexKind
+}
+
 func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	switch n := arg.(type) {
 	case *structs.EnterpriseMeta:
@@ -35,53 +45,6 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	}
 
 	return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
-}
-
-func indexFromConfigEntry(raw interface{}) ([]byte, error) {
-	c, ok := raw.(structs.ConfigEntry)
-	if !ok {
-		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
-	}
-
-	if c.GetName() == "" || c.GetKind() == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	var b indexBuilder
-	b.String(c.GetEnterpriseMeta().NamespaceOrDefault())
-	b.String(strings.ToLower(c.GetKind()))
-	b.String(strings.ToLower(c.GetName()))
-	return b.Bytes(), nil
-}
-
-// indexKindFromConfigEntry indexes kinds without a namespace for any config
-// entries that span all namespaces.
-func indexKindFromConfigEntry(raw interface{}) ([]byte, error) {
-	c, ok := raw.(structs.ConfigEntry)
-	if !ok {
-		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
-	}
-
-	if c.GetKind() == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	var b indexBuilder
-	// TODO(domains):
-	b.String(strings.ToLower(c.GetKind()))
-	return b.Bytes(), nil
-}
-
-func indexFromConfigEntryKindQuery(raw interface{}) ([]byte, error) {
-	q, ok := raw.(ConfigEntryKindQuery)
-	if !ok {
-		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
-	}
-
-	var b indexBuilder
-	// TODO(domains):
-	b.String(strings.ToLower(q.Kind))
-	return b.Bytes(), nil
 }
 
 func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {

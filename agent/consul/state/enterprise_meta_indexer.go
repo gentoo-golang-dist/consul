@@ -19,9 +19,17 @@ import (
 // be created so that the namespaceIndex can be prepended.
 // Otherwise, a new CompoundIndex will be created so that the
 // namespaceIndex can be prepended.
+//
+// TODO: rename
 func addNamespaceIndex(schema *memdb.IndexSchema) {
 	indexer := schema.Indexer
 	switch i := indexer.(type) {
+	case indexerSingle:
+		panic("not implemented")
+	case indexerMulti:
+		panic("not implemented")
+	case indexerSingleWithPrefix:
+		panic("not implemented")
 	case *memdb.CompoundIndex:
 		i.Indexes = append([]memdb.Indexer{&namespaceIndex{}}, i.Indexes...)
 	case *memdb.CompoundMultiIndex:
@@ -45,6 +53,78 @@ func addNamespaceWildcardIndex(schema *memdb.IndexSchema) {
 		i.Indexes = append([]memdb.Indexer{&namespaceWildcardIndex{}}, i.Indexes...)
 	default:
 		schema.Indexer = &memdb.CompoundMultiIndex{Indexes: []memdb.Indexer{&namespaceWildcardIndex{}, i}}
+	}
+}
+
+type enterpriseIndexable interface {
+	NamespaceOrDefault() string
+}
+
+func indexWithEnterpriseIndexable(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([]byte, error) {
+	return func(raw interface{}) ([]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		ns := e.NamespaceOrDefault()
+		b := newIndexBuilder(len(v) + len(ns) + 1)
+		b.String(ns)
+		b.Raw(v)
+		return b.Bytes(), nil
+	}
+}
+
+func validateNotWildcardNamespace(e enterpriseIndexable) error {
+	if e.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return fmt.Errorf("cannot query using wildcard namespace")
+	}
+	return nil
+}
+
+func multiIndexWithEnterpriseIndexable(
+	fn func(interface{}) ([][]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		results, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		ns := e.NamespaceOrDefault()
+		for i, v := range results {
+			b := newIndexBuilder(len(v) + len(ns) + 1)
+			b.String(ns)
+			b.Raw(v)
+			results[i] = b.Bytes()
+		}
+		return results, nil
 	}
 }
 
