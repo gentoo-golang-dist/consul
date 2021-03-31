@@ -57,6 +57,24 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 				source:   obj,
 				expected: []byte("tenant\x00\x01"),
 			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: BoolQuery{
+							Value:          false,
+							EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+						},
+						expected: []byte("tenant\x00\x00"),
+					},
+					write: indexValue{
+						source: &pbnamespace.Namespace{
+							Name:   "TheName",
+							Tenant: "TenAnt",
+						},
+						expected: []byte("tenant\x00\x00"),
+					},
+				},
+			},
 		},
 	}
 }
