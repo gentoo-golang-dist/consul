@@ -4,7 +4,9 @@ package state
 
 import (
 	"testing"
+	"time"
 
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
 	"github.com/stretchr/testify/require"
 )
@@ -39,7 +41,38 @@ func insertTestTenants(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert("index", &IndexEntry{tableTenant, 6})
+	err = tx.Insert(tableTenant, &pbtenant.Tenant{
+		Name:        "deleted",
+		DeletedAt:   &testDeletedAt,
+		CreateIndex: 7,
+		ModifyIndex: 7,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(tableTenant, &pbtenant.Tenant{
+		Name:        "with-namespaces",
+		CreateIndex: 8,
+		ModifyIndex: 8,
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
+		Name:        "namespace-1",
+		CreateIndex: 9,
+		ModifyIndex: 9,
+		Tenant:      "with-namespaces",
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
+		Name:        "namespace-2",
+		CreateIndex: 10,
+		ModifyIndex: 10,
+		Tenant:      "with-namespaces",
+	})
+	require.NoError(t, err)
+
+	err = tx.Insert("index", &IndexEntry{tableTenant, 10})
 	require.NoError(t, err)
 	tx.Commit()
 }
@@ -64,6 +97,19 @@ func TestStateStore_Tenant_Read(t *testing.T) {
 }
 
 func TestStateStore_Tenant_Write(t *testing.T) {
+	t.Run("create-deleted", func(t *testing.T) {
+		t.Parallel()
+		s := testStateStore(t)
+
+		err := s.TenantWrite(42, &pbtenant.Tenant{
+			Name:      "deleted",
+			DeletedAt: &testDeletedAt,
+		})
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot create tenant that is marked for deletion")
+	})
+
 	t.Run("create", func(t *testing.T) {
 		s := testStateStore(t)
 
@@ -114,25 +160,71 @@ func TestStateStore_Tenant_List(t *testing.T) {
 	idx, tenants, err := s.TenantList(nil)
 
 	require.NoError(t, err)
-	require.Equal(t, uint64(6), idx)
-	require.Len(t, tenants, 3)
+	require.Equal(t, uint64(10), idx)
+	require.Len(t, tenants, 5)
 
 	var tenantNames []string
 	for _, tenant := range tenants {
 		tenantNames = append(tenantNames, tenant.Name)
 	}
 
-	require.ElementsMatch(t, tenantNames, []string{"no-acls", "foo", "bar"})
+	require.ElementsMatch(t, tenantNames, []string{"no-acls", "foo", "bar", "deleted", "with-namespaces"})
 }
 
-// todo(tenants): update for deferred deletion
-func TestStateStore_Tenant_Delete(t *testing.T) {
+func TestStateStore_Tenant_ListDeleted(t *testing.T) {
 	s := testTenantStore(t)
 
-	err := s.TenantDelete(9, "no-acls")
-	require.NoError(t, err)
+	idx, tenants, err := s.TenantListDeleted(nil)
 
-	_, ns, err := s.TenantRead(nil, "no-acls")
 	require.NoError(t, err)
-	require.Nil(t, ns)
+	require.Equal(t, uint64(10), idx)
+	require.Len(t, tenants, 1)
+
+	var tenantNames []string
+	for _, tenant := range tenants {
+		tenantNames = append(tenantNames, tenant.Name)
+	}
+
+	require.ElementsMatch(t, tenantNames, []string{"deleted"})
+}
+
+func TestStateStore_Tenant_Delete(t *testing.T) {
+	t.Run("delete-without-marking", func(t *testing.T) {
+		s := testTenantStore(t)
+
+		err := s.TenantDelete(9, "no-acls")
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot delete a tenant without first marking for deletion")
+	})
+
+	t.Run("delete-marked", func(t *testing.T) {
+		s := testTenantStore(t)
+
+		err := s.TenantDelete(9, "deleted")
+		require.NoError(t, err)
+
+		_, tenant, err := s.TenantRead(nil, "deleted")
+		require.NoError(t, err)
+		require.Nil(t, tenant)
+	})
+
+	t.Run("mark-namespaces-deleted", func(t *testing.T) {
+		s := testTenantStore(t)
+
+		deletedAt := time.Now().UTC()
+		err := s.TenantWrite(9, &pbtenant.Tenant{
+			Name:        "with-namespaces",
+			DeletedAt:   &deletedAt,
+			CreateIndex: 42,
+			ModifyIndex: 42,
+		})
+		require.NoError(t, err)
+
+		_, namespaces, err := s.NamespaceList(nil, "with-namespaces")
+		require.NoError(t, err)
+		require.Len(t, namespaces, 2)
+		for _, ns := range namespaces {
+			require.Equal(t, ns.DeletedAt.UTC(), deletedAt.UTC())
+		}
+	})
 }

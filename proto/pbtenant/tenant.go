@@ -1,3 +1,5 @@
+// +build consulent
+
 package pbtenant
 
 const (
@@ -5,3 +7,7 @@ const (
 	DefaultName  string = ""
 	WildcardName string = "*"
 )
+
+func (msg *Tenant) IsActive() bool {
+	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
+}

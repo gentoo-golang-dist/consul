@@ -20,9 +20,21 @@ type NamespaceExistenceError struct {
 
 func (e *NamespaceExistenceError) Error() string {
 	if e.DeletionInProgress {
-		return fmt.Sprintf("Namespace %q is currently being delete", e.Namespace)
+		return fmt.Sprintf("Namespace %q is currently being deleted", e.Namespace)
 	}
 	return fmt.Sprintf("Namespace %q does not exist", e.Namespace)
+}
+
+type TenantExistenceError struct {
+	Tenant             string
+	DeletionInProgress bool
+}
+
+func (t *TenantExistenceError) Error() string {
+	if t.DeletionInProgress {
+		return fmt.Sprintf("Tenant %q is currently being deleted", t.Tenant)
+	}
+	return fmt.Sprintf("Tenant %q does not exist", t.Tenant)
 }
 
 const (
@@ -90,7 +102,6 @@ func indexDeletedFromNamespace(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(ns.TenantOrDefault())
 	b.Raw([]byte{intFromBool(!ns.IsActive())})
 	return b.Bytes(), nil
 }
@@ -110,7 +121,6 @@ func indexDeletedFromBoolQuery(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(q.TenantOrDefault())
 	b.Raw([]byte{intFromBool(q.Value)})
 	return b.Bytes(), nil
 }
@@ -290,6 +300,10 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 		return fmt.Errorf("failed namespace lookup: %v", err)
 	}
 
+	if err := validateTenantExistence(tx, ns.Tenant); err != nil {
+		return fmt.Errorf("cannot insert namespace into invalid tenant: %v", err)
+	}
+
 	existing, _ := existingRaw.(*pbnamespace.Namespace)
 
 	if existing != nil {
@@ -400,7 +414,6 @@ func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, tenant string) (uint64, []*
 }
 
 func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
-	// todo(tenants): pass the tenant here when handling deferred deletion
 	iter, err := tx.Get(tableNamespace, indexDeleted, BoolQuery{Value: true})
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -428,7 +441,6 @@ func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64,
 
 	ws.Add(watchCh)
 	if raw == nil {
-		// todo(tenants)
 		return maxIndexWatchTxn(tx, ws, tableNamespaceDeletions), nil, nil
 	}
 
@@ -542,6 +554,23 @@ func validateNamespaceExistence(tx ReadTxn, name string, restore bool) error {
 
 	if ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()) {
 		return &NamespaceExistenceError{Namespace: name, DeletionInProgress: ns != nil}
+	}
+
+	return nil
+}
+
+func validateTenantExistence(tx ReadTxn, name string) error {
+	if name == pbtenant.DefaultName {
+		return nil
+	}
+
+	_, tenant, err := tenantReadTxn(tx, nil, name)
+	if err != nil {
+		return err
+	}
+
+	if tenant == nil || !tenant.IsActive() {
+		return &TenantExistenceError{Tenant: name, DeletionInProgress: tenant != nil}
 	}
 
 	return nil
