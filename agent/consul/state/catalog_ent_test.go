@@ -228,6 +228,13 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 }
 
 func testIndexerTableServices() map[string]indexerTestCase {
+	obj := &structs.ServiceNode{
+		Node:           "NoDeId",
+		ServiceID:      "SeRviCe",
+		ServiceName:    "ServiceName",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+	}
+
 	return map[string]indexerTestCase{
 		indexID: {
 			read: indexValue{
@@ -239,11 +246,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				expected: []byte("ns1\x00nodeid\x00service\x00"),
 			},
 			write: indexValue{
-				source: &structs.ServiceNode{
-					Node:           "NoDeId",
-					ServiceID:      "SeRviCe",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
-				},
+				source:   obj,
 				expected: []byte("ns1\x00nodeid\x00service\x00"),
 			},
 			prefix: []indexValue{
@@ -271,18 +274,63 @@ func testIndexerTableServices() map[string]indexerTestCase {
 		indexNode: {
 			read: indexValue{
 				source: Query{
-					Value:          "NoDe",
+					Value:          "NoDeId",
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-				expected: []byte("node\x00"),
+				expected: []byte("nodeid\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("nodeid\x00"),
+			},
+		},
+		indexService: {
+			read: indexValue{
+				source: Query{
+					Value:          "ServiceName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00servicename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00servicename\x00"),
+			},
+		},
+		indexConnect: {
+			read: indexValue{
+				source: Query{
+					Value:          "ConnectName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00connectname\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceNode{
-					Node:           "NoDe",
-					ServiceID:      "SeRvIcE",
+					ServiceName:    "ConnectName",
+					ServiceConnect: structs.ServiceConnect{Native: true},
 					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 				},
-				expected: []byte("node\x00"),
+				expected: []byte("ns1\x00connectname\x00"),
+			},
+		},
+		indexKind: {
+			read: indexValue{
+				source: Query{
+					Value:          "connect-proxy",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00connect-proxy\x00"),
+			},
+			writeMulti: indexValueMulti{
+				source: &structs.ServiceNode{
+					ServiceKind:    structs.ServiceKindConnectProxy,
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: [][]byte{
+					[]byte("ns1\x00connect-proxy\x00"),
+					[]byte("*\x00connect-proxy\x00"),
+				},
 			},
 		},
 	}
@@ -1694,7 +1742,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ConnectServiceNodes(nil, "api", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -1710,7 +1758,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceNodes(nil, "api", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -1726,7 +1774,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -2068,7 +2116,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, _, err := s.CheckServiceNodes(nil, "redis", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -2097,7 +2145,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
 			_, _, err := s.CheckServiceTagNodes(nil, "redis", []string{"connect"}, structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list nodes for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {

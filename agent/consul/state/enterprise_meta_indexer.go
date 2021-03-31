@@ -128,6 +128,45 @@ func multiIndexWithEnterpriseIndexable(
 	}
 }
 
+// indexWithWildcardNamespace wraps an single indexer function and returns a
+// multi-indexer function which will produce two indexes: one with the namespace
+// prefixed, and one with the wildcard namespace prefixed.
+func indexWithWildcardNamespace(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		result := make([][]byte, 0, 2)
+		for _, ns := range []string{
+			e.NamespaceOrDefault(),
+			pbnamespace.WildcardName,
+		} {
+			b := newIndexBuilder(len(v) + len(ns) + 1)
+			b.String(ns)
+			b.Raw(v)
+			result = append(result, b.Bytes())
+		}
+		return result, nil
+
+	}
+}
+
 // namespaceIndex is a memdb.SingleIndexer which indexes all items by their
 // namespace name.
 //
