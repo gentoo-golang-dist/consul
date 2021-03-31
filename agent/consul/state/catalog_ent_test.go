@@ -18,7 +18,9 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 	obj := &structs.HealthCheck{
 		Node:           "NoDe",
 		ServiceID:      "SeRvIcE",
+		ServiceName:    "ServiceName",
 		CheckID:        "CheckID",
+		Status:         "PASSING",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
 	}
 
@@ -52,6 +54,35 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					},
 					expected: []byte("ns1\x00node\x00"),
 				},
+			},
+		},
+		indexStatus: {
+			read: indexValue{
+				source: Query{
+					Value:          "PASSING",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00passing\x00"),
+			},
+			writeMulti: indexValueMulti{
+				source: obj,
+				expected: [][]byte{
+					[]byte("ns1\x00passing\x00"),
+					[]byte("*\x00passing\x00"),
+				},
+			},
+		},
+		indexService: {
+			read: indexValue{
+				source: Query{
+					Value:          "ServiceName",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+				},
+				expected: []byte("ns1\x00servicename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ns1\x00servicename\x00"),
 			},
 		},
 		indexNodeService: {
@@ -1975,7 +2006,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceChecks(nil, "redis", structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list checks for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
@@ -1991,7 +2022,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
 			_, _, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, structs.WildcardEnterpriseMeta())
 			require.Error(t, err)
-			require.Contains(t, err.Error(), "Cannot list checks for a service with a wildcard namespace")
+			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {

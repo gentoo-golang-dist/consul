@@ -48,8 +48,15 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 		writeIndex: indexWithEnterpriseIndexable(indexNodeServiceFromHealthCheck),
 	}
 
-	addNamespaceWildcardIndex(table.Indexes[indexStatus])
-	addNamespaceIndex(table.Indexes[indexService])
+	table.Indexes[indexStatus].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
+		writeIndexMulti: indexWithWildcardNamespace(indexStatusFromHealthCheck),
+	}
+
+	table.Indexes[indexService].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
+		writeIndex: indexWithEnterpriseIndexable(indexServiceNameFromHealthCheck),
+	}
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
@@ -219,13 +226,13 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 
 	if ns == pbnamespace.WildcardName {
 		if checks {
-			return maxIndexWatchTxn(tx, ws, "nodes", tableServices, "checks")
+			return maxIndexWatchTxn(tx, ws, "nodes", tableServices, tableChecks)
 		}
 		return maxIndexWatchTxn(tx, ws, "nodes", tableServices)
 	} else {
 		// node.checks will be updated when checks not associated with services for a node are updated.
 		if checks {
-			return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices), "node.checks", namespacedIndexEntryName(ns, "checks"))
+			return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices), "node.checks", namespacedIndexEntryName(ns, tableChecks))
 		}
 		return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices))
 	}
@@ -233,12 +240,12 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 
 func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// update the universal index entry
-	if err := indexUpdateMaxTxn(tx, idx, "checks"); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tableChecks); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
 	// update the per-namespace index entry
-	if err := indexUpdateMaxTxn(tx, idx, namespacedIndexEntryName(entMeta.NamespaceOrDefault(), "checks")); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, namespacedIndexEntryName(entMeta.NamespaceOrDefault(), tableChecks)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 	return nil
@@ -248,9 +255,9 @@ func catalogChecksMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "checks")
+		return maxIndexTxn(tx, tableChecks)
 	} else {
-		return maxIndexTxn(tx, namespacedIndexEntryName(ns, "checks"))
+		return maxIndexTxn(tx, namespacedIndexEntryName(ns, tableChecks))
 	}
 }
 
@@ -276,26 +283,11 @@ func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) 
 	}), nil
 }
 
-func catalogListChecksByService(tx ReadTxn, service string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return nil, fmt.Errorf("Cannot list checks for a service with a wildcard namespace")
-	}
-
-	return tx.Get("checks", "service", ns, service)
-}
-
-func catalogListChecksInState(tx ReadTxn, state string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	// simpler than normal due to the use of the CompoundMultiIndex
-	return tx.Get("checks", "status", entMeta.NamespaceOrDefault(), state)
-}
-
 func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
 	chk.EnterpriseMeta.Normalize()
 
 	// Insert the check
-	if err := tx.Insert("checks", chk); err != nil {
+	if err := tx.Insert(tableChecks, chk); err != nil {
 		return fmt.Errorf("failed inserting check: %v", err)
 	}
 
