@@ -6,14 +6,11 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
-	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
 )
@@ -24,11 +21,13 @@ type Tenant struct {
 
 func (n *Tenant) Read(req *pbtenant.TenantReadRequest, reply *pbtenant.TenantResponse) error {
 	// Only warn for expiration of a read request
+	// TODO(tenants): update to the correct feature name
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
-	if done, err := n.srv.ForwardRPC("Tenant.Read", req, req, reply); done {
-		return err
-	}
+	// TODO(tenants): forward to leader
+	//if done, err := n.srv.ForwardRPC("Tenant.Read", req, req, reply); done {
+	//	return err
+	//}
 
 	// todo(tenants): reuse namespaces check for tenants
 	if !n.srv.DatacenterSupportsNamespaces() {
@@ -40,48 +39,40 @@ func (n *Tenant) Read(req *pbtenant.TenantReadRequest, reply *pbtenant.TenantRes
 	// all tenant names are case-insensitive so coerce to lower case
 	tenantName := strings.ToLower(req.Name)
 
-	if identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
+	identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if identity != nil && identity.EnterpriseMetadata().TenantOrDefault() == tenantName && identity.ID() != structs.ACLTokenAnonymousID {
+	}
+	if identity != nil && identity.EnterpriseMetadata().TenantOrDefault() == tenantName && identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own tenant - except for the anonymous token.
 		// todo(tenants): does this matter for tenants?
 	} else if authz != nil && authz.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
-	return n.srv.blockingQuery(req, reply,
-		func(ws memdb.WatchSet, state *state.Store) error {
-			index, tenant, err := state.TenantRead(ws, tenantName)
-			if err != nil {
-				return err
-			}
+	store := n.srv.fsm.State()
+	_, tenant, err := store.TenantRead(nil, tenantName)
+	switch {
+	case err != nil:
+		return err
+	case tenant == nil:
+		return nil
+	}
 
-			reply.Index = index
-			if tenant == nil {
-				return nil
-			}
-
-			reply.Tenant = tenant
-			return nil
-		})
+	reply.Tenant = tenant
+	return nil
 }
 
 func (n *Tenant) Write(req *pbtenant.TenantWriteRequest, reply *pbtenant.Tenant) error {
-	// Strict enforcement for write requests - if not licensed then the request will be denied
+	// TODO(tenants): update to the correct feature name
 	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
 	}
 
-	// ensure all tenant writes go to the primary DC
-	req.Datacenter = n.srv.config.PrimaryDatacenter
-
-	if done, err := n.srv.ForwardRPC("Tenant.Write", req, req, reply); done {
-		return err
-	}
-
-	if !n.srv.DatacenterSupportsNamespaces() {
-		return namespacesNotEnabled
-	}
+	// TODO(tenants): forward to leader
+	//if done, err := n.srv.ForwardRPC("Tenant.Write", req, req, reply); done {
+	//	return err
+	//}
 
 	defer metrics.MeasureSince([]string{"tenant", "write"}, time.Now())
 
@@ -98,10 +89,6 @@ func (n *Tenant) Write(req *pbtenant.TenantWriteRequest, reply *pbtenant.Tenant)
 		return err
 	}
 
-	if err := structs.ValidateTenantMetadata(req.Tenant.Meta, false); err != nil {
-		return err
-	}
-
 	state := n.srv.fsm.State()
 	_, existing, err := state.TenantRead(nil, req.Tenant.Name)
 	if err != nil {
@@ -110,11 +97,7 @@ func (n *Tenant) Write(req *pbtenant.TenantWriteRequest, reply *pbtenant.Tenant)
 
 	// todo(tenants): handle deferred deletes for tenants
 
-	raftReq := pbtenant.TenantRaftWriteRequest{
-		Tenants: []*pbtenant.Tenant{&req.Tenant},
-	}
-
-	respRaw, err := n.srv.raftApplyProtobuf(structs.TenantWriteRequestType, &raftReq)
+	respRaw, err := n.srv.raftApplyProtobuf(structs.TenantWriteRequestType, req)
 	if err != nil {
 		return fmt.Errorf("Failed to apply Tenant write request: %v", err)
 	}
@@ -127,9 +110,9 @@ func (n *Tenant) Write(req *pbtenant.TenantWriteRequest, reply *pbtenant.Tenant)
 	// policy for that default namespace.
 	if existing == nil && req.Tenant.Name != pbtenant.DefaultName {
 		raftNamespaceReq := pbnamespace.NamespaceRaftWriteRequest{
-			Namespaces: []*pbnamespace.Namespace{&pbnamespace.Namespace{
-				Name:           pbnamespace.DefaultName,
-				EnterpriseMeta: pbcommon.EnterpriseMeta{Tenant: req.Tenant.Name},
+			Namespaces: []*pbnamespace.Namespace{{
+				Name:   pbnamespace.DefaultName,
+				Tenant: req.Tenant.Name,
 			}},
 			AllowMissingACLIDs: false,
 		}
@@ -199,17 +182,15 @@ func (n *Tenant) Write(req *pbtenant.TenantWriteRequest, reply *pbtenant.Tenant)
 }
 
 func (n *Tenant) Delete(req *pbtenant.TenantDeleteRequest, reply *struct{}) error {
-	// Strict enforcement for write request - if not licensed the request will be denied
+	// TODO(tenants): update to the correct feature name
 	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
 	}
 
-	// ensure all tenant writes go to the primary DC
-	req.Datacenter = n.srv.config.PrimaryDatacenter
-
-	if done, err := n.srv.ForwardRPC("Tenant.Delete", req, req, reply); done {
-		return err
-	}
+	// TODO(tenants): forward to leader
+	//if done, err := n.srv.ForwardRPC("Tenant.Delete", req, req, reply); done {
+	//	return err
+	//}
 
 	if !n.srv.DatacenterSupportsNamespaces() {
 		return namespacesNotEnabled
@@ -231,18 +212,7 @@ func (n *Tenant) Delete(req *pbtenant.TenantDeleteRequest, reply *struct{}) erro
 
 	// todo(tenants): handle deferred deletes for tenants
 
-	// we are using a write request due to needing to perform a deferred deletion
-	// once all the tenants associated data has been removed. The Raft leader
-	// will perform this and when done will raftApply the TenantRaftDeleteRequest
-	raftReq := pbtenant.TenantRaftWriteRequest{
-		Tenants: []*pbtenant.Tenant{
-			{
-				Name: tenantName,
-			},
-		},
-	}
-
-	respRaw, err := n.srv.raftApplyProtobuf(structs.TenantWriteRequestType, &raftReq)
+	respRaw, err := n.srv.raftApplyProtobuf(structs.TenantWriteRequestType, req)
 	if err != nil {
 		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
 	}
@@ -254,17 +224,15 @@ func (n *Tenant) Delete(req *pbtenant.TenantDeleteRequest, reply *struct{}) erro
 	return nil
 }
 
-func (n *Tenant) List(req *pbtenant.TenantListRequest, reply *pbtenant.TenantsResponse) error {
+func (n *Tenant) List(req *pbtenant.TenantListRequest, reply *pbtenant.TenantListResponse) error {
 	// Only warn for expiration of a read request
+	// TODO(tenants): update to the correct feature name
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
-	if done, err := n.srv.ForwardRPC("Tenant.List", req, req, reply); done {
-		return err
-	}
-
-	if !n.srv.DatacenterSupportsNamespaces() {
-		return namespacesNotEnabled
-	}
+	// TODO(tenants): forward to leader
+	//if done, err := n.srv.ForwardRPC("Tenant.List", req, req, reply); done {
+	//	return err
+	//}
 
 	defer metrics.MeasureSince([]string{"tenant", "list"}, time.Now())
 
@@ -274,15 +242,11 @@ func (n *Tenant) List(req *pbtenant.TenantListRequest, reply *pbtenant.TenantsRe
 		return acl.ErrPermissionDenied
 	}
 
-	return n.srv.blockingQuery(req, reply,
-		func(ws memdb.WatchSet, state *state.Store) error {
-			index, tenants, err := state.TenantList(ws)
-			if err != nil {
-				return err
-			}
-
-			reply.Index = index
-			reply.Tenants = tenants
-			return nil
-		})
+	store := n.srv.fsm.State()
+	_, tenants, err := store.TenantList(nil)
+	if err != nil {
+		return err
+	}
+	reply.Tenants = tenants
+	return nil
 }

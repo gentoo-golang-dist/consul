@@ -439,9 +439,3 @@ func enterpriseRequestType(m MessageType) (string, bool) {
 func ValidateNamespaceMetadata(meta map[string]string, allowConsulPrefix bool) error {
 	return validateMetadata(meta, allowConsulPrefix, nil)
 }
-
-// ValidateTenantMetadata validates a set of key/value pairs from the agent
-// config for use on a Tenant.
-func ValidateTenantMetadata(meta map[string]string, allowConsulPrefix bool) error {
-	return validateMetadata(meta, allowConsulPrefix, nil)
-}
