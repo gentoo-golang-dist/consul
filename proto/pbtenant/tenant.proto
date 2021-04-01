@@ -13,6 +13,8 @@ option go_package = "github.com/hashicorp/consul/proto/pbtenant";
 // but its necessary.
 import "gogoproto/gogo.proto";
 
+import "proto/pbcommon/common.proto";
+
 option (gogoproto.goproto_unkeyed_all) = false;
 option (gogoproto.goproto_unrecognized_all) = false;
 option (gogoproto.goproto_getters_all) = false;
@@ -28,15 +30,63 @@ message Tenant {
     // Description is where the user puts any information they want
     // about the tenant. It is not used internally.
     string Description = 2;
-
-    // Meta is a mapping of some string value to any other string value
-    map<string, string> Meta = 3;
  
     // CreateIndex is the Raft index at which the Tenant was created
-    uint64 CreateIndex = 4
-       [(gogoproto.moretags) = "bexpr:\"-\""];
+    uint64 CreateIndex = 3 [(gogoproto.moretags) = "bexpr:\"-\""];
        
     // ModifyIndex is the latest Raft index at which the Tenant was modified.
-    uint64 ModifyIndex = 5
-       [(gogoproto.moretags) = "bexpr:\"-\""];
+    uint64 ModifyIndex = 4 [(gogoproto.moretags) = "bexpr:\"-\""];
  }
+
+// TenantWriteRequest is the RPC request structure to be passed to the
+// Write method. It is used to both create or update a Tenant.
+message TenantWriteRequest {
+   // Tenant definition
+   Tenant Tenant = 1 [(gogoproto.nullable) = false];
+
+   // WriteRequest is a container for fields used to perform write operations.
+   common.WriteRequest WriteRequest = 2
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+}
+
+// TenantReadRequest is the RPC request struct to be passed to the
+// Read method.
+message TenantReadRequest {
+   // Name of the Tenant to read
+   string Name = 1;
+
+   // ReadRequest is a container for fields used to perform read operations.
+   common.ReadRequest ReadRequest = 2
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+}
+
+// TenantDeleteRequest is the RPC request struct to be passed to the
+// Delete method.
+message TenantDeleteRequest {
+   // Name of the Tenant to delete
+   string Name = 1;
+
+   // WriteRequest is a container for fields used to perform write operations.
+   common.WriteRequest WriteRequest = 2
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+}
+
+// TenantListRequest is the RPC request struct to be passed to the
+// List method.
+message TenantListRequest {
+   // ReadRequest is a container for fields used to perform read operations.
+   common.ReadRequest ReadRequest = 1
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+}
+
+// TenantResponse is the type to return from the Read RPC.
+message TenantResponse {
+   // Tenant is the definition of the Tenant.
+   Tenant Tenant = 1;
+}
+
+// TenantListResponse is the response to a TenantListRequest.
+message TenantListResponse {
+   // Tenants is a list of Tenant definitions.
+   repeated Tenant Tenants = 1;
+}

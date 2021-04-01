@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
 func init() {
@@ -19,6 +20,8 @@ func init() {
 	registerCommand(structs.NamespaceWriteRequestType, (*FSM).applyNamespaceWrite)
 	registerCommand(structs.NamespaceDeleteRequestType, (*FSM).applyNamespaceDelete)
 	registerCommand(structs.NamespaceDeletionStatusRequestType, (*FSM).applyNamespaceDeletionStatusUpdate)
+	registerCommand(structs.TenantWriteRequestType, (*FSM).applyTenantWrite)
+	registerCommand(structs.TenantDeleteRequestType, (*FSM).applyTenantDelete)
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -108,4 +111,28 @@ func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) inter
 		[]metrics.Label{{Name: "op", Value: "deletion-status-update"}})
 
 	return c.state.NamespaceDeletionStatusUpdate(index, req)
+}
+
+func (c *FSM) applyTenantWrite(buf []byte, index uint64) interface{} {
+	var req pbtenant.TenantWriteRequest
+	if err := structs.DecodeProto(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode tenant write request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "tenant"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "write"}})
+
+	return c.state.TenantWrite(index, &req.Tenant)
+}
+
+func (c *FSM) applyTenantDelete(buf []byte, index uint64) interface{} {
+	var req pbtenant.TenantDeleteRequest
+	if err := structs.DecodeProto(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode tenant delete request: %v", err))
+	}
+
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "tenant"}, time.Now(),
+		[]metrics.Label{{Name: "op", Value: "delete"}})
+
+	return c.state.TenantDelete(index, req.Name)
 }

@@ -9,6 +9,7 @@ import (
 	fmt "fmt"
 	_ "github.com/gogo/protobuf/gogoproto"
 	proto "github.com/golang/protobuf/proto"
+	pbcommon "github.com/hashicorp/consul/proto/pbcommon"
 	io "io"
 	math "math"
 	math_bits "math/bits"
@@ -34,12 +35,10 @@ type Tenant struct {
 	// Description is where the user puts any information they want
 	// about the tenant. It is not used internally.
 	Description string `protobuf:"bytes,2,opt,name=Description,proto3" json:"Description,omitempty"`
-	// Meta is a mapping of some string value to any other string value
-	Meta map[string]string `protobuf:"bytes,3,rep,name=Meta,proto3" json:"Meta,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 	// CreateIndex is the Raft index at which the Tenant was created
-	CreateIndex uint64 `protobuf:"varint,4,opt,name=CreateIndex,proto3" json:"CreateIndex,omitempty" bexpr:"-"`
+	CreateIndex uint64 `protobuf:"varint,3,opt,name=CreateIndex,proto3" json:"CreateIndex,omitempty" bexpr:"-"`
 	// ModifyIndex is the latest Raft index at which the Tenant was modified.
-	ModifyIndex uint64 `protobuf:"varint,5,opt,name=ModifyIndex,proto3" json:"ModifyIndex,omitempty" bexpr:"-"`
+	ModifyIndex uint64 `protobuf:"varint,4,opt,name=ModifyIndex,proto3" json:"ModifyIndex,omitempty" bexpr:"-"`
 }
 
 func (m *Tenant) Reset()         { *m = Tenant{} }
@@ -75,34 +74,291 @@ func (m *Tenant) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_Tenant proto.InternalMessageInfo
 
+// TenantWriteRequest is the RPC request structure to be passed to the
+// Write method. It is used to both create or update a Tenant.
+type TenantWriteRequest struct {
+	// Tenant definition
+	Tenant Tenant `protobuf:"bytes,1,opt,name=Tenant,proto3" json:"Tenant"`
+	// WriteRequest is a container for fields used to perform write operations.
+	pbcommon.WriteRequest `protobuf:"bytes,2,opt,name=WriteRequest,proto3,embedded=WriteRequest" json:"WriteRequest"`
+}
+
+func (m *TenantWriteRequest) Reset()         { *m = TenantWriteRequest{} }
+func (m *TenantWriteRequest) String() string { return proto.CompactTextString(m) }
+func (*TenantWriteRequest) ProtoMessage()    {}
+func (*TenantWriteRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_32b464038ae9771e, []int{1}
+}
+func (m *TenantWriteRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *TenantWriteRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_TenantWriteRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *TenantWriteRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TenantWriteRequest.Merge(m, src)
+}
+func (m *TenantWriteRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *TenantWriteRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_TenantWriteRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TenantWriteRequest proto.InternalMessageInfo
+
+// TenantReadRequest is the RPC request struct to be passed to the
+// Read method.
+type TenantReadRequest struct {
+	// Name of the Tenant to read
+	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	// ReadRequest is a container for fields used to perform read operations.
+	pbcommon.ReadRequest `protobuf:"bytes,2,opt,name=ReadRequest,proto3,embedded=ReadRequest" json:"ReadRequest"`
+}
+
+func (m *TenantReadRequest) Reset()         { *m = TenantReadRequest{} }
+func (m *TenantReadRequest) String() string { return proto.CompactTextString(m) }
+func (*TenantReadRequest) ProtoMessage()    {}
+func (*TenantReadRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_32b464038ae9771e, []int{2}
+}
+func (m *TenantReadRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *TenantReadRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_TenantReadRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *TenantReadRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TenantReadRequest.Merge(m, src)
+}
+func (m *TenantReadRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *TenantReadRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_TenantReadRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TenantReadRequest proto.InternalMessageInfo
+
+// TenantDeleteRequest is the RPC request struct to be passed to the
+// Delete method.
+type TenantDeleteRequest struct {
+	// Name of the Tenant to delete
+	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	// WriteRequest is a container for fields used to perform write operations.
+	pbcommon.WriteRequest `protobuf:"bytes,2,opt,name=WriteRequest,proto3,embedded=WriteRequest" json:"WriteRequest"`
+}
+
+func (m *TenantDeleteRequest) Reset()         { *m = TenantDeleteRequest{} }
+func (m *TenantDeleteRequest) String() string { return proto.CompactTextString(m) }
+func (*TenantDeleteRequest) ProtoMessage()    {}
+func (*TenantDeleteRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_32b464038ae9771e, []int{3}
+}
+func (m *TenantDeleteRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *TenantDeleteRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_TenantDeleteRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *TenantDeleteRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TenantDeleteRequest.Merge(m, src)
+}
+func (m *TenantDeleteRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *TenantDeleteRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_TenantDeleteRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TenantDeleteRequest proto.InternalMessageInfo
+
+// TenantListRequest is the RPC request struct to be passed to the
+// List method.
+type TenantListRequest struct {
+	// ReadRequest is a container for fields used to perform read operations.
+	pbcommon.ReadRequest `protobuf:"bytes,1,opt,name=ReadRequest,proto3,embedded=ReadRequest" json:"ReadRequest"`
+}
+
+func (m *TenantListRequest) Reset()         { *m = TenantListRequest{} }
+func (m *TenantListRequest) String() string { return proto.CompactTextString(m) }
+func (*TenantListRequest) ProtoMessage()    {}
+func (*TenantListRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_32b464038ae9771e, []int{4}
+}
+func (m *TenantListRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *TenantListRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_TenantListRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *TenantListRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TenantListRequest.Merge(m, src)
+}
+func (m *TenantListRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *TenantListRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_TenantListRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TenantListRequest proto.InternalMessageInfo
+
+// TenantResponse is the type to return from the Read RPC.
+type TenantResponse struct {
+	// Tenant is the definition of the Tenant.
+	Tenant *Tenant `protobuf:"bytes,1,opt,name=Tenant,proto3" json:"Tenant,omitempty"`
+}
+
+func (m *TenantResponse) Reset()         { *m = TenantResponse{} }
+func (m *TenantResponse) String() string { return proto.CompactTextString(m) }
+func (*TenantResponse) ProtoMessage()    {}
+func (*TenantResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_32b464038ae9771e, []int{5}
+}
+func (m *TenantResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *TenantResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_TenantResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *TenantResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TenantResponse.Merge(m, src)
+}
+func (m *TenantResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *TenantResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_TenantResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TenantResponse proto.InternalMessageInfo
+
+// TenantListResponse is the response to a TenantListRequest.
+type TenantListResponse struct {
+	// Tenants is a list of Tenant definitions.
+	Tenants []*Tenant `protobuf:"bytes,1,rep,name=Tenants,proto3" json:"Tenants,omitempty"`
+}
+
+func (m *TenantListResponse) Reset()         { *m = TenantListResponse{} }
+func (m *TenantListResponse) String() string { return proto.CompactTextString(m) }
+func (*TenantListResponse) ProtoMessage()    {}
+func (*TenantListResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_32b464038ae9771e, []int{6}
+}
+func (m *TenantListResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *TenantListResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_TenantListResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *TenantListResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TenantListResponse.Merge(m, src)
+}
+func (m *TenantListResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *TenantListResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_TenantListResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TenantListResponse proto.InternalMessageInfo
+
 func init() {
 	proto.RegisterType((*Tenant)(nil), "tenant.Tenant")
-	proto.RegisterMapType((map[string]string)(nil), "tenant.Tenant.MetaEntry")
+	proto.RegisterType((*TenantWriteRequest)(nil), "tenant.TenantWriteRequest")
+	proto.RegisterType((*TenantReadRequest)(nil), "tenant.TenantReadRequest")
+	proto.RegisterType((*TenantDeleteRequest)(nil), "tenant.TenantDeleteRequest")
+	proto.RegisterType((*TenantListRequest)(nil), "tenant.TenantListRequest")
+	proto.RegisterType((*TenantResponse)(nil), "tenant.TenantResponse")
+	proto.RegisterType((*TenantListResponse)(nil), "tenant.TenantListResponse")
 }
 
 func init() { proto.RegisterFile("proto/pbtenant/tenant.proto", fileDescriptor_32b464038ae9771e) }
 
 var fileDescriptor_32b464038ae9771e = []byte{
-	// 301 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xe2, 0x92, 0x2e, 0x28, 0xca, 0x2f,
-	0xc9, 0xd7, 0x2f, 0x48, 0x2a, 0x49, 0xcd, 0x4b, 0xcc, 0x2b, 0xd1, 0x87, 0x50, 0x7a, 0x60, 0x51,
-	0x21, 0x36, 0x08, 0x4f, 0x4a, 0x24, 0x3d, 0x3f, 0x3d, 0x1f, 0xa2, 0x10, 0xc4, 0x82, 0xc8, 0x2a,
-	0xb5, 0x33, 0x71, 0xb1, 0x85, 0x80, 0x15, 0x08, 0x09, 0x71, 0xb1, 0xf8, 0x25, 0xe6, 0xa6, 0x4a,
-	0x30, 0x2a, 0x30, 0x6a, 0x70, 0x06, 0x81, 0xd9, 0x42, 0x0a, 0x5c, 0xdc, 0x2e, 0xa9, 0xc5, 0xc9,
-	0x45, 0x99, 0x05, 0x25, 0x99, 0xf9, 0x79, 0x12, 0x4c, 0x60, 0x29, 0x64, 0x21, 0x21, 0x1d, 0x2e,
-	0x16, 0xdf, 0xd4, 0x92, 0x44, 0x09, 0x66, 0x05, 0x66, 0x0d, 0x6e, 0x23, 0x09, 0x3d, 0xa8, 0xdd,
-	0x10, 0x33, 0xf5, 0x40, 0x52, 0xae, 0x79, 0x25, 0x45, 0x95, 0x41, 0x60, 0x55, 0x42, 0xfa, 0x5c,
-	0xdc, 0xce, 0x45, 0xa9, 0x89, 0x25, 0xa9, 0x9e, 0x79, 0x29, 0xa9, 0x15, 0x12, 0x2c, 0x0a, 0x8c,
-	0x1a, 0x2c, 0x4e, 0xbc, 0x9f, 0xee, 0xc9, 0x73, 0x26, 0xa5, 0x56, 0x14, 0x14, 0x59, 0x29, 0xe9,
-	0x2a, 0x05, 0x21, 0xab, 0x00, 0x69, 0xf0, 0xcd, 0x4f, 0xc9, 0x4c, 0xab, 0x84, 0x68, 0x60, 0xc5,
-	0xaa, 0x01, 0x49, 0x85, 0x94, 0x39, 0x17, 0x27, 0xdc, 0x52, 0x21, 0x01, 0x2e, 0xe6, 0xec, 0xd4,
-	0x4a, 0xa8, 0x8f, 0x40, 0x4c, 0x21, 0x11, 0x2e, 0xd6, 0xb2, 0xc4, 0x9c, 0xd2, 0x54, 0xa8, 0x57,
-	0x20, 0x1c, 0x2b, 0x26, 0x0b, 0x46, 0x27, 0x9f, 0x13, 0x0f, 0xe5, 0x18, 0x4e, 0x3c, 0x92, 0x63,
-	0xbc, 0xf0, 0x48, 0x8e, 0xf1, 0xc1, 0x23, 0x39, 0xc6, 0x09, 0x8f, 0xe5, 0x18, 0x66, 0x3c, 0x96,
-	0x63, 0xb8, 0xf0, 0x58, 0x8e, 0xe1, 0xc6, 0x63, 0x39, 0x86, 0x28, 0xad, 0xf4, 0xcc, 0x92, 0x8c,
-	0xd2, 0x24, 0xbd, 0xe4, 0xfc, 0x5c, 0xfd, 0x8c, 0xc4, 0xe2, 0x8c, 0xcc, 0xe4, 0xfc, 0xa2, 0x02,
-	0xfd, 0xe4, 0xfc, 0xbc, 0xe2, 0xd2, 0x1c, 0x7d, 0xd4, 0x28, 0x48, 0x62, 0x03, 0xf3, 0x8d, 0x01,
-	0x01, 0x00, 0x00, 0xff, 0xff, 0x32, 0xfa, 0xb2, 0x88, 0x9b, 0x01, 0x00, 0x00,
+	// 421 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xac, 0x93, 0x31, 0x6b, 0xdb, 0x40,
+	0x14, 0xc7, 0x75, 0xb5, 0x70, 0xeb, 0x53, 0x6b, 0xe8, 0xd9, 0x83, 0x70, 0xe1, 0x2c, 0x34, 0x14,
+	0x53, 0x5a, 0x0b, 0xdc, 0xa5, 0x74, 0x68, 0x41, 0xf5, 0x52, 0x70, 0x3b, 0x08, 0x43, 0xa1, 0x9b,
+	0x24, 0x5f, 0x2d, 0x81, 0xa5, 0x53, 0x75, 0x67, 0x70, 0xbe, 0x40, 0xe6, 0x8c, 0x19, 0xf3, 0x71,
+	0x3c, 0x7a, 0xcc, 0x64, 0x12, 0xeb, 0x1b, 0xe4, 0x13, 0x04, 0xe9, 0x74, 0xc9, 0x39, 0x88, 0x40,
+	0x20, 0xd3, 0xdd, 0xbd, 0xf7, 0x7e, 0xfa, 0xbf, 0xff, 0x7b, 0x08, 0xbe, 0xcb, 0x72, 0xca, 0xa9,
+	0x93, 0x05, 0x9c, 0xa4, 0x7e, 0xca, 0x1d, 0x71, 0x8c, 0xab, 0x28, 0x6a, 0x8b, 0xd7, 0xa0, 0xbf,
+	0xa4, 0x4b, 0x2a, 0x0a, 0xcb, 0x9b, 0xc8, 0x0e, 0xee, 0xd0, 0x90, 0x26, 0x09, 0x4d, 0x1d, 0x71,
+	0x88, 0xa4, 0x7d, 0x01, 0x60, 0x7b, 0x5e, 0xd1, 0x08, 0x41, 0xfd, 0xb7, 0x9f, 0x10, 0x13, 0x58,
+	0x60, 0xd4, 0xf1, 0xaa, 0x3b, 0xb2, 0xa0, 0x31, 0x25, 0x2c, 0xcc, 0xe3, 0x8c, 0xc7, 0x34, 0x35,
+	0x5f, 0x54, 0x29, 0x35, 0x84, 0x1c, 0x68, 0xfc, 0xc8, 0x89, 0xcf, 0xc9, 0xcf, 0x74, 0x41, 0x36,
+	0x66, 0xcb, 0x02, 0x23, 0xdd, 0x7d, 0x73, 0xb3, 0x1f, 0x76, 0x02, 0xb2, 0xc9, 0xf2, 0xaf, 0xf6,
+	0x27, 0xdb, 0x53, 0x2b, 0x4a, 0xe0, 0x17, 0x5d, 0xc4, 0xff, 0x4e, 0x04, 0xa0, 0x37, 0x02, 0x4a,
+	0x85, 0x7d, 0x0a, 0x20, 0x12, 0x2d, 0xfe, 0xc9, 0x63, 0x4e, 0x3c, 0xf2, 0x7f, 0x4d, 0x18, 0x47,
+	0x1f, 0x65, 0xe3, 0x55, 0xc3, 0xc6, 0xa4, 0x3b, 0xae, 0x67, 0x22, 0xa2, 0xae, 0xbe, 0xdd, 0x0f,
+	0x35, 0x4f, 0x9a, 0x73, 0xe1, 0x6b, 0x95, 0xae, 0x9c, 0x18, 0x93, 0xfe, 0xb8, 0x1e, 0x86, 0x9a,
+	0x73, 0x5f, 0x95, 0xe4, 0x6e, 0x3f, 0x04, 0xde, 0x11, 0x63, 0x47, 0xf0, 0xad, 0xf8, 0x9a, 0x47,
+	0xfc, 0x85, 0x6c, 0xa3, 0x69, 0x6a, 0xdf, 0xa1, 0xa1, 0x94, 0xd4, 0x5a, 0x3d, 0xa9, 0xa5, 0xa4,
+	0x14, 0x29, 0x95, 0xb0, 0x13, 0xd8, 0x13, 0x4a, 0x53, 0xb2, 0x22, 0xf7, 0x96, 0x9b, 0xb4, 0x9e,
+	0xc3, 0xd8, 0x5c, 0x1a, 0x9b, 0xc5, 0x8c, 0x4b, 0xb1, 0x07, 0x26, 0xc0, 0x93, 0x4d, 0x7c, 0x81,
+	0x5d, 0x39, 0x2e, 0x96, 0xd1, 0x94, 0x11, 0xf4, 0xfe, 0xf1, 0x95, 0xc9, 0x65, 0xd9, 0xdf, 0xe4,
+	0xc2, 0x45, 0x3f, 0x35, 0x3d, 0x82, 0x2f, 0x45, 0x94, 0x99, 0xc0, 0x6a, 0x35, 0xe0, 0x32, 0xed,
+	0xce, 0xb6, 0xd7, 0x58, 0xdb, 0x1e, 0x30, 0xd8, 0x1d, 0x30, 0xb8, 0x3a, 0x60, 0x70, 0x56, 0x60,
+	0xed, 0xbc, 0xc0, 0xda, 0xae, 0xc0, 0xda, 0x65, 0x81, 0xb5, 0xbf, 0x1f, 0x96, 0x31, 0x8f, 0xd6,
+	0x41, 0xe9, 0xc6, 0x89, 0x7c, 0x16, 0xc5, 0x21, 0xcd, 0x33, 0x27, 0xa4, 0x29, 0x5b, 0xaf, 0x9c,
+	0xe3, 0x5f, 0x2d, 0x68, 0x57, 0xef, 0xcf, 0xb7, 0x01, 0x00, 0x00, 0xff, 0xff, 0xa0, 0x56, 0xb6,
+	0xad, 0x83, 0x03, 0x00, 0x00,
 }
 
 func (m *Tenant) Marshal() (dAtA []byte, err error) {
@@ -128,31 +384,12 @@ func (m *Tenant) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	if m.ModifyIndex != 0 {
 		i = encodeVarintTenant(dAtA, i, uint64(m.ModifyIndex))
 		i--
-		dAtA[i] = 0x28
+		dAtA[i] = 0x20
 	}
 	if m.CreateIndex != 0 {
 		i = encodeVarintTenant(dAtA, i, uint64(m.CreateIndex))
 		i--
-		dAtA[i] = 0x20
-	}
-	if len(m.Meta) > 0 {
-		for k := range m.Meta {
-			v := m.Meta[k]
-			baseI := i
-			i -= len(v)
-			copy(dAtA[i:], v)
-			i = encodeVarintTenant(dAtA, i, uint64(len(v)))
-			i--
-			dAtA[i] = 0x12
-			i -= len(k)
-			copy(dAtA[i:], k)
-			i = encodeVarintTenant(dAtA, i, uint64(len(k)))
-			i--
-			dAtA[i] = 0xa
-			i = encodeVarintTenant(dAtA, i, uint64(baseI-i))
-			i--
-			dAtA[i] = 0x1a
-		}
+		dAtA[i] = 0x18
 	}
 	if len(m.Description) > 0 {
 		i -= len(m.Description)
@@ -167,6 +404,234 @@ func (m *Tenant) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 		i = encodeVarintTenant(dAtA, i, uint64(len(m.Name)))
 		i--
 		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TenantWriteRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TenantWriteRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *TenantWriteRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.WriteRequest.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTenant(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	{
+		size, err := m.Tenant.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTenant(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *TenantReadRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TenantReadRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *TenantReadRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.ReadRequest.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTenant(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Name) > 0 {
+		i -= len(m.Name)
+		copy(dAtA[i:], m.Name)
+		i = encodeVarintTenant(dAtA, i, uint64(len(m.Name)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TenantDeleteRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TenantDeleteRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *TenantDeleteRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.WriteRequest.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTenant(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Name) > 0 {
+		i -= len(m.Name)
+		copy(dAtA[i:], m.Name)
+		i = encodeVarintTenant(dAtA, i, uint64(len(m.Name)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TenantListRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TenantListRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *TenantListRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.ReadRequest.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTenant(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *TenantResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TenantResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *TenantResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Tenant != nil {
+		{
+			size, err := m.Tenant.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintTenant(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TenantListResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TenantListResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *TenantListResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Tenants) > 0 {
+		for iNdEx := len(m.Tenants) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Tenants[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintTenant(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
 	}
 	return len(dAtA) - i, nil
 }
@@ -196,19 +661,93 @@ func (m *Tenant) Size() (n int) {
 	if l > 0 {
 		n += 1 + l + sovTenant(uint64(l))
 	}
-	if len(m.Meta) > 0 {
-		for k, v := range m.Meta {
-			_ = k
-			_ = v
-			mapEntrySize := 1 + len(k) + sovTenant(uint64(len(k))) + 1 + len(v) + sovTenant(uint64(len(v)))
-			n += mapEntrySize + 1 + sovTenant(uint64(mapEntrySize))
-		}
-	}
 	if m.CreateIndex != 0 {
 		n += 1 + sovTenant(uint64(m.CreateIndex))
 	}
 	if m.ModifyIndex != 0 {
 		n += 1 + sovTenant(uint64(m.ModifyIndex))
+	}
+	return n
+}
+
+func (m *TenantWriteRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.Tenant.Size()
+	n += 1 + l + sovTenant(uint64(l))
+	l = m.WriteRequest.Size()
+	n += 1 + l + sovTenant(uint64(l))
+	return n
+}
+
+func (m *TenantReadRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Name)
+	if l > 0 {
+		n += 1 + l + sovTenant(uint64(l))
+	}
+	l = m.ReadRequest.Size()
+	n += 1 + l + sovTenant(uint64(l))
+	return n
+}
+
+func (m *TenantDeleteRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Name)
+	if l > 0 {
+		n += 1 + l + sovTenant(uint64(l))
+	}
+	l = m.WriteRequest.Size()
+	n += 1 + l + sovTenant(uint64(l))
+	return n
+}
+
+func (m *TenantListRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.ReadRequest.Size()
+	n += 1 + l + sovTenant(uint64(l))
+	return n
+}
+
+func (m *TenantResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Tenant != nil {
+		l = m.Tenant.Size()
+		n += 1 + l + sovTenant(uint64(l))
+	}
+	return n
+}
+
+func (m *TenantListResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Tenants) > 0 {
+		for _, e := range m.Tenants {
+			l = e.Size()
+			n += 1 + l + sovTenant(uint64(l))
+		}
 	}
 	return n
 }
@@ -313,8 +852,99 @@ func (m *Tenant) Unmarshal(dAtA []byte) error {
 			m.Description = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CreateIndex", wireType)
+			}
+			m.CreateIndex = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.CreateIndex |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModifyIndex", wireType)
+			}
+			m.ModifyIndex = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ModifyIndex |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTenant(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *TenantWriteRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTenant
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TenantWriteRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TenantWriteRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Meta", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Tenant", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -341,109 +971,15 @@ func (m *Tenant) Unmarshal(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if m.Meta == nil {
-				m.Meta = make(map[string]string)
+			if err := m.Tenant.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
 			}
-			var mapkey string
-			var mapvalue string
-			for iNdEx < postIndex {
-				entryPreIndex := iNdEx
-				var wire uint64
-				for shift := uint(0); ; shift += 7 {
-					if shift >= 64 {
-						return ErrIntOverflowTenant
-					}
-					if iNdEx >= l {
-						return io.ErrUnexpectedEOF
-					}
-					b := dAtA[iNdEx]
-					iNdEx++
-					wire |= uint64(b&0x7F) << shift
-					if b < 0x80 {
-						break
-					}
-				}
-				fieldNum := int32(wire >> 3)
-				if fieldNum == 1 {
-					var stringLenmapkey uint64
-					for shift := uint(0); ; shift += 7 {
-						if shift >= 64 {
-							return ErrIntOverflowTenant
-						}
-						if iNdEx >= l {
-							return io.ErrUnexpectedEOF
-						}
-						b := dAtA[iNdEx]
-						iNdEx++
-						stringLenmapkey |= uint64(b&0x7F) << shift
-						if b < 0x80 {
-							break
-						}
-					}
-					intStringLenmapkey := int(stringLenmapkey)
-					if intStringLenmapkey < 0 {
-						return ErrInvalidLengthTenant
-					}
-					postStringIndexmapkey := iNdEx + intStringLenmapkey
-					if postStringIndexmapkey < 0 {
-						return ErrInvalidLengthTenant
-					}
-					if postStringIndexmapkey > l {
-						return io.ErrUnexpectedEOF
-					}
-					mapkey = string(dAtA[iNdEx:postStringIndexmapkey])
-					iNdEx = postStringIndexmapkey
-				} else if fieldNum == 2 {
-					var stringLenmapvalue uint64
-					for shift := uint(0); ; shift += 7 {
-						if shift >= 64 {
-							return ErrIntOverflowTenant
-						}
-						if iNdEx >= l {
-							return io.ErrUnexpectedEOF
-						}
-						b := dAtA[iNdEx]
-						iNdEx++
-						stringLenmapvalue |= uint64(b&0x7F) << shift
-						if b < 0x80 {
-							break
-						}
-					}
-					intStringLenmapvalue := int(stringLenmapvalue)
-					if intStringLenmapvalue < 0 {
-						return ErrInvalidLengthTenant
-					}
-					postStringIndexmapvalue := iNdEx + intStringLenmapvalue
-					if postStringIndexmapvalue < 0 {
-						return ErrInvalidLengthTenant
-					}
-					if postStringIndexmapvalue > l {
-						return io.ErrUnexpectedEOF
-					}
-					mapvalue = string(dAtA[iNdEx:postStringIndexmapvalue])
-					iNdEx = postStringIndexmapvalue
-				} else {
-					iNdEx = entryPreIndex
-					skippy, err := skipTenant(dAtA[iNdEx:])
-					if err != nil {
-						return err
-					}
-					if skippy < 0 {
-						return ErrInvalidLengthTenant
-					}
-					if (iNdEx + skippy) > postIndex {
-						return io.ErrUnexpectedEOF
-					}
-					iNdEx += skippy
-				}
-			}
-			m.Meta[mapkey] = mapvalue
 			iNdEx = postIndex
-		case 4:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field CreateIndex", wireType)
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WriteRequest", wireType)
 			}
-			m.CreateIndex = 0
+			var msglen int
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflowTenant
@@ -453,16 +989,83 @@ func (m *Tenant) Unmarshal(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.CreateIndex |= uint64(b&0x7F) << shift
+				msglen |= int(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
-		case 5:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field ModifyIndex", wireType)
+			if msglen < 0 {
+				return ErrInvalidLengthTenant
 			}
-			m.ModifyIndex = 0
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.WriteRequest.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTenant(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *TenantReadRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTenant
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TenantReadRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TenantReadRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflowTenant
@@ -472,11 +1075,437 @@ func (m *Tenant) Unmarshal(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.ModifyIndex |= uint64(b&0x7F) << shift
+				stringLen |= uint64(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Name = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ReadRequest", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.ReadRequest.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTenant(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *TenantDeleteRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTenant
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TenantDeleteRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TenantDeleteRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Name = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WriteRequest", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.WriteRequest.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTenant(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *TenantListRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTenant
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TenantListRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TenantListRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ReadRequest", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.ReadRequest.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTenant(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *TenantResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTenant
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TenantResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TenantResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Tenant", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Tenant == nil {
+				m.Tenant = &Tenant{}
+			}
+			if err := m.Tenant.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTenant(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if skippy < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *TenantListResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTenant
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TenantListResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TenantListResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Tenants", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTenant
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTenant
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTenant
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Tenants = append(m.Tenants, &Tenant{})
+			if err := m.Tenants[len(m.Tenants)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skipTenant(dAtA[iNdEx:])
