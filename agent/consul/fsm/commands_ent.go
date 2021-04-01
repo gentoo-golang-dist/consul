@@ -114,7 +114,7 @@ func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) inter
 }
 
 func (c *FSM) applyTenantWrite(buf []byte, index uint64) interface{} {
-	var req pbtenant.TenantRaftWriteRequest
+	var req pbtenant.TenantWriteRequest
 	if err := structs.DecodeProto(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode tenant write request: %v", err))
 	}
@@ -122,11 +122,11 @@ func (c *FSM) applyTenantWrite(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "tenant"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "write"}})
 
-	return c.state.TenantWrite(index, req.Tenant)
+	return c.state.TenantWrite(index, &req.Tenant)
 }
 
 func (c *FSM) applyTenantDelete(buf []byte, index uint64) interface{} {
-	var req pbtenant.TenantRaftDeleteRequest
+	var req pbtenant.TenantDeleteRequest
 	if err := structs.DecodeProto(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode tenant delete request: %v", err))
 	}

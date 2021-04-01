@@ -30,34 +30,22 @@ message Tenant {
     // Description is where the user puts any information they want
     // about the tenant. It is not used internally.
     string Description = 2;
-
-    // Meta is a mapping of some string value to any other string value
-    map<string, string> Meta = 3;
  
     // CreateIndex is the Raft index at which the Tenant was created
-    uint64 CreateIndex = 4
-       [(gogoproto.moretags) = "bexpr:\"-\""];
+    uint64 CreateIndex = 3 [(gogoproto.moretags) = "bexpr:\"-\""];
        
     // ModifyIndex is the latest Raft index at which the Tenant was modified.
-    uint64 ModifyIndex = 5
-       [(gogoproto.moretags) = "bexpr:\"-\""];
+    uint64 ModifyIndex = 4 [(gogoproto.moretags) = "bexpr:\"-\""];
  }
 
 // TenantWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Tenant.
 message TenantWriteRequest {
    // Tenant definition
-   Tenant Tenant = 1
-      [(gogoproto.nullable) = false];
+   Tenant Tenant = 1 [(gogoproto.nullable) = false];
 
-   // TargetDatacenter represents the datacenter where the RPC should
-   // be performed. It should always be set to the Primary Datacenter.
-   common.TargetDatacenter TargetDatacenter = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-
-   // WriteRequest is basically a container for the Token which
-   // we implemented some interfaces on to enable RPC routing.
-   common.WriteRequest WriteRequest = 3
+   // WriteRequest is a container for fields used to perform write operations.
+   common.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -67,15 +55,8 @@ message TenantReadRequest {
    // Name of the Tenant to read
    string Name = 1;
 
-   // TargetDatacenter represents the datacenter where the RPC should
-   // be performed. Read requests unlike write requests can be
-   // serviced by any datacenter.
-   common.TargetDatacenter TargetDatacenter = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-
-   // QueryOptions is a container for common options to "read" RPC
-   // requests.
-   common.QueryOptions QueryOptions = 3
+   // ReadRequest is a container for fields used to perform read operations.
+   common.ReadRequest ReadRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -85,67 +66,27 @@ message TenantDeleteRequest {
    // Name of the Tenant to delete
    string Name = 1;
 
-   // TargetDatacenter represents the datacenter where the RPC should
-   // be performed. It should always be set to the Primary Datacenter.
-   common.TargetDatacenter TargetDatacenter = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-
-   // WriteRequest is basically a container for the Token which
-   // we implemented some interfaces on to enable RPC routing.
-   common.WriteRequest WriteRequest = 3
+   // WriteRequest is a container for fields used to perform write operations.
+   common.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
 // TenantListRequest is the RPC request struct to be passed to the
 // List method.
 message TenantListRequest {
-   common.TargetDatacenter TargetDatacenter = 1
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-   common.QueryOptions QueryOptions = 2
+   // ReadRequest is a container for fields used to perform read operations.
+   common.ReadRequest ReadRequest = 1
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
-// TenantResponse is the type to return from the Read RPC. It
-// carries the Tenant definition as well as metadata about
-// how the query was serviced.
+// TenantResponse is the type to return from the Read RPC.
 message TenantResponse {
-   // Tenant is the defintion of the Tenant.
+   // Tenant is the definition of the Tenant.
    Tenant Tenant = 1;
-
-   // QueryMeta is a container for information about how the query
-   // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
-// TenantsResponse is the multi-tenant form of TenantResponse.
-// It is meant to be used as the return for the List method.
-message TenantsResponse {
+// TenantListResponse is the response to a TenantListRequest.
+message TenantListResponse {
    // Tenants is a list of Tenant definitions.
    repeated Tenant Tenants = 1;
-
-   // QueryMeta is a container for information about how the query
-   // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-}
-
-// TenantRaftWriteRequest is intended for internal use for sending
-// a write request through Raft.
-message TenantRaftWriteRequest {
-   // Tenant is the Tenant definition to write.
-   Tenant Tenant = 1;
-}
-
-// TenantRaftDeleteRequest is intended for internal use for sending
-// a deletion request through Raft.
-//
-// Care must be taken to ensure that these requests are made only after
-// all associated data has been removed. The normal RPC Delete method
-// will not perform an actual deletion but instead mark for deletion
-// and defer actual deletion until the leader has cleaned up the remaining
-// data.
-message TenantRaftDeleteRequest {
-   // Name is the Tenant name that should be deleted.
-   string Name = 1;
 }
