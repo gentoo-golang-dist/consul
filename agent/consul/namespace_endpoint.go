@@ -103,7 +103,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateNamespaceWrite(req.Namespace.Name); err != nil {
+	if err := validateTenancyEntityWrite("Namespace", req.Namespace.Name); err != nil {
 		return err
 	}
 
@@ -256,7 +256,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateNamespaceDelete(nsName); err != nil {
+	if err := validateTenancyEntityDelete("Namespace", nsName); err != nil {
 		return err
 	}
 
@@ -389,35 +389,27 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	return nil
 }
 
-func validateTenantWrite(name string) error {
-	return validateNamespaceWrite(name)
-}
-
-func validateNamespaceWrite(name string) error {
+func validateTenancyEntityWrite(entity, name string) error {
 	switch name {
 	case "system", "universal", "consul", "operator", "root":
-		return fmt.Errorf("Namespace %q is reserved for future internal use", name)
+		return fmt.Errorf("%s %q is reserved for future internal use", entity, name)
 	default:
 		if !acl.IsValidNamespace(name) {
-			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
+			return fmt.Errorf("%s name %q is not a valid DNS hostname", entity, name)
 		}
 		return nil
 	}
 }
 
-func validateTenantDelete(name string) error {
-	return validateNamespaceDelete(name)
-}
-
-func validateNamespaceDelete(name string) error {
+func validateTenancyEntityDelete(entity, name string) error {
 	switch name {
 	case "system", "universal", "consul", "operator", "root":
-		return fmt.Errorf("Namespace %q is reserved for future internal use.", name)
+		return fmt.Errorf("%s %q is reserved for future internal use.", entity, name)
 	case pbnamespace.DefaultName:
-		return fmt.Errorf("The %q namespace is not allowed to be deleted.", pbnamespace.DefaultName)
+		return fmt.Errorf("The %q %s is not allowed to be deleted.", pbnamespace.DefaultName, strings.ToLower(entity))
 	default:
 		if !acl.IsValidNamespace(name) {
-			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
+			return fmt.Errorf("%s name %q is not a valid DNS hostname", entity, name)
 		}
 		return nil
 	}

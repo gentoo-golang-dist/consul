@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	memdb "github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -14,7 +16,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
-	memdb "github.com/hashicorp/go-memdb"
 )
 
 type Tenant struct {
@@ -93,7 +94,7 @@ func (n *Tenant) Write(req *pbtenant.TenantWriteRequest, reply *pbtenant.Tenant)
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateTenantWrite(req.Tenant.Name); err != nil {
+	if err := validateTenancyEntityWrite("Tenant", req.Tenant.Name); err != nil {
 		return err
 	}
 
@@ -224,7 +225,7 @@ func (n *Tenant) Delete(req *pbtenant.TenantDeleteRequest, reply *struct{}) erro
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateTenantDelete(tenantName); err != nil {
+	if err := validateTenancyEntityDelete("Tenant", tenantName); err != nil {
 		return err
 	}
 
