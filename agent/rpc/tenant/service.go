@@ -13,11 +13,10 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/grpc"
 
-	"github.com/hashicorp/consul/proto/pbcommon"
-
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
 )
@@ -156,10 +155,9 @@ func (s *Server) Write(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	// TODO: expose this from some common package that is not agent/consul
-	//if err := validateTenancyEntityWrite("Tenant", req.Tenant.Name); err != nil {
-	//	return err
-	//}
+	if err := ValidateNameForWrite("Tenant", req.Tenant.Name); err != nil {
+		return nil, err
+	}
 
 	existing, err := s.Backend.Store().TenantRead(req.Tenant.Name)
 	if err != nil {
@@ -276,11 +274,10 @@ func (s *Server) Delete(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	// TODO:
-	//tenantName := strings.ToLower(req.Name)
-	//if err := validateTenancyEntityDelete("Tenant", tenantName); err != nil {
-	//	return err
-	//}
+	req.Name = strings.ToLower(req.Name)
+	if err := ValidateNameForDelete("Tenant", req.Name); err != nil {
+		return nil, err
+	}
 
 	// todo(tenants): handle deferred deletes for tenants
 
