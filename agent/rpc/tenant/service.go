@@ -13,6 +13,8 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/grpc"
 
+	"github.com/hashicorp/consul/proto/pbcommon"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -155,6 +157,8 @@ func (s *Server) Write(
 
 	// todo(tenants): handle deferred deletes for tenants
 
+	// TODO: separate types for Raft operations?
+	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
 	_, err = s.Backend.Apply().Write(req)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to apply Tenant write request: %v", err)
@@ -266,6 +270,8 @@ func (s *Server) Delete(
 
 	// todo(tenants): handle deferred deletes for tenants
 
+	// TODO: separate types for Raft operations?
+	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
 	err = s.Backend.Apply().Delete(req)
 	return nil, err
 }
