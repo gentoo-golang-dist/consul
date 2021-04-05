@@ -44,7 +44,6 @@ type Backend interface {
 
 	// ForwardToLeader checks if the current server is not the leader and forwards
 	// the request to the leader if it is not.
-	// TODO: maybe add parameter for reads to check for RequireConsistent?
 	ForwardToLeader(f func(*grpc.ClientConn) error) (handled bool, err error)
 
 	// TODO: a single interface for all these ResolveToken functions, share with subscribe.go
@@ -77,17 +76,24 @@ type Apply interface {
 }
 
 func (s *Server) Read(
-	_ context.Context,
+	ctx context.Context,
 	req *pbtenant.TenantReadRequest,
 ) (*pbtenant.TenantResponse, error) {
 	// Only warn for expiration of a read request
 	// TODO(tenants): update to the correct feature name
 	_ = s.Backend.FeatureCheck(license.FeatureNamespaces)
 
-	// TODO(tenants): forward to leader
-	//if done, err := s.Backend.ForwardToLeader(); done {
-	//	return err
-	//}
+	if req.RequireConsistent {
+		var resp *pbtenant.TenantResponse
+		handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
+			var err error
+			resp, err = pbtenant.NewTenantServiceClient(conn).Read(ctx, req)
+			return err
+		})
+		if handled || err != nil {
+			return resp, err
+		}
+	}
 
 	defer metrics.MeasureSince([]string{"tenant", "read"}, time.Now())
 
@@ -115,7 +121,7 @@ func (s *Server) Read(
 var errFeatureNotAvailable = fmt.Errorf("tenants are not available until all servers in the datacenter supports the feature")
 
 func (s *Server) Write(
-	_ context.Context,
+	ctx context.Context,
 	req *pbtenant.TenantWriteRequest,
 ) (*pbtenant.Tenant, error) {
 	// TODO(tenants): update to the correct feature name
@@ -127,10 +133,15 @@ func (s *Server) Write(
 		return nil, errFeatureNotAvailable
 	}
 
-	// TODO(tenants): forward to leader
-	//if done, err := s.Backend.ForwardToLeader(); done {
-	//	return err
-	//}
+	var resp *pbtenant.Tenant
+	handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
+		var err error
+		resp, err = pbtenant.NewTenantServiceClient(conn).Write(ctx, req)
+		return err
+	})
+	if handled || err != nil {
+		return resp, err
+	}
 
 	defer metrics.MeasureSince([]string{"tenant", "write"}, time.Now())
 
@@ -235,7 +246,7 @@ func (s *Server) Write(
 }
 
 func (s *Server) Delete(
-	_ context.Context,
+	ctx context.Context,
 	req *pbtenant.TenantDeleteRequest,
 ) (*types.Empty, error) {
 	// TODO(tenants): update to the correct feature name
@@ -247,10 +258,13 @@ func (s *Server) Delete(
 		return nil, errFeatureNotAvailable
 	}
 
-	// TODO(tenants): forward to leader
-	//if done, err := s.Backend.ForwardToLeader(); done {
-	//	return err
-	//}
+	handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
+		_, err := pbtenant.NewTenantServiceClient(conn).Delete(ctx, req)
+		return err
+	})
+	if handled || err != nil {
+		return nil, err
+	}
 
 	defer metrics.MeasureSince([]string{"tenant", "delete"}, time.Now())
 
@@ -277,17 +291,24 @@ func (s *Server) Delete(
 }
 
 func (s *Server) List(
-	_ context.Context,
+	ctx context.Context,
 	req *pbtenant.TenantListRequest,
 ) (*pbtenant.TenantListResponse, error) {
 	// Only warn for expiration of a read request
 	// TODO(tenants): update to the correct feature name
 	_ = s.Backend.FeatureCheck(license.FeatureNamespaces)
 
-	// TODO(tenants): forward to leader
-	//if done, err := s.Backend.ForwardToLeader(); done {
-	//	return err
-	//}
+	if req.RequireConsistent {
+		var resp *pbtenant.TenantListResponse
+		handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
+			var err error
+			resp, err = pbtenant.NewTenantServiceClient(conn).List(ctx, req)
+			return err
+		})
+		if handled || err != nil {
+			return resp, err
+		}
+	}
 
 	defer metrics.MeasureSince([]string{"tenant", "list"}, time.Now())
 
