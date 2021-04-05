@@ -48,9 +48,6 @@ message NamespaceWriteRequest {
    // we implemented some interfaces on to enable RPC routing.
    common.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-
-   // Tenant which contains the Namespace.
-   string Tenant = 4;
 }
 
 // NamespaceReadRequest is the RPC request struct to be passed to the
