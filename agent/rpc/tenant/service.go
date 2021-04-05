@@ -58,8 +58,8 @@ type Backend interface {
 // need those anymore. I think they may have only been used for blocking queries.
 // TODO: maybe also remove the max index return value?
 type Store interface {
-	TenantRead(name string) (*pbtenant.Tenant, error)
-	TenantList() ([]*pbtenant.Tenant, error)
+	TenantRead(name string) (uint64, *pbtenant.Tenant, error)
+	TenantList() (uint64, []*pbtenant.Tenant, error)
 }
 
 // Apply provides a write-only interface for persisting Tenant data.
@@ -110,7 +110,7 @@ func (s *Server) Read(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	tenant, err := s.Backend.Store().TenantRead(tenantName)
+	_, tenant, err := s.Backend.Store().TenantRead(tenantName)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (s *Server) Write(
 		return nil, err
 	}
 
-	existing, err := s.Backend.Store().TenantRead(req.Tenant.Name)
+	_, existing, err := s.Backend.Store().TenantRead(req.Tenant.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ func (s *Server) Write(
 		}
 	}
 
-	tenant, err := s.Backend.Store().TenantRead(req.Tenant.Name)
+	_, tenant, err := s.Backend.Store().TenantRead(req.Tenant.Name)
 	if err != nil {
 		return nil, fmt.Errorf("failed tenant lookup after applying the write request: %v", err)
 	}
@@ -269,7 +269,7 @@ func (s *Server) List(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	tenants, err := s.Backend.Store().TenantList()
+	_, tenants, err := s.Backend.Store().TenantList()
 	if err != nil {
 		return nil, err
 	}

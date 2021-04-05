@@ -375,7 +375,7 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.Equal(uint64(25), idx)
 
 	// Verify partition is restored
-	_, partitionRestored, err := fsm2.state.PartitionRead(nil, "bar")
+	_, partitionRestored, err := fsm2.state.PartitionRead("bar")
 	req.NoError(err)
 	req.NotNil(partitionRestored)
 	req.Equal("bar", partitionRestored.Name)

@@ -564,7 +564,7 @@ func validatePartitionExistence(tx ReadTxn, name string) error {
 		return nil
 	}
 
-	_, partition, err := partitionReadTxn(tx, nil, name)
+	_, partition, err := partitionReadTxn(tx, name)
 	if err != nil {
 		return err
 	}
