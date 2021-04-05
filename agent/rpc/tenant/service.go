@@ -71,7 +71,7 @@ type Store interface {
 type Apply interface {
 	Write(req *pbtenant.TenantWriteRequest) (*pbtenant.Tenant, error)
 	Delete(req *pbtenant.TenantDeleteRequest) error
-	NamespaceWrite(req *pbnamespace.NamespaceRaftWriteRequest) (*pbnamespace.Namespace, error)
+	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
 }
 
 func (s *Server) Read(
@@ -173,68 +173,20 @@ func (s *Server) Write(
 		return nil, fmt.Errorf("Failed to apply Tenant write request: %v", err)
 	}
 
-	// TODO(dnephin): could we call the namespace.Write RPC endpoint instead of
-	// calling raft apply? That would remove the need to initialize ACLs and
-	// removing ACLs from the cache (everything below here).
-
-	// If we're creating a new Tenant, create the default namespace for that tenant along with the management
-	// policy for that default namespace.
+	// If this is creating a new tenant, initialize it with the default namespace
 	if existing == nil && req.Tenant.Name != pbtenant.DefaultName {
-		raftNamespaceReq := pbnamespace.NamespaceRaftWriteRequest{
-			Namespaces: []*pbnamespace.Namespace{{
+		nsReq := &pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
 				Name:   pbnamespace.DefaultName,
 				Tenant: req.Tenant.Name,
-			}},
-			AllowMissingACLIDs: false,
+			},
+			WriteRequest: req.WriteRequest,
+			Tenant:       req.Tenant.Name,
 		}
-
-		_, err := s.Backend.Apply().NamespaceWrite(&raftNamespaceReq)
-		if err != nil {
-			return nil, err
+		if _, err := s.Backend.Apply().NamespaceWrite(nsReq); err != nil {
+			return nil, fmt.Errorf("failed to create default namespace: %w", err)
 		}
-
-		// todo(tenants): pull out this code to reuse with Namespace.Write
-		//policyID, err := lib.GenerateUUID(s.Backend.checkPolicyUUID)
-		//if err != nil {
-		//	return fmt.Errorf("Failed to generate tenant-management policy id: %v", err)
-		//}
-		//raftACLPolicyReq := structs.ACLPolicyBatchSetRequest{
-		//	Policies: structs.ACLPolicies{
-		//		&structs.ACLPolicy{
-		//			ID:          policyID,
-		//			Name:        "namespace-management",
-		//			Description: "Default policy that grants all available privileges within a single namespace",
-		//			Rules:       structs.ACLPolicyNamespaceManagement,
-		//			Syntax:      acl.SyntaxCurrent,
-		//			EnterpriseMeta: structs.EnterpriseMeta{
-		//				Tenant:    req.Tenant.Name,
-		//				Namespace: pbnamespace.DefaultName,
-		//			},
-		//		},
-		//	},
-		//}
-		//
-		//raftACLPolicyReq.Policies[0].SetHash(true)
-		//
-		//raw, err := s.Backend.raftApplyMsgpack(structs.ACLPolicySetRequestType, &raftACLPolicyReq)
-		//if err != nil {
-		//	return fmt.Errorf("failed to create namespace-management policy: %v", err)
-		//}
-		//
-		//if respErr, ok := raw.(error); ok {
-		//	// suppress errors regarding namespace-management ACL policy injection. If two requests to create
-		//	// a namespace are issued at the same time its possible that the second request will attempt
-		//	// to inject the policy but fail due to name collisions (the UUIDs will be different). In that case
-		//	// we don't want to error in the RPC. I probably should have originally made this a single transaction
-		//	// but now that namespaces have been released making it be that way would be backwards incompatible.
-		//	// For now this is the best we can do.
-		//	if !strings.Contains(respErr.Error(), "A policy with name \"namespace-management\" already exists") {
-		//		return fmt.Errorf("failed to create namespace-management policy: %v", respErr)
-		//	}
-		//}
 	}
-	//
-	//s.Backend.acls.cache.RemoveIdentity(namespaceIdentityID(req.Tenant.Name))
 
 	tenant, err := s.Backend.Store().TenantRead(req.Tenant.Name)
 	if err != nil {
