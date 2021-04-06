@@ -114,7 +114,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	store := n.srv.fsm.State()
 	q := state.Query{
 		Value:          req.Namespace.Name,
-		EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant},
+		EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Namespace.Tenant},
 	}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
