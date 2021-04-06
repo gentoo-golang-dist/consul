@@ -344,6 +344,40 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				},
 				expected: []byte("ns1\x00connectname\x00"),
 			},
+			extra: []indexerTestCase{
+				{
+					write: indexValue{
+						source: &structs.ServiceNode{
+							ServiceName: "ServiceName",
+							ServiceKind: structs.ServiceKindConnectProxy,
+							ServiceProxy: structs.ConnectProxyConfig{
+								DestinationServiceName: "ConnectName",
+							},
+							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						},
+						expected: []byte("ns1\x00connectname\x00"),
+					},
+				},
+				{
+					write: indexValue{
+						source: &structs.ServiceNode{
+							ServiceName:    "ServiceName",
+							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						},
+						expectedIndexMissing: true,
+					},
+				},
+				{
+					write: indexValue{
+						source: &structs.ServiceNode{
+							ServiceName:    "ServiceName",
+							ServiceKind:    structs.ServiceKindTerminatingGateway,
+							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						},
+						expectedIndexMissing: true,
+					},
+				},
+			},
 		},
 		indexKind: {
 			read: indexValue{
@@ -361,6 +395,21 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				expected: [][]byte{
 					[]byte("ns1\x00connect-proxy\x00"),
 					[]byte("*\x00connect-proxy\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					writeMulti: indexValueMulti{
+						source: &structs.ServiceNode{
+							ServiceName:    "ServiceName",
+							ServiceKind:    structs.ServiceKindTypical,
+							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						},
+						expected: [][]byte{
+							[]byte("ns1\x00\x00"),
+							[]byte("*\x00\x00"),
+						},
+					},
 				},
 			},
 		},
