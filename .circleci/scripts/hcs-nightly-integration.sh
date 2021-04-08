@@ -108,9 +108,14 @@ function updateHCSMetadata {
   envsubst < .circleci/env.template > .circleci/env
   cat .circleci/env
 
+  # update terraform min_consul_version
+  # ex: min_consul_version       = "1.2.3-unreleased"
+  sed -E 's/(min_consul_version\s*=\s*)("[^"]*")/\1"'"${HCS_INITIAL_CONSUL_VERSION}"'"/' .circleci/terraform/hcs.tf
+
   # if there are git changes, we push the new consul-enterprise commit metadata
   if ! git diff --quiet; then
     git add .circleci/env
+    git add .circleci/terraform/hcs.tf
     git commit -m "Adding env metadata for consul-enterprise commit ${CIRCLE_SHA1}"
   else
     echo "No changes in consul-enterprise to commit"
