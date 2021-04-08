@@ -317,7 +317,7 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 	if err := tx.Insert(tableNamespace, ns); err != nil {
 		return fmt.Errorf("failed inserting namespace: %v", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{tenantIndexEntryName(ns.TenantOrDefault(), tableNamespace), ns.ModifyIndex}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(ns.TenantOrDefault(), tableNamespace), ns.ModifyIndex}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -343,7 +343,7 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 				return fmt.Errorf("failed inserting namespace deletion status: %v", err)
 			}
 
-			if err := tx.Insert("index", &IndexEntry{tableNamespaceDeletions, newStatus.ModifyIndex}); err != nil {
+			if err := tx.Insert(tableIndex, &IndexEntry{tableNamespaceDeletions, newStatus.ModifyIndex}); err != nil {
 				return fmt.Errorf("failed updating index: %v", err)
 			}
 		}
@@ -466,7 +466,7 @@ func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req pbnamespace.N
 		return fmt.Errorf("failed inserting namespace deletion status: %v", err)
 	}
 
-	if err := tx.Insert("index", &IndexEntry{tableNamespaceDeletions, newStatus.ModifyIndex}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{tableNamespaceDeletions, newStatus.ModifyIndex}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -492,7 +492,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	if err := tx.Delete(tableNamespace, existing); err != nil {
 		return fmt.Errorf("failed deleting namespace: %v", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespace), idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespace), idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -507,7 +507,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 			return fmt.Errorf("failed removing namespace deletion status: %v", err)
 		}
 
-		if err := tx.Insert("index", &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespaceDeletions), idx}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespaceDeletions), idx}); err != nil {
 			return fmt.Errorf("failed updating index: %v", err)
 		}
 	}

@@ -10,9 +10,13 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+const (
+	tableLicense = "license"
+)
+
 func licenseTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
-		Name: "license",
+		Name: tableLicense,
 		Indexes: map[string]*memdb.IndexSchema{
 			"id": {
 				Name:         "id",
@@ -28,7 +32,7 @@ func licenseTableSchema() *memdb.TableSchema {
 
 // License is used to pull the license blob from the snapshot
 func (s *Snapshot) License() (*structs.StoredLicense, error) {
-	c, err := s.tx.First("license", "id")
+	c, err := s.tx.First(tableLicense, "id")
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +47,7 @@ func (s *Snapshot) License() (*structs.StoredLicense, error) {
 
 // License is used when restoring from a snapshot.
 func (s *Restore) License(lic *structs.StoredLicense) error {
-	if err := s.tx.Insert("license", lic); err != nil {
+	if err := s.tx.Insert(tableLicense, lic); err != nil {
 		return fmt.Errorf("failed restoring license: %s", err)
 	}
 
@@ -56,7 +60,7 @@ func (s *Store) License(ws memdb.WatchSet) (uint64, *structs.StoredLicense, erro
 	defer tx.Abort()
 
 	// Get the license blob
-	watchCh, c, err := tx.FirstWatch("license", "id")
+	watchCh, c, err := tx.FirstWatch(tableLicense, "id")
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed license lookup: %s", err)
 	}
@@ -88,7 +92,7 @@ func (s *Store) LicenseCAS(idx, cidx uint64, lic *structs.StoredLicense) (bool, 
 	defer tx.Abort()
 
 	// Check for an existing license
-	existing, err := tx.First("license", "id")
+	existing, err := tx.First(tableLicense, "id")
 	if err != nil {
 		return false, fmt.Errorf("failed license lookup: %s", err)
 	}
@@ -109,9 +113,9 @@ func (s *Store) LicenseCAS(idx, cidx uint64, lic *structs.StoredLicense) (bool, 
 	return err == nil, err
 }
 
-func (s *Store) licenseSetTxn(idx uint64, tx *txn, lic *structs.StoredLicense) error {
+func (s *Store) licenseSetTxn(idx uint64, tx WriteTxn, lic *structs.StoredLicense) error {
 	// Check for an existing license
-	existing, err := tx.First("license", "id")
+	existing, err := tx.First(tableLicense, "id")
 	if err != nil {
 		return fmt.Errorf("failed license lookup: %s", err)
 	}
@@ -124,7 +128,7 @@ func (s *Store) licenseSetTxn(idx uint64, tx *txn, lic *structs.StoredLicense) e
 	}
 	lic.ModifyIndex = idx
 
-	if err := tx.Insert("license", lic); err != nil {
+	if err := tx.Insert(tableLicense, lic); err != nil {
 		return fmt.Errorf("failed updating license: %s", err)
 	}
 	return nil
@@ -135,7 +139,7 @@ func (s *Store) LicenseDelete(cidx uint64) (bool, error) {
 	tx := s.db.WriteTxn(cidx)
 	defer tx.Abort()
 
-	existing, err := tx.First("license", "id")
+	existing, err := tx.First(tableLicense, "id")
 	if err != nil {
 		return false, fmt.Errorf("failed license lookup: %v", err)
 	}
@@ -145,7 +149,7 @@ func (s *Store) LicenseDelete(cidx uint64) (bool, error) {
 		return false, nil
 	}
 
-	if err := tx.Delete("license", existing); err != nil {
+	if err := tx.Delete(tableLicense, existing); err != nil {
 		return false, fmt.Errorf("failed to delete the license: %v", err)
 	}
 

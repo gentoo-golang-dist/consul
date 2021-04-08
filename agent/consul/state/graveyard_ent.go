@@ -25,12 +25,12 @@ func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
 		}
 
 	} else {
-		if err := tx.Insert("index", &IndexEntry{"tombstones", stone.Index}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{"tombstones", stone.Index}); err != nil {
 			return fmt.Errorf("failed updating tombstone index: %s", err)
 		}
 
 		entry := IndexEntry{tombstoneNamespaceIndexName(stone.EnterpriseMeta.NamespaceOrDefault()), stone.Index}
-		if err := tx.Insert("index", &entry); err != nil {
+		if err := tx.Insert(tableIndex, &entry); err != nil {
 			return fmt.Errorf("failed updating tombstone index: %s", err)
 		}
 	}

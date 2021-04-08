@@ -159,7 +159,7 @@ func areaCreateTxn(tx WriteTxn, idx uint64, area *structs.Area) error {
 	if err := tx.Insert("areas", area); err != nil {
 		return fmt.Errorf("failed inserting area: %s", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{"areas", idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{"areas", idx}); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -201,7 +201,7 @@ func areaUpdateTxn(tx WriteTxn, idx uint64, area *structs.Area) error {
 	if err := tx.Insert("areas", area); err != nil {
 		return fmt.Errorf("failed updating area: %s", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{"areas", idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{"areas", idx}); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -292,7 +292,7 @@ func areaDeleteTxn(tx WriteTxn, idx uint64, areaID types.AreaID) error {
 	if err := tx.Delete("areas", area); err != nil {
 		return fmt.Errorf("failed deleting area: %s", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{"areas", idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{"areas", idx}); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
