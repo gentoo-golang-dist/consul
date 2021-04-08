@@ -191,4 +191,37 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		require.Len(t, result.Warnings, 0)
 		require.Equal(t, expected, result.RuntimeConfig.AuditSinks)
 	})
+
+	t.Run("with deprecated Name field", func(t *testing.T) {
+		content := `
+          audit {
+            enabled = true
+            sink "sinkname" {
+              name   = "ignored"
+              type   = "file"
+              format = "json"
+              path   = "data/audit/audit.json"
+              delivery_guarantee = "best-effort"
+            }
+        }`
+
+		opts := LoadOpts{
+			FlagValues: Config{
+				DataDir: &dir,
+				ACL:     ACL{Enabled: ptrBool(true)},
+			},
+			Overrides: []Source{
+				FileSource{
+					Name:   "sinks.hcl",
+					Format: "hcl",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 1)
+		require.Contains(t, result.Warnings[0], "audit.sink[].name is deprecated")
+	})
 }
