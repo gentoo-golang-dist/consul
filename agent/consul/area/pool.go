@@ -10,11 +10,12 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/hashicorp/yamux"
+
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/tlsutil"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/hashicorp/yamux"
 )
 
 const (
@@ -136,6 +137,11 @@ func (p *NoPool) GetConnection(dc, addr string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, err := conn.Write([]byte{byte(pool.RPCConsul)}); err != nil {
+		conn.Close()
+		return nil, err
+	}
+
 	emitMetric(atomic.AddInt32(&p.outgoingConnections, 1), p.dc, addr, "singleplex", p.tlsConfigurator.UseTLS(dc))
 	return conn, nil
 }

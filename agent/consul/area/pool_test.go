@@ -115,6 +115,11 @@ func TestPoolChoser_GetConnection_NoMultiplex(t *testing.T) {
 	buf := make([]byte, 1)
 	_, err = conn.Read(buf)
 	require.NoError(t, err)
+	require.Equal(t, []byte{byte(pool.RPCConsul)}, buf)
+
+	buf = make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
 	require.Equal(t, []byte{MAGIC}, buf)
 	_, err = conn.Read(buf)
 	require.Error(t, err)
