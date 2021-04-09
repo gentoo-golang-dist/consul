@@ -6,14 +6,15 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-multierror"
+	"github.com/hashicorp/go-uuid"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/go-uuid"
 )
 
 // AreaApply updates the state store for a network area create or delete
@@ -105,15 +106,10 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 	*reply = args.Area.ID
 
 	// Commit the area to the state store.
-	resp, err := op.srv.raftApply(structs.AreaRequestType, args)
+	_, err = op.srv.raftApply(structs.AreaRequestType, args)
 	if err != nil {
-		op.logger.Error("Apply failed", "error", err)
-		return err
+		return fmt.Errorf("apply failed: %w", err)
 	}
-	if respErr, ok := resp.(error); ok {
-		return respErr
-	}
-
 	return nil
 }
 
