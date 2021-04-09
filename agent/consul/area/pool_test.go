@@ -7,25 +7,21 @@ import (
 	"net"
 	"testing"
 
+	"github.com/hashicorp/yamux"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/tlsutil"
-	"github.com/hashicorp/yamux"
-	"github.com/stretchr/testify/require"
 )
 
 const (
 	MAGIC = byte(9)
 )
 
-func TestArea_PoolDialNoTLS(t *testing.T) {
+func TestDial_NoTLS(t *testing.T) {
 	ports := freeport.MustTake(1)
 	defer freeport.Return(ports)
-
-	type test struct {
-		tlsConfigurator *tlsutil.Configurator
-		expected        []byte
-	}
 
 	dc := "dc1"
 	t1, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
@@ -54,7 +50,7 @@ func TestArea_PoolDialNoTLS(t *testing.T) {
 	require.Equal(t, []byte{MAGIC}, buf)
 }
 
-func TestArea_PoolDialTLS(t *testing.T) {
+func TestDial_WithTLS(t *testing.T) {
 	ports := freeport.MustTake(1)
 	defer freeport.Return(ports)
 
@@ -87,7 +83,7 @@ func TestArea_PoolDialTLS(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestArea_PoolChoserSingleplex(t *testing.T) {
+func TestPoolChoser_GetConnection_NoMultiplex(t *testing.T) {
 	dc := "dc1"
 	ports := freeport.MustTake(1)
 	defer freeport.Return(ports)
@@ -124,7 +120,7 @@ func TestArea_PoolChoserSingleplex(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestArea_PoolChoserMultiplex(t *testing.T) {
+func TestPoolChoser_GetConnection_WithMultiplex(t *testing.T) {
 	dc := "dc1"
 	ports := freeport.MustTake(1)
 	defer freeport.Return(ports)
