@@ -115,6 +115,43 @@ func TestPoolChoser_GetConnection_NoMultiplex(t *testing.T) {
 	buf := make([]byte, 1)
 	_, err = conn.Read(buf)
 	require.NoError(t, err)
+	require.Equal(t, []byte{MAGIC}, buf)
+	_, err = conn.Read(buf)
+	require.Error(t, err)
+}
+
+func TestPoolChoser_GetConnectionForPing_NoMultiplex(t *testing.T) {
+	dc := "dc1"
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
+
+	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
+	require.NoError(t, err)
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	require.NoError(t, err)
+	defer l.Close()
+
+	go func() {
+		canMultiplex := func(_, _ string) bool {
+			return false
+		}
+		p := NewPoolChoser(dc, src, tlsConfigurator, nil, canMultiplex)
+		conn, err := p.GetConnectionForPing(dc, l.Addr().String())
+		require.NoError(t, err)
+		_, err = conn.Write([]byte{MAGIC})
+		require.NoError(t, err)
+		conn.Close()
+	}()
+	conn, err := l.Accept()
+	require.NoError(t, err)
+	defer conn.Close()
+
+	buf := make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
 	require.Equal(t, []byte{byte(pool.RPCConsul)}, buf)
 
 	buf = make([]byte, 1)

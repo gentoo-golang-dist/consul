@@ -24,15 +24,19 @@ const (
 
 // RPCPing uses a provided pooler to send out a RPC Ping.
 type RPCPing struct {
-	pool Pooler
+	pool RPCPingPool
 }
 
-func NewRPCPing(pool Pooler) *RPCPing {
+type RPCPingPool interface {
+	GetConnectionForPing(dc string, addr string) (net.Conn, error)
+}
+
+func NewRPCPing(pool RPCPingPool) *RPCPing {
 	return &RPCPing{pool: pool}
 }
 
 func (p *RPCPing) Ping(dc, _ string, addr net.Addr) (bool, error) {
-	conn, err := p.pool.GetConnection(dc, addr.String())
+	conn, err := p.pool.GetConnectionForPing(dc, addr.String())
 	if err != nil {
 		return false, err
 	}
@@ -45,6 +49,7 @@ func (p *RPCPing) Ping(dc, _ string, addr net.Addr) (bool, error) {
 }
 
 type Pooler interface {
+	RPCPingPool
 	GetConnection(dc, addr string) (net.Conn, error)
 }
 
@@ -71,17 +76,20 @@ func NewPoolChoser(dc string, srcAddr *net.TCPAddr, tlsConfigurator *tlsutil.Con
 // necessarily the datacenter the connection is going to. Could be the local
 // datacenter too.
 func (p *PoolChoser) GetConnection(dc, addr string) (net.Conn, error) {
+	return p.choose(dc, addr).GetConnection(dc, addr)
+}
+
+func (p *PoolChoser) GetConnectionForPing(dc, addr string) (net.Conn, error) {
+	return p.choose(dc, addr).GetConnectionForPing(dc, addr)
+}
+
+func (p *PoolChoser) choose(dc, addr string) Pooler {
 	p.mux.RLock()
 	defer p.mux.RUnlock()
-	pool := "compat"
 	if p.canMultiplex(dc, addr) {
-		pool = "multiplex"
+		return p.pools["multiplex"]
 	}
-	conn, err := p.pools[pool].GetConnection(dc, addr)
-	if err != nil {
-		return conn, err
-	}
-	return conn, err
+	return p.pools["compat"]
 }
 
 func emitMetric(v int32, dc, addr, pool string, tls bool) {
@@ -137,13 +145,24 @@ func (p *NoPool) GetConnection(dc, addr string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	emitMetric(atomic.AddInt32(&p.outgoingConnections, 1), p.dc, addr, "singleplex", p.tlsConfigurator.UseTLS(dc))
+	return conn, nil
+}
+
+// GetConnectionForPing establishes a connection and then sends pool.RPCConsul
+// so that requests to the connection are routed correctly.
+func (p *NoPool) GetConnectionForPing(dc string, addr string) (net.Conn, error) {
+	conn, err := p.GetConnection(dc, addr)
+	if err != nil {
+		return nil, err
+	}
+
 	if _, err := conn.Write([]byte{byte(pool.RPCConsul)}); err != nil {
 		conn.Close()
 		return nil, err
 	}
-
-	emitMetric(atomic.AddInt32(&p.outgoingConnections, 1), p.dc, addr, "singleplex", p.tlsConfigurator.UseTLS(dc))
-	return conn, nil
+	return conn, err
 }
 
 // YamuxPool is a connection pool implementation based on yamux.
@@ -232,4 +251,11 @@ func (p *YamuxPool) GetConnection(dc, addr string) (net.Conn, error) {
 		return nil, err
 	}
 	return conn, nil
+}
+
+// GetConnectionForPing is the same as GetConnection. This method exists to
+// satisfy an interface where other implementations may require different
+// behaviour.
+func (p *YamuxPool) GetConnectionForPing(dc string, addr string) (net.Conn, error) {
+	return p.GetConnection(dc, addr)
 }
