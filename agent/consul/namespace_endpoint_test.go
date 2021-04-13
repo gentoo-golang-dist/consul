@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -876,7 +876,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 
 	t.Run("Blocking", func(t *testing.T) {
 
-		index, _, err := s1.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+		index, _, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 		require.NoError(t, err)
 
 		var out pbnamespace.NamespacesResponse

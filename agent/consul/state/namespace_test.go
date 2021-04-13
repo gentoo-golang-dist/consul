@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	pbacl "github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 var (
@@ -22,7 +22,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 	now := time.Now()
 	obj := &pbnamespace.Namespace{
 		Name:      "TheName",
-		Tenant:    "TenAnt",
+		Partition: "PartItioN",
 		DeletedAt: &now,
 	}
 	return map[string]indexerTestCase{
@@ -30,18 +30,18 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "TheNAME",
-					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
 				},
-				expected: []byte("tenant\x00thename\x00"),
+				expected: []byte("partition\x00thename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("tenant\x00thename\x00"),
+				expected: []byte("partition\x00thename\x00"),
 			},
 			prefix: []indexValue{
 				{
-					source:   "TenAnt",
-					expected: []byte("tenant\x00"),
+					source:   "PartItioN",
+					expected: []byte("partition\x00"),
 				},
 			},
 		},
@@ -49,7 +49,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 			read: indexValue{
 				source: BoolQuery{
 					Value:          true,
-					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
 				},
 				expected: []byte("\x01"),
 			},
@@ -62,14 +62,14 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 					read: indexValue{
 						source: BoolQuery{
 							Value:          false,
-							EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+							EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
 						},
 						expected: []byte("\x00"),
 					},
 					write: indexValue{
 						source: &pbnamespace.Namespace{
-							Name:   "TheName",
-							Tenant: "TenAnt",
+							Name:      "TheName",
+							Partition: "PartItioN",
 						},
 						expected: []byte("\x00"),
 					},
@@ -81,21 +81,21 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 
 func testIndexerTableNamespaceDeletions() map[string]indexerTestCase {
 	obj := &pbnamespace.NamespaceDeletionStatus{
-		Name:   "TheName",
-		Tenant: "TenAnt",
+		Name:      "TheName",
+		Partition: "PartItioN",
 	}
 	return map[string]indexerTestCase{
 		indexID: {
 			read: indexValue{
 				source: Query{
 					Value:          "TheNAME",
-					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
 				},
-				expected: []byte("tenant\x00thename\x00"),
+				expected: []byte("partition\x00thename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("tenant\x00thename\x00"),
+				expected: []byte("partition\x00thename\x00"),
 			},
 		},
 	}
@@ -174,41 +174,41 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:        "no-acls-default-tenant",
+		Name:        "no-acls-default-partition",
 		CreateIndex: 9,
 		ModifyIndex: 9,
-		Tenant:      pbtenant.DefaultName,
+		Partition:   pbpartition.DefaultName,
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:        "no-acls-foo-tenant",
+		Name:        "no-acls-foo-partition",
 		CreateIndex: 10,
 		ModifyIndex: 10,
-		Tenant:      "foo",
+		Partition:   "foo",
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:        "no-acls-foo-tenant-2",
+		Name:        "no-acls-foo-partition-2",
 		CreateIndex: 11,
 		ModifyIndex: 11,
-		Tenant:      "foo",
+		Partition:   "foo",
 	})
 	require.NoError(t, err)
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
-		Name:        "deleted-foo-tenant",
+		Name:        "deleted-foo-partition",
 		DeletedAt:   &testDeletedAt,
 		CreateIndex: 12,
 		ModifyIndex: 12,
-		Tenant:      "foo",
+		Partition:   "foo",
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(pbtenant.DefaultName, tableNamespace), 9})
+	err = tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(pbpartition.DefaultName, tableNamespace), 9})
 	require.NoError(t, err)
-	err = tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName("foo", tableNamespace), 12})
+	err = tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName("foo", tableNamespace), 12})
 	require.NoError(t, err)
 	tx.Commit()
 }
@@ -311,34 +311,34 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 		require.Nil(t, ns)
 	})
 
-	t.Run("no-acls-default-tenant", func(t *testing.T) {
+	t.Run("no-acls-default-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
-		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls-default-tenant"})
+		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls-default-partition"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
 		require.NotNil(t, ns)
-		require.Equal(t, "no-acls-default-tenant", ns.Name)
-		require.Equal(t, pbtenant.DefaultName, ns.TenantOrDefault())
+		require.Equal(t, "no-acls-default-partition", ns.Name)
+		require.Equal(t, pbpartition.DefaultName, ns.PartitionOrDefault())
 		require.Equal(t, uint64(9), ns.CreateIndex)
 		require.Equal(t, uint64(9), ns.ModifyIndex)
 	})
 
-	t.Run("no-acls-foo-tenant", func(t *testing.T) {
+	t.Run("no-acls-foo-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
-		q := Query{Value: "no-acls-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		q := Query{Value: "no-acls-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(10), idx)
 		require.NotNil(t, ns)
-		require.Equal(t, "no-acls-foo-tenant", ns.Name)
-		require.Equal(t, "foo", ns.TenantOrDefault())
+		require.Equal(t, "no-acls-foo-partition", ns.Name)
+		require.Equal(t, "foo", ns.PartitionOrDefault())
 		require.Equal(t, uint64(10), ns.CreateIndex)
 		require.Equal(t, uint64(10), ns.ModifyIndex)
 	})
 
-	t.Run("not-found-tenant", func(t *testing.T) {
+	t.Run("not-found-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
-		q := Query{Value: "not-found-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		q := Query{Value: "not-found-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
@@ -349,8 +349,8 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 func TestStateStore_Namespace_List(t *testing.T) {
 	s := testNamespaceStore(t)
 
-	t.Run("default-tenant", func(t *testing.T) {
-		idx, namespaces, err := s.NamespaceList(nil, pbtenant.DefaultName)
+	t.Run("default-partition", func(t *testing.T) {
+		idx, namespaces, err := s.NamespaceList(nil, pbpartition.DefaultName)
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
@@ -383,10 +383,10 @@ func TestStateStore_Namespace_List(t *testing.T) {
 		require.Contains(t, nsNames, "acl-policy-defaults")
 		require.Contains(t, nsNames, "acl-role-defaults")
 		require.Contains(t, nsNames, "acl-role-and-policy-defaults")
-		require.Contains(t, nsNames, "no-acls-default-tenant")
+		require.Contains(t, nsNames, "no-acls-default-partition")
 	})
 
-	t.Run("foo-tenant", func(t *testing.T) {
+	t.Run("foo-partition", func(t *testing.T) {
 		idx, namespaces, err := s.NamespaceList(nil, "foo")
 
 		require.NoError(t, err)
@@ -398,9 +398,9 @@ func TestStateStore_Namespace_List(t *testing.T) {
 			nsNames[ns.Name] = struct{}{}
 		}
 
-		require.Contains(t, nsNames, "no-acls-foo-tenant")
-		require.Contains(t, nsNames, "no-acls-foo-tenant-2")
-		require.Contains(t, nsNames, "deleted-foo-tenant")
+		require.Contains(t, nsNames, "no-acls-foo-partition")
+		require.Contains(t, nsNames, "no-acls-foo-partition-2")
+		require.Contains(t, nsNames, "deleted-foo-partition")
 	})
 
 	t.Run("deleted", func(t *testing.T) {
@@ -415,7 +415,7 @@ func TestStateStore_Namespace_List(t *testing.T) {
 			nsNames[ns.Name] = struct{}{}
 		}
 
-		require.Contains(t, nsNames, "deleted", "deleted-foo-tenant")
+		require.Contains(t, nsNames, "deleted", "deleted-foo-partition")
 	})
 }
 
@@ -449,16 +449,16 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.Equal(t, uint64(42), ns.ModifyIndex)
 	})
 
-	t.Run("create-within-tenants", func(t *testing.T) {
+	t.Run("create-within-partitions", func(t *testing.T) {
 		s := testStateStore(t)
 
-		err := s.TenantWrite(40, &pbtenant.Tenant{
+		err := s.PartitionWrite(40, &pbpartition.AdminPartition{
 			Name:        "first",
 			Description: "created",
 		})
 		require.NoError(t, err)
 
-		err = s.TenantWrite(41, &pbtenant.Tenant{
+		err = s.PartitionWrite(41, &pbpartition.AdminPartition{
 			Name:        "second",
 			Description: "created",
 		})
@@ -467,36 +467,36 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err = s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:        "foo",
 			Description: "a",
-			Tenant:      "first",
+			Partition:   "first",
 		}, false)
 		require.NoError(t, err)
 
 		err = s.NamespaceWrite(43, &pbnamespace.Namespace{
 			Name:        "foo",
 			Description: "b",
-			Tenant:      "second",
+			Partition:   "second",
 		}, false)
 		require.NoError(t, err)
 
-		q := Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "first"}}
+		q := Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Partition: "first"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Name)
 		require.Equal(t, "a", ns.Description)
-		require.Equal(t, "first", ns.TenantOrDefault())
+		require.Equal(t, "first", ns.PartitionOrDefault())
 		require.Equal(t, uint64(42), ns.CreateIndex)
 		require.Equal(t, uint64(42), ns.ModifyIndex)
 
-		q = Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "second"}}
+		q = Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Partition: "second"}}
 		idx, ns, err = s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(43), idx)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Name)
 		require.Equal(t, "b", ns.Description)
-		require.Equal(t, "second", ns.TenantOrDefault())
+		require.Equal(t, "second", ns.PartitionOrDefault())
 		require.Equal(t, uint64(43), ns.CreateIndex)
 		require.Equal(t, uint64(43), ns.ModifyIndex)
 	})
@@ -666,7 +666,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 }
 
 func TestStateStore_Namespace_Delete(t *testing.T) {
-	t.Run("default-tenant", func(t *testing.T) {
+	t.Run("default-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
 
 		err := s.NamespaceDelete(9, Query{Value: "no-acls"})
@@ -681,15 +681,15 @@ func TestStateStore_Namespace_Delete(t *testing.T) {
 		require.Equal(t, uint64(9), idx)
 		require.Nil(t, ns)
 	})
-	t.Run("foo-tenant", func(t *testing.T) {
+	t.Run("foo-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
 
-		q := Query{Value: "no-acls-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		q := Query{Value: "no-acls-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
 		err := s.NamespaceDelete(12, q)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot delete a namespace without first marking for deletion")
 
-		q = Query{Value: "deleted-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
+		q = Query{Value: "deleted-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
 		err = s.NamespaceDelete(12, q)
 		require.NoError(t, err)
 

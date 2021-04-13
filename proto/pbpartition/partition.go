@@ -1,13 +1,13 @@
 // +build consulent
 
-package pbtenant
+package pbpartition
 
 const (
-	// TODO(tenants): update default
+	// TODO(partitions): update default
 	DefaultName  string = ""
 	WildcardName string = "*"
 )
 
-func (msg *Tenant) IsActive() bool {
+func (msg *AdminPartition) IsActive() bool {
 	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
 }

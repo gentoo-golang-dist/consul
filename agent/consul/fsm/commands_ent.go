@@ -10,7 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func init() {
@@ -20,8 +20,8 @@ func init() {
 	registerCommand(structs.NamespaceWriteRequestType, (*FSM).applyNamespaceWrite)
 	registerCommand(structs.NamespaceDeleteRequestType, (*FSM).applyNamespaceDelete)
 	registerCommand(structs.NamespaceDeletionStatusRequestType, (*FSM).applyNamespaceDeletionStatusUpdate)
-	registerCommand(structs.TenantWriteRequestType, (*FSM).applyTenantWrite)
-	registerCommand(structs.TenantDeleteRequestType, (*FSM).applyTenantDelete)
+	registerCommand(structs.PartitionWriteRequestType, (*FSM).applyPartitionWrite)
+	registerCommand(structs.PartitionDeleteRequestType, (*FSM).applyPartitionDelete)
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -113,26 +113,26 @@ func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) inter
 	return c.state.NamespaceDeletionStatusUpdate(index, req)
 }
 
-func (c *FSM) applyTenantWrite(buf []byte, index uint64) interface{} {
-	var req pbtenant.TenantWriteRequest
+func (c *FSM) applyPartitionWrite(buf []byte, index uint64) interface{} {
+	var req pbpartition.PartitionWriteRequest
 	if err := structs.DecodeProto(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode tenant write request: %v", err))
+		panic(fmt.Errorf("failed to decode partition write request: %v", err))
 	}
 
-	defer metrics.MeasureSinceWithLabels([]string{"fsm", "tenant"}, time.Now(),
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "partition"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "write"}})
 
-	return c.state.TenantWrite(index, &req.Tenant)
+	return c.state.PartitionWrite(index, &req.Partition)
 }
 
-func (c *FSM) applyTenantDelete(buf []byte, index uint64) interface{} {
-	var req pbtenant.TenantDeleteRequest
+func (c *FSM) applyPartitionDelete(buf []byte, index uint64) interface{} {
+	var req pbpartition.PartitionDeleteRequest
 	if err := structs.DecodeProto(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode tenant delete request: %v", err))
+		panic(fmt.Errorf("failed to decode partition delete request: %v", err))
 	}
 
-	defer metrics.MeasureSinceWithLabels([]string{"fsm", "tenant"}, time.Now(),
+	defer metrics.MeasureSinceWithLabels([]string{"fsm", "partition"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "delete"}})
 
-	return c.state.TenantDelete(index, req.Name)
+	return c.state.PartitionDelete(index, req.Name)
 }

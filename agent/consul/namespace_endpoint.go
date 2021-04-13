@@ -59,7 +59,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, store *state.Store) error {
-			q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+			q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
 			index, ns, err := store.NamespaceRead(ws, q)
 			if err != nil {
 				return err
@@ -114,7 +114,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	store := n.srv.fsm.State()
 	q := state.Query{
 		Value:          req.Namespace.Name,
-		EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Namespace.Tenant},
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Namespace.Partition},
 	}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
@@ -269,7 +269,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	store := n.srv.fsm.State()
-	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return err
@@ -335,7 +335,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			index, namespaces, err := state.NamespaceList(ws, req.Tenant)
+			index, namespaces, err := state.NamespaceList(ws, req.Partition)
 			if err != nil {
 				return err
 			}
@@ -375,7 +375,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	}
 
 	store := n.srv.fsm.State()
-	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
 	_, existing, err := store.NamespaceDeletionStatus(nil, q)
 	if err != nil {
 		return err
@@ -392,7 +392,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		Name:              nsName,
 		UpdatedDatacenter: req.UpdatedDatacenter,
 		Status:            req.Status,
-		// TODO(tenants): set tenant value here as well?
+		// TODO(partitions): set partition value here as well?
 	}
 
 	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceDeletionStatusRequestType, &raftReq)

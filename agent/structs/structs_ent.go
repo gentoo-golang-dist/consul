@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -21,8 +21,8 @@ const (
 	NamespaceDeleteRequestType                     = 66
 	NamespaceDeletionStatusRequestType             = 67
 	LicenseDeleteRequestType                       = 68
-	TenantWriteRequestType                         = 69
-	TenantDeleteRequestType                        = 70
+	PartitionWriteRequestType                      = 69
+	PartitionDeleteRequestType                     = 70
 )
 
 var requestTypeEnterpriseStrings = map[MessageType]string{
@@ -31,8 +31,8 @@ var requestTypeEnterpriseStrings = map[MessageType]string{
 	NamespaceDeleteRequestType:         "NamespaceDelete",
 	NamespaceDeletionStatusRequestType: "NamespaceDeletionStatus",
 	LicenseDeleteRequestType:           "LicenseDelete",
-	TenantWriteRequestType:             "Tenant",
-	TenantDeleteRequestType:            "TenantDelete",
+	PartitionWriteRequestType:          "Partition",
+	PartitionDeleteRequestType:         "PartitionDelete",
 }
 
 // EnterpriseMeta contains common Consul Enterprise specific metadata
@@ -44,16 +44,16 @@ var requestTypeEnterpriseStrings = map[MessageType]string{
 //   and we do equality operations on it with ==. The compiler SHOULD
 //   complain if incompatible fields are added but if it does, this is why.
 type EnterpriseMeta struct {
-	// Tenant is the Consul Enterprise Tenant the data resides within - this is a layer of
+	// Partition is the Consul Enterprise Admin Partition the data resides within - this is a layer of
 	// isolation above namespaces.
-	Tenant string `json:",omitempty"`
+	Partition string `json:",omitempty"`
 	// Namespace is the Consul Enterprise Namespace the data resides within
 	Namespace string `json:",omitempty"`
 }
 
 var (
 	defaultEnterpriseMeta = &EnterpriseMeta{
-		Tenant:    pbtenant.DefaultName,
+		Partition: pbpartition.DefaultName,
 		Namespace: pbnamespace.DefaultName,
 	}
 
@@ -67,34 +67,34 @@ func (m *EnterpriseMeta) estimateSize() int {
 }
 
 func (m *EnterpriseMeta) addToHash(hasher hash.Hash, ignoreDefault bool) {
-	tenant := m.TenantOrDefault()
+	partition := m.PartitionOrDefault()
 	ns := m.NamespaceOrDefault()
 
-	// In some circumstances we don't want to include the default tenant/namespace
+	// In some circumstances we don't want to include the default partition/namespace
 	// in a hash. The one big one is when generating the names of service/check
 	// registration files for on-disk persistence
-	if !ignoreDefault || tenant != pbtenant.DefaultName {
-		hasher.Write([]byte(tenant))
+	if !ignoreDefault || partition != pbpartition.DefaultName {
+		hasher.Write([]byte(partition))
 	}
 	if !ignoreDefault || ns != pbnamespace.DefaultName {
 		hasher.Write([]byte(ns))
 	}
 }
 
-func (m *EnterpriseMeta) TenantOrDefault() string {
-	if m == nil || m.Tenant == "" {
-		return pbtenant.DefaultName
+func (m *EnterpriseMeta) PartitionOrDefault() string {
+	if m == nil || m.Partition == "" {
+		return pbpartition.DefaultName
 	}
 
-	return strings.ToLower(m.Tenant)
+	return strings.ToLower(m.Partition)
 }
 
-func (m *EnterpriseMeta) TenantOrEmpty() string {
-	if m == nil || m.Tenant == "" {
+func (m *EnterpriseMeta) PartitionOrEmpty() string {
+	if m == nil || m.Partition == "" {
 		return ""
 	}
 
-	return strings.ToLower(m.Tenant)
+	return strings.ToLower(m.Partition)
 }
 
 func (m *EnterpriseMeta) NamespaceOrDefault() string {
@@ -118,9 +118,9 @@ func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 		return
 	}
 
-	// overwrite the tenant if its empty
-	if m.Tenant == "" {
-		m.Tenant = other.Tenant
+	// overwrite the partition if its empty
+	if m.Partition == "" {
+		m.Partition = other.Partition
 	}
 	// overwrite the namespace if its empty
 	if m.Namespace == "" {
@@ -133,9 +133,9 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 		return
 	}
 
-	// overwrite the tenant if its empty and the new tenant isn't the wildcard
-	if m.Tenant == "" && other.Tenant != pbtenant.WildcardName {
-		m.Tenant = other.Tenant
+	// overwrite the partition if its empty and the new partition isn't the wildcard
+	if m.Partition == "" && other.Partition != pbpartition.WildcardName {
+		m.Partition = other.Partition
 	}
 	// overwrite the namespace if its empty and the new ns isn't the wildcard
 	if m.Namespace == "" && other.Namespace != pbnamespace.WildcardName {
@@ -148,10 +148,10 @@ func (m *EnterpriseMeta) Normalize() {
 		return
 	}
 
-	if m.Tenant == "" {
-		m.Tenant = pbtenant.DefaultName
+	if m.Partition == "" {
+		m.Partition = pbpartition.DefaultName
 	} else {
-		m.Tenant = strings.ToLower(m.Tenant)
+		m.Partition = strings.ToLower(m.Partition)
 	}
 
 	if m.Namespace == "" {
@@ -162,11 +162,11 @@ func (m *EnterpriseMeta) Normalize() {
 }
 
 func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
-	tenant := m.TenantOrDefault()
+	partition := m.PartitionOrDefault()
 	ns := m.NamespaceOrDefault()
 
-	otherTenant := other.TenantOrDefault()
-	if tenant == otherTenant || tenant == pbtenant.WildcardName || otherTenant == pbtenant.WildcardName {
+	otherPartition := other.PartitionOrDefault()
+	if partition == otherPartition || partition == pbpartition.WildcardName || otherPartition == pbpartition.WildcardName {
 		otherNS := other.NamespaceOrDefault()
 		if ns == otherNS || ns == pbnamespace.WildcardName || otherNS == pbnamespace.WildcardName {
 			return true
@@ -177,22 +177,22 @@ func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
 }
 
 func (m *EnterpriseMeta) IsSame(other *EnterpriseMeta) bool {
-	return m.NamespaceOrDefault() == other.NamespaceOrDefault() && m.TenantOrDefault() == other.TenantOrDefault()
+	return m.NamespaceOrDefault() == other.NamespaceOrDefault() && m.PartitionOrDefault() == other.PartitionOrDefault()
 }
 
 func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
-	if m.TenantOrDefault() != other.TenantOrDefault() {
-		return m.TenantOrDefault() < other.TenantOrDefault()
+	if m.PartitionOrDefault() != other.PartitionOrDefault() {
+		return m.PartitionOrDefault() < other.PartitionOrDefault()
 	}
 	return m.NamespaceOrDefault() < other.NamespaceOrDefault()
 }
 
 func NewEnterpriseMeta(ns string) EnterpriseMeta {
-	return EnterpriseMeta{Tenant: pbtenant.DefaultName, Namespace: ns}
+	return EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: ns}
 }
 
-func NewEnterpriseMetaWithTenant(tenant, ns string) EnterpriseMeta {
-	return EnterpriseMeta{Tenant: tenant, Namespace: ns}
+func NewEnterpriseMetaWithPartition(partition, ns string) EnterpriseMeta {
+	return EnterpriseMeta{Partition: partition, Namespace: ns}
 }
 
 func ReplicationEnterpriseMeta() *EnterpriseMeta {
@@ -263,7 +263,7 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	}
 }
 
-// todo(tenants): update for tenants when supporting catalog indexing by tenant
+// todo(partitions): update for partitions when supporting catalog indexing by partition
 func (r *RegisterRequest) GetEnterpriseMeta() *EnterpriseMeta {
 	// service meta takes precedence
 	if r.Service != nil && r.Service.EnterpriseMeta.Namespace != "" {

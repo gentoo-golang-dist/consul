@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -331,7 +331,7 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 		Name: "foo",
 	}, true))
 
-	req.NoError(fsm.state.TenantWrite(30, &pbtenant.Tenant{
+	req.NoError(fsm.state.PartitionWrite(30, &pbpartition.AdminPartition{
 		Name: "bar",
 	}))
 
@@ -374,11 +374,11 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	idx, _, _ := fsm2.state.NamespaceRead(nil, state.Query{Value: "doesnt-exist"})
 	req.Equal(uint64(25), idx)
 
-	// Verify tenant is restored
-	_, tenantRestored, err := fsm2.state.TenantRead(nil, "bar")
+	// Verify partition is restored
+	_, partitionRestored, err := fsm2.state.PartitionRead(nil, "bar")
 	req.NoError(err)
-	req.NotNil(tenantRestored)
-	req.Equal("bar", tenantRestored.Name)
+	req.NotNil(partitionRestored)
+	req.Equal("bar", partitionRestored.Name)
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()

@@ -23,7 +23,7 @@ var (
 )
 
 func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.Namespace, error) {
-	// todo(tenants): update for tenants when incorporating ACLs
+	// todo(partitions): update for partitions when incorporating ACLs
 	q := state.Query{Value: nsName}
 	index, ns, err := s.fsm.State().NamespaceRead(nil, q)
 	if err != nil {

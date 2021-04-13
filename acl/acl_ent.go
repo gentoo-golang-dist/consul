@@ -5,8 +5,8 @@ package acl
 import "github.com/hashicorp/consul/sentinel"
 
 const (
-	// TODO(tenants): update default
-	DefaultTenantName    = ""
+	// TODO(partitions): update default
+	DefaultPartitionName = ""
 	DefaultNamespaceName = "default"
 )
 

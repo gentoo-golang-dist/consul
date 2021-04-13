@@ -2,9 +2,9 @@
 
 syntax = "proto3";
 
-package tenant;
+package partition;
 
-option go_package = "github.com/hashicorp/consul/proto/pbtenant";
+option go_package = "github.com/hashicorp/consul/proto/pbpartition";
 
 import "google/protobuf/timestamp.proto";
 
@@ -22,45 +22,45 @@ option (gogoproto.goproto_unrecognized_all) = false;
 option (gogoproto.goproto_getters_all) = false;
 option (gogoproto.goproto_sizecache_all) = false;
 
-// Tenant is the definition of a Tenant
-message Tenant {
-    // Name is the name of the Tenant. It must be unique and
+// Partition is the definition of a Partition
+message AdminPartition {
+    // Name is the name of the Partition. It must be unique and
     // must be a DNS hostname. There are also other reserved names
     // that may not be used.
     string Name = 1;
  
     // Description is where the user puts any information they want
-    // about the tenant. It is not used internally.
+    // about the partition. It is not used internally.
     string Description = 2;
 
-    // DeletedAt is the time when the Tenant was marked for deletion
+    // DeletedAt is the time when the Partition was marked for deletion
     // This is nullable so that we can omit if empty when encoding in JSON
     google.protobuf.Timestamp DeletedAt = 3 [(gogoproto.stdtime) = true];
  
-    // CreateIndex is the Raft index at which the Tenant was created
+    // CreateIndex is the Raft index at which the Partition was created
     uint64 CreateIndex = 4
        [(gogoproto.moretags) = "bexpr:\"-\""];
        
-    // ModifyIndex is the latest Raft index at which the Tenant was modified.
+    // ModifyIndex is the latest Raft index at which the Partition was modified.
     uint64 ModifyIndex = 5
        [(gogoproto.moretags) = "bexpr:\"-\""];
  }
 
-// TenantWriteRequest is the RPC request structure to be passed to the
-// Write method. It is used to both create or update a Tenant.
-message TenantWriteRequest {
-   // Tenant definition
-   Tenant Tenant = 1 [(gogoproto.nullable) = false];
+// PartitionWriteRequest is the RPC request structure to be passed to the
+// Write method. It is used to both create or update a Partition.
+message PartitionWriteRequest {
+   // Partition definition
+   AdminPartition Partition = 1 [(gogoproto.nullable) = false];
 
    // WriteRequest is a container for fields used to perform write operations.
    common.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
-// TenantReadRequest is the RPC request struct to be passed to the
+// PartitionReadRequest is the RPC request struct to be passed to the
 // Read method.
-message TenantReadRequest {
-   // Name of the Tenant to read
+message PartitionReadRequest {
+   // Name of the Partition to read
    string Name = 1;
 
    // ReadRequest is a container for fields used to perform read operations.
@@ -68,10 +68,10 @@ message TenantReadRequest {
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
-// TenantDeleteRequest is the RPC request struct to be passed to the
+// PartitionDeleteRequest is the RPC request struct to be passed to the
 // Delete method.
-message TenantDeleteRequest {
-   // Name of the Tenant to delete
+message PartitionDeleteRequest {
+   // Name of the Partition to delete
    string Name = 1;
 
    // WriteRequest is a container for fields used to perform write operations.
@@ -79,22 +79,22 @@ message TenantDeleteRequest {
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
-// TenantListRequest is the RPC request struct to be passed to the
+// PartitionListRequest is the RPC request struct to be passed to the
 // List method.
-message TenantListRequest {
+message PartitionListRequest {
    // ReadRequest is a container for fields used to perform read operations.
    common.ReadRequest ReadRequest = 1
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
-// TenantResponse is the type to return from the Read RPC.
-message TenantResponse {
-   // Tenant is the definition of the Tenant.
-   Tenant Tenant = 1;
+// PartitionResponse is the type to return from the Read RPC.
+message PartitionResponse {
+   // Partition is the definition of the Partition.
+   AdminPartition Partition = 1;
 }
 
-// TenantListResponse is the response to a TenantListRequest.
-message TenantListResponse {
-   // Tenants is a list of Tenant definitions.
-   repeated Tenant Tenants = 1;
+// PartitionListResponse is the response to a PartitionListRequest.
+message PartitionListResponse {
+   // Partitions is a list of Partition definitions.
+   repeated AdminPartition Partitions = 1;
 }
