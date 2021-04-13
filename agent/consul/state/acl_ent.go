@@ -106,7 +106,7 @@ func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<
 		return nil, nil, err
 	}
 
-	// TODO(domains):
+	// TODO(partitions):
 	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}
@@ -374,7 +374,7 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 		return nil, nil, err
 	}
 
-	// TODO(domains):
+	// TODO(partitions):
 	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
 		return watchCh, raw, nil
 	}

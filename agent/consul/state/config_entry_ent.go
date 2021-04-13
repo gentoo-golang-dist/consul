@@ -18,7 +18,7 @@ func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 		prefixIndex: indexFromConfigEntryKindName,
 	}
 
-	// TODO(domains): prefix indexKind
+	// TODO(partitions): prefix indexKind
 }
 
 func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
