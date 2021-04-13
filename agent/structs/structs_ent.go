@@ -365,8 +365,9 @@ func (op *TxnCheckOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	}
 }
 
+// TODO: rename this function, it is used for more than ServiceID formatting
 func ServiceIDString(id string, entMeta *EnterpriseMeta) string {
-	return fmt.Sprintf("%s/%s", entMeta.NamespaceOrDefault(), id)
+	return fmt.Sprintf("%s/%s/%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), id)
 }
 
 func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
@@ -407,7 +408,7 @@ func ServiceNameFromString(input string) ServiceName {
 }
 
 func (cid CheckID) String() string {
-	return fmt.Sprintf("%s/%s", cid.NamespaceOrDefault(), cid.ID)
+	return ServiceIDString(string(cid.ID), &cid.EnterpriseMeta)
 }
 
 func (hc *HealthCheck) Validate() error {
