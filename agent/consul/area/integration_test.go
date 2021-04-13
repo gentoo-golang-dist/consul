@@ -19,6 +19,10 @@ func (p *MockPool) GetConnection(datacenter, addr string) (net.Conn, error) {
 	return net.Dial("tcp", addr)
 }
 
+func (p *MockPool) GetConnectionForPing(datacenter, addr string) (net.Conn, error) {
+	return net.Dial("tcp", addr)
+}
+
 type MockServer struct {
 	network  *Network
 	ln       net.Listener
