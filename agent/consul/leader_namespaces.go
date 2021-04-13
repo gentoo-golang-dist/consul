@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 
 	memdb "github.com/hashicorp/go-memdb"
 	"golang.org/x/time/rate"
@@ -30,7 +30,7 @@ const (
 	namespaceBatchWriteSize         = 128 // number of namespace writes to batch into a single request
 	namespaceReplicationRoutineName = "namespace replication"
 	namespaceDeletionRoutineName    = "namespace deferred deletion"
-	tenantDeletionRoutineName       = "tenant deferred deletion"
+	partitionDeletionRoutineName    = "partition deferred deletion"
 
 	namespacesNotSupportedMessage = "Not all servers in the datacenter support namespaces - preventing replication"
 )
@@ -95,27 +95,27 @@ func (s *Server) initLeaderNamespaces() error {
 	return nil
 }
 
-func (s *Server) initLeaderTenants() error {
-	// todo(tenants): verify server versions support tenants
+func (s *Server) initLeaderPartitions() error {
+	// todo(partitions): verify server versions support partitions
 
-	_, ns, err := s.fsm.State().TenantRead(nil, pbtenant.DefaultName)
+	_, ns, err := s.fsm.State().PartitionRead(nil, pbpartition.DefaultName)
 	if err != nil {
-		return fmt.Errorf("failed to lookup the builtin %q tenant: %v", pbtenant.DefaultName, err)
+		return fmt.Errorf("failed to lookup the builtin %q partition: %v", pbpartition.DefaultName, err)
 	}
 
-	// abort without error if the tenant already exists
+	// abort without error if the partition already exists
 	if ns != nil {
 		return nil
 	}
 
-	req := pbtenant.TenantWriteRequest{
-		Tenant: pbtenant.Tenant{
-			Name:        pbtenant.DefaultName,
-			Description: "Builtin Default Tenant",
+	req := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name:        pbpartition.DefaultName,
+			Description: "Builtin Default Partition",
 		},
 	}
 
-	resp, err := s.raftApplyProtobuf(structs.TenantWriteRequestType, &req)
+	resp, err := s.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
 	if err == nil {
 		if respErr, ok := resp.(error); ok {
 			err = respErr
@@ -123,10 +123,10 @@ func (s *Server) initLeaderTenants() error {
 	}
 
 	if err != nil {
-		return fmt.Errorf("failed to create the builtin %q tenant: %v", pbtenant.DefaultName, err)
+		return fmt.Errorf("failed to create the builtin %q partition: %v", pbpartition.DefaultName, err)
 	}
 
-	s.logger.Info("Created the builtin tenant", "tenant", pbtenant.DefaultName)
+	s.logger.Info("Created the builtin partition", "partition", pbpartition.DefaultName)
 
 	return nil
 }
@@ -147,12 +147,12 @@ func (s *Server) stopNamespaceReplication() {
 
 func (s *Server) startDeferredDeletion() {
 	s.leaderRoutineManager.Start(namespaceDeletionRoutineName, s.runNamespaceDeletions)
-	s.leaderRoutineManager.Start(tenantDeletionRoutineName, s.runTenantDeletions)
+	s.leaderRoutineManager.Start(partitionDeletionRoutineName, s.runPartitionDeletions)
 }
 
 func (s *Server) stopDeferredDeletion() {
 	s.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
-	s.leaderRoutineManager.Stop(tenantDeletionRoutineName)
+	s.leaderRoutineManager.Stop(partitionDeletionRoutineName)
 }
 
 func (s *Server) initNamespaceReplicator() error {
@@ -215,8 +215,8 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 }
 
 func (r *NamespaceIndexReplicator) FetchLocal() (int, interface{}, error) {
-	// Only replicate namespaces in the default tenant for now.
-	_, local, err := r.srv.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+	// Only replicate namespaces in the default partition for now.
+	_, local, err := r.srv.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -414,7 +414,7 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 }
 
 func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, deleteGlobals bool) {
-	namespaceLogger := s.loggers.Named(logging.Namespace).With("tenant", entMeta.Tenant).With("namespace", entMeta.Namespace)
+	namespaceLogger := s.loggers.Named(logging.Namespace).With("partition", entMeta.Partition).With("namespace", entMeta.Namespace)
 	// we can delete the ns unless we have a good reason not to.
 	canDelete := true
 
@@ -471,13 +471,13 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 
 	// delete the namespaced Config entries
 	if err := s.deleteAllConfigEntriesInNamespace(ctx, limiter, entMeta); err != nil {
-		s.logger.Error("Failed to remove Config entries for namespace", "tenant", entMeta.Tenant, "namespace", entMeta.Namespace, "error", err)
+		s.logger.Error("Failed to remove Config entries for namespace", "partition", entMeta.Partition, "namespace", entMeta.Namespace, "error", err)
 		return
 	}
 
 	// delete namespaced services
 	if err := s.deleteAllServicesInNamespace(ctx, limiter, entMeta); err != nil {
-		s.logger.Error("Failed to remove Services for namespace", "tenant", entMeta.Tenant, "namespace", entMeta.Namespace, "error", err)
+		s.logger.Error("Failed to remove Services for namespace", "partition", entMeta.Partition, "namespace", entMeta.Namespace, "error", err)
 		return
 	}
 
@@ -487,7 +487,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	// still exist. However its good to have this in place to ensure things get removed properly even if
 	// the underlying FSM doesn't delete all service checks in future, or we introduce other namespaced checks.
 	if err := s.deleteAllChecksInNamespace(ctx, limiter, entMeta); err != nil {
-		s.logger.Error("Failed to remove Checks for namespace", "tenant", entMeta.Tenant, "namespace", entMeta.Namespace, "error", err)
+		s.logger.Error("Failed to remove Checks for namespace", "partition", entMeta.Partition, "namespace", entMeta.Namespace, "error", err)
 		return
 	}
 
@@ -496,7 +496,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
-	if deleteGlobals && entMeta.Tenant == pbtenant.DefaultName {
+	if deleteGlobals && entMeta.Partition == pbpartition.DefaultName {
 		// ensure the Primary waits for all secondaries to complete their deletion
 		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, state.Query{Value: entMeta.Namespace, EnterpriseMeta: entMeta})
 		if err != nil {
@@ -528,8 +528,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	req := pbnamespace.NamespaceRaftDeleteRequest{
-		Names:  []string{entMeta.Namespace},
-		Tenant: entMeta.Tenant,
+		Names:     []string{entMeta.Namespace},
+		Partition: entMeta.Partition,
 	}
 
 	resp, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
@@ -543,7 +543,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
-	if !deleteGlobals && entMeta.Tenant == pbtenant.DefaultName {
+	if !deleteGlobals && entMeta.Partition == pbpartition.DefaultName {
 		s.sendNamespaceDeletionCompletion(entMeta.Namespace)
 	}
 }
@@ -584,18 +584,18 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 		}
 
 		for _, ns := range namespaces {
-			deleteGlobals := inPrimaryDC || ns.Tenant != pbtenant.DefaultName
-			entMeta := structs.EnterpriseMeta{Tenant: ns.Tenant, Namespace: ns.Name}
+			deleteGlobals := inPrimaryDC || ns.Partition != pbpartition.DefaultName
+			entMeta := structs.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
 			s.removeNamespaceAndData(ctx, raftLimiter, entMeta, deleteGlobals)
 		}
 	}
 }
 
-func (s *Server) runTenantDeletions(ctx context.Context) error {
-	tenantLogger := s.loggers.Named(logging.Tenant)
+func (s *Server) runPartitionDeletions(ctx context.Context) error {
+	partitionLogger := s.loggers.Named(logging.Partition)
 
 	// This limiter's purpose is to control the rate of deletion rounds - this is to keep the utilization from
-	// getting out of control in the even we have found stuff to delete but cannot delete the tenant yet due to
+	// getting out of control in the even we have found stuff to delete but cannot delete the partition yet due to
 	// needing to wait for replicated global data to be deleted via the usual means.
 	roundLimiter := rate.NewLimiter(s.config.NamespaceDeletionRoundRate, s.config.NamespaceDeletionRoundBurst)
 
@@ -607,45 +607,45 @@ func (s *Server) runTenantDeletions(ctx context.Context) error {
 		// actually run the deletion here
 		ws := memdb.NewWatchSet()
 		state := s.fsm.State()
-		_, tenants, err := state.TenantListDeleted(ws)
+		_, partitions, err := state.PartitionListDeleted(ws)
 		if err != nil {
-			tenantLogger.Warn("encountered an error while searching for deleted tenants", "error", err)
+			partitionLogger.Warn("encountered an error while searching for deleted partitions", "error", err)
 			continue
 		}
 
-		if len(tenants) == 0 {
+		if len(partitions) == 0 {
 			ws.Add(state.AbandonCh())
 
-			// wait for a tenant to be deleted or the routine to be cancelled
+			// wait for a partition to be deleted or the routine to be cancelled
 			ws.WatchCtx(ctx)
 			continue
 		}
 
-		for _, tenant := range tenants {
-			_, namespaces, err := state.NamespaceList(ws, tenant.Name)
+		for _, partition := range partitions {
+			_, namespaces, err := state.NamespaceList(ws, partition.Name)
 			if err != nil {
-				tenantLogger.Warn("encountered an error while searching for deleted namespaces in tenant", "error", err)
+				partitionLogger.Warn("encountered an error while searching for deleted namespaces in partition", "error", err)
 				continue
 			}
 
-			// todo(tenants): Move this check into state store so we can verify there's no nodes left too
+			// todo(partitions): Move this check into state store so we can verify there's no nodes left too
 			if len(namespaces) == 0 {
-				if err := s.applyDeleteTenant(tenant.Name); err != nil {
-					tenantLogger.Error("failed to apply tenant deletion", "error", err)
+				if err := s.applyDeletePartition(partition.Name); err != nil {
+					partitionLogger.Error("failed to apply partition deletion", "error", err)
 				}
 			} else {
-				tenantLogger.Debug("Namespaces still exist for tenant - deferring tenant deletion", "tenant", tenant.Name)
+				partitionLogger.Debug("Namespaces still exist for partition - deferring partition deletion", "partition", partition.Name)
 			}
 		}
 	}
 }
 
-func (s *Server) applyDeleteTenant(name string) error {
-	req := pbtenant.TenantDeleteRequest{
+func (s *Server) applyDeletePartition(name string) error {
+	req := pbpartition.PartitionDeleteRequest{
 		Name: name,
 	}
 
-	resp, err := s.raftApplyProtobuf(structs.TenantDeleteRequestType, &req)
+	resp, err := s.raftApplyProtobuf(structs.PartitionDeleteRequestType, &req)
 	if err != nil {
 		return err
 	}

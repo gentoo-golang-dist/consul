@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -450,14 +450,14 @@ func waitForNamespaces(t *testing.T, servers ...*Server) {
 	}
 
 	retry.Run(t, func(t *retry.R) {
-		_, first, err := servers[0].fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+		_, first, err := servers[0].fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 		require.NoError(t, err)
 
 		expect := len(first)
 
 		for i := 1; i < len(servers); i++ {
 			srv := servers[i]
-			_, next, err := srv.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+			_, next, err := srv.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 			require.NoError(t, err)
 			require.Len(t, next, expect, "namespace count mismatch between %q (n=%d) and %q (n=%d)",
 				servers[0].config.Datacenter, expect,

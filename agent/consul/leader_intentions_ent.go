@@ -6,7 +6,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func migrateIntentionsToConfigEntries(ixns structs.Intentions) []*structs.ServiceIntentionsConfigEntry {
@@ -38,7 +38,7 @@ func migrateIntentionsToConfigEntries(ixns structs.Intentions) []*structs.Servic
 
 func (s *Server) filterMigratedLegacyIntentions(entries []structs.ConfigEntry) ([]structs.ConfigEntry, error) {
 	// Compile a list of all of the namespaces that actually exist.
-	_, namespaces, err := s.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+	_, namespaces, err := s.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 	if err != nil {
 		return nil, err
 	}

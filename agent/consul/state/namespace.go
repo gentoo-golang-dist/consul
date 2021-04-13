@@ -10,7 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 type NamespaceExistenceError struct {
@@ -25,16 +25,16 @@ func (e *NamespaceExistenceError) Error() string {
 	return fmt.Sprintf("Namespace %q does not exist", e.Namespace)
 }
 
-type TenantExistenceError struct {
-	Tenant             string
+type PartitionExistenceError struct {
+	Partition          string
 	DeletionInProgress bool
 }
 
-func (t *TenantExistenceError) Error() string {
+func (t *PartitionExistenceError) Error() string {
 	if t.DeletionInProgress {
-		return fmt.Sprintf("Tenant %q is currently being deleted", t.Tenant)
+		return fmt.Sprintf("Partition %q is currently being deleted", t.Partition)
 	}
-	return fmt.Sprintf("Tenant %q does not exist", t.Tenant)
+	return fmt.Sprintf("Partition %q does not exist", t.Partition)
 }
 
 const (
@@ -78,7 +78,7 @@ func indexNamespaceFromQuery(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(q.TenantOrDefault())
+	b.String(q.PartitionOrDefault())
 	b.String(strings.ToLower(q.Value))
 	return b.Bytes(), nil
 }
@@ -90,7 +90,7 @@ func indexFromNamespace(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(ns.TenantOrDefault())
+	b.String(ns.PartitionOrDefault())
 	b.String(strings.ToLower(ns.Name))
 	return b.Bytes(), nil
 }
@@ -160,7 +160,7 @@ func indexFromNamespaceDeletionStatus(raw interface{}) ([]byte, error) {
 	}
 
 	var b indexBuilder
-	b.String(ns.TenantOrDefault())
+	b.String(ns.PartitionOrDefault())
 	b.String(strings.ToLower(ns.Name))
 	return b.Bytes(), nil
 }
@@ -232,11 +232,11 @@ func (s *Store) NamespaceRead(ws memdb.WatchSet, q Query) (uint64, *pbnamespace.
 }
 
 // NamespaceList will return a list of all Namespaces both active and deleted.
-func (s *Store) NamespaceList(ws memdb.WatchSet, tenant string) (uint64, []*pbnamespace.Namespace, error) {
+func (s *Store) NamespaceList(ws memdb.WatchSet, partition string) (uint64, []*pbnamespace.Namespace, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return namespaceListTxn(tx, ws, tenant)
+	return namespaceListTxn(tx, ws, partition)
 }
 
 // NamespaceDelete will remove a Namespace from memdb. This does not remove any linked
@@ -258,7 +258,7 @@ func (s *Store) NamespaceBatchDelete(idx uint64, req pbnamespace.NamespaceRaftDe
 	defer tx.Abort()
 
 	for _, name := range req.Names {
-		q := Query{Value: name, EnterpriseMeta: structs.EnterpriseMeta{Tenant: req.Tenant}}
+		q := Query{Value: name, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
 		if err := namespaceDeleteTxn(tx, idx, q); err != nil {
 			return err
 		}
@@ -294,14 +294,14 @@ func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, req pbnamespace.Namesp
 
 // namespaceWriteTxn is the inner method used to create or update a single Namespace in the store.
 func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
-	q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Tenant: ns.TenantOrDefault()}}
+	q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Partition: ns.PartitionOrDefault()}}
 	existingRaw, err := tx.First(tableNamespace, indexID, q)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
 	}
 
-	if err := validateTenantExistence(tx, ns.Tenant); err != nil {
-		return fmt.Errorf("cannot insert namespace into invalid tenant: %v", err)
+	if err := validatePartitionExistence(tx, ns.Partition); err != nil {
+		return fmt.Errorf("cannot insert namespace into invalid partition: %v", err)
 	}
 
 	existing, _ := existingRaw.(*pbnamespace.Namespace)
@@ -331,13 +331,13 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 	if err := tx.Insert(tableNamespace, ns); err != nil {
 		return fmt.Errorf("failed inserting namespace: %v", err)
 	}
-	if err := tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(ns.TenantOrDefault(), tableNamespace), ns.ModifyIndex}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(ns.PartitionOrDefault(), tableNamespace), ns.ModifyIndex}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
 	if !ns.IsActive() {
 		// ensure we are tracking deletion progress
-		q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Tenant: ns.Tenant}}
+		q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Partition: ns.Partition}}
 		_, existingStatus, err := namespaceDeletionStatusTxn(tx, nil, q)
 		if err != nil {
 			return err
@@ -350,7 +350,7 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 				CreateIndex: idx,
 				ModifyIndex: idx,
 				Statuses:    nil,
-				Tenant:      ns.Tenant,
+				Partition:   ns.Partition,
 			}
 
 			if err := tx.Insert(tableNamespaceDeletions, newStatus); err != nil {
@@ -376,8 +376,8 @@ func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64, *pbnamesp
 
 	ws.Add(watchCh)
 	if ns == nil {
-		// Return the tables index and watch it for changes if the tenant doesn't exist
-		return maxIndexWatchTxn(tx, ws, tenantIndexEntryName(q.TenantOrDefault(), tableNamespace)), nil, nil
+		// Return the tables index and watch it for changes if the partition doesn't exist
+		return maxIndexWatchTxn(tx, ws, partitionIndexEntryName(q.PartitionOrDefault(), tableNamespace)), nil, nil
 	}
 
 	fixed, err := fixupNamespaceACLLinks(tx, ns.(*pbnamespace.Namespace))
@@ -388,18 +388,18 @@ func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64, *pbnamesp
 }
 
 // namespaceListTxn is the inner method used to retrieve all the Namespaces from the store.
-func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, tenant string) (uint64, []*pbnamespace.Namespace, error) {
-	if tenant == "" {
-		tenant = pbtenant.DefaultName
+func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, []*pbnamespace.Namespace, error) {
+	if partition == "" {
+		partition = pbpartition.DefaultName
 	}
-	iter, err := tx.Get(tableNamespace, indexID+"_prefix", tenant)
+	iter, err := tx.Get(tableNamespace, indexID+"_prefix", partition)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
 	}
 
 	// Instead of watching iter.WatchCh() we only need to watch the index entry for the namespace table
 	// This is sufficient to pick up any changes to namespaces.
-	idx := maxIndexWatchTxn(tx, ws, tenantIndexEntryName(tenant, tableNamespace))
+	idx := maxIndexWatchTxn(tx, ws, partitionIndexEntryName(partition, tableNamespace))
 
 	var result []*pbnamespace.Namespace
 	for ns := iter.Next(); ns != nil; ns = iter.Next() {
@@ -450,7 +450,7 @@ func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64,
 }
 
 func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
-	// TODO(tenants): need tenant value from request
+	// TODO(partitions): need partition value from request
 	q := Query{Value: req.Name, EnterpriseMeta: structs.EnterpriseMeta{}}
 	_, existing, err := namespaceDeletionStatusTxn(tx, nil, q)
 	if err != nil {
@@ -504,7 +504,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	if err := tx.Delete(tableNamespace, existing); err != nil {
 		return fmt.Errorf("failed deleting namespace: %v", err)
 	}
-	if err := tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespace), idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(q.PartitionOrDefault(), tableNamespace), idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -519,7 +519,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 			return fmt.Errorf("failed removing namespace deletion status: %v", err)
 		}
 
-		if err := tx.Insert(tableIndex, &IndexEntry{tenantIndexEntryName(q.TenantOrDefault(), tableNamespaceDeletions), idx}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(q.PartitionOrDefault(), tableNamespaceDeletions), idx}); err != nil {
 			return fmt.Errorf("failed updating index: %v", err)
 		}
 	}
@@ -527,8 +527,8 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	return nil
 }
 
-// TODO(tenants): accept structs.EnterpriseMeta instead of name
-// TODO(tenants): rename this function
+// TODO(partitions): accept structs.EnterpriseMeta instead of name
+// TODO(partitions): rename this function
 func validateNamespaceExistence(tx ReadTxn, name string, restore bool) error {
 	if name == pbnamespace.DefaultName {
 		return nil
@@ -559,18 +559,18 @@ func validateNamespaceExistence(tx ReadTxn, name string, restore bool) error {
 	return nil
 }
 
-func validateTenantExistence(tx ReadTxn, name string) error {
-	if name == pbtenant.DefaultName {
+func validatePartitionExistence(tx ReadTxn, name string) error {
+	if name == pbpartition.DefaultName {
 		return nil
 	}
 
-	_, tenant, err := tenantReadTxn(tx, nil, name)
+	_, partition, err := partitionReadTxn(tx, nil, name)
 	if err != nil {
 		return err
 	}
 
-	if tenant == nil || !tenant.IsActive() {
-		return &TenantExistenceError{Tenant: name, DeletionInProgress: tenant != nil}
+	if partition == nil || !partition.IsActive() {
+		return &PartitionExistenceError{Partition: name, DeletionInProgress: partition != nil}
 	}
 
 	return nil

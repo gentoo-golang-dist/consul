@@ -21,7 +21,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -375,9 +375,9 @@ func TestReplication_Namespaces(t *testing.T) {
 	require.NoError(t, s1.RPC("Namespace.Write", &args, &out))
 
 	checkSame := func(t *retry.R, expectedNamespaces int) error {
-		_, remote, err := s1.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+		_, remote, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 		require.NoError(t, err)
-		_, local, err := s2.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+		_, local, err := s2.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 		require.NoError(t, err)
 
 		require.Len(t, local, expectedNamespaces)
@@ -438,7 +438,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	// Wait for the replica to converge.
 	retry.Run(t, func(r *retry.R) {
 		checkSame(r, 52)
-		_, local, err := s2.fsm.State().NamespaceList(nil, pbtenant.DefaultName)
+		_, local, err := s2.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 		require.NoError(r, err)
 		deletedCount := 0
 		for _, ns := range local {

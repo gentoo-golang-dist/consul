@@ -8,7 +8,7 @@ import (
 
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 const (
@@ -64,18 +64,18 @@ func (msg *Namespace) IsActive() bool {
 	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
 }
 
-func (msg *Namespace) TenantOrDefault() string {
-	if msg == nil || msg.Tenant == "" {
-		return pbtenant.DefaultName
+func (msg *Namespace) PartitionOrDefault() string {
+	if msg == nil || msg.Partition == "" {
+		return pbpartition.DefaultName
 	}
 
-	return strings.ToLower(msg.Tenant)
+	return strings.ToLower(msg.Partition)
 }
 
-func (msg *NamespaceDeletionStatus) TenantOrDefault() string {
-	if msg == nil || msg.Tenant == "" {
-		return pbtenant.DefaultName
+func (msg *NamespaceDeletionStatus) PartitionOrDefault() string {
+	if msg == nil || msg.Partition == "" {
+		return pbpartition.DefaultName
 	}
 
-	return strings.ToLower(msg.Tenant)
+	return strings.ToLower(msg.Partition)
 }

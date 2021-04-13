@@ -48,7 +48,7 @@ const (
 	Session            string = "session"
 	Sentinel           string = "sentinel"
 	Snapshot           string = "snapshot"
-	Tenant             string = "tenant"
+	Partition          string = "partition"
 	TerminatingGateway string = "terminating_gateway"
 	TLSUtil            string = "tlsutil"
 	Transaction        string = "txn"

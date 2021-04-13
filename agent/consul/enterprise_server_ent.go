@@ -236,9 +236,9 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 }
 
 func (s *Server) establishEnterpriseLeadership() error {
-	// todo(tenants): re-add this after changing default tenant name - can't insert a tenant
+	// todo(partitions): re-add this after changing default partition name - can't insert a partition
 	// with empty ID (name) field
-	/*if err := s.initLeaderTenants(); err != nil {
+	/*if err := s.initLeaderPartitions(); err != nil {
 		return err
 	}*/
 	if err := s.initLeaderNamespaces(); err != nil {

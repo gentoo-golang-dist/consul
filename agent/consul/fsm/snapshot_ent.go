@@ -6,7 +6,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
 )
@@ -17,7 +17,7 @@ func init() {
 	registerRestorer(structs.LicenseRequestType, restoreLicense)
 	registerRestorer(structs.NamespaceWriteRequestType, restoreNamespace)
 	registerRestorer(structs.NamespaceDeletionStatusRequestType, restoreNamespaceDeletion)
-	registerRestorer(structs.TenantWriteRequestType, restoreTenant)
+	registerRestorer(structs.PartitionWriteRequestType, restorePartition)
 }
 
 func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) error {
@@ -33,7 +33,7 @@ func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) err
 		return err
 	}
 
-	if err := s.persistTenants(sink, encoder); err != nil {
+	if err := s.persistPartitions(sink, encoder); err != nil {
 		return err
 	}
 	return nil
@@ -150,14 +150,14 @@ func restoreNamespaceDeletion(header *SnapshotHeader, restore *state.Restore, de
 	return nil
 }
 
-func (s *snapshot) persistTenants(sink raft.SnapshotSink, encoder *codec.Encoder) error {
-	tenants, err := s.state.Tenants()
+func (s *snapshot) persistPartitions(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	partitions, err := s.state.Partitions()
 	if err != nil {
 		return err
 	}
 
-	for t := tenants.Next(); t != nil; t = tenants.Next() {
-		sink.Write([]byte{byte(structs.TenantWriteRequestType)})
+	for t := partitions.Next(); t != nil; t = partitions.Next() {
+		sink.Write([]byte{byte(structs.PartitionWriteRequestType)})
 		// here we are relying on the BinaryMarhaler interface to protobuf encode the contents.
 		if err := encoder.Encode(t); err != nil {
 			return err
@@ -167,13 +167,13 @@ func (s *snapshot) persistTenants(sink raft.SnapshotSink, encoder *codec.Encoder
 	return nil
 }
 
-func restoreTenant(_ *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
-	var t pbtenant.Tenant
+func restorePartition(_ *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
+	var t pbpartition.AdminPartition
 
 	if err := decoder.Decode(&t); err != nil {
 		return err
 	}
-	if err := restore.Tenant(&t); err != nil {
+	if err := restore.Partition(&t); err != nil {
 		return err
 	}
 
