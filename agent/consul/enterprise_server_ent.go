@@ -236,11 +236,16 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 }
 
 func (s *Server) establishEnterpriseLeadership() error {
+	// todo(tenants): re-add this after changing default tenant name - can't insert a tenant
+	// with empty ID (name) field
+	/*if err := s.initLeaderTenants(); err != nil {
+		return err
+	}*/
 	if err := s.initLeaderNamespaces(); err != nil {
 		return err
 	}
 
-	s.startNamespaceDeferredDeletion()
+	s.startDeferredDeletion()
 	s.startNamespaceReplication()
 
 	return nil
@@ -248,7 +253,7 @@ func (s *Server) establishEnterpriseLeadership() error {
 
 func (s *Server) revokeEnterpriseLeadership() error {
 	s.stopNamespaceReplication()
-	s.stopNamespaceDeferredDeletion()
+	s.stopDeferredDeletion()
 	return nil
 }
 

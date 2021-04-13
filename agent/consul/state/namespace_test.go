@@ -51,11 +51,11 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 					Value:          true,
 					EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
 				},
-				expected: []byte("tenant\x00\x01"),
+				expected: []byte("\x01"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("tenant\x00\x01"),
+				expected: []byte("\x01"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -64,14 +64,14 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 							Value:          false,
 							EnterpriseMeta: structs.EnterpriseMeta{Tenant: "tenANT"},
 						},
-						expected: []byte("tenant\x00\x00"),
+						expected: []byte("\x00"),
 					},
 					write: indexValue{
 						source: &pbnamespace.Namespace{
 							Name:   "TheName",
 							Tenant: "TenAnt",
 						},
-						expected: []byte("tenant\x00\x00"),
+						expected: []byte("\x00"),
 					},
 				},
 			},
@@ -221,10 +221,7 @@ func testNamespaceStore(t *testing.T) *Store {
 }
 
 func TestStateStore_Namespace_Read(t *testing.T) {
-	t.Parallel()
-
 	t.Run("no-acls", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls"})
 		require.NoError(t, err)
@@ -237,7 +234,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("deleted", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "deleted"})
 		require.NoError(t, err)
@@ -250,7 +246,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("acl-policy-defaults", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "acl-policy-defaults"})
 		require.NoError(t, err)
@@ -269,7 +264,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("acl-role-defaults", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "acl-role-defaults"})
 		require.NoError(t, err)
@@ -288,7 +282,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("acl-role-and-policy-defaults", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "acl-role-and-policy-defaults"})
 		require.NoError(t, err)
@@ -311,7 +304,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("not-found", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "not-found"})
 		require.NoError(t, err)
@@ -320,7 +312,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("no-acls-default-tenant", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		idx, ns, err := s.NamespaceRead(nil, Query{Value: "no-acls-default-tenant"})
 		require.NoError(t, err)
@@ -333,7 +324,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("no-acls-foo-tenant", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		q := Query{Value: "no-acls-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
@@ -347,7 +337,6 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 	})
 
 	t.Run("not-found-tenant", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 		q := Query{Value: "not-found-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
@@ -358,11 +347,9 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 }
 
 func TestStateStore_Namespace_List(t *testing.T) {
-	t.Parallel()
 	s := testNamespaceStore(t)
 
 	t.Run("default-tenant", func(t *testing.T) {
-		t.Parallel()
 		idx, namespaces, err := s.NamespaceList(nil, pbtenant.DefaultName)
 
 		require.NoError(t, err)
@@ -400,7 +387,6 @@ func TestStateStore_Namespace_List(t *testing.T) {
 	})
 
 	t.Run("foo-tenant", func(t *testing.T) {
-		t.Parallel()
 		idx, namespaces, err := s.NamespaceList(nil, "foo")
 
 		require.NoError(t, err)
@@ -416,13 +402,25 @@ func TestStateStore_Namespace_List(t *testing.T) {
 		require.Contains(t, nsNames, "no-acls-foo-tenant-2")
 		require.Contains(t, nsNames, "deleted-foo-tenant")
 	})
+
+	t.Run("deleted", func(t *testing.T) {
+		idx, namespaces, err := s.NamespaceListDeleted(nil)
+
+		require.NoError(t, err)
+		require.Equal(t, uint64(0), idx)
+		require.Len(t, namespaces, 2)
+
+		nsNames := make(map[string]struct{})
+		for _, ns := range namespaces {
+			nsNames[ns.Name] = struct{}{}
+		}
+
+		require.Contains(t, nsNames, "deleted", "deleted-foo-tenant")
+	})
 }
 
 func TestStateStore_Namespace_Write(t *testing.T) {
-	t.Parallel()
-
 	t.Run("create-deleted", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -435,7 +433,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("create", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -453,10 +450,21 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("create-within-tenants", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
+		err := s.TenantWrite(40, &pbtenant.Tenant{
+			Name:        "first",
+			Description: "created",
+		})
+		require.NoError(t, err)
+
+		err = s.TenantWrite(41, &pbtenant.Tenant{
+			Name:        "second",
+			Description: "created",
+		})
+		require.NoError(t, err)
+
+		err = s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:        "foo",
 			Description: "a",
 			Tenant:      "first",
@@ -494,7 +502,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-resolve", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -527,7 +534,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-missing-policy-id", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -543,7 +549,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-missing-policy-id-allowed", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -564,7 +569,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-unresolvable-policy-id", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -580,7 +584,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-missing-role-id", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -596,7 +599,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-missing-role-id-allowed", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -617,7 +619,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("acl-unresolvable-role-id", func(t *testing.T) {
-		t.Parallel()
 		s := testStateStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -633,7 +634,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("update", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -654,7 +654,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	})
 
 	t.Run("update-deleted", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
@@ -668,7 +667,6 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 
 func TestStateStore_Namespace_Delete(t *testing.T) {
 	t.Run("default-tenant", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 
 		err := s.NamespaceDelete(9, Query{Value: "no-acls"})
@@ -684,7 +682,6 @@ func TestStateStore_Namespace_Delete(t *testing.T) {
 		require.Nil(t, ns)
 	})
 	t.Run("foo-tenant", func(t *testing.T) {
-		t.Parallel()
 		s := testNamespaceStore(t)
 
 		q := Query{Value: "no-acls-foo-tenant", EnterpriseMeta: structs.EnterpriseMeta{Tenant: "foo"}}

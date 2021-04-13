@@ -30,6 +30,7 @@ const (
 	namespaceBatchWriteSize         = 128 // number of namespace writes to batch into a single request
 	namespaceReplicationRoutineName = "namespace replication"
 	namespaceDeletionRoutineName    = "namespace deferred deletion"
+	tenantDeletionRoutineName       = "tenant deferred deletion"
 
 	namespacesNotSupportedMessage = "Not all servers in the datacenter support namespaces - preventing replication"
 )
@@ -94,6 +95,42 @@ func (s *Server) initLeaderNamespaces() error {
 	return nil
 }
 
+func (s *Server) initLeaderTenants() error {
+	// todo(tenants): verify server versions support tenants
+
+	_, ns, err := s.fsm.State().TenantRead(nil, pbtenant.DefaultName)
+	if err != nil {
+		return fmt.Errorf("failed to lookup the builtin %q tenant: %v", pbtenant.DefaultName, err)
+	}
+
+	// abort without error if the tenant already exists
+	if ns != nil {
+		return nil
+	}
+
+	req := pbtenant.TenantWriteRequest{
+		Tenant: pbtenant.Tenant{
+			Name:        pbtenant.DefaultName,
+			Description: "Builtin Default Tenant",
+		},
+	}
+
+	resp, err := s.raftApplyProtobuf(structs.TenantWriteRequestType, &req)
+	if err == nil {
+		if respErr, ok := resp.(error); ok {
+			err = respErr
+		}
+	}
+
+	if err != nil {
+		return fmt.Errorf("failed to create the builtin %q tenant: %v", pbtenant.DefaultName, err)
+	}
+
+	s.logger.Info("Created the builtin tenant", "tenant", pbtenant.DefaultName)
+
+	return nil
+}
+
 func (s *Server) startNamespaceReplication() {
 	if s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter {
 		// replication should not run in the primary DC
@@ -108,13 +145,14 @@ func (s *Server) stopNamespaceReplication() {
 	s.leaderRoutineManager.Stop(namespaceReplicationRoutineName)
 }
 
-func (s *Server) startNamespaceDeferredDeletion() {
-	// todo(tenants): add deferred deletions for tenants
+func (s *Server) startDeferredDeletion() {
 	s.leaderRoutineManager.Start(namespaceDeletionRoutineName, s.runNamespaceDeletions)
+	s.leaderRoutineManager.Start(tenantDeletionRoutineName, s.runTenantDeletions)
 }
 
-func (s *Server) stopNamespaceDeferredDeletion() {
+func (s *Server) stopDeferredDeletion() {
 	s.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
+	s.leaderRoutineManager.Stop(tenantDeletionRoutineName)
 }
 
 func (s *Server) initNamespaceReplicator() error {
@@ -375,13 +413,13 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 	return false, nil
 }
 
-func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, name string, inPrimaryDC bool) {
-	namespaceLogger := s.loggers.Named(logging.Namespace).With("namespace", name)
+func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, deleteGlobals bool) {
+	namespaceLogger := s.loggers.Named(logging.Namespace).With("tenant", entMeta.Tenant).With("namespace", entMeta.Namespace)
 	// we can delete the ns unless we have a good reason not to.
 	canDelete := true
 
 	// delete the namespaced ACL Tokens
-	if globalDataRemains, err := s.deleteAllACLTokensInNamespace(ctx, limiter, name, inPrimaryDC); err != nil {
+	if globalDataRemains, err := s.deleteAllACLTokensInNamespace(ctx, limiter, entMeta, deleteGlobals); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Tokens for namespace", "error", err)
 		return
 	} else if globalDataRemains {
@@ -390,7 +428,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete the namespaced ACL Roles
-	if globalDataRemains, err := s.deleteAllACLRolesInNamespace(ctx, limiter, name, inPrimaryDC); err != nil {
+	if globalDataRemains, err := s.deleteAllACLRolesInNamespace(ctx, limiter, entMeta, deleteGlobals); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Roles for namespace", "error", err)
 		return
 	} else if globalDataRemains {
@@ -399,7 +437,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete the namespaced ACL Policies
-	if globalDataRemains, err := s.deleteAllACLPoliciesInNamespace(ctx, limiter, name, inPrimaryDC); err != nil {
+	if globalDataRemains, err := s.deleteAllACLPoliciesInNamespace(ctx, limiter, entMeta, deleteGlobals); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Policies for namespace", "error", err)
 		return
 	} else if globalDataRemains {
@@ -408,38 +446,38 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete the namespaced ACL BindingRules
-	if err := s.deleteAllACLBindingRulesInNamespace(ctx, limiter, name); err != nil {
+	if err := s.deleteAllACLBindingRulesInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Binding Rules for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced ACL AuthMethods
-	if err := s.deleteAllACLAuthMethodsInNamespace(ctx, limiter, name); err != nil {
+	if err := s.deleteAllACLAuthMethodsInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Auth Methods for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced KV entries
-	if err := s.deleteAllKVSInNamespace(ctx, limiter, name); err != nil {
+	if err := s.deleteAllKVSInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove KV entries for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced Sessions
-	if err := s.deleteAllSessionsInNamespace(ctx, limiter, name); err != nil {
+	if err := s.deleteAllSessionsInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove Sessions for namespace", "error", err)
 		return
 	}
 
 	// delete the namespaced Config entries
-	if err := s.deleteAllConfigEntriesInNamespace(ctx, limiter, name); err != nil {
-		s.logger.Error("Failed to remove Config entries for namespace", "namespace", name, "error", err)
+	if err := s.deleteAllConfigEntriesInNamespace(ctx, limiter, entMeta); err != nil {
+		s.logger.Error("Failed to remove Config entries for namespace", "tenant", entMeta.Tenant, "namespace", entMeta.Namespace, "error", err)
 		return
 	}
 
 	// delete namespaced services
-	if err := s.deleteAllServicesInNamespace(ctx, limiter, name); err != nil {
-		s.logger.Error("Failed to remove Services for namespace", "namespace", name, "error", err)
+	if err := s.deleteAllServicesInNamespace(ctx, limiter, entMeta); err != nil {
+		s.logger.Error("Failed to remove Services for namespace", "tenant", entMeta.Tenant, "namespace", entMeta.Namespace, "error", err)
 		return
 	}
 
@@ -448,8 +486,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	// and therefore this shouldn't be needed. In that case this would become a no-op as no checks should
 	// still exist. However its good to have this in place to ensure things get removed properly even if
 	// the underlying FSM doesn't delete all service checks in future, or we introduce other namespaced checks.
-	if err := s.deleteAllChecksInNamespace(ctx, limiter, name); err != nil {
-		s.logger.Error("Failed to remove Checks for namespace", "namespace", name, "error", err)
+	if err := s.deleteAllChecksInNamespace(ctx, limiter, entMeta); err != nil {
+		s.logger.Error("Failed to remove Checks for namespace", "tenant", entMeta.Tenant, "namespace", entMeta.Namespace, "error", err)
 		return
 	}
 
@@ -458,10 +496,9 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
-	// TODO(tenants): delete non-default tenant namespaces in secondary DCs
-	if inPrimaryDC {
+	if deleteGlobals && entMeta.Tenant == pbtenant.DefaultName {
 		// ensure the Primary waits for all secondaries to complete their deletion
-		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, state.Query{Value: name})
+		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, state.Query{Value: entMeta.Namespace, EnterpriseMeta: entMeta})
 		if err != nil {
 			namespaceLogger.Error("Failed to retrieve secondary datacenter deletion statuses for namespace", "error", err)
 			return
@@ -491,7 +528,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	req := pbnamespace.NamespaceRaftDeleteRequest{
-		Names: []string{name},
+		Names:  []string{entMeta.Namespace},
+		Tenant: entMeta.Tenant,
 	}
 
 	resp, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
@@ -505,8 +543,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return
 	}
 
-	if !inPrimaryDC {
-		s.sendNamespaceDeletionCompletion(name)
+	if !deleteGlobals && entMeta.Tenant == pbtenant.DefaultName {
+		s.sendNamespaceDeletionCompletion(entMeta.Namespace)
 	}
 }
 
@@ -539,7 +577,6 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 
 		if len(namespaces) == 0 {
 			ws.Add(state.AbandonCh())
-			ws.Add(ctx.Done())
 
 			// wait for a namespace to be deleted or the routine to be cancelled
 			ws.WatchCtx(ctx)
@@ -547,9 +584,77 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 		}
 
 		for _, ns := range namespaces {
-			s.removeNamespaceAndData(ctx, raftLimiter, ns.Name, inPrimaryDC)
+			deleteGlobals := inPrimaryDC || ns.Tenant != pbtenant.DefaultName
+			entMeta := structs.EnterpriseMeta{Tenant: ns.Tenant, Namespace: ns.Name}
+			s.removeNamespaceAndData(ctx, raftLimiter, entMeta, deleteGlobals)
 		}
 	}
+}
+
+func (s *Server) runTenantDeletions(ctx context.Context) error {
+	tenantLogger := s.loggers.Named(logging.Tenant)
+
+	// This limiter's purpose is to control the rate of deletion rounds - this is to keep the utilization from
+	// getting out of control in the even we have found stuff to delete but cannot delete the tenant yet due to
+	// needing to wait for replicated global data to be deleted via the usual means.
+	roundLimiter := rate.NewLimiter(s.config.NamespaceDeletionRoundRate, s.config.NamespaceDeletionRoundBurst)
+
+	for {
+		if err := roundLimiter.Wait(ctx); err != nil {
+			return err
+		}
+
+		// actually run the deletion here
+		ws := memdb.NewWatchSet()
+		state := s.fsm.State()
+		_, tenants, err := state.TenantListDeleted(ws)
+		if err != nil {
+			tenantLogger.Warn("encountered an error while searching for deleted tenants", "error", err)
+			continue
+		}
+
+		if len(tenants) == 0 {
+			ws.Add(state.AbandonCh())
+
+			// wait for a tenant to be deleted or the routine to be cancelled
+			ws.WatchCtx(ctx)
+			continue
+		}
+
+		for _, tenant := range tenants {
+			_, namespaces, err := state.NamespaceList(ws, tenant.Name)
+			if err != nil {
+				tenantLogger.Warn("encountered an error while searching for deleted namespaces in tenant", "error", err)
+				continue
+			}
+
+			// todo(tenants): Move this check into state store so we can verify there's no nodes left too
+			if len(namespaces) == 0 {
+				if err := s.applyDeleteTenant(tenant.Name); err != nil {
+					tenantLogger.Error("failed to apply tenant deletion", "error", err)
+				}
+			} else {
+				tenantLogger.Debug("Namespaces still exist for tenant - deferring tenant deletion", "tenant", tenant.Name)
+			}
+		}
+	}
+}
+
+func (s *Server) applyDeleteTenant(name string) error {
+	req := pbtenant.TenantDeleteRequest{
+		Name: name,
+	}
+
+	resp, err := s.raftApplyProtobuf(structs.TenantDeleteRequestType, &req)
+	if err != nil {
+		return err
+	}
+
+	if err, ok := resp.(error); ok {
+		return err
+	}
+
+	return nil
 }
 
 func (s *Server) sendNamespaceDeletionCompletion(name string) {
@@ -571,9 +676,7 @@ func (s *Server) sendNamespaceDeletionCompletion(name string) {
 	}
 }
 
-func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
-
+func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, global bool) (bool, error) {
 	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", nil, &entMeta)
 	if err != nil {
 		return false, err
@@ -622,9 +725,7 @@ func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rat
 	}
 }
 
-func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
-
+func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, global bool) (bool, error) {
 	_, policies, err := s.fsm.State().ACLPolicyList(nil, &entMeta)
 	if err != nil {
 		return false, err
@@ -666,9 +767,7 @@ func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *r
 	}
 }
 
-func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string, global bool) (bool, error) {
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
-
+func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, global bool) (bool, error) {
 	_, roles, err := s.fsm.State().ACLRoleList(nil, "", &entMeta)
 	if err != nil {
 		return false, err
@@ -710,9 +809,7 @@ func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate
 	}
 }
 
-func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
-
+func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	_, rules, err := s.fsm.State().ACLBindingRuleList(nil, "", &entMeta)
 	if err != nil {
 		return err
@@ -751,9 +848,7 @@ func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limite
 	}
 }
 
-func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
-
+func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	_, methods, err := s.fsm.State().ACLAuthMethodList(nil, &entMeta)
 	if err != nil {
 		return err
@@ -793,11 +888,10 @@ func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter
 	}
 }
 
-func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	kvBatchSizeBytes := 256 * 1024
 
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
 	_, keys, err := s.fsm.State().KVSList(nil, "", &entMeta)
 	if err != nil {
 		return err
@@ -851,11 +945,10 @@ func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limi
 	return nil
 }
 
-func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	// Same as ACL batch size
 	sessionBatchDeleteSize := 4096
 
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
 	_, sessions, err := s.fsm.State().SessionList(nil, &entMeta)
 	if err != nil {
 		return err
@@ -903,13 +996,12 @@ func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate
 	}
 
 	// Delete namespace key from lock delay map
-	s.fsm.State().DeleteLockDelayNamespace(ns)
+	s.fsm.State().DeleteLockDelayNamespace(entMeta.Namespace)
 
 	return nil
 }
 
-func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
+func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	_, entries, err := s.fsm.State().ConfigEntries(nil, &entMeta)
 	if err != nil {
 		return err
@@ -941,11 +1033,10 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 	return nil
 }
 
-func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	serviceBatchSizeBytes := 256 * 1024
 
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
 	_, checkServiceNodes, err := s.fsm.State().ServiceDump(nil, "", false, &entMeta)
 	if err != nil {
 		return err
@@ -970,7 +1061,7 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 			ops = append(ops, &op)
 
 			// Add entries to the transaction until it reaches the max batch size
-			batchSize += len(entry.Node.Node) + len(entry.Service.ID) + len(ns)
+			batchSize += len(entry.Node.Node) + len(entry.Service.ID) + len(entMeta.Namespace)
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -998,11 +1089,10 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 	return nil
 }
 
-func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.Limiter, ns string) error {
+func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	checkBatchSizeBytes := 256 * 1024
 
-	entMeta := structs.EnterpriseMeta{Namespace: ns}
 	_, checks, err := s.fsm.State().ChecksInState(nil, api.HealthAny, &entMeta)
 	if err != nil {
 		return err
@@ -1026,7 +1116,7 @@ func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.L
 			ops = append(ops, &op)
 
 			// Add entries to the transaction until it reaches the max batch size
-			batchSize += len(entry.Node) + len(entry.CheckID) + len(ns)
+			batchSize += len(entry.Node) + len(entry.CheckID) + len(entMeta.Namespace)
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time

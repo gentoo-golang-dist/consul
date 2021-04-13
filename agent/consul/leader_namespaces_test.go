@@ -419,7 +419,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	})
 
 	// stop deferred deletion in the secondary
-	s2.stopNamespaceDeferredDeletion()
+	s2.stopDeferredDeletion()
 
 	// delete the namespaces
 	for i := 0; i < 50; i++ {
@@ -449,7 +449,7 @@ func TestReplication_Namespaces(t *testing.T) {
 		require.Equal(r, 50, deletedCount)
 	})
 
-	s2.startNamespaceDeferredDeletion()
+	s2.startDeferredDeletion()
 
 	retry.Run(t, func(r *retry.R) {
 		// all the deleted namespaces should be removed
@@ -565,7 +565,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	limiter := rate.NewLimiter(s1.config.NamespaceDeletionApplyRate, int(s1.config.NamespaceDeletionApplyRate))
 
 	// Delete the KV entries
-	if err := s1.deleteAllKVSInNamespace(context.Background(), limiter, fooMeta.Namespace); err != nil {
+	if err := s1.deleteAllKVSInNamespace(context.Background(), limiter, structs.NewEnterpriseMeta(fooMeta.Namespace)); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -595,7 +595,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	})
 
 	// Delete the sessions next
-	if err := s1.deleteAllSessionsInNamespace(context.Background(), limiter, fooMeta.Namespace); err != nil {
+	if err := s1.deleteAllSessionsInNamespace(context.Background(), limiter, structs.NewEnterpriseMeta(fooMeta.Namespace)); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

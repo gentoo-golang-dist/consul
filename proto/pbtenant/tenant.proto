@@ -6,6 +6,8 @@ package tenant;
 
 option go_package = "github.com/hashicorp/consul/proto/pbtenant";
 
+import "google/protobuf/timestamp.proto";
+
 // Go Modules now includes the version in the filepath for packages within GOPATH/pkg/mode
 // Therefore unless we want to hardcode a version here like
 // github.com/gogo/protobuf@v1.3.0/gogoproto/gogo.proto then the only other choice is to
@@ -30,12 +32,18 @@ message Tenant {
     // Description is where the user puts any information they want
     // about the tenant. It is not used internally.
     string Description = 2;
+
+    // DeletedAt is the time when the Tenant was marked for deletion
+    // This is nullable so that we can omit if empty when encoding in JSON
+    google.protobuf.Timestamp DeletedAt = 3 [(gogoproto.stdtime) = true];
  
     // CreateIndex is the Raft index at which the Tenant was created
-    uint64 CreateIndex = 3 [(gogoproto.moretags) = "bexpr:\"-\""];
+    uint64 CreateIndex = 4
+       [(gogoproto.moretags) = "bexpr:\"-\""];
        
     // ModifyIndex is the latest Raft index at which the Tenant was modified.
-    uint64 ModifyIndex = 4 [(gogoproto.moretags) = "bexpr:\"-\""];
+    uint64 ModifyIndex = 5
+       [(gogoproto.moretags) = "bexpr:\"-\""];
  }
 
 // TenantWriteRequest is the RPC request structure to be passed to the

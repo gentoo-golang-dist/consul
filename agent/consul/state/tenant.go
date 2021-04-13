@@ -7,6 +7,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbtenant"
 )
 
@@ -27,7 +28,19 @@ func tenantTableSchema() *memdb.TableSchema {
 					Lowercase: true,
 				},
 			},
-			// todo(kyhavlov): add deletion index for deferred deletions
+			"deleted": {
+				Name:         "deleted",
+				AllowMissing: false,
+				Unique:       false,
+				Indexer: &memdb.ConditionalIndex{
+					Conditional: func(obj interface{}) (bool, error) {
+						if tenant, ok := obj.(*pbtenant.Tenant); ok {
+							return !tenant.IsActive(), nil
+						}
+						return false, nil
+					},
+				},
+			},
 		},
 	}
 }
@@ -80,6 +93,13 @@ func (s *Store) TenantDelete(idx uint64, name string) error {
 	return tx.Commit()
 }
 
+func (s *Store) TenantListDeleted(ws memdb.WatchSet) (uint64, []*pbtenant.Tenant, error) {
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+
+	return tenantListDeletedTxn(tx, ws)
+}
+
 func tenantWriteTxn(tx WriteTxn, idx uint64, tenant *pbtenant.Tenant) error {
 	existingRaw, err := tx.First(tableTenant, "id", tenant.Name)
 	if err != nil {
@@ -92,8 +112,37 @@ func tenantWriteTxn(tx WriteTxn, idx uint64, tenant *pbtenant.Tenant) error {
 	}
 
 	if existing != nil {
+		// prevent modifications to a Tenant marked for deletion
+		if !existing.IsActive() {
+			return fmt.Errorf("cannot write to tenant %q that is marked for deletion", existing.Name)
+		}
+
+		if !tenant.IsActive() {
+			_, namespaces, err := namespaceListTxn(tx, nil, tenant.Name)
+			if err != nil {
+				return fmt.Errorf("failed namespace lookup for tenant: %v", err)
+			}
+
+			// If this tenant is being deleted, mark any namespaces within the tenant for deletion as well.
+			for _, ns := range namespaces {
+				if ns.DeletedAt == nil || ns.DeletedAt.IsZero() {
+					var deletedNs pbnamespace.Namespace
+					deletedNs = *ns
+					deletedNs.DeletedAt = tenant.DeletedAt
+					if err := namespaceWriteTxn(tx, idx, &deletedNs, false); err != nil {
+						return fmt.Errorf("failed deleting namespace within tenant: %v", err)
+					}
+				}
+			}
+		}
+
 		tenant.CreateIndex = existing.CreateIndex
 	} else {
+		// cannot create a policy while simultaneously marking for deletion
+		if !tenant.IsActive() {
+			return fmt.Errorf("Cannot create tenant that is marked for deletion")
+		}
+
 		tenant.CreateIndex = idx
 	}
 
@@ -102,7 +151,7 @@ func tenantWriteTxn(tx WriteTxn, idx uint64, tenant *pbtenant.Tenant) error {
 	if err := tx.Insert(tableTenant, tenant); err != nil {
 		return fmt.Errorf("failed inserting tenant: %v", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{tableTenant, tenant.ModifyIndex}); err != nil {
+	if err := tx.Insert("index", &IndexEntry{tableTenant, idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -158,6 +207,10 @@ func tenantDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 		return nil
 	}
 
+	if existing.(*pbtenant.Tenant).IsActive() {
+		return fmt.Errorf("Cannot delete a tenant without first marking for deletion")
+	}
+
 	if err := tx.Delete(tableTenant, existing); err != nil {
 		return fmt.Errorf("failed deleting tenant: %v", err)
 	}
@@ -166,4 +219,24 @@ func tenantDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 	}
 
 	return nil
+}
+
+func tenantListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbtenant.Tenant, error) {
+	iter, err := tx.Get(tableTenant, indexDeleted, true)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed tenant lookup: %v", err)
+	}
+
+	ws.Add(iter.WatchCh())
+
+	// Instead of watching iter.WatchCh() we only need to watch the index entry for the tenant table
+	// This is sufficient to pick up any changes to tenant.
+	idx := maxIndexTxn(tx, tableTenant)
+
+	var result []*pbtenant.Tenant
+	for t := iter.Next(); t != nil; t = iter.Next() {
+		result = append(result, t.(*pbtenant.Tenant))
+	}
+
+	return idx, result, nil
 }
