@@ -14,20 +14,23 @@ func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
 	var b indexBuilder
 	switch v := arg.(type) {
 	case *structs.EnterpriseMeta:
+		b.String(v.PartitionOrDefault())
 		if v != nil && v.Namespace == pbnamespace.WildcardName {
-			return nil, nil
+			return b.Bytes(), nil
 		}
 
 		b.String(v.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case structs.EnterpriseMeta:
+		b.String(v.PartitionOrDefault())
 		if v.Namespace == pbnamespace.WildcardName {
-			return nil, nil
+			return b.Bytes(), nil
 		}
 
 		b.String(v.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case Query:
+		b.String(v.PartitionOrDefault())
 		b.String(v.NamespaceOrDefault())
 		b.String(strings.ToLower(v.Value))
 		return b.Bytes(), nil

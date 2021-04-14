@@ -1128,28 +1128,28 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 				source: ConfigEntryKindName{
 					Kind:           "Proxy-Defaults",
 					Name:           "NaMe",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00proxy-defaults\x00name\x00"),
+				expected: []byte("ap1\x00ns1\x00proxy-defaults\x00name\x00"),
 			},
 			write: indexValue{
 				source: &structs.ProxyConfigEntry{
 					Name:           "NaMe",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00proxy-defaults\x00name\x00"),
+				expected: []byte("ap1\x00ns1\x00proxy-defaults\x00name\x00"),
 			},
 			prefix: []indexValue{
 				{
-					source:   structs.EnterpriseMeta{Namespace: "Ns1"},
-					expected: []byte("ns1\x00"),
+					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					expected: []byte("ap1\x00ns1\x00"),
 				},
 				{
 					source: ConfigEntryKindQuery{
 						Kind:           "Service-Defaults",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ns1\x00service-defaults\x00"),
+					expected: []byte("ap1\x00ns1\x00service-defaults\x00"),
 				},
 			},
 		},
@@ -1157,13 +1157,13 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 			read: indexValue{
 				source: ConfigEntryKindQuery{
 					Kind:           "Service-Defaults",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("service-defaults\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceConfigEntry{
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("service-defaults\x00"),
 			},

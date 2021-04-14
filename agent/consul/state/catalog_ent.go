@@ -41,7 +41,7 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 		prefixIndex: prefixIndexFromQuery,
 	}
 
-	// TODO(domains): prefix indexNode
+	// TODO(partitions): prefix indexNode
 
 	table.Indexes[indexNodeService].Indexer = indexerSingle{
 		readIndex:  indexWithEnterpriseIndexable(indexFromNodeServiceQuery, validateNotWildcardNamespace),

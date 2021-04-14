@@ -17,7 +17,7 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 	obj := &structs.ACLPolicy{
 		ID:             "123e4567-e89b-12d3-a456-426614174abc",
 		Name:           "PoLiCyNaMe",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 	encodedID := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x4a, 0xbc}
 	return map[string]indexerTestCase{
@@ -35,12 +35,12 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "PolicyName",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"}},
-				expected: []byte("ns1\x00policyname\x00"),
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"}},
+				expected: []byte("ap1\x00ns1\x00policyname\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00policyname\x00"),
+				expected: []byte("ap1\x00ns1\x00policyname\x00"),
 			},
 		},
 	}
@@ -52,7 +52,7 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 	obj := &structs.ACLRole{
 		ID:             "123e4567-e89a-12d7-a456-426614174abc",
 		Name:           "RoLe",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		Policies: []structs.ACLRolePolicyLink{
 			{ID: policyID1}, {ID: policyID2},
 		},
@@ -75,28 +75,28 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "RoLe",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1\x00role\x00"),
+				expected: []byte("ap1\x00ns1\x00role\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1\x00role\x00"),
+				expected: []byte("ap1\x00ns1\x00role\x00"),
 			},
 		},
 		indexPolicies: {
 			read: indexValue{
 				source: Query{
 					Value:          policyID1,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: append([]byte("ns1\x00"), encodedPID1...),
+				expected: append([]byte("ap1\x00ns1\x00"), encodedPID1...),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					append([]byte("ns1\x00"), encodedPID1...),
-					append([]byte("ns1\x00"), encodedPID2...),
+					append([]byte("ap1\x00ns1\x00"), encodedPID1...),
+					append([]byte("ap1\x00ns1\x00"), encodedPID2...),
 				},
 			},
 		},
