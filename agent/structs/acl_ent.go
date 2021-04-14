@@ -5,6 +5,7 @@ package structs
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -249,4 +250,61 @@ func (r *ACLRole) NodeIdentityList() []*ACLNodeIdentity {
 		out = append(out, n.Clone())
 	}
 	return out
+}
+
+type MSPTokenIdentity struct {
+	accessorID string
+	secretID   string
+}
+
+func NewMSPTokenIdentity(accessorID string, secretID string) *MSPTokenIdentity {
+	return &MSPTokenIdentity{
+		accessorID: accessorID,
+		secretID:   secretID,
+	}
+}
+
+func IsMSPTokenIdentity(ident ACLIdentity) bool {
+	_, ok := ident.(*MSPTokenIdentity)
+	return ok
+}
+
+func (id *MSPTokenIdentity) ID() string {
+	return fmt.Sprintf(id.accessorID)
+}
+
+func (id *MSPTokenIdentity) SecretToken() string {
+	return id.secretID
+}
+
+func (id *MSPTokenIdentity) PolicyIDs() []string {
+	return nil
+}
+
+func (id *MSPTokenIdentity) RoleIDs() []string {
+	return nil
+}
+
+func (id *MSPTokenIdentity) EmbeddedPolicy() *ACLPolicy {
+	return nil
+}
+
+func (id *MSPTokenIdentity) ServiceIdentityList() []*ACLServiceIdentity {
+	return nil
+}
+
+func (id *MSPTokenIdentity) NodeIdentityList() []*ACLNodeIdentity {
+	return nil
+}
+
+func (id *MSPTokenIdentity) IsExpired(asOf time.Time) bool {
+	return false
+}
+
+func (id *MSPTokenIdentity) IsLocal() bool {
+	return true
+}
+
+func (id *MSPTokenIdentity) EnterpriseMetadata() *EnterpriseMeta {
+	return DefaultEnterpriseMeta()
 }

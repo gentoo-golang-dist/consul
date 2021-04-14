@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -1771,4 +1772,40 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 		require.Error(t, err)
 		require.Equal(t, acl.ErrPermissionDenied, err)
 	})
+}
+
+func TestACLResolver_MSP(t *testing.T) {
+	var tokens token.Store
+
+	d := &ACLResolverTestDelegate{
+		datacenter: "dc1",
+		enabled:    true,
+	}
+	r := newTestACLResolver(t, d, func(cfg *ACLResolverConfig) {
+		cfg.Tokens = &tokens
+		cfg.Config.NodeName = "foo"
+		cfg.AutoDisable = false
+	})
+
+	mspTokens := []structs.ServiceProviderToken{
+		{
+			AccessorID: "6bcf0796-163f-499e-a690-656aaf8315a1",
+			SecretID:   "e67edcb1-b52c-46d0-88cf-ec1e4698b577",
+		},
+		{
+			AccessorID: "5555d784-5635-4f67-af69-05a9799f0745",
+			SecretID:   "7ec82deb-46f4-408d-bc92-b89a8bd28272",
+		},
+	}
+	tokens.UpdateServiceProviderTokens(mspTokens)
+
+	for _, tok := range mspTokens {
+		ident, authz, err := r.ResolveTokenToIdentityAndAuthorizer(tok.SecretID)
+		require.NoError(t, err)
+		require.NotNil(t, ident)
+		require.True(t, structs.IsMSPTokenIdentity(ident))
+		require.Equal(t, tok.AccessorID, ident.ID())
+		require.NotNil(t, authz)
+		require.Equal(t, acl.ManageAll(), authz)
+	}
 }

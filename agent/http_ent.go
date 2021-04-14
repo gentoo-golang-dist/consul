@@ -258,6 +258,11 @@ func (s *HTTPHandlers) getAuditAuth(secretID string) event.Auth {
 			createTime = nil
 		}
 		auth.CreateTime = createTime
+	case *structs.MSPTokenIdentity:
+		auth.Description = "Managed Service Provider Token"
+	case *structs.AgentMasterTokenIdentity:
+		auth.AccessorID = ""
+		auth.Description = "Agent Master Token"
 	default:
 	}
 	return auth
