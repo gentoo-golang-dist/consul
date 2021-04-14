@@ -370,12 +370,15 @@ func ServiceIDString(id string, entMeta *EnterpriseMeta) string {
 	return fmt.Sprintf("%s/%s/%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), id)
 }
 
+// TODO: rename this function, it is used for more than ServiceID parsing
 func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
-	parts := strings.SplitN(input, "/", 2)
-	if len(parts) == 2 {
-		return parts[1], &EnterpriseMeta{Namespace: parts[0]}
+	parts := strings.SplitN(input, "/", 3)
+	switch len(parts) {
+	case 3:
+		return parts[2], &EnterpriseMeta{Partition: parts[0], Namespace: parts[1]}
+	case 2:
+		return parts[1], &EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: parts[0]}
 	}
-
 	return input, DefaultEnterpriseMeta()
 }
 
