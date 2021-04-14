@@ -20,11 +20,8 @@ import (
 func TestMSPTokenResolution(t *testing.T) {
 	t.Parallel()
 
-	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.ACLsEnabled = false
-	})
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
+	_, s1, _ := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, s1)
 
 	tokens := []structs.ServiceProviderToken{
 		{
@@ -38,13 +35,16 @@ func TestMSPTokenResolution(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, authz := s1.ResolveEntTokenToIdentityAndAuthorizer(tokens[0].SecretID)
+	identity, authz, err := s1.acls.ResolveTokenToIdentityAndAuthorizer(tokens[0].SecretID)
+	require.NoError(t, err)
+	require.NotNil(t, identity)
+	require.NotNil(t, authz)
 
 	if got := identity.SecretToken(); got != tokens[0].SecretID {
 		t.Fatalf("expected token %q, got %q", tokens[0].SecretID, got)
 	}
 
-	want := string(structs.ACLTokenServiceProvider) + ":" + tokens[0].AccessorID
+	want := tokens[0].AccessorID
 	if got := identity.ID(); got != want {
 		t.Fatalf("expected token %q, got %q", want, got)
 	}
@@ -158,7 +158,9 @@ func TestValidateEnterpriseToken_ACLsDisabled(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, _ := s1.ResolveEntTokenToIdentityAndAuthorizer("fake-token")
+	identity, _, err := s1.acls.ResolveTokenToIdentityAndAuthorizer("fake-token")
+	require.NoError(t, err)
+
 	if err := s1.validateEnterpriseToken(identity); err != nil {
 		t.Fatalf("validation should pass regardless of token if ACLs are disabled")
 	}
@@ -167,12 +169,8 @@ func TestValidateEnterpriseToken_ACLsDisabled(t *testing.T) {
 func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 	t.Parallel()
 
-	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.ACLsEnabled = true
-		c.ACLMasterToken = "root"
-	})
-	defer os.RemoveAll(dir1)
-	defer s1.Shutdown()
+	_, s1, _ := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, s1)
 
 	tokens := []structs.ServiceProviderToken{
 		{
@@ -186,26 +184,30 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, _ := s1.ResolveEntTokenToIdentityAndAuthorizer(tokens[0].SecretID)
+	identity, _, err := s1.acls.ResolveTokenToIdentityAndAuthorizer(tokens[0].SecretID)
+	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); err != nil {
 		t.Fatalf("validation should pass, since MSP tokens are configured and one was provided")
 	}
 
-	identity, _ = s1.ResolveEntTokenToIdentityAndAuthorizer("bad token")
+	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer("bad token")
+	require.Error(t, err)
 	if err := s1.validateEnterpriseToken(identity); !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("MSP token must be provided if they are configured in token store")
 	}
 
-	identity, _ = s1.ResolveEntTokenToIdentityAndAuthorizer("root")
+	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer(TestDefaultMasterToken)
+	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("MSP token must be provided if they are configured in token store")
 	}
 
 	// Delete MSP tokens
 	s1.tokens.UpdateServiceProviderTokens(nil)
-	identity, _ = s1.ResolveEntTokenToIdentityAndAuthorizer("fake-token")
+	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer(TestDefaultMasterToken)
+	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); err != nil {
-		t.Fatalf("nil identity should be allowed if no MSP tokens are configured")
+		t.Fatalf("master token identity should be allowed if no MSP tokens are configured")
 	}
 }
 

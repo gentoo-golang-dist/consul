@@ -403,3 +403,17 @@ func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token st
 	r.cache.PutIdentity(nsID, nil)
 	return nil, err
 }
+
+// resolveLocallyManagedEnterpriseToken will resolve a managed service provider token to an identity and authorizer
+func (r *ACLResolver) resolveLocallyManagedEnterpriseToken(token string) (structs.ACLIdentity, acl.Authorizer, bool) {
+	// Managed service provider token is only stored in each server's token store
+	if len(r.tokens.ServiceProviderTokens()) >= 1 {
+		if spToken := r.tokens.GetServiceProviderToken(token); spToken != nil {
+			identity := structs.NewMSPTokenIdentity(spToken.AccessorID, spToken.SecretID)
+
+			// MSP token requires an authorizer that allows everything
+			return identity, acl.ManageAll(), true
+		}
+	}
+	return nil, nil, false
+}

@@ -4,7 +4,6 @@ package consul
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -40,23 +39,6 @@ func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.N
 	return s.InACLDatacenter() || index > 0, nil, NamespaceNotFoundError{Name: nsName}
 }
 
-// This resolver skips the typical token resolution if MSP tokens are active
-func (s *Server) ResolveEntTokenToIdentityAndAuthorizer(token string) (structs.ACLIdentity, acl.Authorizer) {
-	// Managed service provider token is only stored in each server's token store
-	if len(s.tokens.ServiceProviderTokens()) >= 1 {
-		if spToken := s.tokens.GetServiceProviderToken(token); spToken != nil {
-			identity := serviceProviderACLIdentity{
-				accessor: spToken.AccessorID,
-				token:    spToken.SecretID,
-			}
-
-			// MSP token requires an authorizer that allows everything
-			return &identity, acl.ManageAll()
-		}
-	}
-	return nil, nil
-}
-
 // validateEnterpriseToken ensures that if an MSP token is configured, it must be utilized in this endpoint
 func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
 	if !s.acls.ACLsEnabled() {
@@ -69,7 +51,7 @@ func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
 			return ACLMSPRestrictedError
 		}
 
-		if !strings.HasPrefix(identity.ID(), string(structs.ACLTokenServiceProvider)) {
+		if !structs.IsMSPTokenIdentity(identity) {
 			return ACLMSPRestrictedError
 		}
 	}
