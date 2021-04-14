@@ -2580,10 +2580,10 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
 
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	barMeta := structs.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
 	wsBar := memdb.NewWatchSet()
 
 	t.Run("namespaced access to gateways", func(t *testing.T) {
@@ -2815,10 +2815,10 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
 
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	barMeta := structs.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
 	wsBar := memdb.NewWatchSet()
 
 	t.Run("namespaced access to gateways", func(t *testing.T) {
