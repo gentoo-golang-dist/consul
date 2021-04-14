@@ -84,3 +84,53 @@ func TestWebUIEntEnv(t *testing.T) {
 
 	require.Contains(t, resp.Body.String(), `"NamespacesEnabled": true`)
 }
+
+func Test_isMachineEndpoint(t *testing.T) {
+	tt := []struct {
+		url string
+		is  bool
+	}{
+
+		{
+			url: "http://localhost:8500/v1/session/create?ns=ops",
+			is:  false,
+		},
+		{
+			url: "http://localhost:8500/v1/session/create",
+			is:  false,
+		},
+		{
+			url: "http://localhost:8500/v1/session/create",
+			is:  false,
+		},
+		{
+			url: "http://localhost:8500/v1/session/create?garbage=/status",
+			is:  false,
+		},
+		{
+			url: "localhost:8500/v1/status/leader",
+			is:  false, // invalid URL because missing scheme (http://), but will be unsafely parsed by url.Parse
+		},
+		{
+			url: "http://localhost:8500/v1/status/peers",
+			is:  true,
+		},
+		{
+			url: "http://localhost:8500/v1/status/leader",
+			is:  true,
+		},
+		{
+			url: "http://localhost:8500/v1/acl/replication",
+			is:  true,
+		},
+	}
+
+	for _, tc := range tt {
+		check := isMachineEndpoint(tc.url)
+		if tc.is {
+			require.True(t, check, tc.url)
+		} else {
+			require.False(t, check, tc.url)
+		}
+	}
+}

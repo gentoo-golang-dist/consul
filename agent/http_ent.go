@@ -5,6 +5,7 @@ package agent
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -285,11 +286,19 @@ func redactTokens(params map[string][]string) map[string][]string {
 	return params
 }
 
-// isMachineEndpoint takes a URL and returns false if it encounters a path that is only intended for machine-to-machine
+// isMachineEndpoint takes a URL and returns true if it encounters a path that is only intended for machine-to-machine
 // behavior.
+//
+// The given endpoint must be a valid URL (ex. http://localhost:8500/) to be able to safely inspect the path, or the function will return false.
 func isMachineEndpoint(endpoint string) bool {
-	return strings.Contains(endpoint, "/status") ||
-		strings.Contains(endpoint, "/acl/replication")
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+
+	path := u.EscapedPath()
+
+	return strings.Contains(path, "/status") || strings.Contains(path, "/acl/replication")
 }
 
 // uiTemplateDataTransform returns an optional uiserver.UIDataTransform to allow
