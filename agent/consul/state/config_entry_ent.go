@@ -16,7 +16,7 @@ import (
 func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 	schema.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexFromConfigEntryKindName,
-		writeIndex:  indexWithEnterpriseIndexable(indexFromConfigEntry),
+		writeIndex:  indexFromConfigEntryEnterprise,
 		prefixIndex: indexFromConfigEntryKindName,
 	}
 
@@ -75,6 +75,36 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 	return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
 }
 
+// indexFromConfigEntryEnterprise is an enterprise version of
+// indexFromConfigEntry which adds special handling for the
+// ProxyDefaults config entry, it can only exist in the default namespace.
+func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
+	c, ok := raw.(structs.ConfigEntry)
+	if !ok {
+		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
+	}
+
+	if c.GetName() == "" || c.GetKind() == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	ei, ok := c.(enterpriseIndexable)
+	if !ok {
+		return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+	}
+
+	if c.GetKind() == structs.ProxyDefaults && ei.NamespaceOrDefault() != pbnamespace.DefaultName {
+		return nil, fmt.Errorf("ProxyDefaults must be in the default namespace")
+	}
+
+	var b indexBuilder
+	b.String(ei.PartitionOrDefault())
+	b.String(ei.NamespaceOrDefault())
+	b.String(strings.ToLower(c.GetKind()))
+	b.String(strings.ToLower(c.GetName()))
+	return b.Bytes(), nil
+}
+
 // indexFromConfigEntryKindQueryEnterprise is an enterprise version of
 // indexFromConfigEntryKindQuery which adds special handling for the
 // ProxyDefaults config entry, it can only exist in the default namespace.
@@ -122,9 +152,7 @@ func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (me
 	}
 
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		// TODO: test with separate partitions that fails without this change.
-		//return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta.Partition)
-		return tx.Get(tableConfigEntries, indexID)
+		return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta.Partition)
 	}
 	return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta)
 }
