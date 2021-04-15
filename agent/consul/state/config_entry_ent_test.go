@@ -481,19 +481,15 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 	require.Len(entries, 0)
 }
 
-func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
-	require := require.New(t)
-	s := testConfigStateStore(t)
+func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
+	s := NewStateStore(nil)
 
-	// Create custom namespaces.
-	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
-		Name: "teamA",
-	}, false)
-	require.NoError(err)
-	err = s.NamespaceWrite(1, &pbnamespace.Namespace{
-		Name: "teamB",
-	}, false)
-	require.NoError(err)
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "teamA"}, false)
+	require.NoError(t, err)
+	err = s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "teamB"}, false)
+	require.NoError(t, err)
+	err = s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "ap1"})
+	require.NoError(t, err)
 
 	// Create some config entries.
 	entry1 := &structs.ProxyConfigEntry{
@@ -520,64 +516,82 @@ func TestStore_ConfigEntriesByKind_AllNamespaces(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
 		ConnectTimeout: 33 * time.Second,
 	}
+	entry7 := &structs.ProxyConfigEntry{
+		Kind: structs.ProxyDefaults,
+		Name: "proxy1",
+		EnterpriseMeta: structs.EnterpriseMeta{
+			Namespace: pbnamespace.DefaultName,
+			Partition: "ap1",
+		},
+	}
+	entry8 := &structs.ServiceConfigEntry{
+		Kind: structs.ServiceDefaults,
+		Name: "test1",
+		EnterpriseMeta: structs.EnterpriseMeta{
+			Namespace: pbnamespace.DefaultName,
+			Partition: "ap1",
+		},
+	}
 
-	require.NoError(s.EnsureConfigEntry(1, entry1))
-	require.NoError(s.EnsureConfigEntry(3, entry3))
-	require.NoError(s.EnsureConfigEntry(4, entry4))
-	require.NoError(s.EnsureConfigEntry(5, entry5))
-	require.NoError(s.EnsureConfigEntry(6, entry6))
+	require.NoError(t, s.EnsureConfigEntry(1, entry1))
+	require.NoError(t, s.EnsureConfigEntry(3, entry3))
+	require.NoError(t, s.EnsureConfigEntry(4, entry4))
+	require.NoError(t, s.EnsureConfigEntry(5, entry5))
+	require.NoError(t, s.EnsureConfigEntry(6, entry6))
+	require.NoError(t, s.EnsureConfigEntry(7, entry7))
+	require.NoError(t, s.EnsureConfigEntry(8, entry8))
 
 	t.Run("get with wildcard namespace", func(t *testing.T) {
 		// Proxies
 		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "*"})
-		require.NoError(err)
-		require.ElementsMatch([]structs.ConfigEntry{entry1}, entries)
+		require.NoError(t, err)
+		require.ElementsMatch(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
 		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "*"})
-		require.NoError(err)
-		require.ElementsMatch([]structs.ConfigEntry{entry3, entry4, entry5}, entries)
+		require.NoError(t, err)
+		require.ElementsMatch(t, []structs.ConfigEntry{entry3, entry4, entry5}, entries)
 
 		// Invalid kind - "service"
 		_, entries, err = s.ConfigEntriesByKind(nil, "service", structs.WildcardEnterpriseMeta())
-		require.NoError(err)
-		require.Empty(entries)
+		require.NoError(t, err)
+		require.Empty(t, entries)
 	})
 
 	t.Run("get with default namespace", func(t *testing.T) {
 		// Proxies
 		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, structs.DefaultEnterpriseMeta())
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry1}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
 		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, structs.DefaultEnterpriseMeta())
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry3}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry3}, entries)
 	})
 
 	t.Run("get with teamA namespace", func(t *testing.T) {
 		// ProxyDefaults is always in the default namespace
 		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "teamA"})
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry1}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
 		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "teamA"})
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry4}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry4}, entries)
 	})
 
 	t.Run("get with teamB namespace", func(t *testing.T) {
 		// ProxyDefaults is always in the default namespace
 		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "teamB"})
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry1}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
 		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "teamB"})
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry5}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry5}, entries)
 	})
 }
 
@@ -1188,6 +1202,10 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 			},
 			prefix: []indexValue{
 				{
+					source:   "Ap1",
+					expected: []byte("ap1\x00"),
+				},
+				{
 					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00ns1\x00"),
 				},
@@ -1206,13 +1224,16 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 					Kind:           "Service-Defaults",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("service-defaults\x00"),
+				expected: []byte("ap1\x00ns1\x00service-defaults\x00"),
 			},
-			write: indexValue{
+			writeMulti: indexValueMulti{
 				source: &structs.ServiceConfigEntry{
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("service-defaults\x00"),
+				expected: [][]byte{
+					[]byte("ap1\x00ns1\x00service-defaults\x00"),
+					[]byte("ap1\x00*\x00service-defaults\x00"),
+				},
 			},
 		},
 	}
