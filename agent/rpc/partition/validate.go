@@ -1,6 +1,6 @@
 // +build consulent
 
-package tenant
+package partition
 
 import (
 	"fmt"

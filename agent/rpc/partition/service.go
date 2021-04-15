@@ -1,6 +1,6 @@
 // +build consulent
 
-package tenant
+package partition
 
 import (
 	"context"
@@ -18,17 +18,17 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbtenant"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
-// Server implements pbtenant.TenantService to provide RPC operations for managing
-// tenants.
+// Server implements pbpartition.PartitionService to provide RPC operations for managing
+// partitions.
 type Server struct {
 	Backend Backend
 	Logger  hclog.Logger
 }
 
-var _ pbtenant.TenantServiceServer = (*Server)(nil)
+var _ pbpartition.PartitionServiceServer = (*Server)(nil)
 
 type Backend interface {
 	// FeatureCheck if the features are allowed by the license. Returns an error
@@ -37,9 +37,9 @@ type Backend interface {
 	// ignored if the desire is to simply log a warning.
 	FeatureCheck(features license.Features) error
 
-	// ServersSupportTenants returns true if all servers have been upgraded and
-	// can accept writes for Tenants.
-	ServersSupportTenants() bool
+	// ServersSupportPartitions returns true if all servers have been upgraded and
+	// can accept writes for Partitions.
+	ServersSupportPartitions() bool
 
 	// ForwardToLeader checks if the current server is not the leader and forwards
 	// the request to the leader if it is not.
@@ -52,41 +52,36 @@ type Backend interface {
 	Apply() Apply
 }
 
-// Store provides a read-only interface for querying Tenant data.
+// Store provides a read-only interface for querying Partition data.
 //
 // TODO: probably remove the WatchSet arguments in state.Store, since we don't
 // need those anymore. I think they may have only been used for blocking queries.
 // TODO: maybe also remove the max index return value?
 type Store interface {
-	TenantRead(name string) (uint64, *pbtenant.Tenant, error)
-	TenantList() (uint64, []*pbtenant.Tenant, error)
+	PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error)
+	PartitionList() (uint64, []*pbpartition.AdminPartition, error)
 }
 
-// Apply provides a write-only interface for persisting Tenant data.
-//
-// TODO: handle casting the response to error in the interface implementation
-//	if respErr, ok := respRaw.(error); ok {
-//		return respErr
-//	}
+// Apply provides a write-only interface for persisting Partition data.
 type Apply interface {
-	Write(req *pbtenant.TenantWriteRequest) (*pbtenant.Tenant, error)
-	Delete(req *pbtenant.TenantDeleteRequest) error
+	Write(req *pbpartition.PartitionWriteRequest) (*pbpartition.AdminPartition, error)
+	Delete(req *pbpartition.PartitionDeleteRequest) error
 	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
 }
 
 func (s *Server) Read(
 	ctx context.Context,
-	req *pbtenant.TenantReadRequest,
-) (*pbtenant.TenantResponse, error) {
+	req *pbpartition.PartitionReadRequest,
+) (*pbpartition.PartitionResponse, error) {
 	// Only warn for expiration of a read request
-	// TODO(tenants): update to the correct feature name
+	// TODO(partitions): update to the correct feature name
 	_ = s.Backend.FeatureCheck(license.FeatureNamespaces)
 
 	if req.RequireConsistent {
-		var resp *pbtenant.TenantResponse
+		var resp *pbpartition.PartitionResponse
 		handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
 			var err error
-			resp, err = pbtenant.NewTenantServiceClient(conn).Read(ctx, req)
+			resp, err = pbpartition.NewPartitionServiceClient(conn).Read(ctx, req)
 			return err
 		})
 		if handled || err != nil {
@@ -94,58 +89,58 @@ func (s *Server) Read(
 		}
 	}
 
-	defer metrics.MeasureSince([]string{"tenant", "read"}, time.Now())
+	defer metrics.MeasureSince([]string{"admin-partition", "read"}, time.Now())
 
-	// all tenant names are case-insensitive so coerce to lower case
-	tenantName := strings.ToLower(req.Name)
+	// all partition names are case-insensitive so coerce to lower case
+	partitionName := strings.ToLower(req.Name)
 
 	identity, authz, err := s.Backend.ResolveToken(req.Token)
 	if err != nil {
 		return nil, err
 	}
-	if identity != nil && identity.EnterpriseMetadata().TenantOrDefault() == tenantName && identity.ID() != structs.ACLTokenAnonymousID {
-		// allow access for a token to read its own tenant - except for the anonymous token.
-		// todo(tenants): does this matter for tenants?
+	if identity != nil && identity.EnterpriseMetadata().PartitionOrDefault() == partitionName && identity.ID() != structs.ACLTokenAnonymousID {
+		// allow access for a token to read its own partition - except for the anonymous token.
+		// todo(partitions): does this matter for partitions?
 	} else if authz != nil && authz.OperatorRead(nil) != acl.Allow {
 		return nil, acl.ErrPermissionDenied
 	}
 
-	_, tenant, err := s.Backend.Store().TenantRead(tenantName)
+	_, partition, err := s.Backend.Store().PartitionRead(partitionName)
 	if err != nil {
 		return nil, err
 	}
-	return &pbtenant.TenantResponse{Tenant: tenant}, nil
+	return &pbpartition.PartitionResponse{Partition: partition}, nil
 }
 
-var errFeatureNotAvailable = fmt.Errorf("tenants are not available until all servers in the datacenter supports the feature")
+var errFeatureNotAvailable = fmt.Errorf("admin partitions are not available until all servers in the datacenter supports the feature")
 
 func (s *Server) Write(
 	ctx context.Context,
-	req *pbtenant.TenantWriteRequest,
-) (*pbtenant.Tenant, error) {
-	// TODO(tenants): update to the correct feature name
+	req *pbpartition.PartitionWriteRequest,
+) (*pbpartition.AdminPartition, error) {
+	// TODO(partitions): update to the correct feature name
 	if err := s.Backend.FeatureCheck(license.FeatureNamespaces); err != nil {
 		return nil, err
 	}
 
-	if !s.Backend.ServersSupportTenants() {
+	if !s.Backend.ServersSupportPartitions() {
 		return nil, errFeatureNotAvailable
 	}
 
-	var resp *pbtenant.Tenant
+	var resp *pbpartition.AdminPartition
 	handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
 		var err error
-		resp, err = pbtenant.NewTenantServiceClient(conn).Write(ctx, req)
+		resp, err = pbpartition.NewPartitionServiceClient(conn).Write(ctx, req)
 		return err
 	})
 	if handled || err != nil {
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"tenant", "write"}, time.Now())
+	defer metrics.MeasureSince([]string{"admin-partition", "write"}, time.Now())
 
-	// ensure all Tenant names are lower case
-	req.Tenant.Name = strings.ToLower(req.Tenant.Name)
+	// ensure all Partition names are lower case
+	req.Partition.Name = strings.ToLower(req.Partition.Name)
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
@@ -155,68 +150,67 @@ func (s *Server) Write(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	if err := ValidateNameForWrite("Tenant", req.Tenant.Name); err != nil {
+	if err := ValidateNameForWrite("Partition", req.Partition.Name); err != nil {
 		return nil, err
 	}
 
-	_, existing, err := s.Backend.Store().TenantRead(req.Tenant.Name)
+	_, existing, err := s.Backend.Store().PartitionRead(req.Partition.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	// todo(tenants): handle deferred deletes for tenants
+	// todo(partitions): handle deferred deletes for partitions
 
 	// TODO: separate types for Raft operations?
 	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
 	_, err = s.Backend.Apply().Write(req)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to apply Tenant write request: %v", err)
+		return nil, fmt.Errorf("failed to apply AdminPartition write request: %v", err)
 	}
 
-	// If this is creating a new tenant, initialize it with the default namespace
-	if existing == nil && req.Tenant.Name != pbtenant.DefaultName {
+	// If this is creating a new partition, initialize it with the default namespace
+	if existing == nil && req.Partition.Name != pbpartition.DefaultName {
 		nsReq := &pbnamespace.NamespaceWriteRequest{
 			Namespace: pbnamespace.Namespace{
-				Name:   pbnamespace.DefaultName,
-				Tenant: req.Tenant.Name,
+				Name:      pbnamespace.DefaultName,
+				Partition: req.Partition.Name,
 			},
 			WriteRequest: req.WriteRequest,
-			Tenant:       req.Tenant.Name,
 		}
 		if _, err := s.Backend.Apply().NamespaceWrite(nsReq); err != nil {
 			return nil, fmt.Errorf("failed to create default namespace: %w", err)
 		}
 	}
 
-	_, tenant, err := s.Backend.Store().TenantRead(req.Tenant.Name)
+	_, partition, err := s.Backend.Store().PartitionRead(req.Partition.Name)
 	if err != nil {
-		return nil, fmt.Errorf("failed tenant lookup after applying the write request: %v", err)
+		return nil, fmt.Errorf("failed admin partition lookup after applying the write request: %v", err)
 	}
-	return tenant, nil
+	return partition, nil
 }
 
 func (s *Server) Delete(
 	ctx context.Context,
-	req *pbtenant.TenantDeleteRequest,
+	req *pbpartition.PartitionDeleteRequest,
 ) (*types.Empty, error) {
-	// TODO(tenants): update to the correct feature name
+	// TODO(partitions): update to the correct feature name
 	if err := s.Backend.FeatureCheck(license.FeatureNamespaces); err != nil {
 		return nil, err
 	}
 
-	if !s.Backend.ServersSupportTenants() {
+	if !s.Backend.ServersSupportPartitions() {
 		return nil, errFeatureNotAvailable
 	}
 
 	handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
-		_, err := pbtenant.NewTenantServiceClient(conn).Delete(ctx, req)
+		_, err := pbpartition.NewPartitionServiceClient(conn).Delete(ctx, req)
 		return err
 	})
 	if handled || err != nil {
 		return nil, err
 	}
 
-	defer metrics.MeasureSince([]string{"tenant", "delete"}, time.Now())
+	defer metrics.MeasureSince([]string{"admin-partition", "delete"}, time.Now())
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
@@ -227,11 +221,11 @@ func (s *Server) Delete(
 	}
 
 	req.Name = strings.ToLower(req.Name)
-	if err := ValidateNameForDelete("Tenant", req.Name); err != nil {
+	if err := ValidateNameForDelete("Partition", req.Name); err != nil {
 		return nil, err
 	}
 
-	// todo(tenants): handle deferred deletes for tenants
+	// todo(partitions): handle deferred deletes for partitions
 
 	// TODO: separate types for Raft operations?
 	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
@@ -241,17 +235,17 @@ func (s *Server) Delete(
 
 func (s *Server) List(
 	ctx context.Context,
-	req *pbtenant.TenantListRequest,
-) (*pbtenant.TenantListResponse, error) {
+	req *pbpartition.PartitionListRequest,
+) (*pbpartition.PartitionListResponse, error) {
 	// Only warn for expiration of a read request
-	// TODO(tenants): update to the correct feature name
+	// TODO(partitions): update to the correct feature name
 	_ = s.Backend.FeatureCheck(license.FeatureNamespaces)
 
 	if req.RequireConsistent {
-		var resp *pbtenant.TenantListResponse
+		var resp *pbpartition.PartitionListResponse
 		handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
 			var err error
-			resp, err = pbtenant.NewTenantServiceClient(conn).List(ctx, req)
+			resp, err = pbpartition.NewPartitionServiceClient(conn).List(ctx, req)
 			return err
 		})
 		if handled || err != nil {
@@ -259,7 +253,7 @@ func (s *Server) List(
 		}
 	}
 
-	defer metrics.MeasureSince([]string{"tenant", "list"}, time.Now())
+	defer metrics.MeasureSince([]string{"admin-partition", "list"}, time.Now())
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
@@ -269,9 +263,9 @@ func (s *Server) List(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	_, tenants, err := s.Backend.Store().TenantList()
+	_, partitions, err := s.Backend.Store().PartitionList()
 	if err != nil {
 		return nil, err
 	}
-	return &pbtenant.TenantListResponse{Tenants: tenants}, nil
+	return &pbpartition.PartitionListResponse{Partitions: partitions}, nil
 }
