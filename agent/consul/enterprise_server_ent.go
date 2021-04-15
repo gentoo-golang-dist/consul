@@ -17,11 +17,11 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul-licensing/license"
-
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
+	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -72,6 +72,8 @@ type EnterpriseServer struct {
 	// DC must be on a version of Consul enterprise supporting Namespaces
 	// before this will get enabled.
 	dcSupportsNamespaces int32
+
+	partitionBackend partition.Backend
 }
 
 // canMultiplex checks server for correct version for connection multiplexing.
@@ -98,6 +100,7 @@ func (s *Server) initEnterprise(deps Deps) error {
 	logger := s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, logger, s.canMultiplex)
 	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
+	s.partitionBackend = NewPartitionBackend(s, deps.GRPCConnPool)
 
 	if err := s.initNamespaceReplicator(); err != nil {
 		return err
@@ -295,6 +298,7 @@ func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) er
 
 func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMeta) {
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagNamespaces)
+	metadata.AddFeatureFlags(tags, gossipFeatureFlagAdminPartitions)
 
 	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
 		tags["ap"] = partition
