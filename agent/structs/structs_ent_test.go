@@ -85,34 +85,34 @@ namespace "ns1" {
 
 func TestServiceID_String(t *testing.T) {
 	t.Run("value", func(t *testing.T) {
-		sid := NewServiceID("the-id", &EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", sid))
+		sid := NewServiceID("the-id", &EnterpriseMeta{Partition: "ap1", Namespace: "foo"})
+		require.Equal(t, "ap1/foo/the-id", fmt.Sprintf("%v", sid))
 	})
 	t.Run("pointer", func(t *testing.T) {
-		sid := NewServiceID("the-id", &EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", &sid))
+		sid := NewServiceID("the-id", &EnterpriseMeta{Partition: "ap1", Namespace: "foo"})
+		require.Equal(t, "ap1/foo/the-id", fmt.Sprintf("%v", &sid))
 	})
 }
 
 func TestCheckID_String(t *testing.T) {
 	t.Run("value", func(t *testing.T) {
-		cid := NewCheckID("the-id", &EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", cid))
+		cid := NewCheckID("the-id", &EnterpriseMeta{Partition: "ap1", Namespace: "foo"})
+		require.Equal(t, "ap1/foo/the-id", fmt.Sprintf("%v", cid))
 	})
 	t.Run("pointer", func(t *testing.T) {
-		cid := NewCheckID("the-id", &EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", &cid))
+		cid := NewCheckID("the-id", &EnterpriseMeta{Partition: "ap1", Namespace: "foo"})
+		require.Equal(t, "ap1/foo/the-id", fmt.Sprintf("%v", &cid))
 	})
 }
 
 func TestServiceName_String(t *testing.T) {
 	t.Run("value", func(t *testing.T) {
-		sn := NewServiceName("the-id", &EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", sn))
+		sn := NewServiceName("the-id", &EnterpriseMeta{Partition: "ap1", Namespace: "foo"})
+		require.Equal(t, "ap1/foo/the-id", fmt.Sprintf("%v", sn))
 	})
 	t.Run("pointer", func(t *testing.T) {
-		sn := NewServiceName("the-id", &EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, "foo/the-id", fmt.Sprintf("%v", &sn))
+		sn := NewServiceName("the-id", &EnterpriseMeta{Partition: "ap1", Namespace: "foo"})
+		require.Equal(t, "ap1/foo/the-id", fmt.Sprintf("%v", &sn))
 	})
 }
 

@@ -123,7 +123,7 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 		},
 		Downstream: structs.ServiceName{
 			Name:           "DownStream",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 		},
 	}
 
@@ -137,14 +137,14 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 					},
 					structs.ServiceName{
 						Name:           "DownStream",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 					},
 				},
-				expected: []byte("ns1/upstream\x00ns2/downstream\x00"),
+				expected: []byte("ap1/ns1/upstream\x00ap2/ns2/downstream\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1/upstream\x00ns2/downstream\x00"),
+				expected: []byte("ap1/ns1/upstream\x00ap2/ns2/downstream\x00"),
 			},
 		},
 		indexUpstream: {
@@ -153,24 +153,24 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 					Name:           "UpStReAm",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1/upstream\x00"),
+				expected: []byte("ap1/ns1/upstream\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1/upstream\x00"),
+				expected: []byte("ap1/ns1/upstream\x00"),
 			},
 		},
 		indexDownstream: {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "DownStream",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 				},
-				expected: []byte("ns2/downstream\x00"),
+				expected: []byte("ap2/ns2/downstream\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns2/downstream\x00"),
+				expected: []byte("ap2/ns2/downstream\x00"),
 			},
 		},
 	}
@@ -184,7 +184,7 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 		},
 		Service: structs.ServiceName{
 			Name:           "SerVice",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 		},
 		Port: 50123,
 	}
@@ -199,15 +199,15 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 					},
 					structs.ServiceName{
 						Name:           "SerVice",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 					},
 					50123,
 				},
-				expected: []byte("ns1/gateway\x00ns2/service\x00" + encodedPort),
+				expected: []byte("ap1/ns1/gateway\x00ap2/ns2/service\x00" + encodedPort),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1/gateway\x00ns2/service\x00" + encodedPort),
+				expected: []byte("ap1/ns1/gateway\x00ap2/ns2/service\x00" + encodedPort),
 			},
 		},
 		indexGateway: {
@@ -216,24 +216,24 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 					Name:           "GateWay",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ns1/gateway\x00"),
+				expected: []byte("ap1/ns1/gateway\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns1/gateway\x00"),
+				expected: []byte("ap1/ns1/gateway\x00"),
 			},
 		},
 		indexService: {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "SerVice",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 				},
-				expected: []byte("ns2/service\x00"),
+				expected: []byte("ap2/ns2/service\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ns2/service\x00"),
+				expected: []byte("ap2/ns2/service\x00"),
 			},
 		},
 	}
@@ -2580,10 +2580,10 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
 
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	barMeta := structs.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
 	wsBar := memdb.NewWatchSet()
 
 	t.Run("namespaced access to gateways", func(t *testing.T) {
@@ -2815,10 +2815,10 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
 
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	barMeta := structs.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
 	wsBar := memdb.NewWatchSet()
 
 	t.Run("namespaced access to gateways", func(t *testing.T) {

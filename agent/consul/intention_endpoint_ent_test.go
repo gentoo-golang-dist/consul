@@ -6,10 +6,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
@@ -471,15 +472,15 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	}
 
 	t.Run("allow-list-for-write-token", func(t *testing.T) {
-		doIntentionList(t, writeToken.SecretID, []string{"foo/*", "*/*"}, false)
+		doIntentionList(t, writeToken.SecretID, []string{"/foo/*", "/*/*"}, false)
 	})
 
 	t.Run("allow-list-for-read-token", func(t *testing.T) {
-		doIntentionList(t, readToken.SecretID, []string{"foo/*", "*/*"}, false)
+		doIntentionList(t, readToken.SecretID, []string{"/foo/*", "/*/*"}, false)
 	})
 
 	t.Run("deny-list-for-deny-token", func(t *testing.T) {
-		doIntentionList(t, denyToken.SecretID, []string{"foo/*", "*/*"}, true)
+		doIntentionList(t, denyToken.SecretID, []string{"/foo/*", "/*/*"}, true)
 	})
 
 	doIntentionMatch := func(t *testing.T, token string, deny bool) {

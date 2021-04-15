@@ -516,8 +516,6 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 }
 
 func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
-	t.Parallel()
-
 	indexedRoots, issuedCert := TestCerts(t)
 
 	rootWatchEvent := func() cache.UpdateEvent {
@@ -528,8 +526,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 		}
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "bar"}
 
 	fooDB := structs.NewServiceName("db", &fooMeta)
 	barDB := structs.NewServiceName("db", &barMeta)
@@ -699,12 +697,12 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"external-service:foo/db": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", false),
-						"external-service:bar/db": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", false),
+						"external-service:ap1/foo/db": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", false),
+						"external-service:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", false),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: "external-service:foo/db",
+							CorrelationID: "external-service:ap1/foo/db",
 							Result: &structs.IndexedCheckServiceNodes{
 								Nodes: structs.CheckServiceNodes{
 									{
@@ -747,17 +745,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						serviceIntentionsIDPrefix + "foo/db": genVerifyIntentionWatch_Enterprise("db", "foo", "dc1"),
-						serviceIntentionsIDPrefix + "bar/db": genVerifyIntentionWatch_Enterprise("db", "bar", "dc1"),
+						serviceIntentionsIDPrefix + "ap1/foo/db": genVerifyIntentionWatch_Enterprise("db", "foo", "dc1"),
+						serviceIntentionsIDPrefix + "ap1/bar/db": genVerifyIntentionWatch_Enterprise("db", "bar", "dc1"),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: serviceIntentionsIDPrefix + "foo/db",
+							CorrelationID: serviceIntentionsIDPrefix + "ap1/foo/db",
 							Result:        fooDBIxnMatch,
 							Err:           nil,
 						},
 						{
-							CorrelationID: serviceIntentionsIDPrefix + "bar/db",
+							CorrelationID: serviceIntentionsIDPrefix + "ap1/bar/db",
 							Result:        barDBIxnMatch,
 							Err:           nil,
 						},
@@ -781,12 +779,12 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"service-leaf:foo/db": genVerifyLeafWatch_Enterprise("db", "foo", "dc1"),
-						"service-leaf:bar/db": genVerifyLeafWatch_Enterprise("db", "bar", "dc1"),
+						"service-leaf:ap1/foo/db": genVerifyLeafWatch_Enterprise("db", "foo", "dc1"),
+						"service-leaf:ap1/bar/db": genVerifyLeafWatch_Enterprise("db", "bar", "dc1"),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: "service-leaf:foo/db",
+							CorrelationID: "service-leaf:ap1/foo/db",
 							Result:        issuedCert,
 							Err:           nil,
 						},
@@ -801,17 +799,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						serviceConfigIDPrefix + "foo/db": genVerifyResolvedConfigWatch_Enterprise("db", "foo", "dc1"),
-						serviceConfigIDPrefix + "bar/db": genVerifyResolvedConfigWatch_Enterprise("db", "bar", "dc1"),
+						serviceConfigIDPrefix + "ap1/foo/db": genVerifyResolvedConfigWatch_Enterprise("db", "foo", "dc1"),
+						serviceConfigIDPrefix + "ap1/bar/db": genVerifyResolvedConfigWatch_Enterprise("db", "bar", "dc1"),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: serviceConfigIDPrefix + "foo/db",
+							CorrelationID: serviceConfigIDPrefix + "ap1/foo/db",
 							Result:        fooDBConfig,
 							Err:           nil,
 						},
 						{
-							CorrelationID: serviceConfigIDPrefix + "bar/db",
+							CorrelationID: serviceConfigIDPrefix + "ap1/bar/db",
 							Result:        barDBConfig,
 							Err:           nil,
 						},
@@ -827,17 +825,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						serviceResolverIDPrefix + "foo/db": genVerifyResolverWatch_Enterprise("db", "foo", "dc1", structs.ServiceResolver),
-						serviceResolverIDPrefix + "bar/db": genVerifyResolverWatch_Enterprise("db", "bar", "dc1", structs.ServiceResolver),
+						serviceResolverIDPrefix + "ap1/foo/db": genVerifyResolverWatch_Enterprise("db", "foo", "dc1", structs.ServiceResolver),
+						serviceResolverIDPrefix + "ap1/bar/db": genVerifyResolverWatch_Enterprise("db", "bar", "dc1", structs.ServiceResolver),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: serviceResolverIDPrefix + "foo/db",
+							CorrelationID: serviceResolverIDPrefix + "ap1/foo/db",
 							Result:        fooDBResolver,
 							Err:           nil,
 						},
 						{
-							CorrelationID: serviceResolverIDPrefix + "bar/db",
+							CorrelationID: serviceResolverIDPrefix + "ap1/bar/db",
 							Result:        barDBResolver,
 							Err:           nil,
 						},
