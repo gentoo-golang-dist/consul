@@ -23,7 +23,8 @@ func (us *Upstream) Identifier() string {
 	typ := us.DestinationType
 
 	if typ != UpstreamDestTypePreparedQuery && us.DestinationNamespace != "" {
-		name = us.DestinationNamespace + "/" + us.DestinationName
+		// TODO(partitions): add partition Id prefix
+		name = "/" + us.DestinationNamespace + "/" + us.DestinationName
 	}
 	if us.Datacenter != "" {
 		name += "?dc=" + us.Datacenter
