@@ -98,7 +98,7 @@ steps:
   add-private-ssh-key: &add-private-ssh-key
     add_ssh_keys:
       fingerprints:
-        - "c6:96:98:82:dc:04:6c:39:dd:ac:83:05:e3:15:1c:98" # circleci-key of hashicorp-ci user in GitHub
+        - "5f:75:2d:34:29:39:f6:21:2d:78:d0:d8:f7:1a:7c:2f" # GitHub deploy key with write permissions on consul-enterprise
 
 commands:
   assume-role:
@@ -1255,7 +1255,7 @@ jobs:
       - checkout
       - add_ssh_keys:
           fingerprints:
-            - "dd:a3:c2:6c:d3:b6:a3:11:58:2e:48:98:c9:7e:b3:1c" # GitHub deploy key with write permissions on consul-enterprise
+            - "5f:75:2d:34:29:39:f6:21:2d:78:d0:d8:f7:1a:7c:2f" # GitHub deploy key with write permissions on consul-enterprise
       - run: .circleci/scripts/cherry-picker.sh
       - run: *notify-slack-failure
 
