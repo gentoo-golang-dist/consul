@@ -9,46 +9,120 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 	schema.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexFromConfigEntryKindName,
-		writeIndex:  indexWithEnterpriseIndexable(indexFromConfigEntry),
+		writeIndex:  indexFromConfigEntryEnterprise,
 		prefixIndex: indexFromConfigEntryKindName,
 	}
 
-	// TODO(partitions): prefix indexKind
+	schema.Indexes[indexKind] = &memdb.IndexSchema{
+		Name:         indexKind,
+		AllowMissing: false,
+		Unique:       false,
+		Indexer: indexerMulti{
+			readIndex:       indexFromConfigEntryKindQueryEnterprise,
+			writeIndexMulti: indexWithWildcardNamespace(indexKindFromConfigEntry),
+		},
+	}
 }
 
 func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
+	var b indexBuilder
+
 	switch n := arg.(type) {
+	case string:
+		if n == "" {
+			n = pbpartition.DefaultName
+		}
+		b.String(strings.ToLower(n))
+		return b.Bytes(), nil
 	case *structs.EnterpriseMeta:
-		var b indexBuilder
 		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case structs.EnterpriseMeta:
-		var b indexBuilder
 		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		return b.Bytes(), nil
 	case ConfigEntryKindQuery:
-		var b indexBuilder
 		b.String(n.PartitionOrDefault())
-		b.String(n.NamespaceOrDefault())
+
+		ns := n.NamespaceOrDefault()
+		if n.Kind == structs.ProxyDefaults {
+			ns = pbnamespace.DefaultName
+		}
+		b.String(ns)
 		b.String(strings.ToLower(n.Kind))
 		return b.Bytes(), nil
 	case ConfigEntryKindName:
-		var b indexBuilder
 		b.String(n.PartitionOrDefault())
-		b.String(n.NamespaceOrDefault())
+
+		ns := n.NamespaceOrDefault()
+		if n.Kind == structs.ProxyDefaults {
+			ns = pbnamespace.DefaultName
+		}
+		b.String(ns)
 		b.String(strings.ToLower(n.Kind))
 		b.String(strings.ToLower(n.Name))
 		return b.Bytes(), nil
 	}
 
 	return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
+}
+
+// indexFromConfigEntryEnterprise is an enterprise version of
+// indexFromConfigEntry which adds special handling for the
+// ProxyDefaults config entry, it can only exist in the default namespace.
+func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
+	c, ok := raw.(structs.ConfigEntry)
+	if !ok {
+		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
+	}
+
+	if c.GetName() == "" || c.GetKind() == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	ei, ok := c.(enterpriseIndexable)
+	if !ok {
+		return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+	}
+
+	if c.GetKind() == structs.ProxyDefaults && ei.NamespaceOrDefault() != pbnamespace.DefaultName {
+		return nil, fmt.Errorf("ProxyDefaults must be in the default namespace")
+	}
+
+	var b indexBuilder
+	b.String(ei.PartitionOrDefault())
+	b.String(ei.NamespaceOrDefault())
+	b.String(strings.ToLower(c.GetKind()))
+	b.String(strings.ToLower(c.GetName()))
+	return b.Bytes(), nil
+}
+
+// indexFromConfigEntryKindQueryEnterprise is an enterprise version of
+// indexFromConfigEntryKindQuery which adds special handling for the
+// ProxyDefaults config entry, it can only exist in the default namespace.
+func indexFromConfigEntryKindQueryEnterprise(raw interface{}) ([]byte, error) {
+	q, ok := raw.(ConfigEntryKindQuery)
+	if !ok {
+		return nil, fmt.Errorf("type must be ConfigEntryKindQuery: %T", raw)
+	}
+
+	var b indexBuilder
+	b.String(q.PartitionOrDefault())
+	ns := q.NamespaceOrDefault()
+	if q.Kind == structs.ProxyDefaults {
+		ns = pbnamespace.DefaultName
+	}
+	b.String(ns)
+	b.String(strings.ToLower(q.Kind))
+	return b.Bytes(), nil
 }
 
 func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
@@ -72,8 +146,13 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 }
 
 func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	if entMeta.NamespaceOrDefault() == "*" {
-		return tx.Get(tableConfigEntries, indexID)
+	// TODO: accept non-pointer value
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMeta()
+	}
+
+	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta.Partition)
 	}
 	return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta)
 }
@@ -83,16 +162,12 @@ func getConfigEntryKindsWithTxn(
 	kind string,
 	entMeta *structs.EnterpriseMeta,
 ) (memdb.ResultIterator, error) {
+	// TODO: accept non-pointer value
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMeta()
 	}
 	q := ConfigEntryKindQuery{Kind: kind, EnterpriseMeta: *entMeta}
-
-	ns := entMeta.NamespaceOrDefault()
-	if ns == structs.WildcardSpecifier {
-		return tx.Get(tableConfigEntries, indexKind, q)
-	}
-	return tx.Get(tableConfigEntries, indexID+"_prefix", q)
+	return tx.Get(tableConfigEntries, indexKind, q)
 }
 
 func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {
@@ -113,4 +188,13 @@ func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.E
 		}
 	}
 	return results
+}
+
+// Normalize the EnterpriseMeta fields. This method is required so that
+// ConfigEntryKindName can be used as a key in a map.
+func (c *ConfigEntryKindName) Normalize() {
+	c.EnterpriseMeta.Normalize()
+	if c.Kind == structs.ProxyDefaults {
+		c.EnterpriseMeta.Namespace = pbnamespace.DefaultName
+	}
 }

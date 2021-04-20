@@ -541,11 +541,6 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 				Kind: structs.ServiceDefaults,
 				Name: "b",
 			},
-			&structs.ProxyConfigEntry{
-				Kind:           structs.ProxyDefaults,
-				Name:           "c",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-			},
 			&structs.ServiceConfigEntry{
 				Kind:           structs.ServiceDefaults,
 				Name:           "d",
@@ -555,8 +550,7 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 	}
 	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0]))
 	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1]))
-	require.NoError(state.EnsureConfigEntry(3, entries.Entries[2]))
-	require.NoError(state.EnsureConfigEntry(4, entries.Entries[3]))
+	require.NoError(state.EnsureConfigEntry(4, entries.Entries[2]))
 
 	// List all entries using the wildcard namespace first.
 	{
@@ -602,7 +596,7 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
 
 		expected := structs.IndexedGenericConfigEntries{
-			Entries: []structs.ConfigEntry{entries.Entries[2], entries.Entries[3]},
+			Entries: []structs.ConfigEntry{entries.Entries[2]},
 		}
 		expected.QueryMeta = out.QueryMeta
 		require.Equal(expected, out)
