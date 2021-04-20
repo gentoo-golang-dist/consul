@@ -1544,10 +1544,6 @@ workflows:
           context: team-consul
           requires:
             - dev-build
-      - vault-integ-test:
-          # vault integration tests need to use a docker container so the commit container needs to be created first
-          requires:
-            - dev-upload-docker
 
   website:
     unless: << pipeline.parameters.trigger-load-test >>
@@ -1648,3 +1644,13 @@ workflows:
                 - master
     jobs:
       - load-test
+      - dev-build
+      - dev-upload-docker:
+          requires:
+            - dev-build
+          context: consul-ci
+
+      - vault-integ-test:
+          # vault integration tests need to use a docker container so the commit container needs to be created first
+          requires:
+            - dev-upload-docker
