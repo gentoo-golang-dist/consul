@@ -9,6 +9,8 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
+	"github.com/hashicorp/go-bexpr"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
@@ -16,7 +18,6 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib/template"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/go-bexpr"
 )
 
 // OIDCAuthURL requests an authorization URL to start an OIDC login flow.
@@ -48,7 +49,7 @@ func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.AC
 		return errors.New("do not provide a token using this endpoint")
 	}
 
-	if done, err := a.srv.ForwardRPC("ACL.OIDCAuthURL", args, args, reply); done {
+	if done, err := a.srv.ForwardRPC("ACL.OIDCAuthURL", args, reply); done {
 		return err
 	}
 
@@ -116,7 +117,7 @@ func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.
 		return errors.New("do not provide a token using this endpoint")
 	}
 
-	if done, err := a.srv.ForwardRPC("ACL.OIDCCallback", args, args, reply); done {
+	if done, err := a.srv.ForwardRPC("ACL.OIDCCallback", args, reply); done {
 		return err
 	}
 
