@@ -128,13 +128,9 @@ func (op *Operator) LicenseReset(args *structs.LicenseResetRequest, reply *api.L
 		}
 		op.srv.logger.Info("Removing license from Raft")
 		req := structs.LicenseDeleteRequest{ModifyIndex: lic.ModifyIndex}
-		val, err := op.srv.raftApplyMsgpack(structs.LicenseDeleteRequestType, req)
+		_, err = op.srv.raftApplyMsgpack(structs.LicenseDeleteRequestType, req)
 		if err != nil {
 			return err
-		}
-
-		if errVal, ok := val.(error); ok && errVal != nil {
-			return errVal
 		}
 
 		op.srv.notifyLicenseUpdate()

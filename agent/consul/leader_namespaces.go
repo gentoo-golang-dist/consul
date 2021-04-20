@@ -79,13 +79,7 @@ func (s *Server) initLeaderNamespaces() error {
 		},
 	}
 
-	resp, err := s.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
-	if err == nil {
-		if respErr, ok := resp.(error); ok {
-			err = respErr
-		}
-	}
-
+	_, err = s.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
 	if err != nil {
 		return fmt.Errorf("failed to create the builtin %q namespace: %v", pbnamespace.DefaultName, err)
 	}
@@ -346,12 +340,9 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 			Namespaces: batch,
 		}
 
-		resp, err := r.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
+		_, err := r.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
 		if err != nil {
 			return false, err
-		}
-		if respErr, ok := resp.(error); ok {
-			return false, respErr
 		}
 
 		// wait for when we can apply the next batch
@@ -391,12 +382,9 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 			AllowMissingACLIDs: true,
 		}
 
-		resp, err := r.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
+		_, err := r.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
 		if err != nil {
 			return false, err
-		}
-		if respErr, ok := resp.(error); ok {
-			return false, respErr
 		}
 
 		// wait for when we can apply the next batch
@@ -532,13 +520,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		Partition: entMeta.Partition,
 	}
 
-	resp, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
+	_, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
 	if err != nil {
-		namespaceLogger.Error("failed to apply full namespace deletion", "error", err)
-		return
-	}
-
-	if err, ok := resp.(error); ok {
 		namespaceLogger.Error("failed to apply full namespace deletion", "error", err)
 		return
 	}
@@ -711,13 +694,9 @@ func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rat
 				return false, err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.ACLTokenDeleteRequestType, &req)
-
+			_, err := s.raftApplyMsgpack(structs.ACLTokenDeleteRequestType, &req)
 			if err != nil {
 				return false, err
-			}
-			if respErr, ok := resp.(error); ok {
-				return false, respErr
 			}
 		} else {
 			return globalDataRemains, nil
@@ -754,12 +733,9 @@ func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *r
 				return false, err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.ACLPolicyDeleteRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.ACLPolicyDeleteRequestType, &req)
 			if err != nil {
 				return false, err
-			}
-			if respErr, ok := resp.(error); ok {
-				return false, respErr
 			}
 		} else {
 			return false, nil
@@ -796,12 +772,9 @@ func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate
 				return false, err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.ACLRoleDeleteRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.ACLRoleDeleteRequestType, &req)
 			if err != nil {
 				return false, err
-			}
-			if respErr, ok := resp.(error); ok {
-				return false, respErr
 			}
 		} else {
 			return false, nil
@@ -835,12 +808,9 @@ func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limite
 				return err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.ACLBindingRuleDeleteRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.ACLBindingRuleDeleteRequestType, &req)
 			if err != nil {
 				return err
-			}
-			if respErr, ok := resp.(error); ok {
-				return respErr
 			}
 		} else {
 			return nil
@@ -875,12 +845,9 @@ func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter
 				return err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.ACLAuthMethodDeleteRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.ACLAuthMethodDeleteRequestType, &req)
 			if err != nil {
 				return err
-			}
-			if respErr, ok := resp.(error); ok {
-				return respErr
 			}
 		} else {
 			return nil
@@ -928,12 +895,9 @@ func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limi
 				return err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
 			if err != nil {
 				return err
-			}
-			if respErr, ok := resp.(error); ok {
-				return respErr
 			}
 		} else {
 			break
@@ -983,12 +947,9 @@ func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate
 				return err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
 			if err != nil {
 				return err
-			}
-			if respErr, ok := resp.(error); ok {
-				return respErr
 			}
 		} else {
 			break
@@ -1021,12 +982,9 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 			Entry:      entry,
 		}
 
-		resp, err := s.raftApplyMsgpack(structs.ConfigEntryRequestType, &req)
+		_, err := s.raftApplyMsgpack(structs.ConfigEntryRequestType, &req)
 		if err != nil {
 			return err
-		}
-		if respErr, ok := resp.(error); ok {
-			return respErr
 		}
 	}
 
@@ -1074,12 +1032,9 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 				return err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
 			if err != nil {
 				return err
-			}
-			if respErr, ok := resp.(error); ok {
-				return respErr
 			}
 		} else {
 			break
@@ -1129,12 +1084,9 @@ func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.L
 				return err
 			}
 
-			resp, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			_, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
 			if err != nil {
 				return err
-			}
-			if respErr, ok := resp.(error); ok {
-				return respErr
 			}
 		} else {
 			break

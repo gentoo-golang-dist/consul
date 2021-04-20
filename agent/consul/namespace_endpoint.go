@@ -176,13 +176,9 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		AllowMissingACLIDs: false,
 	}
 
-	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &raftReq)
+	_, err = n.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &raftReq)
 	if err != nil {
 		return fmt.Errorf("Failed to apply Namespace write request: %v", err)
-	}
-
-	if respErr, ok := respRaw.(error); ok {
-		return respErr
 	}
 
 	if existing == nil && req.Namespace.Name != pbnamespace.DefaultName {
@@ -205,20 +201,16 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 		raftReq.Policies[0].SetHash(true)
 
-		raw, err := n.srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &raftReq)
+		_, err = n.srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &raftReq)
 		if err != nil {
-			return fmt.Errorf("failed to create namespace-management policy: %v", err)
-		}
-
-		if respErr, ok := raw.(error); ok {
 			// suppress errors regarding namespace-management ACL policy injection. If two requests to create
 			// a namespace are issued at the same time its possible that the second request will attempt
 			// to inject the policy but fail due to name collisions (the UUIDs will be different). In that case
 			// we don't want to error in the RPC. I probably should have originally made this a single transaction
 			// but now that namespaces have been released making it be that way would be backwards incompatible.
 			// For now this is the best we can do.
-			if !strings.Contains(respErr.Error(), "A policy with name \"namespace-management\" already exists") {
-				return fmt.Errorf("failed to create namespace-management policy: %v", respErr)
+			if !strings.Contains(err.Error(), "A policy with name \"namespace-management\" already exists") {
+				return fmt.Errorf("failed to create namespace-management policy: %v", err)
 			}
 		}
 	}
@@ -294,17 +286,12 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		},
 	}
 
-	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &raftReq)
+	_, err = n.srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &raftReq)
 	if err != nil {
 		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
 	}
 
-	if respErr, ok := respRaw.(error); ok {
-		return respErr
-	}
-
 	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name))
-
 	return nil
 }
 
@@ -395,15 +382,10 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		// TODO(partitions): set partition value here as well?
 	}
 
-	respRaw, err := n.srv.raftApplyProtobuf(structs.NamespaceDeletionStatusRequestType, &raftReq)
+	_, err = n.srv.raftApplyProtobuf(structs.NamespaceDeletionStatusRequestType, &raftReq)
 	if err != nil {
 		return fmt.Errorf("Failed to apply Namespace deletion progress update request: %v", err)
 	}
-
-	if respErr, ok := respRaw.(error); ok {
-		return respErr
-	}
-
 	return nil
 }
 
