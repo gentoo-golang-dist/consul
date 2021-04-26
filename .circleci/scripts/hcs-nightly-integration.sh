@@ -33,8 +33,8 @@ function init {
   fi
 
   # Check we have a GitHub token for API calls
-  if [ -z "$HASHICORP_CI_GITHUB_TOKEN" ]; then
-    error "Missing HASHICORP_CI_GITHUB_TOKEN"
+  if [ -z "$HC_GITHUB_TEAM_CONSUL_CORE_GITHUB_TOKEN" ]; then
+    error "Missing HC_GITHUB_TEAM_CONSUL_CORE_GITHUB_TOKEN"
     exit 1
   fi
 
