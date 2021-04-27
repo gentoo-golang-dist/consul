@@ -15,6 +15,7 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -59,12 +60,20 @@ type Backend interface {
 // TODO: maybe also remove the max index return value?
 type Store interface {
 	PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error)
+	PartitionWrite(idx uint64, ns *pbpartition.AdminPartition) error
 	PartitionList() (uint64, []*pbpartition.AdminPartition, error)
+
+	ACLStore
+}
+
+type ACLStore interface {
+	ACLPolicyBatchSet(idx uint64, policies structs.ACLPolicies) error
+	ACLTokenBatchSet(idx uint64, tokens structs.ACLTokens, opts state.ACLTokenSetOptions) error
 }
 
 // Apply provides a write-only interface for persisting Partition data.
 type Apply interface {
-	Write(req *pbpartition.PartitionWriteRequest) (*pbpartition.AdminPartition, error)
+	Write(req *pbpartition.PartitionWriteRequest) error
 	Delete(req *pbpartition.PartitionDeleteRequest) error
 	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
 }
@@ -163,7 +172,7 @@ func (s *Server) Write(
 
 	// TODO: separate types for Raft operations?
 	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
-	_, err = s.Backend.Apply().Write(req)
+	err = s.Backend.Apply().Write(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to apply AdminPartition write request: %v", err)
 	}
@@ -225,12 +234,30 @@ func (s *Server) Delete(
 		return nil, err
 	}
 
-	// todo(partitions): handle deferred deletes for partitions
+	_, existing, err := s.Backend.Store().PartitionRead(req.Name)
+	if err != nil {
+		return nil, err
+	}
+	if existing == nil || (existing.DeletedAt != nil && !existing.DeletedAt.IsZero()) {
+		// return early when the Namespace doesn't exist or is already marked for deletion.
+		return nil, nil
+	}
+
+	deletionTime := time.Now().UTC()
+
+	// we are using a write request due to needing to perform a deferred deletion
+	// once all the partition's associated data has been removed. The Raft leader
+	// will perform this and when done will raftApply the delete request.
+	writeReq := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name:      req.Name,
+			DeletedAt: &deletionTime,
+		},
+	}
 
 	// TODO: separate types for Raft operations?
-	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
-	err = s.Backend.Apply().Delete(req)
-	return nil, err
+	err = s.Backend.Apply().Write(&writeReq)
+	return &types.Empty{}, err
 }
 
 func (s *Server) List(

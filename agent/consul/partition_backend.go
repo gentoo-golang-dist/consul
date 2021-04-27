@@ -18,6 +18,16 @@ type partitionBackend struct {
 	apply *partitionApply
 }
 
+func NewPartitionBackend(srv *Server) partition.Backend {
+	return &partitionBackend{
+		srv: srv,
+		apply: &partitionApply{
+			srv:          srv,
+			namespaceRPC: &Namespace{srv: srv},
+		},
+	}
+}
+
 func (b *partitionBackend) FeatureCheck(features license.Features) error {
 	return b.srv.FeatureCheck(features, false, true)
 }
@@ -27,7 +37,9 @@ func (b *partitionBackend) ServersSupportPartitions() bool {
 }
 
 func (b *partitionBackend) ForwardToLeader(f func(*grpc.ClientConn) error) (handled bool, err error) {
-	panic("implement me")
+	// TODO: implement
+	//panic("implement me")
+	return false, nil
 }
 
 func (b *partitionBackend) ResolveToken(token string) (structs.ACLIdentity, acl.Authorizer, error) {
@@ -49,16 +61,16 @@ type partitionApply struct {
 	namespaceRPC *Namespace
 }
 
-func (a *partitionApply) Write(req *pbpartition.PartitionWriteRequest) (*pbpartition.AdminPartition, error) {
+func (a *partitionApply) Write(req *pbpartition.PartitionWriteRequest) error {
 	resp, err := a.srv.raftApplyProtobuf(structs.PartitionWriteRequestType, req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// TODO: handle this in raftApply ?
 	if err, ok := resp.(error); ok {
-		return nil, err
+		return err
 	}
-	return resp.(*pbpartition.AdminPartition), nil
+	return nil
 }
 
 func (a *partitionApply) Delete(req *pbpartition.PartitionDeleteRequest) error {
