@@ -7,12 +7,64 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
+	"github.com/armon/go-metrics/prometheus"
 	"github.com/hashicorp/go-hclog"
 	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/logging"
 )
+
+var ReplicationGauges = []prometheus.GaugeDefinition{
+	{
+		Name: []string{"leader", "replication", "acl-policies", "status"},
+		Help: "Tracks the current health of ACL policy replication on the leader",
+	},
+	{
+		Name: []string{"leader", "replication", "acl-policies", "index"},
+		Help: "Tracks the index of ACL policies in the primary that the secondary has successfully replicated",
+	},
+	{
+		Name: []string{"leader", "replication", "acl-tokens", "status"},
+		Help: "Tracks the current health of ACL token replication on the leader",
+	},
+	{
+		Name: []string{"leader", "replication", "acl-tokens", "index"},
+		Help: "Tracks the index of ACL tokens in the primary that the secondary has successfully replicated",
+	},
+	{
+		Name: []string{"leader", "replication", "acl-roles", "status"},
+		Help: "Tracks the current health of ACL role replication on the leader",
+	},
+	{
+		Name: []string{"leader", "replication", "acl-roles", "index"},
+		Help: "Tracks the index of ACL roles in the primary that the secondary has successfully replicated",
+	},
+	{
+		Name: []string{"leader", "replication", "config-entries", "status"},
+		Help: "Tracks the current health of config entry replication on the leader",
+	},
+	{
+		Name: []string{"leader", "replication", "config-entries", "index"},
+		Help: "Tracks the index of config entries in the primary that the secondary has successfully replicated",
+	},
+	{
+		Name: []string{"leader", "replication", "federation-state", "status"},
+		Help: "Tracks the current health of federation state replication on the leader",
+	},
+	{
+		Name: []string{"leader", "replication", "federation-state", "index"},
+		Help: "Tracks the index of federation states in the primary that the secondary has successfully replicated",
+	},
+	{
+		Name: []string{"leader", "replication", "namespaces", "status"},
+		Help: "Tracks the current health of federation state replication on the leader",
+	},
+	{
+		Name: []string{"leader", "replication", "namespaces", "index"},
+		Help: "Tracks the index of federation states in the primary that the secondary has successfully replicated",
+	},
+}
 
 const (
 	// replicationMaxRetryWait is the maximum number of seconds to wait between
@@ -22,6 +74,7 @@ const (
 
 type ReplicatorDelegate interface {
 	Replicate(ctx context.Context, lastRemoteIndex uint64, logger hclog.Logger) (index uint64, exit bool, err error)
+	MetricName() string
 }
 
 type ReplicatorConfig struct {
@@ -100,6 +153,9 @@ func (r *Replicator) Run(ctx context.Context) error {
 			return nil
 		}
 		if err != nil {
+			metrics.SetGauge([]string{"leader", "replication", r.delegate.MetricName(), "status"},
+				0,
+			)
 			// reset the lastRemoteIndex when there is an RPC failure. This should cause a full sync to be done during
 			// the next round of replication
 			atomic.StoreUint64(&r.lastRemoteIndex, 0)
@@ -113,6 +169,13 @@ func (r *Replicator) Run(ctx context.Context) error {
 			}
 			continue
 		}
+
+		metrics.SetGauge([]string{"leader", "replication", r.delegate.MetricName(), "status"},
+			1,
+		)
+		metrics.SetGauge([]string{"leader", "replication", r.delegate.MetricName(), "index"},
+			float32(index),
+		)
 
 		atomic.StoreUint64(&r.lastRemoteIndex, index)
 		r.logger.Debug("replication completed through remote index", "index", index)
@@ -128,6 +191,11 @@ type ReplicatorFunc func(ctx context.Context, lastRemoteIndex uint64, logger hcl
 
 type FunctionReplicator struct {
 	ReplicateFn ReplicatorFunc
+	Name        string
+}
+
+func (r *FunctionReplicator) MetricName() string {
+	return r.Name
 }
 
 func (r *FunctionReplicator) Replicate(ctx context.Context, lastRemoteIndex uint64, logger hclog.Logger) (uint64, bool, error) {
@@ -169,6 +237,10 @@ type IndexReplicatorDelegate interface {
 type IndexReplicator struct {
 	Delegate IndexReplicatorDelegate
 	Logger   hclog.Logger
+}
+
+func (r *IndexReplicator) MetricName() string {
+	return r.Delegate.MetricName()
 }
 
 func (r *IndexReplicator) Replicate(ctx context.Context, lastRemoteIndex uint64, _ hclog.Logger) (uint64, bool, error) {
