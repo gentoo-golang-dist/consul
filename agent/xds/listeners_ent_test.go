@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
+	"github.com/hashicorp/consul/lib/stringslice"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -32,6 +33,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 		setup              func(snap *proxycfg.ConfigSnapshot)
 		overrideGoldenName string
 		serverSetup        func(*Server)
+		generatorSetup     func(*ResourceGenerator)
 	}{
 		{
 			// currently the only enterprise specific thing that happens in the listeners
@@ -44,6 +46,15 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 			setup: func(snap *proxycfg.ConfigSnapshot) {
 				snap.ProxyID.EnterpriseMeta.Namespace = "foo"
 				snap.Proxy.Expose.Checks = true
+			},
+			generatorSetup: func(g *ResourceGenerator) {
+				g.CheckFetcher = httpCheckFetcherFunc(func(sid structs.ServiceID) []structs.CheckType {
+					entMeta := structs.NewEnterpriseMeta("foo")
+					if sid != structs.NewServiceID("web", &entMeta) {
+						return nil
+					}
+					return []structs.CheckType{}
+				})
 			},
 			serverSetup: func(s *Server) {
 				s.CheckFetcher = httpCheckFetcherFunc(func(sid structs.ServiceID) []structs.CheckType {
@@ -58,6 +69,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
+	latestEnvoyVersion_v2 := proxysupport.EnvoyVersionsV2[0]
 	for _, envoyVersion := range proxysupport.EnvoyVersions {
 		sf, err := determineSupportedProxyFeaturesFromString(envoyVersion)
 		require.NoError(t, err)
@@ -77,16 +89,13 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 					}
 
 					// Need server just for logger dependency
-					s := Server{Logger: testutil.Logger(t)}
-					if tt.serverSetup != nil {
-						tt.serverSetup(&s)
+					g := newResourceGenerator(testutil.Logger(t), nil, nil, false)
+					g.ProxyFeatures = sf
+					if tt.generatorSetup != nil {
+						tt.generatorSetup(g)
 					}
 
-					cInfo := connectionInfo{
-						Token:         "my-token",
-						ProxyFeatures: sf,
-					}
-					listeners, err := s.listenersFromSnapshot(cInfo, snap)
+					listeners, err := g.listenersFromSnapshot(snap)
 					require.NoError(t, err)
 
 					// The order of listeners returned via LDS isn't relevant, so it's safe
@@ -110,6 +119,9 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 					})
 
 					t.Run("v2-compat", func(t *testing.T) {
+						if !stringslice.Contains(proxysupport.EnvoyVersionsV2, envoyVersion) {
+							t.Skip()
+						}
 						respV2, err := convertDiscoveryResponseToV2(r)
 						require.NoError(t, err)
 
@@ -122,7 +134,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 
 						gName += ".v2compat"
 
-						require.JSONEq(t, goldenEnvoy(t, filepath.Join("listeners", gName), envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
+						require.JSONEq(t, goldenEnvoy(t, filepath.Join("listeners", gName), envoyVersion, latestEnvoyVersion_v2, gotJSON), gotJSON)
 					})
 				})
 			}
