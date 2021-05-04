@@ -15,60 +15,9 @@ func TestMeshConfigEntry_Normalize_Namespaces(t *testing.T) {
 		expected MeshConfigEntry
 	}{
 		{
-			name: "empty namespace defaults to default namespace",
-			entry: MeshConfigEntry{
-				Kind: MeshConfig,
-				Name: MeshConfigMesh,
-			},
+			name:  "empty namespace defaults to default namespace",
+			entry: MeshConfigEntry{},
 			expected: MeshConfigEntry{
-				Kind:           MeshConfig,
-				Name:           MeshConfigMesh,
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
-			},
-		},
-		{
-			name: "missing kind is inferred",
-			entry: MeshConfigEntry{
-				Name: MeshConfigMesh,
-			},
-			expected: MeshConfigEntry{
-				Kind:           MeshConfig,
-				Name:           MeshConfigMesh,
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
-			},
-		},
-		{
-			name: "incorrect kind is fixed",
-			entry: MeshConfigEntry{
-				Kind: "wrong",
-				Name: MeshConfigMesh,
-			},
-			expected: MeshConfigEntry{
-				Kind:           MeshConfig,
-				Name:           MeshConfigMesh,
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
-			},
-		},
-		{
-			name: "missing name is inferred",
-			entry: MeshConfigEntry{
-				Kind: MeshConfig,
-			},
-			expected: MeshConfigEntry{
-				Kind:           MeshConfig,
-				Name:           MeshConfigMesh,
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
-			},
-		},
-		{
-			name: "incorrect name is fixed",
-			entry: MeshConfigEntry{
-				Kind: MeshConfig,
-				Name: "wrong",
-			},
-			expected: MeshConfigEntry{
-				Kind:           MeshConfig,
-				Name:           MeshConfigMesh,
 				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
 		},
@@ -94,18 +43,8 @@ func TestMeshConfigEntry_Validate_Namespaces(t *testing.T) {
 		expectErr string
 	}{
 		{
-			name: "name is wrong",
-			entry: MeshConfigEntry{
-				Kind: MeshConfig,
-				Name: "wrong",
-			},
-			expectErr: `invalid name ("wrong"), only "mesh" is supported`,
-		},
-		{
 			name: "namespace is wrong",
 			entry: MeshConfigEntry{
-				Kind:           MeshConfig,
-				Name:           MeshConfigMesh,
 				EnterpriseMeta: EnterpriseMeta{Namespace: "custom"},
 			},
 			expectErr: `invalid namespace "custom", cluster can only be set globally through the default namespace`,
