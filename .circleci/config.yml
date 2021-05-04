@@ -1559,6 +1559,7 @@ workflows:
             branches:
               only:
                 - master
+                - /release\/\d+\.\d+\.x$/
 
   docker-build-and-publish:
     jobs:
