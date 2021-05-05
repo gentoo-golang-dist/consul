@@ -193,7 +193,8 @@
         "ACLMSPDisableBootstrap": false,
         "AuditEnabled": false,
         "AuditSinks": [],
-        "DNSPreferNamespace": false
+        "DNSPreferNamespace": false,
+        "LicensePath": ""
     },
     "ExposeMaxPort": 0,
     "ExposeMinPort": 0,

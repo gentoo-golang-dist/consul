@@ -54,6 +54,9 @@ type EnterpriseConfig struct {
 	// issued to process through deleting namespaces and their associated data
 	NamespaceDeletionApplyRate rate.Limit
 
+	// License is the signed license provided to the agent via its configuration
+	License string
+
 	// LicenseUpdateRate is how many license updates that will be applied to the license manager
 	// per second. This applies only to server agents and client agents use different configuration
 	// to control how often they will poll the servers for license updates

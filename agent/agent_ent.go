@@ -85,6 +85,8 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 // config values from the runtime config
 func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig) {
 	cfg.ACLMSPDisableBootstrap = runtimeCfg.ACLMSPDisableBootstrap
+	// TODO - for the time being we are going to ignore errors as we will move this more later
+	cfg.License, _ = runtimeCfg.License()
 }
 
 // WriteEvent hands off the event payload to the eventer.

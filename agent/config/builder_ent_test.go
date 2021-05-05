@@ -134,6 +134,15 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 				require.Equal(t, &stringVal, c.ACL.Tokens.ManagedServiceProvider[0].SecretID)
 			},
 		},
+		"license_path": {
+			config: Config{
+				LicensePath: &stringVal,
+			},
+			keys: []string{"license_path"},
+			check: func(t *testing.T, c *Config) {
+				require.Equal(t, &stringVal, c.LicensePath)
+			},
+		},
 	}
 
 	for name, tcase := range cases {
