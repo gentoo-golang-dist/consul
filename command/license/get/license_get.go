@@ -79,9 +79,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(help, c.flags)
 }
 
-const synopsis = "Get the current license"
+const synopsis = "Get the active license"
 const help = `
 Usage: consul license get [options]
 
-Get the current license.
+Get the active license.
 `

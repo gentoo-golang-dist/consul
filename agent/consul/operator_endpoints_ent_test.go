@@ -240,7 +240,7 @@ func TestMSPToken_RaftEndpoints(t *testing.T) {
 	codec := rpcClient(t, s1)
 	defer codec.Close()
 
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	waitForLeaderEstablishment(t, s1)
 
 	tokens := []structs.ServiceProviderToken{
 		{
@@ -341,48 +341,6 @@ func TestMSPToken_LicenseEndpoints(t *testing.T) {
 		// Try again with valid token
 		arg.Token = tokens[1].SecretID
 		err = msgpackrpc.CallWithCodec(codec, "Operator.LicenseGet", &arg, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("should succeed with MSP token: %v", err)
-		}
-	})
-
-	t.Run("put license", func(t *testing.T) {
-		// Request with non-MSP token
-		arg := structs.LicensePutRequest{
-			Datacenter:   "dc1",
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		var out api.LicenseReply
-
-		err := msgpackrpc.CallWithCodec(codec, "Operator.LicensePut", &arg, &out)
-		if !acl.IsErrPermissionDenied(err) {
-			t.Fatalf("should not succeed without MSP token")
-		}
-
-		// Try again with valid token
-		arg.Token = tokens[1].SecretID
-		err = msgpackrpc.CallWithCodec(codec, "Operator.LicensePut", &arg, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("should succeed with MSP token: %v", err)
-		}
-	})
-
-	t.Run("delete license", func(t *testing.T) {
-		// Request with non-MSP token
-		arg := structs.LicenseResetRequest{
-			Datacenter:   "dc1",
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		var out api.LicenseReply
-
-		err := msgpackrpc.CallWithCodec(codec, "Operator.LicenseReset", &arg, &out)
-		if !acl.IsErrPermissionDenied(err) {
-			t.Fatalf("should not succeed without MSP token")
-		}
-
-		// Try again with valid token
-		arg.Token = tokens[1].SecretID
-		err = msgpackrpc.CallWithCodec(codec, "Operator.LicenseReset", &arg, &out)
 		if acl.IsErrPermissionDenied(err) {
 			t.Fatalf("should succeed with MSP token: %v", err)
 		}

@@ -25,33 +25,17 @@ func (c *cmd) Help() string {
 	return flags.Usage(help, nil)
 }
 
-const synopsis = "Get/Put/Reset the Consul Enterprise license"
+const synopsis = "Interact with Consul Enterprise licensing"
 const help = `
 Usage: consul license <subcommand> [options] [args]
 
-  This command has subcommands for managing the Consul Enterprise license
+  This command has subcommands for interacting with Consul Enterprise licensing
   Here are some simple examples, and more detailed examples are
   available in the subcommands or the documentation.
-
-  Install a new license from a file:
-
-      $ consul license put @consul.license
-
-  Install a new license from stdin:
-
-      $ consul license put -
-
-  Install a new license from a string:
-
-      $ consul license put "<license blob>"
 
   Retrieve the current license:
 
       $ consul license get
-
-  Reset the current license:
-
-      $ consul license reset
 
   For more examples, ask for subcommand help or view the documentation.
 `

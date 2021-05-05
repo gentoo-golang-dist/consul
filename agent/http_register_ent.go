@@ -12,5 +12,5 @@ func init() {
 	registerEndpoint("/v1/operator/area", []string{"GET", "POST"}, (*HTTPHandlers).OperatorAreaGeneral)
 	registerEndpoint("/v1/operator/area/", []string{"GET", "PUT", "DELETE"}, (*HTTPHandlers).OperatorAreaSpecific)
 	registerEndpoint("/v1/operator/segment", []string{"GET"}, (*HTTPHandlers).OperatorSegmentList)
-	registerEndpoint("/v1/operator/license", []string{"GET", "PUT", "DELETE"}, (*HTTPHandlers).OperatorLicenseGeneral)
+	registerEndpoint("/v1/operator/license", []string{"GET"}, (*HTTPHandlers).OperatorLicenseGeneral)
 }
