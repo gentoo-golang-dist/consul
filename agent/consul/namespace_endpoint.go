@@ -36,7 +36,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// Only warn for expiration of a read request
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
-	if done, err := n.srv.ForwardRPC("Namespace.Read", req, req, reply); done {
+	if done, err := n.srv.ForwardRPC("Namespace.Read", req, reply); done {
 		return err
 	}
 
@@ -84,7 +84,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	// ensure all namespace writes go to the primary DC
 	req.Datacenter = n.srv.config.PrimaryDatacenter
 
-	if done, err := n.srv.ForwardRPC("Namespace.Write", req, req, reply); done {
+	if done, err := n.srv.ForwardRPC("Namespace.Write", req, reply); done {
 		return err
 	}
 
@@ -238,7 +238,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	// ensure all namespace writes go to the primary DC
 	req.Datacenter = n.srv.config.PrimaryDatacenter
 
-	if done, err := n.srv.ForwardRPC("Namespace.Delete", req, req, reply); done {
+	if done, err := n.srv.ForwardRPC("Namespace.Delete", req, reply); done {
 		return err
 	}
 
@@ -299,7 +299,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 	// Only warn for expiration of a read request
 	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
 
-	if done, err := n.srv.ForwardRPC("Namespace.List", req, req, reply); done {
+	if done, err := n.srv.ForwardRPC("Namespace.List", req, reply); done {
 		return err
 	}
 
@@ -347,7 +347,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	// ensure all namespace deletion status updates go to the primary DC
 	req.Datacenter = n.srv.config.PrimaryDatacenter
 
-	if done, err := n.srv.ForwardRPC("Namespace.UpdateDeletionStatus", req, req, reply); done {
+	if done, err := n.srv.ForwardRPC("Namespace.UpdateDeletionStatus", req, reply); done {
 		return err
 	}
 

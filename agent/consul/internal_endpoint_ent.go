@@ -8,13 +8,14 @@ import (
 	"net/url"
 	"strings"
 
+	memdb "github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	memdb "github.com/hashicorp/go-memdb"
 )
 
 // OIDCAuthMethods is an unauthenticated request to list available auth methods.
@@ -27,7 +28,7 @@ func (m *Internal) OIDCAuthMethods(args *structs.DCSpecificRequest,
 	// Only warn for expiration of a read request
 	_ = m.srv.FeatureCheck(license.FeatureSSO, false, true)
 
-	if done, err := m.srv.ForwardRPC("Internal.OIDCAuthMethods", args, args, reply); done {
+	if done, err := m.srv.ForwardRPC("Internal.OIDCAuthMethods", args, reply); done {
 		return err
 	}
 
