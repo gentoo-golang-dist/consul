@@ -6,7 +6,11 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -21,7 +25,7 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
 		ACLMSPDisableBootstrap: true,
 		DNSPreferNamespace:     true,
-		AuditEnabled:           false,
+		AuditEnabled:           true,
 		AuditSinks:             nil,
 	}
 	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
@@ -97,4 +101,127 @@ func TestLoad_IntegrationWithFlags_Enterprise(t *testing.T) {
 			t.Run(name, tc.run(format, dataDir))
 		}
 	}
+}
+
+func TestLoad_AuditLoggingConfig(t *testing.T) {
+	dir := testutil.TempDir(t, t.Name())
+
+	expected := []event.AuditSink{
+		{
+			Name:              "sinkname",
+			Type:              "file",
+			Format:            "json",
+			Path:              "data/audit/audit.json",
+			DeliveryGuarantee: "best-effort",
+			RotateDuration:    24 * time.Hour,
+			RotateMaxFiles:    15,
+			RotateBytes:       25165824,
+		},
+	}
+
+	t.Run("load from JSON", func(t *testing.T) {
+		content := `{
+			"audit": {
+				"enabled": true,
+				"sink": {
+					"sinkname": {
+						"type": "file",
+						"format": "json",
+						"path": "data/audit/audit.json",
+						"delivery_guarantee": "best-effort",
+						"rotate_duration": "24h",
+						"rotate_max_files": 15,
+						"rotate_bytes": 25165824
+					}
+				}
+			}
+		}`
+
+		opts := LoadOpts{
+			FlagValues: Config{
+				DataDir: &dir,
+				ACL:     ACL{Enabled: ptrBool(true)},
+			},
+			Overrides: []Source{
+				FileSource{
+					Name:   "sinks.json",
+					Format: "json",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 0)
+		require.Equal(t, expected, result.RuntimeConfig.AuditSinks)
+	})
+
+	t.Run("load from HCL", func(t *testing.T) {
+		content := `
+		  audit {
+			enabled = true
+			sink "sinkname" {
+			  type   = "file"
+			  format = "json"
+			  path   = "data/audit/audit.json"
+			  delivery_guarantee = "best-effort"
+			  rotate_duration = "24h"
+			  rotate_max_files = 15
+			  rotate_bytes = 25165824
+			}
+		}`
+
+		opts := LoadOpts{
+			FlagValues: Config{
+				DataDir: &dir,
+				ACL:     ACL{Enabled: ptrBool(true)},
+			},
+			Overrides: []Source{
+				FileSource{
+					Name:   "sinks.hcl",
+					Format: "hcl",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 0)
+		require.Equal(t, expected, result.RuntimeConfig.AuditSinks)
+	})
+
+	t.Run("with deprecated Name field", func(t *testing.T) {
+		content := `
+          audit {
+            enabled = true
+            sink "sinkname" {
+              name   = "ignored"
+              type   = "file"
+              format = "json"
+              path   = "data/audit/audit.json"
+              delivery_guarantee = "best-effort"
+            }
+        }`
+
+		opts := LoadOpts{
+			FlagValues: Config{
+				DataDir: &dir,
+				ACL:     ACL{Enabled: ptrBool(true)},
+			},
+			Overrides: []Source{
+				FileSource{
+					Name:   "sinks.hcl",
+					Format: "hcl",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 1)
+		require.Contains(t, result.Warnings[0], "audit.sink[].name is deprecated")
+	})
 }

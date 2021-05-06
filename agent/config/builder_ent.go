@@ -15,58 +15,41 @@ import (
 )
 
 func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) error {
-	// Auditing
-	var auditEnabled *bool
-	var auditSinks []event.AuditSink
-	if c.Audit != nil {
-		// Enabled?
-		auditEnabled = c.Audit.Enabled
-
-		// Sinks
-		for k, v := range c.Audit.Sinks {
-			name := stringVal(&k)
-
-			// Match the string "type" to a SinkType
-			var t event.SinkType
-			switch stringVal(v.Type) {
-			case "file":
-				t = event.FileSink
-			default:
-				return fmt.Errorf("unknown sink type, type=%v", v.Type)
-			}
-
-			// Match the string "format" to a SinkFormat
-			var f event.SinkFormat
-			switch stringVal(v.Format) {
-			case "json":
-				f = event.JSONSinkFormat
-			default:
-				return fmt.Errorf("unknown sink format, format=%v", v.Format)
-			}
-
-			path := stringVal(v.Path)
-			deliveryGuarantee := stringVal(v.DeliveryGuarantee)
-			rotateBytes := intVal(v.RotateBytes)
-			rotateDuration := b.durationVal("hours", v.RotateDuration)
-			rotateMaxFiles := intVal(v.RotateMaxFiles)
-			auditSinks = append(auditSinks, event.AuditSink{
-				Name:              name,
-				Type:              t,
-				Format:            f,
-				Path:              path,
-				DeliveryGuarantee: deliveryGuarantee,
-				RotateBytes:       rotateBytes,
-				RotateDuration:    rotateDuration,
-				RotateMaxFiles:    rotateMaxFiles,
-			})
-		}
-	}
-
 	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
 		DNSPreferNamespace:     boolVal(c.DNS.PreferNamespace),
 		ACLMSPDisableBootstrap: boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
-		AuditEnabled:           boolVal(auditEnabled),
-		AuditSinks:             auditSinks,
+		AuditEnabled:           boolVal(c.Audit.Enabled),
+	}
+
+	for k, v := range c.Audit.Sinks {
+		// Match the string "type" to a SinkType
+		var t event.SinkType
+		switch stringVal(v.Type) {
+		case "file":
+			t = event.FileSink
+		default:
+			return fmt.Errorf("unknown sink type, type=%v", v.Type)
+		}
+
+		// Match the string "format" to a SinkFormat
+		var f event.SinkFormat
+		switch stringVal(v.Format) {
+		case "json":
+			f = event.JSONSinkFormat
+		default:
+			return fmt.Errorf("unknown sink format, format=%v", v.Format)
+		}
+
+		rt.EnterpriseRuntimeConfig.AuditSinks = append(rt.EnterpriseRuntimeConfig.AuditSinks, event.AuditSink{
+			Name:              stringVal(&k),
+			Type:              t,
+			Format:            f,
+			Path:              stringVal(v.Path),
+			DeliveryGuarantee: stringVal(v.DeliveryGuarantee),
+			RotateBytes:       intVal(v.RotateBytes),
+			RotateDuration:    b.durationVal("hours", v.RotateDuration),
+			RotateMaxFiles:    intVal(v.RotateMaxFiles),
+		})
 	}
 
 	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
