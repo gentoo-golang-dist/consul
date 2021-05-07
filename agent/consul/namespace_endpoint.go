@@ -81,7 +81,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 
 func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnamespace.Namespace) error {
 	// Strict enforcement for write requests - if not licensed then the request will be denied
-	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
+	if err := n.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
 	}
 
@@ -235,7 +235,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struct{}) error {
 	// Strict enforcement for write request - if not licensed the request will be denied
-	if err := n.srv.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
+	if err := n.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
 	}
 
@@ -301,7 +301,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 
 func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespace.NamespacesResponse) error {
 	// Only warn for expiration of a read request
-	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
+	_ = n.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
 
 	if done, err := n.srv.ForwardRPC("Namespace.List", req, reply); done {
 		return err

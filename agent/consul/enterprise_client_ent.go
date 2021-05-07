@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"fmt"
 	"sync/atomic"
 
 	"github.com/hashicorp/serf/serf"
@@ -26,8 +27,14 @@ type EnterpriseClient struct {
 	dcSupportsNamespaces int32
 }
 
-func (c *Client) initEnterprise() error {
-	return c.initLicensing()
+func (c *Client) initEnterprise(deps Deps) error {
+	if deps.LicenseManager == nil {
+		return fmt.Errorf("deps does not include an initialized license manager")
+	}
+
+	c.licenseManager = deps.LicenseManager
+	c.licenseUpdateCh = make(chan bool, 1)
+	return nil
 }
 
 func (c *Client) startEnterprise() error {
@@ -45,19 +52,6 @@ func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {
 		return true
 	}
 	return false
-}
-
-func (c *Client) enterpriseStats() map[string]map[string]string {
-	var stats map[string]map[string]string
-
-	lstats := c.licenseStats()
-	if lstats != nil {
-		stats = make(map[string]map[string]string)
-
-		stats["license"] = lstats
-	}
-
-	return stats
 }
 
 func (c *Client) DatacenterSupportsNamespaces() bool {

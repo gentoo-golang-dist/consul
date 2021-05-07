@@ -3,10 +3,12 @@
 package licensemanager
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -17,8 +19,11 @@ import (
 )
 
 const (
-	// product information
+	// productName is the string to use for matching a license with Consul
 	productName = "consul"
+
+	// defaultExpirationCheckInterval is how often we check if the license has expired.
+	defaultExpirationCheckInterval = 30 * time.Second
 )
 
 var (
@@ -34,8 +39,7 @@ type licenseLog struct {
 }
 
 type LicenseManager struct {
-	// Initial license, potentially being used for later reset
-	initialLicenseString string
+	configured bool
 
 	// Expanded/parsed License
 	license *license.License
@@ -49,37 +53,49 @@ type LicenseManager struct {
 	// The previous set of features prior to a license changing/expiring
 	previousFeatures uint32
 
-	// callback to issue when the license has terminated and Consul should be shut down
-	errorFn func(*license.License, string)
-
-	// callback to use after validation but prior to setting the license
-	// this can short circuit SetLicense and cause it to error out setting
-	// a valid license
-	propagateFn func(*license.License, string) error
-
 	// internal log watcher that will monitor the expiration of the license
 	watcher *licensing.Watcher
 
 	// Channel used for retrieving the current license in a safe way
 	licenseCh chan *license.License
 
+	// logger is the logger for use by the license manager
 	logger hclog.Logger
 
 	// channel for synchronizing license manager logging including checking
 	logCh chan *licenseLog
 
-	// used for when we need to recreate the watcher
-	expirationCheckInterval time.Duration
+	// errorFn is used to notify the application that the license termination
+	// time has been reached
+	errorFn ErrorFunc
+
+	// udpateFn is used to notify the application that the license was updated.
+	updateFn UpdateFunc
+
+	// LicensingConfig is embedded so that we can store all the configuration
+	config LicensingConfig
+
+	// shutdown will cancel the context of the running license manager
+	shutdown context.CancelFunc
+
+	// running indicates whether this license manager is currently running
+	running bool
+
+	// shutdownLock protects the shutdown and running fields
+	shutdownLock sync.Mutex
 }
+
+// ErrorFunc is the function type used as a callback for when the license termination
+// time has been reached
+type ErrorFunc func(error)
+
+// UpdateFn is the function type used as a callback for when the license is updated
+type UpdateFunc func(*license.License, string)
 
 type LicensingConfig struct {
 	AdditionalPublicKey     ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
-	InitialLicense          string
-	IsServer                bool
-	ErrorFn                 func(*license.License, string)
-	PropagateFn             func(*license.License, string) error
 }
 
 func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string, error) {
@@ -115,54 +131,82 @@ func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string,
 	return publicKey, signed, nil
 }
 
-func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseManager, error) {
-	duration := temporaryClientLicenseDuration
-	if conf.IsServer {
-		duration = temporaryServerLicenseDuration
+func New(logger hclog.Logger, conf *LicensingConfig) *LicenseManager {
+	if conf == nil {
+		conf = &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+		}
+	}
+	manager := &LicenseManager{
+		logger:           logger.Named(logging.License),
+		features:         0,
+		previousFeatures: 0,
+		licenseCh:        make(chan *license.License),
+		logCh:            make(chan *licenseLog),
+		config:           *conf,
+	}
+
+	return manager
+}
+
+// Configure sets up the initial license and the callbacks needed for operation. This method is NOT safe
+// to call multiple times nor safe to call concurrently
+func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, updateFn UpdateFunc) error {
+	if mgr.configured {
+		return fmt.Errorf("already configured")
 	}
 
 	var tempKey ed25519.PublicKey
-	if conf.InitialLicense == "" {
-		publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage, duration)
+	if initialLicense == "" {
+		publicKey, signedTemp, err := tempLicense(mgr.config.TemporaryLicensePackage, temporaryServerLicenseDuration)
 		if err != nil {
-			return nil, err
+			return err
 		}
 
 		tempKey = publicKey
-		conf.InitialLicense = signedTemp
+		initialLicense = signedTemp
 	}
 
-	manager := &LicenseManager{
-		logger:                  logger.Named(logging.License),
-		initialLicenseString:    conf.InitialLicense,
-		features:                0,
-		previousFeatures:        0,
-		errorFn:                 conf.ErrorFn,
-		propagateFn:             conf.PropagateFn,
-		licenseCh:               make(chan *license.License),
-		logCh:                   make(chan *licenseLog),
-		expirationCheckInterval: conf.ExpirationCheckInterval,
-	}
-
-	manager.signed.Store("")
+	mgr.signed.Store("")
+	mgr.configured = true
 
 	var keys []ed25519.PublicKey
 	if tempKey != nil {
 		keys = append(keys, tempKey)
 	}
-	if len(conf.AdditionalPublicKey) > 0 {
-		keys = append(keys, conf.AdditionalPublicKey)
+	if len(mgr.config.AdditionalPublicKey) > 0 {
+		keys = append(keys, mgr.config.AdditionalPublicKey)
 	}
 
-	err := manager.setupWatcher(conf.InitialLicense, keys)
-	if err != nil {
-		return nil, err
-	}
+	mgr.errorFn = errorFn
+	mgr.updateFn = updateFn
 
-	return manager, nil
+	return mgr.setupWatcher(initialLicense, keys)
 }
 
-func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
+func (mgr *LicenseManager) Run(ctx context.Context) {
+	if !mgr.configured {
+		panic(fmt.Errorf("license manager started before being configured"))
+	}
+
+	mgr.shutdownLock.Lock()
+	if mgr.running {
+		panic(fmt.Errorf("license manager is already running"))
+	}
+
+	doneCtx, cancel := context.WithCancel(ctx)
+
+	mgr.running = true
+	mgr.shutdown = cancel
+	mgr.shutdownLock.Unlock()
+
+	defer func() {
+		mgr.shutdownLock.Lock()
+		mgr.running = false
+		mgr.shutdown = nil
+		mgr.shutdownLock.Unlock()
+	}()
+
 	logTimes := make(map[string]time.Time)
 	for {
 		select {
@@ -185,6 +229,10 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 					atomic.StoreUint32(&mgr.previousFeatures, uint32(prev))
 					atomic.StoreUint32(&mgr.features, uint32(consulLicense.Features))
 					mgr.logger.Info("Consul license updated")
+
+					if mgr.updateFn != nil {
+						mgr.updateFn(consulLicense, mgr.SignedLicense())
+					}
 				} else {
 					// this really shouldn't happen as we will already have validated that the license was
 					// a consul license in the watcher callback func
@@ -200,11 +248,7 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 			atomic.StoreUint32(&mgr.features, 0)
 
 			if mgr.errorFn != nil {
-				if mgr.license.Temporary {
-					mgr.errorFn(nil, "")
-				} else {
-					mgr.errorFn(mgr.license, mgr.signed.Load().(string))
-				}
+				mgr.errorFn(fmt.Errorf("licensing error: %w", err))
 			}
 
 			mgr.signed.Store("")
@@ -225,7 +269,7 @@ func (mgr *LicenseManager) Start(cancelCh <-chan struct{}) {
 
 		case logmsg := <-mgr.logCh:
 			mgr.logMessage(logTimes, logmsg)
-		case <-cancelCh:
+		case <-doneCtx.Done():
 			mgr.watcher.Stop()
 			return
 		}
@@ -247,12 +291,6 @@ func (mgr *LicenseManager) SignedLicense() string {
 
 func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Duration) {
 	return mgr.watcher.IsWarning(expirationTime)
-}
-
-// ResetLicense will reset the license to the builtin one if it is still valid.
-// If the builtin license is invalid, the current license stays active.
-func (mgr *LicenseManager) ResetLicense() (*license.License, error) {
-	return mgr.SetLicense(mgr.initialLicenseString)
 }
 
 func (mgr *LicenseManager) SetLicense(signed string) (*license.License, error) {
@@ -311,7 +349,7 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
 		InitLicense:             initLicense,
 		CallbackFunc:            mgr.watcherCallback,
 		AdditionalPublicKeys:    builtinPublicKeys,
-		ExpirationCheckInterval: mgr.expirationCheckInterval,
+		ExpirationCheckInterval: mgr.config.ExpirationCheckInterval,
 	}
 
 	// Add public keys
@@ -319,13 +357,13 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
 		watcherOptions.AdditionalPublicKeys = append(watcherOptions.AdditionalPublicKeys, base64.StdEncoding.EncodeToString(key))
 	}
 
-	watcher, tempLicense, err := licensing.NewWatcher(watcherOptions)
+	watcher, parsedLicense, err := licensing.NewWatcher(watcherOptions)
 	if err != nil {
 		return err
 	}
 	mgr.watcher = watcher
 
-	if mgr.license, err = license.NewLicense(tempLicense); err != nil {
+	if mgr.license, err = license.NewLicense(parsedLicense); err != nil {
 		return err
 	}
 
@@ -336,21 +374,14 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
 }
 
 func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string) error {
-	consulLicense, err := license.NewLicense(lic)
+	_, err := license.NewLicense(lic)
 	if err != nil {
 		return err
 	}
 
-	var ret error = nil
-	if !consulLicense.Temporary && mgr.propagateFn != nil {
-		ret = mgr.propagateFn(consulLicense, signed)
-	}
+	mgr.signed.Store(signed)
 
-	if ret != nil {
-		mgr.signed.Store(signed)
-	}
-
-	return ret
+	return nil
 }
 
 func (mgr *LicenseManager) logMessage(logTimes map[string]time.Time, logmsg *licenseLog) {
@@ -374,4 +405,15 @@ func (mgr *LicenseManager) logMessage(logTimes map[string]time.Time, logmsg *lic
 
 		logTimes[logmsg.message] = now
 	}
+}
+
+func (mgr *LicenseManager) Shutdown() {
+	mgr.shutdownLock.Lock()
+	defer mgr.shutdownLock.Unlock()
+
+	if !mgr.running {
+		return
+	}
+
+	mgr.shutdown()
 }

@@ -78,11 +78,8 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 // canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
 // has a valid license.
 func (s *HTTPHandlers) canUseAuditLogging() bool {
-	if s.agent.delegate == nil {
-		return false
-	}
 	// Short circuit if we don't have a valid license configured
-	if err := s.agent.delegate.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
+	if err := s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
 		return false
 	}
 	// Pass through to our agent config
@@ -309,7 +306,7 @@ func isMachineEndpoint(endpoint string) bool {
 // uiTemplateDataTransform returns an optional uiserver.UIDataTransform to allow
 // altering UI data in enterprise.
 func (s *HTTPHandlers) uiTemplateDataTransform(data map[string]interface{}) error {
-	data["NamespacesEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureNamespaces, false, false) == nil
-	data["SSOEnabled"] = s.agent.delegate.FeatureCheck(license.FeatureSSO, false, false) == nil
+	data["NamespacesEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureNamespaces, false, false) == nil
+	data["SSOEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureSSO, false, false) == nil
 	return nil
 }

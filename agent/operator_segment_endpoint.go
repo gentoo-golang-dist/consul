@@ -11,7 +11,7 @@ import (
 
 // OperatorSegmentList lists the available network segments
 func (s *HTTPHandlers) OperatorSegmentList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if err := s.agent.delegate.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
+	if err := s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
 		return nil, err
 	}
 

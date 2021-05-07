@@ -4,6 +4,7 @@ package consul
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -84,14 +85,16 @@ func (s *Server) canMultiplex(dc, addr string) bool {
 	return m.Build.GreaterThanOrEqual(minNetworkAreaMultiplexedConnectionsVersion)
 }
 
-func (s *Server) initEnterprise() error {
+func (s *Server) initEnterprise(deps Deps) error {
+	if deps.LicenseManager == nil {
+		return fmt.Errorf("deps does not include an initialized license manager")
+	}
+
+	s.licenseManager = deps.LicenseManager
+
 	logger := s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, logger, s.canMultiplex)
 	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
-
-	if err := s.initLicensing(); err != nil {
-		return err
-	}
 
 	if err := s.initNamespaceReplicator(); err != nil {
 		return err
@@ -141,19 +144,6 @@ func (s *Server) handleEnterpriseNativeTLSConn(alpnProto string, conn net.Conn) 
 		return true
 	}
 	return false
-}
-
-func (s *Server) enterpriseStats() map[string]map[string]string {
-	var stats map[string]map[string]string
-
-	lstats := s.licenseStats()
-	if lstats != nil {
-		stats = make(map[string]map[string]string)
-
-		stats["license"] = lstats
-	}
-
-	return stats
 }
 
 func (s *Server) handleEnterpriseLeave() {
@@ -257,7 +247,7 @@ func (s *Server) revokeEnterpriseLeadership() error {
 
 func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
 	if entMeta.NamespaceOrDefault() != pbnamespace.DefaultName && entMeta.NamespaceOrDefault() != pbnamespace.WildcardName {
-		if err := s.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
+		if err := s.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
 			return err
 		}
 	}
@@ -276,7 +266,7 @@ func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) er
 		return errors.New("Cannot use a wildcard namespace with this endpoint")
 	}
 
-	return s.FeatureCheck(license.FeatureNamespaces, false, true)
+	return s.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
 }
 
 func addEnterpriseSerfTags(tags map[string]string) {

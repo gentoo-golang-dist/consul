@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
@@ -111,7 +112,8 @@ func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, libr
 		TemporaryLicensePackage: tmpPkg,
 	}
 
-	lmgr, err := licensemanager.NewLicenseManager(logger, &lcfg)
+	lmgr := licensemanager.New(logger, &lcfg)
+	err := lmgr.Configure("", nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +155,7 @@ func (a *Agent) register(serviceID string) error {
 // interval is == 0 this will run once and exit without leader election or
 // service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
-	go a.licenseManager.Start(shutdownCh)
+	go a.licenseManager.Run(&lib.StopChannelContext{StopCh: shutdownCh})
 	if !licensemanager.PerpetualTempLicense {
 		go a.licenseUpdater(shutdownCh)
 		if a.waitForLicense(shutdownCh) {

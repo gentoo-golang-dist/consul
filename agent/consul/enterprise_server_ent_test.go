@@ -27,6 +27,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) EnterpriseDeps {
+	t.Helper()
+
+	mgr := licensemanager.New(logger, &licensemanager.LicensingConfig{
+		ExpirationCheckInterval: time.Second * 30,
+	})
+
+	// TODO pull in license from env once temp licensing gets removed
+
+	require.NoError(t, mgr.Configure("", nil, nil))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go mgr.Run(ctx)
+
+	return EnterpriseDeps{
+		LicenseManager: mgr,
+	}
+}
+
 type MockCluster struct {
 	members []serf.Member
 }
@@ -187,19 +207,17 @@ func TestValidateEnterpriseRequest(t *testing.T) {
 
 	licenseConfig := licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
-		IsServer:                true,
-		ErrorFn:                 nil,
-		PropagateFn:             nil,
 		AdditionalPublicKey:     publicKey,
 	}
 
-	mgr, err := licensemanager.NewLicenseManager(hclog.NewNullLogger(), &licenseConfig)
+	mgr := licensemanager.New(hclog.NewNullLogger(), &licenseConfig)
+	err = mgr.Configure(withoutNamespacesSigned, nil, nil)
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go func() {
-		mgr.Start(ctx.Done())
+		mgr.Run(ctx)
 	}()
 
 	srv := Server{

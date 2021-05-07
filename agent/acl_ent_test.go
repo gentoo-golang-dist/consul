@@ -5,7 +5,6 @@ package agent
 import (
 	"testing"
 
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -15,12 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func (a *TestACLAgent) FeatureCheck(features license.Features, allowPrevious, emitLog bool) error {
-	return nil
-}
-
-func (a *TestACLAgent) License() (*license.License, error) {
-	return nil, nil
+func (a *TestACLAgent) NotifyLicenseUpdate() {
+	return
 }
 
 var (
