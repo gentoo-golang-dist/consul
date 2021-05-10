@@ -15,13 +15,26 @@ import (
 
 func init() {
 	registerCommand(structs.AreaRequestType, (*FSM).applyAreaOperation)
-	registerCommand(structs.LicenseRequestType, (*FSM).applyLicense)
-	registerCommand(structs.LicenseDeleteRequestType, (*FSM).applyLicenseDelete)
 	registerCommand(structs.NamespaceWriteRequestType, (*FSM).applyNamespaceWrite)
 	registerCommand(structs.NamespaceDeleteRequestType, (*FSM).applyNamespaceDelete)
 	registerCommand(structs.NamespaceDeletionStatusRequestType, (*FSM).applyNamespaceDeletionStatusUpdate)
 	registerCommand(structs.PartitionWriteRequestType, (*FSM).applyPartitionWrite)
 	registerCommand(structs.PartitionDeleteRequestType, (*FSM).applyPartitionDelete)
+
+	// These two are here to allow upgrades to work but essentially this will prevent
+	// Consul 1.10+ nodes from dealing with licenses in Raft
+	registerCommand(structs.LicenseRequestType, (*FSM).Noop)
+	registerCommand(structs.LicenseDeleteRequestType, (*FSM).Noop)
+}
+
+func (c *FSM) Noop(_ []byte, _ uint64) interface{} {
+	// this is explicitly not returning an error. If a node utilizing
+	// this noop version will have received the request it either is in
+	// the raft.db or is being sent from the leader which is not on the
+	// same version yet. In both situations there is no user request for
+	// which to setup the response and notify the user. In both of these
+	// the error would not go anywhere so why send it back.
+	return nil
 }
 
 func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
@@ -42,39 +55,6 @@ func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 		c.logger.Warn("Invalid Area operation", "operation", req.Op)
 		return fmt.Errorf("Invalid Area operation '%s'", req.Op)
 	}
-}
-
-func (c *FSM) applyLicense(buf []byte, index uint64) interface{} {
-	var req structs.LicenseSetRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	defer metrics.MeasureSince([]string{"fsm", "license"}, time.Now())
-
-	if req.CAS {
-		act, err := c.state.LicenseCAS(index, req.License.ModifyIndex, req.License)
-		if err != nil {
-			return err
-		}
-		return act
-	}
-	return c.state.LicenseSet(index, req.License)
-}
-
-func (c *FSM) applyLicenseDelete(buf []byte, index uint64) interface{} {
-	var req structs.LicenseDeleteRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	defer metrics.MeasureSince([]string{"fsm", "license", "delete"}, time.Now())
-
-	deleted, err := c.state.LicenseDelete(req.ModifyIndex)
-	if err != nil {
-		return err
-	}
-	return deleted
 }
 
 func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {

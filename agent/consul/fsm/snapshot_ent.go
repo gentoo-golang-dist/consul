@@ -25,10 +25,6 @@ func persistEnt(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) err
 		return err
 	}
 
-	if err := s.persistLicense(sink, encoder); err != nil {
-		return err
-	}
-
 	if err := s.persistNamespaces(sink, encoder); err != nil {
 		return err
 	}
@@ -65,33 +61,13 @@ func restoreArea(header *SnapshotHeader, restore *state.Restore, decoder *codec.
 	return nil
 }
 
-func (s *snapshot) persistLicense(sink raft.SnapshotSink, encoder *codec.Encoder) error {
-	lic, err := s.state.License()
-	if err != nil {
-		return err
-	}
-
-	if lic != nil {
-		if _, err := sink.Write([]byte{byte(structs.LicenseRequestType)}); err != nil {
-			return err
-		}
-		if err := encoder.Encode(lic); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
 func restoreLicense(header *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
 	var req structs.StoredLicense
 	if err := decoder.Decode(&req); err != nil {
 		return err
 	}
 
-	if err := restore.License(&req); err != nil {
-		return err
-	}
+	// we no longer restore the license but need to process it within the snapshot
 
 	return nil
 }

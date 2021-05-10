@@ -14,6 +14,8 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/go-msgpack/codec"
+	"github.com/hashicorp/raft"
 )
 
 func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
@@ -307,7 +309,6 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 }
 
 func TestFSM_SnapshotRestore_Ent(t *testing.T) {
-	t.Parallel()
 	req := require.New(t)
 	logger := testutil.Logger(t)
 	fsm, err := New(nil, logger)
@@ -319,13 +320,6 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 		PeerDatacenter: "dc2",
 	}
 	req.NoError(fsm.state.AreaSet(15, &area))
-
-	lic := structs.StoredLicense{
-		Valid:  true,
-		Signed: "this is not the license you are looking for",
-	}
-
-	req.NoError(fsm.state.LicenseSet(20, &lic))
 
 	req.NoError(fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
 		Name: "foo",
@@ -340,10 +334,35 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.NoError(err)
 	defer snap.Release()
 
+	// although license managed in the state store is going away we need to be able to restore
+	// snapshots that would have the license within it. This registers the persister to inject
+	// a license in the exact same manner as it would have done previously. In this way
+	// we can ensure that we will not panic on seeing "unknown" data whether the leader is
+	// on a newer version and is restoring an older snapshot or this is during an upgrade and
+	// the new nodes are receiving a snapshot from the leader to get caught up.
+	registerPersister(func(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) error {
+		lic := structs.StoredLicense{
+			Valid:  true,
+			Signed: "this is not the license you are looking for",
+		}
+
+		if _, err := sink.Write([]byte{byte(structs.LicenseRequestType)}); err != nil {
+			return err
+		}
+		if err := encoder.Encode(lic); err != nil {
+			return err
+		}
+		return nil
+	})
+
 	// Persist
 	buf := bytes.NewBuffer(nil)
 	sink := &MockSink{buf, false}
 	req.NoError(snap.Persist(sink))
+
+	// now "deregister" the latest persister so that we don't negatively impact other
+	// tests
+	persisters = persisters[0 : len(persisters)-1]
 
 	// Try to restore on a new FSM
 	fsm2, err := New(nil, logger)
@@ -357,13 +376,6 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.NoError(err)
 	req.Len(areas, 1)
 	req.Equal(areas[0], &area)
-
-	// Verify license is restored
-	_, licRestored, err := fsm2.state.License(nil)
-	req.NoError(err)
-	req.NotNil(licRestored)
-	req.True(licRestored.Valid)
-	req.Equal(lic.Signed, licRestored.Signed)
 
 	// Verify namespace is restored
 	_, nsRestored, err := fsm2.state.NamespaceRead(nil, state.Query{Value: "foo"})

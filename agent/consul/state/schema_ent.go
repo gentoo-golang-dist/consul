@@ -7,7 +7,6 @@ import "github.com/hashicorp/go-memdb"
 func withEnterpriseSchema(db *memdb.DBSchema) {
 	addTableSchemas(db,
 		areasTableSchema,
-		licenseTableSchema,
 		namespaceDeletionsTableSchema,
 		namespaceTableSchema,
 		partitionTableSchema,

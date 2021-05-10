@@ -9,9 +9,6 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/licensemanager"
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/go-memdb"
-	"golang.org/x/time/rate"
 )
 
 func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
@@ -52,7 +49,6 @@ func (s *Server) initLicensing() error {
 }
 
 func (s *Server) startLicensing() error {
-	go s.licenseMonitor()
 	go s.licenseCheck()
 	return nil
 }
@@ -90,46 +86,6 @@ func (ctx *serverShutdownCtx) Value(key interface{}) interface{} {
 	return nil
 }
 
-func (s *Server) licenseMonitor() {
-	limiter := rate.NewLimiter(rate.Limit(s.config.LicenseUpdateRate), s.config.LicenseUpdateBurst)
-	var ctx context.Context = &serverShutdownCtx{srv: s}
-
-	var lastLic string = ""
-	for {
-		if err := limiter.Wait(ctx); err != nil {
-			return
-		}
-
-		update, lic, err := s.waitForLicenseUpdate(lastLic)
-		if err != nil {
-			s.logger.Warn("License syncing error (will retry)", "error", err)
-			select {
-			case <-s.shutdownCh:
-				return
-			default:
-			}
-		}
-
-		if update {
-			if lic == nil {
-				_, err := s.licenseManager.ResetLicense()
-				if err != nil {
-					s.logger.Error("failed to reset the license", "error", err)
-				} else {
-					lastLic = ""
-				}
-			} else {
-				_, err := s.licenseManager.SetLicense(lic.Signed)
-				if err != nil {
-					s.logger.Error("failed to set the license", "error", err)
-				} else {
-					lastLic = lic.Signed
-				}
-			}
-		}
-	}
-}
-
 func (s *Server) licenseCheck() {
 	for {
 		select {
@@ -149,45 +105,7 @@ func (s *Server) licenseCheck() {
 	}
 }
 
-func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredLicense, error) {
-	state := s.fsm.State()
-	ws := memdb.NewWatchSet()
-	ws.Add(s.shutdownCh)
-	ws.Add(state.AbandonCh())
-	_, lic, err := state.License(ws)
-	if err != nil {
-		return false, nil, err
-	}
-
-	// This handles loading a license from the FSM after
-	// a restart of Consul
-	if lic != nil && lic.Signed != lastSigned {
-		return true, lic, nil
-	}
-
-	ws.Watch(nil)
-
-	// We need to use the new state here
-	_, lic2, err := s.fsm.State().License(ws)
-	if lic2 != nil && lic2.Signed != lastSigned {
-		return true, lic2, err
-	} else if lic2 == nil && lic != nil {
-		return true, nil, err
-	} else {
-		return false, nil, err
-	}
-}
-
 func (s *Server) licenseError(current *license.License, signedBlob string) {
-	if s.raft != nil && signedBlob != "" {
-		_, lic, err := s.fsm.State().License(nil)
-		if err == nil && lic != nil && lic.Signed != signedBlob {
-			lic.Valid = false
-			newReq := structs.LicenseSetRequest{License: lic, CAS: true}
-			s.raftApply(structs.LicenseRequestType, newReq)
-		}
-	}
-
 	if s.config.Shutdown != nil {
 		s.config.Shutdown()
 	}
@@ -196,6 +114,11 @@ func (s *Server) licenseError(current *license.License, signedBlob string) {
 
 func (s *Server) notifyLicenseUpdate() {
 	for name, segment := range s.LANSegments() {
+		if segment == nil {
+			// this WILL be the case when we are setting the initial license as we
+			// will not have initialized serf yet
+			continue
+		}
 		// serf event failure should not prevent the license manager from getting the new license
 		// it was applied to raft and just the user event failed. The other clients/servers should
 		// pick up the new license the next time they poll
@@ -209,26 +132,6 @@ func (s *Server) notifyLicenseUpdate() {
 }
 
 func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {
-	if s.raft == nil && s.serfLAN == nil {
-		return nil
-	}
-
-	_, licState, err := s.fsm.State().License(nil)
-	if err != nil {
-		return err
-	}
-
-	// have to check just set license against the fsm state to make sure
-	// we dont endlessly loop doing raftApply
-	if licState == nil || signedBlob != licState.Signed {
-		// update to raftApply and then send serf user events
-		newLicense := structs.StoredLicense{Valid: true, Signed: signedBlob}
-		newReq := structs.LicenseSetRequest{License: &newLicense, CAS: false}
-		_, err := s.raftApply(structs.LicenseRequestType, newReq)
-		if err != nil {
-			return err
-		}
-		s.notifyLicenseUpdate()
-	}
+	s.notifyLicenseUpdate()
 	return nil
 }

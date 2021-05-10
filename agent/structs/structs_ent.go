@@ -16,21 +16,22 @@ import (
 
 // Enterprise-only
 const (
-	LicenseRequestType                 MessageType = 64
-	NamespaceWriteRequestType                      = 65
-	NamespaceDeleteRequestType                     = 66
-	NamespaceDeletionStatusRequestType             = 67
-	LicenseDeleteRequestType                       = 68
-	PartitionWriteRequestType                      = 69
-	PartitionDeleteRequestType                     = 70
+	// LicenseRequestType still needs to be defined so that we can do in place upgrades and process snapshots
+	LicenseRequestType                 = 64
+	NamespaceWriteRequestType          = 65
+	NamespaceDeleteRequestType         = 66
+	NamespaceDeletionStatusRequestType = 67
+	// LicenseDeleteRequestType still needs to be defined so that we can do replacement upgrades where
+	// the old and new servers exist at the same time.
+	LicenseDeleteRequestType   = 68
+	PartitionWriteRequestType  = 69
+	PartitionDeleteRequestType = 70
 )
 
 var requestTypeEnterpriseStrings = map[MessageType]string{
-	LicenseRequestType:                 "License",
 	NamespaceWriteRequestType:          "Namespace",
 	NamespaceDeleteRequestType:         "NamespaceDelete",
 	NamespaceDeletionStatusRequestType: "NamespaceDeletionStatus",
-	LicenseDeleteRequestType:           "LicenseDelete",
 	PartitionWriteRequestType:          "Partition",
 	PartitionDeleteRequestType:         "PartitionDelete",
 }
