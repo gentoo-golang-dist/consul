@@ -1813,62 +1813,74 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 	}
 }
 
-func TestAgent_ServiceTokens_Namespaced(t *testing.T) {
-	t.Parallel()
-
+func TestState_ServiceTokens_Namespaced(t *testing.T) {
 	tokens := new(token.Store)
-	tokens.UpdateUserToken("default", token.TokenSourceConfig)
 	cfg := loadRuntimeConfig(t, `bind_addr = "127.0.0.1" data_dir = "dummy"`)
 	l := local.NewState(agent.LocalConfig(cfg), nil, tokens)
 	l.TriggerSyncChanges = func() {}
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	l.AddService(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, "")
+	id := structs.NewServiceID("redis", &fooMeta)
 
-	// Returns default when no token is set
-	if token := l.ServiceToken(structs.NewServiceID("redis", &fooMeta)); token != "default" {
-		t.Fatalf("bad: %s", token)
-	}
+	t.Run("defaults to empty string", func(t *testing.T) {
+		require.Equal(t, "", l.ServiceToken(id))
+	})
 
-	// Returns configured token when one is set
-	l.AddService(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, "abc123")
-	if token := l.ServiceToken(structs.NewServiceID("redis", &fooMeta)); token != "abc123" {
-		t.Fatalf("bad: %s", token)
-	}
+	t.Run("empty string when there is no token", func(t *testing.T) {
+		err := l.AddService(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, "")
+		require.NoError(t, err)
 
-	// Keeps token around for the delete
-	l.RemoveService(structs.NewServiceID("redis", &fooMeta))
-	if token := l.ServiceToken(structs.NewServiceID("redis", &fooMeta)); token != "abc123" {
-		t.Fatalf("bad: %s", token)
-	}
+		require.Equal(t, "", l.ServiceToken(id))
+	})
+
+	t.Run("returns configured token", func(t *testing.T) {
+		err := l.AddService(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, "abc123")
+		require.NoError(t, err)
+
+		require.Equal(t, "abc123", l.ServiceToken(id))
+	})
+
+	t.Run("RemoveService keeps token around for the delete", func(t *testing.T) {
+		err := l.RemoveService(id)
+		require.NoError(t, err)
+
+		require.Equal(t, "abc123", l.ServiceToken(id))
+	})
 }
 
-func TestAgent_CheckTokens_Namespaced(t *testing.T) {
-	t.Parallel()
-
+func TestState_CheckTokens_Namespaced(t *testing.T) {
 	tokens := new(token.Store)
-	tokens.UpdateUserToken("default", token.TokenSourceConfig)
 	cfg := loadRuntimeConfig(t, `bind_addr = "127.0.0.1" data_dir = "dummy"`)
 	l := local.NewState(agent.LocalConfig(cfg), nil, tokens)
 	l.TriggerSyncChanges = func() {}
 
-	// Returns default when no token is set
-	l.AddCheck(&structs.HealthCheck{CheckID: "mem"}, "")
-	if token := l.CheckToken(structs.NewCheckID("mem", nil)); token != "default" {
-		t.Fatalf("bad: %s", token)
-	}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	id := structs.NewCheckID("mem", &fooMeta)
 
-	// Returns configured token
-	l.AddCheck(&structs.HealthCheck{CheckID: "mem"}, "abc123")
-	if token := l.CheckToken(structs.NewCheckID("mem", nil)); token != "abc123" {
-		t.Fatalf("bad: %s", token)
-	}
+	t.Run("defaults to empty string", func(t *testing.T) {
+		require.Equal(t, "", l.CheckToken(id))
+	})
 
-	// Keeps token around for the delete
-	l.RemoveCheck(structs.NewCheckID("mem", nil))
-	if token := l.CheckToken(structs.NewCheckID("mem", nil)); token != "abc123" {
-		t.Fatalf("bad: %s", token)
-	}
+	t.Run("empty string when there is no token", func(t *testing.T) {
+		err := l.AddCheck(&structs.HealthCheck{CheckID: "mem", EnterpriseMeta: fooMeta}, "")
+		require.NoError(t, err)
+
+		require.Equal(t, "", l.CheckToken(id))
+	})
+
+	t.Run("returns configured token", func(t *testing.T) {
+		err := l.AddCheck(&structs.HealthCheck{CheckID: "mem", EnterpriseMeta: fooMeta}, "abc123")
+		require.NoError(t, err)
+
+		require.Equal(t, "abc123", l.CheckToken(id))
+	})
+
+	t.Run("RemoveCheck keeps token around for the delete", func(t *testing.T) {
+		err := l.RemoveCheck(id)
+		require.NoError(t, err)
+
+		require.Equal(t, "abc123", l.CheckToken(id))
+	})
 }
 
 func TestAgent_CheckCriticalTime_Namespaced(t *testing.T) {
