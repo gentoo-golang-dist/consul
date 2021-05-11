@@ -40,6 +40,9 @@ const (
 	// Audit Logging
 	FeatureAuditLogging
 
+	// Admin Partitions
+	FeatureAdminPartitions
+
 	// Should always be last, add features above
 	numOfFeatures uint = iota
 )
@@ -65,6 +68,8 @@ func (f Features) String() string {
 		return "SSO"
 	case FeatureAuditLogging:
 		return "Audit Logging"
+	case FeatureAdminPartitions:
+		return "Admin Partitions"
 	default:
 		return "Unknown"
 	}

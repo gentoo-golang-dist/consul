@@ -87,7 +87,7 @@ func (m Module) Features() Features {
 		return FeatureReadScalability | FeatureNetworkSegments | FeatureAdvancedFederation | FeatureRedundancyZone
 
 	case ModuleGovernanceAndPolicy:
-		return FeatureNamespaces | FeatureSSO | FeatureAuditLogging
+		return FeatureNamespaces | FeatureSSO | FeatureAuditLogging | FeatureAdminPartitions
 
 	default:
 		return FeatureNone
