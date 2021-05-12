@@ -34,7 +34,6 @@ require (
 	github.com/hashicorp/consul-licensing v0.0.4
 	github.com/hashicorp/consul/api v1.8.0
 	github.com/hashicorp/consul/sdk v0.7.0
-	github.com/hashicorp/errwrap v1.0.0
 	github.com/hashicorp/eventlogger v0.0.0-20200324143450-f52a74294b17
 	github.com/hashicorp/go-bexpr v0.1.2
 	github.com/hashicorp/go-checkpoint v0.5.0
