@@ -60,7 +60,6 @@ type Backend interface {
 // TODO: maybe also remove the max index return value?
 type Store interface {
 	PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error)
-	PartitionWrite(idx uint64, ns *pbpartition.AdminPartition) error
 	PartitionList() (uint64, []*pbpartition.AdminPartition, error)
 
 	ACLStore
@@ -236,8 +235,8 @@ func (s *Server) Delete(
 		return nil, err
 	}
 	if existing == nil || (existing.DeletedAt != nil && !existing.DeletedAt.IsZero()) {
-		// return early when the Namespace doesn't exist or is already marked for deletion.
-		return nil, nil
+		// return early when the Partition doesn't exist or is already marked for deletion.
+		return &types.Empty{}, nil
 	}
 
 	deletionTime := time.Now().UTC()

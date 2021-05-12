@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
@@ -40,45 +41,30 @@ const (
 )
 
 func TestPartitionBackend_Read(t *testing.T) {
-	server, _, conn := newTestServer(t, nil)
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	_, conn := newTestBackend(t, nil)
 	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
 
 	req := pbpartition.PartitionReadRequest{
 		Name: "foo",
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
-	resp, err := client.Read(ctx, &req)
-	require.NoError(t, err)
-	require.Equal(t, resp.Partition.Description, "asdf")
-}
-
-func TestPartitionBackend_Read_ACLDeny(t *testing.T) {
-	server, _, conn := newTestServerWithACLs(t)
-	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
-
-	// Read with anonymous token, should fail
-	req := pbpartition.PartitionReadRequest{
-		Name: "foo",
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	t.Cleanup(cancel)
-	_, err := client.Read(ctx, &req)
-	require.Error(t, err)
-
-	// Use a token with operator read, should succeed
-	req.Token = testTokenOperatorReadSecret
 	resp, err := client.Read(ctx, &req)
 	require.NoError(t, err)
 	require.Equal(t, resp.Partition.Description, "asdf")
 }
 
 func TestPartitionBackend_Write(t *testing.T) {
-	server, backend, conn := newTestServer(t, nil)
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	backend, conn := newTestBackend(t, nil)
 	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
 
 	req := pbpartition.PartitionWriteRequest{
 		Partition: pbpartition.AdminPartition{
@@ -96,37 +82,13 @@ func TestPartitionBackend_Write(t *testing.T) {
 	require.Equal(t, partition.Description, "updated")
 }
 
-func TestPartitionBackend_Write_ACLDeny(t *testing.T) {
-	server, backend, conn := newTestServerWithACLs(t)
-	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
-
-	// Write with anonymous token, should fail
-	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
-			Name:        "foo",
-			Description: "updated-acl",
-		},
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	t.Cleanup(cancel)
-	_, err := client.Write(ctx, &req)
-	require.Error(t, err)
-
-	// Use a token with operator write, should succeed
-	req.Token = testTokenOperatorWriteSecret
-	_, err = client.Write(ctx, &req)
-	require.NoError(t, err)
-
-	_, partition, err := backend.Store().PartitionRead("foo")
-	require.NoError(t, err)
-	require.Equal(t, partition.Description, "updated-acl")
-}
-
 func TestPartitionBackend_Delete(t *testing.T) {
-	server, backend, conn := newTestServer(t, nil)
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	backend, conn := newTestBackend(t, nil)
 	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
 
 	req := pbpartition.PartitionDeleteRequest{
 		Name: "foo",
@@ -134,30 +96,6 @@ func TestPartitionBackend_Delete(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	_, err := client.Delete(ctx, &req)
-	require.NoError(t, err)
-
-	_, partition, err := backend.Store().PartitionRead("foo")
-	require.NoError(t, err)
-	require.False(t, partition.IsActive())
-}
-
-func TestPartitionBackend_Delete_ACLDeny(t *testing.T) {
-	server, backend, conn := newTestServerWithACLs(t)
-	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
-
-	// Delete with anonymous token, should fail
-	req := pbpartition.PartitionDeleteRequest{
-		Name: "foo",
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	t.Cleanup(cancel)
-	_, err := client.Delete(ctx, &req)
-	require.Error(t, err)
-
-	// Use a token with operator write, should succeed
-	req.Token = testTokenOperatorWriteSecret
-	_, err = client.Delete(ctx, &req)
 	require.NoError(t, err)
 
 	_, partition, err := backend.Store().PartitionRead("foo")
@@ -166,43 +104,117 @@ func TestPartitionBackend_Delete_ACLDeny(t *testing.T) {
 }
 
 func TestPartitionBackend_List(t *testing.T) {
-	server, _, conn := newTestServer(t, nil)
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	_, conn := newTestBackend(t, nil)
 	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
 
 	req := pbpartition.PartitionListRequest{}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	resp, err := client.List(ctx, &req)
 	require.NoError(t, err)
-	require.Len(t, resp.Partitions, 2)
+	require.Len(t, resp.Partitions, 3)
 	require.Equal(t, resp.Partitions[0].Name, "bar")
-	require.Equal(t, resp.Partitions[1].Name, "foo")
+	require.Equal(t, resp.Partitions[1].Name, "baz")
+	require.Equal(t, resp.Partitions[2].Name, "foo")
 }
 
-func TestPartitionBackend_List_ACLDeny(t *testing.T) {
-	server, _, conn := newTestServerWithACLs(t)
-	client := pbpartition.NewPartitionServiceClient(conn)
-	defer server.Shutdown()
+func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 
-	// List with anonymous token, should fail
-	req := pbpartition.PartitionListRequest{}
+	backend, conn := newTestServerWithACLs(t)
+	client := pbpartition.NewPartitionServiceClient(conn)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
-	_, err := client.List(ctx, &req)
-	require.Error(t, err)
 
-	// Use a token with operator read, should succeed
-	req.Token = testTokenOperatorReadSecret
-	resp, err := client.List(ctx, &req)
-	require.NoError(t, err)
-	require.Len(t, resp.Partitions, 2)
-	require.Equal(t, resp.Partitions[0].Name, "bar")
-	require.Equal(t, resp.Partitions[1].Name, "foo")
+	t.Run("read-deny", func(t *testing.T) {
+		req := pbpartition.PartitionReadRequest{
+			Name: "foo",
+		}
+		_, err := client.Read(ctx, &req)
+		testutil.RequireErrorContains(t, err, acl.ErrPermissionDenied.Error())
+	})
+	t.Run("read-allow", func(t *testing.T) {
+		req := pbpartition.PartitionReadRequest{
+			Name:        "foo",
+			ReadRequest: pbcommon.ReadRequest{Token: testTokenOperatorReadSecret},
+		}
+		resp, err := client.Read(ctx, &req)
+		require.NoError(t, err)
+		require.Equal(t, resp.Partition.Description, "asdf")
+	})
+
+	t.Run("write-deny", func(t *testing.T) {
+		req := pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name:        "foo",
+				Description: "updated-acl",
+			},
+		}
+		_, err := client.Write(ctx, &req)
+		testutil.RequireErrorContains(t, err, acl.ErrPermissionDenied.Error())
+	})
+	t.Run("write-allow", func(t *testing.T) {
+		req := pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name:        "foo",
+				Description: "updated-acl",
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		_, err := client.Write(ctx, &req)
+		require.NoError(t, err)
+
+		_, partition, err := backend.Store().PartitionRead("foo")
+		require.NoError(t, err)
+		require.Equal(t, partition.Description, "updated-acl")
+	})
+
+	t.Run("delete-deny", func(t *testing.T) {
+		req := pbpartition.PartitionDeleteRequest{
+			Name: "foo",
+		}
+		_, err := client.Delete(ctx, &req)
+		testutil.RequireErrorContains(t, err, acl.ErrPermissionDenied.Error())
+	})
+	t.Run("delete-allow", func(t *testing.T) {
+		req := pbpartition.PartitionDeleteRequest{
+			Name:         "foo",
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		_, err := client.Delete(ctx, &req)
+		require.NoError(t, err)
+
+		_, partition, err := backend.Store().PartitionRead("foo")
+		require.NoError(t, err)
+		require.False(t, partition.IsActive())
+	})
+
+	t.Run("list-deny", func(t *testing.T) {
+		req := pbpartition.PartitionListRequest{}
+		_, err := client.List(ctx, &req)
+		testutil.RequireErrorContains(t, err, acl.ErrPermissionDenied.Error())
+	})
+	t.Run("list-allow", func(t *testing.T) {
+		req := pbpartition.PartitionListRequest{
+			ReadRequest: pbcommon.ReadRequest{Token: testTokenOperatorReadSecret},
+		}
+		resp, err := client.List(ctx, &req)
+		require.NoError(t, err)
+		require.Len(t, resp.Partitions, 3)
+		require.Equal(t, resp.Partitions[0].Name, "bar")
+		require.Equal(t, resp.Partitions[1].Name, "baz")
+		require.Equal(t, resp.Partitions[2].Name, "foo")
+	})
 }
 
-func newTestServerWithACLs(t *testing.T) (*consul.Server, partition.Backend, *gogrpc.ClientConn) {
-	server, backend, conn := newTestServer(t, func(conf *consul.Config) {
+func newTestServerWithACLs(t *testing.T) (partition.Backend, *gogrpc.ClientConn) {
+	backend, conn := newTestBackend(t, func(conf *consul.Config) {
 		conf.ACLDatacenter = "dc1"
 		conf.ACLsEnabled = true
 		conf.ACLMasterToken = testPartitionRootToken
@@ -251,10 +263,10 @@ func newTestServerWithACLs(t *testing.T) (*consul.Server, partition.Backend, *go
 	}
 	require.NoError(t, store.ACLTokenBatchSet(101, tokens, state.ACLTokenSetOptions{}))
 
-	return server, backend, conn
+	return backend, conn
 }
 
-func newTestServer(t *testing.T, cb func(conf *consul.Config)) (*consul.Server, partition.Backend, *gogrpc.ClientConn) {
+func newTestBackend(t *testing.T, cb func(conf *consul.Config)) (partition.Backend, *gogrpc.ClientConn) {
 	conf := consul.DefaultConfig()
 	dir := testutil.TempDir(t, "consul")
 
@@ -277,6 +289,9 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) (*consul.Server, 
 
 	server, err := consul.NewServer(conf, newDefaultDeps(t, conf))
 	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, server.Shutdown())
+	})
 
 	testrpc.WaitForLeader(t, server.RPC, "dc1")
 
@@ -310,12 +325,12 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) (*consul.Server, 
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.Close() })
 
-	createTestPartitions(t, backend.Store())
+	createTestPartitions(t, server.FSM().State())
 
-	return server, backend, conn
+	return backend, conn
 }
 
-func createTestPartitions(t *testing.T, store partition.Store) {
+func createTestPartitions(t *testing.T, store *state.Store) {
 	require.NoError(t, store.PartitionWrite(10, &pbpartition.AdminPartition{
 		Name:        "foo",
 		Description: "asdf",
@@ -323,6 +338,10 @@ func createTestPartitions(t *testing.T, store partition.Store) {
 	require.NoError(t, store.PartitionWrite(11, &pbpartition.AdminPartition{
 		Name:        "bar",
 		Description: "qwer",
+	}))
+	require.NoError(t, store.PartitionWrite(12, &pbpartition.AdminPartition{
+		Name:        "baz",
+		Description: "zxcv",
 	}))
 }
 
