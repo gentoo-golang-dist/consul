@@ -1,4 +1,4 @@
-//+build consulent
+// +build consulent
 
 package consul
 
