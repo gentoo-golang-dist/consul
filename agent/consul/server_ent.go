@@ -35,7 +35,7 @@ func (s *Server) removeFailedNodeEnterprise(remove func(*serf.Serf, string) erro
 
 func (s *Server) registerEnterpriseGRPCServices(deps Deps, srv *grpc.Server) {
 	pbpartition.RegisterPartitionServiceServer(srv, &partition.Service{
-		Backend: NewPartitionBackend(s),
+		Backend: NewPartitionBackend(s, deps.GRPCConnPool),
 		Logger:  deps.Logger.Named("grpc-api.partition"),
 	})
 }
