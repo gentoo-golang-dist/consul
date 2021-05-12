@@ -33,12 +33,12 @@ func (b *partitionBackend) FeatureCheck(features license.Features) error {
 }
 
 func (b *partitionBackend) ServersSupportPartitions() bool {
-	panic("implement me")
+	// TODO(partitions)
+	return true
 }
 
 func (b *partitionBackend) ForwardToLeader(f func(*grpc.ClientConn) error) (handled bool, err error) {
-	// TODO: implement
-	//panic("implement me")
+	// TODO(partitions)
 	return false, nil
 }
 
@@ -62,27 +62,13 @@ type partitionApply struct {
 }
 
 func (a *partitionApply) Write(req *pbpartition.PartitionWriteRequest) error {
-	resp, err := a.srv.raftApplyProtobuf(structs.PartitionWriteRequestType, req)
-	if err != nil {
-		return err
-	}
-	// TODO: handle this in raftApply ?
-	if err, ok := resp.(error); ok {
-		return err
-	}
-	return nil
+	_, err := a.srv.raftApplyProtobuf(structs.PartitionWriteRequestType, req)
+	return err
 }
 
 func (a *partitionApply) Delete(req *pbpartition.PartitionDeleteRequest) error {
-	resp, err := a.srv.raftApplyProtobuf(structs.PartitionDeleteRequestType, req)
-	if err != nil {
-		return err
-	}
-	// TODO: handle this in raftApply ?
-	if err, ok := resp.(error); ok {
-		return err
-	}
-	return nil
+	_, err := a.srv.raftApplyProtobuf(structs.PartitionDeleteRequestType, req)
+	return err
 }
 
 func (a *partitionApply) NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error) {

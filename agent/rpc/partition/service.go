@@ -83,8 +83,7 @@ func (s *Server) Read(
 	req *pbpartition.PartitionReadRequest,
 ) (*pbpartition.PartitionResponse, error) {
 	// Only warn for expiration of a read request
-	// TODO(partitions): update to the correct feature name
-	_ = s.Backend.FeatureCheck(license.FeatureNamespaces)
+	_ = s.Backend.FeatureCheck(license.FeatureAdminPartitions)
 
 	if req.RequireConsistent {
 		var resp *pbpartition.PartitionResponse
@@ -127,8 +126,7 @@ func (s *Server) Write(
 	ctx context.Context,
 	req *pbpartition.PartitionWriteRequest,
 ) (*pbpartition.AdminPartition, error) {
-	// TODO(partitions): update to the correct feature name
-	if err := s.Backend.FeatureCheck(license.FeatureNamespaces); err != nil {
+	if err := s.Backend.FeatureCheck(license.FeatureAdminPartitions); err != nil {
 		return nil, err
 	}
 
@@ -202,8 +200,7 @@ func (s *Server) Delete(
 	ctx context.Context,
 	req *pbpartition.PartitionDeleteRequest,
 ) (*types.Empty, error) {
-	// TODO(partitions): update to the correct feature name
-	if err := s.Backend.FeatureCheck(license.FeatureNamespaces); err != nil {
+	if err := s.Backend.FeatureCheck(license.FeatureAdminPartitions); err != nil {
 		return nil, err
 	}
 
@@ -265,8 +262,7 @@ func (s *Server) List(
 	req *pbpartition.PartitionListRequest,
 ) (*pbpartition.PartitionListResponse, error) {
 	// Only warn for expiration of a read request
-	// TODO(partitions): update to the correct feature name
-	_ = s.Backend.FeatureCheck(license.FeatureNamespaces)
+	_ = s.Backend.FeatureCheck(license.FeatureAdminPartitions)
 
 	if req.RequireConsistent {
 		var resp *pbpartition.PartitionListResponse
