@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	defaultTimeout = 100 * time.Millisecond
+	defaultTimeout = 10 * time.Second
 )
 
 // RPCPing uses a provided pooler to send out a RPC Ping.
