@@ -7,5 +7,6 @@ import (
 )
 
 type EnterpriseDeps struct {
-	LicenseManager *licensemanager.LicenseManager
+	LicenseManager  *licensemanager.LicenseManager
+	LicenseUpdateCh chan struct{}
 }

@@ -23,6 +23,10 @@ references:
     yarn: &YARN_CACHE_KEY consul-ui-v4-{{ checksum "ui/yarn.lock" }}
     rubygem: &RUBYGEM_CACHE_KEY static-site-gems-v1-{{ checksum "Gemfile.lock" }}
 
+  consul_exec_contexts: &consul_exec_contexts
+    - team-consul
+    - consul-enterprise-licensing
+
   environment: &ENVIRONMENT
     TEST_RESULTS_DIR: *TEST_RESULTS_DIR
     EMAIL: noreply@hashicorp.com
@@ -1384,16 +1388,22 @@ workflows:
       - check-generated-protobuf: *filter-ignore-non-go-branches
       - lint-consul-retry: *filter-ignore-non-go-branches
       - lint: *filter-ignore-non-go-branches
-      - test-connect-ca-providers: *filter-ignore-non-go-branches
+      - test-connect-ca-providers:
+          <<: *filter-ignore-non-go-branches
+          context: *consul_exec_contexts
       - dev-build: *filter-ignore-non-go-branches
       - go-test:
-          context: team-consul
+          context: *consul_exec_contexts
           requires: [dev-build]
       - go-test-api:
-          context: team-consul
+          context: *consul_exec_contexts
           requires: [dev-build]
-      - go-test-race: *filter-ignore-non-go-branches
-      - go-test-sdk: *filter-ignore-non-go-branches
+      - go-test-race:
+          <<: *filter-ignore-non-go-branches
+          context: *consul_exec_contexts
+      - go-test-sdk:
+          <<: *filter-ignore-non-go-branches
+          context: *consul_exec_contexts
   build-distros:
     unless: << pipeline.parameters.trigger-load-test >>
     jobs:
@@ -1461,35 +1471,35 @@ workflows:
       - dev-upload-docker:
           <<: *dev-upload
       - nomad-integration-main:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - nomad-integration-0_8:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - envoy-integration-test-1_15_5:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - envoy-integration-test-1_15_5-v2compat:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - envoy-integration-test-1_16_4:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - envoy-integration-test-1_16_4-v2compat:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - envoy-integration-test-1_17_3:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
       - envoy-integration-test-1_18_3:
-          context: team-consul
+          context: *consul_exec_contexts
           requires:
             - dev-build
 

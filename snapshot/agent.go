@@ -113,7 +113,7 @@ func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, libr
 	}
 
 	lmgr := licensemanager.New(logger, &lcfg)
-	err := lmgr.Configure("", nil, nil)
+	_, err := lmgr.Configure("", nil, nil)
 	if err != nil {
 		return nil, err
 	}

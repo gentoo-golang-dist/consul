@@ -406,7 +406,8 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 	})
 
 	// TODO pull in license from env once temp licensing gets removed
-	require.NoError(t, mgr.Configure("", nil, nil))
+	_, err = mgr.Configure("", nil, nil)
+	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)

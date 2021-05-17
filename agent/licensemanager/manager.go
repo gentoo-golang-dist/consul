@@ -151,16 +151,16 @@ func New(logger hclog.Logger, conf *LicensingConfig) *LicenseManager {
 
 // Configure sets up the initial license and the callbacks needed for operation. This method is NOT safe
 // to call multiple times nor safe to call concurrently
-func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, updateFn UpdateFunc) error {
+func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, updateFn UpdateFunc) (*license.License, error) {
 	if mgr.configured {
-		return fmt.Errorf("already configured")
+		return nil, fmt.Errorf("already configured")
 	}
 
 	var tempKey ed25519.PublicKey
 	if initialLicense == "" {
 		publicKey, signedTemp, err := tempLicense(mgr.config.TemporaryLicensePackage, temporaryServerLicenseDuration)
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		tempKey = publicKey
@@ -181,7 +181,11 @@ func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, u
 	mgr.errorFn = errorFn
 	mgr.updateFn = updateFn
 
-	return mgr.setupWatcher(initialLicense, keys)
+	if err := mgr.setupWatcher(initialLicense, keys); err != nil {
+		return nil, err
+	}
+
+	return mgr.license, nil
 }
 
 func (mgr *LicenseManager) Run(ctx context.Context) {
