@@ -22,14 +22,14 @@ import (
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
-// Server implements pbpartition.PartitionService to provide RPC operations for managing
+// Service implements pbpartition.PartitionService to provide RPC operations for managing
 // partitions.
-type Server struct {
+type Service struct {
 	Backend Backend
 	Logger  hclog.Logger
 }
 
-var _ pbpartition.PartitionServiceServer = (*Server)(nil)
+var _ pbpartition.PartitionServiceServer = (*Service)(nil)
 
 type Backend interface {
 	// FeatureCheck if the features are allowed by the license. Returns an error
@@ -54,10 +54,6 @@ type Backend interface {
 }
 
 // Store provides a read-only interface for querying Partition data.
-//
-// TODO: probably remove the WatchSet arguments in state.Store, since we don't
-// need those anymore. I think they may have only been used for blocking queries.
-// TODO: maybe also remove the max index return value?
 type Store interface {
 	PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error)
 	PartitionList() (uint64, []*pbpartition.AdminPartition, error)
@@ -77,7 +73,7 @@ type Apply interface {
 	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
 }
 
-func (s *Server) Read(
+func (s *Service) Read(
 	ctx context.Context,
 	req *pbpartition.PartitionReadRequest,
 ) (*pbpartition.PartitionResponse, error) {
@@ -121,7 +117,7 @@ func (s *Server) Read(
 
 var errFeatureNotAvailable = fmt.Errorf("admin partitions are not available until all servers in the datacenter supports the feature")
 
-func (s *Server) Write(
+func (s *Service) Write(
 	ctx context.Context,
 	req *pbpartition.PartitionWriteRequest,
 ) (*pbpartition.AdminPartition, error) {
@@ -195,7 +191,7 @@ func (s *Server) Write(
 	return partition, nil
 }
 
-func (s *Server) Delete(
+func (s *Service) Delete(
 	ctx context.Context,
 	req *pbpartition.PartitionDeleteRequest,
 ) (*types.Empty, error) {
@@ -256,7 +252,7 @@ func (s *Server) Delete(
 	return &types.Empty{}, err
 }
 
-func (s *Server) List(
+func (s *Service) List(
 	ctx context.Context,
 	req *pbpartition.PartitionListRequest,
 ) (*pbpartition.PartitionListResponse, error) {

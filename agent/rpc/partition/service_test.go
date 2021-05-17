@@ -9,6 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-uuid"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
+	gogrpc "google.golang.org/grpc"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -23,11 +29,6 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/tlsutil"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-uuid"
-	"github.com/stretchr/testify/require"
-	"golang.org/x/sync/errgroup"
-	gogrpc "google.golang.org/grpc"
 )
 
 const (
@@ -296,7 +297,7 @@ func newTestBackend(t *testing.T, cb func(conf *consul.Config)) (partition.Backe
 	testrpc.WaitForLeader(t, server.RPC, "dc1")
 
 	backend := consul.NewPartitionBackend(server)
-	handler := &partition.Server{Backend: backend, Logger: hclog.New(nil)}
+	handler := &partition.Service{Backend: backend, Logger: hclog.New(nil)}
 
 	grpcServer := gogrpc.NewServer()
 	pbpartition.RegisterPartitionServiceServer(grpcServer, handler)
