@@ -31,27 +31,15 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-const (
-	testPolicyOperatorReadID  = "43fed171-ad1d-4d3b-9df3-c99c1c835c37"
-	testPolicyOperatorWriteID = "cddb0821-e720-4411-bbdd-cc62ce417eac"
-
-	testTokenOperatorReadSecret  = "9a83c138-a0c7-40f1-89fa-6acf9acd78f5"
-	testTokenOperatorWriteSecret = "91f90a41-0840-4afe-b615-68745f9e16c1"
-
-	testPartitionRootToken = "dea446ab-9483-452e-8c09-a130a14ca598"
-)
-
 func TestPartitionBackend_Read(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
-	_, conn := newTestBackend(t, nil)
-	client := pbpartition.NewPartitionServiceClient(conn)
+	s := newTestServer(t, nil)
+	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
-	req := pbpartition.PartitionReadRequest{
-		Name: "foo",
-	}
+	req := pbpartition.PartitionReadRequest{Name: "foo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	resp, err := client.Read(ctx, &req)
@@ -64,8 +52,8 @@ func TestPartitionBackend_Write(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	backend, conn := newTestBackend(t, nil)
-	client := pbpartition.NewPartitionServiceClient(conn)
+	s := newTestServer(t, nil)
+	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
 	req := pbpartition.PartitionWriteRequest{
 		Partition: pbpartition.AdminPartition{
@@ -78,7 +66,7 @@ func TestPartitionBackend_Write(t *testing.T) {
 	_, err := client.Write(ctx, &req)
 	require.NoError(t, err)
 
-	_, partition, err := backend.Store().PartitionRead("foo")
+	_, partition, err := s.Backend.Store().PartitionRead("foo")
 	require.NoError(t, err)
 	require.Equal(t, partition.Description, "updated")
 }
@@ -88,8 +76,8 @@ func TestPartitionBackend_Delete(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	backend, conn := newTestBackend(t, nil)
-	client := pbpartition.NewPartitionServiceClient(conn)
+	s := newTestServer(t, nil)
+	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
 	req := pbpartition.PartitionDeleteRequest{
 		Name: "foo",
@@ -99,7 +87,7 @@ func TestPartitionBackend_Delete(t *testing.T) {
 	_, err := client.Delete(ctx, &req)
 	require.NoError(t, err)
 
-	_, partition, err := backend.Store().PartitionRead("foo")
+	_, partition, err := s.Backend.Store().PartitionRead("foo")
 	require.NoError(t, err)
 	require.False(t, partition.IsActive())
 }
@@ -109,8 +97,8 @@ func TestPartitionBackend_List(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	_, conn := newTestBackend(t, nil)
-	client := pbpartition.NewPartitionServiceClient(conn)
+	s := newTestServer(t, nil)
+	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
 	req := pbpartition.PartitionListRequest{}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -123,13 +111,23 @@ func TestPartitionBackend_List(t *testing.T) {
 	require.Equal(t, resp.Partitions[2].Name, "foo")
 }
 
+const (
+	testPolicyOperatorReadID  = "43fed171-ad1d-4d3b-9df3-c99c1c835c37"
+	testPolicyOperatorWriteID = "cddb0821-e720-4411-bbdd-cc62ce417eac"
+
+	testTokenOperatorReadSecret  = "9a83c138-a0c7-40f1-89fa-6acf9acd78f5"
+	testTokenOperatorWriteSecret = "91f90a41-0840-4afe-b615-68745f9e16c1"
+
+	testPartitionRootToken = "dea446ab-9483-452e-8c09-a130a14ca598"
+)
+
 func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
-	backend, conn := newTestServerWithACLs(t)
-	client := pbpartition.NewPartitionServiceClient(conn)
+	s := newTestServerWithACLs(t)
+	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 
@@ -171,7 +169,7 @@ func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		_, err := client.Write(ctx, &req)
 		require.NoError(t, err)
 
-		_, partition, err := backend.Store().PartitionRead("foo")
+		_, partition, err := s.Backend.Store().PartitionRead("foo")
 		require.NoError(t, err)
 		require.Equal(t, partition.Description, "updated-acl")
 	})
@@ -191,7 +189,7 @@ func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		_, err := client.Delete(ctx, &req)
 		require.NoError(t, err)
 
-		_, partition, err := backend.Store().PartitionRead("foo")
+		_, partition, err := s.Backend.Store().PartitionRead("foo")
 		require.NoError(t, err)
 		require.False(t, partition.IsActive())
 	})
@@ -207,15 +205,16 @@ func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		}
 		resp, err := client.List(ctx, &req)
 		require.NoError(t, err)
-		require.Len(t, resp.Partitions, 3)
+		// Only 2 , because foo is deleted above.
+		require.Len(t, resp.Partitions, 2)
 		require.Equal(t, resp.Partitions[0].Name, "bar")
 		require.Equal(t, resp.Partitions[1].Name, "baz")
-		require.Equal(t, resp.Partitions[2].Name, "foo")
 	})
 }
 
-func newTestServerWithACLs(t *testing.T) (partition.Backend, *gogrpc.ClientConn) {
-	backend, conn := newTestBackend(t, func(conf *consul.Config) {
+func newTestServerWithACLs(t *testing.T) testServer {
+	t.Helper()
+	s := newTestServer(t, func(conf *consul.Config) {
 		conf.ACLDatacenter = "dc1"
 		conf.ACLsEnabled = true
 		conf.ACLMasterToken = testPartitionRootToken
@@ -223,7 +222,7 @@ func newTestServerWithACLs(t *testing.T) (partition.Backend, *gogrpc.ClientConn)
 		conf.Build = "1.7.0"
 	})
 
-	store := backend.Store()
+	store := s.Server.FSM().State()
 	policies := structs.ACLPolicies{
 		{
 			ID:     testPolicyOperatorReadID,
@@ -263,11 +262,11 @@ func newTestServerWithACLs(t *testing.T) (partition.Backend, *gogrpc.ClientConn)
 		},
 	}
 	require.NoError(t, store.ACLTokenBatchSet(101, tokens, state.ACLTokenSetOptions{}))
-
-	return backend, conn
+	return s
 }
 
-func newTestBackend(t *testing.T, cb func(conf *consul.Config)) (partition.Backend, *gogrpc.ClientConn) {
+func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
+	t.Helper()
 	conf := consul.DefaultConfig()
 	dir := testutil.TempDir(t, "consul")
 
@@ -319,16 +318,30 @@ func newTestBackend(t *testing.T, cb func(conf *consul.Config)) (partition.Backe
 		}
 	})
 
+	createTestPartitions(t, server.FSM().State())
+
+	return testServer{
+		Backend: backend,
+		Server:  server,
+		Addr:    lis.Addr(),
+	}
+}
+
+type testServer struct {
+	Backend partition.Backend
+	Server  *consul.Server
+	Addr    net.Addr
+}
+
+func (s testServer) ClientConn(t *testing.T) *gogrpc.ClientConn {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 
-	conn, err := gogrpc.DialContext(ctx, lis.Addr().String(), gogrpc.WithInsecure())
+	conn, err := gogrpc.DialContext(ctx, s.Addr.String(), gogrpc.WithInsecure())
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.Close() })
-
-	createTestPartitions(t, server.FSM().State())
-
-	return backend, conn
+	return conn
 }
 
 func createTestPartitions(t *testing.T, store *state.Store) {

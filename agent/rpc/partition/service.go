@@ -15,7 +15,6 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -57,13 +56,6 @@ type Backend interface {
 type Store interface {
 	PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error)
 	PartitionList() (uint64, []*pbpartition.AdminPartition, error)
-
-	ACLStore
-}
-
-type ACLStore interface {
-	ACLPolicyBatchSet(idx uint64, policies structs.ACLPolicies) error
-	ACLTokenBatchSet(idx uint64, tokens structs.ACLTokens, opts state.ACLTokenSetOptions) error
 }
 
 // Apply provides a write-only interface for persisting Partition data.
