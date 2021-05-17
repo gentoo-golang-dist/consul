@@ -50,6 +50,9 @@ message ReadRequest {
    // Token is the ACL token ID. If not provided, the 'anonymous'
    // token is assumed for backwards compatibility.
    string Token = 1;
+
+   // RequireConsistent indicates that the request must be sent to the leader.
+   bool RequireConsistent = 2;
 }
 
 

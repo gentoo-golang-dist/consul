@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/stretchr/testify/require"
 )
 
 func insertTestPartitions(t *testing.T, s *Store) {
@@ -87,7 +88,7 @@ func testPartitionStore(t *testing.T) *Store {
 func TestStateStore_Partition_Read(t *testing.T) {
 	t.Run("no-acls", func(t *testing.T) {
 		s := testPartitionStore(t)
-		idx, partition, err := s.PartitionRead(nil, "no-acls")
+		idx, partition, err := s.PartitionRead("no-acls")
 		require.NoError(t, err)
 		require.Equal(t, uint64(4), idx)
 		require.Equal(t, "no-acls", partition.Name)
@@ -118,7 +119,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		idx, partition, err := s.PartitionRead(nil, "foo")
+		idx, partition, err := s.PartitionRead("foo")
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, partition)
@@ -144,7 +145,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 		require.NoError(t, err)
 
 		// Ensure the update took effect and raft indices got updated accordingly
-		idx, partition, err := s.PartitionRead(nil, "foo")
+		idx, partition, err := s.PartitionRead("foo")
 		require.NoError(t, err)
 		require.Equal(t, uint64(43), idx)
 		require.NotNil(t, partition)
@@ -157,7 +158,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 func TestStateStore_Partition_List(t *testing.T) {
 	s := testPartitionStore(t)
 
-	idx, partitions, err := s.PartitionList(nil)
+	idx, partitions, err := s.PartitionList()
 
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), idx)
@@ -203,7 +204,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		err := s.PartitionDelete(9, "deleted")
 		require.NoError(t, err)
 
-		_, partition, err := s.PartitionRead(nil, "deleted")
+		_, partition, err := s.PartitionRead("deleted")
 		require.NoError(t, err)
 		require.Nil(t, partition)
 	})

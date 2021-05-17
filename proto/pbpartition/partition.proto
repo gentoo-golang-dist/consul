@@ -16,11 +16,20 @@ import "google/protobuf/timestamp.proto";
 import "gogoproto/gogo.proto";
 
 import "proto/pbcommon/common.proto";
+import "google/protobuf/empty.proto";
 
 option (gogoproto.goproto_unkeyed_all) = false;
 option (gogoproto.goproto_unrecognized_all) = false;
 option (gogoproto.goproto_getters_all) = false;
 option (gogoproto.goproto_sizecache_all) = false;
+
+// TODO(partitions): add docs
+service PartitionService {
+    rpc Read(PartitionReadRequest) returns (PartitionResponse);
+    rpc Write(PartitionWriteRequest) returns (AdminPartition);
+    rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty);
+    rpc List(PartitionListRequest) returns (PartitionListResponse);
+}
 
 // Partition is the definition of a Partition
 message AdminPartition {

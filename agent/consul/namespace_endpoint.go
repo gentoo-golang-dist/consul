@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
@@ -103,7 +104,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateNamespaceWrite(req.Namespace.Name); err != nil {
+	if err := partition.ValidateNameForWrite("Namespace", req.Namespace.Name); err != nil {
 		return err
 	}
 
@@ -256,7 +257,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return acl.ErrPermissionDenied
 	}
 
-	if err := validateNamespaceDelete(nsName); err != nil {
+	if err := partition.ValidateNameForDelete("Namespace", nsName); err != nil {
 		return err
 	}
 
@@ -387,32 +388,6 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		return fmt.Errorf("Failed to apply Namespace deletion progress update request: %v", err)
 	}
 	return nil
-}
-
-func validateNamespaceWrite(name string) error {
-	switch name {
-	case "system", "universal", "consul", "operator", "root":
-		return fmt.Errorf("Namespace %q is reserved for future internal use", name)
-	default:
-		if !acl.IsValidNamespace(name) {
-			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
-		}
-		return nil
-	}
-}
-
-func validateNamespaceDelete(name string) error {
-	switch name {
-	case "system", "universal", "consul", "operator", "root":
-		return fmt.Errorf("Namespace %q is reserved for future internal use.", name)
-	case pbnamespace.DefaultName:
-		return fmt.Errorf("The %q namespace is not allowed to be deleted.", pbnamespace.DefaultName)
-	default:
-		if !acl.IsValidNamespace(name) {
-			return fmt.Errorf("Namespace name %q is not a valid DNS hostname", name)
-		}
-		return nil
-	}
 }
 
 func (n *Namespace) resolveACLLinks(links []pbacl.ACLLink, getID func(name string) (string, error)) ([]pbacl.ACLLink, error) {

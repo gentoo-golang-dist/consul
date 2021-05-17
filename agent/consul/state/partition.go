@@ -68,18 +68,18 @@ func (s *Store) PartitionWrite(idx uint64, ns *pbpartition.AdminPartition) error
 	return tx.Commit()
 }
 
-func (s *Store) PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.AdminPartition, error) {
+func (s *Store) PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return partitionReadTxn(tx, ws, name)
+	return partitionReadTxn(tx, name)
 }
 
-func (s *Store) PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error) {
+func (s *Store) PartitionList() (uint64, []*pbpartition.AdminPartition, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
-	return partitionListTxn(tx, ws)
+	return partitionListTxn(tx)
 }
 
 func (s *Store) PartitionDelete(idx uint64, name string) error {
@@ -158,8 +158,8 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPart
 	return nil
 }
 
-func partitionReadTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbpartition.AdminPartition, error) {
-	watchCh, partition, err := tx.FirstWatch(tablePartition, indexID, name)
+func partitionReadTxn(tx ReadTxn, name string) (uint64, *pbpartition.AdminPartition, error) {
+	partition, err := tx.First(tablePartition, indexID, name)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
 	}
@@ -169,16 +169,15 @@ func partitionReadTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbpa
 		return 0, nil, fmt.Errorf("invalid type %T", partition)
 	}
 
-	ws.Add(watchCh)
 	if partition == nil {
 		// Return the tables index and watch it for changes if the partition doesn't exist
-		return maxIndexWatchTxn(tx, ws, tablePartition), nil, nil
+		return maxIndexWatchTxn(tx, nil, tablePartition), nil, nil
 	}
 
 	return existing.ModifyIndex, existing, nil
 }
 
-func partitionListTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error) {
+func partitionListTxn(tx ReadTxn) (uint64, []*pbpartition.AdminPartition, error) {
 	iter, err := tx.Get(tablePartition, indexID)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
@@ -186,7 +185,7 @@ func partitionListTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.Adm
 
 	// Instead of watching iter.WatchCh() we only need to watch the index entry for the partition table
 	// This is sufficient to pick up any changes to partitions.
-	idx := maxIndexWatchTxn(tx, ws, tablePartition)
+	idx := maxIndexWatchTxn(tx, nil, tablePartition)
 
 	var result []*pbpartition.AdminPartition
 	for entry := iter.Next(); entry != nil; entry = iter.Next() {

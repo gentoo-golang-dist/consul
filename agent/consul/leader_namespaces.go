@@ -92,7 +92,7 @@ func (s *Server) initLeaderNamespaces() error {
 func (s *Server) initLeaderPartitions() error {
 	// todo(partitions): verify server versions support partitions
 
-	_, ns, err := s.fsm.State().PartitionRead(nil, pbpartition.DefaultName)
+	_, ns, err := s.fsm.State().PartitionRead(pbpartition.DefaultName)
 	if err != nil {
 		return fmt.Errorf("failed to lookup the builtin %q partition: %v", pbpartition.DefaultName, err)
 	}

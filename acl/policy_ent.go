@@ -7,8 +7,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hashicorp/consul/sentinel"
 	"github.com/hashicorp/hcl"
+
+	"github.com/hashicorp/consul/sentinel"
 )
 
 var (
@@ -320,10 +321,12 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 	return p, nil
 }
 
+// TODO(partitions): rename to indicate it applies to partitions as well
 func IsValidNamespace(name string) bool {
 	return validNamespaceName.MatchString(name)
 }
 
+// TODO(partitions): rename to indicate it applies to partitions as well
 func IsValidNamespaceOrWildcard(name string) bool {
 	if name == WildcardName {
 		return true
