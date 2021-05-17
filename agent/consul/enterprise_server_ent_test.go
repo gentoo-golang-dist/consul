@@ -34,8 +34,11 @@ func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) Ente
 		ExpirationCheckInterval: time.Second * 30,
 	})
 
-	// TODO pull in license from env once temp licensing gets removed
-	_, err := mgr.Configure("", nil, nil)
+	// with an empty string for the path this will only load the license from the env
+	lic, err := licensemanager.LoadLicense("")
+	require.NoError(t, err)
+
+	_, err = mgr.Configure(lic, nil, nil)
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())

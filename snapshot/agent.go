@@ -103,7 +103,7 @@ type Agent struct {
 func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
 	// Override the temp license package for non-perpetual licenses to prevent running until the cluster is licensed
 	tmpPkg := ""
-	if !licensemanager.PerpetualTempLicense {
+	if !licensemanager.BuiltinLicense {
 		tmpPkg = "none"
 	}
 
@@ -156,7 +156,7 @@ func (a *Agent) register(serviceID string) error {
 // service registration.
 func (a *Agent) Run(shutdownCh chan struct{}) error {
 	go a.licenseManager.Run(&lib.StopChannelContext{StopCh: shutdownCh})
-	if !licensemanager.PerpetualTempLicense {
+	if !licensemanager.BuiltinLicense {
 		go a.licenseUpdater(shutdownCh)
 		if a.waitForLicense(shutdownCh) {
 			return nil

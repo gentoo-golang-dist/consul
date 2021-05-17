@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/event"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
@@ -115,7 +116,7 @@ func (a *Agent) LicenseError(err error) {
 // startLicenseManager will load the license, configure the manager and start its
 // background go routines
 func (a *Agent) startLicenseManager(ctx context.Context) error {
-	lic, err := a.config.License()
+	lic, err := licensemanager.LoadLicense(a.config.LicensePath)
 	if err != nil {
 		return fmt.Errorf("error loading license: %w", err)
 	}
@@ -124,7 +125,9 @@ func (a *Agent) startLicenseManager(ctx context.Context) error {
 		return a.configureAndRunLicensing(lic)
 	}
 
-	if a.config.ServerMode {
+	if licensemanager.BuiltinLicense {
+		return a.configureAndRunLicensing("")
+	} else if a.config.ServerMode {
 		// TODO (licensing) figure out the right error message to log including relevant URLs
 		return fmt.Errorf("server agents require a license to be loaded via the configuration")
 	} else if a.tokens.AgentToken() == "" {

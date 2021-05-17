@@ -11,6 +11,13 @@ import (
 	"github.com/hashicorp/consul/agent/licensemanager"
 )
 
+const (
+	// licenseUpdateEvent is the string identifying a serf event
+	// from the enterprise servers sent out when their license is
+	// updated
+	licenseUpdateEvent = "consul:license-update"
+)
+
 type EnterpriseClient struct {
 	// Manages the Consul License
 	licenseManager *licensemanager.LicenseManager
@@ -39,7 +46,7 @@ func (c *Client) initEnterprise(deps Deps) error {
 
 func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {
 	// just notify the license updater that it needs to fetch the new one
-	if event.Name == licensemanager.LicenseUpdateEvent {
+	if event.Name == licenseUpdateEvent {
 		select {
 		case c.licenseUpdateCh <- struct{}{}:
 		default:

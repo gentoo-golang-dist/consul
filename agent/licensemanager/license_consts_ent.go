@@ -4,16 +4,6 @@
 
 package licensemanager
 
-import "time"
-
 const (
-	// temporary license information
-	temporaryLicenseStartOffset    = -5 * time.Minute
-	temporaryServerLicenseDuration = 6 * time.Hour
-	temporaryClientLicenseDuration = 6 * time.Hour
-	temporaryLicensePackage        = "premium"
-	temporaryLicenseID             = "temporary"
-
-	LicenseUpdateEvent   = "consul:license-update"
-	PerpetualTempLicense = false
+	BuiltinLicense = false
 )

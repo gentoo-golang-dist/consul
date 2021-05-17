@@ -118,7 +118,7 @@ func (s *Server) startEnterprise() error {
 }
 
 func (s *Server) handleEnterpriseUserEvents(event serf.UserEvent) bool {
-	if event.Name == licensemanager.LicenseUpdateEvent {
+	if event.Name == licenseUpdateEvent {
 		// just ignore these events but "handle" them so as we dont end up logging warnings
 		return true
 	}

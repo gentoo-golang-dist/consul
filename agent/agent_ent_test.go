@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/stretchr/testify/require"
@@ -57,6 +58,10 @@ func TestAgent_loadTokens_Ent(t *testing.T) {
 }
 
 func TestAgent_MissingLicensing(t *testing.T) {
+	if licensemanager.BuiltinLicense {
+		t.Skip("test not applicable for builds with builtin licensing")
+	}
+
 	clearEnvLicense(t)
 
 	t.Run("server", func(t *testing.T) {
@@ -92,6 +97,11 @@ func TestAgent_MissingLicensing(t *testing.T) {
 }
 
 func TestAgent_LicenseRetrieval(t *testing.T) {
+	if licensemanager.BuiltinLicense {
+		// TODO (licensing) - next PR should probably remove this
+		t.Skip("test not applicable for builds with builtin licensing")
+	}
+
 	// create the test server
 	srv := NewTestAgent(t, TestACLConfigWithParams(nil))
 

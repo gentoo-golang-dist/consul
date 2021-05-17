@@ -5,7 +5,6 @@ package licensemanager
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"fmt"
 	"sync"
@@ -27,6 +26,10 @@ const (
 )
 
 var (
+	// builtinLicenseSigned will be non-empty if this is a pro/prem build with an embedded license
+	builtinLicenseSigned string
+
+	// builtinPublicKeys is the list of public keys to validate a signed license
 	builtinPublicKeys = []string{
 		"mP7CYlXOqUs641EuzMQb2xrnxuaHCZWS0aiTh087T+U=", // Production Key"
 	}
@@ -98,39 +101,6 @@ type LicensingConfig struct {
 	TemporaryLicensePackage string
 }
 
-func tempLicense(pkg string, duration time.Duration) (ed25519.PublicKey, string, error) {
-	if pkg == "" {
-		pkg = temporaryLicensePackage
-	}
-	now := time.Now()
-	lic := &licensing.License{
-		LicenseID:      temporaryLicenseID,
-		CustomerID:     temporaryLicenseID,
-		IssueTime:      now,
-		StartTime:      now.Add(temporaryLicenseStartOffset),
-		ExpirationTime: now.Add(duration),
-		Product:        productName,
-		InstallationID: "*",
-		// TODO (mkeeler) this should probably generate this with some func in the consul-licensing module
-		Flags: map[string]interface{}{
-			"package":   pkg,
-			"temporary": true,
-		},
-	}
-
-	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		return nil, "", err
-	}
-
-	signed, err := lic.SignedString(privateKey)
-	if err != nil {
-		return nil, "", err
-	}
-
-	return publicKey, signed, nil
-}
-
 func New(logger hclog.Logger, conf *LicensingConfig) *LicenseManager {
 	if conf == nil {
 		conf = &LicensingConfig{
@@ -156,24 +126,18 @@ func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, u
 		return nil, fmt.Errorf("already configured")
 	}
 
-	var tempKey ed25519.PublicKey
 	if initialLicense == "" {
-		publicKey, signedTemp, err := tempLicense(mgr.config.TemporaryLicensePackage, temporaryServerLicenseDuration)
-		if err != nil {
-			return nil, err
+		if BuiltinLicense {
+			initialLicense = builtinLicenseSigned
+		} else {
+			return nil, fmt.Errorf("a Consul Enterprise license must be specified when configuring the license manager")
 		}
-
-		tempKey = publicKey
-		initialLicense = signedTemp
 	}
 
 	mgr.signed.Store("")
 	mgr.configured = true
 
 	var keys []ed25519.PublicKey
-	if tempKey != nil {
-		keys = append(keys, tempKey)
-	}
 	if len(mgr.config.AdditionalPublicKey) > 0 {
 		keys = append(keys, mgr.config.AdditionalPublicKey)
 	}

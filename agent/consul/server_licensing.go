@@ -4,7 +4,6 @@ package consul
 
 import (
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/agent/licensemanager"
 )
 
 func (s *Server) LicenseCheck() {
@@ -28,7 +27,7 @@ func (s *Server) NotifyLicenseUpdate() {
 		// serf event failure should not prevent the license manager from getting the new license
 		// it was applied to raft and just the user event failed. The other clients/servers should
 		// pick up the new license the next time they poll
-		if err := segment.UserEvent(licensemanager.LicenseUpdateEvent, []byte{}, false); err != nil {
+		if err := segment.UserEvent(licenseUpdateEvent, []byte{}, false); err != nil {
 			s.logger.Warn("failed to broadcast new license event on segment",
 				"segment", name,
 				"error", err,

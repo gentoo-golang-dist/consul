@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing"
 	"github.com/stretchr/testify/require"
@@ -45,28 +44,22 @@ func signLicense(t *testing.T, lic *licensing.License) string {
 	return signed
 }
 
-func genLicenseAll(t *testing.T, licenseId, customerId, installId, product, pkg string, issue, validFrom, validTo time.Time, temp bool) string {
+func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom, validTo time.Time) string {
 	t.Helper()
 	lic := &licensing.License{
-		LicenseID:      licenseId,
-		CustomerID:     customerId,
+		LicenseID:      "testing",
+		CustomerID:     "testing",
 		IssueTime:      issue,
 		StartTime:      validFrom,
 		ExpirationTime: validTo,
-		Product:        product,
+		Product:        productName,
 		InstallationID: installId,
 		Flags: map[string]interface{}{
-			"package":   pkg,
-			"temporary": temp,
+			"package": pkg,
 		},
 	}
 
 	return signLicense(t, lic)
-}
-
-func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom, validTo time.Time) string {
-	t.Helper()
-	return genLicenseAll(t, "testing", "testing", installId, "consul", pkg, issue, validFrom, validTo, false)
 }
 
 func genLicense(t *testing.T, duration time.Duration, flags map[string]interface{}) string {
@@ -87,10 +80,10 @@ func genLicense(t *testing.T, duration time.Duration, flags map[string]interface
 	return signLicense(t, lic)
 }
 
-func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
+func newManager(t *testing.T, initialLicense string, cfg *LicensingConfig) *LicenseManager {
 	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
 	mgr := New(logger, cfg)
-	_, err := mgr.Configure("", nil, nil)
+	_, err := mgr.Configure(initialLicense, nil, nil)
 	require.NoError(t, err)
 	return mgr
 }
@@ -123,40 +116,29 @@ func TestManager_Configure(t *testing.T) {
 }
 
 func TestManager_Temporary(t *testing.T) {
-	if PerpetualTempLicense {
+	if BuiltinLicense {
 		t.Skip("test is irrelevant for premium or pro")
 	}
 
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
-	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
-	// make sure our default license includes premium features
-	require.True(t, mgr.HasFeature(license.FeatureAdvancedFederation))
-
-	// ensure servers are given 6 hour temp licenses
-	mgr = newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
-	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
-}
-
-func TestManager_TemporaryAltPackage(t *testing.T) {
-	if PerpetualTempLicense {
-		t.Skip("test is irrelevant for premium or pro")
-	}
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, TemporaryLicensePackage: "pro"})
-	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
-	// make sure our default license includes premium features
-	require.False(t, mgr.HasFeature(license.FeatureAdvancedFederation))
+	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
+	mgr := New(logger, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+	_, err := mgr.Configure("", nil, nil)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "a Consul Enterprise license must be specified when configuring the license manager")
 }
 
 func TestManager_SetLicense(t *testing.T) {
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
-	signed := genLicenseConsulTest(t, "*", "pro", time.Now(), time.Now().Add(-time.Minute), time.Now().Add(time.Minute))
+	original := genLicenseConsulTest(t, "*", "pro", time.Now(), time.Now().Add(-time.Minute), time.Now().Add(time.Minute))
+	mgr := newManager(t, original, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+	signed := genLicenseConsulTest(t, "*", "premium", time.Now(), time.Now().Add(-time.Minute), time.Now().Add(time.Minute))
 	lic, err := mgr.SetLicense(signed)
 	require.NoError(t, err)
 	require.NotNil(t, lic)
 }
 
 func TestManager_BadLicense(t *testing.T) {
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+	original := genLicenseConsulTest(t, "*", "pro", time.Now(), time.Now().Add(-time.Minute), time.Now().Add(time.Minute))
+	mgr := newManager(t, original, &LicensingConfig{ExpirationCheckInterval: time.Minute})
 	signed := genLicenseConsulTest(t, "*", "pro", time.Now(), time.Now().Add(-time.Minute), time.Now().Add(time.Minute))
 	signed += "invalid"
 	lic, err := mgr.SetLicense(signed)

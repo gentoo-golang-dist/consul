@@ -4,9 +4,7 @@ package config
 
 import (
 	"fmt"
-	"io/ioutil"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -226,64 +224,4 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		require.Len(t, result.Warnings, 1)
 		require.Contains(t, result.Warnings[0], "audit.sink[].name is deprecated")
 	})
-}
-
-func TestEnterpriseRuntimeConfig_License(t *testing.T) {
-	d := t.TempDir()
-	lic1 := filepath.Join(d, "one.lic")
-	lic2 := filepath.Join(d, "two.lic")
-
-	require.NoError(t, ioutil.WriteFile(lic1, []byte("one"), 0600))
-	require.NoError(t, ioutil.WriteFile(lic2, []byte("two"), 0600))
-
-	type testCase struct {
-		blobVar    string
-		pathVar    string
-		pathConfig string
-		err        string
-		expected   string
-	}
-
-	cases := map[string]testCase{
-		"env-var-precedence": {
-			blobVar:    "env",
-			pathVar:    "/not/found",
-			pathConfig: "/not/found",
-			expected:   "env",
-		},
-		"env-path-precedence": {
-			pathVar:    lic1,
-			pathConfig: "/not/found",
-			expected:   "one",
-		},
-		"use-config": {
-			pathConfig: lic2,
-			expected:   "two",
-		},
-		"read-error": {
-			pathConfig: "/not/found",
-			err:        "error reading from license file \"/not/found\": open /not/found: no such file or directory",
-		},
-	}
-
-	for name, tcase := range cases {
-		t.Run(name, func(t *testing.T) {
-			rt := EnterpriseRuntimeConfig{
-				LicensePath: tcase.pathConfig,
-			}
-
-			os.Setenv(licenseEnvVar, tcase.blobVar)
-			os.Setenv(licensePathEnvVar, tcase.pathVar)
-
-			l, err := rt.License()
-			if tcase.err != "" {
-				require.Error(t, err)
-				require.Empty(t, l)
-				require.Contains(t, err.Error(), tcase.err)
-			} else {
-				require.NoError(t, err)
-				require.Equal(t, tcase.expected, l)
-			}
-		})
-	}
 }
