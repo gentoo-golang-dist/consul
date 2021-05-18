@@ -79,9 +79,7 @@ func TestPartitionBackend_Delete(t *testing.T) {
 	s := newTestServer(t, nil)
 	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
-	req := pbpartition.PartitionDeleteRequest{
-		Name: "foo",
-	}
+	req := pbpartition.PartitionDeleteRequest{Name: "foo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	_, err := client.Delete(ctx, &req)

@@ -9,5 +9,8 @@ const (
 )
 
 func (msg *AdminPartition) IsActive() bool {
+	if msg == nil {
+		return false
+	}
 	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
 }
