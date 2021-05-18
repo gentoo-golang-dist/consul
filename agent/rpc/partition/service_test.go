@@ -31,7 +31,7 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-func TestPartitionBackend_Read(t *testing.T) {
+func TestService_IntegrationWithBackend_Read(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -47,7 +47,7 @@ func TestPartitionBackend_Read(t *testing.T) {
 	require.Equal(t, resp.Partition.Description, "asdf")
 }
 
-func TestPartitionBackend_Write(t *testing.T) {
+func TestService_IntegrationWithBackend_Write(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -71,7 +71,7 @@ func TestPartitionBackend_Write(t *testing.T) {
 	require.Equal(t, partition.Description, "updated")
 }
 
-func TestPartitionBackend_Delete(t *testing.T) {
+func TestService_IntegrationWithBackend_Delete(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -90,7 +90,7 @@ func TestPartitionBackend_Delete(t *testing.T) {
 	require.False(t, partition.IsActive())
 }
 
-func TestPartitionBackend_List(t *testing.T) {
+func TestService_IntegrationWithBackend_List(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -119,7 +119,7 @@ const (
 	testPartitionRootToken = "dea446ab-9483-452e-8c09-a130a14ca598"
 )
 
-func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
+func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
