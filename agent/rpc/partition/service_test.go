@@ -31,7 +31,7 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-func TestPartitionBackend_Read(t *testing.T) {
+func TestService_IntegrationWithBackend_Read(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -47,7 +47,7 @@ func TestPartitionBackend_Read(t *testing.T) {
 	require.Equal(t, resp.Partition.Description, "asdf")
 }
 
-func TestPartitionBackend_Write(t *testing.T) {
+func TestService_IntegrationWithBackend_Write(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -71,7 +71,7 @@ func TestPartitionBackend_Write(t *testing.T) {
 	require.Equal(t, partition.Description, "updated")
 }
 
-func TestPartitionBackend_Delete(t *testing.T) {
+func TestService_IntegrationWithBackend_Delete(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -79,9 +79,7 @@ func TestPartitionBackend_Delete(t *testing.T) {
 	s := newTestServer(t, nil)
 	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
-	req := pbpartition.PartitionDeleteRequest{
-		Name: "foo",
-	}
+	req := pbpartition.PartitionDeleteRequest{Name: "foo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	_, err := client.Delete(ctx, &req)
@@ -92,7 +90,7 @@ func TestPartitionBackend_Delete(t *testing.T) {
 	require.False(t, partition.IsActive())
 }
 
-func TestPartitionBackend_List(t *testing.T) {
+func TestService_IntegrationWithBackend_List(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -121,7 +119,7 @@ const (
 	testPartitionRootToken = "dea446ab-9483-452e-8c09-a130a14ca598"
 )
 
-func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
+func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -182,16 +180,34 @@ func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		testutil.RequireErrorContains(t, err, acl.ErrPermissionDenied.Error())
 	})
 	t.Run("delete-allow", func(t *testing.T) {
-		req := pbpartition.PartitionDeleteRequest{
-			Name:         "foo",
+		// Create a partition to delete.
+		err := s.Backend.Apply().Write(&pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name:        "to-delete",
+				Description: "something",
+			},
 			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
-		}
-		_, err := client.Delete(ctx, &req)
+		})
 		require.NoError(t, err)
 
-		_, partition, err := s.Backend.Store().PartitionRead("foo")
+		_, partition, err := s.Backend.Store().PartitionRead("to-delete")
+		require.NoError(t, err)
+		require.True(t, partition.IsActive())
+
+		req := pbpartition.PartitionDeleteRequest{
+			Name:         "to-delete",
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		_, err = client.Delete(ctx, &req)
+		require.NoError(t, err)
+
+		idx, partition, err := s.Backend.Store().PartitionRead("to-delete")
 		require.NoError(t, err)
 		require.False(t, partition.IsActive())
+
+		// To the real purge so that other tests don't see this partition
+		err = s.Server.FSM().State().PartitionDelete(idx+1, "to-delete")
+		require.NoError(t, err)
 	})
 
 	t.Run("list-deny", func(t *testing.T) {
@@ -205,10 +221,10 @@ func TestServer_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		}
 		resp, err := client.List(ctx, &req)
 		require.NoError(t, err)
-		// Only 2 , because foo is deleted above.
-		require.Len(t, resp.Partitions, 2)
+		require.Len(t, resp.Partitions, 3)
 		require.Equal(t, resp.Partitions[0].Name, "bar")
 		require.Equal(t, resp.Partitions[1].Name, "baz")
+		require.Equal(t, resp.Partitions[2].Name, "foo")
 	})
 }
 
