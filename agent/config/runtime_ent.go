@@ -3,6 +3,8 @@
 package config
 
 import (
+	"time"
+
 	"github.com/hashicorp/consul/agent/event"
 )
 
@@ -24,4 +26,19 @@ type EnterpriseRuntimeConfig struct {
 
 	// License is the signed license blob to use for this agent
 	LicensePath string
+
+	// LicensePollBaseTime is the base interval for clients to poll servers for updated
+	// licenses. This durattion will be scaled as the number of members in the cluster increases
+	LicensePollBaseTime time.Duration
+	// LicensePollMaxtime is the max time that clients will poll the servers to check for
+	// an updated license
+	LicensePollMaxTime time.Duration
+
+	// LicenseUpdateJitterBase is the duration used for calculating the random jitter to wait
+	// after a license update event is received before pulling down the new license from the
+	// servers
+	LicenseUpdateBaseTime time.Duration
+	// LicenseUpdateJitterMax is the max time to wait after receiving a license update event
+	// before the new license is pulled down from the servers
+	LicenseUpdateMaxTime time.Duration
 }

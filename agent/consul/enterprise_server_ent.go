@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -219,7 +220,7 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 	return false
 }
 
-func (s *Server) establishEnterpriseLeadership() error {
+func (s *Server) establishEnterpriseLeadership(ctx context.Context) error {
 	// todo(partitions): re-add this after changing default partition name - can't insert a partition
 	// with empty ID (name) field
 	/*if err := s.initLeaderPartitions(); err != nil {
@@ -229,8 +230,8 @@ func (s *Server) establishEnterpriseLeadership() error {
 		return err
 	}
 
-	s.startDeferredDeletion()
-	s.startNamespaceReplication()
+	s.startDeferredDeletion(ctx)
+	s.startNamespaceReplication(ctx)
 
 	return nil
 }

@@ -126,13 +126,13 @@ func (s *Server) initLeaderPartitions() error {
 	return nil
 }
 
-func (s *Server) startNamespaceReplication() {
+func (s *Server) startNamespaceReplication(ctx context.Context) {
 	if s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter {
 		// replication should not run in the primary DC
 		return
 	}
 
-	s.leaderRoutineManager.Start(namespaceReplicationRoutineName, s.namespaceReplicator.Run)
+	s.leaderRoutineManager.Start(ctx, namespaceReplicationRoutineName, s.namespaceReplicator.Run)
 }
 
 func (s *Server) stopNamespaceReplication() {
@@ -140,9 +140,9 @@ func (s *Server) stopNamespaceReplication() {
 	s.leaderRoutineManager.Stop(namespaceReplicationRoutineName)
 }
 
-func (s *Server) startDeferredDeletion() {
-	s.leaderRoutineManager.Start(namespaceDeletionRoutineName, s.runNamespaceDeletions)
-	s.leaderRoutineManager.Start(partitionDeletionRoutineName, s.runPartitionDeletions)
+func (s *Server) startDeferredDeletion(ctx context.Context) {
+	s.leaderRoutineManager.Start(ctx, namespaceDeletionRoutineName, s.runNamespaceDeletions)
+	s.leaderRoutineManager.Start(ctx, partitionDeletionRoutineName, s.runPartitionDeletions)
 }
 
 func (s *Server) stopDeferredDeletion() {

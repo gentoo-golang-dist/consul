@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -449,7 +450,8 @@ func TestReplication_Namespaces(t *testing.T) {
 		require.Equal(r, 50, deletedCount)
 	})
 
-	s2.startDeferredDeletion()
+	ctx := testutil.TestContext(t)
+	s2.startDeferredDeletion(ctx)
 
 	retry.Run(t, func(r *retry.R) {
 		// all the deleted namespaces should be removed

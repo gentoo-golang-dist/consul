@@ -194,7 +194,11 @@
         "AuditEnabled": false,
         "AuditSinks": [],
         "DNSPreferNamespace": false,
-        "LicensePath": ""
+        "LicensePath": "",
+        "LicensePollBaseTime": "0s",
+        "LicensePollMaxTime": "0s",
+        "LicenseUpdateBaseTime": "0s",
+        "LicenseUpdateMaxTime": "0s"
     },
     "ExposeMaxPort": 0,
     "ExposeMinPort": 0,

@@ -371,5 +371,5 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 
 	// runs the license monitor in the foreground - all the necessary mock returns
 	// should be setup to cause this not to block indefinitely
-	ac.runLicenseMonitor(hclog.WithContext(monitorCtx, testutil.Logger(t)), func() int { return 42 })
+	ac.RunLicenseSync(hclog.WithContext(monitorCtx, testutil.Logger(t)), func() int { return 42 })
 }

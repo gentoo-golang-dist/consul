@@ -95,9 +95,11 @@ func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *str
 		return acl.PermissionDenied("usage of the Operator.LicenseGetSigned RPC requires a non-anonymous valid ACL token")
 	}
 
-	signed := op.srv.licenseManager.SignedLicense()
+	signed, builtin := op.srv.licenseManager.SignedLicense()
 
-	if signed != "" {
+	// this endpoint is used for client agents to retrieve the signed license from the servers
+	// as the builtin license isn't valid on any other node we prevent returning it in this API.
+	if signed != "" && !builtin {
 		reply.Signed = signed
 		reply.Valid = true
 	} else {

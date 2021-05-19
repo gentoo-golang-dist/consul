@@ -20,6 +20,18 @@ import (
 	"github.com/hashicorp/eventlogger"
 )
 
+const (
+	licenseSyncRoutineName    = "license-sync"
+	licenseManagerRoutineName = "license-manager"
+	licenseMonitorRoutineName = "license-monitor"
+)
+
+var (
+	// TODO (licensing) figure out the right error message to log including relevant URLs
+	serverLicenseRequiredErr = fmt.Errorf("server agents require a license to be loaded via the configuration")
+	clientMissingACLTokenErr = fmt.Errorf("client agents require an ACL token to be able to automatically retrieve the license")
+)
+
 type enterpriseAgent struct {
 	// eventer provides a backend for handling event logging. APIs are provided on the agent for interacting with
 	// this reloadable type
@@ -78,7 +90,7 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 	a.eventer = newEventer
 	a.eventerLock.Unlock()
 
-	return nil
+	return a.reloadLicense(conf)
 }
 
 // enterpriseConsulConfig sets up the Consul configuration with enterprise
@@ -100,7 +112,11 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 
 // LicenseUpdate is the callback the license manager will use to notify us about an updated license
 // We mostly just need to notify the server to send out a serf notification
-func (a *Agent) LicenseUpdate(_ *license.License, _ string) {
+func (a *Agent) LicenseUpdate(_ *license.License, _ string, builtin bool) {
+	// we don't want to notify clients about the an update to use the builtin license
+	if builtin {
+		return
+	}
 	if a.delegate != nil {
 		a.delegate.NotifyLicenseUpdate()
 	}
@@ -126,12 +142,11 @@ func (a *Agent) startLicenseManager(ctx context.Context) error {
 	}
 
 	if licensemanager.BuiltinLicense {
-		return a.configureAndRunLicensing("")
+		return a.initializeLicenseFromBuiltin()
 	} else if a.config.ServerMode {
-		// TODO (licensing) figure out the right error message to log including relevant URLs
-		return fmt.Errorf("server agents require a license to be loaded via the configuration")
+		return serverLicenseRequiredErr
 	} else if a.tokens.AgentToken() == "" {
-		return fmt.Errorf("client agents require an ACL token to be able to automatically retrieve the license")
+		return clientMissingACLTokenErr
 	} else if len(a.config.StartJoinAddrsLAN) == 0 && len(a.config.RetryJoinLAN) == 0 {
 		return fmt.Errorf("client agents require start_join or retry_join configuration to be able to automatically retrieve the license from the servers")
 	}
@@ -158,28 +173,58 @@ func (a *Agent) initializeLicenseFromServers(ctx context.Context) error {
 		return err
 	}
 
-	err = a.baseDeps.AutoConfig.StartLicenseMonitor(&lib.StopChannelContext{StopCh: a.shutdownCh}, func() int {
-		if a.delegate != nil {
-			return len(a.LANMembers())
-		}
-		// while this is probably very inaccurate we should not really ever
-		// hit this case. If we do it is because we failed to create the
-		// delegate until the license monitor receives an event notification
-		// that the license was updated. In theory that should be impossible
-		// as that would indicate that we have already setup serf and therefore
-		// the delegate should be set too. There is a small race condition after
-		// the delegate sets up serf and when it gets set on the Agent. So this
-		// special case is for when we lose that race. We don't return 0 because
-		// it could mess with the AutoConfig calculation of scaled polling intervals
-		return 1
+	return a.startLicenseSync()
+}
+
+// startLicenseSync doesn't do much other than start the license syncing go routine with the correct
+// arguments. Its kind of lengthy so it has its own func to avoid copy pasting this in a couple
+// places.
+func (a *Agent) startLicenseSync() error {
+	agentCtx := &lib.StopChannelContext{StopCh: a.shutdownCh}
+	err := a.routineManager.Start(agentCtx, licenseSyncRoutineName, func(ctx context.Context) error {
+		return a.baseDeps.AutoConfig.RunLicenseSync(ctx, func() int {
+			if a.delegate != nil {
+				return len(a.LANMembers())
+			}
+			// while this is probably very inaccurate we should not really ever
+			// hit this case. If we do it is because we failed to create the
+			// delegate until the license monitor receives an event notification
+			// that the license was updated. In theory that should be impossible
+			// as that would indicate that we have already setup serf and therefore
+			// the delegate should be set too. There is a small race condition after
+			// the delegate sets up serf and when it gets set on the Agent. So this
+			// special case is for when we lose that race. We don't return 0 because
+			// it could mess with the AutoConfig calculation of scaled polling intervals
+			return 1
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("error starting license monitor: %w", err)
 	}
-
 	return nil
 }
 
+// initializeLicenseFromBuiltin will configure the license manager to use
+// the builtin license and execute all the necessary background go routines
+// for managing the license. For client agents with an ACL token it will
+// also start the license monitor to automatically retrieve a license
+// from the servers should they be updated.
+func (a *Agent) initializeLicenseFromBuiltin() error {
+	a.logger.Debug("initializing the builtin license")
+	err := a.configureAndRunLicensing("")
+	if err != nil {
+		return err
+	}
+
+	// for clients with an ACL token we go ahead and start the license monitor
+	if !a.config.ServerMode && a.tokens.AgentToken() != "" {
+		return a.startLicenseSync()
+	}
+	return nil
+}
+
+// configureAndRunLicensing will configure the license manager with the provided initial license
+// and then start the necessary go routines for the manager and background license monitoring
 func (a *Agent) configureAndRunLicensing(lic string) error {
 	parsedLicense, err := a.baseDeps.LicenseManager.Configure(lic, a.LicenseError, a.LicenseUpdate)
 	if err != nil {
@@ -192,8 +237,12 @@ func (a *Agent) configureAndRunLicensing(lic string) error {
 	// Therefore we create the new context bound to the shutdownCh of the Agent itself to pass off
 	// to the go routines.
 	agentCtx := &lib.StopChannelContext{StopCh: a.shutdownCh}
-	go a.baseDeps.LicenseManager.Run(agentCtx)
-	go a.licenseCheck(agentCtx)
+	if err := a.routineManager.Start(agentCtx, licenseManagerRoutineName, a.baseDeps.LicenseManager.Run); err != nil {
+		return fmt.Errorf("error starting the license manager: %w", err)
+	}
+	if err := a.routineManager.Start(agentCtx, licenseMonitorRoutineName, a.licenseCheck); err != nil {
+		return fmt.Errorf("error starting licensing monitor: %w", err)
+	}
 	return nil
 }
 
@@ -230,7 +279,7 @@ func (a *Agent) enterpriseStats() map[string]map[string]string {
 // to allow them to be disabled by a change in licensing without
 // very bad consequences for users so this really is nothing
 // more than a way to get their usage logged.
-func (a *Agent) licenseCheck(ctx context.Context) {
+func (a *Agent) licenseCheck(ctx context.Context) error {
 	for {
 		select {
 		case <-time.After(time.Minute):
@@ -238,7 +287,123 @@ func (a *Agent) licenseCheck(ctx context.Context) {
 				a.delegate.LicenseCheck()
 			}
 		case <-ctx.Done():
-			return
+			return nil
 		}
 	}
+}
+
+// reloadLicense is responsible for updating the license in response to a configuration reload
+func (a *Agent) reloadLicense(conf *config.RuntimeConfig) error {
+	// Reload the license
+	lic, err := licensemanager.LoadLicense(conf.LicensePath)
+	if err != nil {
+		return err
+	}
+
+	// Whether the new configurations license is okay and what we should do depend on the current licensing state. The table
+	// below describes all the scenarios we care about including what operations should be performed in each case.
+	// The code that follows the table is meant to just implement this behavior although the cases aren't handled in order.
+	//
+	// | #  | Binary Type     | Server? | Current License Source | License From Config Reload | Operations to Perform                             |
+	// +----+-----------------+---------+------------------------+----------------------------+---------------------------------------------------+
+	// | 1  | builtin license | either  | builtin                | no                         | nothing                                           |
+	// | 2  | builtin license | either  | builtin                | yes                        | set license                                       |
+	// | 3  | builtin license | either  | config                 | no                         | reset license to builtin and start sync (clients) |
+	// | 4  | builtin license | either  | config                 | yes                        | set license                                       |
+	// | 5  | builtin license | client  | auto-retrieval         | no                         | nothing                                           |
+	// | 6  | builtin license | client  | auto-retrieval         | yes                        | set license & stop license sync                   |
+	// | 7  | normal          | server  | config                 | no                         | error                                             |
+	// | 8  | normal          | server  | config                 | yes                        | set license                                       |
+	// | 9  | normal          | client  | config                 | no                         | attempt license retrieval and start sync          |
+	// | 10 | normal          | client  | config                 | yes                        | set license                                       |
+	// | 11 | normal          | client  | auto-retrieval         | no                         | nothing                                           |
+	// | 12 | normal          | client  | auto-retrieval         | yes                        | set license and stop license sync                 |
+	//
+
+	// This handles cases 2, 4, 6, 8, 10 and 12 from the table
+	// For several of those the license sync routine will not be running.
+	// Issuing the stop wont hurt anything though.
+	if lic != "" {
+		_, err = a.baseDeps.LicenseManager.SetLicense(lic)
+		if err != nil {
+			return err
+		}
+		a.routineManager.Stop(licenseSyncRoutineName)
+		return nil
+	}
+
+	// This handles cases 5 and 11. if no license is in the config
+	// and the license sync routine is running then nothing needs
+	// to be done.
+	if a.routineManager.IsRunning(licenseSyncRoutineName) {
+		return nil
+	}
+
+	// This handles case 1 where a we are using a builtin license
+	// and there is no license in the config. Nothing to do
+	// because we would be going from builtin license -> builtin license
+	// If a client agent then the license sync routine would already
+	// be running if possible.
+	_, builtin := a.baseDeps.LicenseManager.SignedLicense()
+	if builtin {
+		return nil
+	}
+
+	// This handles case 3 where a user is removing a real license
+	// from a binary that also has a builtin license. We should
+	// reset the license back to the original builtin license.
+	if licensemanager.BuiltinLicense && !builtin {
+		_, err = a.baseDeps.LicenseManager.ResetLicense()
+		if err != nil {
+			return fmt.Errorf("error resetting the license back to the builtin license: %w", err)
+		}
+
+		// start license syncing even for builtin license binaries for clients
+		// that can support it, it may just poll every so often and get no license
+		// back but it also might get a real license.
+		if !a.config.ServerMode && a.tokens.AgentToken() != "" {
+			return a.startLicenseSync()
+		}
+		return nil
+	}
+
+	// This handles case 7 where this is a server without a builtin license and the license was
+	// removed from the env. In this case we need to error out.
+	if a.config.ServerMode {
+		return serverLicenseRequiredErr
+	}
+
+	// At this point all other cases have been exhausted so from here on we are handling case
+	// 9. This is a client agent that previously had its license defined via configuration but
+	// that was since removed.
+
+	// We need to do the basic check to see if the agent is configured with a token. If it
+	// isn't then we know server retrieval of the license is going to fail and can error
+	// early.
+	if a.tokens.AgentToken() == "" {
+		return clientMissingACLTokenErr
+	}
+
+	// we are going to attempt to retrieve the license from the servers now but don't want to hang
+	// around in the reloading state that long. 5s is chosen pretty arbitrarily. However it must be
+	// short because during this period we will not be allowing agent anti-entropy syncing from working
+	// and we will be holding the state lock. So pretty much nothing happens regarding agent registrations
+	// etc. until this finishes. The
+	timedCtx, cancel := context.WithTimeout(&lib.StopChannelContext{StopCh: a.shutdownCh}, 5*time.Second)
+	defer cancel()
+	lic, err = a.baseDeps.AutoConfig.RetrieveLicense(timedCtx)
+	if err != nil {
+		return fmt.Errorf("Unable to retrieve license from the servers: %w", err)
+	} else if lic == "" {
+		return fmt.Errorf("Unable to retrieve license from the servers")
+	}
+
+	a.logger.Info("successfully retrieved a license from the Consul Enterprise servers")
+	_, err = a.baseDeps.LicenseManager.SetLicense(lic)
+	if err != nil {
+		return fmt.Errorf("error setting the license to the one retrieved from the servers: %w", err)
+	}
+
+	// now we start the license monitor to get license updates from the servers.
+	return a.startLicenseSync()
 }

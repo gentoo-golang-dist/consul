@@ -92,8 +92,12 @@ type LicenseManager struct {
 // time has been reached
 type ErrorFunc func(error)
 
-// UpdateFn is the function type used as a callback for when the license is updated
-type UpdateFunc func(*license.License, string)
+// UpdateFn is the function type used as a callback for when the license is updated.
+// The parameters are:
+// 1. the fully parsed license
+// 2. the signed license blob
+// 3. whether the license is the builtin license
+type UpdateFunc func(*license.License, string, bool)
 
 type LicensingConfig struct {
 	AdditionalPublicKey     ed25519.PublicKey
@@ -152,14 +156,14 @@ func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, u
 	return mgr.license, nil
 }
 
-func (mgr *LicenseManager) Run(ctx context.Context) {
+func (mgr *LicenseManager) Run(ctx context.Context) error {
 	if !mgr.configured {
-		panic(fmt.Errorf("license manager started before being configured"))
+		return fmt.Errorf("license manager started before being configured")
 	}
 
 	mgr.shutdownLock.Lock()
 	if mgr.running {
-		panic(fmt.Errorf("license manager is already running"))
+		return fmt.Errorf("license manager is already running")
 	}
 
 	doneCtx, cancel := context.WithCancel(ctx)
@@ -199,7 +203,9 @@ func (mgr *LicenseManager) Run(ctx context.Context) {
 					mgr.logger.Info("Consul license updated")
 
 					if mgr.updateFn != nil {
-						mgr.updateFn(consulLicense, mgr.SignedLicense())
+						signed, builtin := mgr.SignedLicense()
+						// we don't propagate the builtin licedense
+						mgr.updateFn(consulLicense, signed, builtin)
 					}
 				} else {
 					// this really shouldn't happen as we will already have validated that the license was
@@ -223,7 +229,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) {
 			mgr.license = nil
 
 			// no more license management - we are going to shutdown
-			return
+			return err
 		case license := <-mgr.watcher.WarningCh():
 			// the license is emitted over the warning chan when its close to or has expired.
 			if license.ExpirationTime.After(time.Now()) {
@@ -239,7 +245,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) {
 			mgr.logMessage(logTimes, logmsg)
 		case <-doneCtx.Done():
 			mgr.watcher.Stop()
-			return
+			return nil
 		}
 	}
 }
@@ -253,8 +259,11 @@ func (mgr *LicenseManager) License() (*license.License, error) {
 	return licenseCopy, nil
 }
 
-func (mgr *LicenseManager) SignedLicense() string {
-	return mgr.signed.Load().(string)
+// SignedLicense will return the signed license blob along with whether
+// the license is a builtin license
+func (mgr *LicenseManager) SignedLicense() (string, bool) {
+	lic := mgr.signed.Load().(string)
+	return lic, lic == builtinLicenseSigned
 }
 
 func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Duration) {
@@ -275,6 +284,16 @@ func (mgr *LicenseManager) SetLicense(signed string) (*license.License, error) {
 		return nil, err
 	}
 	return consulLicense, nil
+}
+
+// ResetLicense will unset any license and return the license back
+// to the license built in to the binary. This function is guaranteed
+// to fail if the build does not support builtin licenses
+func (mgr *LicenseManager) ResetLicense() (*license.License, error) {
+	if !BuiltinLicense {
+		return nil, fmt.Errorf("builtin licenses are unsupported")
+	}
+	return mgr.SetLicense(builtinLicenseSigned)
 }
 
 func (mgr *LicenseManager) Features() license.Features {
