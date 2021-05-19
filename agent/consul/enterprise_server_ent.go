@@ -205,11 +205,6 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 		return true
 	}
 
-	// not licensed so don't attempt to do anything namespace related
-	if s.FeatureCheck(license.FeatureNamespaces, false, false) != nil {
-		return false
-	}
-
 	state := serversNamespaceState{
 		supported: true,
 		found:     false,

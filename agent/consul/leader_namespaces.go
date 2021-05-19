@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
@@ -67,6 +68,11 @@ func (s *Server) initLeaderNamespaces() error {
 
 	// abort without error if the namespace already exists
 	if ns != nil {
+		return nil
+	}
+
+	if s.FeatureCheck(license.FeatureNamespaces, false, false) != nil {
+		s.logger.Warn("not initializing the namespace - namespaces are not permitted by license", "namespace", pbnamespace.DefaultName)
 		return nil
 	}
 
@@ -188,6 +194,10 @@ func (r *NamespaceIndexReplicator) MetricName() string {
 
 func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, interface{}, uint64, error) {
 	if !r.srv.DatacenterSupportsNamespaces() {
+		return 0, nil, 0, namespacesNotSupported
+	}
+
+	if r.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true) != nil {
 		return 0, nil, 0, namespacesNotSupported
 	}
 
