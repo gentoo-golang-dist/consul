@@ -183,7 +183,7 @@ func (r *NamespaceIndexReplicator) PluralNoun() string {
 }
 
 func (r *NamespaceIndexReplicator) MetricName() string {
-	return "namespace"
+	return "namespaces"
 }
 
 func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, interface{}, uint64, error) {
