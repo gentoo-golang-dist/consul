@@ -9,6 +9,11 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-version"
+	"github.com/hashicorp/serf/serf"
+	"golang.org/x/time/rate"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/licensemanager"
@@ -17,10 +22,6 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-version"
-	"github.com/hashicorp/serf/serf"
-	"golang.org/x/time/rate"
 )
 
 var (
@@ -176,6 +177,8 @@ type serversNamespaceState struct {
 	found bool
 }
 
+var gossipFeatureFlagNamespaces = "ns"
+
 func (s *serversNamespaceState) update(srv *metadata.Server) bool {
 	if srv.Status != serf.StatusAlive && srv.Status != serf.StatusFailed {
 		// they are left or something so regardless we treat these servers as meeting
@@ -186,7 +189,7 @@ func (s *serversNamespaceState) update(srv *metadata.Server) bool {
 	// mark that we processed at least one server
 	s.found = true
 
-	if enabled, ok := srv.FeatureFlags["ns"]; ok && enabled == 1 {
+	if enabled, ok := srv.FeatureFlags[gossipFeatureFlagNamespaces]; ok && enabled == 1 {
 		return true
 	}
 
@@ -283,8 +286,8 @@ func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) er
 	return s.FeatureCheck(license.FeatureNamespaces, false, true)
 }
 
-func (s *Server) addEnterpriseSerfTags(tags map[string]string) {
-	tags["ft_ns"] = "1"
+func addEnterpriseSerfTags(tags map[string]string) {
+	metadata.AddFeatureFlags(tags, gossipFeatureFlagNamespaces)
 }
 
 // updateEnterpriseSerfTags in enterprise will update any instances of Serf with the tag that

@@ -5,9 +5,10 @@ package consul
 import (
 	"sync/atomic"
 
+	"github.com/hashicorp/serf/serf"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/licensemanager"
-	"github.com/hashicorp/serf/serf"
 )
 
 type EnterpriseClient struct {
@@ -86,8 +87,4 @@ func (c *Client) DatacenterSupportsNamespaces() bool {
 
 	c.logger.Debug("namespaces are not enabled in the local dc")
 	return false
-}
-
-func (c *Client) addEnterpriseSerfTags(tags map[string]string) {
-	tags["ft_ns"] = "1"
 }
