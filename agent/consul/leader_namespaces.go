@@ -71,11 +71,6 @@ func (s *Server) initLeaderNamespaces() error {
 		return nil
 	}
 
-	if s.FeatureCheck(license.FeatureNamespaces, false, false) != nil {
-		s.logger.Warn("not initializing the namespace - namespaces are not permitted by license", "namespace", pbnamespace.DefaultName)
-		return nil
-	}
-
 	req := pbnamespace.NamespaceRaftWriteRequest{
 		Namespaces: []*pbnamespace.Namespace{
 			{
