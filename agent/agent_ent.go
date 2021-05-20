@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/armon/go-metrics"
+	"github.com/armon/go-metrics/prometheus"
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
@@ -31,6 +33,17 @@ var (
 	serverLicenseRequiredErr = fmt.Errorf("server agents require a license to be loaded via the configuration")
 	clientMissingACLTokenErr = fmt.Errorf("client agents require an ACL token to be able to automatically retrieve the license")
 )
+
+func init() {
+	// These Gauges are defined over in agent.go. It is easier to just append using this init func
+	// than it would be to setup an enterprise only set of metric gauges and get them setup correctly.
+	Gauges = append(Gauges,
+		prometheus.GaugeDefinition{
+			Name: []string{"system", "licenseExpiration"},
+			Help: "Represents the number of hours until the current license is going to expire",
+		},
+	)
+}
 
 type enterpriseAgent struct {
 	// eventer provides a backend for handling event logging. APIs are provided on the agent for interacting with
@@ -280,15 +293,30 @@ func (a *Agent) enterpriseStats() map[string]map[string]string {
 // very bad consequences for users so this really is nothing
 // more than a way to get their usage logged.
 func (a *Agent) licenseCheck(ctx context.Context) error {
+	// initialize the license expiration metric
+	a.setLicenseExpirationMetric()
+
 	for {
 		select {
 		case <-time.After(time.Minute):
 			if a.delegate != nil {
 				a.delegate.LicenseCheck()
 			}
+
+			a.setLicenseExpirationMetric()
 		case <-ctx.Done():
 			return nil
 		}
+	}
+}
+
+func (a *Agent) setLicenseExpirationMetric() {
+	lic, err := a.baseDeps.LicenseManager.License()
+	if err != nil {
+		a.logger.Error("error getting license from the manager", "error", err)
+	}
+	if lic != nil {
+		metrics.SetGauge([]string{"system", "licenseExpiration"}, float32(time.Until(lic.ExpirationTime).Hours()))
 	}
 }
 
