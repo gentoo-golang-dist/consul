@@ -36,6 +36,7 @@ func (s *Server) initLicensing() error {
 		ExpirationCheckInterval: time.Second * 30,
 		IsServer:                true,
 		ErrorFn:                 s.licenseError,
+		InitialLicense:          s.config.License,
 		PropagateFn:             s.propagateLicense,
 	}
 
@@ -178,7 +179,7 @@ func (s *Server) waitForLicenseUpdate(lastSigned string) (bool, *structs.StoredL
 }
 
 func (s *Server) licenseError(current *license.License, signedBlob string) {
-	if signedBlob != "" {
+	if s.raft != nil && signedBlob != "" {
 		_, lic, err := s.fsm.State().License(nil)
 		if err == nil && lic != nil && lic.Signed != signedBlob {
 			lic.Valid = false
@@ -208,6 +209,10 @@ func (s *Server) notifyLicenseUpdate() {
 }
 
 func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {
+	if s.raft == nil && s.serfLAN == nil {
+		return nil
+	}
+
 	_, licState, err := s.fsm.State().License(nil)
 	if err != nil {
 		return err

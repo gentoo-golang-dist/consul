@@ -76,6 +76,7 @@ type LicensingConfig struct {
 	AdditionalPublicKey     ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
+	InitialLicense          string
 	IsServer                bool
 	ErrorFn                 func(*license.License, string)
 	PropagateFn             func(*license.License, string) error
@@ -119,14 +120,21 @@ func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseMana
 	if conf.IsServer {
 		duration = temporaryServerLicenseDuration
 	}
-	publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage, duration)
-	if err != nil {
-		return nil, err
+
+	var tempKey ed25519.PublicKey
+	if conf.InitialLicense == "" {
+		publicKey, signedTemp, err := tempLicense(conf.TemporaryLicensePackage, duration)
+		if err != nil {
+			return nil, err
+		}
+
+		tempKey = publicKey
+		conf.InitialLicense = signedTemp
 	}
 
 	manager := &LicenseManager{
 		logger:                  logger.Named(logging.License),
-		initialLicenseString:    signedTemp,
+		initialLicenseString:    conf.InitialLicense,
 		features:                0,
 		previousFeatures:        0,
 		errorFn:                 conf.ErrorFn,
@@ -138,12 +146,15 @@ func NewLicenseManager(logger hclog.Logger, conf *LicensingConfig) (*LicenseMana
 
 	manager.signed.Store("")
 
-	keys := []ed25519.PublicKey{publicKey}
+	var keys []ed25519.PublicKey
+	if tempKey != nil {
+		keys = append(keys, tempKey)
+	}
 	if len(conf.AdditionalPublicKey) > 0 {
 		keys = append(keys, conf.AdditionalPublicKey)
 	}
 
-	err = manager.setupWatcher(signedTemp, keys)
+	err := manager.setupWatcher(conf.InitialLicense, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -228,6 +239,10 @@ func (mgr *LicenseManager) License() (*license.License, error) {
 		return nil, err
 	}
 	return licenseCopy, nil
+}
+
+func (mgr *LicenseManager) SignedLicense() string {
+	return mgr.signed.Load().(string)
 }
 
 func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Duration) {

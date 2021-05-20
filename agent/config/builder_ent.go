@@ -19,6 +19,7 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		DNSPreferNamespace:     boolVal(c.DNS.PreferNamespace),
 		ACLMSPDisableBootstrap: boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
 		AuditEnabled:           boolVal(c.Audit.Enabled),
+		LicensePath:            stringVal(c.LicensePath),
 	}
 
 	for k, v := range c.Audit.Sinks {
