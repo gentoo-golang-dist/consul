@@ -265,9 +265,7 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 }
 
 func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) error {
-	if ns == "" {
-		return nil
-	} else if strings.ToLower(ns) == pbnamespace.DefaultName {
+	if ns == "" || strings.EqualFold(ns, pbnamespace.DefaultName) {
 		return nil
 	}
 
