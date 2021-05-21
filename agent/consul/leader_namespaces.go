@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
@@ -188,6 +189,10 @@ func (r *NamespaceIndexReplicator) MetricName() string {
 
 func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, interface{}, uint64, error) {
 	if !r.srv.DatacenterSupportsNamespaces() {
+		return 0, nil, 0, namespacesNotSupported
+	}
+
+	if r.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true) != nil {
 		return 0, nil, 0, namespacesNotSupported
 	}
 

@@ -11,6 +11,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/serf/serf"
+
 	apool "github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/router"
@@ -18,9 +22,6 @@ import (
 	"github.com/hashicorp/consul/lib"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/serf/serf"
 )
 
 // gossipSyncWait is a required backoff time if there's an error in the sync
@@ -140,7 +141,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Tags["ft_si"] = "1"
 
 	// add all the enterprise serf tags
-	s.addEnterpriseSerfTags(config.Tags)
+	addEnterpriseSerfTags(config.Tags)
 
 	if s.config.OverrideInitialSerfTags != nil {
 		s.config.OverrideInitialSerfTags(config.Tags)

@@ -34,8 +34,11 @@ var (
 )
 
 func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
-	// Only warn for expiration of a read request
-	_ = n.srv.FeatureCheck(license.FeatureNamespaces, false, true)
+	// Only warn on read, and only for non-default namespaces because the
+	// default namespace must exist.
+	if req.Name != "" && !strings.EqualFold(req.Name, pbnamespace.DefaultName) {
+		_ = n.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
+	}
 
 	if done, err := n.srv.ForwardRPC("Namespace.Read", req, reply); done {
 		return err
