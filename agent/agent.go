@@ -51,6 +51,7 @@ import (
 	"github.com/hashicorp/consul/lib/mutex"
 	"github.com/hashicorp/consul/lib/routine"
 	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/tlsutil"
 	"github.com/hashicorp/consul/types"
 )
@@ -326,7 +327,8 @@ type Agent struct {
 
 	// TODO: pass directly to HTTPHandlers and DNSServer once those are passed
 	// into Agent, which will allow us to remove this field.
-	rpcClientHealth *health.Client
+	rpcClientHealth     *health.Client
+	rpcClientPartitions pbpartition.PartitionServiceClient
 
 	// routineManager is responsible for managing longer running go routines
 	// run by the Agent
@@ -550,6 +552,13 @@ func (a *Agent) Start(ctx context.Context) error {
 	}
 
 	go a.baseDeps.ViewStore.Run(&lib.StopChannelContext{StopCh: a.shutdownCh})
+
+	// Initialize protobuf service client
+	conn, err := a.baseDeps.GRPCConnPool.ClientConn(a.config.Datacenter)
+	if err != nil {
+		return err
+	}
+	a.rpcClientPartitions = pbpartition.NewPartitionServiceClient(conn)
 
 	// Start the proxy config manager.
 	a.proxyConfig, err = proxycfg.NewManager(proxycfg.ManagerConfig{
