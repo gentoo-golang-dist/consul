@@ -20,7 +20,6 @@ import (
 // Config specifies the complete configuration for a snapshot agent.
 type Config struct {
 	HTTPAddr      string
-	Token         string
 	Datacenter    string
 	CAFile        string
 	CAPath        string
@@ -33,6 +32,7 @@ type Config struct {
 	S3            S3LibrarianConfig
 	AzureBlob     AzureBlobLibrarianConfig
 	GCS           GCSLibrarianConfig
+	LicensePath   string
 }
 
 func (c *Config) ClientConfig(logger hclog.Logger) *api.Config {
@@ -41,8 +41,8 @@ func (c *Config) ClientConfig(logger hclog.Logger) *api.Config {
 	if c.HTTPAddr != "" {
 		conf.Address = c.HTTPAddr
 	}
-	if c.Token != "" {
-		conf.Token = c.Token
+	if c.Agent.Token != "" {
+		conf.Token = c.Agent.Token
 	}
 	if c.Datacenter != "" {
 		conf.Datacenter = c.Datacenter
@@ -122,6 +122,7 @@ type HumanConfig struct {
 	GCS struct {
 		Bucket flags.StringValue `mapstructure:"bucket"`
 	} `mapstructure:"google_storage"`
+	LicensePath flags.StringValue `mapstructure:"license_path"`
 }
 
 // DefaultConfig returns a default configuration for the snapshot agent.
@@ -251,7 +252,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 // MergeConfig merges a human config structure onto a config structure.
 func MergeConfig(dst *Config, src *HumanConfig) {
 	src.HTTPAddr.Merge(&dst.HTTPAddr)
-	src.Token.Merge(&dst.Token)
+	src.Token.Merge(&dst.Agent.Token)
 	src.Datacenter.Merge(&dst.Datacenter)
 	src.CAFile.Merge(&dst.CAFile)
 	src.CAPath.Merge(&dst.CAPath)
@@ -286,4 +287,5 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
 	src.AzureBlob.Environment.Merge(&dst.AzureBlob.Environment)
 	src.GCS.Bucket.Merge(&dst.GCS.Bucket)
+	src.LicensePath.Merge(&dst.LicensePath)
 }

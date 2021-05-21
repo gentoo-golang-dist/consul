@@ -3,29 +3,35 @@
 package snapshot
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"io/ioutil"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/stretchr/testify/require"
+	"gotest.tools/v3/env"
+)
+
+const (
+	TestDefaultMasterToken = "d545956f-fa7a-488d-8575-28c569ba90e0"
 )
 
 func TestAgent(t *testing.T) {
 	s, err := testutil.NewTestServerConfigT(t, nil)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// these need to happen before we can do much of anything
 	s.WaitForLeader(t)
@@ -37,9 +43,7 @@ func TestAgent(t *testing.T) {
 	clientConfig.Address = s.HTTPAddr
 	clientConfig.HttpClient = s.HTTPClient
 	client, err := api.NewClient(clientConfig)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Build a basic agent with a fake librarian.
 	agentConfig := &AgentConfig{
@@ -52,33 +56,27 @@ func TestAgent(t *testing.T) {
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
 	agent, err := NewAgent(agentConfig, logger, client, librarian)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
-	shutdownCh := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	errCh := make(chan error)
 	go func() {
-		errCh <- agent.Run(shutdownCh)
+		errCh <- agent.Run(ctx)
 	}()
 
 	// Wait for snapshots to fill up the buffer.
 	retry.Run(t, func(r *retry.R) {
 		ids, err := librarian.List()
-		if err != nil {
-			r.Fatal(err)
-		}
-		if got, want := len(ids), 5; got != want {
-			r.Fatalf("got %d want %d", got, want)
-		}
+		require.NoError(r, err)
+		require.Len(r, ids, 5)
 	})
 
 	// Stop the agent and make sure it doesn't exit with any errors.
-	close(shutdownCh)
-	if err := <-errCh; err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	cancel()
+	err = <-errCh
+	require.NoError(t, err)
 }
 
 func TestAgent_TruncatedStream(t *testing.T) {
@@ -177,11 +175,10 @@ func TestAgent_TruncatedStream(t *testing.T) {
 			agent, err := NewAgent(agentConfig, logger, client, librarian)
 			require.NoError(t, err)
 
-			shutdownCh := make(chan struct{})
-			defer close(shutdownCh)
+			ctx := testutil.TestContext(t)
 
 			// we're in one-shot mode so we will terminate without external assistance
-			err = agent.Run(shutdownCh)
+			err = agent.Run(ctx)
 			testutil.RequireErrorContains(t, err, "snapshot verification failed")
 			testutil.RequireErrorContains(t, err, "EOF")
 		})
@@ -190,18 +187,14 @@ func TestAgent_TruncatedStream(t *testing.T) {
 
 func TestAgent_Leader_Election(t *testing.T) {
 	s, err := testutil.NewTestServerConfigT(t, nil)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	defer s.Stop()
 
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
 	clientConfig.HttpClient = s.HTTPClient
 	client, err := api.NewClient(clientConfig)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Build a pair of agents, each with their own librarian.
 	agentConfig := &AgentConfig{
@@ -216,7 +209,8 @@ func TestAgent_Leader_Election(t *testing.T) {
 	l2 := &testLibrarian{rotationEnabled: true}
 
 	// Run each agent in a goroutine so we can run checks in parallel.
-	shutdownCh := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	errCh1, errCh2 := make(chan error), make(chan error)
 	go func() {
 		agent, err := NewAgent(agentConfig, logger, client, l1)
@@ -224,7 +218,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 			errCh1 <- err
 			return
 		}
-		errCh1 <- agent.Run(shutdownCh)
+		errCh1 <- agent.Run(ctx)
 	}()
 	go func() {
 		agent, err := NewAgent(agentConfig, logger, client, l2)
@@ -232,40 +226,39 @@ func TestAgent_Leader_Election(t *testing.T) {
 			errCh2 <- err
 			return
 		}
-		errCh2 <- agent.Run(shutdownCh)
+		errCh2 <- agent.Run(ctx)
 	}()
 
 	// Make sure one of the agents is operational and fills up the buffer
 	// and the other is standing by.
 	retry.Run(t, func(r *retry.R) {
 		ids1, err := l1.List()
-		if err != nil {
-			r.Fatal(err)
-		}
+		require.NoError(r, err)
 
 		ids2, err := l2.List()
-		if err != nil {
-			r.Fatal(err)
-		}
+		require.NoError(r, err)
 
 		// The leader agent should have a full set of IDs, and the
 		// standby agent should have none.
-		n1, n2 := len(ids1), len(ids2)
-		if n1 == 5 && n2 == 0 || n1 == 0 && n2 == 5 {
-			return
+		var leader SnapshotIDs
+		var follower SnapshotIDs
+		if len(ids1) > len(ids2) {
+			leader = ids1
+			follower = ids2
+		} else {
+			leader = ids2
+			follower = ids1
 		}
-		r.Fatal("agents are not in correct configuration")
+
+		require.Len(r, leader, 5)
+		require.Len(r, follower, 0)
 	})
 
 	// Look for registered services and checks.
 	services, err := client.Agent().Services()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	checks, err := client.Agent().Checks()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	var foundLeader, foundStandby bool
 	for id := range services {
 		if !strings.HasPrefix(id, "consul-snapshot:") {
@@ -277,25 +270,19 @@ func TestAgent_Leader_Election(t *testing.T) {
 		foundLeader = foundLeader || (hasAlive && hasLeader)
 		foundStandby = foundStandby || (hasAlive && !hasLeader)
 	}
-	if !foundLeader || !foundStandby {
-		t.Fatalf("bad: %v %v", foundLeader, foundStandby)
-	}
+	require.True(t, foundLeader && foundStandby, "leader: %t, standby: %t", foundLeader, foundStandby)
 
 	// Stop the agent and make sure it doesn't exit with any errors.
-	close(shutdownCh)
-	if err := <-errCh1; err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if err := <-errCh2; err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	cancel()
+	err = <-errCh1
+	require.NoError(t, err)
+	err = <-errCh2
+	require.NoError(t, err)
 }
 
 func TestAgentRotationDisabled(t *testing.T) {
 	s, err := testutil.NewTestServerConfigT(t, nil)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	defer s.Stop()
 
 	s.WaitForLeader(t)
@@ -304,9 +291,7 @@ func TestAgentRotationDisabled(t *testing.T) {
 	clientConfig.Address = s.HTTPAddr
 	clientConfig.HttpClient = s.HTTPClient
 	client, err := api.NewClient(clientConfig)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Build a basic agent with a fake librarian.
 	agentConfig := &AgentConfig{
@@ -319,31 +304,24 @@ func TestAgentRotationDisabled(t *testing.T) {
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: false}
 	agent, err := NewAgent(agentConfig, logger, client, librarian)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
-	shutdownCh := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	errCh := make(chan error)
 	go func() {
-		errCh <- agent.Run(shutdownCh)
+		errCh <- agent.Run(ctx)
 	}()
 
 	//Call snapshotAndRotate, and verify that it does not call the List method because we disabled rotation
 	err = agent.snapshotAndRotate()
-	if err != nil {
-		t.Fatalf("Unexpected error in snapshotAndRotate %v", err)
-	}
-	if librarian.listCalled {
-		t.Fatal("List method on the librarian should not have been called because we disabled snapshot rotation")
-	}
+	require.NoError(t, err)
+	require.False(t, librarian.listCalled, "List method on the librarian should not have been called because we disabled snapshot rotation")
 
 	// Stop the agent and make sure it doesn't exit with any errors.
-	close(shutdownCh)
-	if err := <-errCh; err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	cancel()
+	require.NoError(t, <-errCh)
 }
 
 func TestAgent_LeaderTransfer(t *testing.T) {
@@ -375,89 +353,75 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 	l2 := &testLibrarian{rotationEnabled: true}
 	l3 := &testLibrarian{rotationEnabled: true}
 
-	shutdownCh := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	errCh := make(chan error)
 
 	a1, err := NewAgent(agentConfig, logger, c1, l1)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	a2, err := NewAgent(agentConfig, logger, c2, l2)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	a3, err := NewAgent(agentConfig, logger, c3, l3)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Run each agent in a goroutine so we can run checks in parallel.
 	go func() {
-		errCh <- a1.Run(shutdownCh)
+		errCh <- a1.Run(ctx)
 	}()
 	go func() {
-		errCh <- a2.Run(shutdownCh)
+		errCh <- a2.Run(ctx)
 	}()
 	go func() {
-		errCh <- a3.Run(shutdownCh)
+		errCh <- a3.Run(ctx)
 	}()
 
 	var (
-		n1, n2, n3 int
-		ldrClient  *api.Client
-		ldrAgent   *Agent
+		ldrClient *api.Client
+		ldrAgent  *Agent
 	)
 	retry.Run(t, func(r *retry.R) {
 		ids1, err := l1.List()
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
+		require.NoError(r, err)
 		ids2, err := l2.List()
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
+		require.NoError(r, err)
 		ids3, err := l3.List()
-		if err != nil {
-			r.Fatalf("err: %v", err)
+		require.NoError(r, err)
+
+		var leader SnapshotIDs
+		var follower1 SnapshotIDs
+		var follower2 SnapshotIDs
+
+		if len(ids1) > len(ids2) && len(ids1) > len(ids3) {
+			leader = ids1
+			follower1 = ids2
+			follower2 = ids3
+			ldrClient = c1
+			ldrAgent = a1
+		} else if len(ids2) > len(ids1) && len(ids2) > len(ids3) {
+			leader = ids2
+			follower1 = ids1
+			follower2 = ids3
+			ldrClient = c2
+			ldrAgent = a2
+		} else {
+			leader = ids3
+			follower1 = ids1
+			follower2 = ids2
+			ldrClient = c3
+			ldrAgent = a3
 		}
 
-		n1, n2, n3 = len(ids1), len(ids2), len(ids3)
-
-		// The leader agent should have a full set of IDs, and the
-		// standby agents should have none.
-		if n1 == 5 && n2 == 0 && n3 == 0 ||
-			n1 == 0 && n2 == 5 && n3 == 0 ||
-			n1 == 0 && n2 == 0 && n3 == 5 {
-			return
-		}
-		r.Fatal("agents are not in correct configuration ", n1, n2, n3)
+		require.Len(r, leader, 5)
+		require.Len(r, follower1, 0)
+		require.Len(r, follower2, 0)
 	})
-
-	switch {
-	case n1 == 5:
-		ldrClient = c1
-		ldrAgent = a1
-
-	case n2 == 5:
-		ldrClient = c2
-		ldrAgent = a2
-
-	case n3 == 5:
-		ldrClient = c3
-		ldrAgent = a3
-
-	}
 
 	retry.Run(t, func(r *retry.R) {
 		// Verify snapshot check is present
 		services, err := ldrClient.Agent().Services()
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
+		require.NoError(t, err)
 		checks, err := ldrClient.Agent().Checks()
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
+		require.NoError(t, err)
 
 		var hasSnapCheck bool
 
@@ -469,24 +433,17 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 
 			break
 		}
-		if !hasSnapCheck {
-			r.Fatal("missing snapshotting check")
-		}
+		require.True(r, hasSnapCheck, "missing snapshotting check")
 	})
 
 	var entry *api.KVPair
 
 	// Force a leadership transfer
 	entry, _, err = ldrClient.KV().Get("consul-snapshot/lock", nil)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if entry.Session == "" {
-		t.Fatalf("no one holds lock anymore")
-	}
-	if _, err := ldrClient.Session().Destroy(entry.Session, nil); err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
+	require.NotEmpty(t, entry.Session, "no one holds lock anymore")
+	_, err = ldrClient.Session().Destroy(entry.Session, nil)
+	require.NoError(t, err)
 
 	// Need to exceed default lock delay configured in the agent config above
 	// Leadership will not be transferred before this elapses
@@ -494,19 +451,13 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 
 	retry.Run(t, func(r *retry.R) {
 		entry, _, err = ldrClient.KV().Get("consul-snapshot/lock", nil)
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
-		if entry.Session == "" {
-			r.Fatalf("lock has not been re-acquired: %+v", entry)
-		}
+		require.NoError(r, err)
+		require.NotEmpty(r, entry.Session, "lock has not been re-acquired: %+v", entry)
 	})
 
 	// Get the name of the agent with the session by looking at the session name
 	sess, _, err := ldrClient.Session().Info(entry.Session, nil)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	var regained bool
 	sid := fmt.Sprintf("consul-snapshot:%s", ldrAgent.id)
@@ -519,13 +470,9 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 	// - leadership was transferred and snapshot check was removed
 	retry.Run(t, func(r *retry.R) {
 		services, err := ldrClient.Agent().Services()
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
+		require.NoError(r, err)
 		checks, err := ldrClient.Agent().Checks()
-		if err != nil {
-			r.Fatalf("err: %v", err)
-		}
+		require.NoError(r, err)
 
 		var hasSnapCheck bool
 
@@ -538,35 +485,227 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 			break
 		}
 		if hasSnapCheck && !regained {
-			r.Fatal("lost leadership, snapshotting check should have been removed")
+			require.FailNow(r, "lost leadership, snapshotting check should have been removed")
 		}
 		if !hasSnapCheck && regained {
-			r.Fatal("regained leadership, snapshotting check should be present")
+			require.FailNow(r, "regained leadership, snapshotting check should be present")
 		}
 	})
 
 	// Stop the agent and make sure it doesn't exit with any errors.
-	close(shutdownCh)
-	if err := <-errCh; err != nil {
-		t.Fatalf("err: %v", err)
+	cancel()
+	require.NoError(t, <-errCh)
+}
+
+func TestAgent_ConsulLicenseEnv(t *testing.T) {
+	client := setupTestLicensedServer(t)
+
+	// load the real license from the env
+	lic := loadLicense(t)
+
+	// the license could have originally come from either
+	// of the two env vars. This ensures that we are testing
+	// just the one.
+	env.Patch(t, "CONSUL_LICENSE", lic)
+	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+
+	runTestAgent(t, client, nil, func(a *Agent) {
+		signed, builtin := a.licenseManager.SignedLicense()
+		require.Equal(t, lic, signed)
+		require.False(t, builtin)
+	})
+}
+
+func TestAgent_ConsulLicensePathEnv(t *testing.T) {
+	client := setupTestLicensedServer(t)
+
+	// load the real license from the env
+	lic, licensePath := moveLicenseToTempDir(t)
+
+	// the license could have originally come from either
+	// of the two env vars. This ensures that we are testing
+	// just the one.
+	env.Patch(t, "CONSUL_LICENSE", "")
+	env.Patch(t, "CONSUL_LICENSE_PATH", licensePath)
+
+	runTestAgent(t, client, nil, func(a *Agent) {
+		signed, builtin := a.licenseManager.SignedLicense()
+		require.Equal(t, lic, signed)
+		require.False(t, builtin)
+	})
+}
+
+func TestAgent_LicensePathConfig(t *testing.T) {
+	client := setupTestLicensedServer(t)
+
+	// load the real license from the env
+	lic, licensePath := moveLicenseToTempDir(t)
+
+	// the license could have originally come from either
+	// of the two env vars. This ensures that we are testing
+	// just the one.
+	env.Patch(t, "CONSUL_LICENSE", "")
+	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+
+	runTestAgent(t, client, func(cfg *AgentConfig) {
+		cfg.LicensePath = licensePath
+	}, func(a *Agent) {
+		signed, builtin := a.licenseManager.SignedLicense()
+		require.Equal(t, lic, signed)
+		require.False(t, builtin)
+	})
+}
+
+func TestAgent_RetrieveLicense(t *testing.T) {
+	if licensemanager.BuiltinLicense {
+		t.Skip("test only applicable to builds without builtin licenses")
 	}
+
+	client := setupTestLicensedServer(t)
+
+	// this is license the test server will serve out to the snapshot agent
+	lic := loadLicense(t)
+
+	// remove the license from the env so that
+	// the agent must retrieve it from the server
+	clearEnvLicense(t)
+
+	// run the usual setup.
+	runTestAgent(t, client, nil, func(a *Agent) {
+		signed, builtin := a.licenseManager.SignedLicense()
+		require.Equal(t, lic, signed)
+		require.False(t, builtin)
+	})
+}
+
+func TestAgent_BuiltinLicense(t *testing.T) {
+	if !licensemanager.BuiltinLicense {
+		t.Skip("test only applicable to builds without builtin licenses")
+	}
+
+	client := setupTestLicensedServer(t)
+
+	// remove the license from the env so that
+	// the agent must retrieve it from the server
+	clearEnvLicense(t)
+
+	// run the usual setup.
+	runTestAgent(t, client, nil, func(a *Agent) {
+		_, builtin := a.licenseManager.SignedLicense()
+		require.True(t, builtin)
+	})
+}
+
+func setupTestLicensedServer(t *testing.T) *api.Client {
+	s, err := testutil.NewTestServerConfigT(t, func(config *testutil.TestServerConfig) {
+		config.ACL = testutil.TestACLs{
+			Enabled: true,
+			Tokens: testutil.TestTokens{
+				Master: TestDefaultMasterToken,
+			},
+		}
+	})
+	require.NoError(t, err)
+
+	// these need to happen before we can do much of anything
+	s.WaitForLeader(t)
+	s.WaitForSerfCheck(t)
+
+	t.Cleanup(func() { s.Stop() })
+
+	clientConfig := api.DefaultConfig()
+	clientConfig.Address = s.HTTPAddr
+	clientConfig.HttpClient = s.HTTPClient
+	clientConfig.Token = TestDefaultMasterToken
+	client, err := api.NewClient(clientConfig)
+	require.NoError(t, err)
+	return client
+}
+
+func runTestAgent(t *testing.T, client *api.Client, configUpdate func(*AgentConfig), validate func(*Agent)) {
+	// Build a basic agent with a fake librarian.
+	agentConfig := &AgentConfig{
+		Interval:    10 * time.Millisecond,
+		Retain:      5,
+		Service:     "consul-snapshot",
+		LockKey:     "consul-snapshot/lock",
+		MaxFailures: 3,
+		Token:       TestDefaultMasterToken,
+	}
+	if configUpdate != nil {
+		configUpdate(agentConfig)
+	}
+
+	logger := testutil.Logger(t)
+	librarian := &testLibrarian{rotationEnabled: true}
+	agent, err := NewAgent(agentConfig, logger, client, librarian)
+	require.NoError(t, err)
+
+	// Run the agent in a goroutine so we can run checks in parallel.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errCh := make(chan error)
+	go func() {
+		errCh <- agent.Run(ctx)
+	}()
+
+	// Wait for snapshots to fill up the buffer.
+	retry.Run(t, func(r *retry.R) {
+		ids, err := librarian.List()
+		require.NoError(r, err)
+		require.Len(r, ids, 5)
+	})
+
+	if validate != nil {
+		validate(agent)
+	}
+
+	// Stop the agent and make sure it doesn't exit with any errors.
+	cancel()
+	err = <-errCh
+	require.NoError(t, err)
 }
 
 func makeServerAndClient(t *testing.T, bootstrap bool) (*api.Client, *testutil.TestServer) {
 	s, err := testutil.NewTestServerConfigT(t, func(c *testutil.TestServerConfig) {
 		c.Bootstrap = bootstrap
 	})
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
 	clientConfig.HttpClient = s.HTTPClient
 
 	c, err := api.NewClient(clientConfig)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	return c, s
+}
+
+func moveLicenseToTempDir(t *testing.T) (string, string) {
+	dir := t.TempDir()
+	licFile := filepath.Join(dir, "test.lic")
+
+	signed := loadLicense(t)
+
+	require.NoError(t, ioutil.WriteFile(licFile, []byte(signed), 0600))
+
+	// clear the license from the env for the remainder of the test
+	clearEnvLicense(t)
+
+	return signed, licFile
+}
+
+// clearEnvLicense is used to unset all the environment variables
+// containing the license. If you use this helper then your test
+// CANNOT be parallelized as it will impact other test agents.
+func clearEnvLicense(t *testing.T) {
+	env.Patch(t, "CONSUL_LICENSE", "")
+	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+}
+
+func loadLicense(t *testing.T) string {
+	// load the real license from the environment
+	signed, err := licensemanager.LoadLicense("")
+	require.NoError(t, err)
+	return signed
 }

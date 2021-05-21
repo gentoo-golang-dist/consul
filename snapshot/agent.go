@@ -3,6 +3,7 @@
 package snapshot
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"io/ioutil"
@@ -13,7 +14,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
@@ -29,6 +30,16 @@ const (
 	// and is also used when trying to give up leadership to another
 	// instance.
 	retryTime = 10 * time.Second
+
+	// defaultLicensePollInterval is the amount of time between making
+	// requests for an auto-retrieved license update when the previous
+	// request was successful.
+	defaultLicensePollInterval = 10 * time.Minute
+
+	// defaultLicensePollIntervalErr is the amount of time between making
+	// requests for an auto-retrieved license while the previous request
+	// was erroring.
+	defaultLicensePollIntervalErr = time.Minute
 )
 
 // AgentConfig configures a snapshot agent.
@@ -73,6 +84,21 @@ type AgentConfig struct {
 	// before sending them off to the configured librarian. If not configured
 	// the system temporary directory will be used (os.TempDir).
 	LocalScratchPath string
+
+	// Token is used to authorize the request to retrieve the license
+	Token string
+
+	// LicensePath is a path to the Consul Enterprise license to use for the
+	// snapshot agent.
+	LicensePath string
+
+	// licensePollInterval determines how often we poll for the license when the
+	// previous request was successful. This mainly just exists to make testing easier.
+	licensePollInterval time.Duration
+
+	// licensePollIntervalErr determines how often we poll for the license when
+	// the previous request errored. This mainly just exists to make testing easier.
+	licensePollIntervalErr time.Duration
 }
 
 // Agent is a snapshot agent that can run as a daemon or in a one-shot mode for
@@ -101,22 +127,17 @@ type Agent struct {
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
 func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
-	// Override the temp license package for non-perpetual licenses to prevent running until the cluster is licensed
-	tmpPkg := ""
-	if !licensemanager.BuiltinLicense {
-		tmpPkg = "none"
-	}
-
-	lcfg := licensemanager.LicensingConfig{
+	lmgr := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
-		TemporaryLicensePackage: tmpPkg,
+	})
+
+	if config.licensePollInterval == 0 {
+		config.licensePollInterval = defaultLicensePollInterval
+	}
+	if config.licensePollIntervalErr == 0 {
+		config.licensePollIntervalErr = defaultLicensePollIntervalErr
 	}
 
-	lmgr := licensemanager.New(logger, &lcfg)
-	_, err := lmgr.Configure("", nil, nil)
-	if err != nil {
-		return nil, err
-	}
 	agent := &Agent{
 		config:         config,
 		logger:         logger.Named(logging.Snapshot),
@@ -127,6 +148,7 @@ func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, libr
 
 	// Generate a unique ID for this agent so we can disambiguate different
 	// instances on the same host.
+	var err error
 	agent.id, err = uuid.GenerateUUID()
 	if err != nil {
 		return nil, err
@@ -154,13 +176,69 @@ func (a *Agent) register(serviceID string) error {
 // Consul's service discovery, with some associated health checks. If the
 // interval is == 0 this will run once and exit without leader election or
 // service registration.
-func (a *Agent) Run(shutdownCh chan struct{}) error {
-	go a.licenseManager.Run(&lib.StopChannelContext{StopCh: shutdownCh})
-	if !licensemanager.BuiltinLicense {
-		go a.licenseUpdater(shutdownCh)
-		if a.waitForLicense(shutdownCh) {
-			return nil
+func (a *Agent) Run(ctx context.Context) error {
+	selfShutdownCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	// attempt to load a license via configuration
+	lic, err := licensemanager.LoadLicense(a.config.LicensePath)
+	if err != nil {
+		return fmt.Errorf("error loading the license: %w", err)
+	}
+
+	localLicense := false
+	// if there was no license in the configuration and we are not using
+	// a build that has a builtin license then we must retrieve the license
+	// now
+	if lic == "" && !licensemanager.BuiltinLicense {
+		// retrieve license now
+		timeoutCtx, cancel := context.WithTimeout(selfShutdownCtx, 5*time.Minute)
+		defer cancel()
+
+		lic, err = a.retrieveLicense(timeoutCtx)
+		if err != nil {
+			return err
 		}
+
+		// set localLicense to false so that we start the licenseUpdater
+		localLicense = false
+	} else if lic == "" {
+		// for either a license specified via config or a build with a builtin
+		// license we consider both of these local licenses and will not
+		// utilize the agent APIs for retrieving licenses
+		localLicense = true
+	}
+
+	// configure the license manager with the retrieved license and a
+	// callback that will cause snapshot agent shutdown if the
+	// license termination time is reached.
+	_, err = a.licenseManager.Configure(lic, func(licenseErr error) {
+		a.logger.Error("license error", "error", licenseErr)
+		cancel()
+	}, nil)
+	if err != nil {
+		return fmt.Errorf("error configuring license manager: %w", err)
+	}
+
+	// This is more of a fail safe than something that actually should be required. At the time
+	// of transitioning from the legacy pro/premium packages over to platform + modules licensing
+	// we made the auto-backups feature part of the platform licensing. Therefore every valid
+	// consul enterprise license should get this feature. As such the feature check is still
+	// performed to ensure the feature isn't explicitly removed which is technically a capability
+	// of our licensing. However that should be such an extreme edge case I didn't think it was
+	// necessary to put this into the loop that may be waiting to retrieve a suitable license
+	// from the connected agent.
+	if err := a.licenseManager.FeatureCheck(license.FeatureAutoBackups, false, false); err != nil {
+		return fmt.Errorf("configured license doesn't enable the required features: %w", err)
+	}
+
+	// run the license manager go routines
+	go a.licenseManager.Run(selfShutdownCtx)
+	if !localLicense {
+		a.logger.Debug("starting background license updating")
+		// run a go routine to update our license periodically
+		// if our initial license was retrieved from the agent
+		go a.licenseUpdater(selfShutdownCtx)
 	}
 
 	// See if we can shortcut to one-shot mode.
@@ -176,20 +254,20 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 
 	// Run the agent's work routines.
 	var wg sync.WaitGroup
-	wrapAndGo := func(f func(string, chan struct{})) {
+	wrapAndGo := func(f func(context.Context, string)) {
 		wg.Add(1)
 		go func() {
-			f(serviceID, shutdownCh)
+			f(selfShutdownCtx, serviceID)
 			wg.Done()
 		}()
 	}
-	go a.runCheckLicense(shutdownCh)
+	go a.runCheckLicense(selfShutdownCtx)
 	wrapAndGo(a.runRegister)
 	wrapAndGo(a.runTTL)
 	wrapAndGo(a.runSnapshots)
 
 	// Wait for shutdown.
-	<-shutdownCh
+	<-selfShutdownCtx.Done()
 	wg.Wait()
 
 	// Clean up.
@@ -200,65 +278,82 @@ func (a *Agent) Run(shutdownCh chan struct{}) error {
 	return nil
 }
 
-func (a *Agent) waitForLicense(shutdownCh chan struct{}) bool {
-	licenseLogger := a.logger.Named(logging.License)
-	// wait until we have a valid license
-	lastLog := time.Now()
+// retrieveLicense will attempt to retrieve the license from the connected
+// agent with exponential backoff. It continues until a license is retrieved
+// or the context is cancelled.
+func (a *Agent) retrieveLicense(ctx context.Context) (string, error) {
+	if a.config.Token == "" {
+		return "", fmt.Errorf("license auto-retrieval requires a valid ACL token be present within the snapshot agents configuration or environment")
+	}
 
-	licenseLogger.Info("Waiting for Automated Backups feature to become licensed")
-	wait := time.Millisecond
+	waiter := &retry.Waiter{
+		MinFailures: 1,
+		MaxWait:     30 * time.Second,
+		Jitter:      retry.NewJitter(25),
+	}
+
+	waiter.Reset()
 	for {
-		select {
-		case <-time.After(wait):
-			if a.licenseManager.HasFeature(license.FeatureAutoBackups) {
-				licenseLogger.Info("Automated Backups feature is now licensed")
-				return false
-			}
-			now := time.Now()
-			if now.Sub(lastLog) > time.Minute {
-				licenseLogger.Info("Waiting for Automated Backups feature to become licensed")
-				lastLog = now
-			}
-			wait = time.Second * 7
-		case <-shutdownCh:
-			return true
+		if err := waiter.Wait(ctx); err != nil {
+			a.logger.Info("interrupted while waiting to retrieve the license", "err", err)
+			return "", err
 		}
+
+		signed, err := a.client.Operator().LicenseGetSigned(&api.QueryOptions{
+			Token: a.config.Token,
+		})
+		if err == nil {
+			return signed, nil
+		}
+		a.logger.Error("error retrieving the license", "error", err)
 	}
 }
 
-func (a *Agent) licenseUpdater(shutdownCh chan struct{}) {
+// licenseUpdater is a background go routine to update the license
+// as the license is updated on the servers. During normal operation
+// it will fetch the license every 10m. In periods of having an
+// expired license or other errors it will check every minute. The
+// assumption is that less than 10 of these will be running in each
+// DC so the overhead of doing a non-scaled poll should be low.
+func (a *Agent) licenseUpdater(ctx context.Context) {
 	licenseLogger := a.logger.Named(logging.License)
-	lastSigned := ""
+	lastSigned, _ := a.licenseManager.SignedLicense()
 	op := a.client.Operator()
-	waitTime := time.Millisecond
+	waitTime := a.config.licensePollInterval
 	for {
 		select {
 		case <-time.After(waitTime):
+			licenseLogger.Debug("checking for new license")
 			signed, err := op.LicenseGetSigned(nil)
 			if err != nil {
 				licenseLogger.Error("Failed to get the license", "error", err)
-				waitTime = time.Minute
+				waitTime = a.config.licensePollIntervalErr
 			} else {
 				if signed != lastSigned {
+					licenseLogger.Debug("retrieved new license")
 					_, err = a.licenseManager.SetLicense(signed)
 					if err != nil {
 						licenseLogger.Error("Failed to set the current license", "error", err)
 					}
+				} else {
+					licenseLogger.Debug("license unchanged")
 				}
 
 				if a.licenseManager.HasFeature(license.FeatureAutoBackups) {
-					waitTime = time.Minute * 10
+					waitTime = a.config.licensePollInterval
 				} else {
-					waitTime = time.Minute
+					waitTime = a.config.licensePollIntervalErr
 				}
 			}
-		case <-shutdownCh:
+		case <-ctx.Done():
 			return
 		}
 	}
 }
 
-func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
+// runCheckLicense is a background routine to periodically check
+// if the automated-backups feature is still licensed.
+func (a *Agent) runCheckLicense(ctx context.Context) {
 	licenseLogger := a.logger.Named(logging.License)
 	lastLog := time.Now()
 	valid := true
@@ -280,7 +375,7 @@ func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
 				licenseLogger.Info("Automated Backups are now licensed")
 				valid = true
 			}
-		case <-shutdownCh:
+		case <-ctx.Done():
 			return
 		}
 	}
@@ -288,11 +383,11 @@ func (a *Agent) runCheckLicense(shutdownCh chan struct{}) {
 
 // runRegister is a long-running goroutine that ensures this agent is registered
 // with Consul's service discovery. It will run until the shutdownCh is closed.
-func (a *Agent) runRegister(serviceID string, shutdownCh chan struct{}) {
+func (a *Agent) runRegister(ctx context.Context, serviceID string) {
 	for {
 	REGISTER_CHECK:
 		select {
-		case <-shutdownCh:
+		case <-ctx.Done():
 			return
 
 		case <-time.After(agentTTL):
@@ -317,12 +412,12 @@ func (a *Agent) runRegister(serviceID string, shutdownCh chan struct{}) {
 
 // runTTL is a long-running goroutine that registers an "agent alive" TTL health
 // check and services it periodically. It will run until the shutdownCh is closed.
-func (a *Agent) runTTL(serviceID string, shutdownCh chan struct{}) {
+func (a *Agent) runTTL(ctx context.Context, serviceID string) {
 	ttlID := fmt.Sprintf("%s:agent-ttl", serviceID)
 
 REGISTER:
 	select {
-	case <-shutdownCh:
+	case <-ctx.Done():
 		return
 	default:
 	}
@@ -348,7 +443,7 @@ REGISTER:
 	// Wait for the shutdown signal and poke the TTL check.
 	for {
 		select {
-		case <-shutdownCh:
+		case <-ctx.Done():
 			return
 
 		case <-time.After(agentTTL / 2):
@@ -364,7 +459,7 @@ REGISTER:
 // runSnapshots is a long-running goroutine that will perform a leader election,
 // register a "snapshots healthy" TTL check and periodically service it, and
 // perform the actual snapshots. It will run until the shutdownCh is closed.
-func (a *Agent) runSnapshots(serviceID string, shutdownCh chan struct{}) {
+func (a *Agent) runSnapshots(ctx context.Context, serviceID string) {
 	// Arrange to give up any held lock any time we exit the goroutine so
 	// another agent can pick up without delay.
 	var lock *api.Lock
@@ -376,7 +471,7 @@ func (a *Agent) runSnapshots(serviceID string, shutdownCh chan struct{}) {
 
 LEADER_WAIT:
 	select {
-	case <-shutdownCh:
+	case <-ctx.Done():
 		return
 	default:
 	}
@@ -389,7 +484,7 @@ LEADER_WAIT:
 		if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
 			a.logger.Error("Failed to set agent TTL check to critical", "error", err)
 		}
-		go a.monitorLeadershipTransfer(serviceID, shutdownCh)
+		go a.monitorLeadershipTransfer(ctx, serviceID)
 	}
 
 	// Wait to get the leader lock before running snapshots.
@@ -408,7 +503,7 @@ LEADER_WAIT:
 		}
 	}
 
-	leaderCh, err := lock.Lock(shutdownCh)
+	leaderCh, err := lock.Lock(ctx.Done())
 	if err != nil {
 		if err == api.ErrLockHeld {
 			a.logger.Error("Unable to use leader lock that was held previously and presumed lost, giving up the lock (will retry)", "error", err)
@@ -486,7 +581,7 @@ LEADER_WAIT:
 		case <-leaderCh:
 			a.logger.Warn("Lost leadership, stopping snapshots")
 			goto LEADER_WAIT
-		case <-shutdownCh:
+		case <-ctx.Done():
 			return
 		}
 	}
@@ -566,10 +661,10 @@ func (a *Agent) hasCheck(checkID string) bool {
 
 // monitorLeadershipTransfer will deregister this agent's snapshot check once a new agent
 // has acquired leadership
-func (a *Agent) monitorLeadershipTransfer(serviceID string, shutdownCh chan struct{}) {
+func (a *Agent) monitorLeadershipTransfer(ctx context.Context, serviceID string) {
 	for {
 		select {
-		case <-shutdownCh:
+		case <-ctx.Done():
 			return
 		default:
 		}

@@ -70,7 +70,6 @@ func TestConfig(t *testing.T) {
 
 	expected := &Config{
 		HTTPAddr:      "1.2.3.4:8500",
-		Token:         "my-token",
 		Datacenter:    "my-datacenter",
 		CAFile:        "ca.pem",
 		CAPath:        "ca/",
@@ -84,6 +83,7 @@ func TestConfig(t *testing.T) {
 			SyslogFacility: "my-syslog-facility",
 		},
 		Agent: AgentConfig{
+			Token:            "my-token",
 			Interval:         23 * time.Hour,
 			Retain:           5,
 			AllowStale:       true,
