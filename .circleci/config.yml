@@ -586,47 +586,6 @@ jobs:
             fi
       - run: *notify-slack-failure
 
-  # upload prem dev build to cloud
-  test-hcs-integration:
-    docker:
-      - image: *GOLANG_IMAGE
-    environment:
-      <<: *ENVIRONMENT
-      XC_OS: linux
-      XC_ARCH: amd64
-      GOTAGS: "consulent consulprem"
-    steps:
-      - *add-private-ssh-key
-      - checkout
-      - *get-aws-cli
-      - assume-role
-      - run: make dev
-      - run:
-          name: package binary
-          command: |
-            pushd /go/bin
-            zip -r /tmp/consul.zip consul
-            popd
-      - run:
-          name: Upload to s3 dev bucket for cloud
-          command: |
-            version_ident=$(./build-support/scripts/version.sh)
-            version_ident=${version_ident%+ent}+prem
-
-            zipfile_name="${CIRCLE_PROJECT_REPONAME}_${version_ident}-${CIRCLE_SHA1}.zip"
-            echo "export VERSION_IDENT=${version_ident}" >> $BASH_ENV
-            echo "export CONSUL_ZIPFILE_NAME=${zipfile_name}" >> $BASH_ENV
-
-            aws s3 cp \
-            --metadata "CIRCLECI=${CIRCLECI},CIRCLE_BUILD_URL=${CIRCLE_BUILD_URL},CIRCLE_BRANCH=${CIRCLE_BRANCH}" \
-            "/tmp/consul.zip" "s3://${S3_ARTIFACT_BUCKET_CLOUD}/${zipfile_name}"
-
-      # need gettext-base for envsubst
-      - run: sudo apt-get update && sudo apt-get install -y gettext-base
-      - run:
-          name: trigger HCS pipeline
-          command: .circleci/scripts/hcs-nightly-integration.sh
-
   # upload dev docker image
   dev-upload-docker:
     docker:
@@ -1592,25 +1551,6 @@ workflows:
             branches:
               only:
                 - master
-  nightly-oss-merge:
-    triggers:
-      - schedule:
-          cron: "0 2 * * *" # 2AM UTC <> 10PM EST <> 7PM PST should have no impact
-          filters:
-            branches:
-              only:
-                - master
-                - /release\/\d+\.\d+\.x$/
-    jobs:
-      - oss-merge
-      - test-hcs-integration:
-          requires:
-            - oss-merge
-          filters:
-            branches:
-              only:
-                - master
-                - /release\/\d+\.\d+\.x$/
 
   docker-build-and-publish:
     jobs:
