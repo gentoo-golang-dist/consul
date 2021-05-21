@@ -107,6 +107,11 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.EnableNameConflictResolution = false
 	config.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	config.MemberlistConfig = s.config.SerfWANConfig.MemberlistConfig
+
+	// Network areas already encrypt their gossip traffic using TLS, avoid setting up gossip encryption
+	config.MemberlistConfig.SecretKey = nil
+	config.MemberlistConfig.Keyring = nil
+
 	config.MemberlistConfig.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	config.NodeName = fmt.Sprintf("%s.%s", s.config.NodeName, s.config.Datacenter)
 	config.ProtocolVersion = protocolVersionMap[s.config.ProtocolVersion]
