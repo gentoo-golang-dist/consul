@@ -15,10 +15,10 @@ type EnterpriseClient struct {
 	// Manages the Consul License
 	licenseManager *licensemanager.LicenseManager
 
-	// Channel for notify the license updater go routine that
-	// it should poll for the new license soon rather than later
-	// when it receive a serf user event
-	licenseUpdateCh chan bool
+	// Channel for notifying auto-config that it should poll for
+	// a new license sooner rather than later when it receives a
+	// serf user event.
+	licenseUpdateCh chan<- struct{}
 
 	// dcSupportsNamespaces is used to determine whether we can
 	// replicate namespaced data or not. All servers in the local
@@ -33,12 +33,7 @@ func (c *Client) initEnterprise(deps Deps) error {
 	}
 
 	c.licenseManager = deps.LicenseManager
-	c.licenseUpdateCh = make(chan bool, 1)
-	return nil
-}
-
-func (c *Client) startEnterprise() error {
-	c.startLicensing()
+	c.licenseUpdateCh = deps.LicenseUpdateCh
 	return nil
 }
 
@@ -46,7 +41,7 @@ func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {
 	// just notify the license updater that it needs to fetch the new one
 	if event.Name == licensemanager.LicenseUpdateEvent {
 		select {
-		case c.licenseUpdateCh <- true:
+		case c.licenseUpdateCh <- struct{}{}:
 		default:
 		}
 		return true

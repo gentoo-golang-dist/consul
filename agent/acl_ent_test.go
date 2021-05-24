@@ -18,6 +18,8 @@ func (a *TestACLAgent) NotifyLicenseUpdate() {
 	return
 }
 
+func (a *TestACLAgent) LicenseCheck() {}
+
 var (
 	ruleServiceWriteFoo = `namespace "foo" { service "service" { policy = "write" } }`
 	ruleServiceWriteBar = `namespace "bar" { service "service" { policy = "write" } }`

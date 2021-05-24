@@ -111,10 +111,6 @@ func (s *Server) initEnterprise(deps Deps) error {
 }
 
 func (s *Server) startEnterprise() error {
-	if err := s.startLicensing(); err != nil {
-		return err
-	}
-
 	// Start gossip area syncing (enterprise only).
 	go s.syncGossip()
 

@@ -35,8 +35,8 @@ func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) Ente
 	})
 
 	// TODO pull in license from env once temp licensing gets removed
-
-	require.NoError(t, mgr.Configure("", nil, nil))
+	_, err := mgr.Configure("", nil, nil)
+	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -211,7 +211,7 @@ func TestValidateEnterpriseRequest(t *testing.T) {
 	}
 
 	mgr := licensemanager.New(hclog.NewNullLogger(), &licenseConfig)
-	err = mgr.Configure(withoutNamespacesSigned, nil, nil)
+	_, err = mgr.Configure(withoutNamespacesSigned, nil, nil)
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())

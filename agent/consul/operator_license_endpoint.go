@@ -78,6 +78,23 @@ func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *str
 		return err
 	}
 
+	if !op.srv.config.ACLsEnabled {
+		return acl.ErrDisabled
+	}
+
+	identity, err := op.srv.ResolveTokenToIdentity(args.Token)
+	if err != nil {
+		return err
+	}
+	if identity == nil || identity.ID() == structs.ACLTokenAnonymousID {
+		// For EULA acceptance/licensing requirements to be met we can only serve the license out to valid users
+		// of a cluster. To prove they are an authorized user they must be in possesion of a valid ACL token. The
+		// token resolution process does treat the anonymous token as a valid regular token so we are special
+		// casing that token and ensuring that we don't allow it to be used. Additionally unlike other ACL checks
+		// this one doesn't actually require any privileges. The possession of a valid secret is enough.
+		return acl.PermissionDenied("usage of the Operator.LicenseGetSigned RPC requires a non-anonymous valid ACL token")
+	}
+
 	signed := op.srv.licenseManager.SignedLicense()
 
 	if signed != "" {

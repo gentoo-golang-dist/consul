@@ -90,7 +90,7 @@ func genLicense(t *testing.T, duration time.Duration, flags map[string]interface
 func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
 	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
 	mgr := New(logger, cfg)
-	err := mgr.Configure("", nil, nil)
+	_, err := mgr.Configure("", nil, nil)
 	require.NoError(t, err)
 	return mgr
 }
@@ -103,7 +103,9 @@ func TestManager_Configure(t *testing.T) {
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
 		})
 
-		require.NoError(t, mgr.Configure(lic, nil, nil))
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.NoError(t, err)
+		require.NotNil(t, parsed)
 	})
 
 	t.Run("expired", func(t *testing.T) {
@@ -113,7 +115,9 @@ func TestManager_Configure(t *testing.T) {
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
 		})
 
-		require.Error(t, mgr.Configure(lic, nil, nil))
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.Error(t, err)
+		require.Nil(t, parsed)
 	})
 
 }
