@@ -23,7 +23,7 @@ import (
 // OIDCAuthURL requests an authorization URL to start an OIDC login flow.
 func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.ACLOIDCAuthURLResponse) error {
 	// Strict enforcement for write requests - if not licensed then the request will be denied
-	if err := a.srv.FeatureCheck(license.FeatureSSO, false, true); err != nil {
+	if err := a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true); err != nil {
 		return err
 	}
 
@@ -91,7 +91,7 @@ func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.AC
 // OIDCCallback is the callback endpoint to complete an OIDC login.
 func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.ACLToken) error {
 	// Strict enforcement for write requests - if not licensed then the request will be denied
-	if err := a.srv.FeatureCheck(license.FeatureSSO, false, true); err != nil {
+	if err := a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true); err != nil {
 		return err
 	}
 
@@ -185,7 +185,7 @@ func (a *ACL) enterpriseAuthMethodTypeValidation(authMethodType string) error {
 	//
 	// - Strict enforcement for write request - if not licensed the request will be denied
 	// - Only warn for expiration of a read request
-	return a.srv.FeatureCheck(license.FeatureSSO, false, true)
+	return a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true)
 }
 
 func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator authmethod.Validator) error {

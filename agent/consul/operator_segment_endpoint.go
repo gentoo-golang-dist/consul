@@ -14,7 +14,7 @@ import (
 
 // SegmentAddr returns the advertise host:port for a configured network segment.
 func (op *Operator) SegmentAddr(args *structs.SegmentAddrRequest, reply *string) error {
-	if err := op.srv.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
+	if err := op.srv.licenseManager.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
 		return err
 	}
 
@@ -37,7 +37,7 @@ func (op *Operator) SegmentAddr(args *structs.SegmentAddrRequest, reply *string)
 
 // SegmentList returns a list of all network segments configured on this server.
 func (op *Operator) SegmentList(args *structs.DCSpecificRequest, reply *[]string) error {
-	if err := op.srv.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
+	if err := op.srv.licenseManager.FeatureCheck(license.FeatureNetworkSegments, false, true); err != nil {
 		return err
 	}
 	if done, err := op.srv.ForwardRPC("Operator.SegmentList", args, reply); done {

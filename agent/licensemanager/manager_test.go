@@ -19,6 +19,13 @@ import (
 var (
 	testingPublicKey  ed25519.PublicKey
 	testingPrivateKey ed25519.PrivateKey
+
+	allModules map[string]interface{} = map[string]interface{}{
+		"modules": []string{
+			"global-visibility-routing-scale",
+			"governance-policy",
+		},
+	}
 )
 
 func init() {
@@ -31,7 +38,15 @@ func init() {
 	builtinPublicKeys = append(builtinPublicKeys, base64.StdEncoding.EncodeToString(testingPublicKey))
 }
 
+func signLicense(t *testing.T, lic *licensing.License) string {
+	t.Helper()
+	signed, err := lic.SignedString(testingPrivateKey)
+	require.NoError(t, err)
+	return signed
+}
+
 func genLicenseAll(t *testing.T, licenseId, customerId, installId, product, pkg string, issue, validFrom, validTo time.Time, temp bool) string {
+	t.Helper()
 	lic := &licensing.License{
 		LicenseID:      licenseId,
 		CustomerID:     customerId,
@@ -46,20 +61,61 @@ func genLicenseAll(t *testing.T, licenseId, customerId, installId, product, pkg 
 		},
 	}
 
-	signed, err := lic.SignedString(testingPrivateKey)
-	require.NoError(t, err)
-	return signed
+	return signLicense(t, lic)
 }
 
 func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom, validTo time.Time) string {
+	t.Helper()
 	return genLicenseAll(t, "testing", "testing", installId, "consul", pkg, issue, validFrom, validTo, false)
+}
+
+func genLicense(t *testing.T, duration time.Duration, flags map[string]interface{}) string {
+	t.Helper()
+	now := time.Now()
+
+	lic := &licensing.License{
+		LicenseID:      "testing",
+		CustomerID:     "testing",
+		IssueTime:      now,
+		StartTime:      now,
+		ExpirationTime: now.Add(duration),
+		Product:        productName,
+		InstallationID: "*",
+		Flags:          flags,
+	}
+
+	return signLicense(t, lic)
 }
 
 func newManager(t *testing.T, cfg *LicensingConfig) *LicenseManager {
 	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
-	mgr, err := NewLicenseManager(logger, cfg)
+	mgr := New(logger, cfg)
+	err := mgr.Configure("", nil, nil)
 	require.NoError(t, err)
 	return mgr
+}
+
+func TestManager_Configure(t *testing.T) {
+	t.Run("ok", func(t *testing.T) {
+		lic := genLicense(t, time.Minute, allModules)
+		logger := hclog.NewNullLogger()
+		mgr := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+		})
+
+		require.NoError(t, mgr.Configure(lic, nil, nil))
+	})
+
+	t.Run("expired", func(t *testing.T) {
+		lic := genLicense(t, time.Nanosecond, allModules)
+		logger := hclog.NewNullLogger()
+		mgr := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+		})
+
+		require.Error(t, mgr.Configure(lic, nil, nil))
+	})
+
 }
 
 func TestManager_Temporary(t *testing.T) {
@@ -67,13 +123,13 @@ func TestManager_Temporary(t *testing.T) {
 		t.Skip("test is irrelevant for premium or pro")
 	}
 
-	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: false})
-	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
+	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
 	require.True(t, mgr.HasFeature(license.FeatureAdvancedFederation))
 
 	// ensure servers are given 6 hour temp licenses
-	mgr = newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, IsServer: true})
+	mgr = newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute})
 	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
 }
 
@@ -82,7 +138,7 @@ func TestManager_TemporaryAltPackage(t *testing.T) {
 		t.Skip("test is irrelevant for premium or pro")
 	}
 	mgr := newManager(t, &LicensingConfig{ExpirationCheckInterval: time.Minute, TemporaryLicensePackage: "pro"})
-	require.WithinDuration(t, time.Now().Add(time.Minute*30), mgr.license.ExpirationTime, time.Second*5)
+	require.WithinDuration(t, time.Now().Add(time.Hour*6), mgr.license.ExpirationTime, time.Second*5)
 	// make sure our default license includes premium features
 	require.False(t, mgr.HasFeature(license.FeatureAdvancedFederation))
 }

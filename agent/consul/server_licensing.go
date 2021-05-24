@@ -3,86 +3,14 @@
 package consul
 
 import (
-	"context"
-	"fmt"
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/licensemanager"
 )
 
-func (s *Server) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
-	if s.licenseManager == nil {
-		// everything is licensed for the first few seconds
-		return nil
-	}
-
-	return s.licenseManager.FeatureCheck(feature, allowPrevious, emitLog)
-}
-
-func (s *Server) License() (*license.License, error) {
-	if s.licenseManager == nil {
-		return nil, fmt.Errorf("The license manager is not yet initialized")
-	}
-
-	return s.licenseManager.License()
-}
-
-func (s *Server) initLicensing() error {
-	licenseConfig := licensemanager.LicensingConfig{
-		ExpirationCheckInterval: time.Second * 30,
-		IsServer:                true,
-		ErrorFn:                 s.licenseError,
-		InitialLicense:          s.config.License,
-		PropagateFn:             s.propagateLicense,
-	}
-
-	mgr, err := licensemanager.NewLicenseManager(s.logger, &licenseConfig)
-	s.licenseManager = mgr
-
-	// Ideally this would go into startLicensing (sounds like the logical place) but we may
-	// need the manager to respond to License requests earlier before the rest of enterprise
-	// and licensing features are available.
-	go s.licenseManager.Start(s.shutdownCh)
-
-	return err
-}
-
 func (s *Server) startLicensing() error {
 	go s.licenseCheck()
-	return nil
-}
-
-func (s *Server) licenseStats() map[string]string {
-	if lic, err := s.License(); err == nil && lic != nil {
-		return lic.ToMap()
-	}
-	return nil
-}
-
-type serverShutdownCtx struct {
-	srv *Server
-}
-
-func (ctx *serverShutdownCtx) Deadline() (deadline time.Time, ok bool) {
-	// zero value of time.Time and ok are what we want here
-	return
-}
-
-func (ctx *serverShutdownCtx) Done() <-chan struct{} {
-	return ctx.srv.shutdownCh
-}
-
-func (ctx *serverShutdownCtx) Err() error {
-	select {
-	case <-ctx.srv.shutdownCh:
-		return context.Canceled
-	default:
-		return nil
-	}
-}
-
-func (ctx *serverShutdownCtx) Value(key interface{}) interface{} {
 	return nil
 }
 
@@ -105,14 +33,7 @@ func (s *Server) licenseCheck() {
 	}
 }
 
-func (s *Server) licenseError(current *license.License, signedBlob string) {
-	if s.config.Shutdown != nil {
-		s.config.Shutdown()
-	}
-	s.Shutdown()
-}
-
-func (s *Server) notifyLicenseUpdate() {
+func (s *Server) NotifyLicenseUpdate() {
 	for name, segment := range s.LANSegments() {
 		if segment == nil {
 			// this WILL be the case when we are setting the initial license as we
@@ -129,9 +50,4 @@ func (s *Server) notifyLicenseUpdate() {
 			)
 		}
 	}
-}
-
-func (s *Server) propagateLicense(lic *license.License, signedBlob string) error {
-	s.notifyLicenseUpdate()
-	return nil
 }

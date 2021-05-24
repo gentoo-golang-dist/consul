@@ -3,8 +3,11 @@
 package agent
 
 import (
+	"context"
+	"fmt"
 	"sync"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/event"
@@ -98,4 +101,59 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 	a.eventerLock.RLock()
 	_ = a.eventer.Write(et, payload)
 	a.eventerLock.RUnlock()
+}
+
+// LicenseUpdate is the callback the license manager will use to notify us about an updated license
+// We mostly just need to notify the server to send out a serf notification
+func (a *Agent) LicenseUpdate(_ *license.License, _ string) {
+	if a.delegate != nil {
+		a.delegate.NotifyLicenseUpdate()
+	}
+}
+
+// LicenseError is the callback the license manager will use to notify us about reaching the
+// termination time of the currently configured license
+func (a *Agent) LicenseError(err error) {
+	a.logger.Error("shutting down due to licensing error", "error", err)
+	a.ShutdownAgent()
+}
+
+// startLicenseManager will load the license, configure the manager and start its
+// background go routines
+func (a *Agent) startLicenseManager(ctx context.Context) error {
+	lic, err := a.config.License()
+	if err != nil {
+		return fmt.Errorf("error loading license: %w", err)
+	}
+
+	if err := a.baseDeps.LicenseManager.Configure(lic, a.LicenseError, a.LicenseUpdate); err != nil {
+		return fmt.Errorf("error initializing license: %w", err)
+	}
+
+	go a.baseDeps.LicenseManager.Run(ctx)
+
+	return nil
+}
+
+// stopLicenseManager is used to stop the license management go routines
+func (a *Agent) stopLicenseManager() {
+	a.baseDeps.LicenseManager.Shutdown()
+}
+
+// enterpriseStats will output all the Consul Enterprise specific agent stats
+func (a *Agent) enterpriseStats() map[string]map[string]string {
+	var stats map[string]map[string]string
+
+	var lstats map[string]string
+	if lic, err := a.baseDeps.LicenseManager.License(); err == nil && lic != nil {
+		lstats = lic.ToMap()
+	}
+
+	if lstats != nil {
+		stats = make(map[string]map[string]string)
+
+		stats["license"] = lstats
+	}
+
+	return stats
 }

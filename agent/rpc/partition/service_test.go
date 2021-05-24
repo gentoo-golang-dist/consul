@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/rpc/partition"
@@ -400,11 +401,25 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 		Datacenter:      c.Datacenter,
 	}
 
+	mgr := licensemanager.New(logger, &licensemanager.LicensingConfig{
+		ExpirationCheckInterval: time.Second * 30,
+	})
+
+	// TODO pull in license from env once temp licensing gets removed
+	require.NoError(t, mgr.Configure("", nil, nil))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go mgr.Run(ctx)
+
 	return consul.Deps{
 		Logger:          logger,
 		TLSConfigurator: tls,
 		Tokens:          new(token.Store),
 		Router:          r,
 		ConnPool:        connPool,
+		EnterpriseDeps: consul.EnterpriseDeps{
+			LicenseManager: mgr,
+		},
 	}
 }

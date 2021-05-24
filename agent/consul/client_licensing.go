@@ -3,12 +3,10 @@
 package consul
 
 import (
-	"fmt"
 	"math"
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logging"
@@ -19,51 +17,17 @@ const (
 	scaleThreshold = 64
 )
 
-func (c *Client) FeatureCheck(feature license.Features, allowPrevious, emitLog bool) error {
-	if c.licenseManager == nil {
-		// everything is licensed for the first few seconds
-		return nil
-	}
-
-	return c.licenseManager.FeatureCheck(feature, allowPrevious, emitLog)
-}
-
-func (c *Client) License() (*license.License, error) {
-	if c.licenseManager == nil {
-		return nil, fmt.Errorf("The license manager is not yet initialized")
-	}
-	return c.licenseManager.License()
-}
-
-func (c *Client) initLicensing() error {
-	licenseConfig := licensemanager.LicensingConfig{
-		ExpirationCheckInterval: time.Second * 30,
-		IsServer:                false,
-		ErrorFn:                 c.licenseError,
-		PropagateFn:             nil,
-	}
-
-	mgr, err := licensemanager.NewLicenseManager(c.logger, &licenseConfig)
-	if err == nil {
-		c.licenseManager = mgr
-		c.licenseUpdateCh = make(chan bool, 1)
-	}
-	return err
+// NotifyLicenseUpdate is needed to satisfy being an Agent.delegate. For clients
+// though we can ignore the license updates.
+func (c *Client) NotifyLicenseUpdate() {
+	return
 }
 
 func (c *Client) startLicensing() {
-	go c.licenseManager.Start(c.shutdownCh)
 	go c.licenseMonitor()
 	go c.licenseCheck()
 	// prime the chan so it will go ahead and poll fairly soon for the initial license
 	c.licenseUpdateCh <- true
-}
-
-func (c *Client) licenseStats() map[string]string {
-	if lic, err := c.License(); err == nil && lic != nil {
-		return lic.ToMap()
-	}
-	return nil
 }
 
 func (c *Client) pollLicense(logger hclog.Logger, lastSigned string) string {
@@ -82,13 +46,6 @@ func (c *Client) pollLicense(logger hclog.Logger, lastSigned string) string {
 			return lastSigned
 		}
 		return rpcReply.Signed
-	} else if rpcReply.Signed == "" && lastSigned != "" {
-		_, err := c.licenseManager.ResetLicense()
-		if err != nil {
-			logger.Error("Failed to reset the license", "error", err)
-			return lastSigned
-		}
-		return ""
 	}
 	return lastSigned
 }
@@ -112,7 +69,7 @@ func (c *Client) calcPollTime(min, max time.Duration) time.Duration {
 
 	// check if our license is going to expire before the random poll time
 	// if so then we need to be a little more aggressive with the polling
-	if lic, _ := c.License(); lic != nil {
+	if lic, _ := c.licenseManager.License(); lic != nil {
 		untilExp := time.Until(lic.ExpirationTime)
 		if untilExp < pollTime {
 			return lib.RandomStagger(untilExp)
@@ -170,12 +127,4 @@ func (c *Client) licenseCheck() {
 			return
 		}
 	}
-}
-
-func (c *Client) licenseError(lic *license.License, signedBlob string) {
-	if c.config.Shutdown != nil {
-		c.config.Shutdown()
-	}
-
-	c.Shutdown()
 }

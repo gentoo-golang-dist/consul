@@ -29,7 +29,7 @@ func NewPartitionBackend(srv *Server) partition.Backend {
 }
 
 func (b *partitionBackend) FeatureCheck(features license.Features) error {
-	return b.srv.FeatureCheck(features, false, true)
+	return b.srv.licenseManager.FeatureCheck(features, false, true)
 }
 
 func (b *partitionBackend) ServersSupportPartitions() bool {

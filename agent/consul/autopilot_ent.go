@@ -28,7 +28,7 @@ func (p *AutopilotEntDelegate) LicenseCheck(feature autopilotent.LicensedFeature
 		return fmt.Errorf("the autopilot feature %s is unknown", feature)
 	}
 
-	return p.srv.FeatureCheck(consulFeature, allowPrevious, emitLog)
+	return p.srv.licenseManager.FeatureCheck(consulFeature, allowPrevious, emitLog)
 }
 
 func (s *Server) autopilotPromoter() autopilot.Promoter {
