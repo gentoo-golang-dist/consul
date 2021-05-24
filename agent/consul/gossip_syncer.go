@@ -6,6 +6,7 @@ package consul
 
 import (
 	"fmt"
+	"github.com/hashicorp/memberlist"
 	"net"
 	"os"
 	"path/filepath"
@@ -106,7 +107,17 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Init()
 	config.EnableNameConflictResolution = false
 	config.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
-	config.MemberlistConfig = s.config.SerfWANConfig.MemberlistConfig
+
+	config.MemberlistConfig = memberlist.DefaultWANConfig()
+
+	// Use settings from gossip_wan stanza of agent config for network areas
+	config.MemberlistConfig.GossipNodes = s.config.SerfWANConfig.MemberlistConfig.GossipNodes
+	config.MemberlistConfig.GossipInterval = s.config.SerfWANConfig.MemberlistConfig.GossipInterval
+	config.MemberlistConfig.ProbeInterval = s.config.SerfWANConfig.MemberlistConfig.ProbeInterval
+	config.MemberlistConfig.ProbeTimeout = s.config.SerfWANConfig.MemberlistConfig.ProbeTimeout
+	config.MemberlistConfig.SuspicionMult = s.config.SerfWANConfig.MemberlistConfig.SuspicionMult
+	config.MemberlistConfig.RetransmitMult = s.config.SerfWANConfig.MemberlistConfig.RetransmitMult
+
 	config.MemberlistConfig.Logger = s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	config.NodeName = fmt.Sprintf("%s.%s", s.config.NodeName, s.config.Datacenter)
 	config.ProtocolVersion = protocolVersionMap[s.config.ProtocolVersion]
