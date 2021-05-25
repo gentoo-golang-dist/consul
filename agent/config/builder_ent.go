@@ -20,6 +20,10 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		ACLMSPDisableBootstrap: boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
 		AuditEnabled:           boolVal(c.Audit.Enabled),
 		LicensePath:            stringVal(c.LicensePath),
+		LicensePollBaseTime:    b.durationVal("license_poll_base_time", c.LicensePollBaseTime),
+		LicensePollMaxTime:     b.durationVal("license_poll_max_time", c.LicensePollMaxTime),
+		LicenseUpdateBaseTime:  b.durationVal("license_update_base_time", c.LicenseUpdateBaseTime),
+		LicenseUpdateMaxTime:   b.durationVal("licenseupdatel_max_time", c.LicenseUpdateMaxTime),
 	}
 
 	for k, v := range c.Audit.Sinks {

@@ -18,6 +18,8 @@ const (
 	scaleThreshold = 64
 )
 
+// RetrieveLicense is used to attempt license retrieval up until the context is
+// cancelled or license retrieval succeeds.
 func (ac *AutoConfig) RetrieveLicense(ctx context.Context) (string, error) {
 	if err := ac.maybeLoadConfig(); err != nil {
 		return "", err
@@ -26,16 +28,16 @@ func (ac *AutoConfig) RetrieveLicense(ctx context.Context) (string, error) {
 	return ac.getLicense(hclog.WithContext(ctx, ac.logger.Named(logging.License)))
 }
 
-func (ac *AutoConfig) StartLicenseMonitor(ctx context.Context, clusterSizeFn func() int) error {
+// RunLicenseSync will execute a loop to periodically poll the servers in the local
+// datacenter to retrieve their license.
+func (ac *AutoConfig) RunLicenseSync(ctx context.Context, clusterSizeFn func() int) error {
 	if clusterSizeFn == nil {
 		return fmt.Errorf("clusterSizeFn cannot be nil")
 	}
 
-	go ac.runLicenseMonitor(hclog.WithContext(ctx, ac.logger.Named(logging.License)), clusterSizeFn)
-	return nil
-}
+	// wrap the context with one that also has the logger
+	ctx = hclog.WithContext(ctx, ac.logger.Named(logging.License))
 
-func (ac *AutoConfig) runLicenseMonitor(ctx context.Context, clusterSizeFn func() int) {
 	lastSigned := ""
 
 	acceleratedPoll := false
@@ -93,7 +95,7 @@ func (ac *AutoConfig) runLicenseMonitor(ctx context.Context, clusterSizeFn func(
 				acceleratedPoll = true
 			}
 		case <-ctx.Done():
-			return
+			return nil
 		}
 	}
 }

@@ -27,6 +27,10 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 		AuditEnabled:           true,
 		AuditSinks:             nil,
 		LicensePath:            "/path/to/license.lic",
+		LicensePollBaseTime:    6 * time.Hour,
+		LicensePollMaxTime:     24 * time.Hour,
+		LicenseUpdateBaseTime:  time.Minute,
+		LicenseUpdateMaxTime:   20 * time.Minute,
 	}
 	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
 		ACLServiceProviderTokens: []structs.ServiceProviderToken{
