@@ -13,7 +13,7 @@ import (
 func newEnterpriseConfig(t *testing.T) EnterpriseConfig {
 	return EnterpriseConfig{
 		LicenseManager:  newMockLicenseManager(t),
-		LicenseUpdateCh: make(chan struct{}, 1),
+		LicenseUpdateCh: make(chan string, 1),
 	}
 }
 

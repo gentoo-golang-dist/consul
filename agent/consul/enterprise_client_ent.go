@@ -25,7 +25,7 @@ type EnterpriseClient struct {
 	// Channel for notifying auto-config that it should poll for
 	// a new license sooner rather than later when it receives a
 	// serf user event.
-	licenseUpdateCh chan<- struct{}
+	licenseUpdateCh chan<- string
 
 	// dcSupportsNamespaces is used to determine whether we can
 	// replicate namespaced data or not. All servers in the local
@@ -48,8 +48,10 @@ func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {
 	// just notify the license updater that it needs to fetch the new one
 	if event.Name == licenseUpdateEvent {
 		select {
-		case c.licenseUpdateCh <- struct{}{}:
+		case c.licenseUpdateCh <- string(event.Payload):
+			c.logger.Info("received license update notification from a server", "license-id", string(event.Payload))
 		default:
+			c.logger.Debug("license update notification already being handled")
 		}
 		return true
 	}

@@ -36,7 +36,8 @@ func (ac *AutoConfig) RunLicenseSync(ctx context.Context, clusterSizeFn func() i
 	}
 
 	// wrap the context with one that also has the logger
-	ctx = hclog.WithContext(ctx, ac.logger.Named(logging.License))
+	logger := ac.logger.Named(logging.License)
+	ctx = hclog.WithContext(ctx, logger)
 
 	lastSigned := ""
 
@@ -56,7 +57,7 @@ func (ac *AutoConfig) RunLicenseSync(ctx context.Context, clusterSizeFn func() i
 			// in that case we get a little more aggressive and choose a
 			// random interval between 0 - <license expiration>
 			timer.Reset(ac.calcPollTime(ac.acConfig.LicensePollBaseTime, ac.acConfig.LicensePollMaxTime, clusterSizeFn()))
-		case <-ac.acConfig.LicenseUpdateCh:
+		case licenseID := <-ac.acConfig.LicenseUpdateCh:
 			// When we receive a notification on the license update chan we reset the timer to something
 			// which should probably be sooner than the existing calculated poll time
 			//
@@ -91,8 +92,29 @@ func (ac *AutoConfig) RunLicenseSync(ctx context.Context, clusterSizeFn func() i
 			// license update events coming from multiple servers. In order to do so we check if we already
 			// have an accelerated poll timing set and if so then we just do nothing.
 			if !acceleratedPoll {
-				timer.Reset(calcScaledInterval(ac.acConfig.LicenseUpdateBaseTime, ac.acConfig.LicensePollMaxTime, clusterSizeFn()))
-				acceleratedPoll = true
+				// in Consul 1.10 we start sending the license ID along with the notifications. With that information
+				// we can better handle Consul server restarts to prevent accelerating our polling interval when their
+				// license has not changed. For backwards compatibility we also handle the case where the license id
+				// is not in the event payload. In that case we just assume that the license was actually changed and
+				// we will acclerate our polling.
+				lic, err := ac.acConfig.LicenseManager.License()
+				if err != nil {
+					logger.Error("error getting license from the manager", "error", err)
+				}
+				curId := ""
+				if lic != nil {
+					curId = lic.LicenseID
+				}
+
+				if licenseID == "" || curId != licenseID {
+					logger.Debug("received license update event", "current-id", curId, "new-id", licenseID)
+					timer.Reset(calcScaledInterval(ac.acConfig.LicenseUpdateBaseTime, ac.acConfig.LicensePollMaxTime, clusterSizeFn()))
+					acceleratedPoll = true
+				} else {
+					logger.Debug("ignoring license update event", "current-id", curId, "new-id", licenseID)
+				}
+			} else {
+				logger.Debug("received license update event - accelerated polling is already scheduled", "new-id", licenseID)
 			}
 		case <-ctx.Done():
 			return nil

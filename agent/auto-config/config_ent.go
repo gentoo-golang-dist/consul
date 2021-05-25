@@ -33,7 +33,7 @@ type EnterpriseConfig struct {
 
 	// LicenseUpdateCh is the chan to select on to get an indication
 	// that we should poll for a new license sooner rather than later.
-	LicenseUpdateCh <-chan struct{}
+	LicenseUpdateCh <-chan string
 
 	// LicenseWaiter is used during retrieval of the initial license.
 	// When around of requests fails we will wait and eventually make

@@ -29,7 +29,7 @@ func initEnterpriseBaseDeps(d BaseDeps, cfg *config.RuntimeConfig) (BaseDeps, er
 
 	// we require that this is buffered so that we can prime the chan with data prior
 	// to the license manager that will read from it actually being running yet.
-	entDeps.LicenseUpdateCh = make(chan struct{}, 1)
+	entDeps.LicenseUpdateCh = make(chan string, 1)
 
 	d.EnterpriseDeps = entDeps
 	return d, nil

@@ -13,12 +13,12 @@ type mockedEnterpriseConfig struct {
 	EnterpriseConfig
 
 	licenseManager  *mockLicenseManager
-	licenseUpdateCh chan struct{}
+	licenseUpdateCh chan string
 }
 
 func newMockedEnterpriseConfig(t *testing.T) *mockedEnterpriseConfig {
 	mlic := newMockLicenseManager(t)
-	licUpdates := make(chan struct{}, 1)
+	licUpdates := make(chan string, 1)
 
 	t.Cleanup(func() {
 		mlic.AssertExpectations(t)

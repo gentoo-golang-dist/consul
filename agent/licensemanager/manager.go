@@ -59,9 +59,6 @@ type LicenseManager struct {
 	// internal log watcher that will monitor the expiration of the license
 	watcher *licensing.Watcher
 
-	// Channel used for retrieving the current license in a safe way
-	licenseCh chan *license.License
-
 	// logger is the logger for use by the license manager
 	logger hclog.Logger
 
@@ -84,8 +81,9 @@ type LicenseManager struct {
 	// running indicates whether this license manager is currently running
 	running bool
 
-	// shutdownLock protects the shutdown and running fields
-	shutdownLock sync.Mutex
+	// lock protects the shutdown and running fields as well as the stored
+	// licenses
+	lock sync.Mutex
 }
 
 // ErrorFunc is the function type used as a callback for when the license termination
@@ -115,7 +113,6 @@ func New(logger hclog.Logger, conf *LicensingConfig) *LicenseManager {
 		logger:           logger.Named(logging.License),
 		features:         0,
 		previousFeatures: 0,
-		licenseCh:        make(chan *license.License),
 		logCh:            make(chan *licenseLog),
 		config:           *conf,
 	}
@@ -161,7 +158,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 		return fmt.Errorf("license manager started before being configured")
 	}
 
-	mgr.shutdownLock.Lock()
+	mgr.lock.Lock()
 	if mgr.running {
 		return fmt.Errorf("license manager is already running")
 	}
@@ -170,20 +167,18 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 
 	mgr.running = true
 	mgr.shutdown = cancel
-	mgr.shutdownLock.Unlock()
+	mgr.lock.Unlock()
 
 	defer func() {
-		mgr.shutdownLock.Lock()
+		mgr.lock.Lock()
 		mgr.running = false
 		mgr.shutdown = nil
-		mgr.shutdownLock.Unlock()
+		mgr.lock.Unlock()
 	}()
 
 	logTimes := make(map[string]time.Time)
 	for {
 		select {
-		// send the license to whoever asked for it
-		case mgr.licenseCh <- mgr.license:
 		// detect updates and override the license
 		case lic := <-mgr.watcher.UpdateCh():
 			if mgr.license == nil || !mgr.license.Equal(lic) {
@@ -195,7 +190,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 						prev.AddFeature(license.Features(mgr.previousFeatures))
 					}
 
-					mgr.license = consulLicense
+					mgr.setLicense(consulLicense)
 
 					// still need atomics for the writes though
 					atomic.StoreUint32(&mgr.previousFeatures, uint32(prev))
@@ -204,7 +199,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 
 					if mgr.updateFn != nil {
 						signed, builtin := mgr.SignedLicense()
-						// we don't propagate the builtin licedense
+						// we don't propagate the builtin license
 						mgr.updateFn(consulLicense, signed, builtin)
 					}
 				} else {
@@ -226,7 +221,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 			}
 
 			mgr.signed.Store("")
-			mgr.license = nil
+			mgr.setLicense(nil)
 
 			// no more license management - we are going to shutdown
 			return err
@@ -251,8 +246,9 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 }
 
 func (mgr *LicenseManager) License() (*license.License, error) {
-	lic := <-mgr.licenseCh
-	licenseCopy, err := lic.Clone()
+	mgr.lock.Lock()
+	defer mgr.lock.Unlock()
+	licenseCopy, err := mgr.license.Clone()
 	if err != nil {
 		return nil, err
 	}
@@ -360,6 +356,12 @@ func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys
 	return nil
 }
 
+func (mgr *LicenseManager) setLicense(lic *license.License) {
+	mgr.lock.Lock()
+	defer mgr.lock.Unlock()
+	mgr.license = lic
+}
+
 func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string) error {
 	_, err := license.NewLicense(lic)
 	if err != nil {
@@ -395,8 +397,8 @@ func (mgr *LicenseManager) logMessage(logTimes map[string]time.Time, logmsg *lic
 }
 
 func (mgr *LicenseManager) Shutdown() {
-	mgr.shutdownLock.Lock()
-	defer mgr.shutdownLock.Unlock()
+	mgr.lock.Lock()
+	defer mgr.lock.Unlock()
 
 	if !mgr.running {
 		return

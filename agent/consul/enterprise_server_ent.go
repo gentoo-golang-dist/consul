@@ -115,6 +115,15 @@ func (s *Server) startEnterprise() error {
 	// Start gossip area syncing (enterprise only).
 	go s.syncGossip()
 
+	// during a restart (not a reload) the license may be changed so we must
+	// send out the notification. We cannot rely on the license manager to trigger
+	// the notification at this point in time because the license was set before
+	// serf was initialized or the Server was created. So at the point in time
+	// that the manager triggered the event it was unable to tell this Server
+	// to send the notification. To remedy that we are going to send out
+	// the notification now that the Server is up and serf is initialized.
+	s.NotifyLicenseUpdate()
+
 	return nil
 }
 

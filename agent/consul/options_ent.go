@@ -8,5 +8,5 @@ import (
 
 type EnterpriseDeps struct {
 	LicenseManager  *licensemanager.LicenseManager
-	LicenseUpdateCh chan struct{}
+	LicenseUpdateCh chan string
 }
