@@ -462,7 +462,7 @@ github.com/hashicorp/go-discover/provider/vsphere
 github.com/hashicorp/go-hclog
 # github.com/hashicorp/go-immutable-radix v1.3.0
 github.com/hashicorp/go-immutable-radix
-# github.com/hashicorp/go-licensing v1.3.4
+# github.com/hashicorp/go-licensing v1.3.8
 github.com/hashicorp/go-licensing
 github.com/hashicorp/go-licensing/flags
 # github.com/hashicorp/go-memdb v1.3.1
