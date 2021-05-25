@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -243,15 +244,15 @@ func (c *cmd) Run(args []string) int {
 
 	// Wait for the shutdown signal, then notify the snapshotter and wait
 	// for it to clean up.
-	shutdownCh := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		<-c.shutdownCh
 		logger.Info("Shutdown triggered, waiting for agent to clean up...")
-		close(shutdownCh)
+		cancel()
 	}()
 
 	// Run the agent!
-	if err := agent.Run(shutdownCh); err != nil {
+	if err := agent.Run(ctx); err != nil {
 		logger.Error("Snapshot agent error", "error", err)
 		return 1
 	}
