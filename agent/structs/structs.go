@@ -18,6 +18,8 @@ import (
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/mitchellh/hashstructure"
 
+	"github.com/hashicorp/consul/proto/pbcommon"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/api"
@@ -163,7 +165,7 @@ const (
 	// to a user specified MaxQueryTime. We divide the specified time by
 	// the fraction. So 16 == 6.25% limit of jitter. This same fraction
 	// is applied to the RPCHoldTimeout
-	JitterFraction = 16
+	JitterFraction = pbcommon.JitterFraction
 
 	// WildcardSpecifier is the string which should be used for specifying a wildcard
 	// The exact semantics of the wildcard is left up to the code where its used.
@@ -299,17 +301,11 @@ func (q *QueryOptions) SetTokenSecret(s string) {
 }
 
 func (q QueryOptions) HasTimedOut(start time.Time, rpcHoldTimeout, maxQueryTime, defaultQueryTime time.Duration) bool {
-	if q.MinQueryIndex > 0 {
-		if q.MaxQueryTime > maxQueryTime {
-			q.MaxQueryTime = maxQueryTime
-		} else if q.MaxQueryTime <= 0 {
-			q.MaxQueryTime = defaultQueryTime
-		}
-		q.MaxQueryTime += lib.RandomStagger(q.MaxQueryTime / JitterFraction)
-
-		return time.Since(start) > (q.MaxQueryTime + rpcHoldTimeout)
+	o := pbcommon.QueryOptions{
+		MinQueryIndex: q.MinQueryIndex,
+		MaxQueryTime:  q.MaxQueryTime,
 	}
-	return time.Since(start) > rpcHoldTimeout
+	return o.HasTimedOut(start, rpcHoldTimeout, maxQueryTime, defaultQueryTime)
 }
 
 type WriteRequest struct {
