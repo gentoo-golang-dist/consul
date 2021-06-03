@@ -36,6 +36,10 @@ Usage: consul license <subcommand> [options] [args]
   Retrieve the current license:
 
       $ consul license get
+		
+  Inspect a binary license:
+
+      $ consul license inspect
 
   For more examples, ask for subcommand help or view the documentation.
 `

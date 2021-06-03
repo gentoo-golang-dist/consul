@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 
-	"github.com/hashicorp/go-licensing"
+	"github.com/hashicorp/go-licensing/v2"
 	"github.com/mitchellh/copystructure"
 )
 

@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/go-licensing"
+	"github.com/hashicorp/go-licensing/v2"
 )
 
 const (
@@ -50,7 +50,7 @@ func builtinLicense(pkg string) (ed25519.PublicKey, string, error) {
 		IssueTime:      now,
 		StartTime:      now.Add(builtinLicenseStartOffset),
 		ExpirationTime: now.Add(builtinLicenseDuration),
-		Product:        productName,
+		Product:        ProductName,
 		InstallationID: "*",
 		// TODO (mkeeler) this should probably generate this with some func in the consul-licensing module
 		Flags: map[string]interface{}{

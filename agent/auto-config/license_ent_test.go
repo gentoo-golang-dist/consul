@@ -15,8 +15,7 @@ import (
 	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing"
-	licenseshared "github.com/hashicorp/go-licensing"
+	licensing "github.com/hashicorp/go-licensing/v2"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -301,7 +300,7 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 	// first time this is called is when we are calculating the very first
 	// polling time.
 	mcfg.enterpriseConfig.licenseManager.On("License").Return(&license.License{
-		License: &licenseshared.License{
+		License: &licensing.License{
 			LicenseID:      "test-license-1",
 			ExpirationTime: time.Now().Add(time.Hour),
 		},
@@ -309,7 +308,7 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 
 	// second invocation is in response to the event from the chan.
 	mcfg.enterpriseConfig.licenseManager.On("License").Return(&license.License{
-		License: &licenseshared.License{
+		License: &licensing.License{
 			LicenseID:      "test-license-1",
 			ExpirationTime: time.Now().Add(time.Hour),
 		},
@@ -337,7 +336,7 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 	mcfg.enterpriseConfig.licenseManager.On("SetLicense", "test-license-2").Return(nil, nil).Once()
 	// however the license we just got is going to expire in 400ms!
 	mcfg.enterpriseConfig.licenseManager.On("License").Return(&license.License{
-		License: &licenseshared.License{
+		License: &licensing.License{
 			LicenseID:      "test-license-2",
 			ExpirationTime: time.Now().Add(400 * time.Millisecond),
 		},
@@ -367,7 +366,7 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 	// this time the license lives for a long time so it shouldn't cause an immediate
 	// repolling.
 	mcfg.enterpriseConfig.licenseManager.On("License").Return(&license.License{
-		License: &licenseshared.License{
+		License: &licensing.License{
 			LicenseID:      "test-license-3",
 			ExpirationTime: time.Now().Add(365 * 24 * time.Hour),
 		},
@@ -378,7 +377,7 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 	}).Once()
 
 	mcfg.enterpriseConfig.licenseManager.On("License").Return(&license.License{
-		License: &licenseshared.License{
+		License: &licensing.License{
 			// as this has the same ID from the event we just sent nothing should
 			// occur. We should not accelerate our polling interval.
 			LicenseID:      "test-license-3",

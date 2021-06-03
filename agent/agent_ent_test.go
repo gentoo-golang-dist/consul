@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-licensing"
+	"github.com/hashicorp/go-licensing/v2"
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/env"
 )

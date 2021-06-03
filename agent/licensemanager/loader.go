@@ -9,19 +9,19 @@ import (
 )
 
 const (
-	licenseEnvVar     = "CONSUL_LICENSE"
-	licensePathEnvVar = "CONSUL_LICENSE_PATH"
+	LicenseEnvVar     = "CONSUL_LICENSE"
+	LicensePathEnvVar = "CONSUL_LICENSE_PATH"
 )
 
 func LoadLicense(path string) (string, error) {
 	// attempt to load the license from the env var holding a
 	// signed license
-	if license := os.Getenv(licenseEnvVar); license != "" {
+	if license := os.Getenv(LicenseEnvVar); license != "" {
 		return license, nil
 	}
 
 	// override the license path using the env var
-	if licensePath := os.Getenv(licensePathEnvVar); licensePath != "" {
+	if licensePath := os.Getenv(LicensePathEnvVar); licensePath != "" {
 		path = licensePath
 	}
 

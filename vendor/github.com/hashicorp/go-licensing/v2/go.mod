@@ -1,4 +1,4 @@
-module github.com/hashicorp/go-licensing
+module github.com/hashicorp/go-licensing/v2
 
 go 1.12
 
@@ -13,4 +13,7 @@ require (
 	github.com/mitchellh/copystructure v1.0.0
 	github.com/mitchellh/reflectwalk v1.0.1 // indirect
 	github.com/posener/complete v1.2.1 // indirect
+	github.com/sebdah/goldie/v2 v2.5.3
+	github.com/stretchr/testify v1.7.0
+	gotest.tools/v3 v3.0.3
 )

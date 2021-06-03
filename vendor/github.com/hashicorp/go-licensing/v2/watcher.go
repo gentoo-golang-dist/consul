@@ -8,32 +8,20 @@ import (
 )
 
 var (
-	// ErrLicenseEmpty is returned when trying to set an empty license
-	ErrLicenseEmpty = errors.New("empty license")
-
 	// ErrNilManager is returned when methods on Watcher are called when
 	// its manager field is nil
 	ErrNilManager = errors.New("license manager is nil")
 
-	// ErrProductRequired is returned with a license has no product name
-	ErrProductRequired = errors.New("product required in license")
-
-	// ErrInstallationIDRequired is returned when a license has no installation ID
-	ErrInstallationIDRequired = errors.New("installation ID required in license")
-
-	// ErrProductNameMismatch is returned when the Watcher product name does
-	// not match the license's product name
-	ErrProductNameMismatch = errors.New("product name mismatch")
+	// ErrNilValidator is returned when methods on Watcher are called when
+	// its validator field is nil
+	ErrNilValidator = errors.New("license validator is nil")
 )
 
 // WatcherOptions contains options for configuring the license
 // watcher
 type WatcherOptions struct {
-	// ProductName is the name of the product for the license
-	ProductName string
-
-	// InstallationID is the id for the current installation
-	InstallationID string
+	// Validator is the license validator to use with this Watcher
+	Validator *Validator
 
 	// InitLicense is the license to initialize the watcher with
 	InitLicense string
@@ -41,9 +29,6 @@ type WatcherOptions struct {
 	// CallbackFunc is called between validating the license and registering it.
 	// If the callback returns an error then the license will not be registered.
 	CallbackFunc func(*License, string) error
-
-	// AdditionalPublicKeys are used to
-	AdditionalPublicKeys []string
 
 	// ExpirationCheckInterval sets the check interval
 	ExpirationCheckInterval time.Duration
@@ -57,11 +42,10 @@ type WatcherOptions struct {
 type Watcher struct {
 	l sync.RWMutex
 
-	manager *LicenseManager
+	validator *Validator
+	manager   *LicenseManager
 
-	productName    string
-	installationID string
-	callbackFunc   func(*License, string) error
+	callbackFunc func(*License, string) error
 
 	warningTimer      *time.Timer
 	warningThresholds WarningThresholds
@@ -90,14 +74,11 @@ func NewWatcherErrorCh(options *WatcherOptions, errCh chan error) (*Watcher, *Li
 }
 
 func newWatcher(options *WatcherOptions, errCh chan error) (*Watcher, *License, error) {
-	if options.ProductName == "" {
-		return nil, nil, errors.New("product name required")
-	}
-	if options.InitLicense == "" {
-		return nil, nil, errors.New("init license required")
+	if options.Validator == nil {
+		return nil, nil, errors.New("missing Validator in options")
 	}
 
-	licenseManager, err := NewLicenseManager(options.AdditionalPublicKeys)
+	licenseManager, err := NewLicenseManager(options.Validator)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -118,14 +99,13 @@ func newWatcher(options *WatcherOptions, errCh chan error) (*Watcher, *License, 
 
 	watcher := &Watcher{
 		manager:           licenseManager,
-		productName:       options.ProductName,
-		installationID:    options.InstallationID,
 		callbackFunc:      options.CallbackFunc,
 		warningThresholds: warningThresholds,
 		errorCh:           errCh,
 		warningCh:         make(chan *License),
 		updateCh:          make(chan *License, 20),
 		stopCh:            make(chan struct{}),
+		validator:         options.Validator,
 	}
 
 	if _, err := watcher.SetLicense(options.InitLicense); err != nil {
@@ -145,9 +125,7 @@ func newWatcher(options *WatcherOptions, errCh chan error) (*Watcher, *License, 
 // cases where the installation ID is not known when initializing the watcher
 // and we need to set it after initializing.
 func (w *Watcher) SetInstallationID(id string) {
-	w.l.Lock()
-	defer w.l.Unlock()
-	w.installationID = id
+	w.validator.SetInstallationID(id)
 }
 
 // UpdateCh returns the channel that notifies of any licensing updates.
@@ -256,46 +234,16 @@ func (w *Watcher) License() (*License, error) {
 func (w *Watcher) ValidateLicense(licenseStr string) (*License, error) {
 	w.l.RLock()
 	defer w.l.RUnlock()
-	if w.manager == nil {
-		return nil, ErrNilManager
+	if w.validator == nil {
+		return nil, ErrNilValidator
 	}
 
-	// If there is no license, move on with existing license. We still pass it
-	// in to verify the license manager is still running.
-	if licenseStr == "" {
-		return nil, ErrLicenseEmpty
-	}
-
-	// Validate the license signature to get a parsed license back
-	// to validate license fields
-	license, err := w.manager.Validate(licenseStr)
+	license, err := w.validator.Validate(licenseStr)
 	if err != nil {
 		return nil, err
 	}
 
-	// Product is required on the license
-	if license.Product == "" {
-		return nil, ErrProductRequired
-	}
-
-	// InstallationID is required
-	if license.InstallationID == "" {
-		return nil, ErrInstallationIDRequired
-	}
-
-	// Verify product name
-	if license.Product != "*" && license.Product != w.productName {
-		return nil, ErrProductNameMismatch
-	}
-
-	// Verify that the installation ID provided in the license matches the
-	// installation ID.  If the InstallationID in the license equals *,
-	// ignore the installation ID.
-	if license.InstallationID != "*" && license.InstallationID != w.installationID {
-		return nil, errors.New("installation id mismatch")
-	}
-
-	// If provided, run the validation function
+	// If provided, run the callback function
 	if w.callbackFunc != nil {
 		if err := w.callbackFunc(license, licenseStr); err != nil {
 			return nil, err

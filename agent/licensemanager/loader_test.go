@@ -52,8 +52,8 @@ func TestLoadLicense(t *testing.T) {
 
 	for name, tcase := range cases {
 		t.Run(name, func(t *testing.T) {
-			env.Patch(t, licenseEnvVar, tcase.blobVar)
-			env.Patch(t, licensePathEnvVar, tcase.pathVar)
+			env.Patch(t, LicenseEnvVar, tcase.blobVar)
+			env.Patch(t, LicensePathEnvVar, tcase.pathVar)
 
 			l, err := LoadLicense(tcase.pathConfig)
 			if tcase.err != "" {

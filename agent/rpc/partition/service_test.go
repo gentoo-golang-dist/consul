@@ -401,9 +401,11 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 		Datacenter:      c.Datacenter,
 	}
 
-	mgr := licensemanager.New(logger, &licensemanager.LicensingConfig{
+	mgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
 	})
+
+	require.NoError(t, err)
 
 	// with an empty string for the path this will only load the license from the env
 	lic, err := licensemanager.LoadLicense("")

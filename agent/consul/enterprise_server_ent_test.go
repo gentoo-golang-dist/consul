@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-hclog"
-	licensing "github.com/hashicorp/go-licensing"
+	licensing "github.com/hashicorp/go-licensing/v2"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/hashicorp/serf/serf"
@@ -30,9 +30,11 @@ import (
 func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) EnterpriseDeps {
 	t.Helper()
 
-	mgr := licensemanager.New(logger, &licensemanager.LicensingConfig{
+	mgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
 	})
+
+	require.NoError(t, err)
 
 	// with an empty string for the path this will only load the license from the env
 	lic, err := licensemanager.LoadLicense("")
@@ -213,7 +215,8 @@ func TestValidateEnterpriseRequest(t *testing.T) {
 		AdditionalPublicKey:     publicKey,
 	}
 
-	mgr := licensemanager.New(hclog.NewNullLogger(), &licenseConfig)
+	mgr, err := licensemanager.New(hclog.NewNullLogger(), &licenseConfig)
+	require.NoError(t, err)
 	_, err = mgr.Configure(withoutNamespacesSigned, nil, nil)
 	require.NoError(t, err)
 

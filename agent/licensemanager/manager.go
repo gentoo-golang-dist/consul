@@ -14,12 +14,12 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing"
+	"github.com/hashicorp/go-licensing/v2"
 )
 
 const (
-	// productName is the string to use for matching a license with Consul
-	productName = "consul"
+	// ProductName is the string to use for matching a license with Consul
+	ProductName = "consul"
 
 	// defaultExpirationCheckInterval is how often we check if the license has expired.
 	defaultExpirationCheckInterval = 30 * time.Second
@@ -58,6 +58,10 @@ type LicenseManager struct {
 
 	// internal log watcher that will monitor the expiration of the license
 	watcher *licensing.Watcher
+
+	// validator is the licensing validator configured with all the necessary
+	// consul tweaks
+	validator *licensing.Validator
 
 	// logger is the logger for use by the license manager
 	logger hclog.Logger
@@ -103,21 +107,39 @@ type LicensingConfig struct {
 	TemporaryLicensePackage string
 }
 
-func New(logger hclog.Logger, conf *LicensingConfig) *LicenseManager {
+func New(logger hclog.Logger, conf *LicensingConfig) (*LicenseManager, error) {
 	if conf == nil {
 		conf = &LicensingConfig{
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
 		}
 	}
+
+	keys := make([]string, 0)
+	keys = append(keys, builtinPublicKeys...)
+	if len(conf.AdditionalPublicKey) > 0 {
+		keys = append(keys, base64.StdEncoding.EncodeToString(conf.AdditionalPublicKey))
+	}
+
+	validator, err := licensing.NewValidator(
+		keys,
+		ProductName,
+		"",
+		ValidateConsulLicense)
+
+	if err != nil {
+		return nil, err
+	}
+
 	manager := &LicenseManager{
 		logger:           logger.Named(logging.License),
 		features:         0,
 		previousFeatures: 0,
 		logCh:            make(chan *licenseLog),
 		config:           *conf,
+		validator:        validator,
 	}
 
-	return manager
+	return manager, nil
 }
 
 // Configure sets up the initial license and the callbacks needed for operation. This method is NOT safe
@@ -138,15 +160,10 @@ func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, u
 	mgr.signed.Store("")
 	mgr.configured = true
 
-	var keys []ed25519.PublicKey
-	if len(mgr.config.AdditionalPublicKey) > 0 {
-		keys = append(keys, mgr.config.AdditionalPublicKey)
-	}
-
 	mgr.errorFn = errorFn
 	mgr.updateFn = updateFn
 
-	if err := mgr.setupWatcher(initialLicense, keys); err != nil {
+	if err := mgr.setupWatcher(initialLicense); err != nil {
 		return nil, err
 	}
 
@@ -326,18 +343,12 @@ func (mgr *LicenseManager) FeatureCheck(feature license.Features, allowPrevious 
 	return err
 }
 
-func (mgr *LicenseManager) setupWatcher(initLicense string, additionalPublicKeys []ed25519.PublicKey) error {
+func (mgr *LicenseManager) setupWatcher(initLicense string) error {
 	watcherOptions := &licensing.WatcherOptions{
-		ProductName:             productName,
+		Validator:               mgr.validator,
 		InitLicense:             initLicense,
 		CallbackFunc:            mgr.watcherCallback,
-		AdditionalPublicKeys:    builtinPublicKeys,
 		ExpirationCheckInterval: mgr.config.ExpirationCheckInterval,
-	}
-
-	// Add public keys
-	for _, key := range additionalPublicKeys {
-		watcherOptions.AdditionalPublicKeys = append(watcherOptions.AdditionalPublicKeys, base64.StdEncoding.EncodeToString(key))
 	}
 
 	watcher, parsedLicense, err := licensing.NewWatcher(watcherOptions)
@@ -371,6 +382,11 @@ func (mgr *LicenseManager) watcherCallback(lic *licensing.License, signed string
 	mgr.signed.Store(signed)
 
 	return nil
+}
+
+func ValidateConsulLicense(lic *licensing.License) error {
+	_, err := license.NewLicense(lic)
+	return err
 }
 
 func (mgr *LicenseManager) logMessage(logTimes map[string]time.Time, logmsg *licenseLog) {

@@ -22,10 +22,15 @@ var (
 
 func initEnterpriseBaseDeps(d BaseDeps, cfg *config.RuntimeConfig) (BaseDeps, error) {
 	var entDeps consul.EnterpriseDeps
-	entDeps.LicenseManager = licensemanager.New(d.Logger, &licensemanager.LicensingConfig{
+	var err error
+	entDeps.LicenseManager, err = licensemanager.New(d.Logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
 		AdditionalPublicKey:     additionalLicensePublicKey,
 	})
+
+	if err != nil {
+		return d, fmt.Errorf("error creating license manager: %w", err)
+	}
 
 	// we require that this is buffered so that we can prime the chan with data prior
 	// to the license manager that will read from it actually being running yet.

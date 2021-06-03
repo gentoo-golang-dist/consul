@@ -26,7 +26,17 @@ var (
 		// public key from root pair (see "Prod Licensing Vault")
 		"YSB4luRtPWTXAaLYvPlAnPLlnG8NL8H5ruSpEnLEBuQ=",
 	}
+
+	parsedBuiltInPubKeys []ed25519.PublicKey
 )
+
+func init() {
+	var err error
+	parsedBuiltInPubKeys, err = parseKeys(builtInPubKeys)
+	if err != nil {
+		panic(err)
+	}
+}
 
 // License represents a license. A few useful items are pulled out to the top
 // level; the rest is kept as product-specific flags.

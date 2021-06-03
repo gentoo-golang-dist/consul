@@ -127,9 +127,13 @@ type Agent struct {
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
 func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
-	lmgr := licensemanager.New(logger, &licensemanager.LicensingConfig{
+	lmgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
 	})
+
+	if err != nil {
+		return nil, fmt.Errorf("error creating license manager: %w", err)
+	}
 
 	if config.licensePollInterval == 0 {
 		config.licensePollInterval = defaultLicensePollInterval
@@ -148,7 +152,6 @@ func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, libr
 
 	// Generate a unique ID for this agent so we can disambiguate different
 	// instances on the same host.
-	var err error
 	agent.id, err = uuid.GenerateUUID()
 	if err != nil {
 		return nil, err

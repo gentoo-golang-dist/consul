@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing"
+	"github.com/hashicorp/go-licensing/v2"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ed25519"
 )
@@ -52,7 +52,7 @@ func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom,
 		IssueTime:      issue,
 		StartTime:      validFrom,
 		ExpirationTime: validTo,
-		Product:        productName,
+		Product:        ProductName,
 		InstallationID: installId,
 		Flags: map[string]interface{}{
 			"package": pkg,
@@ -72,7 +72,7 @@ func genLicense(t *testing.T, duration time.Duration, flags map[string]interface
 		IssueTime:      now,
 		StartTime:      now,
 		ExpirationTime: now.Add(duration),
-		Product:        productName,
+		Product:        ProductName,
 		InstallationID: "*",
 		Flags:          flags,
 	}
@@ -82,8 +82,9 @@ func genLicense(t *testing.T, duration time.Duration, flags map[string]interface
 
 func newManager(t *testing.T, initialLicense string, cfg *LicensingConfig) *LicenseManager {
 	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
-	mgr := New(logger, cfg)
-	_, err := mgr.Configure(initialLicense, nil, nil)
+	mgr, err := New(logger, cfg)
+	require.NoError(t, err)
+	_, err = mgr.Configure(initialLicense, nil, nil)
 	require.NoError(t, err)
 	return mgr
 }
@@ -92,9 +93,11 @@ func TestManager_Configure(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
 		lic := genLicense(t, time.Minute, allModules)
 		logger := hclog.NewNullLogger()
-		mgr := New(logger, &LicensingConfig{
+		mgr, err := New(logger, &LicensingConfig{
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
 		})
+
+		require.NoError(t, err)
 
 		parsed, err := mgr.Configure(lic, nil, nil)
 		require.NoError(t, err)
@@ -104,9 +107,11 @@ func TestManager_Configure(t *testing.T) {
 	t.Run("expired", func(t *testing.T) {
 		lic := genLicense(t, time.Nanosecond, allModules)
 		logger := hclog.NewNullLogger()
-		mgr := New(logger, &LicensingConfig{
+		mgr, err := New(logger, &LicensingConfig{
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
 		})
+
+		require.NoError(t, err)
 
 		parsed, err := mgr.Configure(lic, nil, nil)
 		require.Error(t, err)
@@ -121,8 +126,9 @@ func TestManager_Temporary(t *testing.T) {
 	}
 
 	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
-	mgr := New(logger, &LicensingConfig{ExpirationCheckInterval: time.Minute})
-	_, err := mgr.Configure("", nil, nil)
+	mgr, err := New(logger, &LicensingConfig{ExpirationCheckInterval: time.Minute})
+	require.NoError(t, err)
+	_, err = mgr.Configure("", nil, nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "a Consul Enterprise license must be specified when configuring the license manager")
 }

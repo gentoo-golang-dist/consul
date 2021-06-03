@@ -5,6 +5,7 @@ package command
 import (
 	license "github.com/hashicorp/consul/command/license"
 	licenseget "github.com/hashicorp/consul/command/license/get"
+	licenseinspect "github.com/hashicorp/consul/command/license/inspect"
 	licenseput "github.com/hashicorp/consul/command/license/put"
 	licensereset "github.com/hashicorp/consul/command/license/reset"
 	namespace "github.com/hashicorp/consul/command/namespace"
@@ -42,6 +43,7 @@ func init() {
 	Register("license get", func(ui cli.Ui) (cli.Command, error) { return licenseget.New(ui), nil })
 	Register("license put", func(ui cli.Ui) (cli.Command, error) { return licenseput.New(ui), nil })
 	Register("license reset", func(ui cli.Ui) (cli.Command, error) { return licensereset.New(ui), nil })
+	Register("license inspect", func(ui cli.Ui) (cli.Command, error) { return licenseinspect.New(ui) })
 	Register("namespace", func(ui cli.Ui) (cli.Command, error) { return namespace.New(), nil })
 	Register("namespace create", func(ui cli.Ui) (cli.Command, error) { return nscreate.New(ui), nil })
 	Register("namespace delete", func(ui cli.Ui) (cli.Command, error) { return nsdelete.New(ui), nil })

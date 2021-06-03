@@ -1,6 +1,6 @@
 package license
 
-import "github.com/hashicorp/go-licensing/flags"
+import "github.com/hashicorp/go-licensing/v2/flags"
 
 const productName = "consul"
 
