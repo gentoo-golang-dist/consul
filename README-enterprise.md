@@ -12,11 +12,11 @@ Or, just use go modules and host it outside your GOPATH. The above section is ke
 
 ## Licensing
 As of v1.1 Consul Enterprise now requires a license. The default build will produce
-a binary that has a temporary premium license but that expires 30 minutes after consul starts.
+a binary that has no license and instead must have one supplied when it starts.
 Alternatively Go build tags can be specified to control what the binary is configured with for
 the builtin license.
 
-### Building with a temporary 30m premium license
+### Building without a built in license
 
 Run:
 
@@ -66,4 +66,10 @@ licenser gen -customer=test
 
 ## Testing
 
-When running tests it is best to use `GOTAGS='consulent consulpro'` or `GOTAGS='consulent consulprem'`. There are some snapshot agent tests which will fail if run without either the pro or prem tags.
+When running tests you should ensure that a valid Consul Enterprise license is set in your environment. You can set the `CONSUL_LICENSE` env var to the 
+signed license itself or store the license in a file and then set the `CONSUL_LICENSE_PATH` env var to point to the license file. With the license in 
+your environment all tests should run correctly. Additionally, the envoy integration tests will automatically pick up the license from the environment
+and map it through to the containers it creates to allow those tests to run correctly.
+
+As an alternative it is possible to set GOTAGS=`consulent consulprem` or GOTAGS=`consulent consulpro` to use builtin licensing. However as we may get
+rid of builtin licensing at some point in the not too distant future its probably best to go ahead and just setup the license in your environment.
