@@ -3,6 +3,7 @@
 package command
 
 import (
+	"github.com/hashicorp/consul/command/cli"
 	license "github.com/hashicorp/consul/command/license"
 	licenseget "github.com/hashicorp/consul/command/license/get"
 	licenseput "github.com/hashicorp/consul/command/license/put"
@@ -23,8 +24,6 @@ import (
 	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
 	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
 	consulversion "github.com/hashicorp/consul/version"
-
-	"github.com/mitchellh/cli"
 )
 
 func init() {
