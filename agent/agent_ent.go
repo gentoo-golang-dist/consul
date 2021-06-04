@@ -26,12 +26,15 @@ const (
 	licenseSyncRoutineName    = "license-sync"
 	licenseManagerRoutineName = "license-manager"
 	licenseMonitorRoutineName = "license-monitor"
+
+	licenseErrCommon = `To add a license, configure "license_path" in your configuration file, use the CONSUL_LICENSE environment variable, or use the CONSUL_LICENSE_PATH environment variable. For a trial license of Consul Enterprise, visit https://consul.io/trial.`
 )
 
 var (
-	// TODO (licensing) figure out the right error message to log including relevant URLs
-	serverLicenseRequiredErr = fmt.Errorf("server agents require a license to be loaded via the configuration")
-	clientMissingACLTokenErr = fmt.Errorf("client agents require an ACL token to be able to automatically retrieve the license")
+	serverLicenseRequiredErr       = fmt.Errorf("license is missing. %s", licenseErrCommon)
+	clientMissingACLTokenErr       = fmt.Errorf("license is missing and cannot be automatically retrieved without an ACL token. %s", licenseErrCommon)
+	clientMissingJoinAddrsErr      = fmt.Errorf("license is missing and cannot be automatically retrieved without specifying start_join or retry_join addresses of servers. %s", licenseErrCommon)
+	clientNotConnectedToServersErr = fmt.Errorf("licensing is missing and the client is not connected to any servers. %s", licenseErrCommon)
 )
 
 func init() {
@@ -161,7 +164,7 @@ func (a *Agent) startLicenseManager(ctx context.Context) error {
 	} else if a.tokens.AgentToken() == "" {
 		return clientMissingACLTokenErr
 	} else if len(a.config.StartJoinAddrsLAN) == 0 && len(a.config.RetryJoinLAN) == 0 {
-		return fmt.Errorf("client agents require start_join or retry_join configuration to be able to automatically retrieve the license from the servers")
+		return clientMissingJoinAddrsErr
 	}
 
 	return a.initializeLicenseFromServers(ctx)
@@ -410,6 +413,10 @@ func (a *Agent) reloadLicense(conf *config.RuntimeConfig) error {
 	// early.
 	if a.tokens.AgentToken() == "" {
 		return clientMissingACLTokenErr
+	}
+
+	if a.baseDeps.Router.FindLANServer() == nil {
+		return clientNotConnectedToServersErr
 	}
 
 	// we are going to attempt to retrieve the license from the servers now but don't want to hang

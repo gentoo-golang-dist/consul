@@ -653,6 +653,38 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
 }
 
+func TestLicenseReload_Client_ConfigLicense_NoConfig_NotJoined(t *testing.T) {
+	if licensemanager.BuiltinLicense {
+		t.Skip("test is only applicable to builds that don't have builtin licenses")
+	}
+
+	_, licensePath := moveLicenseToTempDir(t)
+
+	signed1 := genLicense(t, time.Hour, allModules)
+	// put the first generated license on disk, we don't want to use the real
+	// license so that we can distinguish between the servers license and
+	// the clients config based license (basically ensure auto-retrieval isn't
+	// happening)
+	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed1), 0600))
+
+	a := licenseAgent(t, fmt.Sprintf(`
+	server = false
+	bootstrap = false
+	license_path = "%s"
+	%s
+	`, licensePath, TestACLConfigWithParams(nil)))
+
+	// we are removing the license path configuration during this reload. This should
+	// cause an error because we are not connected to any servers.
+	err := a.reloadLicense(&config.RuntimeConfig{
+		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
+			LicensePath: "",
+		},
+	})
+
+	require.Equal(t, clientNotConnectedToServersErr, err)
+}
+
 func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 	if licensemanager.BuiltinLicense {
 		t.Skip("test is only applicable to builds that don't have builtin licenses")
