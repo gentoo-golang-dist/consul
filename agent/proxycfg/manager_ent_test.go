@@ -196,7 +196,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"/bar/db": {},
 						},
-						UpstreamConfig: upstreamMap,
+						UpstreamConfig:       upstreamMap,
+						PassthroughUpstreams: map[string]ServicePassthroughAddrs{},
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
@@ -248,7 +249,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"/bar/db": {},
 						},
-						UpstreamConfig: upstreamMap,
+						UpstreamConfig:       upstreamMap,
+						PassthroughUpstreams: map[string]ServicePassthroughAddrs{},
 					},
 					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
