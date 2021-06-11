@@ -915,6 +915,7 @@ jobs:
     environment:
       <<: *ENVIRONMENT
     steps:
+      - *add-private-ssh-key # has read access to hashicorp/consul-licensing
       - *add-private-rw-ssh-key
       - checkout
       - run:
