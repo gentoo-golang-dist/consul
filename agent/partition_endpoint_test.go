@@ -1,3 +1,5 @@
+// +build consulent
+
 package agent
 
 import (
@@ -268,9 +270,9 @@ func TestHTTP_Partition_List(t *testing.T) {
 	raw, err := a.srv.PartitionList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
-	partitions, ok := raw.([]*pbpartition.AdminPartition)
+	partitions, ok := raw.(*pbpartition.PartitionListResponse)
 	require.True(t, ok)
-	require.Len(t, partitions, 2)
+	require.Len(t, partitions.Partitions, 2)
 
 	partitionTracker := map[string]bool{
 		"foo": false,
@@ -278,7 +280,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 		// "default": false, todo(partitions): re-add when default partition is created automatically
 	}
 
-	for _, partition := range partitions {
+	for _, partition := range partitions.Partitions {
 		alreadyFound, ok := partitionTracker[partition.Name]
 		require.True(t, ok, "Partition %q not expected in listing", partition.Name)
 		require.False(t, alreadyFound, "Partition %q is duplicated in listing", partition.Name)

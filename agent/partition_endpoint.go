@@ -40,13 +40,13 @@ func (s *HTTPHandlers) PartitionCRUD(resp http.ResponseWriter, req *http.Request
 func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args pbpartition.PartitionListRequest
 	s.parseToken(req, &args.Token)
-	s.parseConsistencyReadRequest(resp, req, &args.ReadRequest)
+	parseConsistencyReadRequest(resp, req, &args.ReadRequest)
 
 	listResp, err := s.agent.rpcClientPartitions.List(req.Context(), &args)
 	if err != nil {
 		return nil, err
 	}
-	defer setMeta(resp, &listResp.QueryMeta)
+	setMeta(resp, &listResp.QueryMeta)
 
 	// This should never happen as we should always have at least 1 partition but just in case we want to ensure
 	// that we never send back a JSON nil but instead an empty array.
@@ -54,7 +54,7 @@ func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request
 		listResp.Partitions = make([]*pbpartition.AdminPartition, 0)
 	}
 
-	return listResp.Partitions, nil
+	return listResp, nil
 }
 
 func (s *HTTPHandlers) PartitionCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
@@ -66,13 +66,13 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 		Name: name,
 	}
 	s.parseToken(req, &args.Token)
-	s.parseConsistencyReadRequest(resp, req, &args.ReadRequest)
+	parseConsistencyReadRequest(resp, req, &args.ReadRequest)
 
 	readResp, err := s.agent.rpcClientPartitions.Read(req.Context(), &args)
 	if err != nil {
 		return nil, err
 	}
-	defer setMeta(resp, &readResp.QueryMeta)
+	setMeta(resp, &readResp.QueryMeta)
 
 	if readResp.Partition == nil {
 		return nil, NotFoundError{Reason: fmt.Sprintf("Partition not found for %q", args.Name)}
@@ -104,12 +104,7 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 		return nil, BadRequestError{Reason: "Partition name is required in the payload when creating a new partition."}
 	}
 
-	out, err := s.agent.rpcClientPartitions.Write(req.Context(), &args)
-	if err != nil {
-		return nil, err
-	}
-
-	return out, nil
+	return s.agent.rpcClientPartitions.Write(req.Context(), &args)
 }
 
 func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
@@ -119,9 +114,5 @@ func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Reque
 	s.parseToken(req, &args.Token)
 
 	_, err := s.agent.rpcClientPartitions.Delete(req.Context(), &args)
-	if err != nil {
-		return nil, err
-	}
-
-	return nil, nil
+	return nil, err
 }

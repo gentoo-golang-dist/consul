@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/eventlogger"
 )
 
@@ -53,6 +54,8 @@ type enterpriseAgent struct {
 	// this reloadable type
 	eventer     *event.Eventer
 	eventerLock sync.RWMutex
+
+	rpcClientPartitions pbpartition.PartitionServiceClient
 }
 
 // fillAgentServiceEnterpriseMeta adds the Namespace to the API response
@@ -82,6 +85,12 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 	}
 	a.eventer = eventer
 
+	// Initialize protobuf service client
+	conn, err := a.baseDeps.GRPCConnPool.ClientConn(a.config.Datacenter)
+	if err != nil {
+		return err
+	}
+	a.rpcClientPartitions = pbpartition.NewPartitionServiceClient(conn)
 	return nil
 }
 

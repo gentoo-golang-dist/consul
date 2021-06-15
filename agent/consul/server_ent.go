@@ -3,11 +3,10 @@
 package consul
 
 import (
-	"github.com/hashicorp/serf/serf"
-	"google.golang.org/grpc"
-
 	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/serf/serf"
+	"google.golang.org/grpc"
 )
 
 func init() {
