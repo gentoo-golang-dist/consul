@@ -100,10 +100,20 @@ message PartitionListRequest {
 message PartitionResponse {
    // Partition is the definition of the Partition.
    AdminPartition Partition = 1;
+
+   // QueryMeta is a container for information about how the query
+   // was serviced including the a Raft index, staleness etc.
+   common.QueryMeta QueryMeta = 2
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
 // PartitionListResponse is the response to a PartitionListRequest.
 message PartitionListResponse {
    // Partitions is a list of Partition definitions.
    repeated AdminPartition Partitions = 1;
+
+   // QueryMeta is a container for information about how the query
+   // was serviced including the a Raft index, staleness etc.
+   common.QueryMeta QueryMeta = 2
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
