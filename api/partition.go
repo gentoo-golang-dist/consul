@@ -26,7 +26,7 @@ type AdminPartition struct {
 }
 
 type AdminPartitions struct {
-	Partitions []AdminPartition
+	Partitions []*AdminPartition
 }
 
 // Partitions can be used to manage Partitions in Consul Enterprise..
