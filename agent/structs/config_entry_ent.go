@@ -34,3 +34,17 @@ func validateUnusedKeys(unused []string) error {
 	}
 	return err
 }
+
+func validateInnerEnterpriseMeta(inner, outer *EnterpriseMeta) error {
+	var (
+		innerPartition = inner.PartitionOrDefault()
+		outerPartition = outer.PartitionOrDefault()
+	)
+
+	// NOTE: this executes after Normalize() so we can do direct comparisons
+	if innerPartition != outerPartition {
+		return fmt.Errorf("Partition: %q does not match current partition %q", innerPartition, outerPartition)
+	}
+
+	return nil
+}

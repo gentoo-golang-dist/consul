@@ -7,12 +7,181 @@ import (
 
 	"github.com/hashicorp/hcl"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMeta()
 
 	cases := map[string]configEntryTestcase{
+		// ===== PARTITIONS =====
+		"upstream config defaults with partition": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &UpstreamConfiguration{
+					Defaults: &UpstreamConfig{
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+						},
+						Protocol: "http2",
+					},
+				},
+			},
+			validateErr: `error in upstream defaults: Partition must be empty`,
+		},
+		"normalize: empty config entry partition or upstream config partitions are normalized to the default": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: "",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			expected: &ServiceConfigEntry{
+				Name:           "web",
+				Kind:           ServiceDefaults,
+				EnterpriseMeta: *defaultMeta,
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:           "random",
+							EnterpriseMeta: *defaultMeta,
+							Protocol:       "grpc",
+						},
+					},
+				},
+			},
+		},
+		"normalize: upstream config partitions are normalized to the config entry's partition": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: "",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			expected: &ServiceConfigEntry{
+				Name: "web",
+				Kind: ServiceDefaults,
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+					Namespace: pbnamespace.DefaultName,
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: "other",
+								Namespace: pbnamespace.DefaultName,
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+		},
+		"default partition can have upstream configs in that partition": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: pbpartition.DefaultName,
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+		},
+		"default partition can not have upstream configs in any other partition": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: "other",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			validateErr: `Partition: "other" does not match current partition ""`,
+		},
+		"named partition can have upstream configs in that partition": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: "other",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+		},
+		"named partition can not have upstream configs in any other partition": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: "random",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			validateErr: `Partition: "random" does not match current partition "other"`,
+		},
+		// ===== NAMESPACES =====
 		"upstream config defaults with namespace": {
 			entry: &ServiceConfigEntry{
 				Name: "web",

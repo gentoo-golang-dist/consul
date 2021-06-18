@@ -6,9 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
@@ -24,6 +27,146 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMeta()
 
 	cases := map[string]testcase{
+		// ===== PARTITIONS =====
+		"empty dest or source partitions are normalized to the default": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
+				assert.Equal(t, *defaultMeta, entry.EnterpriseMeta)
+				assert.Equal(t, []*SourceIntention{
+					{
+						Name:           "foo",
+						EnterpriseMeta: *defaultMeta,
+						Action:         IntentionActionAllow,
+						Precedence:     9,
+						Type:           IntentionSourceConsul,
+					},
+				}, entry.Sources)
+			},
+		},
+		"named source partitions are normalized to the config entry's partition": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
+				assert.Equal(t, "other", entry.EnterpriseMeta.Partition)
+				assert.Equal(t, []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+							Namespace: pbnamespace.DefaultName,
+						},
+						Action:     IntentionActionAllow,
+						Precedence: 9,
+						Type:       IntentionSourceConsul,
+					},
+				}, entry.Sources)
+			},
+		},
+		"default dest partition can have sources in that partition": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: pbpartition.DefaultName,
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+		},
+		"default dest partition can not have sources in any other partition": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Partition: "other" does not match current partition ""`,
+		},
+		"named dest partition can have sources in that partition": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+		},
+		"named dest partition can not have sources in any other partition": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "default",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "random",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Partition: "random" does not match current partition "other"`,
+		},
+
+		// ===== NAMESPACES =====
 		"dest namespace has partial wildcard": {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,

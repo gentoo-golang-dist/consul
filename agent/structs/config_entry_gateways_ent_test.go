@@ -4,6 +4,9 @@ package structs
 
 import (
 	"testing"
+
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
@@ -12,6 +15,198 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 	otherMeta := EnterpriseMeta{Namespace: "other"}
 
 	cases := map[string]configEntryTestcase{
+		// ===== PARTITIONS =====
+		"normalize: empty config entry partition or listener partitions are normalized to the default": {
+			entry: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "",
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: "",
+								},
+							},
+						},
+					},
+				},
+			},
+			expected: &IngressGatewayConfigEntry{
+				Kind:           "ingress-gateway",
+				Name:           "ingress-web",
+				EnterpriseMeta: *defaultMeta,
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name:           "foo",
+								EnterpriseMeta: *defaultMeta,
+							},
+						},
+					},
+				},
+			},
+			normalizeOnly: true,
+		},
+		"normalize: named listener partitions are normalized to the config entry's partition": {
+			entry: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: "",
+								},
+							},
+						},
+					},
+				},
+			},
+			expected: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+					Namespace: pbnamespace.DefaultName,
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: "other",
+									Namespace: pbnamespace.DefaultName,
+								},
+							},
+						},
+					},
+				},
+			},
+			normalizeOnly: true,
+		},
+		"default partition can have listeners in that partition": {
+			entry: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+					Namespace: pbnamespace.DefaultName,
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: pbpartition.DefaultName,
+									Namespace: pbnamespace.DefaultName,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		"default partition can not have listeners in any other partition": {
+			entry: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+					Namespace: pbnamespace.DefaultName,
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: "other",
+									Namespace: pbnamespace.DefaultName,
+								},
+							},
+						},
+					},
+				},
+			},
+			validateErr: `Services[0].Partition: "other" does not match current partition ""`,
+		},
+		"named partition can have listeners in that partition": {
+			entry: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+					Namespace: pbnamespace.DefaultName,
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: "other",
+									Namespace: pbnamespace.DefaultName,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		"named partition can not have listeners in any other partition": {
+			entry: &IngressGatewayConfigEntry{
+				Kind: "ingress-gateway",
+				Name: "ingress-web",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+					Namespace: pbnamespace.DefaultName,
+				},
+				Listeners: []IngressListener{
+					{
+						Port:     1111,
+						Protocol: "tcp",
+						Services: []IngressService{
+							{
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: "random",
+									Namespace: pbnamespace.DefaultName,
+								},
+							},
+						},
+					},
+				},
+			},
+			validateErr: `Services[0].Partition: "random" does not match current partition "other"`,
+		},
+		// ===== NAMESPACES =====
 		"normalize: empty service and entry namespaces default to default namespace": {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
@@ -181,10 +376,145 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 }
 
 func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
+	defaultMeta := DefaultEnterpriseMeta()
 	customMeta := EnterpriseMeta{Namespace: "custom"}
 	otherMeta := EnterpriseMeta{Namespace: "other"}
 
 	cases := map[string]configEntryTestcase{
+		// ===== PARTITIONS =====
+		"normalize: empty config entry partition or service partitions are normalized to the default": {
+			entry: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "",
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "",
+						},
+					},
+				},
+			},
+			expected: &TerminatingGatewayConfigEntry{
+				Kind:           "terminating-gateway",
+				Name:           "terminating-gw",
+				EnterpriseMeta: *defaultMeta,
+				Services: []LinkedService{
+					{
+						Name:           "foo",
+						EnterpriseMeta: *defaultMeta,
+					},
+				},
+			},
+		},
+		"normalize: named service partitions are normalized to the config entry's partition": {
+			entry: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "",
+						},
+					},
+				},
+			},
+			expected: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+					Namespace: pbnamespace.DefaultName,
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+							Namespace: pbnamespace.DefaultName,
+						},
+					},
+				},
+			},
+		},
+		"default partition can have services in that partition": {
+			entry: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: pbpartition.DefaultName,
+						},
+					},
+				},
+			},
+		},
+		"default partition can not have services in any other partition": {
+			entry: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: pbpartition.DefaultName,
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+						},
+					},
+				},
+			},
+			validateErr: `Partition: "other" does not match current partition ""`,
+		},
+		"named partition can have services in that partition": {
+			entry: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "other",
+						},
+					},
+				},
+			},
+		},
+		"named partition can not have services in any other partition": {
+			entry: &TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating-gw",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "other",
+				},
+				Services: []LinkedService{
+					{
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "random",
+						},
+					},
+				},
+			},
+			validateErr: `Partition: "random" does not match current partition "other"`,
+		},
+		// ===== NAMESPACES =====
 		"normalize: empty service and entry namespaces default to default namespace": {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
