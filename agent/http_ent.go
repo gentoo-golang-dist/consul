@@ -98,18 +98,32 @@ func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
 	return ns
 }
 
+func parseEntMetaPartition(req *http.Request) string {
+	partition := ""
+	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
+		partition = headerPartition
+	}
+	if queryPartition := req.URL.Query().Get("partition"); queryPartition != "" {
+		partition = queryPartition
+	}
+
+	return partition
+}
+
 func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	ns := s.parseEntMetaNS(req)
 	if ns == pbnamespace.WildcardName {
 		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
-
 	entMeta.Namespace = ns
+	entMeta.Partition = parseEntMetaPartition(req)
+
 	return nil
 }
 
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	entMeta.Namespace = s.parseEntMetaNS(req)
+	entMeta.Partition = parseEntMetaPartition(req)
 	return nil
 }
 

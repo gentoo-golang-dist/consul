@@ -931,8 +931,8 @@ func (c *Client) newRequest(method, path string) *request {
 	if c.config.Datacenter != "" {
 		r.params.Set("dc", c.config.Datacenter)
 	}
-	if c.config.Partition != "" {
-		r.params.Set("partition", c.config.Partition)
+	if c.config.Namespace != "" {
+		r.params.Set("ns", c.config.Namespace)
 	}
 	if c.config.Partition != "" {
 		r.params.Set("partition", c.config.Partition)

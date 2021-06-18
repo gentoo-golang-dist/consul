@@ -43,6 +43,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
+	args.Partition = parseEntMetaPartition(req)
 
 	if args.Datacenter == "" {
 		args.Datacenter = s.agent.config.Datacenter
@@ -85,6 +86,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
+	args.Partition = parseEntMetaPartition(req)
 
 	var out pbnamespace.NamespaceResponse
 	defer setMeta(resp, &out.QueryMeta)
@@ -113,6 +115,7 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
+	args.Namespace.Partition = parseEntMetaPartition(req)
 
 	if req.Body == nil {
 		return nil, BadRequestError{Reason: "The Namespace definition must be provided in the body"}
@@ -156,6 +159,7 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
+	args.Partition = parseEntMetaPartition(req)
 
 	var ignored struct{}
 	if err := s.agent.RPC("Namespace.Delete", &args, &ignored); err != nil {
