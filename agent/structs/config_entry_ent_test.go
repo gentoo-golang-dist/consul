@@ -157,6 +157,35 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 			},
 			normalizeOnly: true,
 		},
+		"wildcard namespace on an upstream config": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:           "random",
+							EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
+							Protocol:       "grpc",
+						},
+					},
+				},
+			},
+			validateErr: "Wildcard namespace is not supported",
+		},
+		"wildcard name on an upstream config": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:     "*",
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			validateErr: "Wildcard name is not supported",
+		},
 	}
 	testConfigEntryNormalizeAndValidate(t, cases)
 }
