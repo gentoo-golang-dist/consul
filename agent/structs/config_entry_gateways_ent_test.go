@@ -4,24 +4,16 @@ package structs
 
 import (
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
-func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
-	t.Parallel()
-
+func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
+	defaultMeta := DefaultEnterpriseMeta()
 	customMeta := EnterpriseMeta{Namespace: "custom"}
 	otherMeta := EnterpriseMeta{Namespace: "other"}
 
-	cases := []struct {
-		name     string
-		entry    IngressGatewayConfigEntry
-		expected IngressGatewayConfigEntry
-	}{
-		{
-			name: "empty service and entry namespaces default to default namespace",
-			entry: IngressGatewayConfigEntry{
+	cases := map[string]configEntryTestcase{
+		"normalize: empty service and entry namespaces default to default namespace": {
+			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -36,7 +28,7 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: IngressGatewayConfigEntry{
+			expected: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -46,17 +38,17 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name:           "foo",
-								EnterpriseMeta: *DefaultEnterpriseMeta(),
+								EnterpriseMeta: *defaultMeta,
 							},
 						},
 					},
 				},
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
+				EnterpriseMeta: *defaultMeta,
 			},
+			normalizeOnly: true,
 		},
-		{
-			name: "empty service namespace defaults to entry namespace",
-			entry: IngressGatewayConfigEntry{
+		"normalize: empty service namespace defaults to entry namespace": {
+			entry: &IngressGatewayConfigEntry{
 				Kind:           "ingress-gateway",
 				Name:           "ingress-web",
 				EnterpriseMeta: customMeta,
@@ -72,7 +64,7 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: IngressGatewayConfigEntry{
+			expected: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -89,10 +81,10 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 				},
 				EnterpriseMeta: customMeta,
 			},
+			normalizeOnly: true,
 		},
-		{
-			name: "service namespace and entry namespace can differ",
-			entry: IngressGatewayConfigEntry{
+		"normalize: service namespace and entry namespace can differ": {
+			entry: &IngressGatewayConfigEntry{
 				Kind:           "ingress-gateway",
 				Name:           "ingress-web",
 				EnterpriseMeta: customMeta,
@@ -109,7 +101,7 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: IngressGatewayConfigEntry{
+			expected: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -126,10 +118,10 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 				},
 				EnterpriseMeta: customMeta,
 			},
+			normalizeOnly: true,
 		},
-		{
-			name: "service namespace should end up lower case when not merged",
-			entry: IngressGatewayConfigEntry{
+		"normalize: service namespace should end up lower case when not merged": {
+			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -145,7 +137,7 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: IngressGatewayConfigEntry{
+			expected: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -160,35 +152,12 @@ func TestIngressConfigEntry_Normalize_Namespaces(t *testing.T) {
 						},
 					},
 				},
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
+				EnterpriseMeta: *defaultMeta,
 			},
+			normalizeOnly: true,
 		},
-	}
-
-	for _, test := range cases {
-		// We explicitly copy the variable for the range statement so that can run
-		// tests in parallel.
-		tc := test
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := tc.entry.Normalize()
-			require.NoError(t, err)
-			require.Equal(t, tc.expected, tc.entry)
-		})
-	}
-}
-
-func TestIngressConfigEntry_Validate_Namespaces(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name      string
-		entry     IngressGatewayConfigEntry
-		expectErr string
-	}{
-		{
-			name: "wildcard namespace on a service",
-			entry: IngressGatewayConfigEntry{
+		"wildcard namespace on a service": {
+			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				Listeners: []IngressListener{
@@ -204,41 +173,20 @@ func TestIngressConfigEntry_Validate_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expectErr: "Wildcard namespace is not supported",
+			validateErr: "Wildcard namespace is not supported",
 		},
 	}
 
-	for _, test := range cases {
-		// We explicitly copy the variable for the range statement so that can run
-		// tests in parallel.
-		tc := test
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := tc.entry.Validate()
-			if tc.expectErr != "" {
-				require.Error(t, err)
-				requireContainsLower(t, err.Error(), tc.expectErr)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
+	testConfigEntryNormalizeAndValidate(t, cases)
 }
 
-func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
-	t.Parallel()
-
+func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 	customMeta := EnterpriseMeta{Namespace: "custom"}
 	otherMeta := EnterpriseMeta{Namespace: "other"}
 
-	cases := []struct {
-		name     string
-		entry    TerminatingGatewayConfigEntry
-		expected TerminatingGatewayConfigEntry
-	}{
-		{
-			name: "empty service and entry namespaces default to default namespace",
-			entry: TerminatingGatewayConfigEntry{
+	cases := map[string]configEntryTestcase{
+		"normalize: empty service and entry namespaces default to default namespace": {
+			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				Services: []LinkedService{
@@ -247,7 +195,7 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: TerminatingGatewayConfigEntry{
+			expected: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				Services: []LinkedService{
@@ -258,10 +206,10 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 				},
 				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
+			normalizeOnly: true,
 		},
-		{
-			name: "empty service namespace defaults to entry namespace",
-			entry: TerminatingGatewayConfigEntry{
+		"normalize: empty service namespace defaults to entry namespace": {
+			entry: &TerminatingGatewayConfigEntry{
 				Kind:           "terminating-gateway",
 				Name:           "terminating-gw",
 				EnterpriseMeta: customMeta,
@@ -271,7 +219,7 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: TerminatingGatewayConfigEntry{
+			expected: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				Services: []LinkedService{
@@ -282,10 +230,10 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 				},
 				EnterpriseMeta: customMeta,
 			},
+			normalizeOnly: true,
 		},
-		{
-			name: "service namespace and entry namespace can differ",
-			entry: TerminatingGatewayConfigEntry{
+		"normalize: service namespace and entry namespace can differ": {
+			entry: &TerminatingGatewayConfigEntry{
 				Kind:           "terminating-gateway",
 				Name:           "terminating-gw",
 				EnterpriseMeta: customMeta,
@@ -296,7 +244,7 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: TerminatingGatewayConfigEntry{
+			expected: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				Services: []LinkedService{
@@ -307,10 +255,10 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 				},
 				EnterpriseMeta: customMeta,
 			},
+			normalizeOnly: true,
 		},
-		{
-			name: "service namespace should end up lower case when not merged",
-			entry: TerminatingGatewayConfigEntry{
+		"normalize: service namespace should end up lower case when not merged": {
+			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				Services: []LinkedService{
@@ -320,7 +268,7 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expected: TerminatingGatewayConfigEntry{
+			expected: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				Services: []LinkedService{
@@ -331,33 +279,10 @@ func TestTerminatingConfigEntry_Normalize_Namespaces(t *testing.T) {
 				},
 				EnterpriseMeta: *DefaultEnterpriseMeta(),
 			},
+			normalizeOnly: true,
 		},
-	}
-
-	for _, test := range cases {
-		// We explicitly copy the variable for the range statement so that can run
-		// tests in parallel.
-		tc := test
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := tc.entry.Normalize()
-			require.NoError(t, err)
-			require.Equal(t, tc.expected, tc.entry)
-		})
-	}
-}
-
-func TestTerminatingConfigEntry_Validate_Namespaces(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name      string
-		entry     TerminatingGatewayConfigEntry
-		expectErr string
-	}{
-		{
-			name: "wildcard namespace on a service",
-			entry: TerminatingGatewayConfigEntry{
+		"wildcard namespace on a service": {
+			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw-west",
 				Services: []LinkedService{
@@ -370,24 +295,8 @@ func TestTerminatingConfigEntry_Validate_Namespaces(t *testing.T) {
 					},
 				},
 			},
-			expectErr: "Wildcard namespace is not supported",
+			validateErr: "Wildcard namespace is not supported",
 		},
 	}
-
-	for _, test := range cases {
-		// We explicitly copy the variable for the range statement so that can run
-		// tests in parallel.
-		tc := test
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := tc.entry.Validate()
-			if tc.expectErr != "" {
-				require.Error(t, err)
-				requireContainsLower(t, err.Error(), tc.expectErr)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
+	testConfigEntryNormalizeAndValidate(t, cases)
 }

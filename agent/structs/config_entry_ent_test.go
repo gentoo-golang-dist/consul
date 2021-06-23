@@ -9,6 +9,158 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestEnterprise_ServiceConfigEntry(t *testing.T) {
+	defaultMeta := DefaultEnterpriseMeta()
+
+	cases := map[string]configEntryTestcase{
+		"upstream config defaults with namespace": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &UpstreamConfiguration{
+					Defaults: &UpstreamConfig{
+						EnterpriseMeta: EnterpriseMeta{
+							Namespace: "other",
+						},
+						Protocol: "http2",
+					},
+				},
+			},
+			validateErr: `error in upstream defaults: Namespace must be empty`,
+		},
+		"normalize: empty upstream config namespace and entry namespace defaults to default namespace": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:     "random",
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			expected: &ServiceConfigEntry{
+				Name:           "web",
+				Kind:           ServiceDefaults,
+				EnterpriseMeta: *defaultMeta,
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:           "random",
+							EnterpriseMeta: *defaultMeta,
+							Protocol:       "grpc",
+						},
+					},
+				},
+			},
+			normalizeOnly: true,
+		},
+		"normalize: empty upstream config namespace defaults to entry namespace": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:     "random",
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			expected: &ServiceConfigEntry{
+				Name: "web",
+				Kind: ServiceDefaults,
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Namespace: "other",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			normalizeOnly: true,
+		},
+		"normalize: upstream config namespace and entry namespace can differ": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Namespace: "custom",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			expected: &ServiceConfigEntry{
+				Name: "web",
+				Kind: ServiceDefaults,
+				EnterpriseMeta: EnterpriseMeta{
+					Namespace: "other",
+				},
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Namespace: "custom",
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+			},
+			normalizeOnly: true,
+		},
+		"normalize: upstream config namespace should end up lower case when not merged": {
+			entry: &ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:           "random",
+							EnterpriseMeta: EnterpriseMeta{Namespace: "LoWeRcAse"},
+							Protocol:       "grpc",
+						},
+					},
+				},
+			},
+			expected: &ServiceConfigEntry{
+				Name:           "web",
+				Kind:           ServiceDefaults,
+				EnterpriseMeta: *defaultMeta,
+				UpstreamConfig: &UpstreamConfiguration{
+					Overrides: []*UpstreamConfig{
+						{
+							Name:           "random",
+							EnterpriseMeta: EnterpriseMeta{Namespace: "lowercase"},
+							Protocol:       "grpc",
+						},
+					},
+				},
+			},
+			normalizeOnly: true,
+		},
+	}
+	testConfigEntryNormalizeAndValidate(t, cases)
+}
+
 func TestConfigEntryQuery_CacheKey_NamespacedServices(t *testing.T) {
 	fooWeb := ConfigEntryQuery{
 		Kind:           ServiceDefaults,
