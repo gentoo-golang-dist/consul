@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -39,13 +40,14 @@ func (c *Client) Partitions() *Partitions {
 	return &Partitions{c}
 }
 
-func (p *Partitions) Create(partition *AdminPartition, q *WriteOptions) (*AdminPartition, *WriteMeta, error) {
+func (p *Partitions) Create(ctx context.Context, partition *AdminPartition, q *WriteOptions) (*AdminPartition, *WriteMeta, error) {
 	if partition.Name == "" {
 		return nil, nil, fmt.Errorf("Must specify a Name for Partition creation")
 	}
 
 	r := p.c.newRequest("PUT", "/v1/partition")
 	r.setWriteOptions(q)
+	r.ctx = ctx
 	r.obj = partition
 	rtt, resp, err := requireOK(p.c.doRequest(r))
 	if err != nil {
@@ -62,13 +64,14 @@ func (p *Partitions) Create(partition *AdminPartition, q *WriteOptions) (*AdminP
 	return &out, wm, nil
 }
 
-func (p *Partitions) Update(partition *AdminPartition, q *WriteOptions) (*AdminPartition, *WriteMeta, error) {
+func (p *Partitions) Update(ctx context.Context, partition *AdminPartition, q *WriteOptions) (*AdminPartition, *WriteMeta, error) {
 	if partition.Name == "" {
 		return nil, nil, fmt.Errorf("Must specify a Name for Partition updating")
 	}
 
 	r := p.c.newRequest("PUT", "/v1/partition/"+partition.Name)
 	r.setWriteOptions(q)
+	r.ctx = ctx
 	r.obj = partition
 	rtt, resp, err := requireOK(p.c.doRequest(r))
 	if err != nil {
@@ -85,10 +88,11 @@ func (p *Partitions) Update(partition *AdminPartition, q *WriteOptions) (*AdminP
 	return &out, wm, nil
 }
 
-func (p *Partitions) Read(name string, q *QueryOptions) (*AdminPartition, *QueryMeta, error) {
+func (p *Partitions) Read(ctx context.Context, name string, q *QueryOptions) (*AdminPartition, *QueryMeta, error) {
 	var out AdminPartition
 	r := p.c.newRequest("GET", "/v1/partition/"+name)
 	r.setQueryOptions(q)
+	r.ctx = ctx
 	found, rtt, resp, err := requireNotFoundOrOK(p.c.doRequest(r))
 	if err != nil {
 		return nil, nil, err
@@ -109,9 +113,10 @@ func (p *Partitions) Read(name string, q *QueryOptions) (*AdminPartition, *Query
 	return &out, qm, nil
 }
 
-func (p *Partitions) Delete(name string, q *WriteOptions) (*WriteMeta, error) {
+func (p *Partitions) Delete(ctx context.Context, name string, q *WriteOptions) (*WriteMeta, error) {
 	r := p.c.newRequest("DELETE", "/v1/partition/"+name)
 	r.setWriteOptions(q)
+	r.ctx = ctx
 	rtt, resp, err := requireOK(p.c.doRequest(r))
 	if err != nil {
 		return nil, err
@@ -122,10 +127,11 @@ func (p *Partitions) Delete(name string, q *WriteOptions) (*WriteMeta, error) {
 	return wm, nil
 }
 
-func (p *Partitions) List(q *QueryOptions) (*AdminPartitions, *QueryMeta, error) {
+func (p *Partitions) List(ctx context.Context, q *QueryOptions) (*AdminPartitions, *QueryMeta, error) {
 	var out *AdminPartitions
 	r := p.c.newRequest("GET", "/v1/partitions")
 	r.setQueryOptions(q)
+	r.ctx = ctx
 	rtt, resp, err := requireOK(p.c.doRequest(r))
 	if err != nil {
 		return nil, nil, err
