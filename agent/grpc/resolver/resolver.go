@@ -95,11 +95,11 @@ func (s *ServerResolverBuilder) Build(target resolver.Target, cc resolver.Client
 		return s.leaderResolver, nil
 	}
 
-	parts := strings.SplitN(target.Endpoint, ".", 2)
-	if len(parts) != 2 {
-		return nil, fmt.Errorf("unexpected endpoint address: %v", target.Endpoint)
+	serverType, datacenter, err := parseEndpoint(target.Endpoint)
+	if err != nil {
+		return nil, err
 	}
-	if parts[0] == "leader" {
+	if serverType == "leader" {
 		// TODO: is this safe? can we ever have multiple CC for the leader? Seems
 		// like we can only have one given the caching in ClientConnPool.Dial
 		s.leaderResolver.clientConn = cc
@@ -108,8 +108,6 @@ func (s *ServerResolverBuilder) Build(target resolver.Target, cc resolver.Client
 	}
 
 	// Make a new resolver for the dc and add it to the list of active ones.
-	datacenter := parts[1]
-
 	resolver := &serverResolver{
 		datacenter: datacenter,
 		clientConn: cc,
@@ -123,6 +121,16 @@ func (s *ServerResolverBuilder) Build(target resolver.Target, cc resolver.Client
 
 	s.resolvers[cc] = resolver
 	return resolver, nil
+}
+
+// parseEndpoint parses a string, expecting a format of "serverType.datacenter"
+func parseEndpoint(target string) (string, string, error) {
+	parts := strings.SplitN(target, ".", 2)
+	if len(parts) != 2 {
+		return "", "", fmt.Errorf("unexpected endpoint address: %v", target)
+	}
+
+	return parts[0], parts[1], nil
 }
 
 func (s *ServerResolverBuilder) Authority() string {
