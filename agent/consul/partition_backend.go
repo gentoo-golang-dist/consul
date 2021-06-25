@@ -14,17 +14,19 @@ import (
 )
 
 type partitionBackend struct {
-	srv   *Server
-	apply *partitionApply
+	srv      *Server
+	apply    *partitionApply
+	connPool GRPCClientConner
 }
 
-func NewPartitionBackend(srv *Server) partition.Backend {
+func NewPartitionBackend(srv *Server, connPool GRPCClientConner) partition.Backend {
 	return &partitionBackend{
 		srv: srv,
 		apply: &partitionApply{
 			srv:          srv,
 			namespaceRPC: &Namespace{srv: srv},
 		},
+		connPool: connPool,
 	}
 }
 
@@ -38,8 +40,16 @@ func (b *partitionBackend) ServersSupportPartitions() bool {
 }
 
 func (b *partitionBackend) ForwardToLeader(f func(*grpc.ClientConn) error) (handled bool, err error) {
-	// TODO(partitions)
-	return false, nil
+	if b.srv.IsLeader() {
+		return false, nil
+	}
+
+	conn, err := b.connPool.ClientConnLeader()
+	if err != nil {
+		return false, err
+	}
+
+	return true, f(conn)
 }
 
 func (b *partitionBackend) ResolveToken(token string) (structs.ACLIdentity, acl.Authorizer, error) {

@@ -18,6 +18,8 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/grpc"
+	"github.com/hashicorp/consul/agent/grpc/resolver"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/router"
@@ -304,7 +306,8 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 		cb(conf)
 	}
 
-	server, err := consul.NewServer(conf, newDefaultDeps(t, conf))
+	deps := newDefaultDeps(t, conf)
+	server, err := consul.NewServer(conf, deps)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, server.Shutdown())
@@ -312,7 +315,7 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 
 	testrpc.WaitForLeader(t, server.RPC, "dc1")
 
-	backend := consul.NewPartitionBackend(server)
+	backend := consul.NewPartitionBackend(server, deps.GRPCConnPool)
 	handler := &partition.Service{Backend: backend, Logger: hclog.New(nil)}
 
 	grpcServer := gogrpc.NewServer()
@@ -390,6 +393,8 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 	require.NoError(t, err, "failed to create tls configuration")
 
 	r := router.NewRouter(logger, c.Datacenter, fmt.Sprintf("%s.%s", c.NodeName, c.Datacenter), nil)
+	builder := resolver.NewServerResolverBuilder(resolver.Config{})
+	resolver.Register(builder)
 
 	connPool := &pool.ConnPool{
 		Server:          false,
@@ -424,6 +429,8 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 		Tokens:          new(token.Store),
 		Router:          r,
 		ConnPool:        connPool,
+		GRPCConnPool:    grpc.NewClientConnPool(builder, grpc.TLSWrapper(tls.OutgoingRPCWrapper()), tls.UseTLS),
+		LeaderForwarder: builder,
 		EnterpriseDeps: consul.EnterpriseDeps{
 			LicenseManager: mgr,
 		},
