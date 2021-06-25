@@ -1541,6 +1541,7 @@ func (s *Server) trackLeaderChanges() {
 			leaderObs, ok := obs.Data.(raft.LeaderObservation)
 			if !ok {
 				s.logger.Debug("got unknown observation type from raft", "type", reflect.TypeOf(obs.Data))
+				continue
 			}
 
 			s.grpcLeaderForwarder.UpdateLeaderAddr(string(leaderObs.Leader))
