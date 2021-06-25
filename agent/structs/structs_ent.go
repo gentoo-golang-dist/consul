@@ -90,6 +90,14 @@ func (m *EnterpriseMeta) PartitionOrDefault() string {
 	return strings.ToLower(m.Partition)
 }
 
+func PartitionOrDefault(partition string) string {
+	if partition == "" {
+		return pbpartition.DefaultName
+	}
+
+	return strings.ToLower(partition)
+}
+
 func (m *EnterpriseMeta) PartitionOrEmpty() string {
 	if m == nil || m.Partition == "" {
 		return ""
@@ -104,6 +112,14 @@ func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	}
 
 	return strings.ToLower(m.Namespace)
+}
+
+func NamespaceOrDefault(namespace string) string {
+	if namespace == "" {
+		return pbnamespace.DefaultName
+	}
+
+	return strings.ToLower(namespace)
 }
 
 func (m *EnterpriseMeta) NamespaceOrEmpty() string {
