@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/stretchr/testify/require"
@@ -83,7 +84,7 @@ func TestHTTP_Partition_Create(t *testing.T) {
 		partitionRaw, err := a.srv.PartitionCreate(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, partitionRaw)
-		partition, ok := partitionRaw.(*pbpartition.AdminPartition)
+		partition, ok := partitionRaw.(*api.AdminPartition)
 		require.True(t, ok)
 		require.NotNil(t, partition)
 		require.Equal(t, "foo", partition.Name)
@@ -170,14 +171,13 @@ func TestHTTP_Partition_Update(t *testing.T) {
 		partitionRaw, err := a.srv.PartitionCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, partitionRaw)
-		partition, ok := partitionRaw.(*pbpartition.AdminPartition)
-		t.Logf("%T, %#v", partitionRaw, partitionRaw)
+		partitionResp, ok := partitionRaw.(*api.AdminPartition)
 		require.True(t, ok)
-		require.NotNil(t, partition)
-		require.Equal(t, "foo", partition.Name)
-		require.Equal(t, "foo", partition.Description)
-		require.NotEqual(t, uint64(0), partition.CreateIndex)
-		require.NotEqual(t, uint64(0), partition.ModifyIndex)
+		require.NotNil(t, partitionResp)
+		require.Equal(t, "foo", partitionResp.Name)
+		require.Equal(t, "foo", partitionResp.Description)
+		require.NotEqual(t, uint64(0), partitionResp.CreateIndex)
+		require.NotEqual(t, uint64(0), partitionResp.ModifyIndex)
 	})
 }
 
@@ -229,7 +229,7 @@ func TestHTTP_Partition_Read(t *testing.T) {
 		partitionRaw, err := a.srv.PartitionCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, partitionRaw)
-		partition, ok := partitionRaw.(*pbpartition.AdminPartition)
+		partition, ok := partitionRaw.(*api.AdminPartition)
 		require.True(t, ok)
 		require.Equal(t, "foo", partition.Name)
 		require.NotEqual(t, uint64(0), partition.CreateIndex)
@@ -270,7 +270,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 	raw, err := a.srv.PartitionList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
-	partitions, ok := raw.(*pbpartition.PartitionListResponse)
+	partitions, ok := raw.(api.AdminPartitions)
 	require.True(t, ok)
 	require.Len(t, partitions.Partitions, 2)
 

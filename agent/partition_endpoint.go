@@ -48,13 +48,7 @@ func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request
 	}
 	setMeta(resp, &listResp.QueryMeta)
 
-	// This should never happen as we should always have at least 1 partition but just in case we want to ensure
-	// that we never send back a JSON nil but instead an empty array.
-	if listResp.Partitions == nil {
-		listResp.Partitions = make([]*pbpartition.AdminPartition, 0)
-	}
-
-	return listResp, nil
+	return listResp.ToAPI(), nil
 }
 
 func (s *HTTPHandlers) PartitionCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
@@ -78,7 +72,7 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 		return nil, NotFoundError{Reason: fmt.Sprintf("Partition not found for %q", args.Name)}
 	}
 
-	return readResp.Partition, nil
+	return readResp.Partition.ToAPI(), nil
 }
 
 func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
@@ -104,7 +98,8 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 		return nil, BadRequestError{Reason: "Partition name is required in the payload when creating a new partition."}
 	}
 
-	return s.agent.rpcClientPartitions.Write(req.Context(), &args)
+	p, err := s.agent.rpcClientPartitions.Write(req.Context(), &args)
+	return p.ToAPI(), err
 }
 
 func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
