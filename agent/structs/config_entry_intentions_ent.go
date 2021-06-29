@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *EnterpriseMeta) error {
@@ -35,7 +34,7 @@ func validateSourceIntentionNamespace(ns string) bool {
 	if ns == "" {
 		return true
 	}
-	if strings.ToLower(ns) == pbnamespace.DefaultName {
+	if strings.ToLower(ns) == acl.DefaultNamespaceName {
 		return true
 	}
 	if ns == WildcardSpecifier {

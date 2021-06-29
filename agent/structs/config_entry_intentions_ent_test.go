@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/acl"
+
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -82,7 +82,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 						Name: "foo",
 						EnterpriseMeta: EnterpriseMeta{
 							Partition: "other",
-							Namespace: pbnamespace.DefaultName,
+							Namespace: acl.DefaultNamespaceName,
 						},
 						Action:     IntentionActionAllow,
 						Precedence: 9,
@@ -96,13 +96,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				Kind: ServiceIntentions,
 				Name: "test",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
+					Partition: acl.DefaultPartitionName,
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
 						EnterpriseMeta: EnterpriseMeta{
-							Partition: pbpartition.DefaultName,
+							Partition: acl.DefaultPartitionName,
 						},
 						Action: IntentionActionAllow,
 					},
@@ -114,7 +114,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				Kind: ServiceIntentions,
 				Name: "test",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
+					Partition: acl.DefaultPartitionName,
 				},
 				Sources: []*SourceIntention{
 					{

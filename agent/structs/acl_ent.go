@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 const (
@@ -147,7 +146,7 @@ func (p *ACLPolicy) EnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
 }
 
 func (m *ACLAuthMethod) TargetEnterpriseMeta(desired *EnterpriseMeta) *EnterpriseMeta {
-	if m.EnterpriseMeta.NamespaceOrDefault() == pbnamespace.DefaultName && desired != nil {
+	if m.EnterpriseMeta.NamespaceOrDefault() == acl.DefaultNamespaceName && desired != nil {
 		finalMeta := *desired
 		finalMeta.Merge(&m.EnterpriseMeta)
 
@@ -209,9 +208,9 @@ func (methods InternalOIDCAuthMethods) Sort() {
 		ns1 := methods[i].EnterpriseMeta.NamespaceOrDefault()
 		ns2 := methods[j].EnterpriseMeta.NamespaceOrDefault()
 		switch {
-		case ns1 == pbnamespace.DefaultName && ns2 != pbnamespace.DefaultName:
+		case ns1 == acl.DefaultNamespaceName && ns2 != acl.DefaultNamespaceName:
 			return true
-		case ns1 != pbnamespace.DefaultName && ns2 == pbnamespace.DefaultName:
+		case ns1 != acl.DefaultNamespaceName && ns2 == acl.DefaultNamespaceName:
 			return false
 		case ns1 != ns2:
 			return ns1 < ns2
@@ -229,7 +228,7 @@ type InternalOIDCAuthMethod struct {
 }
 
 func (t *ACLToken) NodeIdentityList() []*ACLNodeIdentity {
-	if len(t.NodeIdentities) == 0 || t.NamespaceOrDefault() != pbnamespace.DefaultName {
+	if len(t.NodeIdentities) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
 		return nil
 	}
 
@@ -241,7 +240,7 @@ func (t *ACLToken) NodeIdentityList() []*ACLNodeIdentity {
 }
 
 func (r *ACLRole) NodeIdentityList() []*ACLNodeIdentity {
-	if len(r.NodeIdentities) == 0 || r.NamespaceOrDefault() != pbnamespace.DefaultName {
+	if len(r.NodeIdentities) == 0 || r.NamespaceOrDefault() != acl.DefaultNamespaceName {
 		return nil
 	}
 

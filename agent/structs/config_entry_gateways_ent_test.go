@@ -5,8 +5,7 @@ package structs
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/acl"
 )
 
 func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
@@ -84,7 +83,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				Name: "ingress-web",
 				EnterpriseMeta: EnterpriseMeta{
 					Partition: "other",
-					Namespace: pbnamespace.DefaultName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				Listeners: []IngressListener{
 					{
@@ -95,7 +94,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 								Name: "foo",
 								EnterpriseMeta: EnterpriseMeta{
 									Partition: "other",
-									Namespace: pbnamespace.DefaultName,
+									Namespace: acl.DefaultNamespaceName,
 								},
 							},
 						},
@@ -109,8 +108,8 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
-					Namespace: pbnamespace.DefaultName,
+					Partition: acl.DefaultPartitionName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				Listeners: []IngressListener{
 					{
@@ -120,8 +119,8 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 							{
 								Name: "foo",
 								EnterpriseMeta: EnterpriseMeta{
-									Partition: pbpartition.DefaultName,
-									Namespace: pbnamespace.DefaultName,
+									Partition: acl.DefaultPartitionName,
+									Namespace: acl.DefaultNamespaceName,
 								},
 							},
 						},
@@ -134,8 +133,8 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
-					Namespace: pbnamespace.DefaultName,
+					Partition: acl.DefaultPartitionName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				Listeners: []IngressListener{
 					{
@@ -146,7 +145,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 								Name: "foo",
 								EnterpriseMeta: EnterpriseMeta{
 									Partition: "other",
-									Namespace: pbnamespace.DefaultName,
+									Namespace: acl.DefaultNamespaceName,
 								},
 							},
 						},
@@ -161,7 +160,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				Name: "ingress-web",
 				EnterpriseMeta: EnterpriseMeta{
 					Partition: "other",
-					Namespace: pbnamespace.DefaultName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				Listeners: []IngressListener{
 					{
@@ -172,7 +171,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 								Name: "foo",
 								EnterpriseMeta: EnterpriseMeta{
 									Partition: "other",
-									Namespace: pbnamespace.DefaultName,
+									Namespace: acl.DefaultNamespaceName,
 								},
 							},
 						},
@@ -186,7 +185,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				Name: "ingress-web",
 				EnterpriseMeta: EnterpriseMeta{
 					Partition: "other",
-					Namespace: pbnamespace.DefaultName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				Listeners: []IngressListener{
 					{
@@ -197,7 +196,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 								Name: "foo",
 								EnterpriseMeta: EnterpriseMeta{
 									Partition: "random",
-									Namespace: pbnamespace.DefaultName,
+									Namespace: acl.DefaultNamespaceName,
 								},
 							},
 						},
@@ -431,14 +430,14 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Name: "terminating-gw",
 				EnterpriseMeta: EnterpriseMeta{
 					Partition: "other",
-					Namespace: pbnamespace.DefaultName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
 						EnterpriseMeta: EnterpriseMeta{
 							Partition: "other",
-							Namespace: pbnamespace.DefaultName,
+							Namespace: acl.DefaultNamespaceName,
 						},
 					},
 				},
@@ -449,13 +448,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
+					Partition: acl.DefaultPartitionName,
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
 						EnterpriseMeta: EnterpriseMeta{
-							Partition: pbpartition.DefaultName,
+							Partition: acl.DefaultPartitionName,
 						},
 					},
 				},
@@ -466,7 +465,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
+					Partition: acl.DefaultPartitionName,
 				},
 				Services: []LinkedService{
 					{
