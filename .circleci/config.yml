@@ -79,7 +79,7 @@ steps:
     name: notify-slack-failure
     when: on_fail
     command: |
-      if [[ $CIRCLE_PROJECT_REPONAME == "consul" ]] && [[ $CIRCLE_BRANCH == "master" ]]; then
+      if [[ $CIRCLE_PROJECT_REPONAME == "consul" ]] && [[ $CIRCLE_BRANCH == "main" ]]; then
         CIRCLE_ENDPOINT="https://app.circleci.com/pipelines/github/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}?branch=${CIRCLE_BRANCH}"
         GITHUB_ENDPOINT="https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/commit/${CIRCLE_SHA1}"
         COMMIT_MESSAGE=$(git log -1 --pretty=%B | head -n1)
@@ -98,7 +98,7 @@ steps:
         ] \
         }" "${FEED_CONSUL_GH_URL}"
       else
-        echo "Not posting slack failure notifications for repos that are not hashicorp/consul and non-master branches"
+        echo "Not posting slack failure notifications for repos that are not hashicorp/consul and non-main branches"
       fi
 
   add-private-ssh-key: &add-private-ssh-key
@@ -519,7 +519,7 @@ jobs:
       - *add-private-ssh-key
 
       - checkout
-      - attach_workspace: # this normally runs as the first job and has nothing to attach; only used in master branch after rebuilding UI
+      - attach_workspace: # this normally runs as the first job and has nothing to attach; only used in main branch after rebuilding UI
           at: .
       - run:
           command: make dev
@@ -622,7 +622,7 @@ jobs:
           path: *TEST_RESULTS_DIR
       - run: *notify-slack-failure
 
-  # run integration tests on nomad/master
+  # run integration tests on nomad/main
   nomad-integration-main:
     docker:
       - image: *GOLANG_IMAGE
@@ -784,7 +784,7 @@ jobs:
               short_sha=$(git rev-parse --short HEAD)
               git add agent/uiserver/bindata_assetfs.go
               git commit -m "auto-updated agent/uiserver/bindata_assetfs.go from commit ${short_sha}"
-              git push origin master
+              git push origin main
             else
               echo "no UI changes so no static assets to publish"
             fi
@@ -880,7 +880,7 @@ jobs:
 
   # merge oss->ent
   # BRANCH can be passed in if this job is triggered from the API
-  # ex: curl -X POST --header "Content-Type: application/json" -u "${CIRCLE_TOKEN}:" -d '{"build_parmeters": {"CIRCLE_JOB":"oss-merge", "BRANCH": "master"}}'
+  # ex: curl -X POST --header "Content-Type: application/json" -u "${CIRCLE_TOKEN}:" -d '{"build_parmeters": {"CIRCLE_JOB":"oss-merge", "BRANCH": "main"}}'
   oss-merge:
     docker:
       - image: *GOLANG_IMAGE
@@ -901,7 +901,7 @@ jobs:
             # Fetch branches from ENT
             git fetch origin
             # If BRANCH is set (run manually or via API) this will be the branch name in oss and enterprise that will try to be merged
-            # If not (in CI), it will use CircleCI's $CIRCLE_BRANCH since this only runs on master and release/*
+            # If not (in CI), it will use CircleCI's $CIRCLE_BRANCH since this only runs on main and release/*
             BRANCH=${BRANCH:=$CIRCLE_BRANCH}
             echo "BRANCH to merge is $BRANCH"
             # Checkout ${BRANCH}
@@ -1170,7 +1170,7 @@ jobs:
           path: *TEST_RESULTS_DIR
       - run: *notify-slack-failure
 
-  # only runs on master: checks latest commit to see if the PR associated has a backport/* or docs* label to cherry-pick
+  # only runs on main: checks latest commit to see if the PR associated has a backport/* or docs* label to cherry-pick
   cherry-picker:
     docker:
       - image: docker.mirror.hashicorp.services/alpine:3.12
@@ -1418,12 +1418,12 @@ workflows:
       - build-arm: *require-check-vendor
       - build-arm-prem: *require-check-vendor
       - build-arm-pro: *require-check-vendor
-      # every commit on master will have a rebuilt UI
+      # every commit on main will have a rebuilt UI
       - frontend-cache:
           filters:
             branches:
               only:
-                - master
+                - main
       - ember-build-prod:
           requires:
             - frontend-cache
@@ -1434,7 +1434,7 @@ workflows:
           filters:
             branches:
               only:
-                - master
+                - main
                 - /release\/\d+\.\d+\.x$/
           requires:
             - build-static-assets
@@ -1459,7 +1459,7 @@ workflows:
             branches:
               ignore:
                 - /^pull\/.*$/ # only push dev builds from non forks
-                - master # all master dev uploads will include a UI rebuild in build-distros
+                - main # all main dev uploads will include a UI rebuild in build-distros
       - dev-upload-docker:
           <<: *dev-upload
       - nomad-integration-main:
@@ -1503,7 +1503,7 @@ workflows:
           filters:
             branches:
               only:
-                - master
+                - main
       - algolia-index:
           context: consul-docs
           filters:
@@ -1517,7 +1517,7 @@ workflows:
           filters:
             branches:
               only:
-                - master
+                - main
                 - /^ui\/.*/
       - workspace-tests:
           requires:
@@ -1550,7 +1550,7 @@ workflows:
           filters:
             branches:
               only:
-                - master
+                - main
                 - /release\/\d+\.\d+\.x$/
 
   docker-build-and-publish:
@@ -1571,7 +1571,7 @@ workflows:
           filters:
             branches:
               only:
-                - master
+                - main
     jobs:
       - load-test
       - dev-build
