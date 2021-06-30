@@ -9,8 +9,6 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -54,12 +52,12 @@ type EnterpriseMeta struct {
 
 var (
 	defaultEnterpriseMeta = &EnterpriseMeta{
-		Partition: pbpartition.DefaultName,
-		Namespace: pbnamespace.DefaultName,
+		Partition: acl.DefaultPartitionName,
+		Namespace: acl.DefaultNamespaceName,
 	}
 
 	wildcardEnterpriseMeta = &EnterpriseMeta{
-		Namespace: pbnamespace.WildcardName,
+		Namespace: WildcardSpecifier,
 	}
 )
 
@@ -74,17 +72,17 @@ func (m *EnterpriseMeta) addToHash(hasher hash.Hash, ignoreDefault bool) {
 	// In some circumstances we don't want to include the default partition/namespace
 	// in a hash. The one big one is when generating the names of service/check
 	// registration files for on-disk persistence
-	if !ignoreDefault || partition != pbpartition.DefaultName {
+	if !ignoreDefault || partition != acl.DefaultPartitionName {
 		hasher.Write([]byte(partition))
 	}
-	if !ignoreDefault || ns != pbnamespace.DefaultName {
+	if !ignoreDefault || ns != acl.DefaultNamespaceName {
 		hasher.Write([]byte(ns))
 	}
 }
 
 func (m *EnterpriseMeta) PartitionOrDefault() string {
 	if m == nil || m.Partition == "" {
-		return pbpartition.DefaultName
+		return acl.DefaultPartitionName
 	}
 
 	return strings.ToLower(m.Partition)
@@ -92,7 +90,7 @@ func (m *EnterpriseMeta) PartitionOrDefault() string {
 
 func PartitionOrDefault(partition string) string {
 	if partition == "" {
-		return pbpartition.DefaultName
+		return acl.DefaultPartitionName
 	}
 
 	return strings.ToLower(partition)
@@ -108,7 +106,7 @@ func (m *EnterpriseMeta) PartitionOrEmpty() string {
 
 func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	if m == nil || m.Namespace == "" {
-		return pbnamespace.DefaultName
+		return acl.DefaultNamespaceName
 	}
 
 	return strings.ToLower(m.Namespace)
@@ -116,7 +114,7 @@ func (m *EnterpriseMeta) NamespaceOrDefault() string {
 
 func NamespaceOrDefault(namespace string) string {
 	if namespace == "" {
-		return pbnamespace.DefaultName
+		return acl.DefaultNamespaceName
 	}
 
 	return strings.ToLower(namespace)
@@ -151,11 +149,11 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 	}
 
 	// overwrite the partition if its empty and the new partition isn't the wildcard
-	if m.Partition == "" && other.Partition != pbpartition.WildcardName {
+	if m.Partition == "" && other.Partition != WildcardSpecifier {
 		m.Partition = other.Partition
 	}
 	// overwrite the namespace if its empty and the new ns isn't the wildcard
-	if m.Namespace == "" && other.Namespace != pbnamespace.WildcardName {
+	if m.Namespace == "" && other.Namespace != WildcardSpecifier {
 		m.Namespace = other.Namespace
 	}
 }
@@ -166,13 +164,13 @@ func (m *EnterpriseMeta) Normalize() {
 	}
 
 	if m.Partition == "" {
-		m.Partition = pbpartition.DefaultName
+		m.Partition = acl.DefaultPartitionName
 	} else {
 		m.Partition = strings.ToLower(m.Partition)
 	}
 
 	if m.Namespace == "" {
-		m.Namespace = pbnamespace.DefaultName
+		m.Namespace = acl.DefaultNamespaceName
 	} else {
 		m.Namespace = strings.ToLower(m.Namespace)
 	}
@@ -183,9 +181,9 @@ func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
 	ns := m.NamespaceOrDefault()
 
 	otherPartition := other.PartitionOrDefault()
-	if partition == otherPartition || partition == pbpartition.WildcardName || otherPartition == pbpartition.WildcardName {
+	if partition == otherPartition || partition == WildcardSpecifier || otherPartition == WildcardSpecifier {
 		otherNS := other.NamespaceOrDefault()
-		if ns == otherNS || ns == pbnamespace.WildcardName || otherNS == pbnamespace.WildcardName {
+		if ns == otherNS || ns == WildcardSpecifier || otherNS == WildcardSpecifier {
 			return true
 		}
 	}
@@ -205,7 +203,7 @@ func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
 }
 
 func NewEnterpriseMeta(ns string) EnterpriseMeta {
-	return EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: ns}
+	return EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: ns}
 }
 
 func NewEnterpriseMetaWithPartition(partition, ns string) EnterpriseMeta {
@@ -322,7 +320,7 @@ func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		Meta:            node.Meta,
 	}
 
-	ctx.Namespace = pbnamespace.DefaultName
+	ctx.Namespace = acl.DefaultNamespaceName
 
 	ctx.Scope = func() map[string]interface{} {
 		return sentinel.ScopeCatalogUpsert(n, nil)
@@ -394,7 +392,7 @@ func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
 	case 3:
 		return parts[2], &EnterpriseMeta{Partition: parts[0], Namespace: parts[1]}
 	case 2:
-		return parts[1], &EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: parts[0]}
+		return parts[1], &EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: parts[0]}
 	}
 	return input, DefaultEnterpriseMeta()
 }
@@ -432,7 +430,7 @@ func (cid CheckID) String() string {
 }
 
 func (hc *HealthCheck) Validate() error {
-	if hc.ServiceID == "" && hc.ServiceName == "" && hc.EnterpriseMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
+	if hc.ServiceID == "" && hc.ServiceName == "" && hc.EnterpriseMeta.NamespaceOrDefault() != acl.DefaultNamespaceName {
 		return fmt.Errorf("Node level check cannot be defined in a non-default namespace")
 	}
 	return nil

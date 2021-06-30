@@ -7,11 +7,11 @@ import (
 
 	"github.com/hashicorp/go-multierror"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/acl"
 )
 
 func (e *ProxyConfigEntry) validateEnterpriseMeta() error {
-	if e.NamespaceOrDefault() != pbnamespace.DefaultName {
+	if e.NamespaceOrDefault() != acl.DefaultNamespaceName {
 		return fmt.Errorf("invalid namespace %q, proxy-defaults can only be set globally "+
 			"through the default namespace", e.Namespace)
 	}

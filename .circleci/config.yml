@@ -1369,9 +1369,6 @@ workflows:
       - go-test:
           context: *consul_exec_contexts
           requires: [dev-build]
-      - go-test-race:
-          <<: *filter-ignore-non-go-branches
-          context: *consul_exec_contexts
       - go-test-lib:
           name: "go-test-api go1.16"
           path: api
@@ -1396,7 +1393,9 @@ workflows:
           go-version: "1.15"
           context: *consul_exec_contexts
           <<: *filter-ignore-non-go-branches
-      - go-test-race: *filter-ignore-non-go-branches
+      - go-test-race:
+          <<: *filter-ignore-non-go-branches
+          context: *consul_exec_contexts
   build-distros:
     unless: << pipeline.parameters.trigger-load-test >>
     jobs:

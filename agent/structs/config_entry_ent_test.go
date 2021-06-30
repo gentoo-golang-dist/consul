@@ -8,8 +8,7 @@ import (
 	"github.com/hashicorp/hcl"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/acl"
 )
 
 func TestEnterprise_ServiceConfigEntry(t *testing.T) {
@@ -87,7 +86,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				Kind: ServiceDefaults,
 				EnterpriseMeta: EnterpriseMeta{
 					Partition: "other",
-					Namespace: pbnamespace.DefaultName,
+					Namespace: acl.DefaultNamespaceName,
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
@@ -95,7 +94,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 							Name: "random",
 							EnterpriseMeta: EnterpriseMeta{
 								Partition: "other",
-								Namespace: pbnamespace.DefaultName,
+								Namespace: acl.DefaultNamespaceName,
 							},
 							Protocol: "grpc",
 						},
@@ -107,14 +106,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 			entry: &ServiceConfigEntry{
 				Name: "web",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
+					Partition: acl.DefaultPartitionName,
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
 							EnterpriseMeta: EnterpriseMeta{
-								Partition: pbpartition.DefaultName,
+								Partition: acl.DefaultPartitionName,
 							},
 							Protocol: "grpc",
 						},
@@ -126,7 +125,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 			entry: &ServiceConfigEntry{
 				Name: "web",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: pbpartition.DefaultName,
+					Partition: acl.DefaultPartitionName,
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
