@@ -376,12 +376,11 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      # <<: *ENVIRONMENT
+      <<: *ENVIRONMENT
       GOTAGS: "" # No tags for OSS but there are for enterprise
-      GOPRIVATE: github.com/hashicorp
-      TEST_RESULTS_DIR: *TEST_RESULTS_DIR
     steps:
       - checkout
+      - *add-private-ssh-key
       - run: *install-gotestsum
       - run: go mod download
       - run:
