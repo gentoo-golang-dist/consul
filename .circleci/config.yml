@@ -29,7 +29,7 @@ references:
     - team-consul
     - consul-enterprise-licensing
 
-  environment: &ENVIRONMENT
+  environment: &environment
     TEST_RESULTS_DIR: *TEST_RESULTS_DIR
     EMAIL: noreply@hashicorp.com
     GIT_AUTHOR_NAME: circleci-consul
@@ -140,7 +140,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key
       - checkout
@@ -162,7 +162,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key
       - checkout
@@ -178,7 +178,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       GOTAGS: "" # No tags for OSS but there are for enterprise
       GOARCH: "<<parameters.go-arch>>"
     steps:
@@ -230,7 +230,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key
       - checkout
@@ -248,7 +248,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key
       - checkout
@@ -281,7 +281,7 @@ jobs:
     parallelism: 12
     resource_class: large
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       GOTAGS: "consulent consulprem consuldev" # No tags for OSS but there are for enterprise
       # GOMAXPROCS defaults to number of cores on underlying hardware, set explicitly to avoid OOM issues https://support.circleci.com/hc/en-us/articles/360034684273-common-GoLang-memory-issues
       GOMAXPROCS: 8
@@ -332,7 +332,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       GOTAGS: "consulent consulprem consuldev"
       # GOMAXPROCS defaults to number of cores on underlying hardware, set
       # explicitly to avoid OOM issues https://support.circleci.com/hc/en-us/articles/360034684273-common-GoLang-memory-issues
@@ -367,17 +367,18 @@ jobs:
           path: /tmp/jsonfile
       - run: *notify-slack-failure
 
-  # go-test-32bit is to catch problems where 64-bit ints must be 64-bit aligned 
+  # go-test-32bit is to catch problems where 64-bit ints must be 64-bit aligned
   # to use them with sync/atomic. See https://golang.org/pkg/sync/atomic/#pkg-note-BUG.
-  # Running tests with GOARCH=386 seems to be the best way to detect this 
+  # Running tests with GOARCH=386 seems to be the best way to detect this
   # problem. Only runs tests that are -short to limit the time we spend checking
   # for these bugs.
   go-test-32bit:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       GOTAGS: "" # No tags for OSS but there are for enterprise
+      GOPRIVATE: github.com/hashicorp
     steps:
       - checkout
       - run: *install-gotestsum
@@ -411,7 +412,7 @@ jobs:
     docker:
       - image: "docker.mirror.hashicorp.services/circleci/golang:<<parameters.go-version>>"
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       GOTAGS: "consulent" # No tags for OSS but there are for enterprise
     steps:
       - checkout
@@ -505,7 +506,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment: &env-arm
-      <<: *ENVIRONMENT
+      <<: *environment
       CGO_ENABLED: 1
       GOOS: linux
       GOTAGS: consulent
@@ -554,7 +555,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key
 
@@ -576,7 +577,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - checkout
       - *get-aws-cli
@@ -608,7 +609,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE # use a circleci image so the attach_workspace step works (has ca-certs installed)
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - checkout
       # get consul binary
@@ -624,7 +625,7 @@ jobs:
     docker:
       - image: docker.mirror.hashicorp.services/circleci/golang:1.10
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       NOMAD_WORKING_DIR: &NOMAD_WORKING_DIR /go/src/github.com/hashicorp/nomad
       NOMAD_VERSION: v0.8.7
     steps: &NOMAD_INTEGRATION_TEST_STEPS
@@ -667,7 +668,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
       NOMAD_WORKING_DIR: /go/src/github.com/hashicorp/nomad
       NOMAD_VERSION: main
     steps: *NOMAD_INTEGRATION_TEST_STEPS
@@ -926,7 +927,7 @@ jobs:
       - image: *GOLANG_IMAGE
     working_directory: /go/src/github.com/hashicorp/consul
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key # has read access to hashicorp/consul-licensing
       - *add-private-rw-ssh-key
@@ -1190,7 +1191,7 @@ jobs:
     docker:
       - image: *GOLANG_IMAGE
     environment:
-      <<: *ENVIRONMENT
+      <<: *environment
     steps:
       - *add-private-ssh-key
       - run:
