@@ -3,6 +3,7 @@
 package config
 
 import (
+	"strings"
 	"time"
 
 	"github.com/hashicorp/consul/agent/event"
@@ -41,4 +42,19 @@ type EnterpriseRuntimeConfig struct {
 	// LicenseUpdateJitterMax is the max time to wait after receiving a license update event
 	// before the new license is pulled down from the servers
 	LicenseUpdateMaxTime time.Duration
+
+	// Partition is used to register this node into a particular partition
+	// (Enterprise-only)
+	//
+	// hcl: partition = string
+	// TODO(partitions): update website
+	Partition string
+}
+
+func (c *RuntimeConfig) PartitionOrEmpty() string {
+	if c == nil || c.Partition == "" {
+		return ""
+	}
+
+	return strings.ToLower(c.Partition)
 }

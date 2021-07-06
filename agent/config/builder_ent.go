@@ -24,6 +24,7 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		LicensePollMaxTime:     b.durationVal("license_poll_max_time", c.LicensePollMaxTime),
 		LicenseUpdateBaseTime:  b.durationVal("license_update_base_time", c.LicenseUpdateBaseTime),
 		LicenseUpdateMaxTime:   b.durationVal("licenseupdatel_max_time", c.LicenseUpdateMaxTime),
+		Partition:              stringVal(c.Partition),
 	}
 
 	for k, v := range c.Audit.Sinks {
@@ -70,6 +71,10 @@ func (b *builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 		if _, err := uuid.ParseUUID(token.SecretID); err != nil {
 			return fmt.Errorf("acl.tokens.managed_service_provider contains an invalid UUID: %q", token.SecretID)
 		}
+	}
+
+	if cfg.ServerMode && cfg.Partition != "" {
+		return fmt.Errorf("cannot set 'partition' config on a server")
 	}
 
 	// Validate that AuditEnabled can only be true if ACLs are enabled

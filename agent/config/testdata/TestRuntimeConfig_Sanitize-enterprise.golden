@@ -198,7 +198,8 @@
         "LicensePollBaseTime": "0s",
         "LicensePollMaxTime": "0s",
         "LicenseUpdateBaseTime": "0s",
-        "LicenseUpdateMaxTime": "0s"
+        "LicenseUpdateMaxTime": "0s",
+        "Partition": ""
     },
     "ExposeMaxPort": 0,
     "ExposeMinPort": 0,
