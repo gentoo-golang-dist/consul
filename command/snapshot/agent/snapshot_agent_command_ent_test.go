@@ -66,6 +66,9 @@ func TestSnapshotAgentCommand_Validation(t *testing.T) {
 }
 
 func run(t *testing.T, args []string) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	srv, err := testutil.NewTestServerConfigT(t, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
