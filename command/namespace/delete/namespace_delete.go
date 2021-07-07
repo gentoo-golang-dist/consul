@@ -28,6 +28,7 @@ func (c *cmd) init() {
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
+	c.http.AddPartitionFlag(c.flags)
 	c.help = flags.Usage(help, c.flags)
 }
 
@@ -64,8 +65,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "Delete a Namespace"
-const help = `
+const (
+	synopsis = "Delete a Namespace"
+	help     = `
 Usage: consul namespace delete [options] <namespace name>
 
   Delete the namespace specified by the given name.
@@ -74,3 +76,4 @@ Usage: consul namespace delete [options] <namespace name>
 
     $ consul namespace delete ns1
 `
+)
