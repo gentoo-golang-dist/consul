@@ -1442,8 +1442,8 @@ workflows:
           context: *consul_exec_contexts
           <<: *filter-ignore-non-go-branches
       - go-test-32bit:
-          <<: *filter-ignore-non-go-branches
           context: *consul_exec_contexts
+          <<: *filter-ignore-non-go-branches
   build-distros:
     unless: << pipeline.parameters.trigger-load-test >>
     jobs:
