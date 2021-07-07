@@ -377,7 +377,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: "consulent"
+      GOTAGS: "consulent consulprem consuldev"
     steps:
       - checkout
       - *add-private-ssh-key
