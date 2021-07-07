@@ -380,6 +380,7 @@ jobs:
       GOTAGS: "consulent"
     steps:
       - checkout
+      - *add-private-ssh-key
       - run: *install-gotestsum
       - run: go mod download
       - run:
