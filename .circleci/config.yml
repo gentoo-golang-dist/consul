@@ -1439,8 +1439,8 @@ workflows:
           context: *consul_exec_contexts
           <<: *filter-ignore-non-go-branches
       - go-test-race:
-          <<: *filter-ignore-non-go-branches
           context: *consul_exec_contexts
+          <<: *filter-ignore-non-go-branches
       - go-test-32bit:
           <<: *filter-ignore-non-go-branches
           context: *consul_exec_contexts
