@@ -377,7 +377,7 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: "" # No tags for OSS but there are for enterprise
+      GOTAGS: "consulent"
     steps:
       - checkout
       - run: *install-gotestsum
