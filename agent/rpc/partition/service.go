@@ -48,6 +48,8 @@ type Backend interface {
 	// TODO: a single interface for all these ResolveToken functions, share with subscribe.go
 	ResolveToken(secretID string) (structs.ACLIdentity, acl.Authorizer, error)
 
+	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
+
 	Store() Store
 	Apply() Apply
 }
@@ -62,7 +64,6 @@ type Store interface {
 type Apply interface {
 	Write(req *pbpartition.PartitionWriteRequest) error
 	Delete(req *pbpartition.PartitionDeleteRequest) error
-	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
 }
 
 func (s *Service) Read(
@@ -172,7 +173,7 @@ func (s *Service) Write(
 			},
 			WriteRequest: writeReqCopy,
 		}
-		if _, err := s.Backend.Apply().NamespaceWrite(nsReq); err != nil {
+		if _, err := s.Backend.NamespaceWrite(nsReq); err != nil {
 			return nil, fmt.Errorf("failed to create default namespace: %w", err)
 		}
 	}
