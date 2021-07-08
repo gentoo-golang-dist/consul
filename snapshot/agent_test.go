@@ -30,6 +30,9 @@ const (
 )
 
 func TestAgent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	s, err := testutil.NewTestServerConfigT(t, nil)
 	require.NoError(t, err)
 
@@ -80,6 +83,9 @@ func TestAgent(t *testing.T) {
 }
 
 func TestAgent_TruncatedStream(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	s, err := testutil.NewTestServerConfigT(t, nil)
 	require.NoError(t, err)
 	defer s.Stop()
@@ -186,6 +192,9 @@ func TestAgent_TruncatedStream(t *testing.T) {
 }
 
 func TestAgent_Leader_Election(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	s, err := testutil.NewTestServerConfigT(t, nil)
 	require.NoError(t, err)
 	defer s.Stop()
@@ -281,6 +290,9 @@ func TestAgent_Leader_Election(t *testing.T) {
 }
 
 func TestAgentRotationDisabled(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	s, err := testutil.NewTestServerConfigT(t, nil)
 	require.NoError(t, err)
 	defer s.Stop()
@@ -597,6 +609,9 @@ func TestAgent_BuiltinLicense(t *testing.T) {
 }
 
 func setupTestLicensedServer(t *testing.T) *api.Client {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	s, err := testutil.NewTestServerConfigT(t, func(config *testutil.TestServerConfig) {
 		config.ACL = testutil.TestACLs{
 			Enabled: true,
@@ -667,6 +682,9 @@ func runTestAgent(t *testing.T, client *api.Client, configUpdate func(*AgentConf
 }
 
 func makeServerAndClient(t *testing.T, bootstrap bool) (*api.Client, *testutil.TestServer) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 	s, err := testutil.NewTestServerConfigT(t, func(c *testutil.TestServerConfig) {
 		c.Bootstrap = bootstrap
 	})
