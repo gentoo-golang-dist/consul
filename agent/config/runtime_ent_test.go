@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/stretchr/testify/require"
 )
 
 var enterpriseConfigKeyWarnings []string
@@ -31,6 +32,10 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 		LicensePollMaxTime:     24 * time.Hour,
 		LicenseUpdateBaseTime:  time.Minute,
 		LicenseUpdateMaxTime:   20 * time.Minute,
+		// Note: we can't test the normal round trip of the Partition field
+		// because the default FullConfig test is for a server, and the
+		// partition field is not valid to set for a server.
+		Partition: "",
 	}
 	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
 		ACLServiceProviderTokens: []structs.ServiceProviderToken{
@@ -96,6 +101,34 @@ func TestLoad_IntegrationWithFlags_Enterprise(t *testing.T) {
 				} 
 			}`},
 			expectedErr: "acl.tokens.managed_service_provider contains an invalid UUID",
+		},
+		{
+			desc: "partition config on a client",
+			args: []string{
+				`-data-dir=` + dataDir,
+				`-server=false`,
+			},
+			json: []string{`{ "partition": "foo" }`},
+			hcl:  []string{`partition = "foo"`},
+			expected: func(rt *RuntimeConfig) {
+				rt.DataDir = dataDir
+				rt.Partition = "foo"
+				// server things
+				rt.ServerMode = false
+				// rt.LeaveOnTerm = false
+				// rt.SkipLeaveOnInt = true
+				// rt.RPCConfig.EnableStreaming = true
+			},
+		},
+		{
+			desc: "partition config on a server",
+			args: []string{
+				`-data-dir=` + dataDir,
+				`-server`,
+			},
+			json:        []string{`{ "partition": "foo" }`},
+			hcl:         []string{`partition = "foo"`},
+			expectedErr: `cannot set 'partition' config on a server`,
 		},
 	}
 
