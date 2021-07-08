@@ -156,6 +156,7 @@ func (s *Service) Write(
 	// todo(partitions): handle deferred deletes for partitions
 
 	// TODO: separate types for Raft operations?
+	writeReqCopy := req.WriteRequest
 	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
 	err = s.Backend.Apply().Write(req)
 	if err != nil {
@@ -169,7 +170,7 @@ func (s *Service) Write(
 				Name:      pbnamespace.DefaultName,
 				Partition: req.Partition.Name,
 			},
-			WriteRequest: req.WriteRequest,
+			WriteRequest: writeReqCopy,
 		}
 		if _, err := s.Backend.Apply().NamespaceWrite(nsReq); err != nil {
 			return nil, fmt.Errorf("failed to create default namespace: %w", err)
