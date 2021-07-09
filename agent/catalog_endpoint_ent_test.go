@@ -588,10 +588,12 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):               {},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):                     {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):                     {},
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):                     {},
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
