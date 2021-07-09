@@ -14,19 +14,20 @@ import (
 )
 
 type partitionBackend struct {
-	srv      *Server
-	apply    *partitionApply
-	connPool GRPCClientConner
+	srv          *Server
+	apply        *partitionApply
+	connPool     GRPCClientConner
+	namespaceRPC *Namespace
 }
 
 func NewPartitionBackend(srv *Server, connPool GRPCClientConner) partition.Backend {
 	return &partitionBackend{
 		srv: srv,
 		apply: &partitionApply{
-			srv:          srv,
-			namespaceRPC: &Namespace{srv: srv},
+			srv: srv,
 		},
-		connPool: connPool,
+		namespaceRPC: &Namespace{srv: srv},
+		connPool:     connPool,
 	}
 }
 
@@ -64,11 +65,16 @@ func (b *partitionBackend) Apply() partition.Apply {
 	return b.apply
 }
 
+func (a *partitionBackend) NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error) {
+	var resp pbnamespace.Namespace
+	err := a.namespaceRPC.Write(req, &resp)
+	return &resp, err
+}
+
 var _ partition.Backend = (*partitionBackend)(nil)
 
 type partitionApply struct {
-	srv          *Server
-	namespaceRPC *Namespace
+	srv *Server
 }
 
 func (a *partitionApply) Write(req *pbpartition.PartitionWriteRequest) error {
@@ -79,12 +85,6 @@ func (a *partitionApply) Write(req *pbpartition.PartitionWriteRequest) error {
 func (a *partitionApply) Delete(req *pbpartition.PartitionDeleteRequest) error {
 	_, err := a.srv.raftApplyProtobuf(structs.PartitionDeleteRequestType, req)
 	return err
-}
-
-func (a *partitionApply) NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error) {
-	var resp pbnamespace.Namespace
-	err := a.namespaceRPC.Write(req, &resp)
-	return &resp, err
 }
 
 var _ partition.Apply = (*partitionApply)(nil)
