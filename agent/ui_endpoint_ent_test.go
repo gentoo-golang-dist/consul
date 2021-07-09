@@ -105,13 +105,15 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 		require.Len(t, nodeMap[a.Config.NodeName].Services, 1)
 
 		// foo/web, foo/api, foo/api-sidecar-proxy, bar/web
-		require.Len(t, nodeMap["test-node"].Services, 4)
+		require.Len(t, nodeMap["test-node"].Services, 6)
 
 		expected := []structs.ServiceID{
 			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
 			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
 			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
 			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
 		}
 
 		var actual []structs.ServiceID
@@ -165,13 +167,15 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 		require.Equal(t, "test-node", info.Node)
 
 		// foo/web, foo/api, foo/api-sidecar-proxy, bar/web
-		require.Len(t, info.Services, 4)
+		require.Len(t, info.Services, 6)
 
 		expected := []structs.ServiceID{
 			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
 			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
 			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
 			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
 		}
 
 		var actual []structs.ServiceID
@@ -235,7 +239,6 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 
 		require.ElementsMatch(t, expected, actual)
 	})
-
 }
 
 func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
@@ -392,7 +395,6 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 					}
 				})
 			}
-
 		})
 	}
 }
