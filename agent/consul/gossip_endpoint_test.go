@@ -13,7 +13,10 @@ import (
 )
 
 func testAreaPair(s1, s2 *Server, t *testing.T) {
-	useTLS := s1.config.UseTLS && s2.config.UseTLS
+	testServerShouldUseTLSForAreas := func(srv *Server) bool {
+		return srv.config.TLSConfig.CAPath != "" || srv.config.TLSConfig.CAFile != ""
+	}
+	useTLS := testServerShouldUseTLSForAreas(s1) && testServerShouldUseTLSForAreas(s2)
 
 	// Set up an area for dc1
 	var s1Area types.AreaID
@@ -141,11 +144,11 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 	maybeSkipEntTest(t)
 	// Set up a server with TLS configured
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.CAFile = "../../test/client_certs/rootca.crt"
-		c.CertFile = "../../test/client_certs/server.crt"
-		c.KeyFile = "../../test/client_certs/server.key"
-		c.VerifyOutgoing = true
-		c.VerifyIncoming = true
+		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.VerifyOutgoing = true
+		c.TLSConfig.VerifyIncoming = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -153,11 +156,11 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 	// Add a second server with TLS configured
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.CAFile = "../../test/client_certs/rootca.crt"
-		c.CertFile = "../../test/client_certs/server.crt"
-		c.KeyFile = "../../test/client_certs/server.key"
-		c.VerifyOutgoing = true
-		c.VerifyIncoming = true
+		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.VerifyOutgoing = true
+		c.TLSConfig.VerifyIncoming = true
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -182,9 +185,9 @@ func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
 	// Add a second server with TLS configured
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.CAFile = "../../test/client_certs/rootca.crt"
-		c.CertFile = "../../test/client_certs/server.crt"
-		c.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -203,11 +206,11 @@ func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
 	maybeSkipEntTest(t)
 	// Set up a server with TLS and VerifyIncoming set
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.CAFile = "../../test/client_certs/rootca.crt"
-		c.CertFile = "../../test/client_certs/server.crt"
-		c.KeyFile = "../../test/client_certs/server.key"
-		c.VerifyIncoming = true
-		c.VerifyOutgoing = true
+		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.VerifyIncoming = true
+		c.TLSConfig.VerifyOutgoing = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -215,9 +218,9 @@ func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
 	// Add a second server with TLS configured but no verify
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.CAFile = "../../test/client_certs/rootca.crt"
-		c.CertFile = "../../test/client_certs/server.crt"
-		c.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()

@@ -8,12 +8,13 @@ import (
 	"testing"
 	"time"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
 func TestGossipSyncer_syncGossip(t *testing.T) {
@@ -123,8 +124,8 @@ func TestGossipSyncer_updateArea(t *testing.T) {
 
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.VerifyOutgoing = true
-		c.CAFile = "../../test/ca/root.cer"
+		c.TLSConfig.VerifyOutgoing = true
+		c.TLSConfig.CAFile = "../../test/ca/root.cer"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
