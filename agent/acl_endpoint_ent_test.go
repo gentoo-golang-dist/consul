@@ -130,9 +130,14 @@ func upsertTestTokenWithPolicyRules(rpc rpcFn, secret, datacenter, rules string)
 }
 
 func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func(ns *pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
+	return upsertTestNamespaceInPartition(rpc, secret, datacenter, name, pbpartition.DefaultName, modify)
+}
+
+func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partition string, modify func(ns *pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
 	arg := pbnamespace.NamespaceWriteRequest{
 		Namespace: pbnamespace.Namespace{
-			Name: name,
+			Name:      name,
+			Partition: partition,
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
 		WriteRequest:     pbcommon.WriteRequest{Token: secret},

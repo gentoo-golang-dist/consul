@@ -77,7 +77,7 @@ func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool, restore b
 	entry.Namespace = entry.EnterpriseMeta.NamespaceOrDefault()
 	entry.Namespace = strings.ToLower(entry.Namespace)
 
-	if err := validateNamespaceExistence(tx, entry.Namespace, restore); err != nil {
+	if err := validateNamespaceExistence(tx, entry.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert KV entry into invalid namespace: %v", err)
 	}
 

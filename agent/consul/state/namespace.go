@@ -15,14 +15,15 @@ import (
 
 type NamespaceExistenceError struct {
 	Namespace          string
+	Partition          string
 	DeletionInProgress bool
 }
 
 func (e *NamespaceExistenceError) Error() string {
 	if e.DeletionInProgress {
-		return fmt.Sprintf("Namespace %q is currently being deleted", e.Namespace)
+		return fmt.Sprintf("Namespace %q is currently being deleted in Partition %q", e.Namespace, e.Partition)
 	}
-	return fmt.Sprintf("Namespace %q does not exist", e.Namespace)
+	return fmt.Sprintf("Namespace %q does not exist in Partition %q", e.Namespace, e.Partition)
 }
 
 type PartitionExistenceError struct {
@@ -527,10 +528,9 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	return nil
 }
 
-// TODO(partitions): accept structs.EnterpriseMeta instead of name
 // TODO(partitions): rename this function
-func validateNamespaceExistence(tx ReadTxn, name string, restore bool) error {
-	if name == pbnamespace.DefaultName {
+func validateNamespaceExistence(tx ReadTxn, entMeta structs.EnterpriseMeta, restore bool) error {
+	if entMeta.NamespaceOrDefault() == pbnamespace.DefaultName {
 		return nil
 	}
 
@@ -546,14 +546,18 @@ func validateNamespaceExistence(tx ReadTxn, name string, restore bool) error {
 		return nil
 	}
 
-	q := Query{Value: name, EnterpriseMeta: *structs.DefaultEnterpriseMeta()}
+	q := Query{Value: entMeta.NamespaceOrDefault(), EnterpriseMeta: entMeta}
 	_, ns, err := namespaceReadTxn(tx, nil, q)
 	if err != nil {
 		return err
 	}
 
 	if ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()) {
-		return &NamespaceExistenceError{Namespace: name, DeletionInProgress: ns != nil}
+		return &NamespaceExistenceError{
+			Namespace:          entMeta.NamespaceOrDefault(),
+			Partition:          entMeta.PartitionOrDefault(),
+			DeletionInProgress: ns != nil,
+		}
 	}
 
 	return nil
