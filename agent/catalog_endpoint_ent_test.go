@@ -408,6 +408,12 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	_, err = upsertTestPartition(a.rpcClientPartitions, secret, "a", nil)
 	require.NoError(t, err)
 
+	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "foo", "a", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "bar", "a", nil)
+	require.NoError(t, err)
+
 	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node", nil))
 
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", assignFooNSToService))

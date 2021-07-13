@@ -46,7 +46,9 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 		return nil, nil
 	}
 	entMeta := new(structs.EnterpriseMeta)
-	parseEntMetaPartition(req, entMeta)
+	if err := parseEntMetaPartition(req, entMeta); err != nil {
+		return nil, err
+	}
 	args.Partition = entMeta.Partition
 
 	if args.Datacenter == "" {
@@ -91,7 +93,9 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 		return nil, nil
 	}
 	entMeta := new(structs.EnterpriseMeta)
-	parseEntMetaPartition(req, entMeta)
+	if err := parseEntMetaPartition(req, entMeta); err != nil {
+		return nil, err
+	}
 	args.Partition = entMeta.Partition
 
 	var out pbnamespace.NamespaceResponse
@@ -122,7 +126,9 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 	}
 	s.parseToken(req, &args.Token)
 	entMeta := new(structs.EnterpriseMeta)
-	parseEntMetaPartition(req, entMeta)
+	if err := parseEntMetaPartition(req, entMeta); err != nil {
+		return nil, err
+	}
 	args.Namespace.Partition = entMeta.Partition
 
 	if req.Body == nil {
@@ -168,7 +174,9 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 	}
 	s.parseToken(req, &args.Token)
 	entMeta := new(structs.EnterpriseMeta)
-	parseEntMetaPartition(req, entMeta)
+	if err := parseEntMetaPartition(req, entMeta); err != nil {
+		return nil, err
+	}
 	args.Partition = entMeta.Partition
 
 	var ignored struct{}

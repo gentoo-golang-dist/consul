@@ -75,5 +75,5 @@ func (s *HTTPHandlers) uiTemplateDataTransform(data map[string]interface{}) erro
 }
 
 // parseEntMetaPartition is a noop for the enterprise implementation.
-func parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) {
+func parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) error {
 }

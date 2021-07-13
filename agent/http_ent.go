@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 // Compile-check that we meet the interface for ResponseWriter
@@ -98,13 +99,17 @@ func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
 	return ns
 }
 
-func parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) {
+func parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) error {
 	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
 		meta.Partition = headerPartition
 	}
 	if queryPartition := req.URL.Query().Get("partition"); queryPartition != "" {
 		meta.Partition = queryPartition
 	}
+	if meta.Partition == pbpartition.WildcardName {
+		return BadRequestError{Reason: "Cannot use a wildcard partition with this endpoint"}
+	}
+	return nil
 }
 
 func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
@@ -113,15 +118,12 @@ func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *struct
 		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
 	entMeta.Namespace = ns
-	parseEntMetaPartition(req, entMeta)
-
-	return nil
+	return parseEntMetaPartition(req, entMeta)
 }
 
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	entMeta.Namespace = s.parseEntMetaNS(req)
-	parseEntMetaPartition(req, entMeta)
-	return nil
+	return parseEntMetaPartition(req, entMeta)
 }
 
 func (s *HTTPHandlers) validateEnterpriseIntentionNamespace(logName, ns string, wildOK bool) error {
