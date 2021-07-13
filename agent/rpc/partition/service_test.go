@@ -34,6 +34,8 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
+// TODO(partitions): don't hard code ports like 8302
+
 func TestService_IntegrationWithBackend_Read(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -389,7 +391,7 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 		Output: testutil.NewLogBuffer(t),
 	})
 
-	tls, err := tlsutil.NewConfigurator(c.ToTLSUtilConfig(), logger)
+	tls, err := tlsutil.NewConfigurator(c.TLSConfig, logger)
 	require.NoError(t, err, "failed to create tls configuration")
 
 	r := router.NewRouter(logger, c.Datacenter, fmt.Sprintf("%s.%s", c.NodeName, c.Datacenter), nil)
