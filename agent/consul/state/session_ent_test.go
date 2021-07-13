@@ -49,7 +49,7 @@ func TestStateStore_SessionCreate_DefaultNamespace(t *testing.T) {
 	}
 
 	// Retrieve the session again
-	_, session, err := s.SessionGet(nil, sess.ID, structs.DefaultEnterpriseMeta())
+	_, session, err := s.SessionGet(nil, sess.ID, structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err getting session: %s", err)
 	}
@@ -63,7 +63,7 @@ func TestStateStore_SessionCreate_DefaultNamespace(t *testing.T) {
 			CreateIndex: 2,
 			ModifyIndex: 2,
 		},
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	}
 	assert.Equal(t, session, expect)
 }
@@ -131,7 +131,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 
 	// SessionGet returns nil if the session doesn't exist
 	ws := memdb.NewWatchSet()
-	idx, session, err := s.SessionGet(ws, testUUID(), structs.DefaultEnterpriseMeta())
+	idx, session, err := s.SessionGet(ws, testUUID(), structs.DefaultEnterpriseMetaInDefaultPartition())
 	if session != nil || err != nil {
 		t.Fatalf("expected (nil, nil), got: (%#v, %#v)", session, err)
 	}
@@ -218,7 +218,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 			Node: "node1",
 			CheckID: structs.CheckID{
 				ID:             "check1",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			Session:        sess.ID,
 			EnterpriseMeta: prodMeta,
@@ -249,7 +249,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 			Node: "node1",
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(fmt.Sprintf("check%d", i+1)),
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			Session:        sess2.ID,
 			EnterpriseMeta: prodMeta,
@@ -334,7 +334,7 @@ func TestStateStore_SessionList_SingleNamespace(t *testing.T) {
 	}
 
 	// There should not be any sessions in the default namespace
-	_, sessionList, err = s.SessionList(nil, structs.DefaultEnterpriseMeta())
+	_, sessionList, err = s.SessionList(nil, structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -479,7 +479,7 @@ func TestStateStore_NodeSessions_SingleNamespace(t *testing.T) {
 	}
 
 	// NodeSessions without a namespace should be listed under the default
-	_, res, err = s.NodeSessions(nil, "node1", structs.DefaultEnterpriseMeta())
+	_, res, err = s.NodeSessions(nil, "node1", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -774,7 +774,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 			Node: "node1",
 			CheckID: structs.CheckID{
 				ID:             "check1",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			Session:        session1,
 			EnterpriseMeta: entMeta,
@@ -947,7 +947,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 	// Create identical service and check in default namespace
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	svc = &structs.NodeService{
 		ID:             "api",
 		Service:        "api",
@@ -1103,7 +1103,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 		ID:             sid,
 		Node:           "foo",
 		NodeChecks:     []string{"bar"},
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	}
 	if err := s.SessionCreate(17, session); err != nil {
 		t.Fatalf("err: %v", err)
@@ -1134,7 +1134,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 	}
 
 	// Session in default namespace should not have been invalidated
-	idx, s1, err = s.SessionGet(nil, session.ID, structs.DefaultEnterpriseMeta())
+	idx, s1, err = s.SessionGet(nil, session.ID, structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1348,7 +1348,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMeta()); err != nil {
+	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMetaInDefaultPartition()); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1440,7 +1440,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMeta()); err != nil {
+	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMetaInDefaultPartition()); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1693,7 +1693,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Namespaced(t *testin
 	}
 
 	// Session in default namespace should succeed
-	entMeta = *structs.DefaultEnterpriseMeta()
+	entMeta = *structs.DefaultEnterpriseMetaInDefaultPartition()
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",

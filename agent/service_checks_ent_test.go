@@ -89,7 +89,7 @@ func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
 	defaultService := structs.NodeService{
 		ID:             "web",
 		Service:        "web",
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	}
 
 	req = AddServiceRequest{

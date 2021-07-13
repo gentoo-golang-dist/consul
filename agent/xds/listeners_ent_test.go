@@ -49,7 +49,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 			},
 			generatorSetup: func(g *ResourceGenerator) {
 				g.CheckFetcher = httpCheckFetcherFunc(func(sid structs.ServiceID) []structs.CheckType {
-					entMeta := structs.NewEnterpriseMeta("foo")
+					entMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
 					if sid != structs.NewServiceID("web", &entMeta) {
 						return nil
 					}
@@ -58,7 +58,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 			},
 			serverSetup: func(s *Server) {
 				s.CheckFetcher = httpCheckFetcherFunc(func(sid structs.ServiceID) []structs.CheckType {
-					entMeta := structs.NewEnterpriseMeta("foo")
+					entMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
 					if sid != structs.NewServiceID("web", &entMeta) {
 						return nil
 					}

@@ -20,7 +20,7 @@ func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
 	if s.DatacenterSupportsNamespaces() {
 		return structs.ReplicationEnterpriseMeta()
 	} else {
-		return structs.DefaultEnterpriseMeta()
+		return structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 }
 
@@ -175,7 +175,7 @@ func (n *serviceProviderACLIdentity) IsLocal() bool {
 }
 
 func (n *serviceProviderACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
-	return structs.DefaultEnterpriseMeta()
+	return structs.DefaultEnterpriseMetaInDefaultPartition()
 }
 
 func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {

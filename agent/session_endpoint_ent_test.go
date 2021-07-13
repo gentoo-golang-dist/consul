@@ -181,7 +181,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			NodeChecks:     []string{string(structs.SerfCheckID)}, // Serf check is attached if none was provided
 			LockDelay:      20 * time.Second,
 			Behavior:       structs.SessionKeysRelease,
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		}
 		verifyNamespacedSession(t, r, a, want)
 	})

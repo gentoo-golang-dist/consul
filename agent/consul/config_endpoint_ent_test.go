@@ -129,7 +129,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -163,7 +163,7 @@ namespace "default" {
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
 			Datacenter:     "dc1",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
@@ -258,7 +258,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -272,7 +272,7 @@ namespace "default" {
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
 			Datacenter:     "dc1",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
@@ -445,7 +445,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -457,7 +457,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "bar",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -483,7 +483,7 @@ namespace "default" {
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
 			Datacenter:     "dc1",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.IndexedConfigEntries
@@ -648,7 +648,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -660,7 +660,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "bar",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -685,7 +685,7 @@ namespace "default" {
 		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
 			Kinds:          structs.AllConfigEntryKinds,
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.IndexedGenericConfigEntries
@@ -700,7 +700,7 @@ namespace "default" {
 		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
 			Kinds:          structs.AllConfigEntryKinds,
-			EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+			EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.IndexedGenericConfigEntries
@@ -802,7 +802,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -836,7 +836,7 @@ namespace "default" {
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
 			Datacenter:     "dc1",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
@@ -853,7 +853,7 @@ namespace "default" {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "foo",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
@@ -870,7 +870,7 @@ namespace "default" {
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
 			Datacenter:     "dc1",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
@@ -952,7 +952,7 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 	require.Equal(expected, out)
 
 	// Check the generated proxy config against the one from proxy-defaults.
-	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
+	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
 	require.NoError(err)
 	require.NotNil(entry)
 	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
@@ -1035,7 +1035,7 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 	require.Equal(expected, out)
 
 	// Check the generated proxy config against the one from proxy-defaults.
-	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
+	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
 	require.NoError(err)
 	require.NotNil(entry)
 	proxyConf, ok := entry.(*structs.ProxyConfigEntry)

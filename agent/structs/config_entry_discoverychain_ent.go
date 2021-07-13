@@ -54,7 +54,7 @@ func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *EnterpriseMeta)
 // fields in the DiscoveryChainRequest (mainly the Namespace)
 func (req *DiscoveryChainRequest) GetEnterpriseMeta() *EnterpriseMeta {
 	if req == nil {
-		// we are purposefully not returning DefaultEnterpriseMeta() here because
+		// we are purposefully not returning DefaultEnterpriseMetaInDefaultPartition() here because
 		// this will be defaulted for us in the RPC request based off the token
 		// or lack thereof. If we returned the default meta here it would
 		// prevent all that other logic from working properly

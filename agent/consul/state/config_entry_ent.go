@@ -140,7 +140,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 
 	entMeta := conf.GetEnterpriseMeta()
 	if entMeta == nil {
-		entMeta = structs.DefaultEnterpriseMeta()
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 	if err := validateNamespaceExistence(tx, *entMeta, false); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
@@ -152,7 +152,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// TODO: accept non-pointer value
 	if entMeta == nil {
-		entMeta = structs.DefaultEnterpriseMeta()
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
@@ -168,7 +168,7 @@ func getConfigEntryKindsWithTxn(
 ) (memdb.ResultIterator, error) {
 	// TODO: accept non-pointer value
 	if entMeta == nil {
-		entMeta = structs.DefaultEnterpriseMeta()
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 	q := ConfigEntryKindQuery{Kind: kind, EnterpriseMeta: *entMeta}
 	return tx.Get(tableConfigEntries, indexKind, q)

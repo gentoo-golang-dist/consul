@@ -12,7 +12,7 @@ import (
 )
 
 func TestEnterprise_ServiceConfigEntry(t *testing.T) {
-	defaultMeta := DefaultEnterpriseMeta()
+	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
 
 	cases := map[string]configEntryTestcase{
 		// ===== PARTITIONS =====

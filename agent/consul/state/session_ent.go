@@ -207,7 +207,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 
 		if check == nil {
 			// fallback to looking for a node check
-			raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMeta(), Node: session.Node, CheckID: string(checkID)})
+			raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(), Node: session.Node, CheckID: string(checkID)})
 			if err != nil {
 				return fmt.Errorf("failed check lookup: %s", err)
 			}
@@ -255,7 +255,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 
 	// Go over the node checks and ensure they exist.
 	for _, checkID := range session.NodeChecks {
-		raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMeta(), Node: session.Node, CheckID: checkID})
+		raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(), Node: session.Node, CheckID: checkID})
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}

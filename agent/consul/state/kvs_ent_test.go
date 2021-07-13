@@ -124,7 +124,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	}
 
 	// Get to the wrong namespace returns nil
-	_, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
+	_, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -189,7 +189,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	if err := s.SessionCreate(4, &structs.Session{
 		ID:             defaultSession,
 		Node:           "node1",
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	}); err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -279,13 +279,13 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	}
 
 	// Setting a key same key in a different namespace should not fire the watch.
-	testSetKey(t, s, 8, "foo", "yup", structs.DefaultEnterpriseMeta())
+	testSetKey(t, s, 8, "foo", "yup", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if watchFired(ws) {
 		t.Fatalf("watch should not fire for key in different namespace")
 	}
 
 	// Key in default namespace should not have value/idx of key in foo namespace
-	idx, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
+	idx, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -368,7 +368,7 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 	}
 
 	// List keys in default
-	idx, entries, err = s.KVSList(nil, "", structs.DefaultEnterpriseMeta())
+	idx, entries, err = s.KVSList(nil, "", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -417,7 +417,7 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 	}
 
 	// This should be the index on the tombstone, since deletion was in default namespace
-	idx, _, err = s.KVSList(nil, "foo/bar/baz", structs.DefaultEnterpriseMeta())
+	idx, _, err = s.KVSList(nil, "foo/bar/baz", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -672,7 +672,7 @@ func TestStateStore_KVSSetCAS_Namespaced(t *testing.T) {
 	}
 
 	// Entry should not be available when querying default namespace
-	_, entry, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMeta())
+	_, entry, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -703,7 +703,7 @@ func TestStateStore_KVSSetCAS_Namespaced(t *testing.T) {
 			CreateIndex: 1,
 			ModifyIndex: 1,
 		},
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	}
 	ok, err = s.KVSSetCAS(2, entry)
 	if ok || err != nil {
@@ -871,7 +871,7 @@ func TestStateStore_KVSDeleteTree_Namespaced(t *testing.T) {
 	}
 
 	// Index in different ns should be unaffected
-	if idx := kvsMaxIndex(tx, structs.DefaultEnterpriseMeta()); idx != 2 {
+	if idx := kvsMaxIndex(tx, structs.DefaultEnterpriseMetaInDefaultPartition()); idx != 2 {
 		t.Fatalf("bad index: %d", idx)
 	}
 
@@ -899,7 +899,7 @@ func TestStateStore_KVSDeleteTree_Namespaced(t *testing.T) {
 	}
 
 	// Default namespace should still remain unaffected by these changes
-	idx, _, err = s.KVSList(nil, "foo", structs.DefaultEnterpriseMeta())
+	idx, _, err = s.KVSList(nil, "foo", structs.DefaultEnterpriseMetaInDefaultPartition())
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -977,7 +977,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 		Key:            "foo",
 		Value:          []byte("baz"),
 		Session:        session1,
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	})
 	if err != nil {
 		t.Fatalf("err: %v", err)

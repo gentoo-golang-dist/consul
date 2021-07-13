@@ -150,7 +150,7 @@ namespace "default" {
 			Key:            "test",
 			Flags:          42,
 			Value:          []byte("test value"),
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		},
 		WriteRequest: structs.WriteRequest{Token: token.SecretID},
 	}
@@ -209,7 +209,7 @@ namespace "default" {
 	keyArg = structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "test",
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.Get", &keyArg, &dirent); err != nil {
@@ -291,7 +291,7 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 	insertTestNamespaces(t, s1)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	entries := []structs.DirEntry{
 		{
@@ -433,7 +433,7 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 	insertTestNamespaces(t, s1)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	entries := []structs.DirEntry{
 		{
@@ -608,7 +608,7 @@ namespace "default" {
 	for k, v := range defaultEntries {
 		kvArg.DirEnt.Key = k
 		kvArg.DirEnt.Value = []byte(v)
-		kvArg.DirEnt.EnterpriseMeta = *structs.DefaultEnterpriseMeta()
+		kvArg.DirEnt.EnterpriseMeta = *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 		var out bool
 		if err := msgpackrpc.CallWithCodec(codec, "KVS.Apply", &kvArg, &out); err != nil {
@@ -646,7 +646,7 @@ namespace "default" {
 	getR = structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "abe",
-		EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+		EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: "root"},
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &dirent); err != nil {
@@ -675,7 +675,7 @@ namespace "default" {
 	wcReq := structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "abe",
-		EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+		EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 	}
 	var wcResp structs.IndexedDirEntries
@@ -760,7 +760,7 @@ namespace "default" {
 	for k, v := range defaultEntries {
 		kvArg.DirEnt.Key = k
 		kvArg.DirEnt.Value = []byte(v)
-		kvArg.DirEnt.EnterpriseMeta = *structs.DefaultEnterpriseMeta()
+		kvArg.DirEnt.EnterpriseMeta = *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 		var out bool
 		if err := msgpackrpc.CallWithCodec(codec, "KVS.Apply", &kvArg, &out); err != nil {
@@ -789,7 +789,7 @@ namespace "default" {
 	getR = structs.KeyListRequest{
 		Datacenter:     "dc1",
 		Prefix:         "abe",
-		EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+		EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: "root"},
 	}
 	keyList = structs.IndexedKeyList{}
@@ -808,7 +808,7 @@ namespace "default" {
 		Datacenter:     "dc1",
 		Prefix:         "abe",
 		Seperator:      "/",
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: "root"},
 	}
 	keyList = structs.IndexedKeyList{}
@@ -825,7 +825,7 @@ namespace "default" {
 	wcReq := structs.KeyListRequest{
 		Datacenter:     "dc1",
 		Prefix:         "",
-		EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+		EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 	}
 	keyList = structs.IndexedKeyList{}

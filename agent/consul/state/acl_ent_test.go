@@ -1452,8 +1452,8 @@ func TestACLToken_Enterprise(t *testing.T) {
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
-	defaultMeta := *structs.DefaultEnterpriseMeta()
-	wildcardMeta := *structs.WildcardEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
+	wildcardMeta := *structs.WildcardEnterpriseMetaInDefaultPartition()
 
 	// namespace must exist
 	t.Run("invalid-namespace", func(t *testing.T) {
