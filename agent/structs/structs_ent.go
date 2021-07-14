@@ -266,6 +266,8 @@ func NodeEnterpriseMetaInPartition(partition string) *EnterpriseMeta {
 		Namespace: "",
 	}
 }
+
+// TODO(partition): stop using this
 func NodeEnterpriseMetaInDefaultPartition() *EnterpriseMeta {
 	return NodeEnterpriseMetaInPartition(acl.DefaultPartitionName)
 }
@@ -280,6 +282,7 @@ func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		return
 	}
 	ctx.Namespace = m.NamespaceOrDefault()
+	ctx.Partition = m.PartitionOrDefault()
 }
 
 func (d *DirEntry) FillAuthzContext(ctx *acl.AuthorizerContext) {
@@ -301,6 +304,7 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		Datacenter:      r.Datacenter,
 		TaggedAddresses: r.TaggedAddresses,
 		Meta:            r.NodeMeta,
+		Partition:       r.PartitionOrDefault(),
 	}
 
 	var service *api.AgentService
@@ -314,6 +318,7 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 			Port:              r.Service.Port,
 			EnableTagOverride: r.Service.EnableTagOverride,
 			Namespace:         r.NamespaceOrDefault(),
+			Partition:         r.PartitionOrDefault(),
 		}
 
 		r.Service.FillAuthzContext(ctx)
@@ -326,30 +331,36 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	}
 }
 
-// todo(partitions): update for partitions when supporting catalog indexing by partition
+// TODO(partitions): update for partitions when supporting catalog indexing by partition
 func (r *RegisterRequest) GetEnterpriseMeta() *EnterpriseMeta {
+	// Grab the first explicit namespace and partition field off of all of the
+	// possible options.
+
+	var entMeta EnterpriseMeta
+
 	// service meta takes precedence
-	if r.Service != nil && r.Service.EnterpriseMeta.Namespace != "" {
-		return &r.Service.EnterpriseMeta
+	if r.Service != nil {
+		entMeta.Merge(&r.Service.EnterpriseMeta)
 	}
 
 	// then check meta
-	if r.Check != nil && r.Check.EnterpriseMeta.Namespace != "" {
-		return &r.Check.EnterpriseMeta
+	if r.Check != nil {
+		entMeta.Merge(&r.Check.EnterpriseMeta)
 	}
 
 	for _, chk := range r.Checks {
-		if chk.EnterpriseMeta.Namespace != "" {
-			return &chk.EnterpriseMeta
-		}
+		entMeta.Merge(&chk.EnterpriseMeta)
 	}
 
 	// then the overall request meta
-	if r.EnterpriseMeta.Namespace != "" {
-		return &r.EnterpriseMeta
-	}
+	entMeta.Merge(&r.EnterpriseMeta)
 
-	return defaultEnterpriseMeta
+	// lastly fill in the overall defaults
+	entMeta.Merge(defaultEnterpriseMeta)
+
+	// TODO(partitions): unit test this a lot
+
+	return &entMeta
 }
 
 func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
@@ -366,9 +377,11 @@ func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		Datacenter:      node.Datacenter,
 		TaggedAddresses: node.TaggedAddresses,
 		Meta:            node.Meta,
+		Partition:       node.PartitionOrDefault(),
 	}
 
 	ctx.Namespace = acl.DefaultNamespaceName
+	ctx.Partition = acl.DefaultPartitionName
 
 	ctx.Scope = func() map[string]interface{} {
 		return sentinel.ScopeCatalogUpsert(n, nil)
@@ -397,6 +410,7 @@ func (op *TxnServiceOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 			Port:              service.Port,
 			EnableTagOverride: service.EnableTagOverride,
 			Namespace:         service.NamespaceOrDefault(),
+			Partition:         service.PartitionOrDefault(),
 		}
 
 		ctx.Scope = func() map[string]interface{} {
@@ -421,6 +435,7 @@ func (op *TxnCheckOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 			Service:   op.Check.ServiceID,
 			Tags:      op.Check.ServiceTags,
 			Namespace: op.Check.NamespaceOrDefault(),
+			Partition: op.Check.PartitionOrDefault(),
 		}
 		ctx.Scope = func() map[string]interface{} {
 			return sentinel.ScopeCatalogUpsert(n, svc)
@@ -501,4 +516,14 @@ func enterpriseRequestType(m MessageType) (string, bool) {
 // config for use on a Namespace.
 func ValidateNamespaceMetadata(meta map[string]string, allowConsulPrefix bool) error {
 	return validateMetadata(meta, allowConsulPrefix, nil)
+}
+
+func (s *ServiceNode) NodeIdentity() Identity {
+	return Identity{
+		ID: s.Node,
+		EnterpriseMeta: EnterpriseMeta{
+			Partition: s.PartitionOrDefault(),
+			Namespace: acl.DefaultNamespaceName,
+		},
+	}
 }
