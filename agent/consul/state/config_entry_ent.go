@@ -140,8 +140,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 
 	entMeta := conf.GetEnterpriseMeta()
 	if entMeta == nil {
-		// should never happen
-		return fmt.Errorf("nil EnterpriseMeta")
+		entMeta = structs.DefaultEnterpriseMeta()
 	}
 	if err := validateNamespaceExistence(tx, *entMeta, false); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)

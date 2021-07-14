@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/agent/structs"
-
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -45,8 +44,8 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
-	entMeta := new(structs.EnterpriseMeta)
-	if err := parseEntMetaPartition(req, entMeta); err != nil {
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
@@ -92,8 +91,8 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
-	entMeta := new(structs.EnterpriseMeta)
-	if err := parseEntMetaPartition(req, entMeta); err != nil {
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
@@ -125,8 +124,8 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
-	entMeta := new(structs.EnterpriseMeta)
-	if err := parseEntMetaPartition(req, entMeta); err != nil {
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Namespace.Partition = entMeta.Partition
@@ -173,8 +172,8 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
-	entMeta := new(structs.EnterpriseMeta)
-	if err := parseEntMetaPartition(req, entMeta); err != nil {
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
