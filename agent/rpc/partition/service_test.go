@@ -108,10 +108,11 @@ func TestService_IntegrationWithBackend_List(t *testing.T) {
 	t.Cleanup(cancel)
 	resp, err := client.List(ctx, &req)
 	require.NoError(t, err)
-	require.Len(t, resp.Partitions, 3)
+	require.Len(t, resp.Partitions, 4)
 	require.Equal(t, resp.Partitions[0].Name, "bar")
 	require.Equal(t, resp.Partitions[1].Name, "baz")
-	require.Equal(t, resp.Partitions[2].Name, "foo")
+	require.Equal(t, resp.Partitions[2].Name, "default")
+	require.Equal(t, resp.Partitions[3].Name, "foo")
 }
 
 const (
@@ -226,10 +227,11 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		}
 		resp, err := client.List(ctx, &req)
 		require.NoError(t, err)
-		require.Len(t, resp.Partitions, 3)
+		require.Len(t, resp.Partitions, 4)
 		require.Equal(t, resp.Partitions[0].Name, "bar")
 		require.Equal(t, resp.Partitions[1].Name, "baz")
-		require.Equal(t, resp.Partitions[2].Name, "foo")
+		require.Equal(t, resp.Partitions[2].Name, "default")
+		require.Equal(t, resp.Partitions[3].Name, "foo")
 	})
 }
 

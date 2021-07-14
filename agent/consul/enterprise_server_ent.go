@@ -230,11 +230,9 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 }
 
 func (s *Server) establishEnterpriseLeadership(ctx context.Context) error {
-	// todo(partitions): re-add this after changing default partition name - can't insert a partition
-	// with empty ID (name) field
-	/*if err := s.initLeaderPartitions(); err != nil {
+	if err := s.initLeaderPartitions(); err != nil {
 		return err
-	}*/
+	}
 	if err := s.initLeaderNamespaces(); err != nil {
 		return err
 	}

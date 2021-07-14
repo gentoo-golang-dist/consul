@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -977,7 +978,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 	// Register info
 	args := &structs.RegisterRequest{
@@ -1273,7 +1274,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, dc, testrpc.WithToken("root"))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
 	// Create the ACL

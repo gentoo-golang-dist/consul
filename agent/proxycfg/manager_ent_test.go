@@ -10,6 +10,7 @@ import (
 	"github.com/mitchellh/copystructure"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -77,12 +78,15 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 	upstreamMap := upstreams.ToMap()
 
 	webProxy := &structs.NodeService{
-		Kind:           structs.ServiceKindConnectProxy,
-		ID:             "web-sidecar-proxy",
-		Service:        "web-sidecar-proxy",
-		Port:           9999,
-		Meta:           map[string]string{},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		Kind:    structs.ServiceKindConnectProxy,
+		ID:      "web-sidecar-proxy",
+		Service: "web-sidecar-proxy",
+		Port:    9999,
+		Meta:    map[string]string{},
+		EnterpriseMeta: structs.EnterpriseMeta{
+			Namespace: "foo",
+			Partition: acl.DefaultPartitionName,
+		},
 		Proxy: structs.ConnectProxyConfig{
 			DestinationServiceID:   "web",
 			DestinationServiceName: "web",
@@ -131,29 +135,38 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 	})
 
 	dbHealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
-		Datacenter:     "dc1",
-		QueryOptions:   structs.QueryOptions{Token: "my-token", Filter: ""},
-		ServiceName:    "db",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-		Connect:        true,
+		Datacenter:   "dc1",
+		QueryOptions: structs.QueryOptions{Token: "my-token", Filter: ""},
+		ServiceName:  "db",
+		EnterpriseMeta: structs.EnterpriseMeta{
+			Namespace: "bar",
+			Partition: acl.DefaultPartitionName,
+		},
+		Connect: true,
 	})
 	db_v1_HealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
 		Datacenter: "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token",
 			Filter: "Service.Meta.version == v1",
 		},
-		ServiceName:    "db",
-		Connect:        true,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		ServiceName: "db",
+		Connect:     true,
+		EnterpriseMeta: structs.EnterpriseMeta{
+			Namespace: "bar",
+			Partition: acl.DefaultPartitionName,
+		},
 	})
 	db_v2_HealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
 		Datacenter: "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token",
 			Filter: "Service.Meta.version == v2",
 		},
-		ServiceName:    "db",
-		Connect:        true,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		ServiceName: "db",
+		Connect:     true,
+		EnterpriseMeta: structs.EnterpriseMeta{
+			Namespace: "bar",
+			Partition: acl.DefaultPartitionName,
+		},
 	})
 
 	// Create test cases using some of the common data above.
@@ -183,18 +196,18 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 						Leaf: leaf,
 						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-							"/bar/db": dbDefaultChain(),
+							"default/bar/db": dbDefaultChain(),
 						},
 						WatchedDiscoveryChains: map[string]context.CancelFunc{},
 						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"/bar/db": {
+							"default/bar/db": {
 								"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
 						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"/bar/db": {},
+							"default/bar/db": {},
 						},
 						UpstreamConfig:       upstreamMap,
 						PassthroughUpstreams: map[string]ServicePassthroughAddrs{},
@@ -235,19 +248,19 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 						Leaf: leaf,
 						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-							"/bar/db": dbSplitChain(),
+							"default/bar/db": dbSplitChain(),
 						},
 						WatchedDiscoveryChains: map[string]context.CancelFunc{},
 						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"/bar/db": {
+							"default/bar/db": {
 								"v1.db.bar.dc1": TestUpstreamNodes_Enterprise(t),
 								"v2.db.bar.dc1": TestUpstreamNodesAlternate_Enterprise(t),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
 						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"/bar/db": {},
+							"default/bar/db": {},
 						},
 						UpstreamConfig:       upstreamMap,
 						PassthroughUpstreams: map[string]ServicePassthroughAddrs{},

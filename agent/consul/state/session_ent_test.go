@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/types"
 )
 
@@ -111,7 +112,7 @@ func TestStateStore_SessionCreateGet_Namespaced(t *testing.T) {
 			CreateIndex: 2,
 			ModifyIndex: 2,
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName},
 	}
 	assert.Equal(t, session, expect)
 }
@@ -128,7 +129,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 	}, false)
 	require.NoError(t, err)
 
-	prodMeta := structs.EnterpriseMeta{Namespace: "product"}
+	prodMeta := structs.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName}
 
 	// SessionGet returns nil if the session doesn't exist
 	ws := memdb.NewWatchSet()
@@ -644,7 +645,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 
 	// Create some sessions in the state store.
 	session1 := testUUID()
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := structs.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName}
 	sessions := structs.Sessions{
 		&structs.Session{
 			ID:             session1,

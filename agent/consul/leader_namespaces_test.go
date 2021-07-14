@@ -419,7 +419,8 @@ func TestReplication_Namespaces(t *testing.T) {
 		checkSame(r, 52)
 	})
 
-	// stop deferred deletion in the secondary
+	// stop deferred deletion
+	s1.stopDeferredDeletion()
 	s2.stopDeferredDeletion()
 
 	// delete the namespaces
@@ -451,6 +452,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	})
 
 	ctx := testutil.TestContext(t)
+	s1.startDeferredDeletion(ctx)
 	s2.startDeferredDeletion(ctx)
 
 	retry.Run(t, func(r *retry.R) {

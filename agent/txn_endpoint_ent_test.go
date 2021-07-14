@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/stretchr/testify/require"
 )
 
@@ -73,6 +74,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				DirEnt: structs.DirEntry{
 					Key: "test",
 					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: pbpartition.DefaultName,
 						Namespace: "foo",
 					},
 				},
@@ -86,6 +88,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 					Service: "web",
 					Weights: &structs.Weights{},
 					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: pbpartition.DefaultName,
 						Namespace: "bar",
 					},
 				},
@@ -101,6 +104,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 					ServiceID:   "baz-svc",
 					ServiceName: "baz-svc",
 					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: pbpartition.DefaultName,
 						Namespace: "baz",
 					},
 				},

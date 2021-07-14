@@ -139,7 +139,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Partition: "other" does not match current partition ""`,
+			validateErr: `Partition: "other" does not match current partition "default"`,
 		},
 		"named partition can have upstream configs in that partition": {
 			entry: &ServiceConfigEntry{
@@ -242,6 +242,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				Name: "web",
 				Kind: ServiceDefaults,
 				EnterpriseMeta: EnterpriseMeta{
+					Partition: acl.DefaultPartitionName,
 					Namespace: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
@@ -249,6 +250,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 						{
 							Name: "random",
 							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
 								Namespace: "other",
 							},
 							Protocol: "grpc",
@@ -280,6 +282,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				Name: "web",
 				Kind: ServiceDefaults,
 				EnterpriseMeta: EnterpriseMeta{
+					Partition: acl.DefaultPartitionName,
 					Namespace: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
@@ -287,6 +290,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 						{
 							Name: "random",
 							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
 								Namespace: "custom",
 							},
 							Protocol: "grpc",
@@ -316,9 +320,12 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
-							Name:           "random",
-							EnterpriseMeta: EnterpriseMeta{Namespace: "lowercase"},
-							Protocol:       "grpc",
+							Name: "random",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
+								Namespace: "lowercase",
+							},
+							Protocol: "grpc",
 						},
 					},
 				},

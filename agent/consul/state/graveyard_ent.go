@@ -9,7 +9,7 @@ import (
 func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
 	_ string, stone *Tombstone, updateMax bool) error {
 
-	stone.Namespace = stone.EnterpriseMeta.NamespaceOrDefault()
+	stone.EnterpriseMeta.Normalize()
 	if err := tx.Insert("tombstones", stone); err != nil {
 		return err
 	}

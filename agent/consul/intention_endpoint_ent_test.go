@@ -472,15 +472,15 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	}
 
 	t.Run("allow-list-for-write-token", func(t *testing.T) {
-		doIntentionList(t, writeToken.SecretID, []string{"/foo/*", "/*/*"}, false)
+		doIntentionList(t, writeToken.SecretID, []string{"default/foo/*", "default/*/*"}, false)
 	})
 
 	t.Run("allow-list-for-read-token", func(t *testing.T) {
-		doIntentionList(t, readToken.SecretID, []string{"/foo/*", "/*/*"}, false)
+		doIntentionList(t, readToken.SecretID, []string{"default/foo/*", "default/*/*"}, false)
 	})
 
 	t.Run("deny-list-for-deny-token", func(t *testing.T) {
-		doIntentionList(t, denyToken.SecretID, []string{"/foo/*", "/*/*"}, true)
+		doIntentionList(t, denyToken.SecretID, []string{"default/foo/*", "default/*/*"}, true)
 	})
 
 	doIntentionMatch := func(t *testing.T, token string, deny bool) {

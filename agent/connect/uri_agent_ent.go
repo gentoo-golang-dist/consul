@@ -4,12 +4,13 @@ package connect
 
 import (
 	"fmt"
+
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func (id SpiffeIDAgent) uriPath() string {
 	path := fmt.Sprintf("/agent/client/dc/%s/id/%s", id.Datacenter, id.Agent)
-	// TODO(rb)(partitions): after the default partition name in ENT stops being emptystring, this conditional can go away
-	if ap := id.PartitionOrDefault(); ap != "" {
+	if ap := id.PartitionOrDefault(); ap != "" && ap != pbpartition.DefaultName {
 		return "/ap/" + ap + path
 	}
 	return path

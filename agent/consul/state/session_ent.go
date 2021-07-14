@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func sessionIndexer() *memdb.CompoundIndex {
@@ -74,8 +75,7 @@ func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64)
 }
 
 func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateMax bool, restore bool) error {
-	session.Namespace = session.EnterpriseMeta.NamespaceOrDefault()
-	session.Namespace = strings.ToLower(session.Namespace)
+	session.EnterpriseMeta.Normalize()
 
 	if err := validateNamespaceExistence(tx, session.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
@@ -91,7 +91,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             id,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: pbpartition.DefaultName},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -107,7 +107,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(id),
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: pbpartition.DefaultName},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,

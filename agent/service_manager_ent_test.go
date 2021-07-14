@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
@@ -29,7 +30,7 @@ func TestServiceManager_Enterprise_RegisterService(t *testing.T) {
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 
 	// Register a global proxy and service config
 	testApplyConfigEntries(t, a,
@@ -86,8 +87,8 @@ func TestServiceManager_Enterprise_RegisterSidecar(t *testing.T) {
 	_, err = upsertTestNamespace(a.RPC, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "bar"}
 
 	// Register a global proxy and service config
 	testApplyConfigEntries(t, a,
@@ -191,8 +192,8 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 	_, err = upsertTestNamespace(serverAgent.RPC, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "bar"}
 
 	// Register a global proxy and service config
 	testApplyConfigEntries(t, serverAgent,
@@ -436,8 +437,8 @@ func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
 	_, err = upsertTestNamespace(serverAgent.RPC, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	barMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "bar"}
 
 	// Register a global proxy and service config
 	testApplyConfigEntries(t, serverAgent,

@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	gogrpc "google.golang.org/grpc"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/proto/pbservice"
 	"github.com/hashicorp/consul/proto/pbsubscribe"
 )
@@ -125,8 +125,11 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 									MeshGateway: pbservice.MeshGatewayConfig{},
 									Expose:      pbservice.ExposeConfig{},
 								},
-								RaftIndex:      raftIndex(ids, "reg2", "reg2"),
-								EnterpriseMeta: pbcommon.EnterpriseMeta{Namespace: "ns2"},
+								RaftIndex: raftIndex(ids, "reg2", "reg2"),
+								EnterpriseMeta: pbcommon.EnterpriseMeta{
+									Partition: pbpartition.DefaultName,
+									Namespace: "ns2",
+								},
 							},
 						},
 					},
@@ -155,8 +158,11 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 									MeshGateway: pbservice.MeshGatewayConfig{},
 									Expose:      pbservice.ExposeConfig{},
 								},
-								RaftIndex:      raftIndex(ids, "reg3", "reg3"),
-								EnterpriseMeta: pbcommon.EnterpriseMeta{Namespace: "ns2"},
+								RaftIndex: raftIndex(ids, "reg3", "reg3"),
+								EnterpriseMeta: pbcommon.EnterpriseMeta{
+									Partition: pbpartition.DefaultName,
+									Namespace: "ns2",
+								},
 							},
 						},
 					},
@@ -204,19 +210,25 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 								MeshGateway: pbservice.MeshGatewayConfig{},
 								Expose:      pbservice.ExposeConfig{},
 							},
-							RaftIndex:      raftIndex(ids, "reg3", "reg3"),
-							EnterpriseMeta: pbcommon.EnterpriseMeta{Namespace: "ns2"},
+							RaftIndex: raftIndex(ids, "reg3", "reg3"),
+							EnterpriseMeta: pbcommon.EnterpriseMeta{
+								Partition: pbpartition.DefaultName,
+								Namespace: "ns2",
+							},
 						},
 						Checks: []*pbservice.HealthCheck{
 							{
-								CheckID:        "check1",
-								Name:           "check 1",
-								Node:           "node2",
-								Status:         "critical",
-								ServiceID:      "redis1",
-								ServiceName:    "redis",
-								RaftIndex:      raftIndex(ids, "update", "update"),
-								EnterpriseMeta: pbcommon.EnterpriseMeta{Namespace: "ns2"},
+								CheckID:     "check1",
+								Name:        "check 1",
+								Node:        "node2",
+								Status:      "critical",
+								ServiceID:   "redis1",
+								ServiceName: "redis",
+								RaftIndex:   raftIndex(ids, "update", "update"),
+								EnterpriseMeta: pbcommon.EnterpriseMeta{
+									Partition: pbpartition.DefaultName,
+									Namespace: "ns2",
+								},
 							},
 						},
 					},
