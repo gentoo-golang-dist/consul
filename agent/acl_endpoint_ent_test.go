@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/go-uuid"
@@ -128,9 +130,14 @@ func upsertTestTokenWithPolicyRules(rpc rpcFn, secret, datacenter, rules string)
 }
 
 func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func(ns *pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
+	return upsertTestNamespaceInPartition(rpc, secret, datacenter, name, pbpartition.DefaultName, modify)
+}
+
+func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partition string, modify func(ns *pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
 	arg := pbnamespace.NamespaceWriteRequest{
 		Namespace: pbnamespace.Namespace{
-			Name: name,
+			Name:      name,
+			Partition: partition,
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
 		WriteRequest:     pbcommon.WriteRequest{Token: secret},
@@ -149,6 +156,26 @@ func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func
 	}
 
 	return &out, nil
+}
+
+func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, name string, modify func(ns *pbpartition.AdminPartition)) (*pbpartition.AdminPartition, error) {
+	arg := pbpartition.PartitionWriteRequest{
+		Partition:    pbpartition.AdminPartition{Name: name},
+		WriteRequest: pbcommon.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(&arg.Partition)
+	}
+
+	var out *pbpartition.AdminPartition
+	out, err := rpcClient.Write(context.TODO(), &arg)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
 }
 
 // upsertTestRole creates a role for testing purposes

@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/types"
 )
 
@@ -2577,8 +2578,10 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.PartitionWrite(0, &pbpartition.AdminPartition{Name: "foo"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo", Partition: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "bar"}, true))
 
 	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
@@ -2812,8 +2815,10 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.PartitionWrite(0, &pbpartition.AdminPartition{Name: "foo"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(3, &pbnamespace.Namespace{Name: "bar", Partition: "bar"}, true))
 
 	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -43,6 +44,11 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+		return nil, err
+	}
+	args.Partition = entMeta.Partition
 
 	if args.Datacenter == "" {
 		args.Datacenter = s.agent.config.Datacenter
@@ -85,6 +91,11 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+		return nil, err
+	}
+	args.Partition = entMeta.Partition
 
 	var out pbnamespace.NamespaceResponse
 	defer setMeta(resp, &out.QueryMeta)
@@ -113,6 +124,11 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+		return nil, err
+	}
+	args.Namespace.Partition = entMeta.Partition
 
 	if req.Body == nil {
 		return nil, BadRequestError{Reason: "The Namespace definition must be provided in the body"}
@@ -156,6 +172,11 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
+	var entMeta structs.EnterpriseMeta
+	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+		return nil, err
+	}
+	args.Partition = entMeta.Partition
 
 	var ignored struct{}
 	if err := s.agent.RPC("Namespace.Delete", &args, &ignored); err != nil {

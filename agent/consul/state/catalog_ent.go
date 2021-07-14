@@ -312,7 +312,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 
 		ns := args.Service.NamespaceOrDefault()
 		// ensure the namespace of the service being registered exists
-		if err := validateNamespaceExistence(tx, ns, restore); err != nil {
+		if err := validateNamespaceExistence(tx, args.Service.EnterpriseMeta, restore); err != nil {
 			return nil, err
 		}
 
@@ -330,7 +330,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 
 		ns := args.Check.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
-		if err := validateNamespaceExistence(tx, ns, restore); err != nil {
+		if err := validateNamespaceExistence(tx, args.Check.EnterpriseMeta, restore); err != nil {
 			return nil, err
 		}
 
@@ -347,7 +347,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		chk.EnterpriseMeta.Normalize()
 		ns := chk.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
-		if err := validateNamespaceExistence(tx, ns, restore); err != nil {
+		if err := validateNamespaceExistence(tx, chk.EnterpriseMeta, restore); err != nil {
 			return nil, err
 		}
 

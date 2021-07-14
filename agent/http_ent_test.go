@@ -14,29 +14,48 @@ import (
 
 func TestParseEntMeta(t *testing.T) {
 	tt := []struct {
-		name   string
-		header map[string][]string
-		url    string
-		expect string
+		name            string
+		header          map[string][]string
+		url             string
+		expectNS        string
+		expectPartition string
 	}{
 
 		{
-			name:   "prefer query param over header",
-			header: map[string][]string{"X-Consul-Namespace": {"eng"}},
-			url:    "localhost:8500/v1/session/create?ns=ops",
-			expect: "ops",
+			name:     "namespaces/prefer query param over header",
+			header:   map[string][]string{"X-Consul-Namespace": {"eng"}},
+			url:      "localhost:8500/v1/session/create?ns=ops",
+			expectNS: "ops",
 		},
 		{
-			name:   "use header if no query param",
-			header: map[string][]string{"X-Consul-Namespace": {"eng"}},
-			url:    "localhost:8500/v1/session/create",
-			expect: "eng",
+			name:     "namespaces/use header if no query param",
+			header:   map[string][]string{"X-Consul-Namespace": {"eng"}},
+			url:      "localhost:8500/v1/session/create",
+			expectNS: "eng",
 		},
 		{
-			name:   "use none if neither are present",
-			header: map[string][]string{"foo": {"bar"}},
-			url:    "localhost:8500/v1/session/create",
-			expect: "",
+			name:     "namespaces/use none if neither are present",
+			header:   map[string][]string{"foo": {"bar"}},
+			url:      "localhost:8500/v1/session/create",
+			expectNS: "",
+		},
+		{
+			name:            "partitions/prefer query param over header",
+			header:          map[string][]string{"X-Consul-Partition": {"team_a"}},
+			url:             "localhost:8500/v1/session/create?partition=team_b",
+			expectPartition: "team_b",
+		},
+		{
+			name:            "partitions/use header if no query param",
+			header:          map[string][]string{"X-Consul-Partition": {"team_a"}},
+			url:             "localhost:8500/v1/session/create",
+			expectPartition: "team_a",
+		},
+		{
+			name:            "partitions/use none if neither are present",
+			header:          map[string][]string{"foo": {"bar"}},
+			url:             "localhost:8500/v1/session/create",
+			expectPartition: "",
 		},
 	}
 
@@ -55,8 +74,12 @@ func TestParseEntMeta(t *testing.T) {
 
 		srv.parseEntMeta(&req, &meta)
 
-		if meta.Namespace != tc.expect {
-			t.Fatalf("bad namespace, expected %s, got %s", tc.expect, meta.Namespace)
+		if meta.Namespace != tc.expectNS {
+			t.Fatalf("bad namespace, expected %s, got %s", tc.expectNS, meta.Namespace)
+		}
+
+		if meta.Partition != tc.expectPartition {
+			t.Fatalf("bad namespace, expected %s, got %s", tc.expectPartition, meta.Partition)
 		}
 	}
 }

@@ -77,7 +77,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 	session.Namespace = session.EnterpriseMeta.NamespaceOrDefault()
 	session.Namespace = strings.ToLower(session.Namespace)
 
-	if err := validateNamespaceExistence(tx, session.Namespace, restore); err != nil {
+	if err := validateNamespaceExistence(tx, session.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
 	}
 

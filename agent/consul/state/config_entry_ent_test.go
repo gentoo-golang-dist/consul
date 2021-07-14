@@ -20,7 +20,12 @@ import (
 func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 	s := NewStateStore(nil)
 
-	err := s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "ns1"}, false)
+	err := s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "ns1"}, false)
+	require.NoError(t, err)
+
+	err = s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "ap1"})
+	require.NoError(t, err)
+	err = s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "ns1", Partition: "ap1"}, false)
 	require.NoError(t, err)
 
 	t.Run("insert into non-existent namespace", func(t *testing.T) {
@@ -98,7 +103,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 				Namespace: "ns1",
 			},
 		}
-		err = s.EnsureConfigEntry(0, entry)
+		err = s.EnsureConfigEntry(1, entry)
 		require.NoError(t, err)
 
 		_, result, err := s.ConfigEntry(nil, structs.ServiceDefaults, "foo", &entry.EnterpriseMeta)
@@ -110,6 +115,10 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{
 				Partition: "ap1",
 				Namespace: "ns1",
+			},
+			RaftIndex: structs.RaftIndex{
+				CreateIndex: 1,
+				ModifyIndex: 1,
 			},
 		}
 		require.Equal(t, expected, result)

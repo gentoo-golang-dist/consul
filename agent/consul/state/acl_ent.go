@@ -166,7 +166,7 @@ func aclPolicyUpsertValidateEnterprise(tx ReadTxn, policy *structs.ACLPolicy, ex
 		}
 	}
 
-	return validateNamespaceExistence(tx, policy.EnterpriseMeta.NamespaceOrDefault(), false)
+	return validateNamespaceExistence(tx, policy.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
@@ -328,7 +328,7 @@ func aclTokenUpsertValidateEnterprise(tx WriteTxn, token *structs.ACLToken, exis
 		}
 	}
 
-	return validateNamespaceExistence(tx, token.EnterpriseMeta.NamespaceOrDefault(), false)
+	return validateNamespaceExistence(tx, token.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
@@ -434,7 +434,7 @@ func aclRoleUpsertValidateEnterprise(tx ReadTxn, role *structs.ACLRole, existing
 		}
 	}
 
-	return validateNamespaceExistence(tx, role.NamespaceOrDefault(), false)
+	return validateNamespaceExistence(tx, role.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
@@ -566,7 +566,7 @@ func aclBindingRuleUpsertValidateEnterprise(tx ReadTxn, rule *structs.ACLBinding
 		return fmt.Errorf("Only binding rules in the %q namespace may using Node Identities", pbnamespace.DefaultName)
 	}
 
-	return validateNamespaceExistence(tx, rule.EnterpriseMeta.NamespaceOrDefault(), false)
+	return validateNamespaceExistence(tx, rule.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
@@ -655,7 +655,7 @@ func aclAuthMethodMaxIndex(tx ReadTxn, method *structs.ACLAuthMethod, entMeta *s
 func aclAuthMethodUpsertValidateEnterprise(tx ReadTxn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
 	// since auth methods have no ids its impossible to attempt to change their namespace
 	// instead it would be just creating a new one.
-	return validateNamespaceExistence(tx, method.EnterpriseMeta.NamespaceOrDefault(), false)
+	return validateNamespaceExistence(tx, method.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMethod, existing *structs.ACLAuthMethod) error {

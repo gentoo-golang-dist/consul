@@ -41,7 +41,7 @@ func upsertTestNode(rpc rpcFn, secret, datacenter, name string, modify func(*str
 	return rpc("Catalog.Register", &req, &out)
 }
 
-func upsertTestService(rpc rpcFn, secret, datacenter, name, node string, modify func(*structs.NodeService)) error {
+func upsertTestService(rpc rpcFn, secret, datacenter, name, node string, modifyFuncs ...func(*structs.NodeService)) error {
 	req := structs.RegisterRequest{
 		Datacenter:     datacenter,
 		Node:           node,
@@ -54,7 +54,7 @@ func upsertTestService(rpc rpcFn, secret, datacenter, name, node string, modify 
 		WriteRequest: structs.WriteRequest{Token: secret},
 	}
 
-	if modify != nil {
+	for _, modify := range modifyFuncs {
 		modify(req.Service)
 	}
 
@@ -368,10 +368,17 @@ func genCheckNamespaceSetter(ns string) func(*structs.HealthCheck) {
 	}
 }
 
+func genServicePartitionSetter(partition string) func(*structs.NodeService) {
+	return func(svc *structs.NodeService) {
+		svc.EnterpriseMeta.Partition = partition
+	}
+}
+
 // This function creates the following:
 //
 // Namespace "foo"
 // Namespace "bar"
+// Partition "team_a"
 // Node "test-node"
 // Service foo/web
 // Service bar/web
@@ -389,6 +396,8 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	assignFooNSToCheck := genCheckNamespaceSetter("foo")
 	assignBarNSToCheck := genCheckNamespaceSetter("bar")
 
+	assignPartitionAToService := genServicePartitionSetter("a")
+
 	// insert the test namespace
 	_, err := upsertTestNamespace(a.RPC, secret, dc, "foo", nil)
 	require.NoError(t, err)
@@ -396,10 +405,21 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	_, err = upsertTestNamespace(a.RPC, secret, dc, "bar", nil)
 	require.NoError(t, err)
 
+	_, err = upsertTestPartition(a.rpcClientPartitions, secret, "a", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "foo", "a", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "bar", "a", nil)
+	require.NoError(t, err)
+
 	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node", nil))
 
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", assignFooNSToService))
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", assignBarNSToService))
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "billing", "test-node", assignPartitionAToService, assignFooNSToService))
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "login", "test-node", assignPartitionAToService, assignBarNSToService))
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "api", "test-node", assignFooNSToService))
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "api-sidecar-proxy", "test-node", func(svc *structs.NodeService) {
 		assignFooNSToService(svc)
@@ -493,6 +513,16 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		require.Equal(t, structs.Services{"web": []string{}}, raw)
 	})
 
+	t.Run("list-services-partition", func(t *testing.T) {
+		req, resp := newTestRequest(t, "/v1/catalog/services")
+		addQueryParam(req, "partition", "a")
+		addQueryParam(req, "ns", "foo")
+
+		raw, err := a.srv.CatalogServices(resp, req)
+		require.NoError(t, err)
+		require.Equal(t, structs.Services{"billing": []string{}}, raw)
+	})
+
 	t.Run("list-nodes-for-service", func(t *testing.T) {
 		req, resp := newTestRequest(t, "/v1/catalog/service/web")
 		addQueryParam(req, "ns", "foo")
@@ -564,10 +594,12 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):               {},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):                     {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):                     {},
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):                     {},
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
