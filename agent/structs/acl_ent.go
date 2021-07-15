@@ -124,7 +124,7 @@ type ACLAuthMethodNamespaceRule struct {
 }
 
 type ACLAuthMethodEnterpriseMeta struct {
-	AuthMethodNamespace string
+	AuthMethodNamespace string `json:",omitempty"`
 }
 
 func (authMeta *ACLAuthMethodEnterpriseMeta) FillWithEnterpriseMeta(meta *EnterpriseMeta) {
