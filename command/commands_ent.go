@@ -23,6 +23,11 @@ import (
 	arealist "github.com/hashicorp/consul/command/operator/area/list"
 	areamembers "github.com/hashicorp/consul/command/operator/area/members"
 	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
+	partitioncreate "github.com/hashicorp/consul/command/partition/create"
+	partitiondelete "github.com/hashicorp/consul/command/partition/delete"
+	partitionlist "github.com/hashicorp/consul/command/partition/list"
+	partitionread "github.com/hashicorp/consul/command/partition/read"
+	partitionwrite "github.com/hashicorp/consul/command/partition/write"
 	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
 	consulversion "github.com/hashicorp/consul/version"
 )
@@ -50,4 +55,9 @@ func init() {
 	Register("namespace list", func(ui cli.Ui) (cli.Command, error) { return nslist.New(ui), nil })
 	Register("namespace update", func(ui cli.Ui) (cli.Command, error) { return nsupdate.New(ui), nil })
 	Register("namespace write", func(ui cli.Ui) (cli.Command, error) { return nswrite.New(ui), nil })
+	Register("admin-partition create", func(ui cli.Ui) (cli.Command, error) { return partitioncreate.New(ui), nil })
+	Register("admin-partition list", func(ui cli.Ui) (cli.Command, error) { return partitionlist.New(ui), nil })
+	Register("admin-partition delete", func(ui cli.Ui) (cli.Command, error) { return partitiondelete.New(ui), nil })
+	Register("admin-partition read", func(ui cli.Ui) (cli.Command, error) { return partitionread.New(ui), nil })
+	Register("admin-partition write", func(ui cli.Ui) (cli.Command, error) { return partitionwrite.New(ui), nil })
 }
