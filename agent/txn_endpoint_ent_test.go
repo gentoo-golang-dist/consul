@@ -7,11 +7,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/stretchr/testify/require"
 )
 
 // The only thing namespace specific in the Txn API is how the API
@@ -51,6 +51,39 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				},
 			},
 		},
+		&api.TxnOp{
+			KV: &api.KVTxnOp{
+				Verb:      api.KVGet,
+				Key:       "test-2",
+				Namespace: "foo",
+				Partition: "alpha",
+			},
+		},
+		&api.TxnOp{
+			Service: &api.ServiceTxnOp{
+				Verb: api.ServiceGet,
+				Node: "test-2",
+				Service: api.AgentService{
+					Service:   "web-2",
+					Namespace: "bar",
+					Partition: "beta",
+				},
+			},
+		},
+		&api.TxnOp{
+			Check: &api.CheckTxnOp{
+				Verb: api.CheckGet,
+				Check: api.HealthCheck{
+					Node:        "test-2",
+					CheckID:     "bazcheck",
+					Name:        "bazcheck",
+					ServiceID:   "baz-svc",
+					ServiceName: "baz-svc",
+					Namespace:   "baz",
+					Partition:   "gamma",
+				},
+			},
+		},
 	}
 
 	req, err := http.NewRequest("PUT", "/v1/txn", jsonBody(ops))
@@ -74,7 +107,6 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				DirEnt: structs.DirEntry{
 					Key: "test",
 					EnterpriseMeta: structs.EnterpriseMeta{
-						Partition: pbpartition.DefaultName,
 						Namespace: "foo",
 					},
 				},
@@ -88,7 +120,6 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 					Service: "web",
 					Weights: &structs.Weights{},
 					EnterpriseMeta: structs.EnterpriseMeta{
-						Partition: pbpartition.DefaultName,
 						Namespace: "bar",
 					},
 				},
@@ -104,7 +135,48 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 					ServiceID:   "baz-svc",
 					ServiceName: "baz-svc",
 					EnterpriseMeta: structs.EnterpriseMeta{
-						Partition: pbpartition.DefaultName,
+						Namespace: "baz",
+					},
+				},
+			},
+		},
+		&structs.TxnOp{
+			KV: &structs.TxnKVOp{
+				Verb: api.KVGet,
+				DirEnt: structs.DirEntry{
+					Key: "test-2",
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: "alpha",
+						Namespace: "foo",
+					},
+				},
+			},
+		},
+		&structs.TxnOp{
+			Service: &structs.TxnServiceOp{
+				Verb: api.ServiceGet,
+				Node: "test-2",
+				Service: structs.NodeService{
+					Service: "web-2",
+					Weights: &structs.Weights{},
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: "beta",
+						Namespace: "bar",
+					},
+				},
+			},
+		},
+		&structs.TxnOp{
+			Check: &structs.TxnCheckOp{
+				Verb: api.CheckGet,
+				Check: structs.HealthCheck{
+					Node:        "test-2",
+					CheckID:     "bazcheck",
+					Name:        "bazcheck",
+					ServiceID:   "baz-svc",
+					ServiceName: "baz-svc",
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: "gamma",
 						Namespace: "baz",
 					},
 				},

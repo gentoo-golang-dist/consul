@@ -218,7 +218,6 @@ func TestSegment_Reconcile(t *testing.T) {
 
 	// Make sure the client gets registered.
 	retry.Run(t, func(r *retry.R) {
-		// TODO(partitions)
 		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		if err != nil {
 			r.Fatalf("err: %v", err)
@@ -233,7 +232,6 @@ func TestSegment_Reconcile(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 	retry.Run(t, func(r *retry.R) {
-		// TODO(partitions)
 		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		if err != nil {
 			r.Fatalf("err: %v", err)
@@ -271,7 +269,6 @@ func TestSegment_Reconcile(t *testing.T) {
 
 	// Make sure the client gets registered again.
 	retry.Run(t, func(r *retry.R) {
-		// TODO(partitions)
 		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		if err != nil {
 			r.Fatalf("err: %v", err)

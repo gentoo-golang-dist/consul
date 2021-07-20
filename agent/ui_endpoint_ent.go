@@ -14,6 +14,9 @@ func (s *HTTPHandlers) UIOIDCAuthMethods(resp http.ResponseWriter, req *http.Req
 	}
 
 	args := structs.DCSpecificRequest{}
+	if err := s.parseEntMetaNoWildcard(req, &args.EnterpriseMeta); err != nil {
+		return nil, err
+	}
 	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
 		return nil, nil
 	}

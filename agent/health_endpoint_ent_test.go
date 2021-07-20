@@ -157,7 +157,7 @@ func TestHealth_Enterprise(t *testing.T) {
 		}
 
 		expected := map[structs.CheckID]struct{}{
-			structs.SerfCompoundCheckID: {},
+			structs.NewCheckID(structs.SerfCheckID, nil):                                   {},
 			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
 			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "bar"}):       {},
 			structs.NewCheckID("api-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},

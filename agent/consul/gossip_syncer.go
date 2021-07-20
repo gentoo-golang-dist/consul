@@ -6,11 +6,12 @@ package consul
 
 import (
 	"fmt"
-	"github.com/hashicorp/memberlist"
 	"net"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/hashicorp/memberlist"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
@@ -152,7 +153,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Tags["ft_si"] = "1"
 
 	// add all the enterprise serf tags
-	addEnterpriseSerfTags(config.Tags)
+	addEnterpriseSerfTags(config.Tags, s.config.agentEnterpriseMeta())
 
 	if s.config.OverrideInitialSerfTags != nil {
 		s.config.OverrideInitialSerfTags(config.Tags)

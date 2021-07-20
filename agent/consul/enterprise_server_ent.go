@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 var (
@@ -255,6 +256,11 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 			return err
 		}
 	}
+	if entMeta.PartitionOrDefault() != pbpartition.DefaultName && entMeta.PartitionOrDefault() != pbpartition.WildcardName {
+		if err := s.licenseManager.FeatureCheck(license.FeatureAdminPartitions, false, true); err != nil && write {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -273,8 +279,12 @@ func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) er
 	return s.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
 }
 
-func addEnterpriseSerfTags(tags map[string]string) {
+func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMeta) {
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagNamespaces)
+
+	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
+		tags["ap"] = partition
+	}
 }
 
 // updateEnterpriseSerfTags in enterprise will update any instances of Serf with the tag that

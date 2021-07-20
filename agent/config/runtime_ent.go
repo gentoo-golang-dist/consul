@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/event"
 )
 
@@ -54,6 +55,14 @@ type EnterpriseRuntimeConfig struct {
 func (c *RuntimeConfig) PartitionOrEmpty() string {
 	if c == nil || c.Partition == "" {
 		return ""
+	}
+
+	return strings.ToLower(c.Partition)
+}
+
+func (c *RuntimeConfig) PartitionOrDefault() string {
+	if c == nil || c.Partition == "" {
+		return acl.DefaultPartitionName
 	}
 
 	return strings.ToLower(c.Partition)

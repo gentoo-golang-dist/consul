@@ -4,6 +4,8 @@ package consul
 
 import (
 	"golang.org/x/time/rate"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 const (
@@ -49,6 +51,9 @@ type EnterpriseConfig struct {
 	// ACLMSPDisableBootstrap is a boolean indicating whether the presence of a
 	// service provider token should disable the ACL.Bootstrap RPC endpoint
 	ACLMSPDisableBootstrap bool
+
+	// AgentPartition is the partition that this agent is registered into.
+	AgentPartition string
 }
 
 func DefaultEnterpriseConfig() *EnterpriseConfig {
@@ -61,4 +66,8 @@ func DefaultEnterpriseConfig() *EnterpriseConfig {
 		NamespaceDeletionApplyRate:     defaultNamespaceDeletionApplyRate,
 		ACLMSPDisableBootstrap:         false,
 	}
+}
+
+func (c *Config) agentEnterpriseMeta() *structs.EnterpriseMeta {
+	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(c.AgentPartition))
 }

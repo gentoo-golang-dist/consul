@@ -490,6 +490,42 @@ func TestStateStore_Enterprise_GetNode(t *testing.T) {
 	require.Equal(t, "node1", out.Node)
 }
 
+func TestStateStore_Enterprise_Nodes(t *testing.T) {
+	maybeSkipEntTest(t)
+
+	t.Parallel()
+
+	s := testStateStore(t)
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+
+	// initially does not exist in any partition
+	for _, partition := range []string{pbpartition.DefaultName, "gamma"} {
+		idx, out, err := s.GetNode("node1", structs.NodeEnterpriseMetaInPartition(partition))
+		require.NoError(t, err)
+		require.Nil(t, out)
+		require.Equal(t, uint64(0), idx)
+	}
+
+	// Create it
+	testRegisterNodeWithPartition(t, s, 3, "node1", "gamma")
+
+	gammaEntMeta := structs.NodeEnterpriseMetaInPartition("gamma")
+
+	// does not exist in the default partition
+	idx, nodes, err := s.Nodes(nil, nil)
+	require.NoError(t, err)
+	require.Empty(t, nodes)
+	require.Equal(t, uint64(0), idx)
+
+	// exists in the gamma partition
+	idx, nodes, err = s.Nodes(nil, gammaEntMeta)
+	require.NoError(t, err)
+	require.Len(t, nodes, 1)
+	require.Equal(t, uint64(3), idx)
+	require.Equal(t, "gamma", nodes[0].Partition)
+	require.Equal(t, "node1", nodes[0].Node)
+}
+
 func TestStateStore_Enterprise_ensureNoNodeWithSimilarNameTxn(t *testing.T) {
 	maybeSkipEntTest(t)
 
