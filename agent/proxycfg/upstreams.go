@@ -94,18 +94,9 @@ func (s *handlerUpstreams) handleUpdateUpstreams(ctx context.Context, u cache.Up
 					snap.Datacenter,
 					snap.Roots.TrustDomain)
 
-				spiffeID := connect.SpiffeIDService{
-					Host:       snap.Roots.TrustDomain,
-					Partition:  svc.PartitionOrDefault(),
-					Namespace:  svc.NamespaceOrDefault(),
-					Datacenter: snap.Datacenter,
-					Service:    svc.Name,
-				}
-
 				if _, ok := upstreamsSnapshot.PassthroughUpstreams[svc.String()]; !ok {
 					upstreamsSnapshot.PassthroughUpstreams[svc.String()] = ServicePassthroughAddrs{
-						SNI:      sni,
-						SpiffeID: spiffeID,
+						SNI: sni,
 
 						// Stored in a set because it's possible for these to be duplicated
 						// when the upstream-target is targeted by multiple discovery chains.

@@ -377,10 +377,7 @@ func TestLeader_Vault_PrimaryCA_IntermediateRenew(t *testing.T) {
 		}
 	})
 	defer os.RemoveAll(dir1)
-	defer func() {
-		s1.Shutdown()
-		s1.leaderRoutineManager.Wait()
-	}()
+	defer s1.Shutdown()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
@@ -489,10 +486,7 @@ func TestLeader_SecondaryCA_IntermediateRenew(t *testing.T) {
 		}
 	})
 	defer os.RemoveAll(dir1)
-	defer func() {
-		s1.Shutdown()
-		s1.leaderRoutineManager.Wait()
-	}()
+	defer s1.Shutdown()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
@@ -503,10 +497,7 @@ func TestLeader_SecondaryCA_IntermediateRenew(t *testing.T) {
 		c.Build = "1.6.0"
 	})
 	defer os.RemoveAll(dir2)
-	defer func() {
-		s2.Shutdown()
-		s2.leaderRoutineManager.Wait()
-	}()
+	defer s2.Shutdown()
 
 	// Create the WAN link
 	joinWAN(t, s2, s1)
