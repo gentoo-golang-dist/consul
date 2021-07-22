@@ -9,13 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-memdb"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // If no namespace is provided, the default namespace should be injected
@@ -818,7 +819,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(15, "foo"); err != nil {
+	if err := s.DeleteNode(15, "foo", nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1521,7 +1522,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(6, "foo"); err != nil {
+	if err := s.DeleteNode(6, "foo", nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1616,7 +1617,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(6, "foo"); err != nil {
+	if err := s.DeleteNode(6, "foo", nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {

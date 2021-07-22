@@ -7,14 +7,15 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestMSPTokenResolution(t *testing.T) {
@@ -249,7 +250,8 @@ func TestSegment_UpdateACLAdvertisement(t *testing.T) {
 
 	// Make sure the client gets registered.
 	retry.Run(t, func(r *retry.R) {
-		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		// TODO(partitions)
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		require.NoError(r, err)
 		require.NotNil(r, node)
 	})
