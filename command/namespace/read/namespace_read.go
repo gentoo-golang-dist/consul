@@ -36,6 +36,7 @@ func (c *cmd) init() {
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
+	c.http.AddPartitionFlag(c.flags)
 	c.help = flags.Usage(help, c.flags)
 }
 
@@ -84,8 +85,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "Read a Namespace"
-const help = `
+const (
+	synopsis = "Read a Namespace"
+	help     = `
 Usage: consul namespace read [options] <namespace name>
 
   Reads the namespace specified by the given name and output it.
@@ -98,3 +100,4 @@ Usage: consul namespace read [options] <namespace name>
 
     $ consul namespace read -format json ns1
 `
+)

@@ -17,6 +17,7 @@ func TestNamespaceDelete_noTabs(t *testing.T) {
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
+// TODO: add tests for partition
 func TestNamespaceDelete(t *testing.T) {
 	t.Parallel()
 

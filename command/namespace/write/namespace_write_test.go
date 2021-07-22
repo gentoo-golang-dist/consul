@@ -17,6 +17,7 @@ func TestNamespaceWrite_noTabs(t *testing.T) {
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
+// TODO(partitions): add tests for partition flag
 func TestNamespaceWrite(t *testing.T) {
 	t.Parallel()
 

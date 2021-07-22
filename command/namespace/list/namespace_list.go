@@ -18,11 +18,10 @@ func New(ui cli.Ui) *cmd {
 }
 
 type cmd struct {
-	UI    cli.Ui
-	flags *flag.FlagSet
-	http  *flags.HTTPFlags
-	help  string
-
+	UI       cli.Ui
+	flags    *flag.FlagSet
+	http     *flags.HTTPFlags
+	help     string
 	showMeta bool
 	format   string
 }
@@ -36,6 +35,7 @@ func (c *cmd) init() {
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
+	c.http.AddPartitionFlag(c.flags)
 	c.help = flags.Usage(help, c.flags)
 }
 
@@ -73,8 +73,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "List all Namespaces"
-const help = `
+const (
+	synopsis = "List all Namespaces"
+	help     = `
 Usage: consul namespace list [options]
 
   Lists all namespaces.
@@ -87,3 +88,4 @@ Usage: consul namespace list [options]
 
     $ consul namespace list -format json
 `
+)

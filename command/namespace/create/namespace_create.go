@@ -61,6 +61,8 @@ func (c *cmd) init() {
 
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
+	c.http.AddPartitionFlag(c.flags)
+
 	c.help = flags.Usage(help, c.flags)
 }
 
@@ -157,8 +159,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "Create a Namespace"
-const help = `
+const (
+	synopsis = "Create a Namespace"
+	help     = `
 Usage: consul namespace create -name <namespace name> [options]
 
   Request a namespace to be created. Construction of the namespace
@@ -168,3 +171,4 @@ Usage: consul namespace create -name <namespace name> [options]
 
     $ consul namespace create -name ns1 -description "first namespace"
 `
+)

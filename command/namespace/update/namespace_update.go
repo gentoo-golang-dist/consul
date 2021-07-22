@@ -33,13 +33,11 @@ type cmd struct {
 	policyNames []string
 	roleNames   []string
 	nsMeta      map[string]string
-
-	mergeACLs bool
-	mergeMeta bool
-
-	showMeta  bool
-	format    string
-	testStdin io.Reader
+	mergeACLs   bool
+	mergeMeta   bool
+	showMeta    bool
+	format      string
+	testStdin   io.Reader
 }
 
 func (c *cmd) init() {
@@ -67,6 +65,7 @@ func (c *cmd) init() {
 
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
+	c.http.AddPartitionFlag(c.flags)
 	c.help = flags.Usage(help, c.flags)
 }
 
@@ -92,7 +91,6 @@ func (c *cmd) Run(args []string) int {
 
 	namespaces := client.Namespaces()
 	ns, _, err := namespaces.Read(c.name, nil)
-
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Failed to read existing namespace: %v", err))
 		return 1
@@ -197,8 +195,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "Update a Namespace"
-const help = `
+const (
+	synopsis = "Update a Namespace"
+	help     = `
 Usage: consul namespace update -name <namespace name> [options]
 
   Request a namespace to be update. Construction of the namespace
@@ -208,3 +207,4 @@ Usage: consul namespace update -name <namespace name> [options]
 
     $ consul namespace update -name ns1 -description "first namespace"
 `
+)

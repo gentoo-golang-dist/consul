@@ -24,11 +24,10 @@ func New(ui cli.Ui) *cmd {
 }
 
 type cmd struct {
-	UI    cli.Ui
-	flags *flag.FlagSet
-	http  *flags.HTTPFlags
-	help  string
-
+	UI        cli.Ui
+	flags     *flag.FlagSet
+	http      *flags.HTTPFlags
+	help      string
 	showMeta  bool
 	format    string
 	testStdin io.Reader
@@ -43,6 +42,7 @@ func (c *cmd) init() {
 		"pretty or json")
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
+	c.http.AddPartitionFlag(c.flags)
 	c.help = flags.Usage(help, c.flags)
 }
 
@@ -127,8 +127,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(c.help, nil)
 }
 
-const synopsis = "Create or update a Namespace from its full definition"
-const help = `
+const (
+	synopsis = "Create or update a Namespace from its full definition"
+	help     = `
 Usage: consul namespace write [options] <namespace definition>
 
   Request a namespace to be created or updated. The namespace definition
@@ -144,3 +145,4 @@ Usage: consul namespace write [options] <namespace definition>
 
     $ consul config write -
 `
+)
