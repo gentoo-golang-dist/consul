@@ -4,23 +4,104 @@ package usagemetrics
 
 import (
 	"github.com/armon/go-metrics"
+
+	"github.com/hashicorp/serf/serf"
+
 	"github.com/hashicorp/consul/agent/consul/state"
 )
 
-func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage) {
-	for ns, serviceCount := range serviceUsage.NamespaceServices {
+func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
+	// HCS does not bill on this metric
+	for partition, nodeCount := range nodeUsage.PartitionNodes {
 		metrics.SetGaugeWithLabels(
-			[]string{"consul", "state", "services"},
-			float32(serviceCount),
-			append(u.metricLabels, metrics.Label{Name: "namespace", Value: ns}),
+			[]string{"consul", "state", "nodes"},
+			float32(nodeCount),
+			append(u.metricLabels,
+				metrics.Label{Name: "partition", Value: partition},
+			),
+		)
+	}
+}
+
+func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
+	type partAndSeg struct {
+		partition string
+		segment   string
+	}
+
+	var (
+		servers               = 0
+		clients               = make(map[partAndSeg]int)
+		totalClients          = 0
+		partitionTotalClients = make(map[string]int)
+	)
+
+	for _, m := range members {
+		switch m.Tags["role"] {
+		case "node":
+			// TODO(partitions): incorporate the partition here
+			clients[partAndSeg{partition: "default", segment: m.Tags["segment"]}]++
+			// TODO(partitions): incorporate the partition here
+			partitionTotalClients["default"]++
+			totalClients++
+		case "consul":
+			servers++
+		}
+	}
+
+	for key, c := range clients {
+		// HCS does not bill on this metric since it contains a segment label
+		metrics.SetGaugeWithLabels(
+			[]string{"consul", "members", "clients"},
+			float32(c),
+			append(u.metricLabels,
+				metrics.Label{Name: "partition", Value: key.partition},
+				metrics.Label{Name: "segment", Value: key.segment},
+			),
 		)
 	}
 
-	for ns, serviceInstanceCount := range serviceUsage.NamespaceServiceInstances {
-		metrics.SetGaugeWithLabels(
-			[]string{"consul", "state", "service_instances"},
-			float32(serviceInstanceCount),
-			append(u.metricLabels, metrics.Label{Name: "namespace", Value: ns}),
-		)
+	// HCS bills based on a segment-less consul_members_clients query
+	metrics.SetGaugeWithLabels(
+		[]string{"consul", "members", "clients"},
+		float32(totalClients),
+		u.metricLabels,
+	)
+
+	// HCS does not bill on this metric
+	metrics.SetGaugeWithLabels(
+		[]string{"consul", "members", "servers"},
+		float32(servers),
+		u.metricLabels,
+	)
+}
+
+func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage) {
+	// HCS does not bill on this metric
+	for partition, namespaceServices := range serviceUsage.PartitionNamespaceServices {
+		for ns, serviceCount := range namespaceServices {
+			metrics.SetGaugeWithLabels(
+				[]string{"consul", "state", "services"},
+				float32(serviceCount),
+				append(u.metricLabels,
+					metrics.Label{Name: "partition", Value: partition},
+					metrics.Label{Name: "namespace", Value: ns},
+				),
+			)
+		}
+	}
+
+	// HCS bills based on a all consul_state_service_instances summed together
+	for partition, namespaceServiceInstances := range serviceUsage.PartitionNamespaceServiceInstances {
+		for ns, serviceInstanceCount := range namespaceServiceInstances {
+			metrics.SetGaugeWithLabels(
+				[]string{"consul", "state", "service_instances"},
+				float32(serviceInstanceCount),
+				append(u.metricLabels,
+					metrics.Label{Name: "partition", Value: partition},
+					metrics.Label{Name: "namespace", Value: ns},
+				),
+			)
+		}
 	}
 }
