@@ -14,6 +14,8 @@ const (
 type AuthorizerContext struct {
 	Scope     sentinel.ScopeFn
 	Namespace string
+	// TODO(partitions): actually use this field for something
+	Partition string
 }
 
 // enterpriseAuthorizer contains the extra enforcement methods
