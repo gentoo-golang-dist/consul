@@ -4,6 +4,7 @@ package state
 
 import (
 	"fmt"
+	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
 
@@ -11,11 +12,35 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
+func addEnterpriseIndexTableGatewayServices(table *memdb.TableSchema) {
+}
+
+func addEnterpriseIndexTableMeshTopology(table *memdb.TableSchema) {
+}
+
+func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
+	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+		readIndex:   indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
+		writeIndex:  indexFromNodeEnterprise,
+		prefixIndex: prefixIndexFromQueryNoNamespace,
+	}
+
+	// TODO(partitions): should the UUID index be partitioned?
+
+	// TODO(partitions): actually partition the meta index
+}
+
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
+	// TODO(partition): prevent wildcard partitions?
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexWithEnterpriseIndexable(indexFromNodeServiceQuery, validateNotWildcardNamespace),
 		writeIndex:  indexWithEnterpriseIndexable(indexFromServiceNode),
 		prefixIndex: prefixIndexFromQuery,
+	}
+
+	table.Indexes[indexNode].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
+		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeIdentity),
 	}
 
 	table.Indexes[indexService].Indexer = indexerSingle{
@@ -41,13 +66,6 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 		prefixIndex: prefixIndexFromQuery,
 	}
 
-	// TODO(partitions): prefix indexNode
-
-	table.Indexes[indexNodeService].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexable(indexFromNodeServiceQuery, validateNotWildcardNamespace),
-		writeIndex: indexWithEnterpriseIndexable(indexNodeServiceFromHealthCheck),
-	}
-
 	table.Indexes[indexStatus].Indexer = indexerMulti{
 		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
 		writeIndexMulti: indexWithWildcardNamespace(indexStatusFromHealthCheck),
@@ -57,10 +75,36 @@ func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex: indexWithEnterpriseIndexable(indexServiceNameFromHealthCheck),
 	}
+
+	table.Indexes[indexNode].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
+		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeIdentity),
+	}
+
+	table.Indexes[indexNodeService].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromNodeServiceQuery),
+		writeIndexMulti: indexWithWildcardNamespace(indexNodeServiceFromHealthCheck),
+	}
+}
+
+func indexFromNodeEnterprise(raw interface{}) ([]byte, error) {
+	n, ok := raw.(*structs.Node)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
+	}
+
+	if n.Node == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(n.PartitionOrDefault())
+	b.String(strings.ToLower(n.Node))
+	return b.Bytes(), nil
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
-	return namespacedIndexEntryName(entMeta.NamespaceOrDefault(), fmt.Sprintf("service.%s", name))
+	return partitionedAndNamespacedIndexEntryName(entMeta, fmt.Sprintf("service.%s", name))
 }
 
 func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) string {
@@ -73,32 +117,59 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseM
 		base = "service_kind." + string(kind)
 	}
 
-	ns := entMeta.NamespaceOrDefault()
-	if ns == pbnamespace.WildcardName {
-		return base
+	if ns := entMeta.NamespaceOrDefault(); ns == pbnamespace.WildcardName {
+		return partitionedIndexEntryName(entMeta.PartitionOrDefault(), base)
 	}
 
-	return namespacedIndexEntryName(entMeta.NamespaceOrDefault(), base)
+	return partitionedAndNamespacedIndexEntryName(entMeta, base)
 }
 
-func namespacedIndexEntryName(ns string, entry string) string {
-	return fmt.Sprintf("namespace.%s:%s", ns, entry)
+// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
+func namespacedIndexEntryName(namespace string, entry string) string {
+	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
 }
 
+func partitionedAndNamespacedIndexEntryName(entMeta *structs.EnterpriseMeta, entry string) string {
+	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
+}
+
+// Deprecated: use partitionedIndexEntryName
 func partitionIndexEntryName(partition string, entry string) string {
+	return partitionedIndexEntryName(partition, entry)
+}
+func partitionedIndexEntryName(partition string, entry string) string {
 	return fmt.Sprintf("partition.%s:%s", partition, entry)
 }
 
-func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
-	ns := entMeta.NamespaceOrDefault()
+func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+	ap := entMeta.PartitionOrDefault()
 
+	// overall nodes index
+	if err := indexUpdateMaxTxn(tx, idx, tableNodes); err != nil {
+		return fmt.Errorf("failed updating index: %s", err)
+	}
+
+	// partition index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(ap, tableNodes)); err != nil {
+		return fmt.Errorf("failed updating index: %s", err)
+	}
+
+	return nil
+}
+
+func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// overall services index
 	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
-	// namespace index
-	if err := indexUpdateMaxTxn(tx, idx, namespacedIndexEntryName(ns, tableServices)); err != nil {
+	// update the per-partition index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableServices)); err != nil {
+		return fmt.Errorf("failed updating index: %s", err)
+	}
+
+	// partition+namespace index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(entMeta, tableServices)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -107,7 +178,7 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Ente
 
 func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// service-kind index
-	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, structs.WildcardEnterpriseMetaInDefaultPartition())); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, entMeta.WildcardEnterpriseMetaForPartition())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -129,14 +200,42 @@ func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, en
 }
 
 func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
-	if err := tx.Insert(tableIndex, &IndexEntry{indexServiceExtinction, idx}); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, indexServiceExtinction); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
-	index := namespacedIndexEntryName(entMeta.NamespaceOrDefault(), indexServiceExtinction)
-	if err := tx.Insert(tableIndex, &IndexEntry{index, idx}); err != nil {
+	// update the per-partition index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), indexServiceExtinction)); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
+
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(entMeta, indexServiceExtinction)); err != nil {
+		return fmt.Errorf("failed updating missing service extinction index: %s", err)
+	}
+
+	return nil
+}
+
+func catalogInsertNode(tx WriteTxn, node *structs.Node) error {
+	// ensure that the Partition is always non-empty within the state store
+	node.Partition = structs.PartitionOrDefault(node.Partition)
+
+	// Insert the node and update the index.
+	if err := tx.Insert(tableNodes, node); err != nil {
+		return fmt.Errorf("failed inserting node: %s", err)
+	}
+
+	if err := catalogUpdateNodesIndexes(tx, node.ModifyIndex, node.GetEnterpriseMeta()); err != nil {
+		return err
+	}
+
+	// Update the node's service indexes as the node information is included
+	// in health queries and we would otherwise miss node updates in some cases
+	// for those queries.
+	if err := updateAllServiceIndexesOfNode(tx, node.ModifyIndex, node.Node, node.GetEnterpriseMeta()); err != nil {
+		return fmt.Errorf("failed updating index: %s", err)
+	}
+
 	return nil
 }
 
@@ -163,13 +262,16 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 	return nil
 }
 
+func catalogNodesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
+	return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableNodes))
+}
+
 func catalogServicesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
-	ns := entMeta.NamespaceOrDefault()
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, tableServices)
-	} else {
-		return maxIndexTxn(tx, namespacedIndexEntryName(ns, tableServices))
+	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableServices))
 	}
+
+	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(entMeta, tableServices))
 }
 
 func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
@@ -212,13 +314,11 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 }
 
 func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return tx.First(tableIndex, "id", indexServiceExtinction)
-	} else {
-		return tx.First(tableIndex, "id", namespacedIndexEntryName(ns, indexServiceExtinction))
+	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return tx.First(tableIndex, "id", partitionedIndexEntryName(entMeta.PartitionOrDefault(), indexServiceExtinction))
 	}
+
+	return tx.First(tableIndex, "id", partitionedAndNamespacedIndexEntryName(entMeta, indexServiceExtinction))
 }
 
 func catalogMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
@@ -226,20 +326,39 @@ func catalogMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta, checks bool) u
 }
 
 func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+	ap := entMeta.PartitionOrDefault()
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
+		// Any namespace in a SINGLE partition.
+
 		if checks {
-			return maxIndexWatchTxn(tx, ws, "nodes", tableServices, tableChecks)
+			return maxIndexWatchTxn(tx, ws,
+				partitionedIndexEntryName(ap, tableNodes),
+				partitionedIndexEntryName(ap, tableServices),
+				partitionedIndexEntryName(ap, tableChecks),
+			)
 		}
-		return maxIndexWatchTxn(tx, ws, "nodes", tableServices)
-	} else {
-		// node.checks will be updated when checks not associated with services for a node are updated.
-		if checks {
-			return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices), "node.checks", namespacedIndexEntryName(ns, tableChecks))
-		}
-		return maxIndexWatchTxn(tx, ws, "nodes", namespacedIndexEntryName(ns, tableServices))
+		return maxIndexWatchTxn(tx, ws,
+			partitionedIndexEntryName(ap, tableNodes),
+			partitionedIndexEntryName(ap, tableServices),
+		)
 	}
+
+	// A SINGLE namespace in a SINGLE partition.
+
+	if checks {
+		return maxIndexWatchTxn(tx, ws,
+			partitionedIndexEntryName(ap, tableNodes),
+			partitionedAndNamespacedIndexEntryName(entMeta, tableServices),
+			partitionedAndNamespacedIndexEntryName(entMeta, tableChecks),
+		)
+	}
+
+	return maxIndexWatchTxn(tx, ws,
+		partitionedIndexEntryName(ap, tableNodes),
+		partitionedAndNamespacedIndexEntryName(entMeta, tableServices),
+	)
 }
 
 func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
@@ -248,21 +367,25 @@ func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
-	// update the per-namespace index entry
-	if err := indexUpdateMaxTxn(tx, idx, namespacedIndexEntryName(entMeta.NamespaceOrDefault(), tableChecks)); err != nil {
+	// update the per-partition index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableChecks)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
+
+	// update the per-partition+namespace index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(entMeta, tableChecks)); err != nil {
+		return fmt.Errorf("failed updating index: %s", err)
+	}
+
 	return nil
 }
 
 func catalogChecksMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, tableChecks)
-	} else {
-		return maxIndexTxn(tx, namespacedIndexEntryName(ns, tableChecks))
+	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableChecks))
 	}
+
+	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(entMeta, tableChecks))
 }
 
 func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) {
@@ -305,7 +428,10 @@ func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error
 func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, restore bool) (*structs.EnterpriseMeta, error) {
 	args.EnterpriseMeta.Normalize()
 
-	namespaces := make(map[string]*structs.EnterpriseMeta)
+	var (
+		partitions = make(map[string]struct{})
+		namespaces = make(map[string]*structs.EnterpriseMeta)
+	)
 	if args.Service != nil {
 		args.Service.Merge(&args.EnterpriseMeta)
 		args.Service.EnterpriseMeta.Normalize()
@@ -316,6 +442,13 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 			return nil, err
 		}
 
+		ap := args.Service.PartitionOrDefault()
+		// ensure the partition of the service being registered exists
+		if err := validatePartitionExistence(tx, ap); err != nil {
+			return nil, fmt.Errorf("cannot insert service into invalid partition: %v", err)
+		}
+		partitions[ap] = struct{}{}
+
 		// ensure we don't allow registering mesh-gateway services in non-default namespaces
 		if ns != pbnamespace.DefaultName && args.Service.Kind == structs.ServiceKindMeshGateway {
 			return nil, fmt.Errorf("Services with kind \"mesh-gateway\" can only be registered in the %q namespace", pbnamespace.DefaultName)
@@ -324,39 +457,59 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		namespaces[ns] = &args.Service.EnterpriseMeta
 	}
 
-	if args.Check != nil {
-		args.Check.Merge(&args.EnterpriseMeta)
-		args.Check.EnterpriseMeta.Normalize()
-
-		ns := args.Check.NamespaceOrDefault()
-		// validate the namespace of the check being registered exists
-		if err := validateNamespaceExistence(tx, args.Check.EnterpriseMeta, restore); err != nil {
-			return nil, err
-		}
-
-		// validate that node level checks only use the default namespace
-		if args.Check.ServiceID == "" && args.Check.ServiceName == "" && args.Check.NamespaceOrDefault() != pbnamespace.DefaultName {
-			return nil, fmt.Errorf("Node level checks cannot exist outside of the %s namespace", pbnamespace.DefaultName)
-		} else if args.Check.ServiceID != "" || args.Check.ServiceName != "" {
-			namespaces[ns] = &args.Check.EnterpriseMeta
-		}
-	}
-
-	for _, chk := range args.Checks {
+	validateCheck := func(chk *structs.HealthCheck) error {
 		chk.Merge(&args.EnterpriseMeta)
 		chk.EnterpriseMeta.Normalize()
 		ns := chk.NamespaceOrDefault()
 		// validate the namespace of the check being registered exists
 		if err := validateNamespaceExistence(tx, chk.EnterpriseMeta, restore); err != nil {
-			return nil, err
+			return err
 		}
+
+		ap := chk.PartitionOrDefault()
+		// ensure the partition of the check being registered exists
+		if err := validatePartitionExistence(tx, ap); err != nil {
+			return fmt.Errorf("cannot insert check into invalid partition: %v", err)
+		}
+		partitions[ap] = struct{}{}
 
 		// validate that node level checks only use the default namespace
 		if chk.ServiceID == "" && chk.ServiceName == "" && chk.NamespaceOrDefault() != pbnamespace.DefaultName {
-			return nil, fmt.Errorf("Node level checks cannot exist outside of the %s namespace", pbnamespace.DefaultName)
+			return fmt.Errorf("Node level checks cannot exist outside of the %s namespace", pbnamespace.DefaultName)
 		} else if chk.ServiceID != "" || chk.ServiceName != "" {
 			namespaces[ns] = &chk.EnterpriseMeta
 		}
+		return nil
+	}
+
+	if args.Check != nil {
+		if err := validateCheck(args.Check); err != nil {
+			return nil, err
+		}
+	}
+	for _, chk := range args.Checks {
+		if err := validateCheck(chk); err != nil {
+			return nil, err
+		}
+	}
+
+	{
+		// ensure the partition of the node being registered exists
+		ap := args.PartitionOrDefault()
+		if err := validatePartitionExistence(tx, ap); err != nil {
+			return nil, fmt.Errorf("cannot insert node into invalid partition: %v", err)
+		}
+		partitions[ap] = struct{}{}
+	}
+
+	if len(partitions) > 1 {
+		return nil, fmt.Errorf("Cannot register services and checks for multiple partitions in one registration request")
+	} else if len(partitions) == 0 {
+		return nil, fmt.Errorf("No partitions are present on the registration request; this makes no sense")
+	}
+
+	var partition string
+	for partition = range partitions {
 	}
 
 	// This might seem like an arbitrary limitation but it simplifies the other validations particular with regards to ACLs
@@ -367,14 +520,19 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 	if len(namespaces) > 1 {
 		return nil, fmt.Errorf("Cannot register services and checks for multiple namespaces in one registration request")
 	} else if len(namespaces) == 0 {
-		// no ns means that only the node is being registered - which is always in the default namespace
-		return structs.DefaultEnterpriseMetaInDefaultPartition(), nil
+		// No namespace means that only the node is being registered - which is
+		// outside of any namespace.
+		//
+		// We can safely reset the request so that it properly reflects what
+		// should be happening.
+		args.EnterpriseMeta = *structs.DefaultEnterpriseMetaInPartition(partition)
+		return &args.EnterpriseMeta, nil
 	} else {
 		for _, entMeta := range namespaces {
 			return entMeta, nil
 		}
+		return nil, nil
 	}
-	return nil, nil
 }
 
 func (s *Store) ValidateRegisterRequest(args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {

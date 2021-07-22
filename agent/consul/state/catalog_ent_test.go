@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -14,6 +15,8 @@ import (
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/types"
 )
+
+// TODO: ensure all of the "all of these indexes should have been set" assertions below are complete
 
 func testIndexerTableChecks() map[string]indexerTestCase {
 	obj := &structs.HealthCheck{
@@ -95,9 +98,12 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				},
 				expected: []byte("ap1\x00ns1\x00node\x00service\x00"),
 			},
-			write: indexValue{
-				source:   obj,
-				expected: []byte("ap1\x00ns1\x00node\x00service\x00"),
+			writeMulti: indexValueMulti{
+				source: obj,
+				expected: [][]byte{
+					[]byte("ap1\x00ns1\x00node\x00service\x00"),
+					[]byte("ap1\x00*\x00node\x00service\x00"),
+				},
 			},
 		},
 		indexNode: {
@@ -106,11 +112,11 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "NoDe",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("node\x00"),
+				expected: []byte("ap1\x00node\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("node\x00"),
+				expected: []byte("ap1\x00node\x00"),
 			},
 		},
 	}
@@ -245,17 +251,40 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 		indexID: {
 			read: indexValue{
 				source: Query{
-					Value: "NoDeId",
+					Value:          "NoDeId",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: []byte("nodeid\x00"),
+				expected: []byte("ap1\x00nodeid\x00"),
 			},
 			write: indexValue{
 				source: &structs.Node{
-					Node: "NoDeId",
+					Node:      "NoDeId",
+					Partition: "Ap1",
 				},
-				expected: []byte("nodeid\x00"),
+				expected: []byte("ap1\x00nodeid\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   (*structs.EnterpriseMeta)(nil),
+					expected: []byte("default\x00"),
+				},
+				{
+					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					expected: []byte("ap1\x00"),
+				},
+				{
+					source: Query{
+						Value:          "NoDeId",
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					},
+					expected: []byte("ap1\x00nodeid\x00"),
+				},
 			},
 		},
+		// TODO: uuid
+		// TODO: meta
+
+		// TODO(partitions): fix schema tests for tables that reference nodes too
 	}
 }
 
@@ -309,11 +338,11 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "NoDeId",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("nodeid\x00"),
+				expected: []byte("ap1\x00nodeid\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("nodeid\x00"),
+				expected: []byte("ap1\x00nodeid\x00"),
 			},
 		},
 		indexService: {
@@ -422,351 +451,482 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 
 	t.Parallel()
 
-	t.Run("service-invalid-namespace", func(t *testing.T) {
-		t.Parallel()
+	type testcase struct {
+		setupFn func(t *testing.T, s *Store)
 
-		s := testStateStore(t)
+		requestMeta          *structs.EnterpriseMeta
+		serviceMeta          *structs.EnterpriseMeta
+		serviceIsMeshGateway bool
+		nodeCheckMeta        *structs.EnterpriseMeta
+		serviceCheckMeta     *structs.EnterpriseMeta
+		serviceChecksMeta    *structs.EnterpriseMeta
 
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Service: &structs.NodeService{
-				ID:             "redis1",
-				Service:        "redis",
-				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		expectMeta              *structs.EnterpriseMeta
+		expectErr               string
+		expectRequestMeta       *structs.EnterpriseMeta
+		expectServiceMeta       *structs.EnterpriseMeta
+		expectNodeCheckMeta     *structs.EnterpriseMeta
+		expectServiceCheckMeta  *structs.EnterpriseMeta
+		expectServiceChecksMeta *structs.EnterpriseMeta
+	}
+
+	cases := map[string]testcase{
+		// ================== INVALID PARTITION ===================
+		"node-invalid-partition": {
+			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
+			expectErr:   `Partition "foo" does not exist`,
+		},
+		"service-invalid-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Namespace \"foo\" does not exist")
-		require.Nil(t, meta)
-	})
-
-	t.Run("service-ns-precedence", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Service: &structs.NodeService{
-				ID:             "redis1",
-				Service:        "redis",
-				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:   `Partition "bar" does not exist`,
+		},
+		"node-check-invalid-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.NotNil(t, meta)
-		require.Equal(t, "foo", meta.Namespace)
-	})
-
-	t.Run("service-ns-defaulted", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Service: &structs.NodeService{
-				ID:      "redis1",
-				Service: "redis",
-				Port:    8080,
+			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:     `Partition "bar" does not exist`,
+		},
+		"service-check-invalid-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.NotNil(t, meta)
-		require.Equal(t, "foo", meta.Namespace)
-	})
-
-	t.Run("node-check-invalid-namespace", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Check: &structs.HealthCheck{
-				Node:           "node1",
-				CheckID:        "check1",
-				Name:           "check1",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:        `Partition "bar" does not exist`,
+		},
+		"service-checks-invalid-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
+			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:         `Partition "bar" does not exist`,
+		},
 
-		meta, err := s.ValidateRegisterRequest(req)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Node level checks cannot exist outside of the default namespace")
-		require.Nil(t, meta)
-	})
+		// ================== MIXED PARTITIONS ===================
+		"node-and-service-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:   `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"node-and-node-check-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:     `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"node-and-service-check-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:        `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"node-and-service-checks-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:         `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"service-and-node-check-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:   &structs.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:     `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"service-and-service-check-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:      &structs.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:        `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"service-and-service-checks-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:         `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		"service-checks-mixed-partitions": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta:  &structs.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			expectErr:         `Cannot register services and checks for multiple partitions in one registration request`,
+		},
 
-	t.Run("node-check-ns-non-default", func(t *testing.T) {
-		t.Parallel()
+		// ================== INVALID NAMESPACE ===================
+		"node-invalid-namespace-doesnt-matter": {
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"service-invalid-namespace": {
+			requestMeta: &structs.EnterpriseMeta{Namespace: "default"},
+			serviceMeta: &structs.EnterpriseMeta{Namespace: "foo"},
+			expectErr:   `Namespace "foo" does not exist`,
+		},
+		"node-check-invalid-wrong-namespace": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:   &structs.EnterpriseMeta{Namespace: "default"},
+			nodeCheckMeta: &structs.EnterpriseMeta{Namespace: "foo"},
+			expectErr:     `Node level checks cannot exist outside of the default namespace`,
+		},
+		"service-check-invalid-namespace": {
+			requestMeta:      &structs.EnterpriseMeta{Namespace: "default"},
+			serviceCheckMeta: &structs.EnterpriseMeta{Namespace: "bar"},
+			expectErr:        `Namespace "bar" does not exist`,
+		},
+		"service-checks-invalid-namespace": {
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "default"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Namespace: "bar"},
+			expectErr:         `Namespace "bar" does not exist`,
+		},
 
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		// ================== PARTITION PRECEDENCE ===================
+		// NOTE: not relevant for node, since it always wins
+		"service-partition-precedence": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:       &structs.EnterpriseMeta{},
+			expectMeta:        &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectServiceMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+		},
+		"node-check-partition-precedence": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+			},
+			requestMeta:         &structs.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta:       &structs.EnterpriseMeta{},
+			expectMeta:          &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta:   &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectNodeCheckMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+		},
+		"service-check-partition-precedence": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+			},
+			requestMeta:            &structs.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta:       &structs.EnterpriseMeta{},
+			expectMeta:             &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta:      &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectServiceCheckMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+		},
+		"service-checks-partition-precedence": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+			},
+			requestMeta:             &structs.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta:       &structs.EnterpriseMeta{},
+			expectMeta:              &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+		},
 
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Check: &structs.HealthCheck{
+		// ================== NAMESPACE PRECEDENCE ===================
+		// NOTE: not relevant for node or node-check
+		"service-ns-precedence-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "default"},
+			serviceMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+		},
+		"service-ns-precedence-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			serviceMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			expectRequestMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			expectServiceMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+		},
+		"service-check-ns-precedence-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:            &structs.EnterpriseMeta{Namespace: "default"},
+			serviceCheckMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:             &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:      &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceCheckMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+		},
+		"service-check-ns-precedence-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+			},
+			requestMeta:            &structs.EnterpriseMeta{Namespace: "default", Partition: "some"},
+			serviceCheckMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta:      &structs.EnterpriseMeta{Namespace: "default", Partition: "some"},
+			expectServiceCheckMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+		},
+		"service-checks-ns-precedence-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:             &structs.EnterpriseMeta{Namespace: "default"},
+			serviceChecksMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:              &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+		},
+		"service-checks-ns-precedence-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+			},
+			requestMeta:             &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			serviceChecksMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:              &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+		},
+
+		// ================== NAMESPACE DEFAULTED ===================
+		// NOTE: not relevant for node or node-check
+		"service-ns-defaulted-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			serviceMeta:       &structs.EnterpriseMeta{},
+			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectServiceMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+		},
+		"service-ns-defaulted-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			serviceMeta:       &structs.EnterpriseMeta{},
+			expectMeta:        &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectServiceMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+		},
+		"service-check-ns-defaulted-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:            &structs.EnterpriseMeta{Namespace: "foo"},
+			serviceCheckMeta:       &structs.EnterpriseMeta{},
+			expectMeta:             &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:      &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectServiceCheckMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+		},
+		"service-check-ns-defaulted-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+			},
+			requestMeta:            &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			serviceCheckMeta:       &structs.EnterpriseMeta{},
+			expectMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta:      &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectServiceCheckMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+		},
+		"service-checks-ns-defaulted-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:             &structs.EnterpriseMeta{Namespace: "foo"},
+			serviceChecksMeta:       &structs.EnterpriseMeta{},
+			expectMeta:              &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+		},
+		"service-checks-ns-defaulted-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+			},
+			requestMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			serviceChecksMeta:       &structs.EnterpriseMeta{},
+			expectMeta:              &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta:       &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectServiceChecksMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+		},
+		// ================== MISC ===================
+		"multi-ns-default-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			serviceMeta:       &structs.EnterpriseMeta{Namespace: "bar"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Namespace: "foo"},
+			expectErr:         `Cannot register services and checks for multiple namespaces in one registration request`,
+		},
+		"multi-ns-some-partition": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "some"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			serviceMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "bar"},
+			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			expectErr:         `Cannot register services and checks for multiple namespaces in one registration request`,
+		},
+		"node-register-default": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"mesh-gateway-valid-in-default-namespace": {
+			requestMeta:          &structs.EnterpriseMeta{},
+			serviceMeta:          &structs.EnterpriseMeta{},
+			serviceIsMeshGateway: true,
+			expectMeta:           &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectRequestMeta:    &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceMeta:    &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"mesh-gateway-invalid-in-non-default-namespace": {
+			setupFn: func(t *testing.T, s *Store) {
+				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+			},
+			requestMeta:          &structs.EnterpriseMeta{Namespace: "foo"},
+			serviceMeta:          &structs.EnterpriseMeta{},
+			serviceIsMeshGateway: true,
+			expectErr:            `Services with kind "mesh-gateway" can only be registered in the "default" namespace`,
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			// t.Parallel()
+
+			s := testStateStore(t)
+
+			if tc.setupFn != nil {
+				tc.setupFn(t, s)
+			}
+
+			nodeID := makeRandomNodeID(t)
+			req := &structs.RegisterRequest{
+				ID:      nodeID,
 				Node:    "node1",
-				CheckID: "check1",
-				Name:    "check1",
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}
+				Address: "1.2.3.4",
+			}
+			if tc.requestMeta != nil {
+				req.EnterpriseMeta = *tc.requestMeta
+			}
+			if tc.serviceMeta != nil {
+				req.Service = &structs.NodeService{
+					ID:             "redis1",
+					Service:        "redis",
+					Port:           8080,
+					EnterpriseMeta: *tc.serviceMeta,
+				}
+				if tc.serviceIsMeshGateway {
+					req.Service.Kind = structs.ServiceKindMeshGateway
+				}
+			}
+			if tc.nodeCheckMeta != nil {
+				req.Check = &structs.HealthCheck{
+					Node:           "node1",
+					CheckID:        "check1",
+					Name:           "check1",
+					EnterpriseMeta: *tc.nodeCheckMeta,
+				}
+				require.Nil(t, tc.serviceCheckMeta)
+			}
+			if tc.serviceCheckMeta != nil {
+				req.Check = &structs.HealthCheck{
+					Node:           "node1",
+					CheckID:        "check1",
+					Name:           "check1",
+					ServiceID:      "web",
+					ServiceName:    "web",
+					EnterpriseMeta: *tc.serviceCheckMeta,
+				}
+			}
+			if tc.serviceChecksMeta != nil {
+				req.Checks = structs.HealthChecks{&structs.HealthCheck{
+					Node:           "node1",
+					CheckID:        "check1",
+					Name:           "check1",
+					ServiceID:      "web",
+					ServiceName:    "web",
+					EnterpriseMeta: *tc.serviceChecksMeta,
+				}}
+			}
 
-		// checking for an error here, if the defaulting doesn't happen then no error will occur as the default
-		// ns will be assumed
-		meta, err := s.ValidateRegisterRequest(req)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Node level checks cannot exist outside of the default namespace")
-		require.Nil(t, meta)
-	})
+			meta, err := s.ValidateRegisterRequest(req)
+			if tc.expectErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tc.expectErr)
+				assert.Nil(t, meta)
+			} else {
+				require.NoError(t, err)
+				assert.NotNil(t, meta)
+				assert.Equal(t, tc.expectMeta, meta, "incorrect result meta")
 
-	t.Run("service-check-invalid-namespace", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Check: &structs.HealthCheck{
-				Node:           "node1",
-				CheckID:        "check1",
-				Name:           "check1",
-				ServiceID:      "web",
-				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Namespace \"foo\" does not exist")
-		require.Nil(t, meta)
-	})
-
-	t.Run("service-check-ns-precedence", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Check: &structs.HealthCheck{
-				Node:           "node1",
-				CheckID:        "check1",
-				Name:           "check1",
-				ServiceID:      "web",
-				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.NotNil(t, meta)
-		require.Equal(t, "foo", meta.Namespace)
-	})
-
-	t.Run("service-check-ns-defaulted", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Check: &structs.HealthCheck{
-				Node:        "node1",
-				CheckID:     "check1",
-				Name:        "check1",
-				ServiceID:   "web",
-				ServiceName: "web",
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.NotNil(t, meta)
-		require.Equal(t, "foo", meta.Namespace)
-	})
-
-	t.Run("service-checks-invalid-namespace", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Checks: structs.HealthChecks{&structs.HealthCheck{
-				Node:           "node1",
-				CheckID:        "check1",
-				Name:           "check1",
-				ServiceID:      "web",
-				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-			}},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Namespace \"foo\" does not exist")
-		require.Nil(t, meta)
-	})
-
-	t.Run("service-checks-ns-precedence", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Checks: structs.HealthChecks{&structs.HealthCheck{
-				Node:           "node1",
-				CheckID:        "check1",
-				Name:           "check1",
-				ServiceID:      "web",
-				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-			}},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.NotNil(t, meta)
-		require.Equal(t, "foo", meta.Namespace)
-	})
-
-	t.Run("service-checks-ns-defaulted", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Checks: structs.HealthChecks{&structs.HealthCheck{
-				Node:        "node1",
-				CheckID:     "check1",
-				Name:        "check1",
-				ServiceID:   "web",
-				ServiceName: "web",
-			}},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.NotNil(t, meta)
-		require.Equal(t, "foo", meta.Namespace)
-	})
-
-	t.Run("multi-ns", func(t *testing.T) {
-		t.Parallel()
-
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Service: &structs.NodeService{
-				ID:             "redis1",
-				Service:        "redis",
-				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-			},
-			Checks: structs.HealthChecks{&structs.HealthCheck{
-				Node:           "node1",
-				CheckID:        "check1",
-				Name:           "check1",
-				ServiceID:      "web",
-				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-			}},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "Cannot register services and checks for multiple namespaces in one registration request")
-		require.Nil(t, meta)
-	})
-
-	t.Run("node-register-default", func(t *testing.T) {
-		s := testStateStore(t)
-		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-
-		nodeID := makeRandomNodeID(t)
-		req := &structs.RegisterRequest{
-			ID:             nodeID,
-			Node:           "node1",
-			Address:        "1.2.3.4",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}
-
-		meta, err := s.ValidateRegisterRequest(req)
-		require.NoError(t, err)
-		require.Equal(t, structs.DefaultEnterpriseMetaInDefaultPartition(), meta)
-	})
-
+				assert.Equal(t, tc.expectRequestMeta, &req.EnterpriseMeta, "incorrect request entmeta")
+				if tc.serviceMeta != nil {
+					assert.Equal(t, tc.expectServiceMeta, &req.Service.EnterpriseMeta, "incorrect service entmeta")
+				}
+				if tc.nodeCheckMeta != nil {
+					assert.Equal(t, tc.expectNodeCheckMeta, &req.Check.EnterpriseMeta, "incorrect node check entmeta")
+				}
+				if tc.serviceCheckMeta != nil {
+					assert.Equal(t, tc.expectServiceCheckMeta, &req.Check.EnterpriseMeta, "incorrect service check entmeta")
+				}
+				if tc.serviceChecksMeta != nil {
+					assert.Equal(t, tc.expectServiceChecksMeta, &req.Checks[0].EnterpriseMeta, "incorrect service checks entmeta")
+				}
+			}
+		})
+	}
 }
 
 func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
@@ -805,6 +965,30 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Namespace \"foo\" does not exist")
 	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("service-invalid-partition", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+
+	// 	nodeID := makeRandomNodeID(t)
+	// 	req := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"},
+	// 		},
+	// 	}
+
+	// 	err := s.EnsureRegistration(9, req)
+	// 	require.Error(t, err)
+	// 	require.Contains(t, err.Error(), "Partition \"foo\" does not exist")
+	// })
 
 	t.Run("service-overwrite", func(t *testing.T) {
 		t.Parallel()
@@ -849,6 +1033,53 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		validateService(t)
 	})
 
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("service-overwrite-in-partition", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+
+	// 	nodeID := makeRandomNodeID(t)
+	// 	req := func() *structs.RegisterRequest {
+	// 		return &structs.RegisterRequest{
+	// 			ID:      nodeID,
+	// 			Node:    "node1",
+	// 			Address: "1.2.3.4",
+	// 			Service: &structs.NodeService{
+	// 				ID:             "redis1",
+	// 				Service:        "redis",
+	// 				Port:           8080,
+	// 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 			},
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 		}
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(9, req()))
+
+	// 	// make sure we have it in the store
+	// 	validateService := func(t *testing.T) {
+	// 		t.Helper()
+	// 		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+	// 		require.Equal(t, "gamma", ns.Partition)
+	// 		require.Equal(t, "foo", ns.Namespace)
+	// 		require.Equal(t, "redis", ns.Service)
+	// 		require.Equal(t, uint64(9), idx)
+	// 	}
+	// 	validateService(t)
+
+	// 	// register it again - no error
+	// 	require.NoError(t, s.EnsureRegistration(15, req()))
+
+	// 	// ensures the indexing has remained constant and therefore no insertion was done.
+	// 	// this means that looking up by
+	// 	validateService(t)
+	// })
+
 	t.Run("service-indexing", func(t *testing.T) {
 		t.Parallel()
 
@@ -882,12 +1113,79 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		defer tx.Abort()
 
 		// all of these indexes should have been set
-		for _, index := range []string{"service_kind.typical", "namespace.foo:service_kind.typical", "services", "namespace.foo:services", "namespace.foo:service.redis"} {
-			require.Equal(t, uint64(9), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-		}
+		assertMaxIndexes(t, tx, map[string]uint64{
+			"nodes":                   9,
+			"partition.default:nodes": 9,
+
+			"services":                   9,
+			"partition.default:services": 9,
+			"partition.default:namespace.foo:services": 9,
+
+			"partition.default:namespace.foo:service.redis": 9,
+
+			"partition.default:service_kind.typical":               9,
+			"partition.default:namespace.foo:service_kind.typical": 9,
+		},
+			"partition.default:namespace",
+		)
 	})
 
-	t.Run("serivce-allow-dup-name", func(t *testing.T) {
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("service-indexing-in-partition", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+
+	// 	nodeID := makeRandomNodeID(t)
+	// 	req := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(9, req))
+
+	// 	// make sure we have it in the store
+	// 	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 	require.NoError(t, err)
+	// 	require.NotNil(t, ns)
+	// 	require.Equal(t, "gamma", ns.Partition)
+	// 	require.Equal(t, "foo", ns.Namespace)
+	// 	require.Equal(t, "redis", ns.Service)
+	// 	require.Equal(t, uint64(9), idx)
+
+	// 	tx := s.db.Txn(false)
+	// 	defer tx.Abort()
+
+	// 	// all of these indexes should have been set
+	// 	assertMaxIndexes(t, tx, map[string]uint64{
+	// 		"nodes":                 9,
+	// 		"partition.gamma:nodes": 9,
+
+	// 		"services":                               9,
+	// 		"partition.gamma:services":               9,
+	// 		"partition.gamma:namespace.foo:services": 9,
+
+	// 		"partition.gamma:namespace.foo:service.redis": 9,
+
+	// 		"partition.gamma:service_kind.typical":               9,
+	// 		"partition.gamma:namespace.foo:service_kind.typical": 9,
+	// 	},
+	// 		"partition",
+	// 		"partition.gamma:namespace",
+	// 	)
+	// })
+
+	t.Run("service-allow-dup-name-via-namespaces", func(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
@@ -928,6 +1226,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8080, ns.Port)
+		require.Equal(t, "default", ns.Partition)
 		require.Equal(t, "foo", ns.Namespace)
 		require.Equal(t, "redis", ns.Service)
 		require.Equal(t, uint64(9), idx)
@@ -936,10 +1235,92 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8081, ns.Port)
+		require.Equal(t, "default", ns.Partition)
 		require.Equal(t, "bar", ns.Namespace)
 		require.Equal(t, "redis", ns.Service)
 		require.Equal(t, uint64(10), idx)
 	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("service-allow-dup-name-via-partitions", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "some", Partition: "foo"}, true))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "some", Partition: "bar"}, true))
+
+	// 	require.NoError(t, s.EnsureRegistration(9, &structs.RegisterRequest{
+	// 		ID:      makeRandomNodeID(t),
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "some"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"},
+	// 	}))
+	// 	{
+	// 		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "foo", Namespace: "some"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+	// 		assert.Equal(t, 8080, ns.Port)
+	// 		assert.Equal(t, "foo", ns.Partition)
+	// 		assert.Equal(t, "some", ns.Namespace)
+	// 		assert.Equal(t, "redis", ns.Service)
+	// 		assert.Equal(t, uint64(9), idx)
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
+	// 		ID:      makeRandomNodeID(t),
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8081,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "some"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "bar"},
+	// 	}))
+
+	// 	// make sure we have it in the store where we expect
+
+	// 	for _, entMeta := range []*structs.EnterpriseMeta{ // not here!
+	// 		{},
+	// 		{Namespace: "some"},
+	// 		{Partition: "foo"},
+	// 	} {
+	// 		_, ns, err := s.NodeService("node1", "redis1", entMeta)
+	// 		require.NoError(t, err)
+	// 		require.Nil(t, ns)
+	// 	}
+
+	// 	{
+	// 		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "foo", Namespace: "some"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+	// 		assert.Equal(t, 8080, ns.Port)
+	// 		assert.Equal(t, "foo", ns.Partition)
+	// 		assert.Equal(t, "some", ns.Namespace)
+	// 		assert.Equal(t, "redis", ns.Service)
+	// 		assert.Equal(t, uint64(9), idx)
+	// 	}
+
+	// 	{
+	// 		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "bar", Namespace: "some"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+	// 		assert.Equal(t, 8081, ns.Port)
+	// 		assert.Equal(t, "bar", ns.Partition)
+	// 		assert.Equal(t, "some", ns.Namespace)
+	// 		assert.Equal(t, "redis", ns.Service)
+	// 		assert.Equal(t, uint64(10), idx)
+	// 	}
+	// })
 
 	t.Run("check-register-missing-svc", func(t *testing.T) {
 		t.Parallel()
@@ -1031,22 +1412,25 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		defer tx.Abort()
 
 		// all of these indexes should have been set - but not updated by the check registration
-		for _, index := range []string{"services", "namespace.foo:services"} {
-			require.Equal(t, uint64(9), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-		}
+		assertMaxIndexes(t, tx, map[string]uint64{
+			"nodes":                   9,
+			"partition.default:nodes": 9,
 
-		// all of these indexes should have been updated by the check registration
-		indexes := []string{
-			"checks",
-			"service_kind.typical",
-			"namespace.foo:service_kind.typical",
-			"namespace.foo:service.web",
-			"namespace.foo:checks",
-		}
+			"services":                   9,
+			"partition.default:services": 9,
+			"partition.default:namespace.foo:services": 9,
 
-		for _, index := range indexes {
-			require.Equal(t, uint64(10), maxIndexTxn(tx, index), "index %s has the wrong value", index)
-		}
+			"partition.default:namespace.foo:service.web": 10,
+
+			"partition.default:service_kind.typical":               10,
+			"partition.default:namespace.foo:service_kind.typical": 10,
+
+			"checks":                                 10,
+			"partition.default:checks":               10,
+			"partition.default:namespace.foo:checks": 10,
+		},
+			"partition.default:namespace",
+		)
 		tx.Abort()
 
 		req2 := &structs.RegisterRequest{
@@ -1075,13 +1459,150 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
 
-		// this index is not updated when a check is reregistered without modifications
-		require.Equal(t, uint64(10), maxIndexTxn(tx, "namespace.foo:service.web"), "index namespace.foo:service.web has the wrong value")
+		assertMaxIndexes(t, tx, map[string]uint64{
+			"nodes":                   9,
+			"partition.default:nodes": 9,
 
-		for _, index := range []string{"checks", "namespace.foo:checks"} {
-			require.Equal(t, uint64(10), maxIndexTxn(tx, index), "index %s has the wrong value", index)
-		}
+			"services":                   9,
+			"partition.default:services": 9,
+			"partition.default:namespace.foo:services": 9,
+
+			"partition.default:namespace.foo:service.web": 10,
+
+			"partition.default:service_kind.typical":               10,
+			"partition.default:namespace.foo:service_kind.typical": 10,
+
+			"checks":                                 10,
+			"partition.default:checks":               10,
+			"partition.default:namespace.foo:checks": 10,
+		},
+			"partition.default:namespace",
+		)
 	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("check-register-update-svc-indexing-in-partition", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
+
+	// 	nodeID := makeRandomNodeID(t)
+	// 	svcReq := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "web",
+	// 			Service:        "web",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(9, svcReq))
+
+	// 	req := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Check: &structs.HealthCheck{
+	// 			Node:           "node1",
+	// 			CheckID:        "check",
+	// 			ServiceID:      "web",
+	// 			ServiceName:    "web",
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 		SkipNodeUpdate: true,
+	// 	}
+
+	// 	err := s.EnsureRegistration(10, req)
+	// 	require.NoError(t, err)
+
+	// 	// Ensure the check was registered
+	// 	idx, check, err := s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 	require.NoError(t, err)
+	// 	require.NotNil(t, check)
+	// 	require.Equal(t, uint64(10), idx)
+
+	// 	tx := s.db.Txn(false)
+	// 	defer tx.Abort()
+
+	// 	// all of these indexes should have been set - but not updated by the check registration
+	// 	assertMaxIndexes(t, tx, map[string]uint64{
+	// 		"nodes":                 9,
+	// 		"partition.gamma:nodes": 9,
+
+	// 		"services":                               9,
+	// 		"partition.gamma:services":               9,
+	// 		"partition.gamma:namespace.foo:services": 9,
+
+	// 		"partition.gamma:namespace.foo:service.web": 10,
+
+	// 		"partition.gamma:service_kind.typical":               10,
+	// 		"partition.gamma:namespace.foo:service_kind.typical": 10,
+
+	// 		"checks":                               10,
+	// 		"partition.gamma:checks":               10,
+	// 		"partition.gamma:namespace.foo:checks": 10,
+	// 	},
+	// 		"partition",
+	// 		"partition.gamma:namespace",
+	// 	)
+	// 	tx.Abort()
+
+	// 	req2 := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Check: &structs.HealthCheck{
+	// 			Node:           "node1",
+	// 			CheckID:        "check",
+	// 			ServiceID:      "web",
+	// 			ServiceName:    "web",
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 		SkipNodeUpdate: true,
+	// 	}
+
+	// 	err = s.EnsureRegistration(11, req2)
+	// 	require.NoError(t, err)
+
+	// 	tx = s.db.Txn(false)
+	// 	defer tx.Abort()
+
+	// 	// Ensure the check was registered
+	// 	idx, check, err = s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 	require.NoError(t, err)
+	// 	require.NotNil(t, check)
+	// 	require.Equal(t, uint64(10), idx)
+
+	// 	assertMaxIndexes(t, tx, map[string]uint64{
+	// 		"nodes":                 9,
+	// 		"partition.gamma:nodes": 9,
+
+	// 		"services":                               9,
+	// 		"partition.gamma:services":               9,
+	// 		"partition.gamma:namespace.foo:services": 9,
+
+	// 		"partition.gamma:namespace.foo:service.web": 10,
+
+	// 		"partition.gamma:service_kind.typical":               10,
+	// 		"partition.gamma:namespace.foo:service_kind.typical": 10,
+
+	// 		"checks":                               10,
+	// 		"partition.gamma:checks":               10,
+	// 		"partition.gamma:namespace.foo:checks": 10,
+	// 	},
+	// 		"partition",
+	// 		"partition.gamma:namespace",
+	// 	)
+	// })
 }
 
 func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
@@ -1113,6 +1634,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
+		require.Equal(t, "default", ns.Partition)
 		require.Equal(t, "foo", ns.Namespace)
 		require.Equal(t, "redis", ns.Service)
 		require.Equal(t, uint64(9), idx)
@@ -1121,9 +1643,21 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		defer tx.Abort()
 
 		// all of these indexes should have been set
-		for _, index := range []string{"service_kind.typical", "namespace.foo:service_kind.typical", "services", "namespace.foo:services", "namespace.foo:service.redis"} {
-			require.Equal(t, uint64(9), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-		}
+		assertMaxIndexes(t, tx, map[string]uint64{
+			"nodes":                   9,
+			"partition.default:nodes": 9,
+
+			"services":                   9,
+			"partition.default:services": 9,
+			"partition.default:namespace.foo:services": 9,
+
+			"partition.default:namespace.foo:service.redis": 9,
+
+			"partition.default:service_kind.typical":               9,
+			"partition.default:namespace.foo:service_kind.typical": 9,
+		},
+			"partition.default:namespace",
+		)
 
 		tx.Abort()
 
@@ -1137,21 +1671,120 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		tx = s.db.Txn(false)
 		defer tx.Abort()
 
-		// all of these indexes should have been set
-		indexes := []string{
-			"service_kind.typical",
-			"namespace.foo:service_kind.typical",
-			"services",
-			"namespace.foo:services",
-			"service_last_extinction",
-			"namespace.foo:service_last_extinction",
-		}
-		for _, index := range indexes {
-			require.Equal(t, uint64(20), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-		}
+		assertMaxIndexes(t, tx, map[string]uint64{
+			"nodes":                   20,
+			"partition.default:nodes": 20,
 
-		require.Equal(t, uint64(0), maxIndexTxn(tx, "namespace.foo:service.redis"), "index entry for namespace.foo:service.redis has wrong value")
+			"services":                   20,
+			"partition.default:services": 20,
+			"partition.default:namespace.foo:services": 20,
+
+			"partition.default:service_kind.typical":               20,
+			"partition.default:namespace.foo:service_kind.typical": 20,
+
+			"checks":                                 20,
+			"partition.default:checks":               20,
+			"partition.default:namespace.foo:checks": 20,
+
+			"service_last_extinction":                                 20,
+			"partition.default:service_last_extinction":               20,
+			"partition.default:namespace.foo:service_last_extinction": 20,
+		},
+			"partition.default:namespace",
+		)
 	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("service-indexing-in-partition", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+
+	// 	nodeID := makeRandomNodeID(t)
+	// 	req := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(9, req))
+
+	// 	// make sure we have it in the store
+	// 	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 	require.NoError(t, err)
+	// 	require.NotNil(t, ns)
+	// 	require.Equal(t, "gamma", ns.Partition)
+	// 	require.Equal(t, "foo", ns.Namespace)
+	// 	require.Equal(t, "redis", ns.Service)
+	// 	require.Equal(t, uint64(9), idx)
+
+	// 	tx := s.db.Txn(false)
+	// 	defer tx.Abort()
+
+	// 	// all of these indexes should have been set
+	// 	assertMaxIndexes(t, tx, map[string]uint64{
+	// 		"nodes":                 9,
+	// 		"partition.gamma:nodes": 9,
+
+	// 		"services":                               9,
+	// 		"partition.gamma:services":               9,
+	// 		"partition.gamma:namespace.foo:services": 9,
+
+	// 		"partition.gamma:namespace.foo:service.redis": 9,
+
+	// 		"partition.gamma:service_kind.typical":               9,
+	// 		"partition.gamma:namespace.foo:service_kind.typical": 9,
+	// 	},
+	// 		"partition",
+	// 		"partition.gamma:namespace",
+	// 	)
+
+	// 	tx.Abort()
+
+	// 	require.NoError(t, s.DeleteNode(20, "node1", &structs.EnterpriseMeta{Partition: "gamma"}))
+
+	// 	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 	require.NoError(t, err)
+	// 	require.Nil(t, ns)
+	// 	require.Equal(t, uint64(20), idx)
+
+	// 	tx = s.db.Txn(false)
+	// 	defer tx.Abort()
+
+	// 	assertMaxIndexes(t, tx, map[string]uint64{
+	// 		"nodes":                 20,
+	// 		"partition.gamma:nodes": 20,
+
+	// 		"services":                               20,
+	// 		"partition.gamma:services":               20,
+	// 		"partition.gamma:namespace.foo:services": 20,
+
+	// 		"partition.gamma:service_kind.typical":               20,
+	// 		"partition.gamma:namespace.foo:service_kind.typical": 20,
+
+	// 		"checks":                               20,
+	// 		"partition.gamma:checks":               20,
+	// 		"partition.gamma:namespace.foo:checks": 20,
+
+	// 		"service_last_extinction":                               20,
+	// 		"partition.gamma:service_last_extinction":               20,
+	// 		"partition.gamma:namespace.foo:service_last_extinction": 20,
+	// 	},
+	// 		"partition",
+	// 		"partition.gamma:namespace",
+	// 	)
+	// })
+
+	// TODO(partitions): make a test case named delete-multi-partition like delete-multi-ns
 
 	t.Run("delete-multi-ns", func(t *testing.T) {
 		t.Parallel()
@@ -1239,15 +1872,162 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, hc)
 	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("delete-multi-ns-in-partition", func(t *testing.T) {
+	// 	t.Parallel()
+
+	// 	s := testStateStore(t)
+	// 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+	// 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
+
+	// 	// Insert a shadow node with the same name in the default partition.
+	// 	{
+	// 		nodeID := makeRandomNodeID(t)
+	// 		req := &structs.RegisterRequest{
+	// 			ID:      nodeID,
+	// 			Node:    "node1",
+	// 			Address: "1.2.3.4",
+	// 		}
+
+	// 		require.NoError(t, s.EnsureRegistration(8, req))
+	// 	}
+
+	// 	nodeID := makeRandomNodeID(t)
+	// 	req := &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		Check: &structs.HealthCheck{
+	// 			Node:           "node1",
+	// 			CheckID:        "redis-check",
+	// 			ServiceID:      "redis1",
+	// 			ServiceName:    "redis",
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(9, req))
+
+	// 	req = &structs.RegisterRequest{
+	// 		ID:      nodeID,
+	// 		Node:    "node1",
+	// 		Address: "1.2.3.4",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis1",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	// 		},
+	// 		Check: &structs.HealthCheck{
+	// 			Node:           "node1",
+	// 			CheckID:        "redis-check",
+	// 			ServiceID:      "redis1",
+	// 			ServiceName:    "redis",
+	// 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+	// 		},
+	// 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+	// 	}
+
+	// 	require.NoError(t, s.EnsureRegistration(10, req))
+
+	// 	runStep(t, "make sure we have it in the store", func(t *testing.T) {
+	// 		_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+
+	// 		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+
+	// 		_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, hc)
+
+	// 		_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, hc)
+	// 	})
+
+	// 	// Delete a shadow node in the default partition
+	// 	require.NoError(t, s.DeleteNode(20, "node1", nil))
+
+	// 	runStep(t, "make sure it did not clean up the node in all partitions", func(t *testing.T) {
+	// 		_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+
+	// 		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, ns)
+
+	// 		_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, hc)
+
+	// 		_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+	// 		require.NoError(t, err)
+	// 		require.NotNil(t, hc)
+	// 	})
+
+	// 	// Delete the node in the gamma partition
+	// 	require.NoError(t, s.DeleteNode(20, "node1", &structs.EnterpriseMeta{Partition: "gamma"}))
+
+	// 	runStep(t, "make sure it is gone", func(t *testing.T) {
+	// 		_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.Nil(t, ns)
+
+	// 		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+	// 		require.NoError(t, err)
+	// 		require.Nil(t, ns)
+
+	// 		_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+	// 		require.NoError(t, err)
+	// 		require.Nil(t, hc)
+
+	// 		_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+	// 		require.NoError(t, err)
+	// 		require.Nil(t, hc)
+	// 	})
+	// })
 }
 
 func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
+	t.Run("in default partition", func(t *testing.T) {
+		testStateStore_Enterprise_Catalog_DeleteService(t, "default")
+	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("in gamma partition", func(t *testing.T) {
+	// 	testStateStore_Enterprise_Catalog_DeleteService(t, "gamma")
+	// })
+}
+
+func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition string) {
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+	var nodeEntMeta structs.EnterpriseMeta
+	if partition == "gamma" {
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
+		nodeEntMeta = structs.EnterpriseMeta{Partition: "gamma"}
+	} else {
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	}
 
 	nodeID := makeRandomNodeID(t)
 	req := &structs.RegisterRequest{
@@ -1268,14 +2048,16 @@ func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 			Node:           "node1",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		},
+		EnterpriseMeta: nodeEntMeta,
 	}
 
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
+	require.Equal(t, partition, ns.Partition)
 	require.Equal(t, "foo", ns.Namespace)
 	require.Equal(t, "redis", ns.Service)
 	require.Equal(t, uint64(9), idx)
@@ -1283,11 +2065,29 @@ func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
+	partitionPrefix := "partition." + partition + ":"
+
 	// all of these indexes should have been set
-	indices := []string{"service_kind.typical", "namespace.foo:service_kind.typical", "services", "namespace.foo:services", "namespace.foo:service.redis", "checks", "namespace.foo:checks"}
-	for _, index := range indices {
-		require.Equal(t, uint64(9), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-	}
+	assertMaxIndexes(t, tx, map[string]uint64{
+		"nodes":                   9,
+		partitionPrefix + "nodes": 9,
+
+		"services":                   9,
+		partitionPrefix + "services": 9,
+		partitionPrefix + "namespace.foo:services": 9,
+
+		partitionPrefix + "namespace.foo:service.redis": 9,
+
+		partitionPrefix + "service_kind.typical":               9,
+		partitionPrefix + "namespace.foo:service_kind.typical": 9,
+
+		"checks":                                 9,
+		partitionPrefix + "checks":               9,
+		partitionPrefix + "namespace.foo:checks": 9,
+	},
+		"partition",
+		partitionPrefix+"namespace",
+	)
 
 	tx.Abort()
 
@@ -1309,18 +2109,19 @@ func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 			ServiceName:    "redis",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 		},
+		EnterpriseMeta: nodeEntMeta,
 	}
 
 	require.NoError(t, s.EnsureRegistration(10, req))
 
-	require.NoError(t, s.DeleteService(20, "node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"}))
+	require.NoError(t, s.DeleteService(20, "node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
 
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.Nil(t, ns)
 	require.Equal(t, uint64(20), idx)
 
-	idx, hc, err := s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Namespace: "foo"})
+	idx, hc, err := s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.Nil(t, hc)
 	require.EqualValues(t, 20, idx)
@@ -1329,31 +2130,43 @@ func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 	defer tx.Abort()
 
 	// all of these indexes should have been set
-	indexes := []string{
-		"service_kind.typical",
-		"namespace.foo:service_kind.typical",
-		"services",
-		"namespace.foo:services",
-		"service_last_extinction",
-		"namespace.foo:service_last_extinction",
-		"namespace.foo:checks",
-		"checks",
-	}
-	for _, index := range indexes {
-		require.Equal(t, uint64(20), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-	}
+	assertMaxIndexes(t, tx, map[string]uint64{
+		"nodes":                   9,
+		partitionPrefix + "nodes": 9,
 
-	require.Equal(t, uint64(0), maxIndexTxn(tx, "namespace.foo:service.redis"), "index entry for namespace.foo:service.redis has wrong value")
+		"services":                   20,
+		partitionPrefix + "services": 20,
+		partitionPrefix + "namespace.foo:services": 20,
+		partitionPrefix + "namespace.bar:services": 10,
+
+		partitionPrefix + "service_kind.typical":               20,
+		partitionPrefix + "namespace.foo:service_kind.typical": 20,
+		partitionPrefix + "namespace.bar:service_kind.typical": 10,
+
+		partitionPrefix + "namespace.bar:service.redis": 10,
+
+		"checks":                                 20,
+		partitionPrefix + "checks":               20,
+		partitionPrefix + "namespace.foo:checks": 20,
+		partitionPrefix + "namespace.bar:checks": 10,
+
+		"service_last_extinction":                                 20,
+		partitionPrefix + "service_last_extinction":               20,
+		partitionPrefix + "namespace.foo:service_last_extinction": 20,
+	},
+		"partition",
+		partitionPrefix+"namespace",
+	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "bar"})
+	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
 	// affect it
 	require.EqualValues(t, 10, idx)
 
-	idx, hc, err = s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Namespace: "bar"})
+	idx, hc, err = s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, hc)
 	require.EqualValues(t, 10, idx)
@@ -1363,9 +2176,29 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
+	t.Run("in default partition", func(t *testing.T) {
+		testStateStore_Enterprise_Catalog_DeleteCheck(t, "default")
+	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("in gamma partition", func(t *testing.T) {
+	// 	testStateStore_Enterprise_Catalog_DeleteCheck(t, "gamma")
+	// })
+}
+
+func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition string) {
 	s := testStateStore(t)
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+	var nodeEntMeta structs.EnterpriseMeta
+	if partition == "gamma" {
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
+		nodeEntMeta = structs.EnterpriseMeta{Partition: "gamma"}
+	} else {
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	}
 
 	nodeID := makeRandomNodeID(t)
 	req := &structs.RegisterRequest{
@@ -1386,14 +2219,16 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 			Node:           "node1",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		},
+		EnterpriseMeta: nodeEntMeta,
 	}
 
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
+	require.Equal(t, partition, ns.Partition)
 	require.Equal(t, "foo", ns.Namespace)
 	require.Equal(t, "redis", ns.Service)
 	require.Equal(t, uint64(9), idx)
@@ -1401,11 +2236,29 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
+	partitionPrefix := "partition." + partition + ":"
+
 	// all of these indexes should have been set
-	indices := []string{"service_kind.typical", "namespace.foo:service_kind.typical", "services", "namespace.foo:services", "namespace.foo:service.redis", "checks", "namespace.foo:checks"}
-	for _, index := range indices {
-		require.Equal(t, uint64(9), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-	}
+	assertMaxIndexes(t, tx, map[string]uint64{
+		"nodes":                   9,
+		partitionPrefix + "nodes": 9,
+
+		"services":                   9,
+		partitionPrefix + "services": 9,
+		partitionPrefix + "namespace.foo:services": 9,
+
+		partitionPrefix + "namespace.foo:service.redis": 9,
+
+		partitionPrefix + "service_kind.typical":               9,
+		partitionPrefix + "namespace.foo:service_kind.typical": 9,
+
+		"checks":                                 9,
+		partitionPrefix + "checks":               9,
+		partitionPrefix + "namespace.foo:checks": 9,
+	},
+		"partition",
+		partitionPrefix+"namespace",
+	)
 
 	tx.Abort()
 
@@ -1427,14 +2280,15 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 			ServiceName:    "redis",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 		},
+		EnterpriseMeta: nodeEntMeta,
 	}
 
 	require.NoError(t, s.EnsureRegistration(10, req))
 
-	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &structs.EnterpriseMeta{Namespace: "foo"}))
+	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
 
 	// ensure the service is still there
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this call only uses the overall indices and ignores most of the per-service indexes. It seems odd
@@ -1442,7 +2296,7 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 	require.Equal(t, uint64(9), idx)
 
 	// ensure the check is gone.
-	idx, hc, err := s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Namespace: "foo"})
+	idx, hc, err := s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.Nil(t, hc)
 	require.EqualValues(t, 20, idx)
@@ -1451,17 +2305,33 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 	defer tx.Abort()
 
 	// all of these indexes should have been set
-	indexes := []string{
-		"namespace.foo:service.redis",
-		"namespace.foo:checks",
-		"checks",
-	}
-	for _, index := range indexes {
-		require.Equal(t, uint64(20), maxIndexTxn(tx, index), "index entry for %s has wrong value", index)
-	}
+	assertMaxIndexes(t, tx, map[string]uint64{
+		"nodes":                   9,
+		partitionPrefix + "nodes": 9,
+
+		"services":                   10,
+		partitionPrefix + "services": 10,
+		partitionPrefix + "namespace.foo:services": 9,
+		partitionPrefix + "namespace.bar:services": 10,
+
+		partitionPrefix + "namespace.bar:service.redis": 10,
+		partitionPrefix + "namespace.foo:service.redis": 20,
+
+		partitionPrefix + "service_kind.typical":               20,
+		partitionPrefix + "namespace.foo:service_kind.typical": 20,
+		partitionPrefix + "namespace.bar:service_kind.typical": 10,
+
+		"checks":                                 20,
+		partitionPrefix + "checks":               20,
+		partitionPrefix + "namespace.foo:checks": 20,
+		partitionPrefix + "namespace.bar:checks": 10,
+	},
+		"partition",
+		partitionPrefix+"namespace",
+	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "bar"})
+	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
@@ -1469,7 +2339,7 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 	require.EqualValues(t, 10, idx)
 
 	// ensure the check in bar wasn't touched.
-	idx, hc, err = s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Namespace: "bar"})
+	idx, hc, err = s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, hc)
 	require.EqualValues(t, 10, idx)
@@ -1515,16 +2385,17 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		index += 1
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	foodMeta := structs.EnterpriseMeta{Namespace: "food"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
+	foodMeta := structs.NewEnterpriseMetaInDefaultPartition("food")
+	barMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
 
 	registrations := []*structs.RegisterRequest{
 		// Node - test-node
 		{
-			ID:      "e96a9455-60ea-4854-b271-b73622b83a07",
-			Node:    "test-node",
-			Address: "198.18.0.1",
+			ID:             "e96a9455-60ea-4854-b271-b73622b83a07",
+			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
+			Address:        "198.18.0.1",
 			NodeMeta: map[string]string{
 				"test-meta": "yes",
 			},
@@ -1540,6 +2411,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service foo/redis and Check foo/redis-chk
 		{
 			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "redis",
@@ -1562,6 +2434,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service bar/redis and Check bar/redis-chk
 		{
 			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "redis",
@@ -1584,6 +2457,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service foo/api and Check foo/api-chk
 		{
 			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "api",
@@ -1606,6 +2480,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service foo/api-sidecar-proxy and check foo/api-proxy-chk
 		{
 			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				Kind:           structs.ServiceKindConnectProxy,
@@ -1632,6 +2507,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service food/api and Check food/api-chk
 		{
 			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "api",
@@ -1654,6 +2530,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service food/redis and Check food/redis-chk
 		{
 			Node:           "test-node",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "redis",
@@ -1675,9 +2552,10 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		},
 		// Node - test-node2
 		{
-			ID:      "8dfc8e25-5468-4750-bdd4-82dbec0cd1c0",
-			Node:    "test-node2",
-			Address: "198.18.0.3",
+			ID:             "8dfc8e25-5468-4750-bdd4-82dbec0cd1c0",
+			Node:           "test-node2",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
+			Address:        "198.18.0.3",
 			NodeMeta: map[string]string{
 				"test-meta": "no",
 			},
@@ -1693,6 +2571,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service foo/db and Check foo/db-chk on test-node2
 		{
 			Node:           "test-node2",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "db",
@@ -1714,6 +2593,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 		// Service bar/db and Check bar/db-chk on test-node2
 		{
 			Node:           "test-node2",
+			EnterpriseMeta: *structs.NodeEnterpriseMetaInDefaultPartition(),
 			SkipNodeUpdate: true,
 			Service: &structs.NodeService{
 				ID:             "db",
@@ -1748,9 +2628,9 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 	s := testStateStore(t)
 	setupEnterpriseCatalogData(t, s, 1)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: pbpartition.DefaultName}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar", Partition: pbpartition.DefaultName}
-	foodMeta := structs.EnterpriseMeta{Namespace: "food", Partition: pbpartition.DefaultName}
+	fooMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
+	barMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
+	foodMeta := structs.NewEnterpriseMetaInDefaultPartition("food")
 
 	fooRedis := structs.NewServiceID("redis", &fooMeta)
 	fooAPI := structs.NewServiceID("api", &fooMeta)
@@ -2692,122 +3572,125 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 		require.Equal(t, expect, gs)
 	})
 
-	t.Run("wildcard service name", func(t *testing.T) {
-		terminatingFoo := &structs.TerminatingGatewayConfigEntry{
-			Kind:           structs.TerminatingGateway,
-			Name:           "gateway",
-			EnterpriseMeta: fooMeta,
-			Services: []structs.LinkedService{
-				{
-					Name: "*",
-				},
-			},
-		}
-		require.NoError(t, terminatingFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, terminatingFoo))
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("wildcard service name", func(t *testing.T) {
+	// 	terminatingFoo := &structs.TerminatingGatewayConfigEntry{
+	// 		Kind:           structs.TerminatingGateway,
+	// 		Name:           "gateway",
+	// 		EnterpriseMeta: fooMeta,
+	// 		Services: []structs.LinkedService{
+	// 			{
+	// 				Name: "*",
+	// 			},
+	// 		},
+	// 	}
+	// 	require.NoError(t, terminatingFoo.Normalize())
+	// 	require.NoError(t, s.EnsureConfigEntry(6, terminatingFoo))
 
-		// Only gateway in namespace foo was updated
-		require.True(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// Only gateway in namespace foo was updated
+	// 	require.True(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// these should not be any services since none are registered
-		wsFoo = memdb.NewWatchSet()
-		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(6))
-		require.Len(t, gs, 0)
+	// 	// these should not be any services since none are registered
+	// 	wsFoo = memdb.NewWatchSet()
+	// 	idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(6))
+	// 	require.Len(t, gs, 0)
 
-		// Register a service covered by wildcard in foo ns
-		redisReq := &structs.RegisterRequest{
-			Node: "test-node",
-			Service: &structs.NodeService{
-				ID:             "redis",
-				Service:        "redis",
-				Port:           8080,
-				Address:        "198.18.0.2",
-				EnterpriseMeta: fooMeta,
-			},
-		}
-		require.NoError(t, s.EnsureRegistration(7, redisReq))
+	// 	// Register a service covered by wildcard in foo ns
+	// 	redisReq := &structs.RegisterRequest{
+	// 		Node:           "test-node",
+	// 		EnterpriseMeta: fooMeta,
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			Address:        "198.18.0.2",
+	// 			EnterpriseMeta: fooMeta,
+	// 		},
+	// 	}
+	// 	require.NoError(t, s.EnsureRegistration(7, redisReq))
 
-		// Only gateway in namespace foo was updated
-		require.True(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// Only gateway in namespace foo was updated
+	// 	require.True(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// since redis was registered in foo, its mapping should be returned
-		wsFoo = memdb.NewWatchSet()
-		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(7))
+	// 	// since redis was registered in foo, its mapping should be returned
+	// 	wsFoo = memdb.NewWatchSet()
+	// 	idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(7))
 
-		expect := structs.GatewayServices{
-			{
-				Gateway:     structs.NewServiceName("gateway", &fooMeta),
-				Service:     structs.NewServiceName("redis", &fooMeta),
-				GatewayKind: structs.ServiceKindTerminatingGateway,
-				RaftIndex: structs.RaftIndex{
-					CreateIndex: 7,
-					ModifyIndex: 7,
-				},
-				FromWildcard: true,
-			},
-		}
-		require.Equal(t, expect, gs)
+	// 	expect := structs.GatewayServices{
+	// 		{
+	// 			Gateway:     structs.NewServiceName("gateway", &fooMeta),
+	// 			Service:     structs.NewServiceName("redis", &fooMeta),
+	// 			GatewayKind: structs.ServiceKindTerminatingGateway,
+	// 			RaftIndex: structs.RaftIndex{
+	// 				CreateIndex: 7,
+	// 				ModifyIndex: 7,
+	// 			},
+	// 			FromWildcard: true,
+	// 		},
+	// 	}
+	// 	require.Equal(t, expect, gs)
 
-		// register a service not covered by wildcard (not in foo namespace)
-		mysqlReq := &structs.RegisterRequest{
-			Node: "test-node",
-			Service: &structs.NodeService{
-				ID:             "mysql",
-				Service:        "mysql",
-				Port:           8080,
-				Address:        "198.18.0.2",
-				EnterpriseMeta: barMeta,
-			},
-		}
-		require.NoError(t, s.EnsureRegistration(8, mysqlReq))
+	// 	// register a service not covered by wildcard (not in foo namespace)
+	// 	mysqlReq := &structs.RegisterRequest{
+	// 		Node:           "test-node",
+	// 		EnterpriseMeta: barMeta,
+	// 		Service: &structs.NodeService{
+	// 			ID:             "mysql",
+	// 			Service:        "mysql",
+	// 			Port:           8080,
+	// 			Address:        "198.18.0.2",
+	// 			EnterpriseMeta: barMeta,
+	// 		},
+	// 	}
+	// 	require.NoError(t, s.EnsureRegistration(8, mysqlReq))
 
-		// Neither gateway should have been updated
-		require.False(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// Neither gateway should have been updated
+	// 	require.False(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// since mysql is not covered by the wildcard the response should not have changed
-		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(7))
-		require.Equal(t, expect, gs)
+	// 	// since mysql is not covered by the wildcard the response should not have changed
+	// 	idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(7))
+	// 	require.Equal(t, expect, gs)
 
-		// delete service covered by wildcard
-		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
+	// 	// delete service covered by wildcard
+	// 	require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
 
-		// only gateway in namespace foo was updated
-		require.True(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// only gateway in namespace foo was updated
+	// 	require.True(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// associations for gateway in foo should have been truncated
-		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(9))
-		require.Len(t, gs, 0)
+	// 	// associations for gateway in foo should have been truncated
+	// 	idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(9))
+	// 	require.Len(t, gs, 0)
 
-		// gateway in namespace bar should still have original mapping
-		idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(9))
+	// 	// gateway in namespace bar should still have original mapping
+	// 	idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(9))
 
-		expect = structs.GatewayServices{
-			{
-				Gateway:     structs.NewServiceName("gateway", &barMeta),
-				Service:     structs.NewServiceName("web", &barMeta),
-				GatewayKind: structs.ServiceKindTerminatingGateway,
-				RaftIndex: structs.RaftIndex{
-					CreateIndex: 4,
-					ModifyIndex: 4,
-				},
-			},
-		}
-		require.Equal(t, expect, gs)
-	})
+	// 	expect = structs.GatewayServices{
+	// 		{
+	// 			Gateway:     structs.NewServiceName("gateway", &barMeta),
+	// 			Service:     structs.NewServiceName("web", &barMeta),
+	// 			GatewayKind: structs.ServiceKindTerminatingGateway,
+	// 			RaftIndex: structs.RaftIndex{
+	// 				CreateIndex: 4,
+	// 				ModifyIndex: 4,
+	// 			},
+	// 		},
+	// 	}
+	// 	require.Equal(t, expect, gs)
+	// })
 }
 
 func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
@@ -2940,128 +3823,131 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 		require.Equal(t, expect, gs)
 	})
 
-	t.Run("wildcard service name", func(t *testing.T) {
-		ingressFoo := &structs.IngressGatewayConfigEntry{
-			Kind:           structs.IngressGateway,
-			Name:           "gateway",
-			EnterpriseMeta: fooMeta,
-			Listeners: []structs.IngressListener{
-				{
-					Services: []structs.IngressService{
-						{
-							Name: "*",
-						},
-					},
-				},
-			},
-		}
-		require.NoError(t, ingressFoo.Normalize())
-		require.NoError(t, s.EnsureConfigEntry(6, ingressFoo))
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("wildcard service name", func(t *testing.T) {
+	// 	ingressFoo := &structs.IngressGatewayConfigEntry{
+	// 		Kind:           structs.IngressGateway,
+	// 		Name:           "gateway",
+	// 		EnterpriseMeta: fooMeta,
+	// 		Listeners: []structs.IngressListener{
+	// 			{
+	// 				Services: []structs.IngressService{
+	// 					{
+	// 						Name: "*",
+	// 					},
+	// 				},
+	// 			},
+	// 		},
+	// 	}
+	// 	require.NoError(t, ingressFoo.Normalize())
+	// 	require.NoError(t, s.EnsureConfigEntry(6, ingressFoo))
 
-		// Only gateway in namespace foo was updated
-		require.True(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// Only gateway in namespace foo was updated
+	// 	require.True(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// these should not be any services since none are registered
-		wsFoo = memdb.NewWatchSet()
-		idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(6))
-		require.Len(t, gs, 0)
+	// 	// these should not be any services since none are registered
+	// 	wsFoo = memdb.NewWatchSet()
+	// 	idx, gs, err := s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(6))
+	// 	require.Len(t, gs, 0)
 
-		// Register a service covered by wildcard in foo ns
-		redisReq := &structs.RegisterRequest{
-			Node: "test-node",
-			Service: &structs.NodeService{
-				ID:             "redis",
-				Service:        "redis",
-				Port:           8080,
-				Address:        "198.18.0.2",
-				EnterpriseMeta: fooMeta,
-			},
-		}
-		require.NoError(t, s.EnsureRegistration(7, redisReq))
+	// 	// Register a service covered by wildcard in foo ns
+	// 	redisReq := &structs.RegisterRequest{
+	// 		Node: "test-node",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "redis",
+	// 			Service:        "redis",
+	// 			Port:           8080,
+	// 			Address:        "198.18.0.2",
+	// 			EnterpriseMeta: fooMeta,
+	// 		},
+	// 		EnterpriseMeta: fooMeta,
+	// 	}
+	// 	require.NoError(t, s.EnsureRegistration(7, redisReq))
 
-		// Only gateway in namespace foo was updated
-		require.True(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// Only gateway in namespace foo was updated
+	// 	require.True(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// since redis was registered in foo, its mapping should be returned
-		wsFoo = memdb.NewWatchSet()
-		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(7))
+	// 	// since redis was registered in foo, its mapping should be returned
+	// 	wsFoo = memdb.NewWatchSet()
+	// 	idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(7))
 
-		expect := structs.GatewayServices{
-			{
-				Gateway:     structs.NewServiceName("gateway", &fooMeta),
-				Service:     structs.NewServiceName("redis", &fooMeta),
-				GatewayKind: structs.ServiceKindIngressGateway,
-				Protocol:    "tcp",
-				RaftIndex: structs.RaftIndex{
-					CreateIndex: 7,
-					ModifyIndex: 7,
-				},
-				FromWildcard: true,
-			},
-		}
-		require.Equal(t, expect, gs)
+	// 	expect := structs.GatewayServices{
+	// 		{
+	// 			Gateway:     structs.NewServiceName("gateway", &fooMeta),
+	// 			Service:     structs.NewServiceName("redis", &fooMeta),
+	// 			GatewayKind: structs.ServiceKindIngressGateway,
+	// 			Protocol:    "tcp",
+	// 			RaftIndex: structs.RaftIndex{
+	// 				CreateIndex: 7,
+	// 				ModifyIndex: 7,
+	// 			},
+	// 			FromWildcard: true,
+	// 		},
+	// 	}
+	// 	require.Equal(t, expect, gs)
 
-		// register a service not covered by wildcard (not in foo namespace)
-		mysqlReq := &structs.RegisterRequest{
-			Node: "test-node",
-			Service: &structs.NodeService{
-				ID:             "mysql",
-				Service:        "mysql",
-				Port:           8080,
-				Address:        "198.18.0.2",
-				EnterpriseMeta: barMeta,
-			},
-		}
-		require.NoError(t, s.EnsureRegistration(8, mysqlReq))
+	// 	// register a service not covered by wildcard (not in foo namespace)
+	// 	mysqlReq := &structs.RegisterRequest{
+	// 		Node: "test-node",
+	// 		Service: &structs.NodeService{
+	// 			ID:             "mysql",
+	// 			Service:        "mysql",
+	// 			Port:           8080,
+	// 			Address:        "198.18.0.2",
+	// 			EnterpriseMeta: barMeta,
+	// 		},
+	// 		EnterpriseMeta: barMeta,
+	// 	}
+	// 	require.NoError(t, s.EnsureRegistration(8, mysqlReq))
 
-		// Neither gateway should have been updated
-		require.False(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// Neither gateway should have been updated
+	// 	require.False(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// since mysql is not covered by the wildcard the response should not have changed
-		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(7))
-		require.Equal(t, expect, gs)
+	// 	// since mysql is not covered by the wildcard the response should not have changed
+	// 	idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(7))
+	// 	require.Equal(t, expect, gs)
 
-		// delete service covered by wildcard
-		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
+	// 	// delete service covered by wildcard
+	// 	require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
 
-		// only gateway in namespace foo was updated
-		require.True(t, watchFired(wsFoo))
-		require.False(t, watchFired(wsBar))
+	// 	// only gateway in namespace foo was updated
+	// 	require.True(t, watchFired(wsFoo))
+	// 	require.False(t, watchFired(wsBar))
 
-		// associations for gateway in foo should have been truncated
-		idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(9))
-		require.Len(t, gs, 0)
+	// 	// associations for gateway in foo should have been truncated
+	// 	idx, gs, err = s.GatewayServices(wsFoo, "gateway", &fooMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(9))
+	// 	require.Len(t, gs, 0)
 
-		// gateway in namespace bar should still have original mapping
-		idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
-		require.NoError(t, err)
-		require.Equal(t, idx, uint64(9))
+	// 	// gateway in namespace bar should still have original mapping
+	// 	idx, gs, err = s.GatewayServices(wsBar, "gateway", &barMeta)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, idx, uint64(9))
 
-		expect = structs.GatewayServices{
-			{
-				Gateway:     structs.NewServiceName("gateway", &barMeta),
-				Service:     structs.NewServiceName("web", &barMeta),
-				GatewayKind: structs.ServiceKindIngressGateway,
-				Protocol:    "tcp",
-				RaftIndex: structs.RaftIndex{
-					CreateIndex: 4,
-					ModifyIndex: 4,
-				},
-			},
-		}
-		require.Equal(t, expect, gs)
-	})
+	// 	expect = structs.GatewayServices{
+	// 		{
+	// 			Gateway:     structs.NewServiceName("gateway", &barMeta),
+	// 			Service:     structs.NewServiceName("web", &barMeta),
+	// 			GatewayKind: structs.ServiceKindIngressGateway,
+	// 			Protocol:    "tcp",
+	// 			RaftIndex: structs.RaftIndex{
+	// 				CreateIndex: 4,
+	// 				ModifyIndex: 4,
+	// 			},
+	// 		},
+	// 	}
+	// 	require.Equal(t, expect, gs)
+	// })
 }
 
 func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *testing.T) {

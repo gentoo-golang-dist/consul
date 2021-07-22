@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 // addNamespaceIndex prepends a namespaceIndex to the slice of indexes.
@@ -92,9 +93,46 @@ func indexWithEnterpriseIndexable(
 	}
 }
 
+func indexWithEnterpriseIndexableNoNamespace(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([]byte, error) {
+	return func(raw interface{}) ([]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		ap := e.PartitionOrDefault()
+		b := newIndexBuilder(len(v) + len(ap) + 1)
+		b.String(ap)
+		b.Raw(v)
+		return b.Bytes(), nil
+	}
+}
+
 func validateNotWildcardNamespace(e enterpriseIndexable) error {
 	if e.NamespaceOrDefault() == pbnamespace.WildcardName {
 		return fmt.Errorf("cannot query using wildcard namespace")
+	}
+	return nil
+}
+
+func validateNotWildcardPartition(e enterpriseIndexable) error {
+	// TODO(partitions): use this more?
+	if e.PartitionOrDefault() == pbpartition.WildcardName {
+		return fmt.Errorf("cannot query using wildcard partition")
 	}
 	return nil
 }

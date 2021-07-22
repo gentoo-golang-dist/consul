@@ -177,6 +177,7 @@ func partitionReadTxn(tx ReadTxn, name string) (uint64, *pbpartition.AdminPartit
 	return existing.ModifyIndex, existing, nil
 }
 
+// TODO(partitions): should this pick up a watchset argumetn
 func partitionListTxn(tx ReadTxn) (uint64, []*pbpartition.AdminPartition, error) {
 	iter, err := tx.Get(tablePartition, indexID)
 	if err != nil {

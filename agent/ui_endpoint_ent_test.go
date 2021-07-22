@@ -9,9 +9,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/require"
 )
 
 func TestInternalEndpoints_Enterprise(t *testing.T) {
@@ -41,204 +42,248 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 		return req, httptest.NewRecorder()
 	}
 
-	t.Run("node-dump", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/internal/ui/nodes")
-		addQueryParam(req, "ns", "foo")
+	getServiceIDs := func(v interface{}) []structs.ServiceID {
+		var actual []structs.ServiceID
 
-		raw, err := a.srv.UINodes(resp, req)
-		require.NoError(t, err)
+		switch services := v.(type) {
+		case []*ServiceListingSummary:
+			for _, svc := range services {
+				actual = append(actual, structs.NewServiceID(svc.Name, &svc.EnterpriseMeta))
+			}
+		case []*structs.NodeService:
+			for _, svc := range services {
+				actual = append(actual, svc.CompoundServiceID())
+			}
+		default:
+			t.Fatalf("unexpected request type %T", v)
+		}
 
-		nodes, ok := raw.(structs.NodeDump)
-		require.True(t, ok)
-		require.Len(t, nodes, 2)
+		return actual
+	}
 
-		nodeMap := make(map[string]*structs.NodeInfo)
+	// getNode pulls a single node out of the provided info map; this is NOT
+	// checking partitions since the test data already uses cross-partition
+	// unique names for simplicity
+	getNode := func(nodes []*structs.NodeInfo, name string) *structs.NodeInfo {
 		for _, node := range nodes {
-			nodeMap[node.Node] = node
+			if node.Node == name {
+				return node
+			}
 		}
+		return nil
+	}
 
-		require.Contains(t, nodeMap, "test-node")
-		require.Contains(t, nodeMap, a.Config.NodeName)
-
-		// the test agents node doesn't have any services in
-		// the foo namespace
-		require.Empty(t, nodeMap[a.Config.NodeName].Services)
-
-		// foo/web, foo/api, foo/api-sidecar-proxy
-		require.Len(t, nodeMap["test-node"].Services, 3)
-
-		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-		}
-
-		var actual []structs.ServiceID
-		for _, svc := range nodeMap["test-node"].Services {
-			actual = append(actual, svc.CompoundServiceID())
-		}
-
-		require.ElementsMatch(t, expected, actual)
-	})
-
-	t.Run("node-dump-multi-ns", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/internal/ui/nodes")
-		addQueryParam(req, "ns", "*")
-
-		raw, err := a.srv.UINodes(resp, req)
-		require.NoError(t, err)
-
-		nodes, ok := raw.(structs.NodeDump)
-		require.True(t, ok)
-		require.Len(t, nodes, 2)
-
-		nodeMap := make(map[string]*structs.NodeInfo)
-		for _, node := range nodes {
-			nodeMap[node.Node] = node
-		}
-
-		require.Contains(t, nodeMap, "test-node")
-		require.Contains(t, nodeMap, a.Config.NodeName)
-
-		// the test agents should have the "consul" service in
-		// the default namespace
-		require.Len(t, nodeMap[a.Config.NodeName].Services, 1)
-
-		// foo/web, foo/api, foo/api-sidecar-proxy, bar/web
-		require.Len(t, nodeMap["test-node"].Services, 6)
-
-		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
-			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
-		}
-
-		var actual []structs.ServiceID
-		for _, svc := range nodeMap["test-node"].Services {
-			actual = append(actual, svc.CompoundServiceID())
-		}
-
-		require.ElementsMatch(t, expected, actual)
-	})
-
-	t.Run("node-info", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/internal/ui/node/test-node")
-		addQueryParam(req, "ns", "foo")
-
-		raw, err := a.srv.UINodeInfo(resp, req)
-		require.NoError(t, err)
-
-		info, ok := raw.(*structs.NodeInfo)
-		require.True(t, ok)
-
-		require.Equal(t, "test-node", info.Node)
-
-		// foo/web, foo/api, foo/api-sidecar-proxy, bar/web
-		require.Len(t, info.Services, 3)
-
-		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-		}
-
-		var actual []structs.ServiceID
-		for _, svc := range info.Services {
-			actual = append(actual, svc.CompoundServiceID())
-		}
-
-		require.ElementsMatch(t, expected, actual)
-	})
-
-	t.Run("node-info-multi-ns", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/internal/ui/node/test-node")
-		addQueryParam(req, "ns", "*")
-
-		raw, err := a.srv.UINodeInfo(resp, req)
-		require.NoError(t, err)
-
-		info, ok := raw.(*structs.NodeInfo)
-		require.True(t, ok)
-		require.True(t, ok)
-
-		require.Equal(t, "test-node", info.Node)
-
-		// foo/web, foo/api, foo/api-sidecar-proxy, bar/web
-		require.Len(t, info.Services, 6)
-
-		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
-			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
-		}
-
-		var actual []structs.ServiceID
-		for _, svc := range info.Services {
-			actual = append(actual, svc.CompoundServiceID())
-		}
-
-		require.ElementsMatch(t, expected, actual)
-	})
-
-	t.Run("service-dump", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/internal/ui/services")
-		addQueryParam(req, "ns", "foo")
-
-		raw, err := a.srv.UIServices(resp, req)
-		require.NoError(t, err)
-
-		services, ok := raw.([]*ServiceListingSummary)
-		require.True(t, ok)
-
-		require.Len(t, services, 3)
-
-		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-		}
-
-		var actual []structs.ServiceID
+	// keepInNamespace filters ServiceIDs and retains just the ones in the specified namespace
+	keepInNamespace := func(services []structs.ServiceID, ns string) []structs.ServiceID {
+		var out []structs.ServiceID
 		for _, svc := range services {
-			actual = append(actual, structs.NewServiceID(svc.Name, &svc.EnterpriseMeta))
+			if svc.NamespaceOrDefault() == ns {
+				out = append(out, svc)
+			}
 		}
+		return out
+	}
 
-		require.ElementsMatch(t, expected, actual)
-	})
+	expectedPartitionTestInfo := map[string]struct {
+		Nodes    map[string][]structs.ServiceID
+		Services []structs.ServiceID
+	}{
+		"default": {
+			Nodes: map[string][]structs.ServiceID{
+				"test-node": {
+					structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+					structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+					structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+					structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
+				},
+				a.Config.NodeName: {
+					structs.NewServiceID("consul", nil),
+				},
+			},
+			Services: []structs.ServiceID{
+				structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
+				structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
+				structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+				structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
+				structs.NewServiceID("consul", nil),
+			},
+		},
+		// TODO(partitions): re-enable with streaming event PR
+		// "a": {
+		// 	Nodes: map[string][]structs.ServiceID{
+		// 		"test-node-two": {
+		// 			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+		// 			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+		// 		},
+		// 	},
+		// 	Services: []structs.ServiceID{
+		// 		structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+		// 		structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+		// 	},
+		// },
+	}
 
-	t.Run("service-dump-multi-ns", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/internal/ui/services")
-		addQueryParam(req, "ns", "*")
+	for partition, testInfo := range expectedPartitionTestInfo {
+		t.Run(partition+" partition", func(t *testing.T) {
+			t.Run("node-dump", func(t *testing.T) {
+				req, resp := newTestRequest(t, "/v1/internal/ui/nodes")
+				addQueryParam(req, "partition", partition)
+				addQueryParam(req, "ns", "foo")
 
-		raw, err := a.srv.UIServices(resp, req)
-		require.NoError(t, err)
+				raw, err := a.srv.UINodes(resp, req)
+				require.NoError(t, err)
 
-		services, ok := raw.([]*ServiceListingSummary)
-		require.True(t, ok)
+				nodes, ok := raw.(structs.NodeDump)
+				require.True(t, ok)
+				require.Len(t, nodes, len(testInfo.Nodes))
 
-		require.Len(t, services, 5)
+				// Check that all of the expected nodes are present.
+				for nodeName, expectedServices := range testInfo.Nodes {
+					gotNode := getNode(nodes, nodeName)
+					require.NotNil(t, gotNode)
 
-		expected := []structs.ServiceID{
-			structs.ConsulCompoundServiceID,
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-		}
+					expected := keepInNamespace(expectedServices, "foo")
 
-		var actual []structs.ServiceID
-		for _, svc := range services {
-			actual = append(actual, structs.NewServiceID(svc.Name, &svc.EnterpriseMeta))
-		}
+					require.Len(t, gotNode.Services, len(expected))
 
-		require.ElementsMatch(t, expected, actual)
-	})
+					actual := getServiceIDs(gotNode.Services)
+					require.ElementsMatch(t, expected, actual)
+				}
+			})
+
+			t.Run("node-dump-multi-ns", func(t *testing.T) {
+				req, resp := newTestRequest(t, "/v1/internal/ui/nodes")
+				addQueryParam(req, "partition", partition)
+				addQueryParam(req, "ns", "*")
+
+				raw, err := a.srv.UINodes(resp, req)
+				require.NoError(t, err)
+
+				nodes, ok := raw.(structs.NodeDump)
+				require.True(t, ok)
+				require.Len(t, nodes, len(testInfo.Nodes))
+
+				for nodeName, expectedServices := range testInfo.Nodes {
+					gotNode := getNode(nodes, nodeName)
+					require.NotNil(t, gotNode)
+
+					require.Len(t, gotNode.Services, len(expectedServices))
+
+					actual := getServiceIDs(gotNode.Services)
+					require.ElementsMatch(t, expectedServices, actual)
+				}
+			})
+
+			// Test the node info endpoint.
+			for nodeName, expectedServices := range testInfo.Nodes {
+				t.Run("node "+nodeName, func(t *testing.T) {
+					if partition != "default" {
+						t.Run("node-info-without-request-parameter", func(t *testing.T) {
+							req, resp := newTestRequest(t, "/v1/internal/ui/node/"+nodeName)
+							addQueryParam(req, "ns", "foo")
+
+							raw, err := a.srv.UINodeInfo(resp, req)
+							require.NoError(t, err)
+
+							_, ok := raw.(*structs.NodeInfo)
+							require.False(t, ok)
+						})
+
+						t.Run("node-info-multi-ns-without-request-parameter", func(t *testing.T) {
+							req, resp := newTestRequest(t, "/v1/internal/ui/node/"+nodeName)
+							addQueryParam(req, "ns", "*")
+
+							raw, err := a.srv.UINodeInfo(resp, req)
+							require.NoError(t, err)
+
+							_, ok := raw.(*structs.NodeInfo)
+							require.False(t, ok)
+						})
+					}
+
+					t.Run("node-info", func(t *testing.T) {
+						req, resp := newTestRequest(t, "/v1/internal/ui/node/"+nodeName)
+						addQueryParam(req, "partition", partition)
+						addQueryParam(req, "ns", "foo")
+
+						raw, err := a.srv.UINodeInfo(resp, req)
+						require.NoError(t, err)
+
+						info, ok := raw.(*structs.NodeInfo)
+						require.True(t, ok)
+
+						require.Equal(t, partition, info.Partition)
+						require.Equal(t, nodeName, info.Node)
+
+						expected := keepInNamespace(expectedServices, "foo")
+
+						require.Len(t, info.Services, len(expected))
+
+						actual := getServiceIDs(info.Services)
+						require.ElementsMatch(t, expected, actual)
+					})
+
+					t.Run("node-info-multi-ns", func(t *testing.T) {
+						req, resp := newTestRequest(t, "/v1/internal/ui/node/"+nodeName)
+						addQueryParam(req, "partition", partition)
+						addQueryParam(req, "ns", "*")
+
+						raw, err := a.srv.UINodeInfo(resp, req)
+						require.NoError(t, err)
+
+						info, ok := raw.(*structs.NodeInfo)
+						require.True(t, ok)
+
+						require.Equal(t, partition, info.Partition)
+						require.Equal(t, nodeName, info.Node)
+
+						expected := expectedServices
+
+						require.Len(t, info.Services, len(expected))
+
+						actual := getServiceIDs(info.Services)
+						require.ElementsMatch(t, expected, actual)
+					})
+				})
+			}
+
+			t.Run("service-dump", func(t *testing.T) {
+				req, resp := newTestRequest(t, "/v1/internal/ui/services")
+				addQueryParam(req, "partition", partition)
+				addQueryParam(req, "ns", "foo")
+
+				raw, err := a.srv.UIServices(resp, req)
+				require.NoError(t, err)
+
+				services, ok := raw.([]*ServiceListingSummary)
+				require.True(t, ok)
+
+				expected := keepInNamespace(testInfo.Services, "foo")
+				require.Len(t, services, len(expected))
+
+				actual := getServiceIDs(services)
+				require.ElementsMatch(t, expected, actual)
+			})
+
+			t.Run("service-dump-multi-ns", func(t *testing.T) {
+				req, resp := newTestRequest(t, "/v1/internal/ui/services")
+				addQueryParam(req, "partition", partition)
+				addQueryParam(req, "ns", "*")
+
+				raw, err := a.srv.UIServices(resp, req)
+				require.NoError(t, err)
+
+				services, ok := raw.([]*ServiceListingSummary)
+				require.True(t, ok)
+
+				expected := testInfo.Services
+				require.Len(t, services, len(expected))
+
+				actual := getServiceIDs(services)
+				require.ElementsMatch(t, expected, actual)
+			})
+		})
+	}
 }
 
 func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {

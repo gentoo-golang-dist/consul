@@ -9,13 +9,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/go-msgpack/codec"
+	"github.com/hashicorp/raft"
+
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/hashicorp/raft"
 )
 
 func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
@@ -309,6 +310,8 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 }
 
 func TestFSM_SnapshotRestore_Ent(t *testing.T) {
+	// TODO(partitions): actually test restoring partitioned and namespaced data
+
 	req := require.New(t)
 	logger := testutil.Logger(t)
 	fsm, err := New(nil, logger)
