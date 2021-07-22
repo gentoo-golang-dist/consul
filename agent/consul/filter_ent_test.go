@@ -17,12 +17,12 @@ func TestFilter_Enterprise_DirEnt(t *testing.T) {
 	aclR, _ := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
 
 	in := structs.DirEntries{
-		&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
-		&structs.DirEntry{Key: "foo/priv/nope", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
-		&structs.DirEntry{Key: "foo/other", EnterpriseMeta: structs.NewEnterpriseMeta("bar")},
-		&structs.DirEntry{Key: "zoo", EnterpriseMeta: structs.NewEnterpriseMeta("bar")},
+		&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo")},
+		&structs.DirEntry{Key: "foo/priv/nope", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo")},
+		&structs.DirEntry{Key: "foo/other", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("bar")},
+		&structs.DirEntry{Key: "zoo", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("bar")},
 	}
-	expected := structs.DirEntries{&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")}}
+	expected := structs.DirEntries{&structs.DirEntry{Key: "foo/test", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo")}}
 
 	out := FilterDirEnt(aclR, in)
 	require.Equal(t, expected, out)
@@ -33,8 +33,8 @@ func TestFilter_Enterprise_TxnResults(t *testing.T) {
 	policy, _ := acl.NewPolicyFromSource("", 0, testFilterRulesEnt, acl.SyntaxCurrent, nil, &acl.EnterprisePolicyMeta{Namespace: "foo"})
 	aclR, _ := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
 
-	fooMeta := structs.NewEnterpriseMeta("foo")
-	barMeta := structs.NewEnterpriseMeta("bar")
+	fooMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
+	barMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
 
 	in := structs.TxnResults{
 		&structs.TxnResult{KV: &structs.DirEntry{Key: "foo/test", EnterpriseMeta: fooMeta}},

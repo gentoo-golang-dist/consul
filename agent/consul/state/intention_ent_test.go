@@ -22,7 +22,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		// Querying with no results returns nil.
 		ws := memdb.NewWatchSet()
-		idx, res, fromConfig, err := s.Intentions(ws, structs.WildcardEnterpriseMeta())
+		idx, res, fromConfig, err := s.Intentions(ws, structs.WildcardEnterpriseMetaInDefaultPartition())
 		require.NoError(t, err)
 		require.Equal(t, !legacy, fromConfig)
 		require.Nil(t, res)
@@ -203,7 +203,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 				cmpIntention(testIntention("*", "*", "*", "*")),
 			}
 
-			entMeta := structs.WildcardEnterpriseMeta()
+			entMeta := structs.WildcardEnterpriseMetaInDefaultPartition()
 			listAndCompare(t, entMeta, expected)
 		})
 

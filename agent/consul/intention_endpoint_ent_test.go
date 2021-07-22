@@ -153,7 +153,7 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 		req := &structs.IntentionListRequest{
 			Datacenter:     "dc1",
 			QueryOptions:   structs.QueryOptions{Token: token},
-			EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+			EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 		}
 
 		var resp structs.IndexedIntentions

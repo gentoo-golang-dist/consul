@@ -764,7 +764,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 
 		meta, err := s.ValidateRegisterRequest(req)
 		require.NoError(t, err)
-		require.Equal(t, structs.DefaultEnterpriseMeta(), meta)
+		require.Equal(t, structs.DefaultEnterpriseMetaInDefaultPartition(), meta)
 	})
 
 }
@@ -1534,7 +1534,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 				Node:           "test-node",
 				Type:           "ttl",
 				Status:         "passing",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 		},
 		// Service foo/redis and Check foo/redis-chk
@@ -1687,7 +1687,7 @@ func setupEnterpriseCatalogData(t *testing.T, s *Store, index uint64) {
 				Node:           "test-node2",
 				Type:           "ttl",
 				Status:         "passing",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 		},
 		// Service foo/db and Check foo/db-chk on test-node2
@@ -1765,8 +1765,8 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 	fooAPICheck := structs.NewCheckID("api-chk", &fooMeta)
 	fooAPIProxyCheck := structs.NewCheckID("api-proxy-chk", &fooMeta)
 	barRedisCheck := structs.NewCheckID("redis-chk", &barMeta)
-	nodeCheck := structs.NewCheckID("test-node-chk", structs.DefaultEnterpriseMeta())
-	nodeCheck2 := structs.NewCheckID("test-node2-chk", structs.DefaultEnterpriseMeta())
+	nodeCheck := structs.NewCheckID("test-node-chk", structs.DefaultEnterpriseMetaInDefaultPartition())
+	nodeCheck2 := structs.NewCheckID("test-node2-chk", structs.DefaultEnterpriseMetaInDefaultPartition())
 	foodRedisCheck := structs.NewCheckID("redis-chk", &foodMeta)
 	foodAPICheck := structs.NewCheckID("api-chk", &foodMeta)
 	fooDBCheck := structs.NewCheckID("db-chk", &fooMeta)
@@ -1776,7 +1776,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("Services", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.Services(nil, structs.WildcardEnterpriseMeta())
+			_, _, err := s.Services(nil, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list all services with the wildcard namespace")
 		})
@@ -1794,7 +1794,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServicesByNodeMeta", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServicesByNodeMeta(nil, testMetaFilter, structs.WildcardEnterpriseMeta())
+			_, _, err := s.ServicesByNodeMeta(nil, testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list all services with the wildcard namespace")
 		})
@@ -1821,7 +1821,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ConnectServiceNodes", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ConnectServiceNodes(nil, "api", structs.WildcardEnterpriseMeta())
+			_, _, err := s.ConnectServiceNodes(nil, "api", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -1837,7 +1837,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceNodes", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceNodes(nil, "api", structs.WildcardEnterpriseMeta())
+			_, _, err := s.ServiceNodes(nil, "api", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -1853,7 +1853,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceTagNodes", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, structs.WildcardEnterpriseMeta())
+			_, _, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -1869,7 +1869,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceAddressNodes", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", structs.WildcardEnterpriseMeta())
+			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, services, 3)
 
@@ -1908,7 +1908,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeService", func(t *testing.T) {
 		t.Run("wildcard-no-service-found", func(t *testing.T) {
-			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMeta())
+			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -1923,7 +1923,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeServices", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.NodeServices(nil, "test-node", structs.WildcardEnterpriseMeta())
+			_, _, err := s.NodeServices(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list services by node with the wildcard namespace")
 		})
@@ -1941,7 +1941,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeServiceList", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, services, err := s.NodeServiceList(nil, "test-node", structs.WildcardEnterpriseMeta())
+			_, services, err := s.NodeServiceList(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.NotNil(t, services)
 			require.Len(t, services.Services, 6)
@@ -1989,7 +1989,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeCheck", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, check, err := s.NodeCheck("test-node", "redis-chk", structs.WildcardEnterpriseMeta())
+			_, check, err := s.NodeCheck("test-node", "redis-chk", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Nil(t, check)
 		})
@@ -2005,7 +2005,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeChecks", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, checks, err := s.NodeChecks(nil, "test-node", structs.WildcardEnterpriseMeta())
+			_, checks, err := s.NodeChecks(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, checks, 7)
 
@@ -2054,7 +2054,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceChecks", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceChecks(nil, "redis", structs.WildcardEnterpriseMeta())
+			_, _, err := s.ServiceChecks(nil, "redis", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -2070,7 +2070,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceChecksByNodeMeta", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, structs.WildcardEnterpriseMeta())
+			_, _, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -2086,7 +2086,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ChecksInState", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, checks, err := s.ChecksInState(nil, "any", structs.WildcardEnterpriseMeta())
+			_, checks, err := s.ChecksInState(nil, "any", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, checks, 10)
 
@@ -2153,7 +2153,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ChecksInStateByNodeMeta", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, structs.WildcardEnterpriseMeta())
+			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, checks, 7)
 
@@ -2195,7 +2195,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("CheckServiceNodes", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, _, err := s.CheckServiceNodes(nil, "redis", structs.WildcardEnterpriseMeta())
+			_, _, err := s.CheckServiceNodes(nil, "redis", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -2224,7 +2224,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("CheckServiceTagNodes", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, _, err := s.CheckServiceTagNodes(nil, "redis", []string{"connect"}, structs.WildcardEnterpriseMeta())
+			_, _, err := s.CheckServiceTagNodes(nil, "redis", []string{"connect"}, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
@@ -2253,7 +2253,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeInfo", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMeta())
+			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, infos, 1)
 			info := infos[0]
@@ -2324,7 +2324,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeDump", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMeta())
+			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, infos, 1)
 			info := infos[0]
@@ -2394,7 +2394,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceDump", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, nodes, err := s.ServiceDump(nil, "", false, structs.WildcardEnterpriseMeta())
+			_, nodes, err := s.ServiceDump(nil, "", false, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, nodes, 8)
 
@@ -2450,7 +2450,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("wildcard-kind", func(t *testing.T) {
-			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindTypical, true, structs.WildcardEnterpriseMeta())
+			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindTypical, true, structs.WildcardEnterpriseMetaInDefaultPartition())
 			require.NoError(t, err)
 			require.Len(t, nodes, 7)
 
@@ -3072,7 +3072,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 
@@ -3238,7 +3238,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 
@@ -3400,7 +3400,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 

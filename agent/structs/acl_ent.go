@@ -305,5 +305,5 @@ func (id *MSPTokenIdentity) IsLocal() bool {
 }
 
 func (id *MSPTokenIdentity) EnterpriseMetadata() *EnterpriseMeta {
-	return DefaultEnterpriseMeta()
+	return DefaultEnterpriseMetaInDefaultPartition()
 }

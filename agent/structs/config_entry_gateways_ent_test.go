@@ -9,7 +9,7 @@ import (
 )
 
 func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
-	defaultMeta := DefaultEnterpriseMeta()
+	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
 	customMeta := EnterpriseMeta{Namespace: "custom"}
 	otherMeta := EnterpriseMeta{Namespace: "other"}
 
@@ -375,7 +375,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 }
 
 func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
-	defaultMeta := DefaultEnterpriseMeta()
+	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
 	customMeta := EnterpriseMeta{Namespace: "custom"}
 	otherMeta := EnterpriseMeta{Namespace: "other"}
 
@@ -530,10 +530,10 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Services: []LinkedService{
 					{
 						Name:           "foo",
-						EnterpriseMeta: *DefaultEnterpriseMeta(),
+						EnterpriseMeta: *DefaultEnterpriseMetaInDefaultPartition(),
 					},
 				},
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
+				EnterpriseMeta: *DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			normalizeOnly: true,
 		},
@@ -606,7 +606,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 						EnterpriseMeta: EnterpriseMeta{Namespace: "lowercase"},
 					},
 				},
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
+				EnterpriseMeta: *DefaultEnterpriseMetaInDefaultPartition(),
 			},
 			normalizeOnly: true,
 		},

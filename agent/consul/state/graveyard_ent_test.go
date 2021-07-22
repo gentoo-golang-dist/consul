@@ -236,8 +236,8 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 
 	// Verify the dump, which should be ordered by key.
 	expected := []*Tombstone{
-		{Key: "foo/bar/baz", Index: 5, EnterpriseMeta: *structs.DefaultEnterpriseMeta()},
-		{Key: "some/other/path", Index: 9, EnterpriseMeta: *structs.DefaultEnterpriseMeta()},
+		{Key: "foo/bar/baz", Index: 5, EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition()},
+		{Key: "some/other/path", Index: 9, EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition()},
 		{Key: "foo/bar/baz", Index: 8, EnterpriseMeta: fooMeta},
 		{Key: "foo/in/the/house", Index: 2, EnterpriseMeta: fooMeta},
 	}

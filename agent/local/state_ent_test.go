@@ -1247,7 +1247,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 
 	// Verify that we are in sync
 	var checks structs.IndexedHealthChecks
-	req.EnterpriseMeta = *structs.DefaultEnterpriseMeta()
+	req.EnterpriseMeta = *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)

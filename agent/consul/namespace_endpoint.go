@@ -138,7 +138,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 	if req.Namespace.ACLs != nil {
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
-			_, policy, err := store.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMeta())
+			_, policy, err := store.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
 			}
@@ -157,7 +157,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
 
 		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
-			_, role, err := store.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMeta())
+			_, role, err := store.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
 			}

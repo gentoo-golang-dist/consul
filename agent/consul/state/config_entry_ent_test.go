@@ -42,7 +42,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		entry := &structs.ServiceConfigEntry{
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		}
 		err := s.EnsureConfigEntry(0, entry)
 		require.NoError(t, err)
@@ -53,7 +53,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		expected := &structs.ServiceConfigEntry{
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
-			EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		}
 		require.Equal(t, expected, result)
 	})
@@ -147,7 +147,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.ProxyConfigEntry{
 				Kind:           structs.ProxyDefaults,
 				Name:           structs.ProxyConfigGlobal,
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 			},
 			false,
 		},
@@ -155,7 +155,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.ServiceConfigEntry{
 				Kind:           structs.ServiceDefaults,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 			},
 			false,
 		},
@@ -163,7 +163,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.ServiceResolverConfigEntry{
 				Kind:           structs.ServiceResolver,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 			},
 			false,
 		},
@@ -171,7 +171,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.ServiceSplitterConfigEntry{
 				Kind:           structs.ServiceSplitter,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 				Splits: []structs.ServiceSplit{
 					{Weight: 100},
 				},
@@ -182,7 +182,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.ServiceRouterConfigEntry{
 				Kind:           structs.ServiceRouter,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 				Routes: []structs.ServiceRoute{
 					{
 						Match: &structs.ServiceRouteMatch{
@@ -202,7 +202,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.IngressGatewayConfigEntry{
 				Kind:           structs.IngressGateway,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 				Listeners: []structs.IngressListener{
 					{
 						Port:     8080,
@@ -219,7 +219,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.TerminatingGatewayConfigEntry{
 				Kind:           structs.TerminatingGateway,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 				Services: []structs.LinkedService{
 					{Name: "bar"},
 				},
@@ -230,7 +230,7 @@ func TestStore_EnsureConfigEntry_WildcardNamespaceIsKindSpecific(t *testing.T) {
 			&structs.ServiceIntentionsConfigEntry{
 				Kind:           structs.ServiceIntentions,
 				Name:           "foo",
-				EnterpriseMeta: *structs.WildcardEnterpriseMeta(),
+				EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
 				Sources: []*structs.SourceIntention{
 					{
 						Name:   "bar",
@@ -486,7 +486,7 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 	require.True(watchFired(ws))
 
 	// There should not be any entries in the default namespace
-	_, entries, err = s.ConfigEntries(ws, structs.DefaultEnterpriseMeta())
+	_, entries, err = s.ConfigEntries(ws, structs.DefaultEnterpriseMetaInDefaultPartition())
 	require.NoError(err)
 	require.Len(entries, 0)
 }
@@ -520,7 +520,7 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	entry4 := &structs.ProxyConfigEntry{
 		Kind:           structs.ProxyDefaults,
 		Name:           structs.ProxyConfigGlobal,
-		EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 	}
 	entry5 := &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
@@ -554,7 +554,7 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	})
 
 	t.Run("entries in default namespace", func(t *testing.T) {
-		idx, entries, err := s.ConfigEntries(nil, structs.DefaultEnterpriseMeta())
+		idx, entries, err := s.ConfigEntries(nil, structs.DefaultEnterpriseMetaInDefaultPartition())
 		require.NoError(t, err)
 		require.Equal(t, c.Last(), idx)
 		require.Equal(t, []structs.ConfigEntry{entry4, entry1}, entries)
@@ -639,7 +639,7 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 	require.True(watchFired(ws))
 
 	// There should not be any entries in the default namespace
-	_, entries, err = s.ConfigEntriesByKind(ws, structs.ServiceDefaults, structs.DefaultEnterpriseMeta())
+	_, entries, err = s.ConfigEntriesByKind(ws, structs.ServiceDefaults, structs.DefaultEnterpriseMetaInDefaultPartition())
 	require.NoError(err)
 	require.Len(entries, 0)
 }
@@ -716,19 +716,19 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 		require.ElementsMatch(t, []structs.ConfigEntry{entry3, entry4, entry5}, entries)
 
 		// Invalid kind - "service"
-		_, entries, err = s.ConfigEntriesByKind(nil, "service", structs.WildcardEnterpriseMeta())
+		_, entries, err = s.ConfigEntriesByKind(nil, "service", structs.WildcardEnterpriseMetaInDefaultPartition())
 		require.NoError(t, err)
 		require.Empty(t, entries)
 	})
 
 	t.Run("get with default namespace", func(t *testing.T) {
 		// Proxies
-		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, structs.DefaultEnterpriseMeta())
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, structs.DefaultEnterpriseMetaInDefaultPartition())
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
-		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, structs.DefaultEnterpriseMeta())
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, structs.DefaultEnterpriseMetaInDefaultPartition())
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry3}, entries)
 	})
@@ -829,7 +829,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 		require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
 
 		// Get the entry in the default namespace.
-		_, entries, err = s.ConfigEntries(nil, structs.DefaultEnterpriseMeta())
+		_, entries, err = s.ConfigEntries(nil, structs.DefaultEnterpriseMetaInDefaultPartition())
 		require.NoError(err)
 		require.Equal([]structs.ConfigEntry{entry1}, entries)
 
@@ -1104,7 +1104,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceSplitter("main", "foo", setupSubsetSplit),
 			},
 			op: func(t *testing.T, s *Store) error {
-				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMeta())
+				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
 			},
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
@@ -1306,7 +1306,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 func TestStore_EnsureConfigEntry_ValidateGatewayNamesCannotBeShared_Enterprise(t *testing.T) {
 	s := testConfigStateStore(t)
 
-	defaultMeta := *structs.DefaultEnterpriseMeta()
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: fooMeta.Namespace}, true))
 	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "ap1"}))

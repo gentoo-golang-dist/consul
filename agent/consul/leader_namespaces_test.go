@@ -567,7 +567,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	limiter := rate.NewLimiter(s1.config.NamespaceDeletionApplyRate, int(s1.config.NamespaceDeletionApplyRate))
 
 	// Delete the KV entries
-	if err := s1.deleteAllKVSInNamespace(context.Background(), limiter, structs.NewEnterpriseMeta(fooMeta.Namespace)); err != nil {
+	if err := s1.deleteAllKVSInNamespace(context.Background(), limiter, structs.NewEnterpriseMetaInDefaultPartition(fooMeta.Namespace)); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -597,7 +597,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	})
 
 	// Delete the sessions next
-	if err := s1.deleteAllSessionsInNamespace(context.Background(), limiter, structs.NewEnterpriseMeta(fooMeta.Namespace)); err != nil {
+	if err := s1.deleteAllSessionsInNamespace(context.Background(), limiter, structs.NewEnterpriseMetaInDefaultPartition(fooMeta.Namespace)); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

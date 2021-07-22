@@ -36,14 +36,14 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				Services: []structs.LinkedService{
 					{
 						Name:           "srv1",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns1"),
 					},
 					{
 						Name:           "srv2",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns2"),
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
 			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
 		},
@@ -114,14 +114,14 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				Services: []structs.LinkedService{
 					{
 						Name:           "srv1",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns1"),
 					},
 					{
 						Name:           "srv2",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns2"),
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
 			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
 			if err != nil {
@@ -138,7 +138,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				testServiceRegistration(nil, "tgate1", regTerminatingGateway, regNamespace, regNode2), false)
 		},
 		Mutate: func(s *Store, tx *txn) error {
-			entMeta := structs.NewEnterpriseMeta("ns-tgate")
+			entMeta := structs.NewEnterpriseMetaInDefaultPartition("ns-tgate")
 			if err := s.deleteServiceTxn(tx, tx.Index, "node1", "tgate1", &entMeta); err != nil {
 				return err
 			}
@@ -200,10 +200,10 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				Services: []structs.LinkedService{
 					{
 						Name:           "srv1",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns1"),
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
 			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
 			if err != nil {
@@ -219,14 +219,14 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				Services: []structs.LinkedService{
 					{
 						Name:           "srv1",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns1"),
 					},
 					{
 						Name:           "srv2",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns2"),
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
 			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
 		},
@@ -258,14 +258,14 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				Services: []structs.LinkedService{
 					{
 						Name:           "srv1",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns1"),
 					},
 					{
 						Name:           "srv2",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns2"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns2"),
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
 			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
 			if err != nil {
@@ -281,10 +281,10 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				Services: []structs.LinkedService{
 					{
 						Name:           "srv1",
-						EnterpriseMeta: structs.NewEnterpriseMeta("ns1"),
+						EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns1"),
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMeta("ns-tgate"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
 			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
 		},
@@ -301,8 +301,8 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 
 // regNamespace option alters the base registration to be on a different namespace.
 func regNamespace(req *structs.RegisterRequest) error {
-	req.Service.EnterpriseMeta = structs.NewEnterpriseMeta("ns-tgate")
-	req.Checks[1].EnterpriseMeta = structs.NewEnterpriseMeta("ns-tgate")
+	req.Service.EnterpriseMeta = structs.NewEnterpriseMetaInDefaultPartition("ns-tgate")
+	req.Checks[1].EnterpriseMeta = structs.NewEnterpriseMetaInDefaultPartition("ns-tgate")
 	return nil
 }
 
@@ -311,10 +311,10 @@ func evServiceNamespace(namespace string) func(e *stream.Event) error {
 	return func(e *stream.Event) error {
 		csn := getPayloadCheckServiceNode(e.Payload)
 
-		csn.Service.EnterpriseMeta = structs.NewEnterpriseMeta(namespace)
+		csn.Service.EnterpriseMeta = structs.NewEnterpriseMetaInDefaultPartition(namespace)
 
 		if len(csn.Checks) > 1 {
-			csn.Checks[1].EnterpriseMeta = structs.NewEnterpriseMeta(namespace)
+			csn.Checks[1].EnterpriseMeta = structs.NewEnterpriseMetaInDefaultPartition(namespace)
 		}
 
 		return nil

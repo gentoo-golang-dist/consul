@@ -25,7 +25,7 @@ func TestDelay_Namespaced(t *testing.T) {
 		t.Fatalf("stored expiration '%d' is not after creation time '%d'", exp.UnixNano(), now.UnixNano())
 	}
 	// Should not be able to get the expiration for a delay in namespace foo when querying a different namespace
-	if exp := d.GetExpiration("bye", structs.DefaultEnterpriseMeta()); !exp.Before(time.Now()) {
+	if exp := d.GetExpiration("bye", structs.DefaultEnterpriseMetaInDefaultPartition()); !exp.Before(time.Now()) {
 		t.Fatalf("key in different namespace should not exist")
 	}
 

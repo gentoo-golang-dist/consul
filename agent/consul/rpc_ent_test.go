@@ -100,7 +100,7 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 	`)
 	require.NoError(t, err)
 
-	defaultEntMeta := *structs.DefaultEnterpriseMeta()
+	defaultEntMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	fooEntMeta := structs.EnterpriseMeta{Namespace: "fOo"}
 
 	// Wait for it to replicate

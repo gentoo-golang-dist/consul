@@ -612,7 +612,7 @@ func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissin
 		}
 
 		_, err = resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
-			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMeta())
+			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMetaInDefaultPartition())
 
 			if err != nil {
 				return "", err
@@ -659,7 +659,7 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 	}
 
 	fixedRoles, rolesModified, err := fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
-		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMeta())
+		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMetaInDefaultPartition())
 
 		if err != nil {
 			return "", err

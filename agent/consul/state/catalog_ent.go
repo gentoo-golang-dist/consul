@@ -107,7 +107,7 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Ente
 
 func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// service-kind index
-	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, structs.WildcardEnterpriseMeta())); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, structs.WildcardEnterpriseMetaInDefaultPartition())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -198,7 +198,7 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 
 	// TODO: accept non-pointer value for entMeta
 	if entMeta == nil {
-		entMeta = structs.DefaultEnterpriseMeta()
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 
 	if ns == pbnamespace.WildcardName {
@@ -368,7 +368,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		return nil, fmt.Errorf("Cannot register services and checks for multiple namespaces in one registration request")
 	} else if len(namespaces) == 0 {
 		// no ns means that only the node is being registered - which is always in the default namespace
-		return structs.DefaultEnterpriseMeta(), nil
+		return structs.DefaultEnterpriseMetaInDefaultPartition(), nil
 	} else {
 		for _, entMeta := range namespaces {
 			return entMeta, nil

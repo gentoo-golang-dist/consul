@@ -10,7 +10,7 @@ import (
 
 func parseEnterpriseMeta(node *envoy_core_v3.Node) *structs.EnterpriseMeta {
 	// copy the default ent meta
-	entMeta := *structs.DefaultEnterpriseMeta()
+	entMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	val, ok := node.GetMetadata().GetFields()["namespace"]
 	if !ok {

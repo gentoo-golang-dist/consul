@@ -1266,7 +1266,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				Node:           testNodeName,
 				CheckID:        "some-node-check",
 				Name:           "some-node-check",
-				EnterpriseMeta: *structs.DefaultEnterpriseMeta(),
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			})
 		}
 
@@ -1698,14 +1698,14 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 			Check: structs.HealthCheck{
 				ServiceName:    "web",
 				ServiceID:      "web",
-				EnterpriseMeta: structs.NewEnterpriseMeta("foo"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo"),
 			},
 		}
 		nodeCheckOp := &structs.TxnCheckOp{
 			Verb: api.CheckGet,
 			Check: structs.HealthCheck{
 				Node:           "test",
-				EnterpriseMeta: structs.NewEnterpriseMeta("default"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("default"),
 			},
 		}
 		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
@@ -1720,14 +1720,14 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 			Check: structs.HealthCheck{
 				ServiceName:    "web",
 				ServiceID:      "web",
-				EnterpriseMeta: structs.NewEnterpriseMeta("bar"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("bar"),
 			},
 		}
 		nodeCheckOp := &structs.TxnCheckOp{
 			Verb: api.CheckGet,
 			Check: structs.HealthCheck{
 				Node:           "test",
-				EnterpriseMeta: structs.NewEnterpriseMeta("foo"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo"),
 			},
 		}
 		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
@@ -1752,7 +1752,7 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 		op := &structs.TxnServiceOp{
 			Service: structs.NodeService{
 				Service:        "web",
-				EnterpriseMeta: structs.NewEnterpriseMeta("foo"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo"),
 			},
 		}
 
@@ -1764,7 +1764,7 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 		op := &structs.TxnServiceOp{
 			Service: structs.NodeService{
 				Service:        "web",
-				EnterpriseMeta: structs.NewEnterpriseMeta("bar"),
+				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("bar"),
 			},
 		}
 

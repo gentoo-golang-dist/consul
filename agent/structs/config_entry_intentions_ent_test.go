@@ -24,7 +24,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 		check func(t *testing.T, entry *ServiceIntentionsConfigEntry)
 	}
 
-	defaultMeta := DefaultEnterpriseMeta()
+	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
 
 	cases := map[string]testcase{
 		// ===== PARTITIONS =====
@@ -181,7 +181,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind:           ServiceIntentions,
 				Name:           "test",
-				EnterpriseMeta: *WildcardEnterpriseMeta(),
+				EnterpriseMeta: *WildcardEnterpriseMetaInDefaultPartition(),
 			},
 			validateErr: `Name: exact value cannot follow wildcard namespace`,
 		},
@@ -208,7 +208,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				Sources: []*SourceIntention{
 					{
 						Name:           "foo",
-						EnterpriseMeta: *WildcardEnterpriseMeta(),
+						EnterpriseMeta: *WildcardEnterpriseMetaInDefaultPartition(),
 						Action:         IntentionActionAllow,
 					},
 				},
@@ -431,7 +431,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 		generateUUID(),
 	}
 
-	// defaultMeta := DefaultEnterpriseMeta()
+	// defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
 
 	anyTime := time.Now().UTC()
 

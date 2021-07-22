@@ -1013,7 +1013,7 @@ func createTestIntentions(t *testing.T, a *TestAgent, rest ...string) {
 
 func resetIntentions(t *testing.T, a *TestAgent) {
 	t.Helper()
-	entMeta := structs.WildcardEnterpriseMeta()
+	entMeta := structs.WildcardEnterpriseMetaInDefaultPartition()
 	args := structs.IntentionListRequest{
 		Datacenter:     "dc1",
 		EnterpriseMeta: *entMeta,

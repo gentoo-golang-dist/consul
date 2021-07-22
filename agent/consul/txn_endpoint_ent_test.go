@@ -55,7 +55,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 			{
 				KV: &structs.TxnKVOp{
 					Verb:   api.KVCheckNotExists,
-					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMeta("bar")},
+					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("bar")},
 				},
 			},
 		},
@@ -67,7 +67,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 			{
 				KV: &structs.TxnKVOp{
 					Verb:   api.KVCheckNotExists,
-					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
+					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo")},
 				},
 			},
 		},
@@ -79,7 +79,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 			{
 				KV: &structs.TxnKVOp{
 					Verb:   api.KVSet,
-					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMeta("foo")},
+					DirEnt: structs.DirEntry{Key: "test", EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("foo")},
 				},
 			},
 		},
@@ -117,8 +117,8 @@ func TestTxn_Enterprise_Apply(t *testing.T) {
 	err = upsertTestNamespace(codec, "", "dc1", "bar", nil)
 	require.NoError(t, err)
 
-	fooMeta := structs.NewEnterpriseMeta("foo")
-	barMeta := structs.NewEnterpriseMeta("bar")
+	fooMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
+	barMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
 
 	// Do a super basic request. The state store test covers the details so
 	// we just need to be sure that the transaction is sent correctly and

@@ -4,7 +4,7 @@ package structs
 
 func (us *Upstream) GetEnterpriseMeta() *EnterpriseMeta {
 	if us == nil {
-		return DefaultEnterpriseMeta()
+		return DefaultEnterpriseMetaInDefaultPartition()
 	}
 	return &EnterpriseMeta{Namespace: us.DestinationNamespace}
 }

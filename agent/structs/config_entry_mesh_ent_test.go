@@ -18,7 +18,7 @@ func TestMeshConfigEntry_Normalize_Namespaces(t *testing.T) {
 			name:  "empty namespace defaults to default namespace",
 			entry: MeshConfigEntry{},
 			expected: MeshConfigEntry{
-				EnterpriseMeta: *DefaultEnterpriseMeta(),
+				EnterpriseMeta: *DefaultEnterpriseMetaInDefaultPartition(),
 			},
 		},
 	}

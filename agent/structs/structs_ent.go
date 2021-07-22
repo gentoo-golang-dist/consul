@@ -181,6 +181,7 @@ func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
 	ns := m.NamespaceOrDefault()
 
 	otherPartition := other.PartitionOrDefault()
+	// TODO(partitions): should we allow wildcards here?
 	if partition == otherPartition || partition == WildcardSpecifier || otherPartition == WildcardSpecifier {
 		otherNS := other.NamespaceOrDefault()
 		if ns == otherNS || ns == WildcardSpecifier || otherNS == WildcardSpecifier {
@@ -192,7 +193,8 @@ func (m *EnterpriseMeta) Matches(other *EnterpriseMeta) bool {
 }
 
 func (m *EnterpriseMeta) IsSame(other *EnterpriseMeta) bool {
-	return m.NamespaceOrDefault() == other.NamespaceOrDefault() && m.PartitionOrDefault() == other.PartitionOrDefault()
+	return m.NamespaceOrDefault() == other.NamespaceOrDefault() &&
+		m.PartitionOrDefault() == other.PartitionOrDefault()
 }
 
 func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
@@ -202,8 +204,26 @@ func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
 	return m.NamespaceOrDefault() < other.NamespaceOrDefault()
 }
 
-func NewEnterpriseMeta(ns string) EnterpriseMeta {
-	return EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: ns}
+func (m *EnterpriseMeta) WildcardEnterpriseMetaForPartition() *EnterpriseMeta {
+	return WildcardEnterpriseMetaInPartition(m.PartitionOrDefault())
+}
+
+func (m *EnterpriseMeta) DefaultEnterpriseMetaForPartition() *EnterpriseMeta {
+	return DefaultEnterpriseMetaInPartition(m.PartitionOrDefault())
+}
+
+func (m *EnterpriseMeta) NodeEnterpriseMetaForPartition() *EnterpriseMeta {
+	return NodeEnterpriseMetaInPartition(m.PartitionOrDefault())
+}
+
+func (m *EnterpriseMeta) NewEnterpriseMetaInPartition(ns string) *EnterpriseMeta {
+	entMeta := NewEnterpriseMetaWithPartition(m.PartitionOrDefault(), ns)
+	return &entMeta
+}
+
+// TODO(partition): stop using this
+func NewEnterpriseMetaInDefaultPartition(ns string) EnterpriseMeta {
+	return NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, ns)
 }
 
 func NewEnterpriseMetaWithPartition(partition, ns string) EnterpriseMeta {
@@ -214,12 +234,40 @@ func ReplicationEnterpriseMeta() *EnterpriseMeta {
 	return wildcardEnterpriseMeta
 }
 
-func WildcardEnterpriseMeta() *EnterpriseMeta {
+// TODO(partition): stop using this
+func WildcardEnterpriseMetaInDefaultPartition() *EnterpriseMeta {
 	return wildcardEnterpriseMeta
 }
 
-func DefaultEnterpriseMeta() *EnterpriseMeta {
+func WildcardEnterpriseMetaInPartition(partition string) *EnterpriseMeta {
+	return &EnterpriseMeta{
+		Namespace: WildcardSpecifier,
+		Partition: partition,
+	}
+}
+
+// TODO(partition): stop using this
+func DefaultEnterpriseMetaInDefaultPartition() *EnterpriseMeta {
 	return defaultEnterpriseMeta
+}
+
+func DefaultEnterpriseMetaInPartition(partition string) *EnterpriseMeta {
+	return &EnterpriseMeta{
+		Partition: partition,
+		Namespace: acl.DefaultNamespaceName,
+	}
+}
+
+// NodeEnterpriseMetaInPartition represents a namespace-less enterprise meta
+// suitable for use for a node, which does not exist in a namespace.
+func NodeEnterpriseMetaInPartition(partition string) *EnterpriseMeta {
+	return &EnterpriseMeta{
+		Partition: partition,
+		Namespace: "",
+	}
+}
+func NodeEnterpriseMetaInDefaultPartition() *EnterpriseMeta {
+	return NodeEnterpriseMetaInPartition(acl.DefaultPartitionName)
 }
 
 // FillAuthzContext is used to fill in bits of the ACL AuthorizerContext. This fills in values
@@ -394,7 +442,7 @@ func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
 	case 2:
 		return parts[1], &EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: parts[0]}
 	}
-	return input, DefaultEnterpriseMeta()
+	return input, DefaultEnterpriseMetaInDefaultPartition()
 }
 
 func (sid ServiceID) String() string {
