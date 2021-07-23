@@ -108,19 +108,18 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 				structs.NewServiceID("consul", nil),
 			},
 		},
-		// TODO(partitions): re-enable with streaming event PR
-		// "a": {
-		// 	Nodes: map[string][]structs.ServiceID{
-		// 		"test-node-two": {
-		// 			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
-		// 			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
-		// 		},
-		// 	},
-		// 	Services: []structs.ServiceID{
-		// 		structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
-		// 		structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
-		// 	},
-		// },
+		"a": {
+			Nodes: map[string][]structs.ServiceID{
+				"test-node-two": {
+					structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+					structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+				},
+			},
+			Services: []structs.ServiceID{
+				structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+				structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+			},
+		},
 	}
 
 	for partition, testInfo := range expectedPartitionTestInfo {

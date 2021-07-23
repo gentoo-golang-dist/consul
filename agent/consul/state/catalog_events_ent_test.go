@@ -15,7 +15,9 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 
 	run := func(t *testing.T, tc eventsTestCase) {
 		t.Helper()
-		runCase(t, tc.Name, tc.run)
+		if !runCase(t, tc.Name, tc.run) {
+			t.FailNow()
+		}
 	}
 
 	run(t, eventsTestCase{
@@ -327,6 +329,19 @@ func evOverrideNamespace(namespace string) func(e *stream.Event) error {
 		if e.Topic == topicServiceHealthConnect {
 			payload := e.Payload.(EventPayloadCheckServiceNode)
 			payload.overrideNamespace = namespace
+			e.Payload = payload
+		}
+
+		return nil
+	}
+}
+
+// evOverridePartition alters the expected override partition for the event
+func evOverridePartition(partition string) func(e *stream.Event) error {
+	return func(e *stream.Event) error {
+		if e.Topic == topicServiceHealthConnect {
+			payload := e.Payload.(EventPayloadCheckServiceNode)
+			payload.overridePartition = partition
 			e.Payload = payload
 		}
 
