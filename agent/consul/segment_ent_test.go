@@ -8,15 +8,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-version"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-version"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func makeSegment(name string, port int) NetworkSegment {
@@ -217,7 +218,8 @@ func TestSegment_Reconcile(t *testing.T) {
 
 	// Make sure the client gets registered.
 	retry.Run(t, func(r *retry.R) {
-		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		// TODO(partitions)
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		if err != nil {
 			r.Fatalf("err: %v", err)
 		}
@@ -231,7 +233,8 @@ func TestSegment_Reconcile(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 	retry.Run(t, func(r *retry.R) {
-		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		// TODO(partitions)
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		if err != nil {
 			r.Fatalf("err: %v", err)
 		}
@@ -268,7 +271,8 @@ func TestSegment_Reconcile(t *testing.T) {
 
 	// Make sure the client gets registered again.
 	retry.Run(t, func(r *retry.R) {
-		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName)
+		// TODO(partitions)
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
 		if err != nil {
 			r.Fatalf("err: %v", err)
 		}

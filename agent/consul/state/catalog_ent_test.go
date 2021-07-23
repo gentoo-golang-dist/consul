@@ -1127,7 +1127,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		tx.Abort()
 
-		require.NoError(t, s.DeleteNode(20, "node1"))
+		require.NoError(t, s.DeleteNode(20, "node1", nil))
 
 		idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
@@ -1220,7 +1220,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, hc)
 
-		require.NoError(t, s.DeleteNode(20, "node1"))
+		require.NoError(t, s.DeleteNode(20, "node1", nil))
 
 		// make sure we have it in the store
 		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
