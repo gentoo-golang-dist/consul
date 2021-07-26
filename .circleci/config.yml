@@ -225,8 +225,7 @@ jobs:
           command: *lintcmd
       - run: *notify-slack-failure
 
-  # checks vendor directory is correct
-  check-vendor:
+  check-go-mod:
     docker:
       - image: *GOLANG_IMAGE
     environment:
@@ -234,8 +233,7 @@ jobs:
     steps:
       - *add-private-ssh-key
       - checkout
-      - run:
-          command: make update-vendor
+      - run: go mod tidy
       - run: |
           if [[ -n $(git status -s) ]]; then
             echo "Git directory has changes"
@@ -961,7 +959,7 @@ jobs:
             latest_oss_commit="$(git rev-parse --short oss/${BRANCH})"
             echo "Trying to merge the latest oss commit - ${latest_oss_commit} from oss/${BRANCH} into ent/${BRANCH}"
             if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${latest_oss_commit}" "${latest_oss_commit}"); then
-              # Try to auto resolve conflicts in agent/uiserver/bindata_assetfs.go, version/version.go, go.sum and vendor/
+              # Try to auto resolve conflicts in agent/uiserver/bindata_assetfs.go, version/version.go, and go.sum
               conflicts=$(git diff --name-only --diff-filter=U)
               printf "Found conflicts:\n${conflicts}\n"
               # try to resolve bindata
@@ -988,10 +986,10 @@ jobs:
 
               # try to resolve go.sum/vendor automatically with `make update-vendor`
               # if there is a go.mod error we can't resolve it automatically
-              if ! (echo "$conflicts" | grep -q "go.mod")  && (echo "$conflicts" | grep -q "go.sum\|vendor/"); then
-                echo "Running make update-vendor..."
-                make update-vendor
-                git add go.sum vendor/*
+              if ! (echo "$conflicts" | grep -q "go.mod")  && (echo "$conflicts" | grep -q "go.sum"); then
+                echo "Running go mod tidy..."
+                go mod tidy
+                git add go.sum
               fi
 
               # If we can commit all the changes without conflict, we have resolved everything automatically
@@ -1393,7 +1391,7 @@ workflows:
   go-tests:
     unless: << pipeline.parameters.trigger-load-test >>
     jobs:
-      - check-vendor: &filter-ignore-non-go-branches
+      - check-go-mod: &filter-ignore-non-go-branches
           filters:
             branches:
               ignore:
@@ -1447,7 +1445,7 @@ workflows:
   build-distros:
     unless: << pipeline.parameters.trigger-load-test >>
     jobs:
-      - check-vendor: &filter-ignore-non-go-and-oss-merge-branches
+      - check-go-mod: &filter-ignore-non-go-and-oss-merge-branches
           filters:
             branches:
               ignore:
@@ -1455,17 +1453,17 @@ workflows:
                 - /^docs\/.*/
                 - /^ui\/.*/
                 - /ci\/oss-merge-.*/ # ignore oss-merge branches
-      - build-386: &require-check-vendor
+      - build-386: &require-check-go-mod
           requires:
-            - check-vendor
-      - build-386-prem: *require-check-vendor
-      - build-386-pro: *require-check-vendor
-      - build-amd64: *require-check-vendor
-      - build-amd64-prem: *require-check-vendor
-      - build-amd64-pro: *require-check-vendor
-      - build-arm: *require-check-vendor
-      - build-arm-prem: *require-check-vendor
-      - build-arm-pro: *require-check-vendor
+            - check-go-mod
+      - build-386-prem: *require-check-go-mod
+      - build-386-pro: *require-check-go-mod
+      - build-amd64: *require-check-go-mod
+      - build-amd64-prem: *require-check-go-mod
+      - build-amd64-pro: *require-check-go-mod
+      - build-arm: *require-check-go-mod
+      - build-arm-prem: *require-check-go-mod
+      - build-arm-pro: *require-check-go-mod
       # every commit on main will have a rebuilt UI
       - frontend-cache:
           filters:
