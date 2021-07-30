@@ -4,8 +4,10 @@ package config
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"reflect"
+	"strconv"
 
 	"github.com/hashicorp/go-uuid"
 
@@ -46,12 +48,23 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 			return fmt.Errorf("unknown sink format, format=%v", v.Format)
 		}
 
+		var fileMode uint64
+		var err error
+		auditLogMode := stringVal(v.Mode)
+		if auditLogMode != "" {
+			fileMode, err = strconv.ParseUint(auditLogMode, 8, 32)
+			if err != nil {
+				return fmt.Errorf("invalid mode %q specified for audit log: %w", auditLogMode, err)
+			}
+		}
+
 		rt.EnterpriseRuntimeConfig.AuditSinks = append(rt.EnterpriseRuntimeConfig.AuditSinks, event.AuditSink{
 			Name:              stringVal(&k),
 			Type:              t,
 			Format:            f,
 			Path:              stringVal(v.Path),
 			DeliveryGuarantee: stringVal(v.DeliveryGuarantee),
+			Mode:              fs.FileMode(fileMode),
 			RotateBytes:       intVal(v.RotateBytes),
 			RotateDuration:    b.durationVal("hours", v.RotateDuration),
 			RotateMaxFiles:    intVal(v.RotateMaxFiles),

@@ -4,6 +4,7 @@ package event
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -60,6 +61,7 @@ type AuditSink struct {
 	Path              string
 	FileName          string
 	DeliveryGuarantee string
+	Mode              os.FileMode
 	RotateBytes       int
 	RotateDuration    time.Duration
 	RotateMaxFiles    int
@@ -195,6 +197,7 @@ func (a *auditor) nodes() []Node {
 			MaxBytes:    s.RotateBytes,
 			MaxDuration: s.RotateDuration,
 			MaxFiles:    s.RotateMaxFiles,
+			Mode:        s.Mode,
 		}
 	}
 
