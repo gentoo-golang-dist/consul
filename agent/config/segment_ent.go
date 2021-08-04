@@ -12,7 +12,7 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 	if !rt.ServerMode {
 		// This is a client agent
 		if len(rt.Segments) > 0 {
-			return fmt.Errorf("Segments can only be configured on server (server = true)")
+			return fmt.Errorf("Segments can only be configured on server agents (server = true)")
 		}
 
 		return nil
@@ -20,7 +20,7 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 
 	// This is a server agent
 	if rt.SegmentName != "" {
-		return fmt.Errorf("Segment name can only be set on agents (server = false)")
+		return fmt.Errorf("Segment name can only be set on client agents (server = false)")
 	}
 	if len(rt.Segments) > rt.SegmentLimit {
 		return fmt.Errorf("cannot configure more than %d segments", rt.SegmentLimit)

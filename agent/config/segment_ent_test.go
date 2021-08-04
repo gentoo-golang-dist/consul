@@ -85,7 +85,7 @@ func TestSegments(t *testing.T) {
 			},
 			json:        []string{`{ "server": true, "segment": "a" }`},
 			hcl:         []string{` server = true segment = "a" `},
-			expectedErr: "Segment name can only be set on agents (server = false)",
+			expectedErr: "Segment name can only be set on client agents (server = false)",
 		},
 		{
 			desc: "segments only on servers",
@@ -96,7 +96,7 @@ func TestSegments(t *testing.T) {
 			hcl: []string{`
                                 server = false
                                 segments = [ { name = "a" port = 123 } ]`},
-			expectedErr: "Segments can only be configured on servers (server = true)",
+			expectedErr: "Segments can only be configured on server agents (server = true)",
 		},
 	}
 
