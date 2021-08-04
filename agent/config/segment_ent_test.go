@@ -56,7 +56,7 @@ func TestSegments(t *testing.T) {
 			},
 			json:        []string{`{ "segments":[{ "name":"a", "port":123 }, { "name":"b", "port": 123 }] }`},
 			hcl:         []string{`segments = [{ name = "a" port = 123 }, { name = "b" port = 123 }]`},
-			expectedErr: `port 123 overlaps with segment`,
+			expectedErr: `Segments "a" and "b" cannot use the same port (123)`,
 		},
 		{
 			desc: "segments.port conflict with default segment port",

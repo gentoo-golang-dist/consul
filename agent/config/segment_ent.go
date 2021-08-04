@@ -48,7 +48,8 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 			return fmt.Errorf("Segment %q cannot use the <default> segment's port (ports.serf_lan = %d)", s.Name, s.Bind.Port)
 		}
 		if previous, ok := takenPorts[s.Bind.Port]; ok {
-			return fmt.Errorf("Segment %q port %d overlaps with segment %q", s.Name, s.Bind.Port, previous)
+			// Print previous then current segment name to match order in user's configuration
+			return fmt.Errorf("Segments %q and %q cannot use the same port (%d)", previous, s.Name, s.Bind.Port)
 		}
 		takenPorts[s.Bind.Port] = s.Name
 
