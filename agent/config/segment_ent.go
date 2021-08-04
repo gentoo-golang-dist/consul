@@ -9,16 +9,24 @@ import (
 )
 
 func (b *builder) validateSegments(rt RuntimeConfig) error {
-	if rt.ServerMode && rt.SegmentName != "" {
+	if !rt.ServerMode {
+		// This is a client agent
+		if len(rt.Segments) > 0 {
+			return fmt.Errorf("Segments can only be configured on server (server = true)")
+		}
+
+		return nil
+	}
+
+	// This is a server agent
+	if rt.SegmentName != "" {
 		return fmt.Errorf("Segment name can only be set on agents (server = false)")
 	}
-	if !rt.ServerMode && len(rt.Segments) > 0 {
-		return fmt.Errorf("Segments can only be configured on servers (server = true)")
-	}
-	if rt.ServerMode && len(rt.Segments) > rt.SegmentLimit {
+	if len(rt.Segments) > rt.SegmentLimit {
 		return fmt.Errorf("cannot configure more than %d segments", rt.SegmentLimit)
 	}
 
+	// Check validity of each configured segment
 	takenNames := make(map[string]struct{}, len(rt.Segments))
 	takenPorts := make(map[int]string, len(rt.Segments))
 	for _, s := range rt.Segments {
@@ -45,5 +53,6 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 			return fmt.Errorf("segments[%s].advertise cannot be 0.0.0.0, :: or [::]", s.Name)
 		}
 	}
+
 	return nil
 }
