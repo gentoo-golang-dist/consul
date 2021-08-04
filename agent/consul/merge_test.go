@@ -101,7 +101,7 @@ func TestMerge_LAN(t *testing.T) {
 					"0.8.5",
 					"alpha"),
 			},
-			expect: "part of wrong segment",
+			expect: "Member 'node1' part of wrong segment 'alpha', must be on same segment (<default>) as member 'node0'",
 		},
 		// Cluster with existing conflicting node IDs, but version is
 		// old enough to skip the check.
