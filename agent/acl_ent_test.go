@@ -5,13 +5,14 @@ package agent
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
 	"github.com/hashicorp/consul/types"
-	"github.com/stretchr/testify/require"
 )
 
 func (a *TestACLAgent) NotifyLicenseUpdate() {
@@ -169,14 +170,23 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 	require.True(t, acl.IsErrPermissionDenied(err))
 }
 
-func TestACL_Enterprise_vetServiceUpdate(t *testing.T) {
+func TestACL_Enterprise_vetServiceUpdateWithAuthorizer(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
+	vetServiceUpdate := func(token string, serviceID structs.ServiceID) error {
+		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
+		if err != nil {
+			return err
+		}
+
+		return a.vetServiceUpdateWithAuthorizer(authz, serviceID)
+	}
+
 	fooID := structs.NewServiceID("my-service", &structs.EnterpriseMeta{Namespace: "foo"})
 	// Update a service that doesn't exist
-	err := a.vetServiceUpdate(serviceRWFooSecret, fooID)
+	err := vetServiceUpdate(serviceRWFooSecret, fooID)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "Unknown service")
 
@@ -188,29 +198,37 @@ func TestACL_Enterprise_vetServiceUpdate(t *testing.T) {
 	}, "")
 
 	// Should be able to update in the namespace
-	err = a.vetServiceUpdate(serviceRWFooSecret, fooID)
+	err = vetServiceUpdate(serviceRWFooSecret, fooID)
 	require.NoError(t, err)
 
 	// write privs for other ns don't grant access
-	err = a.vetServiceUpdate(serviceRWBarSecret, fooID)
+	err = vetServiceUpdate(serviceRWBarSecret, fooID)
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err))
 
 	// read privs in correct ns dont grant access
-	err = a.vetServiceUpdate(serviceROBarSecret, fooID)
+	err = vetServiceUpdate(serviceROBarSecret, fooID)
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err))
 }
 
-func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
+func TestACL_Enterprise_vetCheckRegisterWithAuthorizer(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
+	vetCheckRegister := func(token string, check *structs.HealthCheck) error {
+		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
+		if err != nil {
+			return err
+		}
+		return a.vetCheckRegisterWithAuthorizer(authz, check)
+	}
+
 	// Register a new service check with write privs.
-	err := a.vetCheckRegister(serviceRWFooSecret, &structs.HealthCheck{
+	err := vetCheckRegister(serviceRWFooSecret, &structs.HealthCheck{
 		CheckID:        types.CheckID("my-check"),
 		ServiceID:      "my-service",
 		ServiceName:    "service",
@@ -219,7 +237,7 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 	require.NoError(t, err)
 
 	// Register a new service check without write privs in the correct namespace.
-	err = a.vetCheckRegister(serviceRWBarSecret, &structs.HealthCheck{
+	err = vetCheckRegister(serviceRWBarSecret, &structs.HealthCheck{
 		CheckID:        types.CheckID("my-check"),
 		ServiceID:      "my-service",
 		ServiceName:    "service",
@@ -229,7 +247,7 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 	require.True(t, acl.IsErrPermissionDenied(err))
 
 	// Register a new service check without write privs.
-	err = a.vetCheckRegister(serviceROFooSecret, &structs.HealthCheck{
+	err = vetCheckRegister(serviceROFooSecret, &structs.HealthCheck{
 		CheckID:        types.CheckID("my-check"),
 		ServiceID:      "my-service",
 		ServiceName:    "service",
@@ -239,13 +257,13 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 	require.True(t, acl.IsErrPermissionDenied(err))
 
 	// Register a new node check with write privs.
-	err = a.vetCheckRegister(nodeRWSecret, &structs.HealthCheck{
+	err = vetCheckRegister(nodeRWSecret, &structs.HealthCheck{
 		CheckID: types.CheckID("my-check"),
 	})
 	require.NoError(t, err)
 
 	// Register a new node check without write privs.
-	err = a.vetCheckRegister(nodeROSecret, &structs.HealthCheck{
+	err = vetCheckRegister(nodeROSecret, &structs.HealthCheck{
 		CheckID: types.CheckID("my-check"),
 	})
 	require.Error(t, err)
@@ -264,7 +282,7 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 		ServiceName:    "other",
 		EnterpriseMeta: fooMeta,
 	}, "")
-	err = a.vetCheckRegister(serviceRWFooSecret, &structs.HealthCheck{
+	err = vetCheckRegister(serviceRWFooSecret, &structs.HealthCheck{
 		CheckID:     types.CheckID("my-check"),
 		ServiceID:   "my-service",
 		ServiceName: "service",
@@ -276,7 +294,7 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID: types.CheckID("my-node-check"),
 	}, "")
-	err = a.vetCheckRegister(serviceRWAllSecret, &structs.HealthCheck{
+	err = vetCheckRegister(serviceRWAllSecret, &structs.HealthCheck{
 		CheckID:     types.CheckID("my-node-check"),
 		ServiceID:   "my-service",
 		ServiceName: "service",
@@ -285,15 +303,24 @@ func TestACL_Enterprise_vetCheckRegister(t *testing.T) {
 	require.True(t, acl.IsErrPermissionDenied(err), "Actual Error: %v", err)
 }
 
-func TestACL_Enterprise_vetCheckUpdate(t *testing.T) {
+func TestACL_Enterprise_vetCheckUpdateWithAuthorizer(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
+	vetCheckUpdate := func(token string, checkID structs.CheckID) error {
+		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
+		if err != nil {
+			return err
+		}
+
+		return a.vetCheckUpdateWithAuthorizer(authz, checkID)
+	}
+
 	// Update a check that doesn't exist.
-	err := a.vetCheckUpdate(nodeRWSecret, structs.NewCheckID("my-check", &fooMeta))
+	err := vetCheckUpdate(nodeRWSecret, structs.NewCheckID("my-check", &fooMeta))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "Unknown check")
 
@@ -309,16 +336,16 @@ func TestACL_Enterprise_vetCheckUpdate(t *testing.T) {
 		ServiceName:    "service",
 		EnterpriseMeta: fooMeta,
 	}, "")
-	err = a.vetCheckUpdate(serviceRWFooSecret, structs.NewCheckID("my-service-check", &fooMeta))
+	err = vetCheckUpdate(serviceRWFooSecret, structs.NewCheckID("my-service-check", &fooMeta))
 	require.NoError(t, err)
 
 	// Update service check without write privs in the correct namespace.
-	err = a.vetCheckUpdate(serviceRWBarSecret, structs.NewCheckID("my-service-check", &fooMeta))
+	err = vetCheckUpdate(serviceRWBarSecret, structs.NewCheckID("my-service-check", &fooMeta))
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err), "not permission denied: %s", err.Error())
 
 	// Update service check without write privs.
-	err = a.vetCheckUpdate(serviceROFooSecret, structs.NewCheckID("my-service-check", &fooMeta))
+	err = vetCheckUpdate(serviceROFooSecret, structs.NewCheckID("my-service-check", &fooMeta))
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err), "not permission denied: %s", err.Error())
 
@@ -326,22 +353,31 @@ func TestACL_Enterprise_vetCheckUpdate(t *testing.T) {
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID: types.CheckID("my-node-check"),
 	}, "")
-	err = a.vetCheckUpdate(nodeRWSecret, structs.NewCheckID("my-node-check", nil))
+	err = vetCheckUpdate(nodeRWSecret, structs.NewCheckID("my-node-check", nil))
 	require.NoError(t, err)
 
 	// Update without write privs.
-	err = a.vetCheckUpdate(nodeROSecret, structs.NewCheckID("my-node-check", nil))
+	err = vetCheckUpdate(nodeROSecret, structs.NewCheckID("my-node-check", nil))
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err))
 }
 
-func TestACL_Enterprise_filterServices(t *testing.T) {
+func TestACL_Enterprise_filterServicesWithAuthorizer(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
+	filterServices := func(token string, services *map[structs.ServiceID]*structs.NodeService) error {
+		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
+		if err != nil {
+			return err
+		}
+
+		return a.filterServicesWithAuthorizer(authz, services)
+	}
+
 	services := make(map[structs.ServiceID]*structs.NodeService)
-	require.NoError(t, a.filterServices(nodeROSecret, &services))
+	require.NoError(t, filterServices(nodeROSecret, &services))
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
@@ -352,28 +388,37 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 	services[structs.NewServiceID("my-service", &fooMeta)] = &structs.NodeService{ID: "my-service", Service: "service", EnterpriseMeta: fooMeta}
 	services[structs.NewServiceID("my-other", &fooMeta)] = &structs.NodeService{ID: "my-other", Service: "other", EnterpriseMeta: fooMeta}
 
-	require.NoError(t, a.filterServices(serviceROFooSecret, &services))
+	require.NoError(t, filterServices(serviceROFooSecret, &services))
 	require.NotContains(t, services, structs.NewServiceID("my-service", nil))
 	require.NotContains(t, services, structs.NewServiceID("my-other", nil))
 	require.Contains(t, services, structs.NewServiceID("my-service", &fooMeta))
 	require.NotContains(t, services, structs.NewServiceID("my-other", &fooMeta))
 }
 
-func TestACL_Enterprise_filterChecks(t *testing.T) {
+func TestACL_Enterprise_filterChecksWithAuthorizer(t *testing.T) {
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
+	filterChecks := func(token string, checks *map[structs.CheckID]*structs.HealthCheck) error {
+		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
+		if err != nil {
+			return err
+		}
+
+		return a.filterChecksWithAuthorizer(authz, checks)
+	}
+
 	checks := make(map[structs.CheckID]*structs.HealthCheck)
-	require.NoError(t, a.filterChecks(nodeROSecret, &checks))
+	require.NoError(t, filterChecks(nodeROSecret, &checks))
 
 	checks[structs.NewCheckID("my-node", nil)] = &structs.HealthCheck{}
 	checks[structs.NewCheckID("my-service", nil)] = &structs.HealthCheck{ServiceName: "service"}
 	checks[structs.NewCheckID("my-other", nil)] = &structs.HealthCheck{ServiceName: "other"}
 	checks[structs.NewCheckID("my-service", &fooMeta)] = &structs.HealthCheck{ServiceName: "service", EnterpriseMeta: fooMeta}
 	checks[structs.NewCheckID("my-other", &fooMeta)] = &structs.HealthCheck{ServiceName: "other", EnterpriseMeta: fooMeta}
-	require.NoError(t, a.filterChecks(serviceROFooSecret, &checks))
+	require.NoError(t, filterChecks(serviceROFooSecret, &checks))
 	require.NotContains(t, checks, structs.NewCheckID("my-node", nil))
 	require.NotContains(t, checks, structs.NewCheckID("my-service", nil))
 	require.NotContains(t, checks, structs.NewCheckID("my-other", nil))
@@ -385,11 +430,10 @@ func TestACL_Enterprise_filterChecks(t *testing.T) {
 	checks[structs.NewCheckID("my-other", nil)] = &structs.HealthCheck{ServiceName: "other"}
 	checks[structs.NewCheckID("my-service", &fooMeta)] = &structs.HealthCheck{ServiceName: "service", EnterpriseMeta: fooMeta}
 	checks[structs.NewCheckID("my-other", &fooMeta)] = &structs.HealthCheck{ServiceName: "other", EnterpriseMeta: fooMeta}
-	require.NoError(t, a.filterChecks(nodeROSecret, &checks))
+	require.NoError(t, filterChecks(nodeROSecret, &checks))
 	require.Contains(t, checks, structs.NewCheckID("my-node", nil))
 	require.NotContains(t, checks, structs.NewCheckID("my-service", nil))
 	require.NotContains(t, checks, structs.NewCheckID("my-other", nil))
 	require.NotContains(t, checks, structs.NewCheckID("my-service", &fooMeta))
 	require.NotContains(t, checks, structs.NewCheckID("my-other", &fooMeta))
-
 }
