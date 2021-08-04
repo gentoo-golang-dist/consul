@@ -47,6 +47,10 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 		if s.Bind.Port == rt.SerfPortLAN {
 			return fmt.Errorf("Segment %q cannot use the <default> segment's port (ports.serf_lan = %d)", s.Name, s.Bind.Port)
 		}
+		if s.Bind.Port == rt.SerfPortWAN {
+			// Provides a more user-friendly error message than would otherwise be provided
+			return fmt.Errorf("Segment %q cannot use the WAN port (ports.serf_wan = %d)", s.Name, s.Bind.Port)
+		}
 		if previous, ok := takenPorts[s.Bind.Port]; ok {
 			// Print previous then current segment name to match order in user's configuration
 			return fmt.Errorf("Segments %q and %q cannot use the same port (%d)", previous, s.Name, s.Bind.Port)
