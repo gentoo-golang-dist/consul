@@ -59,6 +59,17 @@ func TestSegments(t *testing.T) {
 			expectedErr: `port 123 overlaps with segment`,
 		},
 		{
+			desc: "segments.port conflict with default segment port",
+			args: []string{
+				`-data-dir=` + dataDir,
+				`-server=true`,
+				`-serf-lan-port=8305`,
+			},
+			json:        []string{`{ "segments":[{ "name":"a", "port":8305 }] }`},
+			hcl:         []string{`segments = [{ name = "a" port = 8305 }]`},
+			expectedErr: `Segment "a" cannot use the <default> segment's port (ports.serf_lan = 8305)`,
+		},
+		{
 			desc: "segments.advertise any",
 			args: []string{
 				`-data-dir=` + dataDir,

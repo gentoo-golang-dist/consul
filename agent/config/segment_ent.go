@@ -44,6 +44,9 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 		if s.Bind.Port <= 0 {
 			return fmt.Errorf("segment[%s].port must be >0", s.Name)
 		}
+		if s.Bind.Port == rt.SerfPortLAN {
+			return fmt.Errorf("Segment %q cannot use the <default> segment's port (ports.serf_lan = %d)", s.Name, s.Bind.Port)
+		}
 		if previous, ok := takenPorts[s.Bind.Port]; ok {
 			return fmt.Errorf("Segment %q port %d overlaps with segment %q", s.Name, s.Bind.Port, previous)
 		}
