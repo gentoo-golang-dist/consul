@@ -240,7 +240,7 @@ func (s *HTTPHandlers) getAuditAuth(secretID string) event.Auth {
 		err = fmt.Errorf("aclIdentity is nil")
 	}
 	if err != nil {
-		s.agent.logger.Error("error occurred while fetching ACLToken for auditing", "error", err)
+		s.agent.logger.Trace("error occurred while fetching ACLToken for auditing", "error", err)
 		auth.Error = "unable to retrieve token"
 		return auth
 	}
