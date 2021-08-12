@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 // GetEnterpriseMeta will synthesize an EnterpriseMeta struct from the SpiffeIDService
@@ -25,8 +26,7 @@ func (id SpiffeIDService) uriPath() string {
 		id.Service,
 	)
 
-	// TODO(rb)(partitions): after the default partition name in ENT stops being emptystring, this conditional can go away
-	if ap := id.PartitionOrDefault(); ap != "" {
+	if ap := id.PartitionOrDefault(); ap != "" && ap != pbpartition.DefaultName {
 		return "/ap/" + ap + path
 	}
 	return path

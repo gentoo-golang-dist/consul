@@ -991,7 +991,7 @@ func TestAgent_Enterprise_CheckRegisterDeregister(t *testing.T) {
 	resp = httptest.NewRecorder()
 	_, err = a.srv.AgentRegisterCheck(resp, req)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "ServiceID \"/bar/api\" does not exist")
+	require.Contains(t, err.Error(), "ServiceID \"default/bar/api\" does not exist")
 
 	// now register but without the correct ACLs
 	req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
@@ -1160,7 +1160,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		raw, err := exec(a.srv, resp, req)
 		require.Nil(t, raw)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "Unknown check \"/bar/web:health\"")
+		require.Contains(t, err.Error(), "Unknown check \"default/bar/web:health\"")
 	}
 
 	updateSuccess := func(t *testing.T, method, part, status string, exec func(*HTTPHandlers, http.ResponseWriter, *http.Request) (interface{}, error)) {

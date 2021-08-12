@@ -54,7 +54,5 @@ func TestAdminPartitionList(t *testing.T) {
 	var partitions api.AdminPartitions
 	bytes := ui.OutputWriter.Bytes()
 	require.NoError(t, json.Unmarshal(bytes, &partitions.Partitions))
-	// 2 + the default
-	// TODO(partitions): fix List api call to check for 3 when added to initLeader
-	require.Len(t, partitions.Partitions, 2)
+	require.Len(t, partitions.Partitions, 3)
 }

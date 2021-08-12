@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func testIndexerTableACLPolicies() map[string]indexerTestCase {
@@ -118,6 +119,11 @@ func testEntACLStateStore(t *testing.T) *Store {
 	s := testStateStore(t)
 	setupGlobalManagement(t, s)
 	setupAnonymous(t, s)
+
+	// Insert the default Partition
+	if err := s.PartitionWrite(100, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}); err != nil {
+		t.Fatalf("err: %s", err)
+	}
 
 	// Insert the default Namespace
 	err := s.NamespaceWrite(123, &pbnamespace.Namespace{Name: "default"}, true)

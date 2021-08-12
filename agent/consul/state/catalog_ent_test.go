@@ -284,7 +284,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			prefix: []indexValue{
 				{
 					source:   (*structs.EnterpriseMeta)(nil),
-					expected: []byte("\x00default\x00"),
+					expected: []byte("default\x00default\x00"),
 				},
 				{
 					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
@@ -1748,9 +1748,9 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 	s := testStateStore(t)
 	setupEnterpriseCatalogData(t, s, 1)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
-	foodMeta := structs.EnterpriseMeta{Namespace: "food"}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: pbpartition.DefaultName}
+	barMeta := structs.EnterpriseMeta{Namespace: "bar", Partition: pbpartition.DefaultName}
+	foodMeta := structs.EnterpriseMeta{Namespace: "food", Partition: pbpartition.DefaultName}
 
 	fooRedis := structs.NewServiceID("redis", &fooMeta)
 	fooAPI := structs.NewServiceID("api", &fooMeta)

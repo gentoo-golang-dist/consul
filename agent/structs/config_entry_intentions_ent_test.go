@@ -126,7 +126,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Sources[0].Partition: "other" does not match current partition ""`,
+			validateErr: `Sources[0].Partition: "other" does not match current partition "default"`,
 		},
 		"named dest partition can have sources in that partition": {
 			entry: &ServiceIntentionsConfigEntry{
@@ -257,14 +257,17 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
-				assert.Equal(t, EnterpriseMeta{Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "bar"}, entry.EnterpriseMeta)
 				assert.Equal(t, []*SourceIntention{
 					{
-						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "baz"},
-						Action:         IntentionActionAllow,
-						Precedence:     9,
-						Type:           IntentionSourceConsul,
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: acl.DefaultPartitionName,
+							Namespace: "baz",
+						},
+						Action:     IntentionActionAllow,
+						Precedence: 9,
+						Type:       IntentionSourceConsul,
 					},
 				}, entry.Sources)
 			},
@@ -292,21 +295,27 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
-				assert.Equal(t, EnterpriseMeta{Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "bar"}, entry.EnterpriseMeta)
 				assert.Equal(t, []*SourceIntention{
 					{
-						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "bar"},
-						Action:         IntentionActionAllow,
-						Precedence:     9,
-						Type:           IntentionSourceConsul,
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: acl.DefaultPartitionName,
+							Namespace: "bar",
+						},
+						Action:     IntentionActionAllow,
+						Precedence: 9,
+						Type:       IntentionSourceConsul,
 					},
 					{
-						Name:           "gir",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "default"},
-						Action:         IntentionActionAllow,
-						Precedence:     9,
-						Type:           IntentionSourceConsul,
+						Name: "gir",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: acl.DefaultPartitionName,
+							Namespace: "default",
+						},
+						Action:     IntentionActionAllow,
+						Precedence: 9,
+						Type:       IntentionSourceConsul,
 					},
 				}, entry.Sources)
 			},
@@ -458,17 +467,23 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 			},
 			expect: []*ServiceIntentionsConfigEntry{
 				{
-					Kind:           ServiceIntentions,
-					Name:           "bar",
-					EnterpriseMeta: EnterpriseMeta{Namespace: "zim"},
+					Kind: ServiceIntentions,
+					Name: "bar",
+					EnterpriseMeta: EnterpriseMeta{
+						Partition: acl.DefaultPartitionName,
+						Namespace: "zim",
+					},
 					Sources: []*SourceIntention{
 						{
-							LegacyID:       legacyIDs[0],
-							Description:    "desc",
-							Name:           "foo",
-							EnterpriseMeta: EnterpriseMeta{Namespace: "gir"},
-							Type:           IntentionSourceConsul,
-							Action:         IntentionActionAllow,
+							LegacyID:    legacyIDs[0],
+							Description: "desc",
+							Name:        "foo",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
+								Namespace: "gir",
+							},
+							Type:   IntentionSourceConsul,
+							Action: IntentionActionAllow,
 							LegacyMeta: map[string]string{
 								"key1": "val1",
 							},
@@ -516,17 +531,23 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 			},
 			expect: []*ServiceIntentionsConfigEntry{
 				{
-					Kind:           ServiceIntentions,
-					Name:           "bar",
-					EnterpriseMeta: EnterpriseMeta{Namespace: "zim"},
+					Kind: ServiceIntentions,
+					Name: "bar",
+					EnterpriseMeta: EnterpriseMeta{
+						Partition: acl.DefaultPartitionName,
+						Namespace: "zim",
+					},
 					Sources: []*SourceIntention{
 						{
-							LegacyID:       legacyIDs[0],
-							Description:    "desc",
-							Name:           "foo",
-							EnterpriseMeta: EnterpriseMeta{Namespace: "gir"},
-							Type:           IntentionSourceConsul,
-							Action:         IntentionActionAllow,
+							LegacyID:    legacyIDs[0],
+							Description: "desc",
+							Name:        "foo",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
+								Namespace: "gir",
+							},
+							Type:   IntentionSourceConsul,
+							Action: IntentionActionAllow,
 							LegacyMeta: map[string]string{
 								"key1": "val1",
 							},
@@ -534,12 +555,15 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 							LegacyUpdateTime: &anyTime,
 						},
 						{
-							LegacyID:       legacyIDs[1],
-							Description:    "desc2",
-							Name:           "*",
-							EnterpriseMeta: EnterpriseMeta{Namespace: "dib"},
-							Type:           IntentionSourceConsul,
-							Action:         IntentionActionDeny,
+							LegacyID:    legacyIDs[1],
+							Description: "desc2",
+							Name:        "*",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
+								Namespace: "dib",
+							},
+							Type:   IntentionSourceConsul,
+							Action: IntentionActionDeny,
 							LegacyMeta: map[string]string{
 								"key2": "val2",
 							},
@@ -585,16 +609,20 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 			},
 			expect: []*ServiceIntentionsConfigEntry{
 				{
-					Kind:           ServiceIntentions,
-					Name:           "bar",
-					EnterpriseMeta: EnterpriseMeta{Namespace: "gir"},
+					Kind: ServiceIntentions,
+					Name: "bar",
+					EnterpriseMeta: EnterpriseMeta{
+						Partition: acl.DefaultPartitionName,
+						Namespace: "gir",
+					},
 					Sources: []*SourceIntention{
 						{
-							LegacyID:    legacyIDs[0],
-							Description: "desc",
-							Name:        "foo",
-							Type:        IntentionSourceConsul,
-							Action:      IntentionActionAllow,
+							LegacyID:       legacyIDs[0],
+							Description:    "desc",
+							Name:           "foo",
+							EnterpriseMeta: EnterpriseMeta{Partition: acl.DefaultPartitionName},
+							Type:           IntentionSourceConsul,
+							Action:         IntentionActionAllow,
 							LegacyMeta: map[string]string{
 								"key1": "val1",
 							},
@@ -604,16 +632,20 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 					},
 				},
 				{
-					Kind:           ServiceIntentions,
-					Name:           "bar",
-					EnterpriseMeta: EnterpriseMeta{Namespace: "zim"},
+					Kind: ServiceIntentions,
+					Name: "bar",
+					EnterpriseMeta: EnterpriseMeta{
+						Partition: acl.DefaultPartitionName,
+						Namespace: "zim",
+					},
 					Sources: []*SourceIntention{
 						{
-							LegacyID:    legacyIDs[1],
-							Description: "desc2",
-							Name:        "*",
-							Type:        IntentionSourceConsul,
-							Action:      IntentionActionDeny,
+							LegacyID:       legacyIDs[1],
+							Description:    "desc2",
+							Name:           "*",
+							EnterpriseMeta: EnterpriseMeta{Partition: acl.DefaultPartitionName},
+							Type:           IntentionSourceConsul,
+							Action:         IntentionActionDeny,
 							LegacyMeta: map[string]string{
 								"key2": "val2",
 							},

@@ -10,8 +10,8 @@ import (
 
 func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
-	customMeta := EnterpriseMeta{Namespace: "custom"}
-	otherMeta := EnterpriseMeta{Namespace: "other"}
+	customMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "custom"}
+	otherMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "other"}
 
 	cases := map[string]configEntryTestcase{
 		// ===== PARTITIONS =====
@@ -152,7 +152,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Services[0].Partition: "other" does not match current partition ""`,
+			validateErr: `Services[0].Partition: "other" does not match current partition "default"`,
 		},
 		"named partition can have listeners in that partition": {
 			entry: &IngressGatewayConfigEntry{
@@ -340,8 +340,11 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Protocol: "tcp",
 						Services: []IngressService{
 							{
-								Name:           "foo",
-								EnterpriseMeta: EnterpriseMeta{Namespace: "lowercase"},
+								Name: "foo",
+								EnterpriseMeta: EnterpriseMeta{
+									Partition: acl.DefaultPartitionName,
+									Namespace: "lowercase",
+								},
 							},
 						},
 					},
@@ -376,8 +379,8 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 
 func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
-	customMeta := EnterpriseMeta{Namespace: "custom"}
-	otherMeta := EnterpriseMeta{Namespace: "other"}
+	customMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "custom"}
+	otherMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "other"}
 
 	cases := map[string]configEntryTestcase{
 		// ===== PARTITIONS =====
@@ -476,7 +479,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Partition: "other" does not match current partition ""`,
+			validateErr: `Partition: "other" does not match current partition "default"`,
 		},
 		"named partition can have services in that partition": {
 			entry: &TerminatingGatewayConfigEntry{
@@ -592,8 +595,11 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Name: "terminating-gw",
 				Services: []LinkedService{
 					{
-						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "LoWeRcAse"},
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: acl.DefaultPartitionName,
+							Namespace: "LoWeRcAse",
+						},
 					},
 				},
 			},
@@ -602,8 +608,11 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Name: "terminating-gw",
 				Services: []LinkedService{
 					{
-						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "lowercase"},
+						Name: "foo",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: acl.DefaultPartitionName,
+							Namespace: "lowercase",
+						},
 					},
 				},
 				EnterpriseMeta: *DefaultEnterpriseMetaInDefaultPartition(),

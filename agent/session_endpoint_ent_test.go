@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -70,7 +71,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	insertTestNamespace(t, a, "foo")
-	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	entMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 
 	node := &structs.RegisterRequest{
 		Datacenter: "dc1",

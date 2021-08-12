@@ -72,13 +72,14 @@ func TestAPI_Partitions(t *testing.T) {
 		partitionList, _, err := partitions.List(ctx, nil)
 
 		require.NoError(t, err)
-		require.Len(t, partitionList.Partitions, 3)
+		require.Len(t, partitionList.Partitions, 4)
 
 		found := make(map[string]struct{})
 		for _, ns := range partitionList.Partitions {
 			found[ns.Name] = struct{}{}
 		}
 
+		require.Contains(t, found, "default")
 		require.Contains(t, found, "foo")
 		require.Contains(t, found, "test1")
 		require.Contains(t, found, "test2")

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/stretchr/testify/require"
 )
 
@@ -191,7 +192,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 	if err := s.writeTestEntMeta(); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: pbpartition.DefaultName}
 
 	// Create some tombstones.
 	func() {

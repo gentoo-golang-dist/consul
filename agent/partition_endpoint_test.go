@@ -272,12 +272,12 @@ func TestHTTP_Partition_List(t *testing.T) {
 	require.NotNil(t, raw)
 	partitions, ok := raw.(api.AdminPartitions)
 	require.True(t, ok)
-	require.Len(t, partitions.Partitions, 2)
+	require.Len(t, partitions.Partitions, 3)
 
 	partitionTracker := map[string]bool{
-		"foo": false,
-		"bar": false,
-		// "default": false, todo(partitions): re-add when default partition is created automatically
+		"foo":     false,
+		"bar":     false,
+		"default": false,
 	}
 
 	for _, partition := range partitions.Partitions {

@@ -5,8 +5,7 @@ package pbpartition
 import "github.com/hashicorp/consul/api"
 
 const (
-	// TODO(partitions): update default
-	DefaultName  string = ""
+	DefaultName  string = "default"
 	WildcardName string = "*"
 )
 

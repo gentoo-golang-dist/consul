@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -616,7 +617,7 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, indexedServices)
 		require.Len(t, indexedServices.Services, 1)
-		require.Equal(t, structs.ServiceName{Name: "web", EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"}}, indexedServices.Services[0])
+		require.Equal(t, structs.ServiceName{Name: "web", EnterpriseMeta: structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "bar"}}, indexedServices.Services[0])
 	})
 
 	// -------------------------------------------------------------------------------

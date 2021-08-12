@@ -7,7 +7,7 @@ func mergeMeta(ns string, base *EnterpriseMeta) *EnterpriseMeta {
 		return base
 	}
 
-	return &EnterpriseMeta{Namespace: ns}
+	return &EnterpriseMeta{Namespace: ns, Partition: base.PartitionOrDefault()}
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from

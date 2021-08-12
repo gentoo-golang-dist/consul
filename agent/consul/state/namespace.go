@@ -301,7 +301,7 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 		return fmt.Errorf("failed namespace lookup: %v", err)
 	}
 
-	if err := validatePartitionExistence(tx, ns.Partition); err != nil {
+	if err := validatePartitionExistence(tx, ns.PartitionOrDefault()); err != nil {
 		return fmt.Errorf("cannot insert namespace into invalid partition: %v", err)
 	}
 

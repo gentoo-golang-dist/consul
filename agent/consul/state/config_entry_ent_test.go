@@ -74,7 +74,6 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 			Kind: structs.ServiceDefaults,
 			Name: "foo",
 			EnterpriseMeta: structs.EnterpriseMeta{
-				Partition: pbpartition.DefaultName,
 				Namespace: "ns1",
 			},
 		}
