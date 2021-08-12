@@ -54,7 +54,7 @@ func (b *partitionBackend) ForwardToLeader(f func(*grpc.ClientConn) error) (hand
 }
 
 func (b *partitionBackend) ResolveToken(token string) (structs.ACLIdentity, acl.Authorizer, error) {
-	return b.srv.ResolveTokenToIdentityAndAuthorizer(token)
+	return b.srv.acls.ResolveTokenToIdentityAndAuthorizer(token)
 }
 
 func (b *partitionBackend) Store() partition.Store {

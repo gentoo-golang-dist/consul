@@ -53,7 +53,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	if identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
+	if identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
 		return err
 	} else if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName && identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own namespace - except for the anonymous token.
@@ -313,7 +313,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())
 
-	identity, authz, err := n.srv.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}
