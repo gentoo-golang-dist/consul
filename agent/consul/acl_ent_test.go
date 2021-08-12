@@ -1741,7 +1741,7 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 	})
 }
 
-func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
+func TestACL_Enterprise_servicePreApply(t *testing.T) {
 	logger := testutil.Logger(t)
 	aclConfig := newACLConfig(logger)
 	defer aclConfig.Close()
@@ -1756,7 +1756,7 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 			},
 		}
 
-		err := vetServiceTxnOp(op, authz)
+		err := servicePreApply(&op.Service, authz, op.Service.FillAuthzContext)
 		require.NoError(t, err)
 	})
 
@@ -1768,7 +1768,7 @@ func TestACL_Enterprise_vetServiceTxnOp(t *testing.T) {
 			},
 		}
 
-		err := vetServiceTxnOp(op, authz)
+		err := servicePreApply(&op.Service, authz, op.Service.FillAuthzContext)
 		require.Error(t, err)
 		require.Equal(t, acl.ErrPermissionDenied, err)
 	})
