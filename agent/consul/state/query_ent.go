@@ -58,6 +58,28 @@ func prefixIndexFromQueryNoNamespace(arg interface{}) ([]byte, error) {
 	return nil, fmt.Errorf("unexpected type %T for Query prefix index", arg)
 }
 
+func prefixIndexFromUUIDQueryNoNamespace(arg interface{}) ([]byte, error) {
+	var b indexBuilder
+	switch v := arg.(type) {
+	case *structs.EnterpriseMeta:
+		b.String(v.PartitionOrDefault())
+		return b.Bytes(), nil
+	case structs.EnterpriseMeta:
+		b.String(v.PartitionOrDefault())
+		return b.Bytes(), nil
+	case Query:
+		b.String(v.PartitionOrDefault())
+		buf, err := variableLengthUUIDStringToBytes(v.Value)
+		if err != nil {
+			return nil, err
+		}
+		b.Raw(buf)
+		return b.Bytes(), nil
+	}
+
+	return nil, fmt.Errorf("unexpected type %T for Query prefix index", arg)
+}
+
 func prefixIndexFromServiceNameAsString(arg interface{}) ([]byte, error) {
 	var b indexBuilder
 	switch v := arg.(type) {

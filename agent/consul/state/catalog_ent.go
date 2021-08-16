@@ -25,9 +25,16 @@ func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
 		prefixIndex: prefixIndexFromQueryNoNamespace,
 	}
 
-	// TODO(partitions): should the UUID index be partitioned?
+	table.Indexes[indexUUID].Indexer = indexerSingleWithPrefix{
+		readIndex:   indexWithEnterpriseIndexableNoNamespace(indexFromUUIDQuery, validateNotWildcardPartition),
+		writeIndex:  indexIDFromNodeEnterprise,
+		prefixIndex: prefixIndexFromUUIDQueryNoNamespace,
+	}
 
-	// TODO(partitions): actually partition the meta index
+	table.Indexes[indexMeta].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexableNoNamespace(indexFromKeyValueQuery, validateNotWildcardPartition),
+		writeIndexMulti: indexMetaFromNodeEnterprise,
+	}
 }
 
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
@@ -101,6 +108,54 @@ func indexFromNodeEnterprise(raw interface{}) ([]byte, error) {
 	b.String(n.PartitionOrDefault())
 	b.String(strings.ToLower(n.Node))
 	return b.Bytes(), nil
+}
+
+func indexIDFromNodeEnterprise(raw interface{}) ([]byte, error) {
+	n, ok := raw.(*structs.Node)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
+	}
+
+	if n.ID == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	v, err := uuidStringToBytes(string(n.ID))
+	if err != nil {
+		return nil, err
+	}
+
+	var b indexBuilder
+	b.String(n.PartitionOrDefault())
+	b.Raw(v)
+	return b.Bytes(), nil
+}
+
+func indexMetaFromNodeEnterprise(raw interface{}) ([][]byte, error) {
+	n, ok := raw.(*structs.Node)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
+	}
+
+	// NOTE: this is case-sensitive!
+
+	vals := make([][]byte, 0, len(n.Meta))
+	for key, val := range n.Meta {
+		if key == "" {
+			continue
+		}
+
+		var b indexBuilder
+		b.String(n.PartitionOrDefault())
+		b.String(key)
+		b.String(val)
+		vals = append(vals, b.Bytes())
+	}
+	if len(vals) == 0 {
+		return nil, errMissingValueForIndex
+	}
+
+	return vals, nil
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
