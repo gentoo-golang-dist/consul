@@ -310,6 +310,12 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 		cb(conf)
 	}
 
+	// Apply config to copied fields because many tests only set the old
+	//values.
+	conf.ACLResolverSettings.ACLsEnabled = conf.ACLsEnabled
+	conf.ACLResolverSettings.NodeName = conf.NodeName
+	conf.ACLResolverSettings.Datacenter = conf.Datacenter
+
 	deps := newDefaultDeps(t, conf)
 	server, err := consul.NewServer(conf, deps)
 	require.NoError(t, err)
