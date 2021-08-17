@@ -238,10 +238,10 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 func newTestServerWithACLs(t *testing.T) testServer {
 	t.Helper()
 	s := newTestServer(t, func(conf *consul.Config) {
-		conf.ACLDatacenter = "dc1"
+		conf.PrimaryDatacenter = "dc1"
 		conf.ACLsEnabled = true
 		conf.ACLMasterToken = testPartitionRootToken
-		conf.ACLDefaultPolicy = "deny"
+		conf.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		conf.Build = "1.7.0"
 	})
 
@@ -309,6 +309,12 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 	if cb != nil {
 		cb(conf)
 	}
+
+	// Apply config to copied fields because many tests only set the old
+	//values.
+	conf.ACLResolverSettings.ACLsEnabled = conf.ACLsEnabled
+	conf.ACLResolverSettings.NodeName = conf.NodeName
+	conf.ACLResolverSettings.Datacenter = conf.Datacenter
 
 	deps := newDefaultDeps(t, conf)
 	server, err := consul.NewServer(conf, deps)

@@ -319,10 +319,10 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
 
 	dir, srv := testServerWithConfig(t, func(c *Config) {
-		c.ACLDatacenter = "dc1"
+		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
 		c.ACLMasterToken = masterToken
-		c.ACLDefaultPolicy = "deny"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 
 	defer os.RemoveAll(dir)

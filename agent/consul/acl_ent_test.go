@@ -1784,7 +1784,6 @@ func TestACLResolver_MSP(t *testing.T) {
 	r := newTestACLResolver(t, d, func(cfg *ACLResolverConfig) {
 		cfg.Tokens = &tokens
 		cfg.Config.NodeName = "foo"
-		cfg.AutoDisable = false
 	})
 
 	mspTokens := []structs.ServiceProviderToken{
