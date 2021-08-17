@@ -14,10 +14,18 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 
 	for _, table := range db.Tables {
 		switch table.Name {
+		case tableNodes:
+			addEnterpriseIndexTableNodes(table)
 		case tableServices:
 			addEnterpriseIndexTableServices(table)
 		case tableChecks:
 			addEnterpriseIndexTableChecks(table)
+		case tableGatewayServices:
+			addEnterpriseIndexTableGatewayServices(table)
+		case tableMeshTopology:
+			addEnterpriseIndexTableMeshTopology(table)
+		case tableCoordinates:
+			addEnterpriseIndexTableCoordinates(table)
 		case tableACLTokens:
 			addEnterpriseIndexTableACLTokens(table)
 		case tableACLPolicies:

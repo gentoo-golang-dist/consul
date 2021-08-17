@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbsubscribe"
 )
 
+// TODO(partitions): add a WithPartitions variant
 func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 	backend, err := newTestBackend()
 	require.NoError(t, err)
@@ -110,6 +111,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 						CheckServiceNode: &pbservice.CheckServiceNode{
 							Node: &pbservice.Node{
 								Node:       "node1",
+								Partition:  "default",
 								Datacenter: "dc1",
 								Address:    "3.4.5.6",
 								RaftIndex:  raftIndex(ids, "reg2", "reg2"),
@@ -143,6 +145,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 						CheckServiceNode: &pbservice.CheckServiceNode{
 							Node: &pbservice.Node{
 								Node:       "node2",
+								Partition:  "default",
 								Datacenter: "dc1",
 								Address:    "1.2.3.4",
 								RaftIndex:  raftIndex(ids, "reg3", "reg3"),
@@ -195,6 +198,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 					CheckServiceNode: &pbservice.CheckServiceNode{
 						Node: &pbservice.Node{
 							Node:       "node2",
+							Partition:  "default",
 							Datacenter: "dc1",
 							Address:    "1.2.3.4",
 							RaftIndex:  raftIndex(ids, "reg3", "reg3"),

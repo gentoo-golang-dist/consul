@@ -7,10 +7,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/types"
-	"github.com/stretchr/testify/require"
 )
 
 func addQueryParam(req *http.Request, param, value string) {
@@ -19,18 +20,19 @@ func addQueryParam(req *http.Request, param, value string) {
 	req.URL.RawQuery = q.Encode()
 }
 
-func upsertTestNode(rpc rpcFn, secret, datacenter, name string, modify func(*structs.RegisterRequest)) error {
+func upsertTestNode(rpc rpcFn, secret, datacenter, name, partition string, modify func(*structs.RegisterRequest)) error {
 	nodeID, err := lib.GenerateUUID(nil)
 	if err != nil {
 		return err
 	}
 
 	req := structs.RegisterRequest{
-		Datacenter:   datacenter,
-		ID:           types.NodeID(nodeID),
-		Node:         name,
-		Address:      "127.0.0.1",
-		WriteRequest: structs.WriteRequest{Token: secret},
+		Datacenter:     datacenter,
+		ID:             types.NodeID(nodeID),
+		Node:           name,
+		Address:        "127.0.0.1",
+		EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(partition),
+		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
@@ -41,7 +43,7 @@ func upsertTestNode(rpc rpcFn, secret, datacenter, name string, modify func(*str
 	return rpc("Catalog.Register", &req, &out)
 }
 
-func upsertTestService(rpc rpcFn, secret, datacenter, name, node string, modifyFuncs ...func(*structs.NodeService)) error {
+func upsertTestService(rpc rpcFn, secret, datacenter, name, node, partition string, modifyFuncs ...func(*structs.NodeService)) error {
 	req := structs.RegisterRequest{
 		Datacenter:     datacenter,
 		Node:           node,
@@ -51,7 +53,8 @@ func upsertTestService(rpc rpcFn, secret, datacenter, name, node string, modifyF
 			Service: name,
 			Port:    8080,
 		},
-		WriteRequest: structs.WriteRequest{Token: secret},
+		EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(partition),
+		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
 	for _, modify := range modifyFuncs {
@@ -106,7 +109,8 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	require.NoError(t, upsertTestNode(a.RPC, "", "dc1", "test-node", nil))
+	// TODO(partitions): test alternate partitions
+	require.NoError(t, upsertTestNode(a.RPC, "", "dc1", "test-node", "", nil))
 
 	doRegistration := func(t *testing.T, modifyPayload func(*structs.RegisterRequest), modifyRequest func(*http.Request)) error {
 		args := structs.RegisterRequest{
@@ -390,13 +394,15 @@ func genServicePartitionSetter(partition string) func(*structs.NodeService) {
 // Check foo/api-proxy-chk for service foo/api-sidecar-proxy
 func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	t.Helper()
+
 	assignFooNSToService := genServiceNamespaceSetter("foo")
 	assignBarNSToService := genServiceNamespaceSetter("bar")
 
 	assignFooNSToCheck := genCheckNamespaceSetter("foo")
 	assignBarNSToCheck := genCheckNamespaceSetter("bar")
 
-	assignPartitionAToService := genServicePartitionSetter("a")
+	// TODO(partitions): re-enable with streaming event PR
+	// assignPartitionAToService := genServicePartitionSetter("a")
 
 	// insert the test namespace
 	_, err := upsertTestNamespace(a.RPC, secret, dc, "foo", nil)
@@ -414,14 +420,18 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "bar", "a", nil)
 	require.NoError(t, err)
 
-	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node", nil))
+	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node", "", nil))
+	// TODO(partitions): re-enable with streaming event PR
+	// require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node-two", "a", nil))
 
-	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", assignFooNSToService))
-	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", assignBarNSToService))
-	require.NoError(t, upsertTestService(a.RPC, secret, dc, "billing", "test-node", assignPartitionAToService, assignFooNSToService))
-	require.NoError(t, upsertTestService(a.RPC, secret, dc, "login", "test-node", assignPartitionAToService, assignBarNSToService))
-	require.NoError(t, upsertTestService(a.RPC, secret, dc, "api", "test-node", assignFooNSToService))
-	require.NoError(t, upsertTestService(a.RPC, secret, dc, "api-sidecar-proxy", "test-node", func(svc *structs.NodeService) {
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", "", assignFooNSToService))
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", "", assignBarNSToService))
+	// TODO(partitions): re-enable with streaming event PR
+	// require.NoError(t, upsertTestService(a.RPC, secret, dc, "billing", "test-node-two", "a", assignPartitionAToService, assignFooNSToService)) // manual assignment of partition to service
+	// TODO(partitions): re-enable with streaming event PR
+	// require.NoError(t, upsertTestService(a.RPC, secret, dc, "login", "test-node-two", "a", assignBarNSToService))                              // inherit partition from node
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "api", "test-node", "", assignFooNSToService))
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "api-sidecar-proxy", "test-node", "", func(svc *structs.NodeService) {
 		assignFooNSToService(svc)
 		svc.Kind = structs.ServiceKindConnectProxy
 		svc.Proxy.DestinationServiceName = "api"
@@ -513,15 +523,16 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		require.Equal(t, structs.Services{"web": []string{}}, raw)
 	})
 
-	t.Run("list-services-partition", func(t *testing.T) {
-		req, resp := newTestRequest(t, "/v1/catalog/services")
-		addQueryParam(req, "partition", "a")
-		addQueryParam(req, "ns", "foo")
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("list-services-partition", func(t *testing.T) {
+	// 	req, resp := newTestRequest(t, "/v1/catalog/services")
+	// 	addQueryParam(req, "partition", "a")
+	// 	addQueryParam(req, "ns", "foo")
 
-		raw, err := a.srv.CatalogServices(resp, req)
-		require.NoError(t, err)
-		require.Equal(t, structs.Services{"billing": []string{}}, raw)
-	})
+	// 	raw, err := a.srv.CatalogServices(resp, req)
+	// 	require.NoError(t, err)
+	// 	require.Equal(t, structs.Services{"billing": []string{}}, raw)
+	// })
 
 	t.Run("list-nodes-for-service", func(t *testing.T) {
 		req, resp := newTestRequest(t, "/v1/catalog/service/web")
@@ -586,6 +597,7 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 
 		services, ok := raw.(*structs.NodeServiceList)
 		require.True(t, ok)
+		require.Equal(t, "default", services.Node.Partition)
 		require.Equal(t, "test-node", services.Node.Node)
 
 		serviceIDs := make(map[structs.ServiceID]struct{})
@@ -594,15 +606,52 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):                     {},
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):                     {},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):                     {},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
-			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):               {},
+			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
+
+	t.Run("list-node-services-wildcard-in-partition-without-request-parameter", func(t *testing.T) {
+		req, resp := newTestRequest(t, "/v1/catalog/node-services/test-node-two")
+		addQueryParam(req, "ns", "*")
+
+		raw, err := a.srv.CatalogNodeServiceList(resp, req)
+		require.NoError(t, err)
+
+		services, ok := raw.(*structs.NodeServiceList)
+		require.True(t, ok)
+		require.Nil(t, services.Node)
+	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("list-node-services-wildcard-in-partition", func(t *testing.T) {
+	// 	req, resp := newTestRequest(t, "/v1/catalog/node-services/test-node-two")
+	// 	addQueryParam(req, "partition", "a")
+	// 	addQueryParam(req, "ns", "*")
+
+	// 	raw, err := a.srv.CatalogNodeServiceList(resp, req)
+	// 	require.NoError(t, err)
+
+	// 	services, ok := raw.(*structs.NodeServiceList)
+	// 	require.True(t, ok)
+	// 	require.NotNil(t, services.Node)
+	// 	require.Equal(t, "a", services.Node.Partition)
+	// 	require.Equal(t, "test-node-two", services.Node.Node)
+
+	// 	serviceIDs := make(map[structs.ServiceID]struct{})
+	// 	for _, svc := range services.Services {
+	// 		serviceIDs[svc.CompoundServiceID()] = struct{}{}
+	// 	}
+
+	// 	expected := map[structs.ServiceID]struct{}{
+	// 		structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+	// 		structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
+	// 	}
+	// 	require.Equal(t, expected, serviceIDs)
+	// })
 
 	t.Run("list-node-services", func(t *testing.T) {
 		req, resp := newTestRequest(t, "/v1/catalog/node-services/test-node")
@@ -627,4 +676,55 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
+
+	t.Run("list-node-services-in-partition-without-request-parameter", func(t *testing.T) {
+		req, resp := newTestRequest(t, "/v1/catalog/node-services/test-node-two")
+		addQueryParam(req, "ns", "foo")
+
+		raw, err := a.srv.CatalogNodeServiceList(resp, req)
+		require.NoError(t, err)
+
+		services, ok := raw.(*structs.NodeServiceList)
+		require.True(t, ok)
+		require.Nil(t, services.Node)
+	})
+
+	// TODO(partitions): re-enable with streaming event PR
+	// t.Run("list-node-services-in-partition", func(t *testing.T) {
+	// 	for _, ns := range []string{"", "foo", "bar"} {
+	// 		t.Run("ns-"+ns, func(t *testing.T) {
+	// 			req, resp := newTestRequest(t, "/v1/catalog/node-services/test-node-two")
+	// 			addQueryParam(req, "partition", "a")
+	// 			addQueryParam(req, "ns", ns)
+
+	// 			raw, err := a.srv.CatalogNodeServiceList(resp, req)
+	// 			require.NoError(t, err)
+
+	// 			services, ok := raw.(*structs.NodeServiceList)
+	// 			require.True(t, ok)
+	// 			require.Equal(t, "a", services.Node.Partition)
+	// 			require.Equal(t, "test-node-two", services.Node.Node)
+
+	// 			serviceIDs := make(map[structs.ServiceID]struct{})
+	// 			for _, svc := range services.Services {
+	// 				serviceIDs[svc.CompoundServiceID()] = struct{}{}
+	// 			}
+
+	// 			switch ns {
+	// 			case "":
+	// 				require.Empty(t, serviceIDs)
+	// 			case "foo":
+	// 				expected := map[structs.ServiceID]struct{}{
+	// 					structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+	// 				}
+	// 				require.Equal(t, expected, serviceIDs)
+	// 			case "bar":
+	// 				expected := map[structs.ServiceID]struct{}{
+	// 					structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}): {},
+	// 				}
+	// 				require.Equal(t, expected, serviceIDs)
+	// 			}
+	// 		})
+	// 	}
+	// })
 }
