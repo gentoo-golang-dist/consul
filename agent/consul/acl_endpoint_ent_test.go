@@ -11,6 +11,11 @@ import (
 	"testing"
 	"time"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/square/go-jose.v2/jwt"
+
 	consulacl "github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
@@ -20,10 +25,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"gopkg.in/square/go-jose.v2/jwt"
 )
 
 //
@@ -185,12 +186,6 @@ func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, "Direct ACL bootstrapping is disabled in managed Consul clusters. ACLs can be bootstrapped through your Consul provider.", err.Error())
 
-	// Bootstrapping ACLs  should NOT be possible when the managed service provider tokens are active
-	var legacyACL structs.ACL
-	err = msgpackrpc.CallWithCodec(codec, "ACL.Bootstrap", &arg, &legacyACL)
-	require.Error(t, err)
-	require.Equal(t, "Direct ACL bootstrapping is disabled in managed Consul clusters. ACLs can be bootstrapped through your Consul provider.", err.Error())
-
 	req := structs.ACLTokenSetRequest{
 		Datacenter: "dc1",
 		ACLToken: structs.ACLToken{
@@ -276,11 +271,11 @@ func TestACLEndpoint_Bootstrap_MSPNotDisabled(t *testing.T) {
 	arg := structs.DCSpecificRequest{
 		Datacenter: "dc1",
 	}
-	var out structs.ACL
+	var out structs.ACLToken
 
 	// The configuration to automatically disable the ACL bootstrapping endpoints when
 	// an MSP token is configuration was turned off so this should be allowed.
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.Bootstrap", &arg, &out))
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
 }
 
 func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
