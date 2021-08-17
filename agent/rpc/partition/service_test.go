@@ -238,10 +238,10 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 func newTestServerWithACLs(t *testing.T) testServer {
 	t.Helper()
 	s := newTestServer(t, func(conf *consul.Config) {
-		conf.ACLDatacenter = "dc1"
+		conf.PrimaryDatacenter = "dc1"
 		conf.ACLsEnabled = true
 		conf.ACLMasterToken = testPartitionRootToken
-		conf.ACLDefaultPolicy = "deny"
+		conf.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		conf.Build = "1.7.0"
 	})
 

@@ -260,10 +260,10 @@ func TestNamespaceRPC_Read(t *testing.T) {
 
 	// Going to enable ACLs here as some tests will require them.
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.ACLDatacenter = "dc1"
+		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
-		c.ACLDefaultPolicy = "deny"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
 
@@ -406,10 +406,10 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 	// Going to enable ACLs here as some tests will require them.
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.ACLDatacenter = "dc1"
+		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
-		c.ACLDefaultPolicy = "deny"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
 
@@ -646,10 +646,10 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	// Going to enable ACLs here as some tests will require them.
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.ACLDatacenter = "dc1"
+		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
-		c.ACLDefaultPolicy = "deny"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
 
@@ -778,10 +778,10 @@ func TestNamespaceRPC_List(t *testing.T) {
 
 	// Going to enable ACLs here as some tests will require them.
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.ACLDatacenter = "dc1"
+		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
 		c.ACLMasterToken = testNamespaceRootToken
-		c.ACLDefaultPolicy = "deny"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
 
