@@ -56,7 +56,7 @@ func TestSegments(t *testing.T) {
 			},
 			json:        []string{`{ "segments":[{ "name":"a", "port":123 }, { "name":"b", "port": 123 }] }`},
 			hcl:         []string{`segments = [{ name = "a" port = 123 }, { name = "b" port = 123 }]`},
-			expectedErr: `Segments "a" and "b" cannot use the same port (123)`,
+			expectedErr: `segments "a" and "b" cannot use the same port (123)`,
 		},
 		{
 			desc: "segments.port conflict with default segment port",
@@ -67,7 +67,7 @@ func TestSegments(t *testing.T) {
 			},
 			json:        []string{`{ "segments":[{ "name":"a", "port":8305 }] }`},
 			hcl:         []string{`segments = [{ name = "a" port = 8305 }]`},
-			expectedErr: `Segment "a" cannot use the <default> segment's port (ports.serf_lan = 8305)`,
+			expectedErr: `segment "a" cannot use the <default> segment's port (ports.serf_lan = 8305)`,
 		},
 		{
 			desc: "segments.port conflict with wan port",
@@ -78,7 +78,7 @@ func TestSegments(t *testing.T) {
 			},
 			json:        []string{`{ "segments":[{ "name":"a", "port":8305 }] }`},
 			hcl:         []string{`segments = [{ name = "a" port = 8305 }]`},
-			expectedErr: `Segment "a" cannot use the WAN port (ports.serf_wan = 8305)`,
+			expectedErr: `segment "a" cannot use the WAN port (ports.serf_wan = 8305)`,
 		},
 		{
 			desc: "segments.advertise any",
@@ -107,7 +107,7 @@ func TestSegments(t *testing.T) {
 			},
 			json:        []string{`{ "server": true, "segment": "a" }`},
 			hcl:         []string{` server = true segment = "a" `},
-			expectedErr: "Segment name can only be set on client agents (server = false)",
+			expectedErr: "segment name can only be set on client agents (server = false)",
 		},
 		{
 			desc: "segments only on servers",
@@ -118,7 +118,7 @@ func TestSegments(t *testing.T) {
 			hcl: []string{`
                                 server = false
                                 segments = [ { name = "a" port = 123 } ]`},
-			expectedErr: "Segments can only be configured on server agents (server = true)",
+			expectedErr: "segments can only be configured on server agents (server = true)",
 		},
 	}
 

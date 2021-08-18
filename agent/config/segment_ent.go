@@ -12,7 +12,7 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 	if !rt.ServerMode {
 		// This is a client agent
 		if len(rt.Segments) > 0 {
-			return fmt.Errorf("Segments can only be configured on server agents (server = true)")
+			return fmt.Errorf("segments can only be configured on server agents (server = true)")
 		}
 
 		return nil
@@ -20,7 +20,7 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 
 	// This is a server agent
 	if rt.SegmentName != "" {
-		return fmt.Errorf("Segment name can only be set on client agents (server = false)")
+		return fmt.Errorf("segment name can only be set on client agents (server = false)")
 	}
 	if len(rt.Segments) > rt.SegmentLimit {
 		return fmt.Errorf("cannot configure more than %d segments", rt.SegmentLimit)
@@ -45,15 +45,15 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 			return fmt.Errorf("segment[%s].port must be >0", s.Name)
 		}
 		if s.Bind.Port == rt.SerfPortLAN {
-			return fmt.Errorf("Segment %q cannot use the <default> segment's port (ports.serf_lan = %d)", s.Name, s.Bind.Port)
+			return fmt.Errorf("segment %q cannot use the <default> segment's port (ports.serf_lan = %d)", s.Name, s.Bind.Port)
 		}
 		if s.Bind.Port == rt.SerfPortWAN {
 			// Provides a more user-friendly error message than would otherwise be provided
-			return fmt.Errorf("Segment %q cannot use the WAN port (ports.serf_wan = %d)", s.Name, s.Bind.Port)
+			return fmt.Errorf("segment %q cannot use the WAN port (ports.serf_wan = %d)", s.Name, s.Bind.Port)
 		}
 		if previous, ok := takenPorts[s.Bind.Port]; ok {
 			// Print previous then current segment name to match order in user's configuration
-			return fmt.Errorf("Segments %q and %q cannot use the same port (%d)", previous, s.Name, s.Bind.Port)
+			return fmt.Errorf("segments %q and %q cannot use the same port (%d)", previous, s.Name, s.Bind.Port)
 		}
 		takenPorts[s.Bind.Port] = s.Name
 
