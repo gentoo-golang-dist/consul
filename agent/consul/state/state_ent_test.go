@@ -6,11 +6,18 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func (s *Store) writeTestEntMeta() error {
+	// Insert the default Partition
+	err := s.PartitionWrite(0, &pbpartition.AdminPartition{Name: pbpartition.DefaultName})
+	if err != nil {
+		return fmt.Errorf("failed to write 'default' partition")
+	}
+
 	// Insert the default Namespace
-	err := s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "default"}, true)
+	err = s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "default"}, true)
 	if err != nil {
 		return fmt.Errorf("failed to write 'default' ns")
 	}

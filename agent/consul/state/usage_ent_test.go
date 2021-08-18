@@ -5,10 +5,65 @@ package state
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/stretchr/testify/require"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
+
+// TODO(partitions): add more cases for cross partition but same namespace situations
+// TODO(partitions): add node usage split
+
+func TestStateStore_Usage_NodeUsage_Enterprise(t *testing.T) {
+	s := testStateStore(t)
+
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "foo"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+
+	// No nodes have been registered, and thus no usage entry exists
+	idx, usage, err := s.NodeUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(0), idx)
+	require.Equal(t, 0, usage.Nodes)
+	require.Equal(t, map[string]int{
+		"default": 0,
+		"foo":     0,
+		"bar":     0,
+	}, usage.PartitionNodes)
+
+	testRegisterNode(t, s, 0, "node1")
+	testRegisterNode(t, s, 1, "node2")
+
+	idx, usage, err = s.NodeUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), idx)
+	require.Equal(t, 2, usage.Nodes, 2)
+	require.Equal(t, map[string]int{
+		"default": 2,
+		"foo":     0,
+		"bar":     0,
+	}, usage.PartitionNodes)
+}
+
+func TestStateStore_Usage_NodeUsage_Delete_Enterprise(t *testing.T) {
+	s := testStateStore(t)
+
+	testRegisterNode(t, s, 0, "node1")
+	testRegisterNode(t, s, 1, "node2")
+
+	idx, usage, err := s.NodeUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), idx)
+	require.Equal(t, 2, usage.Nodes)
+
+	require.NoError(t, s.DeleteNode(2, "node2", nil))
+	idx, usage, err = s.NodeUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(2), idx)
+	require.Equal(t, 1, usage.Nodes)
+}
 
 func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
@@ -32,21 +87,25 @@ func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(6))
-	require.Equal(t, usage.Services, 4)
-	require.Equal(t, usage.ServiceInstances, 5)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"foo":     1,
-		"bar":     1,
-		"baz":     0,
-		"default": 2,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"foo":     1,
-		"bar":     1,
-		"baz":     0,
-		"default": 3,
-	})
+	require.Equal(t, uint64(6), idx)
+	require.Equal(t, 4, usage.Services)
+	require.Equal(t, 5, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     1,
+			"baz":     0,
+			"default": 2,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     1,
+			"baz":     0,
+			"default": 3,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 }
 
 func TestStateStore_Usage_Restore_Enterprise(t *testing.T) {
@@ -54,7 +113,9 @@ func TestStateStore_Usage_Restore_Enterprise(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
+
 	restore := s.Restore()
+	restore.Partition(&pbpartition.AdminPartition{Name: pbpartition.DefaultName})
 	restore.Registration(9, &structs.RegisterRequest{
 		Node: "test-node",
 		Service: &structs.NodeService{
@@ -67,22 +128,26 @@ func TestStateStore_Usage_Restore_Enterprise(t *testing.T) {
 	restore.Namespace(&pbnamespace.Namespace{Name: "default"})
 	require.NoError(t, restore.Commit())
 
-	idx, count, err := s.NodeCount()
+	idx, nodeUsage, err := s.NodeUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(9))
-	require.Equal(t, count, 1)
+	require.Equal(t, uint64(9), idx)
+	require.Equal(t, 1, nodeUsage.Nodes)
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
 	require.Equal(t, idx, uint64(9))
-	require.Equal(t, usage.Services, 1)
-	require.Equal(t, usage.ServiceInstances, 1)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"default": 1,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"default": 1,
-	})
+	require.Equal(t, 1, usage.Services)
+	require.Equal(t, 1, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"default": 1,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"default": 1,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 }
 
 func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
@@ -110,19 +175,23 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(8))
-	require.Equal(t, usage.Services, 5)
-	require.Equal(t, usage.ServiceInstances, 7)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 2,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"foo":     1,
-		"bar":     3,
-		"default": 3,
-	})
+	require.Equal(t, idx, uint64(8), idx)
+	require.Equal(t, 5, usage.Services)
+	require.Equal(t, 7, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     2,
+			"default": 2,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     3,
+			"default": 3,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 
 	// Deregister one instance of db
 	require.NoError(t, s.DeleteService(9, "node3", "db1", barMeta))
@@ -132,19 +201,23 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 
 	idx, usage, err = s.ServiceUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(10))
-	require.Equal(t, usage.Services, 4)
-	require.Equal(t, usage.ServiceInstances, 5)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 1,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 2,
-	})
+	require.Equal(t, uint64(10), idx)
+	require.Equal(t, 4, usage.Services)
+	require.Equal(t, 5, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     2,
+			"default": 1,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     2,
+			"default": 2,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 }
 
 func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
@@ -163,55 +236,65 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(7))
-	require.Equal(t, usage.Services, 2)
-	require.Equal(t, usage.ServiceInstances, 3)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"foo":     1,
-		"bar":     1,
-		"default": 0,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 0,
-	})
+	require.Equal(t, uint64(7), idx)
+	require.Equal(t, 2, usage.Services)
+	require.Equal(t, 3, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {"foo": 1,
+			"bar":     1,
+			"default": 0,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {"foo": 1,
+			"bar":     2,
+			"default": 0,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 
 	// Create a new service "new-redis"
 	registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis")
 	idx, usage, err = s.ServiceUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(8))
-	require.Equal(t, usage.Services, 2)
-	require.Equal(t, usage.ServiceInstances, 3)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"foo":     1,
-		"bar":     1,
-		"default": 0,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 0,
-	})
+	require.Equal(t, uint64(8), idx)
+	require.Equal(t, 2, usage.Services)
+	require.Equal(t, 3, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     1,
+			"default": 0,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     2,
+			"default": 0,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 
 	// Create a new service "new-cache"
 	registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2")
 	idx, usage, err = s.ServiceUsage()
 	require.NoError(t, err)
-	require.Equal(t, idx, uint64(9))
-	require.Equal(t, usage.Services, 3)
-	require.Equal(t, usage.ServiceInstances, 3)
-	require.Equal(t, usage.NamespaceServices, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 0,
-	})
-	require.Equal(t, usage.NamespaceServiceInstances, map[string]int{
-		"foo":     1,
-		"bar":     2,
-		"default": 0,
-	})
+	require.Equal(t, uint64(9), idx)
+	require.Equal(t, 3, usage.Services)
+	require.Equal(t, 3, usage.ServiceInstances)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     2,
+			"default": 0,
+		},
+	}, usage.PartitionNamespaceServices)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"foo":     1,
+			"bar":     2,
+			"default": 0,
+		},
+	}, usage.PartitionNamespaceServiceInstances)
 }
 
 func registerNodeAndNamepacedService(
