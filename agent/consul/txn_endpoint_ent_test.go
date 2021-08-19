@@ -239,8 +239,7 @@ func TestTxn_Enterprise_Apply(t *testing.T) {
 		t.Fatalf("bad: %v", d)
 	}
 
-	// TODO(partitions)
-	_, n, err := state.GetNode("foo", nil)
+	_, n, err := state.GetNode("foo", &fooMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

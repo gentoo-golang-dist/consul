@@ -97,7 +97,7 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 					structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
 				},
 				a.Config.NodeName: {
-					structs.NewServiceID("consul", nil),
+					structs.NewServiceID(structs.ConsulServiceID, nil),
 				},
 			},
 			Services: []structs.ServiceID{

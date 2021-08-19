@@ -564,6 +564,7 @@ func validateNamespaceExistence(tx ReadTxn, entMeta structs.EnterpriseMeta, rest
 }
 
 func validatePartitionExistence(tx ReadTxn, name string) error {
+	// TODO: add restore bool flag
 	if name == pbpartition.DefaultName {
 		return nil
 	}

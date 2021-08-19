@@ -4,17 +4,19 @@ package consul
 
 import (
 	"fmt"
-	"github.com/armon/go-metrics/prometheus"
 	"net"
 	"strconv"
 	"time"
 
+	"github.com/armon/go-metrics/prometheus"
+
 	"github.com/armon/go-metrics"
+	"github.com/hashicorp/go-version"
+	"github.com/hashicorp/serf/serf"
+
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/go-version"
-	"github.com/hashicorp/serf/serf"
 )
 
 const serfLANSegmentSnapshot = "serf/local-segment-%s.snapshot"
@@ -181,6 +183,16 @@ func (s *Server) floodSegments(config *Config) {
 	}
 }
 
+func serfMemberPartitionOrDefault(member serf.Member) string {
+	return structs.PartitionOrDefault(member.Tags["ap"])
+}
+
+func getSerfMemberEnterpriseMeta(member serf.Member) *structs.EnterpriseMeta {
+	return structs.NodeEnterpriseMetaInPartition(
+		serfMemberPartitionOrDefault(member),
+	)
+}
+
 // reconcile is used to reconcile the differences between Serf membership and
 // what is reflected in our strongly consistent store. Mainly we need to ensure
 // all live nodes are registered, all failed nodes are marked as such, and all
@@ -193,27 +205,49 @@ func (s *Server) reconcile() (err error) {
 	// version. Note that LANMembersAllSegments *won't* return the
 	// servers multiple times (only for the default segment), so this should
 	// be robust to spurious server events in other segments.
+	//
+	// NOTE: this should cover all nodes in all partitions as well.
 	members, err := s.LANMembersAllSegments()
 	if err != nil {
 		return err
 	}
 
+	// TODO(partitions): feature check somehow?
+
 	// For multiple segments it's possible to have a member that has left
 	// one segment and is alive in another. We give priority to alive ones
 	// so that we don't flap for that case.
-	knownMembers := make(map[string]struct{}, len(members))
-	aliveMembers := make(map[string]struct{}, len(members))
+	var (
+		// maps are <partition> -> <node> -> <here?>
+		knownMembers = make(map[string]map[string]struct{})
+		aliveMembers = make(map[string]map[string]struct{})
+	)
 	for _, member := range members {
-		knownMembers[member.Name] = struct{}{}
+		partition := serfMemberPartitionOrDefault(member)
+
+		knownMembersInPart, ok := knownMembers[partition]
+		if !ok {
+			knownMembersInPart = make(map[string]struct{})
+			knownMembers[partition] = knownMembersInPart
+		}
+		aliveMembersInPart, ok := aliveMembers[partition]
+		if !ok {
+			aliveMembersInPart = make(map[string]struct{})
+			aliveMembers[partition] = aliveMembersInPart
+		}
+
+		knownMembersInPart[member.Name] = struct{}{}
 		if member.Status == serf.StatusAlive {
-			aliveMembers[member.Name] = struct{}{}
+			aliveMembersInPart[member.Name] = struct{}{}
 		}
 	}
 
 	// Now we can reconcile, skipping non-alive statuses if that member is
 	// alive in some segment.
 	for _, member := range members {
-		_, knownAlive := aliveMembers[member.Name]
+		partition := serfMemberPartitionOrDefault(member)
+
+		_, knownAlive := aliveMembers[partition][member.Name]
 		if knownAlive && (member.Status != serf.StatusAlive) {
 			continue
 		}
@@ -222,7 +256,25 @@ func (s *Server) reconcile() (err error) {
 		}
 	}
 
-	// Reconcile any members that have been reaped while we were not the
-	// leader.
-	return s.reconcileReaped(knownMembers)
+	// Iterate over all known partitions and reconcile each one, even if we
+	// have no known members so that they get cleaned up properly.
+	state := s.fsm.State()
+	_, partitions, err := state.PartitionList()
+	if err != nil {
+		return fmt.Errorf("error listing partitions during reconcile: %w", err)
+	}
+
+	for _, partition := range partitions {
+		if _, ok := knownMembers[partition.Name]; !ok {
+			knownMembers[partition.Name] = make(map[string]struct{})
+		}
+	}
+
+	// Reconcile any members that have been reaped while we were not the leader.
+	for partition, knownMembersInPart := range knownMembers {
+		if err := s.reconcileReaped(knownMembersInPart, structs.NodeEnterpriseMetaInPartition(partition)); err != nil {
+			return fmt.Errorf("error reconciling reaped members in partition=%q: %w", partition, err)
+		}
+	}
+	return nil
 }

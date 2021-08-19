@@ -11,6 +11,8 @@ import (
 
 	"github.com/armon/go-metrics"
 	"github.com/armon/go-metrics/prometheus"
+	"github.com/hashicorp/eventlogger"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
@@ -20,7 +22,6 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/hashicorp/eventlogger"
 )
 
 const (
@@ -61,11 +62,13 @@ type enterpriseAgent struct {
 // fillAgentServiceEnterpriseMeta adds the Namespace to the API response
 func fillAgentServiceEnterpriseMeta(as *api.AgentService, entMeta *structs.EnterpriseMeta) {
 	as.Namespace = entMeta.NamespaceOrDefault()
+	as.Partition = entMeta.PartitionOrDefault()
 }
 
 // fillHealtchCheckEnterpriseMeta adds the Namespace to the API response
 func fillHealthCheckEnterpriseMeta(hc *api.HealthCheck, entMeta *structs.EnterpriseMeta) {
 	hc.Namespace = entMeta.NamespaceOrDefault()
+	hc.Partition = entMeta.PartitionOrDefault()
 }
 
 // initEnterprise initializes enterprise specific agent functionality
@@ -122,6 +125,7 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 // config values from the runtime config
 func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig) {
 	cfg.ACLMSPDisableBootstrap = runtimeCfg.ACLMSPDisableBootstrap
+	cfg.AgentPartition = runtimeCfg.Partition
 }
 
 // WriteEvent hands off the event payload to the eventer.
@@ -450,4 +454,8 @@ func (a *Agent) reloadLicense(conf *config.RuntimeConfig) error {
 
 	// now we start the license monitor to get license updates from the servers.
 	return a.startLicenseSync()
+}
+
+func (a *Agent) agentEnterpriseMeta() *structs.EnterpriseMeta {
+	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(a.config.Partition))
 }

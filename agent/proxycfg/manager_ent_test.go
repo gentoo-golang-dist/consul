@@ -14,6 +14,7 @@ import (
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	"github.com/hashicorp/consul/agent/local"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -299,6 +300,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				rootsCacheKey, leafCacheKey,
 				roots,
 				webProxyCopy.(*structs.NodeService),
+				local.Config{Partition: acl.DefaultPartitionName},
 				expectSnapCopy.(*ConfigSnapshot),
 			)
 		})
