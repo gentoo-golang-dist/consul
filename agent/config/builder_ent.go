@@ -17,6 +17,8 @@ import (
 )
 
 func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) error {
+	partition := stringVal(c.Partition)
+
 	rt.EnterpriseRuntimeConfig = EnterpriseRuntimeConfig{
 		DNSPreferNamespace:     boolVal(c.DNS.PreferNamespace),
 		ACLMSPDisableBootstrap: boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
@@ -26,8 +28,10 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		LicensePollMaxTime:     b.durationVal("license_poll_max_time", c.LicensePollMaxTime),
 		LicenseUpdateBaseTime:  b.durationVal("license_update_base_time", c.LicenseUpdateBaseTime),
 		LicenseUpdateMaxTime:   b.durationVal("licenseupdatel_max_time", c.LicenseUpdateMaxTime),
-		Partition:              stringVal(c.Partition),
+		Partition:              partition,
 	}
+
+	rt.ACLResolverSettings.EnterpriseMeta = *structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(partition))
 
 	for k, v := range c.Audit.Sinks {
 		// Match the string "type" to a SinkType

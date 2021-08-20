@@ -250,7 +250,7 @@ func TestSegment_UpdateACLAdvertisement(t *testing.T) {
 
 	// Make sure the client gets registered.
 	retry.Run(t, func(r *retry.R) {
-		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, c1.config.agentEnterpriseMeta())
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, c1.config.AgentEnterpriseMeta())
 		require.NoError(r, err)
 		require.NotNil(r, node)
 	})

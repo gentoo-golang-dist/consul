@@ -153,7 +153,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Tags["ft_si"] = "1"
 
 	// add all the enterprise serf tags
-	addEnterpriseSerfTags(config.Tags, s.config.agentEnterpriseMeta())
+	addEnterpriseSerfTags(config.Tags, s.config.AgentEnterpriseMeta())
 
 	if s.config.OverrideInitialSerfTags != nil {
 		s.config.OverrideInitialSerfTags(config.Tags)

@@ -315,6 +315,7 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 	conf.ACLResolverSettings.ACLsEnabled = conf.ACLsEnabled
 	conf.ACLResolverSettings.NodeName = conf.NodeName
 	conf.ACLResolverSettings.Datacenter = conf.Datacenter
+	conf.ACLResolverSettings.EnterpriseMeta = *conf.AgentEnterpriseMeta()
 
 	deps := newDefaultDeps(t, conf)
 	server, err := consul.NewServer(conf, deps)

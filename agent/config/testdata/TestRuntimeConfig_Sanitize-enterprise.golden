@@ -9,6 +9,10 @@
         "ACLTokenTTL": "0s",
         "ACLsEnabled": false,
         "Datacenter": "",
+        "EnterpriseMeta": {
+            "Namespace": "",
+            "Partition": ""
+        },
         "NodeName": ""
     },
     "ACLTokenReplication": false,
