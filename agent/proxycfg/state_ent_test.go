@@ -1008,13 +1008,13 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 								"*.ingress.bar.dc1.alt.consul.",
 							},
 						),
-						"discovery-chain:default/foo/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+						"discovery-chain:ap1/foo/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
 							EvaluateInNamespace:  "foo",
 							Datacenter:           "dc1",
 						}),
-						"discovery-chain:default/bar/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+						"discovery-chain:ap1/bar/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
 							EvaluateInNamespace:  "bar",

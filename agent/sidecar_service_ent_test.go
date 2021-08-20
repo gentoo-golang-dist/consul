@@ -62,6 +62,7 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 						{
 							DestinationType:      "service",
 							DestinationNamespace: "test-ns",
+							DestinationPartition: "default",
 							DestinationName:      "upstream-service",
 							LocalBindPort:        5000,
 						},
@@ -83,6 +84,7 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 									DestinationName:      "upstream-service",
 									LocalBindPort:        5000,
 									DestinationNamespace: "upstream-ns",
+									DestinationPartition: "default",
 								},
 							},
 						},
@@ -111,6 +113,7 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 						{
 							DestinationType:      "service",
 							DestinationNamespace: "upstream-ns",
+							DestinationPartition: "default",
 							DestinationName:      "upstream-service",
 							LocalBindPort:        5000,
 						},

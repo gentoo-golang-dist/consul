@@ -128,6 +128,7 @@ func TestServiceManager_Enterprise_RegisterSidecar(t *testing.T) {
 				{
 					DestinationName:      "redis",
 					DestinationNamespace: "bar",
+					DestinationPartition: "default",
 					LocalBindPort:        5000,
 				},
 			},
@@ -158,6 +159,7 @@ func TestServiceManager_Enterprise_RegisterSidecar(t *testing.T) {
 				{
 					DestinationName:      "redis",
 					DestinationNamespace: "bar",
+					DestinationPartition: "default",
 					LocalBindPort:        5000,
 					Config: map[string]interface{}{
 						"protocol": "tcp",
@@ -252,6 +254,7 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				{
 					DestinationName:      "redis",
 					DestinationNamespace: "bar",
+					DestinationPartition: "default",
 					LocalBindPort:        5000,
 				},
 			},
@@ -278,6 +281,7 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				{
 					DestinationName:      "redis",
 					DestinationNamespace: "bar",
+					DestinationPartition: "default",
 					LocalBindPort:        5000,
 					Config: map[string]interface{}{
 						"protocol": "tcp",
@@ -528,6 +532,7 @@ func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
 					DestinationType:      "service",
 					DestinationName:      "redis",
 					DestinationNamespace: "bar",
+					DestinationPartition: "default",
 					LocalBindPort:        5000,
 					Config: map[string]interface{}{
 						"protocol": "tcp",

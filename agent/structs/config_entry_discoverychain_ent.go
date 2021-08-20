@@ -7,7 +7,8 @@ func mergeMeta(ns string, base *EnterpriseMeta) *EnterpriseMeta {
 		return base
 	}
 
-	return &EnterpriseMeta{Namespace: ns, Partition: base.PartitionOrDefault()}
+	entMeta := NewEnterpriseMetaWithPartition(base.PartitionOrDefault(), ns)
+	return &entMeta
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
@@ -61,7 +62,8 @@ func (req *DiscoveryChainRequest) GetEnterpriseMeta() *EnterpriseMeta {
 		return &EnterpriseMeta{}
 	}
 
-	return &EnterpriseMeta{Namespace: req.EvaluateInNamespace}
+	entMeta := NewEnterpriseMetaWithPartition(req.EvaluateInPartition, req.EvaluateInNamespace)
+	return &entMeta
 }
 
 // WithEnterpriseMeta is used to populate the EvaluateInNamespace field

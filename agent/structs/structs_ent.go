@@ -453,9 +453,11 @@ func ParseServiceIDString(input string) (string, *EnterpriseMeta) {
 	parts := strings.SplitN(input, "/", 3)
 	switch len(parts) {
 	case 3:
-		return parts[2], &EnterpriseMeta{Partition: parts[0], Namespace: parts[1]}
+		entMeta := NewEnterpriseMetaWithPartition(parts[0], parts[1])
+		return parts[2], &entMeta
 	case 2:
-		return parts[1], &EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: parts[0]}
+		entMeta := NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, parts[0])
+		return parts[1], &entMeta
 	}
 	return input, DefaultEnterpriseMetaInDefaultPartition()
 }

@@ -8,28 +8,35 @@ func (us *Upstream) GetEnterpriseMeta() *EnterpriseMeta {
 	if us == nil {
 		return DefaultEnterpriseMetaInDefaultPartition()
 	}
-	return &EnterpriseMeta{Namespace: us.DestinationNamespace}
+	entMeta := NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace)
+	return &entMeta
 }
 
 func (us *Upstream) DestinationID() ServiceID {
 	return ServiceID{
-		ID: us.DestinationName,
-		// todo(partitions): use real partition from upstream
-		EnterpriseMeta: EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: us.DestinationNamespace},
+		ID:             us.DestinationName,
+		EnterpriseMeta: NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace),
 	}
 }
 
 // Identifier returns a string representation that uniquely identifies the
 // upstream in a canonical but human readable way.
 func (us *Upstream) Identifier() string {
-	name := us.DestinationName
+	name := ""
 	typ := us.DestinationType
-	// todo(partitions): use DestinationPartition from upstream
-	partition := us.GetEnterpriseMeta().PartitionOrDefault()
+
+	partition := us.DestinationPartition
+	// todo(partitions): remove this when all tests are fixed with default partition
+	if us.DestinationPartition == "" {
+		partition = acl.DefaultPartitionName
+	}
 
 	if typ != UpstreamDestTypePreparedQuery && (us.DestinationNamespace != "" || partition != acl.DefaultPartitionName) {
-		name = partition + "/" + us.DestinationNamespace + "/" + us.DestinationName
+		name = partition + "/" + us.DestinationNamespace + "/"
 	}
+
+	name += us.DestinationName
+
 	if us.Datacenter != "" {
 		name += "?dc=" + us.Datacenter
 	}
