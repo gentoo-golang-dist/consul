@@ -11,9 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/blake2b"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/lib"
-	"golang.org/x/crypto/blake2b"
 )
 
 type ACLMode string
@@ -72,6 +73,7 @@ node_prefix "" {
 	policy = "write"
 }
 operator = "write"
+mesh = "write"
 query_prefix "" {
 	policy = "write"
 }

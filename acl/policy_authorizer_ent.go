@@ -4,6 +4,7 @@ package acl
 
 import (
 	"github.com/armon/go-radix"
+
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -543,6 +544,29 @@ func (n *namespaceAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) Enf
 		return exactAuthz.NodeWrite(name, ctx)
 	}
 	return Default
+}
+
+// MeshRead determines if the read-only Consul mesh functions can be used.
+func (n *namespaceAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecision {
+	// mesh rules are only allowed in the default namespace
+	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	if authz != nil {
+		return authz.MeshRead(ctx)
+	}
+	// default to OperatorRead access
+	return authz.OperatorRead(ctx)
+}
+
+// MeshWrite determines if the state-changing Consul mesh functions can be used.
+func (n *namespaceAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecision {
+	// mesh rules are only allowed in the default namespace
+	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	if authz != nil {
+		return authz.MeshWrite(ctx)
+	}
+
+	// default to OperatorWrite access
+	return authz.OperatorWrite(ctx)
 }
 
 // OperatorRead determines if the read-only Consul operator functions can be used.

@@ -458,6 +458,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 					ACL:      PolicyDeny,
 					Keyring:  PolicyDeny,
 					Operator: PolicyDeny,
+					Mesh:     PolicyDeny,
 					Agents: []*AgentRule{
 						{Node: "bar", Policy: PolicyDeny},
 					},

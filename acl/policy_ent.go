@@ -118,6 +118,10 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 		return fmt.Errorf("Invalid namespace acl policy: keyring rules are not allowed in namespaced policies")
 	}
 
+	if p.PolicyRules.Mesh != "" {
+		return fmt.Errorf("Invalid namespace acl policy: mesh rules are not allowed in namespaced policies")
+	}
+
 	if p.PolicyRules.Operator != "" {
 		return fmt.Errorf("Invalid namespace acl policy: operator rules are not allowed in namespaced policies")
 	}
@@ -173,6 +177,10 @@ func (p *PolicyRules) anyReadAccess() bool {
 	}
 
 	if p.Keyring == PolicyRead || p.Keyring == PolicyWrite {
+		return true
+	}
+
+	if p.Mesh == PolicyRead || p.Mesh == PolicyWrite {
 		return true
 	}
 
