@@ -459,12 +459,14 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_NoConfig(t *testing.T) {
 	// in the license being polled within 1ms
 	time.Sleep(100 * time.Millisecond)
 
-	// ensure we got the servers license applied
-	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	// ensure that we pulled down the real license from the server
-	require.False(t, builtin)
-	require.Equal(t, original, stored)
-	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
+	retry.Run(t, func(r *retry.R) {
+		// ensure we got the servers license applied
+		stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
+		// ensure that we pulled down the real license from the server
+		require.False(r, builtin)
+		require.Equal(r, original, stored)
+		require.True(r, a.routineManager.IsRunning(licenseSyncRoutineName))
+	})
 
 	// reloading the license without any change shouldn't result in
 	// any change. It should be a noop
@@ -475,7 +477,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_NoConfig(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, builtin = a.baseDeps.LicenseManager.SignedLicense()
+	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
 	require.False(t, builtin)
 	require.Equal(t, original, stored)
 	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
@@ -512,11 +514,13 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_Config(t *testing.T) {
 	// in the license being polled within 1ms
 	time.Sleep(100 * time.Millisecond)
 
-	// ensure we got the servers license applied
-	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.False(t, builtin)
-	require.Equal(t, original, stored)
-	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
+	retry.Run(t, func(r *retry.R) {
+		// ensure we got the servers license applied
+		stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
+		require.False(r, builtin)
+		require.Equal(r, original, stored)
+		require.True(r, a.routineManager.IsRunning(licenseSyncRoutineName))
+	})
 
 	// now write a new license to disk
 	signed := genLicense(t, time.Hour, allModules)
@@ -531,7 +535,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_Config(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, builtin = a.baseDeps.LicenseManager.SignedLicense()
+	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
 	require.False(t, builtin)
 	require.Equal(t, signed, stored)
 	require.False(t, a.routineManager.IsRunning(licenseSyncRoutineName))
