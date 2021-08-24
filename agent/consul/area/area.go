@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 )
@@ -25,7 +26,7 @@ func (n *Network) makeTag(peerDatacenter string) NetworkTag {
 }
 
 // AddArea registers a new network area.
-func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
+func (n *Network) AddArea(logger hclog.InterceptLogger, areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
 	n.Lock()
 	defer n.Unlock()
 
@@ -50,12 +51,18 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *se
 
 	// Create the transport and attach it to the given config.
 	transport := &Transport{
+		logger:         logger,
 		tag:            tag,
 		peerDatacenter: peerDatacenter,
 		addr:           addr,
 		pool:           n.Pool,
-		packetCh:       make(chan *memberlist.Packet),
 		streamCh:       make(chan net.Conn),
+
+		// packetCh is buffered to avoid accumulating an unbounded amount of
+		// goroutines when packet ingestion slows down. The 512 limit is a
+		// conservative limit that should not be reached given that replying
+		// to probes is non-blocking.
+		packetCh: make(chan *memberlist.Packet, 512),
 	}
 	config.MemberlistConfig.Transport = transport
 	cluster, err := serf.Create(config)

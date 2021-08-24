@@ -281,7 +281,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			// Register the area with the gossip network, which will
 			// plumb gossip messages directed to this area over the
 			// RPC socket into the Serf instance.
-			cluster, err := s.gossipNetwork.AddArea(areaID, area.PeerDatacenter, config)
+			cluster, err := s.gossipNetwork.AddArea(s.logger, areaID, area.PeerDatacenter, config)
 			if err != nil {
 				return err
 			}

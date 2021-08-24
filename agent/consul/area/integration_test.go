@@ -9,8 +9,8 @@ import (
 	"github.com/hashicorp/consul/ipaddr"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
-	"github.com/hashicorp/consul/types"
 )
 
 type MockPool struct{}
@@ -107,7 +107,7 @@ func TestArea_Integration(t *testing.T) {
 	config.NodeName = "local"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = ls.Port()
-	lc, err := local.AddArea(types.AreaID("to-dc2"), "dc2", config)
+	lc, err := local.AddArea(testutil.Logger(t), "to-dc2", "dc2", config)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestArea_Integration(t *testing.T) {
 	config.NodeName = "remote"
 	config.MemberlistConfig.AdvertiseAddr = "127.0.0.1"
 	config.MemberlistConfig.AdvertisePort = rs.Port()
-	rc, err := remote.AddArea(types.AreaID("to-dc1"), "dc1", config)
+	rc, err := remote.AddArea(testutil.Logger(t), "to-dc1", "dc1", config)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
