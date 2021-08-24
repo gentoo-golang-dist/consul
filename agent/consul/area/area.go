@@ -56,8 +56,13 @@ func (n *Network) AddArea(logger hclog.InterceptLogger, areaID types.AreaID, pee
 		peerDatacenter: peerDatacenter,
 		addr:           addr,
 		pool:           n.Pool,
-		packetCh:       make(chan *memberlist.Packet),
 		streamCh:       make(chan net.Conn),
+
+		// packetCh is buffered to avoid accumulating an unbounded amount of
+		// goroutines when packet ingestion slows down. The 512 limit is a
+		// conservative limit that should not be reached given that replying
+		// to probes is non-blocking.
+		packetCh: make(chan *memberlist.Packet, 512),
 	}
 	config.MemberlistConfig.Transport = transport
 	cluster, err := serf.Create(config)

@@ -66,12 +66,18 @@ func (t *Transport) IngestPacket(conn net.Conn, addr net.Addr, now time.Time, sh
 	}
 
 	// Inject the packet.
-	t.packetCh <- &memberlist.Packet{
+	packet := memberlist.Packet{
 		Buf:       buf.Bytes(),
 		From:      addr,
 		Timestamp: now,
 	}
-	return nil
+	select {
+	case t.packetCh <- &packet:
+		return nil
+	default:
+		// Apply backpressure if there are too many packets waiting to be ingested.
+		return fmt.Errorf("packet ingestion queue is full (size: %d)", len(t.packetCh))
+	}
 }
 
 // IngestStream hands off the conn to the transport and doesn't close it.
