@@ -77,7 +77,7 @@ func TestDial_WithTLS(t *testing.T) {
 	buf := make([]byte, 1)
 	_, err = conn.Read(buf)
 	require.NoError(t, err)
-	require.Equal(t, []byte{pool.RPCTLS}, buf)
+	require.Equal(t, []byte{byte(pool.RPCTLS)}, buf)
 
 	_, err = conn.Read(buf)
 	require.Error(t, err)
@@ -194,7 +194,7 @@ func TestPoolChoser_GetConnection_WithMultiplex(t *testing.T) {
 	buf := make([]byte, 1)
 	_, err = conn.Read(buf)
 	require.NoError(t, err)
-	require.Equal(t, []byte{pool.RPCMultiplexV2}, buf)
+	require.Equal(t, []byte{byte(pool.RPCMultiplexV2)}, buf)
 
 	server, err := yamux.Server(conn, nil)
 	require.NoError(t, err)
