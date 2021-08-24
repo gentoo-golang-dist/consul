@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 )
@@ -25,7 +26,7 @@ func (n *Network) makeTag(peerDatacenter string) NetworkTag {
 }
 
 // AddArea registers a new network area.
-func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
+func (n *Network) AddArea(logger hclog.InterceptLogger, areaID types.AreaID, peerDatacenter string, config *serf.Config) (*serf.Serf, error) {
 	n.Lock()
 	defer n.Unlock()
 
@@ -50,6 +51,7 @@ func (n *Network) AddArea(areaID types.AreaID, peerDatacenter string, config *se
 
 	// Create the transport and attach it to the given config.
 	transport := &Transport{
+		logger:         logger,
 		tag:            tag,
 		peerDatacenter: peerDatacenter,
 		addr:           addr,

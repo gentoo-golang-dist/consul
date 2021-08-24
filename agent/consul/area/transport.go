@@ -11,6 +11,8 @@ import (
 
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/memberlist"
 )
@@ -19,6 +21,9 @@ import (
 // between servers using only their server RPC ports on a tagged virtual
 // network. Each virtual network is associated with a single Serf instance.
 type Transport struct {
+	// logger is the server logger
+	logger hclog.InterceptLogger
+
 	// tag is used to tag outbound messages.
 	tag NetworkTag
 
@@ -92,36 +97,45 @@ func (t *Transport) WriteTo(b []byte, addr string) (time.Time, error) {
 
 // See NodeAwareTransport.
 func (t *Transport) WriteToAddress(b []byte, a memberlist.Address) (time.Time, error) {
-	// NOTE: we do nothing signficant with the node name for areas currently.
+	// Write to the address asynchronously.  Memberlist assumes UDP semantics for Packet transport
+	// (i.e. non-blocking) and so it handles probes in a single synchronous goroutine.
+	// Therefore, blocking on writes can significantly delay responses and make the current node
+	// appear unhealthy to an increasing number of nodes.
+	go func() {
+		logger := t.logger.Named(logging.NetworkAreas).With("dc", t.peerDatacenter, "addr", a.Addr)
 
-	conn, err := t.pool.GetConnection(t.peerDatacenter, a.Addr)
-	if err != nil {
-		return time.Now(), err
-	}
-	defer conn.Close()
+		// NOTE: we do nothing signficant with the node name for areas currently.
+		conn, err := t.pool.GetConnection(t.peerDatacenter, a.Addr)
+		if err != nil {
+			logger.Error("failed to get connection to peer datacenter", "error", err)
+			return
+		}
+		defer conn.Close()
 
-	if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
-		return time.Now(), err
-	}
+		if _, err := conn.Write([]byte{byte(pool.RPCGossip)}); err != nil {
+			logger.Error("failed to write gossip byte", "error", err)
+			return
+		}
 
-	header := Header{
-		Tag:  t.tag,
-		Type: Packet,
-		Addr: t.addr,
-	}
-	enc := codec.NewEncoder(conn, structs.MsgpackHandle)
-	if err := enc.Encode(&header); err != nil {
-		return time.Now(), fmt.Errorf("failed to encode header: %v", err)
-	}
-	buf := bytes.NewBuffer(b)
-	if _, err := io.Copy(conn, buf); err != nil {
-		return time.Now(), fmt.Errorf("failed to copy packet: %v", err)
-	}
+		header := Header{
+			Tag:  t.tag,
+			Type: Packet,
+			Addr: t.addr,
+		}
+		enc := codec.NewEncoder(conn, structs.MsgpackHandle)
+		if err := enc.Encode(&header); err != nil {
+			logger.Error("failed to encode header", "error", err)
+			return
+		}
+		buf := bytes.NewBuffer(b)
+		if _, err := io.Copy(conn, buf); err != nil {
+			logger.Error("failed to copy packet", "error", err)
+			return
+		}
+	}()
 
-	// Grab the time after the I/O completes, which is as good as we have
-	// for an estimate of when the packet went out. Note that we especially
-	// skip the time it took to make a connection, which can be quite
-	// expensive with TCP and possibly TLS.
+	// Grab the time after starting the write goroutine.
+	// Neither memberlist nor Consul use this time. See: Memberlist.rawSendMsgPacket
 	return time.Now(), nil
 }
 
