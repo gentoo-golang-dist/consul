@@ -8,12 +8,13 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
+	"github.com/hashicorp/go-hclog"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sentinel"
-	"github.com/hashicorp/go-hclog"
 )
 
 func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
@@ -175,6 +176,7 @@ func (n *serviceProviderACLIdentity) IsLocal() bool {
 }
 
 func (n *serviceProviderACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
+	// TODO(partitions,acls): does this need to know about partition?
 	return structs.DefaultEnterpriseMetaInDefaultPartition()
 }
 

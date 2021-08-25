@@ -285,6 +285,30 @@ func (m *EnterpriseMeta) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	ctx.Partition = m.PartitionOrDefault()
 }
 
+func (n *Node) FillAuthzContext(ctx *acl.AuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+	ctx.Namespace = WildcardSpecifier
+	ctx.Partition = n.PartitionOrDefault()
+}
+
+func (n *NodeInfo) FillAuthzContext(ctx *acl.AuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+	ctx.Namespace = WildcardSpecifier
+	ctx.Partition = n.PartitionOrDefault()
+}
+
+func (c *Coordinate) FillAuthzContext(ctx *acl.AuthorizerContext) {
+	if ctx == nil {
+		return
+	}
+	ctx.Namespace = WildcardSpecifier
+	ctx.Partition = c.PartitionOrDefault()
+}
+
 func (d *DirEntry) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
@@ -306,6 +330,7 @@ func (r *RegisterRequest) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		Meta:            r.NodeMeta,
 		Partition:       r.PartitionOrDefault(),
 	}
+	r.EnterpriseMeta.FillAuthzContext(ctx)
 
 	var service *api.AgentService
 	if r.Service != nil {
@@ -370,6 +395,9 @@ func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 
 	node := op.Node
 
+	// fill in the partition
+	node.FillAuthzContext(ctx)
+
 	n := &api.Node{
 		Node:            node.Node,
 		ID:              string(node.ID),
@@ -379,9 +407,6 @@ func (op *TxnNodeOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		Meta:            node.Meta,
 		Partition:       node.PartitionOrDefault(),
 	}
-
-	ctx.Namespace = acl.DefaultNamespaceName
-	ctx.Partition = acl.DefaultPartitionName
 
 	ctx.Scope = func() map[string]interface{} {
 		return sentinel.ScopeCatalogUpsert(n, nil)
@@ -395,7 +420,7 @@ func (op *TxnServiceOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 
 	service := op.Service
 
-	// fill in namespace
+	// fill in the namespace and partition
 	service.FillAuthzContext(ctx)
 
 	// Sentinel doesn't apply to deletes, only creates/updates, so we don't need the scopeFn.
@@ -424,7 +449,7 @@ func (op *TxnCheckOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 		return
 	}
 
-	// fill in the namespace
+	// fill in the namespace and partition
 	op.Check.FillAuthzContext(ctx)
 
 	// Sentinel doesn't apply to deletes, only creates/updates, so we don't need the scopeFn.
@@ -441,6 +466,10 @@ func (op *TxnCheckOp) FillAuthzContext(ctx *acl.AuthorizerContext) {
 			return sentinel.ScopeCatalogUpsert(n, svc)
 		}
 	}
+}
+
+func NodeNameString(node string, entMeta *EnterpriseMeta) string {
+	return fmt.Sprintf("%s/%s", entMeta.PartitionOrDefault(), node)
 }
 
 // TODO: rename this function, it is used for more than ServiceID formatting

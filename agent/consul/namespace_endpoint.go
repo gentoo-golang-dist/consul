@@ -137,6 +137,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	if req.Namespace.ACLs != nil {
+		// TODO(partitions): support this attribute in non-default partitions
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
 			_, policy, err := store.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
 			if err != nil {

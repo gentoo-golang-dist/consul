@@ -68,6 +68,6 @@ func DefaultEnterpriseConfig() *EnterpriseConfig {
 	}
 }
 
-func (c *Config) agentEnterpriseMeta() *structs.EnterpriseMeta {
+func (c *Config) AgentEnterpriseMeta() *structs.EnterpriseMeta {
 	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(c.AgentPartition))
 }
