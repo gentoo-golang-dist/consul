@@ -14,6 +14,7 @@ const (
 type EnterpriseConfig struct {
 	DefaultNamespaceName  string
 	WildcardNamespaceName string
+	DefaultPartitionName  string
 	Sentinel              sentinel.Evaluator
 }
 
@@ -36,6 +37,13 @@ func (c *Config) GetWildcardNamespaceName() string {
 		return c.GetWildcardName()
 	}
 	return c.WildcardNamespaceName
+}
+
+func (c *Config) GetDefaultPartitionName() string {
+	if c == nil || c.DefaultPartitionName == "" {
+		return DefaultPartitionName
+	}
+	return c.DefaultPartitionName
 }
 
 func (c *EnterpriseConfig) Close() {

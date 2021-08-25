@@ -53,6 +53,8 @@ func (r *EnterpriseRule) Validate(policy string, conf *Config) error {
 type EnterprisePolicyRules struct {
 	Namespaces        []*NamespaceRule `hcl:"namespace,expand"`
 	NamespacePrefixes []*NamespaceRule `hcl:"namespace_prefix,expand"`
+	Partitions        []*PartitionRule `hcl:"partition,expand"`
+	PartitionPrefixes []*PartitionRule `hcl:"partition_prefix,expand"`
 }
 
 func (r *EnterprisePolicyRules) Validate(conf *Config) error {
@@ -120,6 +122,77 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 
 	if p.PolicyRules.Mesh != "" {
 		return fmt.Errorf("Invalid namespace acl policy: mesh rules are not allowed in namespaced policies")
+	}
+
+	if p.PolicyRules.Operator != "" {
+		return fmt.Errorf("Invalid namespace acl policy: operator rules are not allowed in namespaced policies")
+	}
+
+	for _, nr := range p.PolicyRules.Nodes {
+		if nr.Policy == PolicyWrite {
+			return fmt.Errorf("Invalid namespace acl policy: namespace policies may not grant write privileges to nodes")
+		}
+	}
+
+	for _, nr := range p.PolicyRules.NodePrefixes {
+		if nr.Policy == PolicyWrite {
+			return fmt.Errorf("Invalid namespace acl policy: namespace policies may not grant write privileges to nodes")
+		}
+	}
+
+	return nil
+}
+
+type PartitionRule struct {
+	Partition string `hcl:",key"`
+
+	Namespaces        []*NamespaceRule `hcl:"namespace,expand"`
+	NamespacePrefixes []*NamespaceRule `hcl:"namespace_prefix,expand"`
+
+	// This is the full rules language - we will validate that only the partition
+	// policy subset of the rules language is actually used after parsing.
+	PolicyRules `hcl:",squash"`
+}
+
+func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error {
+	if partialPartitionName {
+		if !validPartialNamespaceName.MatchString(p.Partition) {
+			return fmt.Errorf("Invalid Partition name prefix %q", p.Partition)
+		}
+	} else {
+		if !IsValidNamespace(p.Partition) {
+			return fmt.Errorf("Invalid Partition name %q is not a valid DNS hostname", p.Partition)
+		}
+	}
+
+	// partition names are case insensitive and the canonical form is lowercase
+	p.Partition = strings.ToLower(p.Partition)
+
+	// all rules should be allowed in the default namespace - but not a ns prefix that happens
+	// to start with the default name
+	if !partialPartitionName && p.Partition == conf.GetDefaultPartitionName() {
+		return nil
+	}
+
+	// Do all the normal rule validations - this will include Sentinel policy validation
+	if err := p.PolicyRules.Validate(conf); err != nil {
+		return err
+	}
+
+	if len(p.PolicyRules.Agents) > 0 || len(p.PolicyRules.AgentPrefixes) > 0 {
+		return fmt.Errorf("Invalid namespace acl policy: agent rules are not allowed in namespaced policies")
+	}
+
+	if len(p.PolicyRules.Events) > 0 || len(p.PolicyRules.EventPrefixes) > 0 {
+		return fmt.Errorf("Invalid namespace acl policy: event rules are not allowed in namespaced policies")
+	}
+
+	if len(p.PolicyRules.PreparedQueries) > 0 || len(p.PolicyRules.PreparedQueryPrefixes) > 0 {
+		return fmt.Errorf("Invalid namespace acl policy: prepared query rules are not allowed in namespaced policies")
+	}
+
+	if p.PolicyRules.Keyring != "" {
+		return fmt.Errorf("Invalid namespace acl policy: keyring rules are not allowed in namespaced policies")
 	}
 
 	if p.PolicyRules.Operator != "" {
