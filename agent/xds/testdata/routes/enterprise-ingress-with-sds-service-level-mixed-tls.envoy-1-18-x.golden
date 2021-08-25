@@ -6,7 +6,7 @@
       "name": "9191",
       "virtualHosts": [
         {
-          "name": "default/default/foo",
+          "name": "foo",
           "domains": [
             "foo.example.com",
             "foo.example.com:9191"

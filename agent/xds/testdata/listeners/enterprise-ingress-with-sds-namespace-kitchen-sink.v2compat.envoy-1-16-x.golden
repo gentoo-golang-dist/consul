@@ -89,7 +89,7 @@
               "name": "envoy.filters.network.http_connection_manager",
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.config.filter.network.http_connection_manager.v2.HttpConnectionManager",
-                "statPrefix": "ingress_upstream_8080_default/default/s1",
+                "statPrefix": "ingress_upstream_8080_s1",
                 "rds": {
                   "configSource": {
                     "ads": {
@@ -97,7 +97,7 @@
                     },
                     "resourceApiVersion": "V2"
                   },
-                  "routeConfigName": "8080_default/default/s1"
+                  "routeConfigName": "8080_s1"
                 },
                 "httpFilters": [
                   {
