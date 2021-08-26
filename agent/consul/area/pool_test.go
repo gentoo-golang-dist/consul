@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/tlsutil"
 )
 
@@ -180,7 +181,7 @@ func TestPoolChoser_GetConnection_WithMultiplex(t *testing.T) {
 		canMultiplex := func(_, _ string) bool {
 			return true
 		}
-		p := NewPoolChoser(dc, src, tlsConfigurator, nil, canMultiplex)
+		p := NewPoolChoser(dc, src, tlsConfigurator, testutil.Logger(t).StandardLogger(nil), canMultiplex)
 		conn, err := p.GetConnection(dc, l.Addr().String())
 		require.NoError(t, err)
 		_, err = conn.Write([]byte{MAGIC})

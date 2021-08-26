@@ -198,7 +198,9 @@ func (p *YamuxPool) newSession(dc, addr string) (*yamux.Session, error) {
 	conf := yamux.DefaultConfig()
 	conf.LogOutput = nil // must be set to nil to use Logger
 	conf.Logger = p.logger
-	session, err := yamux.Client(conn, nil)
+	conf.StreamOpenTimeout = 15 * time.Second
+
+	session, err := yamux.Client(conn, conf)
 	if err != nil {
 		conn.Close()
 		return nil, err
