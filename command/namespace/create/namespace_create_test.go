@@ -68,7 +68,6 @@ func TestNamespaceCreatePartitionDoNotExist(t *testing.T) {
 }
 
 func TestNamespaceCreatePartition(t *testing.T) {
-	t.Skip("need to have Raft apply working with partitions to be able to pass this test")
 	t.Parallel()
 
 	a := agent.NewTestAgent(t, ``)
@@ -94,7 +93,7 @@ func TestNamespaceCreatePartition(t *testing.T) {
 	require.Empty(t, ui.ErrorWriter.String())
 	require.Equal(t, 0, code)
 
-	ns, _, err := client.Namespaces().Read("foo", nil)
+	ns, _, err := client.Namespaces().Read("foo", &api.QueryOptions{Partition: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, "foo", ns.Description)
