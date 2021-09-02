@@ -465,28 +465,36 @@ func TestEnterprise_SimplifyNotSourceSlice(t *testing.T) {
 	}{
 		"empty": {},
 		"one": {
-			[]string{"foo/bar"},
-			[]string{"foo/bar"},
+			in:     []string{"default/foo/bar"},
+			expect: []string{"default/foo/bar"},
 		},
-		"two with no match": {
-			[]string{"billing/*", "foo/bar"},
-			[]string{"foo/bar", "billing/*"},
+		"two with no match - different ns": {
+			in:     []string{"default/billing/*", "default/foo/bar"},
+			expect: []string{"default/foo/bar", "default/billing/*"},
 		},
-		"two with match": {
-			[]string{"foo/*", "foo/bar"},
-			[]string{"foo/*"},
+		"two with no match - different partition": {
+			in:     []string{"default/foo/*", "other/foo/bar"},
+			expect: []string{"other/foo/bar", "default/foo/*"},
 		},
-		"three with one match": {
-			[]string{"bar/*", "foo/*", "foo/bar"},
-			[]string{"bar/*", "foo/*"},
+		"two with match - default/foo ns": {
+			in:     []string{"default/foo/*", "default/foo/bar"},
+			expect: []string{"default/foo/*"},
 		},
-		"three with two matches down to one": {
-			[]string{"*/*", "foo/*", "foo/bar"},
-			[]string{"*/*"},
+		"two with match - default partition": {
+			in:     []string{"default/*/*", "default/foo/*"},
+			expect: []string{"default/*/*"},
+		},
+		"three with one match - default/foo ns": {
+			in:     []string{"default/bar/*", "default/foo/*", "default/foo/bar"},
+			expect: []string{"default/bar/*", "default/foo/*"},
+		},
+		"four with two matches down to two - default partition": {
+			in:     []string{"other/*/*", "default/*/*", "default/foo/*", "default/foo/bar"},
+			expect: []string{"other/*/*", "default/*/*"},
 		},
 		"three with two matches": {
-			[]string{"foo/*", "foo/other", "foo/bar"},
-			[]string{"foo/*"},
+			in:     []string{"default/foo/*", "default/foo/other", "default/foo/bar"},
+			expect: []string{"default/foo/*"},
 		},
 	}
 
