@@ -21,9 +21,10 @@ var (
 	ACLBootstrapMSPDisabledError = errors.New(ACLBootstrapMSPDisabledErrorMsg)
 )
 
-func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.Namespace, error) {
-	// todo(partitions): update for partitions when incorporating ACLs
-	q := state.Query{Value: nsName}
+func (s *Server) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
+	name := entMeta.NamespaceOrDefault()
+	q := state.Query{Value: name, EnterpriseMeta: *entMeta}
+
 	index, ns, err := s.fsm.State().NamespaceRead(nil, q)
 	if err != nil {
 		return true, nil, err
@@ -36,7 +37,7 @@ func (s *Server) ResolveEnterpriseNamespace(nsName string) (bool, *pbnamespace.N
 
 	// If the max index of the namespaces table is non-zero then we have replicated some namespaces.
 	// Until then we may need to allow remote resolution.
-	return s.InACLDatacenter() || index > 0, nil, NamespaceNotFoundError{Name: nsName}
+	return s.InACLDatacenter() || index > 0, nil, NamespaceNotFoundError{Name: name}
 }
 
 // validateEnterpriseToken ensures that if an MSP token is configured, it must be utilized in this endpoint

@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
@@ -136,6 +137,47 @@ func TestMSPTokenResolution_filterACL(t *testing.T) {
 		},
 	}
 	assert.Equal(t, want, nodes)
+}
+
+func TestResolveEnterpriseNamespace_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	maybeSkipEntTest(t)
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.ACLsEnabled = true
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+		c.ACLMasterToken = testNamespaceRootToken
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	insertTestPartitionACLResources(t, s1)
+
+	// Creating:
+	// - Two partitions: east, west
+	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
+	insertTestPartitionedNamespaces(t, s1, codec)
+
+	metas := []structs.EnterpriseMeta{
+		structs.NewEnterpriseMetaWithPartition("west", "foo"),
+		structs.NewEnterpriseMetaWithPartition("east", "foo"),
+	}
+
+	// Verify that resolved namespace is in the expected partition
+	for _, meta := range metas {
+		resolved, ns, err := s1.ResolveEnterpriseNamespace(&meta)
+		require.NoError(t, err)
+		require.True(t, resolved)
+		require.Equal(t, meta.Namespace, ns.Name)
+		require.Equal(t, meta.Partition, ns.Partition)
+		require.Equal(t, fmt.Sprintf("%s foo", meta.Partition), ns.Description)
+	}
 }
 
 func TestValidateEnterpriseToken_ACLsDisabled(t *testing.T) {

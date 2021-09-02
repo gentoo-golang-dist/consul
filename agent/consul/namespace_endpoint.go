@@ -137,9 +137,12 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	if req.Namespace.ACLs != nil {
-		// TODO(partitions): support this attribute in non-default partitions
+		// This enterprise meta must reference the default namespace because it is used to fetch policies and roles by name.
+		// The query can't be done in the request namespace because that namespace doesn't exist yet.
+		entMeta := structs.DefaultEnterpriseMetaInPartition(req.Namespace.Partition)
+
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
-			_, policy, err := store.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
+			_, policy, err := store.ACLPolicyGetByName(nil, name, entMeta)
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
 			}
@@ -158,7 +161,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
 
 		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
-			_, role, err := store.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
+			_, role, err := store.ACLRoleGetByName(nil, name, entMeta)
 			if err != nil {
 				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
 			}
@@ -199,7 +202,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 					Description:    "Default policy that grants all available privileges within a single namespace",
 					Rules:          structs.ACLPolicyNamespaceManagement,
 					Syntax:         acl.SyntaxCurrent,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: req.Namespace.Name, Partition: req.Namespace.Partition},
+					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition(req.Namespace.Partition, req.Namespace.Name),
 				},
 			},
 		}
@@ -220,7 +223,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		}
 	}
 
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name))
+	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name, req.Namespace.Partition))
 
 	_, ns, err := store.NamespaceRead(nil, q)
 	if err != nil {
@@ -254,6 +257,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
 
 	nsName := strings.ToLower(req.Name)
+	part := structs.PartitionOrDefault(req.Partition)
 
 	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
@@ -266,7 +270,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	store := n.srv.fsm.State()
-	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
+	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: part}}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return err
@@ -286,6 +290,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		Namespaces: []*pbnamespace.Namespace{
 			{
 				Name:      nsName,
+				Partition: part,
 				DeletedAt: &deletionTime,
 			},
 		},
@@ -296,7 +301,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
 	}
 
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name))
+	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
 	return nil
 }
 
