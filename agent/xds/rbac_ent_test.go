@@ -240,13 +240,24 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 }
 
 func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
-	testIntention := func(t *testing.T, srcNS, src, dstNS, dst string) *structs.Intention {
+	type ixnOpts struct {
+		srcAP string
+		srcNS string
+		src   string
+		dstAP string
+		dstNS string
+		dst   string
+	}
+	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
 		t.Helper()
 		ixn := structs.TestIntention(t)
-		ixn.SourceNS = srcNS
-		ixn.SourceName = src
-		ixn.DestinationNS = dstNS
-		ixn.DestinationName = dst
+		ixn.SourcePartition = opts.srcAP
+		ixn.SourceNS = opts.srcNS
+		ixn.SourceName = opts.src
+		ixn.DestinationPartition = opts.dstAP
+		ixn.DestinationNS = opts.dstNS
+		ixn.DestinationName = opts.dst
+
 		//nolint:staticcheck
 		ixn.UpdatePrecedence()
 		return ixn
@@ -262,71 +273,178 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 		expect structs.Intentions
 	}{
 		"empty": {},
-		"one": {
+		"single intentions are not filtered": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcNS: "one", src: "*",
+					dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcNS: "one", src: "*",
+					dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with no match, same source namespace": {
+		"two with no source match, same source namespace and partition": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "one", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "one", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with no match, diff source namespace": {
+		"two with no source match, diff source namespace": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "two", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "two", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "two", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "two", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with match, service wildcard": {
+		"two with no source match, diff source partition": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with match, namespace wildcard": {
+		"two with source match, service wildcard": {
 			in: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "*", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
 			),
 		},
-		"three with one match": {
+		"two with source match, namespace wildcard": {
 			in: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "*", "*", "two", "*"),
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
 			),
 		},
-		"three with two matches": {
+		"four with one source match": {
 			in: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "*", "*", "two", "*"),
-				testIntention(t, "*", "*", "*", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				// different ns
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				// different partition
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+		},
+		"three with two source matches": {
+			in: sorted(
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "*", dst: "*",
+				}),
+			),
+			expect: sorted(
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
 			),
 		},
 	}
