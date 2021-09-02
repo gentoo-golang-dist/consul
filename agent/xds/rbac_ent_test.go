@@ -4,6 +4,7 @@ package xds
 
 import (
 	"fmt"
+	"github.com/hashicorp/consul/acl"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -381,24 +382,89 @@ func TestEnterprise_SimplifyNotSourceSlice(t *testing.T) {
 }
 
 func TestEnterprise_IxnSourceMatches(t *testing.T) {
+	// Wildcard partitions are not supported, so there are no tests for */*/*
 	tests := []struct {
 		tester, against string
 		matches         bool
 	}{
 		// identical precedence
-		{"default/web", "default/api", false},
-		{"default/*", "default/*", false},
-		{"foo/*", "bar/*", false},
+		{
+			tester:  "default/default/web",
+			against: "default/default/api",
+			matches: false,
+		},
+		{
+			tester:  "default/default/*",
+			against: "default/default/*",
+			matches: false,
+		},
+		{
+			tester:  "default/foo/*",
+			against: "default/bar/*",
+			matches: false,
+		},
+		{
+			tester:  "default/*/*",
+			against: "default/*/*",
+			matches: false,
+		},
+		{
+			tester:  "zip/*/*",
+			against: "zap/*/*",
+			matches: false,
+		},
+
 		// backwards precedence
-		{"default/*", "default/web", false},
-		{"*/*", "default/web", false},
-		{"*/*", "default/*", false},
-		// name wildcards
-		{"default/web", "default/*", true},
-		{"default/web", "bar/*", false},
+		// services with a lower precedence must not match against higher precedence
+		{
+			tester:  "default/default/*",
+			against: "default/default/web",
+			matches: false,
+		},
+		{
+			tester:  "default/*/*",
+			against: "default/default/web",
+			matches: false,
+		},
+		{
+			tester:  "default/*/*",
+			against: "default/default/*",
+			matches: false,
+		},
+
+		// service name wildcards
+		{
+			tester:  "default/default/web",
+			against: "default/default/*",
+			matches: true,
+		},
+		{
+			tester:  "default/default/web",
+			against: "default/bar/*",
+			matches: false,
+		},
+		{
+			tester:  "default/default/web",
+			against: "zip/default/*",
+			matches: false,
+		},
+
 		// ns wildcards
-		{"default/web", "*/*", true},
-		{"default/*", "*/*", true},
+		{
+			tester:  "default/default/web",
+			against: "default/*/*",
+			matches: true,
+		},
+		{
+			tester:  "default/default/*",
+			against: "default/*/*",
+			matches: true,
+		},
+		{
+			tester:  "default/default/*",
+			against: "zip/*/*",
+			matches: false,
+		},
 	}
 
 	for _, tc := range tests {
@@ -408,6 +474,47 @@ func TestEnterprise_IxnSourceMatches(t *testing.T) {
 				structs.ServiceNameFromString(tc.against),
 			)
 			assert.Equal(t, tc.matches, matches)
+		})
+	}
+}
+
+func TestCountWild(t *testing.T) {
+	tt := []struct {
+		name      string
+		sn        structs.ServiceName
+		count     int
+		mustPanic bool
+	}{
+		{
+			name:  "no wildcard",
+			sn:    structs.NewServiceName("api", structs.DefaultEnterpriseMetaInDefaultPartition()),
+			count: 0,
+		},
+		{
+			name:  "single wildcard",
+			sn:    structs.NewServiceName("*", structs.DefaultEnterpriseMetaInDefaultPartition()),
+			count: 1,
+		},
+		{
+			name:  "double wildcard",
+			sn:    structs.NewServiceName("*", structs.WildcardEnterpriseMetaInDefaultPartition()),
+			count: 2,
+		},
+		{
+			name:      "triple wildcard",
+			sn:        structs.NewServiceName("*", structs.WildcardEnterpriseMetaInPartition(acl.WildcardName)),
+			mustPanic: true,
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.mustPanic {
+				assert.Panics(t, func() { countWild(tc.sn) })
+				return
+			}
+			got := countWild(tc.sn)
+			assert.Equal(t, tc.count, got)
 		})
 	}
 }
