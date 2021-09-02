@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
@@ -61,7 +62,12 @@ func (s *Server) initLeaderNamespaces() error {
 		return nil
 	}
 
-	_, ns, err := s.fsm.State().NamespaceRead(nil, state.Query{Value: pbnamespace.DefaultName})
+	// This function only initializes the default namespace in the default partition.
+	// Namespaces for non-default partitions are initialized elsewhere.
+	_, ns, err := s.fsm.State().NamespaceRead(nil, state.Query{
+		Value:          pbnamespace.DefaultName,
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName},
+	})
 	if err != nil {
 		return fmt.Errorf("failed to lookup the builtin %q namespace: %v", pbnamespace.DefaultName, err)
 	}
