@@ -323,6 +323,7 @@ func isMachineEndpoint(endpoint string) bool {
 // uiTemplateDataTransform returns an optional uiserver.UIDataTransform to allow
 // altering UI data in enterprise.
 func (s *HTTPHandlers) uiTemplateDataTransform(data map[string]interface{}) error {
+	data["PartitionsEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureAdminPartitions, false, false) == nil
 	data["NamespacesEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureNamespaces, false, false) == nil
 	data["SSOEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureSSO, false, false) == nil
 	return nil

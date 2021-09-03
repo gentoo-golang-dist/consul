@@ -106,6 +106,7 @@ func TestWebUIEntEnv(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.Code)
 
 	require.Contains(t, resp.Body.String(), `"NamespacesEnabled": true`)
+	require.Contains(t, resp.Body.String(), `"PartitionsEnabled": true`)
 }
 
 func Test_isMachineEndpoint(t *testing.T) {
