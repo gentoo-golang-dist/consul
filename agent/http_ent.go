@@ -99,7 +99,7 @@ func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
 	return ns
 }
 
-func parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) error {
+func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) error {
 	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
 		meta.Partition = headerPartition
 	}
@@ -108,6 +108,9 @@ func parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) erro
 	}
 	if meta.Partition == pbpartition.WildcardName {
 		return BadRequestError{Reason: "Cannot use a wildcard partition with this endpoint"}
+	}
+	if meta.PartitionOrEmpty() == "" && s.agent != nil && s.agent.agentEnterpriseMeta() != nil {
+		meta.Partition = s.agent.agentEnterpriseMeta().PartitionOrDefault()
 	}
 	return nil
 }
@@ -118,12 +121,13 @@ func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *struct
 		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
 	entMeta.Namespace = ns
-	return parseEntMetaPartition(req, entMeta)
+	return s.parseEntMetaPartition(req, entMeta)
 }
 
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
 	entMeta.Namespace = s.parseEntMetaNS(req)
-	return parseEntMetaPartition(req, entMeta)
+	return s.parseEntMetaPartition(req, entMeta)
+
 }
 
 func (s *HTTPHandlers) validateEnterpriseIntentionNamespace(logName, ns string, wildOK bool) error {

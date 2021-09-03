@@ -45,7 +45,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 		return nil, nil
 	}
 	var entMeta structs.EnterpriseMeta
-	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
@@ -92,7 +92,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 		return nil, nil
 	}
 	var entMeta structs.EnterpriseMeta
-	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
@@ -125,7 +125,7 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 	}
 	s.parseToken(req, &args.Token)
 	var entMeta structs.EnterpriseMeta
-	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Namespace.Partition = entMeta.Partition
@@ -173,7 +173,7 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 	}
 	s.parseToken(req, &args.Token)
 	var entMeta structs.EnterpriseMeta
-	if err := parseEntMetaPartition(req, &entMeta); err != nil {
+	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
