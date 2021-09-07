@@ -1110,6 +1110,39 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.session:write.denied", prefix: "foo", check: checkDenySessionWrite, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
 			},
 		},
+		"Partition - Prefer Exact Matches": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "alpha",
+							Namespaces: []*NamespaceRule{
+								{
+									Namespace: "foo",
+									PolicyRules: PolicyRules{
+										ACL: PolicyWrite,
+										Keys: []*KeyRule{
+											{
+												Prefix: "foot",
+												Policy: PolicyWrite,
+											},
+											{
+												Prefix: "football",
+												Policy: PolicyDeny,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			checks: []aclCheck{
+				{name: "KeyReadAllowed", prefix: "foot", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foo"}},
+				{name: "KeyWriteAllowed", prefix: "foot", check: checkAllowKeyWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foo"}},
+			},
+		},
 	}
 
 	for name, tcase := range cases {

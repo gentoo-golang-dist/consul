@@ -191,13 +191,13 @@ func (n *namespaceAuthorizer) insertNamespaceIntoRadix(ns string, authz Authoriz
 
 // NewPolicyAuthorizer merges the policies and returns an Authorizer that will enforce them
 func NewPolicyAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
-	return newNamespaceAuthorizer(policies, entConfig)
+	return newPartitionAuthorizer(policies, entConfig)
 }
 
 // NewPolicyAuthorizerWithDefaults will actually created a ChainedAuthorizer with
 // the policies compiled into one Authorizer and the backup policy of the defaultAuthz
 func NewPolicyAuthorizerWithDefaults(defaultAuthz Authorizer, policies []*Policy, entConfig *Config) (Authorizer, error) {
-	authz, err := newNamespaceAuthorizer(policies, entConfig)
+	authz, err := newPartitionAuthorizer(policies, entConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -735,4 +735,500 @@ func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) E
 // NamespaceWrite checks for permissions to create, update or delete namespaces
 func (n *namespaceAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) EnforcementDecision {
 	return n.OperatorWrite(ctx)
+}
+
+type partitionAuthorizer struct {
+	// defaultPartition to use when the AuthorizerContext hasn't set the Partition field
+	config *Config
+	// partitions contains the embedded policyAuthorizers for individual partitions
+	partitions *radix.Tree
+
+	namespaceAuthorizer
+}
+
+// partitionAuthorizerRadixLeaf is used as the main structure
+// for storing in the radix.Tree within the partitionAuthorizer
+type partitionAuthorizerRadixLeaf struct {
+	exact               Authorizer
+	exactPartitionRead  bool
+	prefix              Authorizer
+	prefixPartitionRead bool
+}
+
+func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
+	authz := &partitionAuthorizer{
+		config:     entConfig,
+		partitions: radix.New(),
+	}
+
+	// Not only will this merge the top level rules that don't have an explicit partition
+	// but will also merge the policy rules associated with each partition. The end result
+	// is that we have 1 set of un-partitioned policyRules and 1 set of policyRules for each
+	// partition. We still need to merge the un-partitioned policyRules with any rules
+	// for the same partition but explicitly defined.
+	policy := MergePolicies(policies)
+
+	defaultInserted := false
+	for _, partitionRule := range policy.EnterprisePolicyRules.Partitions {
+		// Initialize the namespace authorizer for this partition.
+		var nsCtx PolicyMerger
+		nsCtx.init()
+
+		// need to merge these rules with the un-partitioned rules
+		nsCtx.policyRulesMergeContext.merge(&partitionRule.PolicyRules)
+		if partitionRule.Partition == entConfig.GetDefaultPartitionName() {
+			nsCtx.policyRulesMergeContext.merge(&policy.PolicyRules)
+			defaultInserted = true
+		}
+
+		// Pass the namespace rules and the partition-level rules to create a namespace
+		// authorizer for this partition and insert it in the radix tree.
+		nsPolicy := nsCtx.Policy()
+		nsPolicy.Namespaces = partitionRule.Namespaces
+		nsPolicy.NamespacePrefixes = partitionRule.NamespacePrefixes
+		nsAuthz, err := newNamespaceAuthorizer([]*Policy{nsPolicy}, entConfig)
+		if err != nil {
+			return nil, err
+		}
+		authz.insertPartitionIntoRadix(partitionRule.Partition, nsAuthz, false, nsPolicy.anyReadAccess())
+	}
+
+	if !defaultInserted {
+		nsAuthz, err := newNamespaceAuthorizer([]*Policy{policy}, entConfig)
+		if err != nil {
+			return nil, err
+		}
+
+		authz.insertPartitionIntoRadix(entConfig.GetDefaultPartitionName(), nsAuthz, false, policy.anyReadAccess())
+	}
+
+	return authz, nil
+}
+
+func (p *partitionAuthorizer) targetPartition(ctx *AuthorizerContext) string {
+	if ctx != nil && ctx.Partition != "" {
+		return ctx.Partition
+	}
+	return p.config.GetDefaultPartitionName()
+}
+
+func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact Authorizer, prefix Authorizer) {
+	p.partitions.WalkPath(partition, func(path string, leaf interface{}) bool {
+		authorizers := leaf.(*partitionAuthorizerRadixLeaf)
+		if authorizers.exact != nil && path == partition {
+			exact = authorizers.exact
+		}
+
+		if authorizers.prefix != nil {
+			prefix = authorizers.prefix
+		}
+		return false
+	})
+	return
+}
+
+func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz Authorizer, prefix bool, partRead bool) {
+	var partLeaf *partitionAuthorizerRadixLeaf
+	leaf, found := p.partitions.Get(partition)
+	if found {
+		partLeaf = leaf.(*partitionAuthorizerRadixLeaf)
+	} else {
+		partLeaf = &partitionAuthorizerRadixLeaf{}
+		p.partitions.Insert(partition, partLeaf)
+	}
+
+	if prefix {
+		partLeaf.prefix = authz
+		partLeaf.prefixPartitionRead = partRead
+	} else {
+		partLeaf.exact = authz
+		partLeaf.exactPartitionRead = partRead
+	}
+}
+
+// ACLRead checks for permission to list all the ACLs
+func (p *partitionAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ACLRead(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ACLRead(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// ACLWrite checks for permission to manipulate ACLs
+func (p *partitionAuthorizer) ACLWrite(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ACLWrite(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ACLWrite(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// AgentRead checks for permission to read from agent endpoints for a
+// given node.
+func (p *partitionAuthorizer) AgentRead(node string, ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.AgentRead(node, ctx)
+	}
+	return Default
+}
+
+// AgentWrite checks for permission to make changes via agent endpoints
+// for a given node.
+func (p *partitionAuthorizer) AgentWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.AgentWrite(node, ctx)
+	}
+	return Default
+}
+
+// EventRead determines if a specific event can be queried.
+func (p *partitionAuthorizer) EventRead(name string, ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.EventRead(name, ctx)
+	}
+	return Default
+}
+
+// EventWrite determines if a specific event may be fired.
+func (p *partitionAuthorizer) EventWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.EventWrite(name, ctx)
+	}
+	return Default
+}
+
+// IntentionDefaultAllow determines the default authorized behavior
+// when no intentions match a Connect request.
+func (p *partitionAuthorizer) IntentionDefaultAllow(ctx *AuthorizerContext) EnforcementDecision {
+	// this only makes sense to defer to some default root policy
+	return Default
+}
+
+// IntentionRead determines if a specific intention can be read.
+func (p *partitionAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IntentionRead(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IntentionRead(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IntentionWrite determines if a specific intention can be
+// created, modified, or deleted.
+func (p *partitionAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IntentionWrite(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IntentionWrite(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// KeyList checks for permission to list keys under a prefix
+func (p *partitionAuthorizer) KeyList(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.KeyList(keyPrefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.KeyList(keyPrefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// KeyRead checks for permission to read a given key
+func (p *partitionAuthorizer) KeyRead(key string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.KeyRead(key, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.KeyRead(key, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// KeyWrite checks for permission to write a given key
+func (p *partitionAuthorizer) KeyWrite(key string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.KeyWrite(key, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.KeyWrite(key, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// KeyWritePrefix checks for permission to write to an
+// entire key prefix. This means there must be no sub-policies
+// that deny a write.
+func (p *partitionAuthorizer) KeyWritePrefix(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.KeyWritePrefix(keyPrefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.KeyWritePrefix(keyPrefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// KeyringRead determines if the encryption keyring used in
+// the gossip layer can be read.
+func (p *partitionAuthorizer) KeyringRead(ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.KeyringRead(ctx)
+	}
+	return Default
+}
+
+// KeyringWrite determines if the keyring can be manipulated
+func (p *partitionAuthorizer) KeyringWrite(ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.KeyringWrite(ctx)
+	}
+	return Default
+}
+
+// NodeRead checks for permission to read (discover) a given node.
+func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.NodeRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.NodeRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+
+	return Default
+}
+
+func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.NodeReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.NodeReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+
+	return Default
+}
+
+// NodeWrite checks for permission to create or update (register) given node.
+func (p *partitionAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		return exactAuthz.NodeWrite(name, ctx)
+	}
+	return Default
+}
+
+// OperatorRead determines if the read-only Consul operator functions can be used.
+func (p *partitionAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.OperatorRead(ctx)
+	}
+	return Default
+}
+
+// OperatorWrite determines if the state-changing Consul operator functions can be used.
+func (p *partitionAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.OperatorWrite(ctx)
+	}
+
+	return Default
+}
+
+// PreparedQueryRead determines if a specific prepared query can be read
+// to show its contents (this is not used for execution).
+func (p *partitionAuthorizer) PreparedQueryRead(query string, ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.PreparedQueryRead(query, ctx)
+	}
+	return Default
+}
+
+// PreparedQueryWrite determines if a specific prepared query can be
+// created, modified, or deleted.
+func (p *partitionAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.PreparedQueryWrite(query, ctx)
+	}
+
+	return Default
+}
+
+// ServiceRead checks for permission to read a given service
+func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+func (p *partitionAuthorizer) ServiceReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// ServiceWrite checks for permission to create or update a given
+// service
+func (p *partitionAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// SessionRead checks for permission to read sessions for a given node.
+func (p *partitionAuthorizer) SessionRead(node string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.SessionRead(node, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.SessionRead(node, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// SessionWrite checks for permission to create sessions for a given node.
+func (p *partitionAuthorizer) SessionWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.SessionWrite(node, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.SessionWrite(node, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// Snapshot checks for permission to take and restore snapshots.
+func (p *partitionAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecision {
+	// Snapshotting still requires acl:write because it will contain token secrets
+	// We cannot just call n.ACLWrite because ACLs can be namespaced where Snapshotting happens
+	// universally. Therefore we only consider ACL permissions defined within the default Namespace.
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.ACLWrite(ctx)
+	}
+	return Default
+}
+
+// NamespaceRead checks for permissions to read or list namespaces
+func (p *partitionAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) EnforcementDecision {
+	// default to the OperatorRead access
+	decision := p.OperatorRead(ctx)
+
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.NamespaceRead(ns, ctx)
+	}
+
+	return decision
+}
+
+// NamespaceWrite checks for permissions to create, update or delete namespaces
+func (p *partitionAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) EnforcementDecision {
+	return p.OperatorWrite(ctx)
 }

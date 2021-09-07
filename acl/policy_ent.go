@@ -68,6 +68,16 @@ func (r *EnterprisePolicyRules) Validate(conf *Config) error {
 			return err
 		}
 	}
+	for _, part := range r.Partitions {
+		if err := part.Validate(conf, false); err != nil {
+			return err
+		}
+	}
+	for _, part := range r.PartitionPrefixes {
+		if err := part.Validate(conf, true); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -168,7 +178,7 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 	// partition names are case insensitive and the canonical form is lowercase
 	p.Partition = strings.ToLower(p.Partition)
 
-	// all rules should be allowed in the default namespace - but not a ns prefix that happens
+	// all rules should be allowed in the default partition - but not a prefix that happens
 	// to start with the default name
 	if !partialPartitionName && p.Partition == conf.GetDefaultPartitionName() {
 		return nil
@@ -179,36 +189,29 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 		return err
 	}
 
-	if len(p.PolicyRules.Agents) > 0 || len(p.PolicyRules.AgentPrefixes) > 0 {
-		return fmt.Errorf("Invalid namespace acl policy: agent rules are not allowed in namespaced policies")
+	// Validate any namespace sections contained within
+	for _, rule := range p.Namespaces {
+		if err := rule.Validate(conf, false); err != nil {
+			return err
+		}
 	}
 
-	if len(p.PolicyRules.Events) > 0 || len(p.PolicyRules.EventPrefixes) > 0 {
-		return fmt.Errorf("Invalid namespace acl policy: event rules are not allowed in namespaced policies")
+	for _, rule := range p.NamespacePrefixes {
+		if err := rule.Validate(conf, true); err != nil {
+			return err
+		}
 	}
 
 	if len(p.PolicyRules.PreparedQueries) > 0 || len(p.PolicyRules.PreparedQueryPrefixes) > 0 {
-		return fmt.Errorf("Invalid namespace acl policy: prepared query rules are not allowed in namespaced policies")
+		return fmt.Errorf("Invalid partition acl policy: prepared query rules are not allowed in partitioned policies")
 	}
 
 	if p.PolicyRules.Keyring != "" {
-		return fmt.Errorf("Invalid namespace acl policy: keyring rules are not allowed in namespaced policies")
+		return fmt.Errorf("Invalid partition acl policy: keyring rules are not allowed in partitioned policies")
 	}
 
 	if p.PolicyRules.Operator != "" {
-		return fmt.Errorf("Invalid namespace acl policy: operator rules are not allowed in namespaced policies")
-	}
-
-	for _, nr := range p.PolicyRules.Nodes {
-		if nr.Policy == PolicyWrite {
-			return fmt.Errorf("Invalid namespace acl policy: namespace policies may not grant write privileges to nodes")
-		}
-	}
-
-	for _, nr := range p.PolicyRules.NodePrefixes {
-		if nr.Policy == PolicyWrite {
-			return fmt.Errorf("Invalid namespace acl policy: namespace policies may not grant write privileges to nodes")
-		}
+		return fmt.Errorf("Invalid partition acl policy: operator rules are not allowed in partitioned policies")
 	}
 
 	return nil
