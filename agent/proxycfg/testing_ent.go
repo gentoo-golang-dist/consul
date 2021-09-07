@@ -100,9 +100,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 	roots, leaf := TestCerts_Enterprise(t)
 
 	// no entries implies we'll get a default chain
-	dbChain := discoverychain.TestCompileConfigEntries(
-		t, "db", "bar", "dc1",
-		connect.TestClusterID+".consul", "dc1", nil)
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", "dc1", nil)
 
 	return &ConfigSnapshot{
 		Kind:    structs.ServiceKindConnectProxy,
@@ -129,7 +127,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 				},
 				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 					"bar/db": {
-						"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
 					},
 				},
 			},

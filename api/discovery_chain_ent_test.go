@@ -35,21 +35,21 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Namespace:   "foo",
 				Datacenter:  "dc1",
 				Protocol:    "tcp",
-				StartNode:   "resolver:web.foo.dc1",
+				StartNode:   "resolver:web.foo.default.dc1",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc1": {
+					"resolver:web.foo.default.dc1": {
 						Type: DiscoveryGraphNodeTypeResolver,
-						Name: "web.foo.dc1",
+						Name: "web.foo.default.dc1",
 						Resolver: &DiscoveryResolver{
 							Default:        true,
 							ConnectTimeout: 5 * time.Second,
-							Target:         "web.foo.dc1",
+							Target:         "web.foo.default.dc1",
 						},
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc1": {
-						ID:         "web.foo.dc1",
+					"web.foo.default.dc1": {
+						ID:         "web.foo.default.dc1",
 						Service:    "web",
 						Namespace:  "foo",
 						Datacenter: "dc1",
@@ -75,21 +75,21 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Namespace:   "foo",
 				Datacenter:  "dc2",
 				Protocol:    "tcp",
-				StartNode:   "resolver:web.foo.dc2",
+				StartNode:   "resolver:web.foo.default.dc2",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc2": {
+					"resolver:web.foo.default.dc2": {
 						Type: DiscoveryGraphNodeTypeResolver,
-						Name: "web.foo.dc2",
+						Name: "web.foo.default.dc2",
 						Resolver: &DiscoveryResolver{
 							Default:        true,
 							ConnectTimeout: 5 * time.Second,
-							Target:         "web.foo.dc2",
+							Target:         "web.foo.default.dc2",
 						},
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc2": {
-						ID:         "web.foo.dc2",
+					"web.foo.default.dc2": {
+						ID:         "web.foo.default.dc2",
 						Service:    "web",
 						Namespace:  "foo",
 						Datacenter: "dc2",
@@ -123,20 +123,20 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Namespace:   "foo",
 				Datacenter:  "dc1",
 				Protocol:    "tcp",
-				StartNode:   "resolver:web.foo.dc1",
+				StartNode:   "resolver:web.foo.default.dc1",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc1": {
+					"resolver:web.foo.default.dc1": {
 						Type: DiscoveryGraphNodeTypeResolver,
-						Name: "web.foo.dc1",
+						Name: "web.foo.default.dc1",
 						Resolver: &DiscoveryResolver{
 							ConnectTimeout: 33 * time.Second,
-							Target:         "web.foo.dc1",
+							Target:         "web.foo.default.dc1",
 						},
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc1": {
-						ID:         "web.foo.dc1",
+					"web.foo.default.dc1": {
+						ID:         "web.foo.default.dc1",
 						Service:    "web",
 						Namespace:  "foo",
 						Datacenter: "dc1",
@@ -168,20 +168,20 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Datacenter:        "dc2",
 				Protocol:          "grpc",
 				CustomizationHash: "98809527",
-				StartNode:         "resolver:web.foo.dc2",
+				StartNode:         "resolver:web.foo.default.dc2",
 				Nodes: map[string]*DiscoveryGraphNode{
-					"resolver:web.foo.dc2": {
+					"resolver:web.foo.default.dc2": {
 						Type: DiscoveryGraphNodeTypeResolver,
-						Name: "web.foo.dc2",
+						Name: "web.foo.default.dc2",
 						Resolver: &DiscoveryResolver{
 							ConnectTimeout: 22 * time.Second,
-							Target:         "web.foo.dc2",
+							Target:         "web.foo.default.dc2",
 						},
 					},
 				},
 				Targets: map[string]*DiscoveryTarget{
-					"web.foo.dc2": {
-						ID:         "web.foo.dc2",
+					"web.foo.default.dc2": {
+						ID:         "web.foo.default.dc2",
 						Service:    "web",
 						Namespace:  "foo",
 						Datacenter: "dc2",

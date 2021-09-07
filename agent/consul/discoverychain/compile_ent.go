@@ -5,5 +5,6 @@ package discoverychain
 import "github.com/hashicorp/consul/agent/structs"
 
 func (c *compiler) GetEnterpriseMeta() *structs.EnterpriseMeta {
-	return &structs.EnterpriseMeta{Namespace: c.evaluateInNamespace}
+	entMeta := structs.NewEnterpriseMetaWithPartition(c.evaluateInPartition, c.evaluateInNamespace)
+	return &entMeta
 }

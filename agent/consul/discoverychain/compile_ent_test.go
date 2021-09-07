@@ -43,6 +43,7 @@ func TestCompile_Enterprise(t *testing.T) {
 			req := CompileRequest{
 				ServiceName:           "main",
 				EvaluateInNamespace:   "foo",
+				EvaluateInPartition:   "default",
 				EvaluateInDatacenter:  "dc1",
 				EvaluateInTrustDomain: "trustdomain.consul",
 				UseInDatacenter:       "dc1",
@@ -69,6 +70,7 @@ func TestCompile_Enterprise(t *testing.T) {
 				// ourselves.
 				tc.expect.ServiceName = "main"
 				tc.expect.Namespace = "foo"
+				tc.expect.Partition = "default"
 				tc.expect.Datacenter = "dc1"
 
 				if tc.expectCustom {
@@ -90,20 +92,20 @@ func testcase_DefaultNamespacedChain() compileTestCase {
 
 	expect := &structs.CompiledDiscoveryChain{
 		Protocol:  "tcp",
-		StartNode: "resolver:main.foo.dc1",
+		StartNode: "resolver:main.foo.default.dc1",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:main.foo.dc1": {
+			"resolver:main.foo.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "main.foo.dc1",
+				Name: "main.foo.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "main.foo.dc1",
+					Target:         "main.foo.default.dc1",
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"main.foo.dc1": newTarget("main", "", "foo", "dc1", nil),
+			"main.foo.default.dc1": newTarget("main", "", "foo", "default", "dc1", nil),
 		},
 	}
 	return compileTestCase{entries: entries, expect: expect, expectIsDefault: true}
@@ -147,53 +149,53 @@ func testcase_RouteNamespacing() compileTestCase {
 				Routes: []*structs.DiscoveryRoute{
 					{
 						Definition: &router.Routes[0],
-						NextNode:   "resolver:other.foo.dc1",
+						NextNode:   "resolver:other.foo.default.dc1",
 					},
 					{
 						Definition: &router.Routes[1],
-						NextNode:   "resolver:other.bar.dc1",
+						NextNode:   "resolver:other.bar.default.dc1",
 					},
 					// the compilation process adds a default router and we want
 					// to ensure here that the ns of the router itself is used for
 					// that route
 					{
 						Definition: newDefaultServiceRoute("main", "foo"),
-						NextNode:   "resolver:main.foo.dc1",
+						NextNode:   "resolver:main.foo.default.dc1",
 					},
 				},
 			},
-			"resolver:main.foo.dc1": {
+			"resolver:main.foo.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "main.foo.dc1",
+				Name: "main.foo.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "main.foo.dc1",
+					Target:         "main.foo.default.dc1",
 				},
 			},
-			"resolver:other.foo.dc1": {
+			"resolver:other.foo.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.foo.dc1",
+				Name: "other.foo.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.foo.dc1",
+					Target:         "other.foo.default.dc1",
 				},
 			},
-			"resolver:other.bar.dc1": {
+			"resolver:other.bar.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.bar.dc1",
+				Name: "other.bar.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.bar.dc1",
+					Target:         "other.bar.default.dc1",
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"main.foo.dc1":  newTarget("main", "", "foo", "dc1", nil),
-			"other.foo.dc1": newTarget("other", "", "foo", "dc1", nil),
-			"other.bar.dc1": newTarget("other", "", "bar", "dc1", nil),
+			"main.foo.default.dc1":  newTarget("main", "", "foo", "default", "dc1", nil),
+			"other.foo.default.dc1": newTarget("other", "", "foo", "default", "dc1", nil),
+			"other.bar.default.dc1": newTarget("other", "", "bar", "default", "dc1", nil),
 		},
 	}
 
@@ -245,50 +247,50 @@ func testcase_SplitNamespacing() compileTestCase {
 				Splits: []*structs.DiscoverySplit{
 					{
 						Weight:   50.0,
-						NextNode: "resolver:main.foo.dc1",
+						NextNode: "resolver:main.foo.default.dc1",
 					},
 					{
 						Weight:   25.0,
-						NextNode: "resolver:other.foo.dc1",
+						NextNode: "resolver:other.foo.default.dc1",
 					},
 					{
 						Weight:   25.0,
-						NextNode: "resolver:other.bar.dc1",
+						NextNode: "resolver:other.bar.default.dc1",
 					},
 				},
 			},
-			"resolver:main.foo.dc1": {
+			"resolver:main.foo.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "main.foo.dc1",
+				Name: "main.foo.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "main.foo.dc1",
+					Target:         "main.foo.default.dc1",
 				},
 			},
-			"resolver:other.foo.dc1": {
+			"resolver:other.foo.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.foo.dc1",
+				Name: "other.foo.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.foo.dc1",
+					Target:         "other.foo.default.dc1",
 				},
 			},
-			"resolver:other.bar.dc1": {
+			"resolver:other.bar.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.bar.dc1",
+				Name: "other.bar.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.bar.dc1",
+					Target:         "other.bar.default.dc1",
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"main.foo.dc1":  newTarget("main", "", "foo", "dc1", nil),
-			"other.foo.dc1": newTarget("other", "", "foo", "dc1", nil),
-			"other.bar.dc1": newTarget("other", "", "bar", "dc1", nil),
+			"main.foo.default.dc1":  newTarget("main", "", "foo", "default", "dc1", nil),
+			"other.foo.default.dc1": newTarget("other", "", "foo", "default", "dc1", nil),
+			"other.bar.default.dc1": newTarget("other", "", "bar", "default", "dc1", nil),
 		},
 	}
 
@@ -348,23 +350,23 @@ func testcase_ResolverNamespacing() compileTestCase {
 		Protocol: "http",
 		// the compilation will optimize out the first two resolvers
 		// main.foo -> other.foo and other.foo -> other.bar
-		StartNode: "resolver:other.bar.dc1",
+		StartNode: "resolver:other.bar.default.dc1",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:other.bar.dc1": {
+			"resolver:other.bar.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.bar.dc1",
+				Name: "other.bar.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.bar.dc1",
+					Target:         "other.bar.default.dc1",
 					Failover: &structs.DiscoveryFailover{
-						Targets: []string{"backup.baz.dc1"},
+						Targets: []string{"backup.baz.default.dc1"},
 					},
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"other.bar.dc1":  newTarget("other", "", "bar", "dc1", nil),
-			"backup.baz.dc1": newTarget("backup", "", "baz", "dc1", nil),
+			"other.bar.default.dc1":  newTarget("other", "", "bar", "default", "dc1", nil),
+			"backup.baz.default.dc1": newTarget("backup", "", "baz", "default", "dc1", nil),
 		},
 	}
 
@@ -526,33 +528,33 @@ func testcase_NamespaceSwitching() compileTestCase {
 		Protocol:  "http",
 		StartNode: "router:main.foo",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:other.baz.dc1": {
+			"resolver:other.baz.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.baz.dc1",
+				Name: "other.baz.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.baz.dc1",
+					Target:         "other.baz.default.dc1",
 				},
 			},
-			"resolver:other.foo.dc1": {
+			"resolver:other.foo.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "other.foo.dc1",
+				Name: "other.foo.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					ConnectTimeout: 5 * time.Second,
-					Target:         "other.foo.dc1",
+					Target:         "other.foo.default.dc1",
 					Failover: &structs.DiscoveryFailover{
-						Targets: []string{"tertiary.bar.dc1"},
+						Targets: []string{"tertiary.bar.default.dc1"},
 					},
 				},
 			},
-			"resolver:tertiary.bar.dc1": {
+			"resolver:tertiary.bar.default.dc1": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "tertiary.bar.dc1",
+				Name: "tertiary.bar.default.dc1",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "tertiary.bar.dc1",
+					Target:         "tertiary.bar.default.dc1",
 				},
 			},
 			"router:main.foo": {
@@ -582,39 +584,39 @@ func testcase_NamespaceSwitching() compileTestCase {
 				Splits: []*structs.DiscoverySplit{
 					{
 						Weight:   50.0,
-						NextNode: "resolver:other.foo.dc1",
+						NextNode: "resolver:other.foo.default.dc1",
 					},
 					{
 						Weight:   12.5,
-						NextNode: "resolver:other.foo.dc1",
+						NextNode: "resolver:other.foo.default.dc1",
 					},
 					{
 						Weight:   6.25,
-						NextNode: "resolver:tertiary.bar.dc1",
+						NextNode: "resolver:tertiary.bar.default.dc1",
 					},
 					{
 						Weight:   3.13,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 					{
 						Weight:   1.56,
-						NextNode: "resolver:tertiary.bar.dc1",
+						NextNode: "resolver:tertiary.bar.default.dc1",
 					},
 					{
 						Weight:   1.56,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 					{
 						Weight:   12.5,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 					{
 						Weight:   6.25,
-						NextNode: "resolver:tertiary.bar.dc1",
+						NextNode: "resolver:tertiary.bar.default.dc1",
 					},
 					{
 						Weight:   6.25,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 				},
 			},
@@ -624,15 +626,15 @@ func testcase_NamespaceSwitching() compileTestCase {
 				Splits: []*structs.DiscoverySplit{
 					{
 						Weight:   50.0,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 					{
 						Weight:   25.0,
-						NextNode: "resolver:tertiary.bar.dc1",
+						NextNode: "resolver:tertiary.bar.default.dc1",
 					},
 					{
 						Weight:   25.0,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 				},
 			},
@@ -642,31 +644,31 @@ func testcase_NamespaceSwitching() compileTestCase {
 				Splits: []*structs.DiscoverySplit{
 					{
 						Weight:   50.0,
-						NextNode: "resolver:other.foo.dc1",
+						NextNode: "resolver:other.foo.default.dc1",
 					},
 					{
 						Weight:   25.0,
-						NextNode: "resolver:tertiary.bar.dc1",
+						NextNode: "resolver:tertiary.bar.default.dc1",
 					},
 					{
 						Weight:   12.5,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 					{
 						Weight:   6.25,
-						NextNode: "resolver:tertiary.bar.dc1",
+						NextNode: "resolver:tertiary.bar.default.dc1",
 					},
 					{
 						Weight:   6.25,
-						NextNode: "resolver:other.baz.dc1",
+						NextNode: "resolver:other.baz.default.dc1",
 					},
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"other.baz.dc1":    newTarget("other", "", "baz", "dc1", nil),
-			"other.foo.dc1":    newTarget("other", "", "foo", "dc1", nil),
-			"tertiary.bar.dc1": newTarget("tertiary", "", "bar", "dc1", nil),
+			"other.baz.default.dc1":    newTarget("other", "", "baz", "default", "dc1", nil),
+			"other.foo.default.dc1":    newTarget("other", "", "foo", "default", "dc1", nil),
+			"tertiary.bar.default.dc1": newTarget("tertiary", "", "bar", "default", "dc1", nil),
 		},
 	}
 

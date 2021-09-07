@@ -33,8 +33,8 @@ func TestDiscoveryChainRead_Enterprise(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	newTarget := func(service, serviceSubset, namespace, datacenter string) *structs.DiscoveryTarget {
-		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, datacenter)
+	newTarget := func(service, serviceSubset, namespace, partition, datacenter string) *structs.DiscoveryTarget {
+		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, partition, datacenter)
 		t.SNI = connect.TargetSNI(t, connect.TestClusterID+".consul")
 		t.Name = t.SNI
 		return t
@@ -48,6 +48,16 @@ func TestDiscoveryChainRead_Enterprise(t *testing.T) {
 		_, err = a.srv.DiscoveryChainRead(resp, req)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot use a wildcard namespace with this endpoint")
+	})
+
+	t.Run("invalid-partition", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/discovery-chain/web?partition=*", nil)
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+
+		_, err = a.srv.DiscoveryChainRead(resp, req)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot use a wildcard partition with this endpoint")
 	})
 
 	t.Run("valid-namespace", func(t *testing.T) {
@@ -64,22 +74,59 @@ func TestDiscoveryChainRead_Enterprise(t *testing.T) {
 		expect := &structs.CompiledDiscoveryChain{
 			ServiceName: "web",
 			Namespace:   "foo",
+			Partition:   "default",
 			Datacenter:  "dc1",
 			Protocol:    "tcp",
-			StartNode:   "resolver:web.foo.dc1",
+			StartNode:   "resolver:web.foo.default.dc1",
 			Nodes: map[string]*structs.DiscoveryGraphNode{
-				"resolver:web.foo.dc1": {
+				"resolver:web.foo.default.dc1": {
 					Type: structs.DiscoveryGraphNodeTypeResolver,
-					Name: "web.foo.dc1",
+					Name: "web.foo.default.dc1",
 					Resolver: &structs.DiscoveryResolver{
 						Default:        true,
 						ConnectTimeout: 5 * time.Second,
-						Target:         "web.foo.dc1",
+						Target:         "web.foo.default.dc1",
 					},
 				},
 			},
 			Targets: map[string]*structs.DiscoveryTarget{
-				"web.foo.dc1": newTarget("web", "", "foo", "dc1"),
+				"web.foo.default.dc1": newTarget("web", "", "foo", "default", "dc1"),
+			},
+		}
+		require.Equal(t, expect, chain.Chain)
+	})
+
+	t.Run("valid-partition", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/discovery-chain/web?ns=foo&partition=foo-part", nil)
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+
+		obj, err := a.srv.DiscoveryChainRead(resp, req)
+		require.NoError(t, err)
+
+		chain, ok := obj.(discoveryChainReadResponse)
+		require.True(t, ok)
+
+		expect := &structs.CompiledDiscoveryChain{
+			ServiceName: "web",
+			Namespace:   "foo",
+			Partition:   "foo-part",
+			Datacenter:  "dc1",
+			Protocol:    "tcp",
+			StartNode:   "resolver:web.foo.foo-part.dc1",
+			Nodes: map[string]*structs.DiscoveryGraphNode{
+				"resolver:web.foo.foo-part.dc1": {
+					Type: structs.DiscoveryGraphNodeTypeResolver,
+					Name: "web.foo.foo-part.dc1",
+					Resolver: &structs.DiscoveryResolver{
+						Default:        true,
+						ConnectTimeout: 5 * time.Second,
+						Target:         "web.foo.foo-part.dc1",
+					},
+				},
+			},
+			Targets: map[string]*structs.DiscoveryTarget{
+				"web.foo.foo-part.dc1": newTarget("web", "", "foo", "foo-part", "dc1"),
 			},
 		}
 		require.Equal(t, expect, chain.Chain)

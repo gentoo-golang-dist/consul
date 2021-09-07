@@ -210,6 +210,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Name:                 "api",
 					EvaluateInDatacenter: "dc1",
 					EvaluateInNamespace:  "bar",
+					EvaluateInPartition:  "default",
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
@@ -219,6 +220,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Name:                 "api-failover-remote",
 					EvaluateInDatacenter: "dc2",
 					EvaluateInNamespace:  "bar",
+					EvaluateInPartition:  "default",
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeRemote,
@@ -228,6 +230,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Name:                 "api-failover-local",
 					EvaluateInDatacenter: "dc2",
 					EvaluateInNamespace:  "bar",
+					EvaluateInPartition:  "default",
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeLocal,
@@ -237,6 +240,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Name:                 "api-failover-direct",
 					EvaluateInDatacenter: "dc2",
 					EvaluateInNamespace:  "bar",
+					EvaluateInPartition:  "default",
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeNone,
@@ -246,6 +250,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Name:                 "api-dc2",
 					EvaluateInDatacenter: "dc1",
 					EvaluateInNamespace:  "bar",
+					EvaluateInPartition:  "default",
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
@@ -267,61 +272,54 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "dc1", "trustdomain.consul", "dc1",
-							func(req *discoverychain.CompileRequest) {
-								req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
-							}),
+						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+						}),
 					},
 					Err: nil,
 				},
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-remote?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "dc2", "trustdomain.consul", "dc1",
-							func(req *discoverychain.CompileRequest) {
-								req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
-							}),
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
+						}),
 					},
 					Err: nil,
 				},
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-local?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "dc2", "trustdomain.consul", "dc1",
-							func(req *discoverychain.CompileRequest) {
-								req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
-							}),
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
+						}),
 					},
 					Err: nil,
 				},
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-direct?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "dc2", "trustdomain.consul", "dc1",
-							func(req *discoverychain.CompileRequest) {
-								req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
-							}),
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
+						}),
 					},
 					Err: nil,
 				},
 				{
 					CorrelationID: "discovery-chain:default/bar/api-dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "dc1", "trustdomain.consul", "dc1",
-							func(req *discoverychain.CompileRequest) {
-								req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+						}, &structs.ServiceResolverConfigEntry{
+							Kind: structs.ServiceResolver,
+							Name: "api-dc2",
+							Redirect: &structs.ServiceResolverRedirect{
+								Service:    "api",
+								Namespace:  "bar",
+								Datacenter: "dc2",
 							},
-							&structs.ServiceResolverConfigEntry{
-								Kind: structs.ServiceResolver,
-								Name: "api-dc2",
-								Redirect: &structs.ServiceResolverRedirect{
-									Service:    "api",
-									Namespace:  "bar",
-									Datacenter: "dc2",
-								},
-								EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-							},
-						),
+							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+						}),
 					},
 					Err: nil,
 				},
@@ -345,12 +343,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 		stage1 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
-				"upstream-target:api.bar.dc1:default/bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "bar", "dc1", true),
-				"upstream-target:api-failover-remote.bar.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
-				"upstream-target:api-failover-local.bar.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
-				"upstream-target:api-failover-direct.bar.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
-				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                            genVerifyGatewayWatch("dc2"),
-				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                             genVerifyGatewayWatch("dc1"),
+				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "bar", "dc1", true),
+				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
+				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
+				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
+				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch("dc2"),
+				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch("dc1"),
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
@@ -1012,12 +1010,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
 							EvaluateInNamespace:  "foo",
+							EvaluateInPartition:  "ap1",
 							Datacenter:           "dc1",
 						}),
 						"discovery-chain:ap1/bar/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
 							EvaluateInNamespace:  "bar",
+							EvaluateInPartition:  "ap1",
 							Datacenter:           "dc1",
 						}),
 					},
@@ -1025,14 +1025,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						{
 							CorrelationID: "discovery-chain:foo",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "dc1", "trustdomain.consul", "dc1", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "default", "dc1", "trustdomain.consul", "dc1", nil),
 							},
 							Err: nil,
 						},
 						{
 							CorrelationID: "discovery-chain:bar",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", "trustdomain.consul", "dc1", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", "dc1", nil),
 							},
 							Err: nil,
 						},
@@ -1045,12 +1045,12 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"upstream-target:db.foo.dc1:foo": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", true),
-						"upstream-target:db.bar.dc1:bar": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", true),
+						"upstream-target:db.foo.default.dc1:foo": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", true),
+						"upstream-target:db.bar.default.dc1:bar": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", true),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: "upstream-target:db.foo.dc1:foo",
+							CorrelationID: "upstream-target:db.foo.default.dc1:foo",
 							Result: &structs.IndexedCheckServiceNodes{
 								Nodes: structs.CheckServiceNodes{
 									{
@@ -1092,9 +1092,9 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.Len(t, snap.IngressGateway.WatchedUpstreamEndpoints, 2)
 						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "foo")
 						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "bar")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"], "db.foo.dc1")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"], "db.foo.default.dc1")
 						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["bar"], "db.bar.dc1")
-						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"]["db.foo.dc1"],
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"]["db.foo.default.dc1"],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{

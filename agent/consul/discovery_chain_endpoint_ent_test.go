@@ -54,33 +54,35 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 		return &resp, nil
 	}
 
-	newTarget := func(service, serviceSubset, namespace, datacenter string) *structs.DiscoveryTarget {
-		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, datacenter)
+	newTarget := func(service, serviceSubset, namespace, partition, datacenter string) *structs.DiscoveryTarget {
+		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, partition, datacenter)
 		t.SNI = connect.TargetSNI(t, connect.TestClusterID+".consul")
 		t.Name = t.SNI
 		return t
 	}
 
+	//TODO (partition): test with non default partition when ACL are partitioned
 	expected := &structs.DiscoveryChainResponse{
 		Chain: &structs.CompiledDiscoveryChain{
 			ServiceName: "web",
 			Namespace:   "foo",
+			Partition:   "default",
 			Datacenter:  "dc1",
 			Protocol:    "tcp",
-			StartNode:   "resolver:web.foo.dc1",
+			StartNode:   "resolver:web.foo.default.dc1",
 			Nodes: map[string]*structs.DiscoveryGraphNode{
-				"resolver:web.foo.dc1": {
+				"resolver:web.foo.default.dc1": {
 					Type: structs.DiscoveryGraphNodeTypeResolver,
-					Name: "web.foo.dc1",
+					Name: "web.foo.default.dc1",
 					Resolver: &structs.DiscoveryResolver{
 						Default:        true,
 						ConnectTimeout: 5 * time.Second,
-						Target:         "web.foo.dc1",
+						Target:         "web.foo.default.dc1",
 					},
 				},
 			},
 			Targets: map[string]*structs.DiscoveryTarget{
-				"web.foo.dc1": newTarget("web", "", "foo", "dc1"),
+				"web.foo.default.dc1": newTarget("web", "", "foo", "default", "dc1"),
 			},
 		},
 	}
@@ -89,6 +91,7 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 		_, err := getChain(&structs.DiscoveryChainRequest{
 			Name:                 "web",
 			EvaluateInNamespace:  "foo",
+			EvaluateInPartition:  "default",
 			EvaluateInDatacenter: "dc1",
 			Datacenter:           "dc1",
 			QueryOptions:         structs.QueryOptions{Token: denyToken.SecretID},
@@ -102,6 +105,7 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 		resp, err := getChain(&structs.DiscoveryChainRequest{
 			Name:                 "web",
 			EvaluateInNamespace:  "foo",
+			EvaluateInPartition:  "default",
 			EvaluateInDatacenter: "dc1",
 			Datacenter:           "dc1",
 			QueryOptions:         structs.QueryOptions{Token: allowToken.SecretID},
@@ -114,7 +118,7 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 	t.Run("ns-inference", func(t *testing.T) {
 		resp, err := getChain(&structs.DiscoveryChainRequest{
 			Name: "web",
-			// explicitly not setting the EvaluateInNamespace field so
+			// explicitly not setting the EvaluateInNamespace/EvaluateInPartition field so
 			// that the RPC endpoint can default it for us from the token.
 			EvaluateInDatacenter: "dc1",
 			Datacenter:           "dc1",

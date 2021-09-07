@@ -73,5 +73,6 @@ func (req *DiscoveryChainRequest) WithEnterpriseMeta(entMeta *EnterpriseMeta) {
 		// this will mainly be used coming from the HTTP API and we don't want to
 		// default it there.
 		req.EvaluateInNamespace = entMeta.Namespace
+		req.EvaluateInPartition = entMeta.Partition
 	}
 }

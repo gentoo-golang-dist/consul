@@ -331,3 +331,93 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateWithPartition(t *testing.T) {
+	partMeta := EnterpriseMeta{Partition: "fooPart"}
+	partDefault := DefaultEnterpriseMetaInDefaultPartition()
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Service:   "other",
+					Namespace: "bar",
+				},
+			},
+		}
+
+		require.NoError(t, config.Validate())
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Service:     "other",
+					Namespace:   "bar",
+					Datacenters: []string{"dc2"},
+				},
+			},
+		}
+
+		require.Error(t, config.Validate(), "Cross datacenters failover is not allowed for non default partition")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Service:   "other",
+				Namespace: "bar",
+			},
+		}
+		require.NoError(t, config.Validate())
+	}
+
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Service:    "other",
+				Namespace:  "bar",
+				Datacenter: "dc1",
+			},
+		}
+		require.Error(t, config.Validate(), "Redirect is not allowed for non default partition")
+	}
+
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: *partDefault,
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Service:   "other",
+					Namespace: "bar",
+				},
+			},
+		}
+
+		require.NoError(t, config.Validate())
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: *partDefault,
+			Redirect: &ServiceResolverRedirect{
+				Service:   "other",
+				Namespace: "bar",
+			},
+		}
+		require.NoError(t, config.Validate())
+	}
+}

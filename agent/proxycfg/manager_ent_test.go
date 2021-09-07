@@ -23,56 +23,48 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 	roots, leaf := TestCerts_Enterprise(t)
 
 	dbDefaultChain := func() *structs.CompiledDiscoveryChain {
-		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", connect.TestClusterID+".consul", "dc1",
-			func(req *discoverychain.CompileRequest) {
-				// This is because structs.TestUpstreams uses an opaque config
-				// to override connect timeouts.
-				req.OverrideConnectTimeout = 1 * time.Second
-			},
-			&structs.ServiceResolverConfigEntry{
-				Kind:           structs.ServiceResolver,
-				Name:           "db",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-			},
-		)
+		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", "dc1", func(req *discoverychain.CompileRequest) {
+			// This is because structs.TestUpstreams uses an opaque config
+			// to override connect timeouts.
+			req.OverrideConnectTimeout = 1 * time.Second
+		}, &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           "db",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		})
 	}
 	dbSplitChain := func() *structs.CompiledDiscoveryChain {
-		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "dc1", "trustdomain.consul", "dc1",
-			func(req *discoverychain.CompileRequest) {
-				// This is because structs.TestUpstreams uses an opaque config
-				// to override connect timeouts.
-				req.OverrideConnectTimeout = 1 * time.Second
+		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+			// This is because structs.TestUpstreams uses an opaque config
+			// to override connect timeouts.
+			req.OverrideConnectTimeout = 1 * time.Second
+		}, &structs.ProxyConfigEntry{
+			Kind: structs.ProxyDefaults,
+			Name: structs.ProxyConfigGlobal,
+			Config: map[string]interface{}{
+				"protocol": "http",
 			},
-			&structs.ProxyConfigEntry{
-				Kind: structs.ProxyDefaults,
-				Name: structs.ProxyConfigGlobal,
-				Config: map[string]interface{}{
-					"protocol": "http",
+		}, &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           "db",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			Subsets: map[string]structs.ServiceResolverSubset{
+				"v1": {
+					Filter: "Service.Meta.version == v1",
+				},
+				"v2": {
+					Filter: "Service.Meta.version == v2",
 				},
 			},
-			&structs.ServiceResolverConfigEntry{
-				Kind:           structs.ServiceResolver,
-				Name:           "db",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-				Subsets: map[string]structs.ServiceResolverSubset{
-					"v1": {
-						Filter: "Service.Meta.version == v1",
-					},
-					"v2": {
-						Filter: "Service.Meta.version == v2",
-					},
-				},
+		}, &structs.ServiceSplitterConfigEntry{
+			Kind:           structs.ServiceSplitter,
+			Name:           "db",
+			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			Splits: []structs.ServiceSplit{
+				{Weight: 60, ServiceSubset: "v1"},
+				{Weight: 40, ServiceSubset: "v2"},
 			},
-			&structs.ServiceSplitterConfigEntry{
-				Kind:           structs.ServiceSplitter,
-				Name:           "db",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-				Splits: []structs.ServiceSplit{
-					{Weight: 60, ServiceSubset: "v1"},
-					{Weight: 40, ServiceSubset: "v2"},
-				},
-			},
-		)
+		})
 	}
 
 	upstreams := structs.TestUpstreams_Enterprise(t)
@@ -128,6 +120,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		Name:                 "db",
 		EvaluateInDatacenter: "dc1",
 		EvaluateInNamespace:  "bar",
+		EvaluateInPartition:  "default",
 		// This is because structs.TestUpstreams uses an opaque config
 		// to override connect timeouts.
 		OverrideConnectTimeout: 1 * time.Second,
@@ -203,7 +196,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"default/bar/db": {
-								"db.bar.dc1": TestUpstreamNodes_Enterprise(t),
+								"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
@@ -255,8 +248,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"default/bar/db": {
-								"v1.db.bar.dc1": TestUpstreamNodes_Enterprise(t),
-								"v2.db.bar.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+								"v1.db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
+								"v2.db.bar.default.dc1": TestUpstreamNodesAlternate_Enterprise(t),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
