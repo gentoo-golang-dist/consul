@@ -802,6 +802,23 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 		authz.insertPartitionIntoRadix(entConfig.GetDefaultPartitionName(), nsAuthz, false, policy.anyReadAccess())
 	}
 
+	for _, partitionRule := range policy.EnterprisePolicyRules.PartitionPrefixes {
+		var nsCtx PolicyMerger
+		nsCtx.init()
+		nsCtx.policyRulesMergeContext.merge(&partitionRule.PolicyRules)
+
+		// Pass the namespace rules and the partition-level rules to create a namespace
+		// authorizer for this partition prefix and insert it in the radix tree.
+		nsPolicy := nsCtx.Policy()
+		nsPolicy.Namespaces = partitionRule.Namespaces
+		nsPolicy.NamespacePrefixes = partitionRule.NamespacePrefixes
+		nsAuthz, err := newNamespaceAuthorizer([]*Policy{nsPolicy}, entConfig)
+		if err != nil {
+			return nil, err
+		}
+		authz.insertPartitionIntoRadix(partitionRule.Partition, nsAuthz, true, nsPolicy.anyReadAccess())
+	}
+
 	return authz, nil
 }
 
