@@ -1058,6 +1058,27 @@ func (p *partitionAuthorizer) KeyringWrite(ctx *AuthorizerContext) EnforcementDe
 	return Default
 }
 
+// MeshRead determines if the read-only Consul mesh functions can be used.
+func (p *partitionAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.MeshRead(ctx)
+	}
+	// default to OperatorRead access
+	return authz.OperatorRead(ctx)
+}
+
+// MeshWrite determines if the state-changing Consul mesh functions can be used.
+func (p *partitionAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecision {
+	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if authz != nil {
+		return authz.MeshWrite(ctx)
+	}
+
+	// default to OperatorWrite access
+	return authz.OperatorWrite(ctx)
+}
+
 // NodeRead checks for permission to read (discover) a given node.
 func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
