@@ -14,6 +14,7 @@ import (
 const allTheRules = `
 	acl = "read"
 	operator = "read"
+	mesh = "read"
 	keyring = "read"
 	
 	agent "foo" {
@@ -179,6 +180,7 @@ var allTheRulesPolicy *Policy = &Policy{
 	PolicyRules: PolicyRules{
 		ACL:      PolicyRead,
 		Operator: PolicyRead,
+		Mesh:     PolicyRead,
 		Keyring:  PolicyRead,
 		Agents: []*AgentRule{
 			{
@@ -502,6 +504,19 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		"Operator-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { operator = "read"}`,
 			Err:   "operator rules are not allowed in namespaced policies",
+		},
+		"Mesh-in-Namespace": {
+			Rules: `namespace "foo" { mesh = "read"}`,
+			Err:   "mesh rules are not allowed in namespaced policies",
+		},
+		"Mesh-in-Implicit-Namespace": {
+			Rules:           `mesh = "read"`,
+			PolicyNamespace: "foo",
+			Err:             "mesh rules are not allowed in namespaced policies",
+		},
+		"Mesh-in-Namespace-Prefix": {
+			Rules: `namespace_prefix "foo" { mesh = "read"}`,
+			Err:   "mesh rules are not allowed in namespaced policies",
 		},
 		"Keyring-in-Namespace": {
 			Rules: `namespace "foo" { keyring = "read"}`,
