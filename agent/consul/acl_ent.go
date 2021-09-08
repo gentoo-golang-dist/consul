@@ -26,11 +26,12 @@ func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
 }
 
 type NamespaceNotFoundError struct {
-	Name string
+	Name      string
+	Partition string
 }
 
 func (e NamespaceNotFoundError) Error() string {
-	return fmt.Sprintf("Namespace %q does not exist", e.Name)
+	return fmt.Sprintf("Namespace %q does not exist in partition %q", e.Name, e.Partition)
 }
 
 func IsNamespaceNotFoundError(err error) bool {
@@ -298,16 +299,17 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 	return nil, nil
 }
 
-func cachedNamespaceOrNotFound(nsName string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+func cachedNamespaceOrNotFound(nsName string, partition string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
 	if cached.Identity != nil {
 		return cached.Identity, nil
 	}
 
-	return nil, NamespaceNotFoundError{Name: nsName}
+	return nil, NamespaceNotFoundError{Name: nsName, Partition: partition}
 }
 
 func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.EnterpriseMeta, token string) (structs.ACLIdentity, error) {
 	namespace := entMeta.NamespaceOrDefault()
+	partition := entMeta.PartitionOrDefault()
 
 	if done, ns, err := r.delegate.ResolveEnterpriseNamespace(entMeta); done {
 		if err != nil {
@@ -329,7 +331,7 @@ func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.Enterpr
 	// this configuration to ACLIdentityTTL
 	if r.config.ACLTokenTTL > 0 && cacheEntry != nil && cacheEntry.Age() <= r.config.ACLTokenTTL {
 		metrics.IncrCounter([]string{"acl", "namespace", "cache_hit"}, 1)
-		return cachedNamespaceOrNotFound(namespace, cacheEntry)
+		return cachedNamespaceOrNotFound(namespace, partition, cacheEntry)
 	}
 
 	metrics.IncrCounter([]string{"acl", "namespace", "cache_miss"}, 1)
@@ -343,7 +345,7 @@ func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.Enterpr
 	waitForResult := cacheEntry == nil || r.config.ACLDownPolicy != "async-cache"
 	if !waitForResult {
 		// waitForResult being false requires the cacheEntry to not be nil
-		return cachedNamespaceOrNotFound(namespace, cacheEntry)
+		return cachedNamespaceOrNotFound(namespace, partition, cacheEntry)
 	}
 
 	// block on the read here, this is why we don't need chan buffering
@@ -363,11 +365,12 @@ func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.Enterpr
 func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.EnterpriseMeta, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
 	var (
 		namespace = entMeta.NamespaceOrDefault()
-		id        = namespaceIdentityID(namespace, entMeta.PartitionOrDefault())
+		partition = entMeta.PartitionOrDefault()
+		id        = namespaceIdentityID(namespace, partition)
 	)
 	req := pbnamespace.NamespaceReadRequest{
 		Name:             namespace,
-		Partition:        entMeta.PartitionOrDefault(),
+		Partition:        partition,
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter(false)},
 		QueryOptions:     pbcommon.QueryOptions{Token: token},
 	}
@@ -377,7 +380,7 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 	if err == nil {
 		if resp.Namespace == nil || (resp.Namespace.DeletedAt != nil && !resp.Namespace.DeletedAt.IsZero()) {
 			r.cache.PutIdentity(id, nil)
-			return nil, NamespaceNotFoundError{Name: namespace}
+			return nil, NamespaceNotFoundError{Name: namespace, Partition: partition}
 		} else {
 			identity := &namespaceACLIdentity{
 				Namespace: resp.Namespace,
@@ -405,7 +408,7 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 	if cached != nil && (r.config.ACLDownPolicy == "extend-cache" || r.config.ACLDownPolicy == "async-cache") {
 		// extend the cache
 		r.cache.PutIdentity(id, cached.Identity)
-		return cachedNamespaceOrNotFound(namespace, cached)
+		return cachedNamespaceOrNotFound(namespace, partition, cached)
 	}
 
 	r.cache.PutIdentity(id, nil)

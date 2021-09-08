@@ -586,7 +586,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		retry.Run(t, func(t *retry.R) {
 			authz3, err := r.ResolveToken("foo-token")
 			require.Error(t, err)
-			require.Equal(t, NamespaceNotFoundError{Name: "foo"}, err)
+			require.Equal(t, NamespaceNotFoundError{Name: "foo", Partition: "default"}, err)
 			require.Nil(t, authz3)
 		})
 
