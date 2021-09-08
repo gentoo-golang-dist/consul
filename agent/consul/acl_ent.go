@@ -69,7 +69,7 @@ func newACLConfig(logger hclog.Logger) *acl.Config {
 }
 
 func namespaceIdentityID(namespace, partition string) string {
-	return fmt.Sprintf("%s.%s", namespace, partition)
+	return fmt.Sprintf("namespace:%s/%s", partition, namespace)
 }
 
 type namespaceACLIdentity struct {
