@@ -1841,29 +1841,34 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
 	insertTestPartitionedNamespaces(t, s1, codec)
 
-	// Resolve synthetic token identities with fixed enterprise meta and resolve the corresponding namespace identity.
-	// We should be able to fetch two distinct namespace identities, despite the ambiguous name.
-	tokens := []structs.ACLToken{
+	// Resolve namespace ACL identities from synthetic tokens with enterprise meta.
+	// We should be able to fetch two distinct namespace identities, despite the ambiguous name "foo".
+	testCases := []struct {
+		id    string
+		token structs.ACLToken
+	}{
 		{
-			EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", "foo"),
+			id: testPolicyEastID,
+			token: structs.ACLToken{
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", "foo"),
+			},
 		},
 		{
-			EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", "foo"),
+			id: testPolicyWestID,
+			token: structs.ACLToken{
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", "foo"),
+			},
 		},
 	}
-	for _, token := range tokens {
-		identity, policies, err := s1.acls.resolveEnterpriseIdentityAndPolicies(&token)
+
+	for _, tc := range testCases {
+		identity, policies, err := s1.acls.resolveEnterpriseIdentityAndPolicies(&tc.token)
 		require.NoError(t, err)
-		require.Equal(t, identity.ID(), namespaceIdentityID(token.Namespace, token.Partition))
+		require.Equal(t, identity.ID(), namespaceIdentityID(tc.token.Namespace, tc.token.Partition))
 
 		require.Len(t, policies, 1)
-		require.Equal(t, token.Partition, policies[0].Partition)
+		require.Equal(t, tc.token.Partition, policies[0].Partition)
 		require.Equal(t, testAmbiguousPolicy, policies[0].Name)
-
-		id := testPolicyEastID
-		if token.Partition == "west" {
-			id = testPolicyWestID
-		}
-		require.Equal(t, id, policies[0].ID)
+		require.Equal(t, tc.id, policies[0].ID)
 	}
 }

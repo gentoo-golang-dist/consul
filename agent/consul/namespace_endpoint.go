@@ -257,7 +257,6 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	defer metrics.MeasureSince([]string{"namespace", "delete"}, time.Now())
 
 	nsName := strings.ToLower(req.Name)
-	part := structs.PartitionOrDefault(req.Partition)
 
 	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
 		return err
@@ -270,7 +269,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	store := n.srv.fsm.State()
-	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: part}}
+	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return err
@@ -290,7 +289,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		Namespaces: []*pbnamespace.Namespace{
 			{
 				Name:      nsName,
-				Partition: part,
+				Partition: req.Partition,
 				DeletedAt: &deletionTime,
 			},
 		},
@@ -301,6 +300,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
 	}
 
+	part := structs.PartitionOrDefault(req.Partition)
 	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
 	return nil
 }

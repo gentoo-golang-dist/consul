@@ -130,8 +130,7 @@ func (n *namespaceACLIdentity) IsLocal() bool {
 }
 
 func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
-	entMeta := structs.NewEnterpriseMetaWithPartition(n.Namespace.Partition, n.Namespace.Name)
-	return &entMeta
+	return &structs.EnterpriseMeta{Partition: n.Namespace.Partition, Namespace: n.Namespace.Name}
 }
 
 // serviceProviderACLIdentity is a synthetic identity used to assert against its ID
