@@ -297,13 +297,12 @@ func indexFromUUIDString(raw interface{}) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("unexpected type %T for UUID string index", raw)
 	}
-	_, err := uuidStringToBytes(index)
+	uuid, err := uuidStringToBytes(index)
 	if err != nil {
 		return nil, err
 	}
 	var b indexBuilder
-	b.String(index)
-
+	b.Raw(uuid)
 	return b.Bytes(), nil
 }
 
@@ -317,7 +316,11 @@ func indexAccessorIDFromACLToken(raw interface{}) ([]byte, error) {
 		return nil, errMissingValueForIndex
 	}
 
+	uuid, err := uuidStringToBytes(p.AccessorID)
+	if err != nil {
+		return nil, err
+	}
 	var b indexBuilder
-	b.String(p.AccessorID)
+	b.Raw(uuid)
 	return b.Bytes(), nil
 }
