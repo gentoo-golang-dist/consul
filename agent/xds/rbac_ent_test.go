@@ -15,23 +15,32 @@ import (
 )
 
 func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
-	testIntention := func(t *testing.T, srcNS, src, dstNS, dst string, action structs.IntentionAction) *structs.Intention {
+	type ixnOpts struct {
+		srcAP, srcNS, src string
+		action            structs.IntentionAction
+	}
+	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
 		t.Helper()
 		ixn := structs.TestIntention(t)
-		ixn.SourceNS = srcNS
-		ixn.SourceName = src
-		ixn.DestinationNS = dstNS
-		ixn.DestinationName = dst
-		ixn.Action = action
+		ixn.SourcePartition = opts.srcAP
+		ixn.SourceNS = opts.srcNS
+		ixn.SourceName = opts.src
+		ixn.Action = opts.action
+
+		// Destination is hardcoded, since RBAC rules are generated for a single destination
+		ixn.DestinationPartition = "default"
+		ixn.DestinationNS = "default"
+		ixn.DestinationName = "api"
+
 		//nolint:staticcheck
 		ixn.UpdatePrecedence()
 		return ixn
 	}
-	testSourceIntention := func(srcNS, src string, action structs.IntentionAction, perms ...*structs.IntentionPermission) *structs.Intention {
-		return testIntention(t, srcNS, src, "default", "api", action)
+	testSourceIntention := func(opts ixnOpts) *structs.Intention {
+		return testIntention(t, opts)
 	}
-	testSourcePermIntention := func(srcNS, src string, perms ...*structs.IntentionPermission) *structs.Intention {
-		ixn := testIntention(t, srcNS, src, "default", "api", "")
+	testSourcePermIntention := func(opts ixnOpts, perms ...*structs.IntentionPermission) *structs.Intention {
+		ixn := testIntention(t, opts)
 		ixn.Permissions = perms
 		return ixn
 	}
@@ -49,89 +58,189 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		"default-deny-double-wildcard-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("*", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-double-wildcard-deny": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourceIntention("*", "*", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-one-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("default", "web", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-one-deny": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourceIntention("default", "web", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-one-allow-namespaced": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("foo", "web", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "foo", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-one-deny-namespaced": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourceIntention("foo", "web", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "foo", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-allow-deny-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("default", "web", structs.IntentionActionAllow),
-				testSourceIntention("default", "*", structs.IntentionActionDeny),
-				testSourceIntention("*", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-deny-kitchen-sink": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
 				// (double exact) 2 sets of 3 that have inverted logic in both namespaces
-				testSourceIntention("one", "web", structs.IntentionActionAllow),
-				testSourceIntention("one", "unsafe", structs.IntentionActionDeny),
-				testSourceIntention("one", "cron", structs.IntentionActionAllow),
-				testSourceIntention("two", "web", structs.IntentionActionDeny),
-				testSourceIntention("two", "unsafe", structs.IntentionActionAllow),
-				testSourceIntention("two", "cron", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "unsafe",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "unsafe",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+
 				// (wild name)
-				testSourceIntention("wild-a", "foo", structs.IntentionActionAllow),
-				testSourceIntention("wild-a", "*", structs.IntentionActionDeny),
-				testSourceIntention("wild-b", "bar", structs.IntentionActionDeny),
-				testSourceIntention("wild-b", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "foo",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "bar",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+
 				// and we invert the default-ness of the whole thing
-				testSourceIntention("*", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-kitchen-sink": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
 				// (double exact) 2 sets of 3 that have inverted logic in both namespaces
-				testSourceIntention("one", "web", structs.IntentionActionDeny),
-				testSourceIntention("one", "unsafe", structs.IntentionActionAllow),
-				testSourceIntention("one", "cron", structs.IntentionActionDeny),
-				testSourceIntention("two", "web", structs.IntentionActionAllow),
-				testSourceIntention("two", "unsafe", structs.IntentionActionDeny),
-				testSourceIntention("two", "cron", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "unsafe",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "unsafe",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+
 				// (wild name)
-				testSourceIntention("wild-a", "foo", structs.IntentionActionDeny),
-				testSourceIntention("wild-a", "*", structs.IntentionActionAllow),
-				testSourceIntention("wild-b", "bar", structs.IntentionActionAllow),
-				testSourceIntention("wild-b", "*", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "foo",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "bar",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+
 				// and we invert the default-ness of the whole thing
-				testSourceIntention("*", "*", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-single-intention-with-kitchen-sink-perms": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourcePermIntention("one", "web",
+				testSourcePermIntention(
+					ixnOpts{
+						srcNS: "one", src: "web",
+					},
 					&structs.IntentionPermission{
 						Action: structs.IntentionActionDeny,
 						HTTP: &structs.IntentionHTTPPermission{
@@ -174,7 +283,10 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		"default-allow-single-intention-with-kitchen-sink-perms": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourcePermIntention("one", "web",
+				testSourcePermIntention(
+					ixnOpts{
+						srcNS: "one", src: "web",
+					},
 					&structs.IntentionPermission{
 						Action: structs.IntentionActionAllow,
 						HTTP: &structs.IntentionHTTPPermission{
