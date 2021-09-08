@@ -1,0 +1,13 @@
+diff --git a/agent/structs/structs.go b/agent/structs/structs.go
+index bf205fa32..af87708fe 100644
+--- a/agent/structs/structs.go
++++ b/agent/structs/structs.go
+@@ -1256,7 +1256,7 @@ func (s *NodeService) Validate() error {
+ 			}
+ 
+ 			// cross DC Upstreams are only allowed for non "default" partitions
+-			if u.Datacenter != "" && (destinationPartition != acl.DefaultPartitionName || s.PartitionOrDefault() != acl.DefaultPartitionName) {
++			if u.Datacenter != "" && (destinationPartition != acl.DefaultPartitionName || s.PartitionOrDefault() != "default") {
+ 				result = multierror.Append(result, fmt.Errorf(
+ 					"upstreams cannot target another datacenter in non default partition"))
+ 				continue
