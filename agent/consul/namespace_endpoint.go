@@ -53,9 +53,19 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	if identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName && identity.ID() != structs.ACLTokenAnonymousID {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	// TODO(partitions): Update and test authorization once partition authorizer work is merged
+	if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName && identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own namespace - except for the anonymous token.
 	} else if authz != nil && authz.NamespaceRead(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
@@ -101,9 +111,19 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	// ensure all Namespace names are lower case
 	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
-	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if authz != nil && authz.NamespaceWrite(req.Namespace.Name, nil) != acl.Allow {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Namespace.Partition == "" {
+		req.Namespace.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	// TODO(partitions): Update and test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(req.Namespace.Name, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -258,9 +278,19 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 
 	nsName := strings.ToLower(req.Name)
 
-	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	// TODO(partitions): Update and test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -324,6 +354,12 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 		return err
 	}
 
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
 	identityNS := ""
 	// only want to allow listing the ns based on the token for non-anon tokens
 	if identity != nil && identity.ID() != structs.ACLTokenAnonymousID {
@@ -343,6 +379,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 			for _, ns := range namespaces {
 				if identityNS == ns.Name ||
 					authz == nil ||
+					// TODO(partitions): Update and test authorization once partition authorizer work is merged
 					authz.NamespaceRead(ns.Name, nil) == acl.Allow {
 
 					filtered = append(filtered, ns)
@@ -365,9 +402,19 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 
 	nsName := strings.ToLower(req.Name)
 
-	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	// TODO(partitions): Update and test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
