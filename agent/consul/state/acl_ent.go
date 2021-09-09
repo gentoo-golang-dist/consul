@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 const (
@@ -70,11 +71,11 @@ func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
 
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 	table.Indexes[indexAuthMethod].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexable(indexFromQuery),
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex: indexWithEnterpriseIndexable(indexAuthMethodFromACLBindingRule),
 	}
 
-	// TODO: this IndexSchema is the same in a few tables
+	// This exists for aclBindingRuleList when a specific namespace is provided
 	table.Indexes[indexNamespace] = &memdb.IndexSchema{
 		Name:         indexNamespace,
 		AllowMissing: false,
@@ -94,6 +95,10 @@ func entMetaIndexName(table string, entMeta *structs.EnterpriseMeta) string {
 func partitionedIndexName(table string, entMeta *structs.EnterpriseMeta) string {
 	return fmt.Sprintf("%s.%s", table, entMeta.PartitionOrDefault())
 }
+
+///////////////////////////////////////////////////////////////////////////////
+/////                     ACL Policy Functions                            /////
+///////////////////////////////////////////////////////////////////////////////
 
 func aclPolicyInsert(tx WriteTxn, policy *structs.ACLPolicy) error {
 	// insert the policy into memdb
@@ -119,6 +124,7 @@ func aclPolicyInsert(tx WriteTxn, policy *structs.ACLPolicy) error {
 	return nil
 }
 
+// Some paths into here can have nil for enterprise meta, (for example see acl_endpoint.go usage of ACLBindingRuleGetByID)
 func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLPolicies, indexID, id)
 	if err != nil {
@@ -501,6 +507,7 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 ///////////////////////////////////////////////////////////////////////////////
 
 func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
+	rule.EnterpriseMeta.Normalize()
 	// insert the role into memdb
 	if err := tx.Insert(tableACLBindingRules, rule); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
@@ -516,7 +523,7 @@ func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 
-	// udpate the per-namespace acl-binding-rules index
+	// update the per-namespace acl-binding-rules index
 	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, entMetaIndexName(tableACLBindingRules, &rule.EnterpriseMeta)); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
@@ -525,12 +532,15 @@ func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
 }
 
 func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	watchCh, raw, err := tx.FirstWatch(tableACLBindingRules, "id", id)
+	watchCh, raw, err := tx.FirstWatch(tableACLBindingRules, indexID, id)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
+	// We historically treated empty namespace as wildcard here (which seems strange to me)
+	// so treating partition the same.
+	if entMeta == nil || (entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName) &&
+		(entMeta.Partition == "" || entMeta.Partition == pbpartition.WildcardName) {
 		return watchCh, raw, nil
 	}
 
@@ -538,10 +548,11 @@ func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMet
 		return watchCh, nil, nil
 	}
 
-	// we need to verify that the role existed within the requested namespace
-	role := raw.(*structs.ACLBindingRule)
+	// we need to verify that the rule existed within the requested namespace
+	rule := raw.(*structs.ACLBindingRule)
 
-	if role.Namespace == entMeta.NamespaceOrDefault() {
+	// The *OrDefault might be unnecessary here because of the tests for "" above
+	if rule.Namespace == entMeta.NamespaceOrDefault() && rule.Partition == entMeta.PartitionOrDefault() {
 		return watchCh, raw, nil
 	}
 
@@ -554,7 +565,7 @@ func aclBindingRuleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.Resu
 
 	if ns == pbnamespace.WildcardName {
 		// iterate through all binding rules in all namespaces
-		return tx.Get(tableACLBindingRules, "id")
+		return tx.Get(tableACLBindingRules, indexID)
 	} else {
 		return tx.Get(tableACLBindingRules, "namespace", ns)
 	}
