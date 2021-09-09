@@ -149,8 +149,8 @@ func (p *ACLPolicy) EnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
 }
 
 func (m *ACLAuthMethod) TargetEnterpriseMeta(desired *EnterpriseMeta) *EnterpriseMeta {
-	if (m.EnterpriseMeta.NamespaceOrDefault() == acl.DefaultNamespaceName ||
-		m.EnterpriseMeta.PartitionOrDefault() == acl.DefaultPartitionName) &&
+	if m.EnterpriseMeta.NamespaceOrDefault() == acl.DefaultNamespaceName &&
+		m.EnterpriseMeta.PartitionOrDefault() == acl.DefaultPartitionName &&
 		desired != nil {
 		finalMeta := *desired
 		finalMeta.Merge(&m.EnterpriseMeta)
