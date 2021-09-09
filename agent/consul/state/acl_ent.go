@@ -69,7 +69,10 @@ func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexAuthMethod])
+	table.Indexes[indexAuthMethod].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery),
+		writeIndex: indexWithEnterpriseIndexable(indexAuthMethodFromACLBindingRule),
+	}
 
 	// TODO: this IndexSchema is the same in a few tables
 	table.Indexes[indexNamespace] = &memdb.IndexSchema{
@@ -539,7 +542,16 @@ func aclBindingRuleListByAuthMethod(tx ReadTxn, method string, entMeta *structs.
 		return nil, fmt.Errorf("Cannot list binding rules by linked auth method with the wildcard namespace specifier")
 	}
 
-	return tx.Get(tableACLBindingRules, "authmethod", entMeta.NamespaceOrDefault(), method)
+	// TODO: replace with helper
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	query := Query{
+		Value:          method,
+		EnterpriseMeta: *entMeta,
+	}
+
+	return tx.Get(tableACLBindingRules, "authmethod", query)
 }
 
 func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx uint64) error {
