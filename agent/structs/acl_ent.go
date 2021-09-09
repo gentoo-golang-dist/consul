@@ -142,11 +142,16 @@ func aclServiceIdentityRules(svc string, entMeta *EnterpriseMeta) string {
 }
 
 func (p *ACLPolicy) EnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
-	return &acl.EnterprisePolicyMeta{Namespace: p.NamespaceOrDefault()}
+	return &acl.EnterprisePolicyMeta{
+		Partition: p.PartitionOrDefault(),
+		Namespace: p.NamespaceOrDefault(),
+	}
 }
 
 func (m *ACLAuthMethod) TargetEnterpriseMeta(desired *EnterpriseMeta) *EnterpriseMeta {
-	if m.EnterpriseMeta.NamespaceOrDefault() == acl.DefaultNamespaceName && desired != nil {
+	if (m.EnterpriseMeta.NamespaceOrDefault() == acl.DefaultNamespaceName ||
+		m.EnterpriseMeta.PartitionOrDefault() == acl.DefaultPartitionName) &&
+		desired != nil {
 		finalMeta := *desired
 		finalMeta.Merge(&m.EnterpriseMeta)
 

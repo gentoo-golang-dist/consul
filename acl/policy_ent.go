@@ -28,6 +28,7 @@ type Sentinel struct {
 
 type EnterprisePolicyMeta struct {
 	Namespace string
+	Partition string
 }
 
 func (m *EnterprisePolicyMeta) NamespaceOrDefault() string {
@@ -36,6 +37,14 @@ func (m *EnterprisePolicyMeta) NamespaceOrDefault() string {
 	}
 
 	return m.Namespace
+}
+
+func (m *EnterprisePolicyMeta) PartitionOrDefault() string {
+	if m == nil || m.Partition == "" {
+		return DefaultPartitionName
+	}
+
+	return m.Partition
 }
 
 // EnterprisePolicy stub
@@ -354,11 +363,52 @@ func (p *PolicyRules) anyReadAccess() bool {
 	return false
 }
 
+func validateNamespaceRules(namespace string, rules []*NamespaceRule, prefixRules []*NamespaceRule) error {
+	if len(prefixRules) > 0 {
+		return fmt.Errorf("Invalid policy rules: namespaced policy cannot use namespace_prefix rules")
+	}
+
+	for _, nsRule := range rules {
+		if nsRule.Namespace != namespace {
+			return fmt.Errorf("Invalid policy rules: namespaced policy cannot define rules for other namespaces")
+		}
+	}
+
+	return nil
+}
+
 func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
 	p := &Policy{}
 
 	if err := hcl.Decode(p, rules); err != nil {
 		return nil, fmt.Errorf("Failed to parse ACL rules: %v", err)
+	}
+
+	if meta.PartitionOrDefault() != conf.GetDefaultPartitionName() {
+		// Do similar validation to namespaces for the partition rules, and also validate the
+		// namespace blocks within each partition rule.
+
+		if len(p.EnterprisePolicyRules.PartitionPrefixes) > 0 {
+			return nil, fmt.Errorf("Invalid policy rules: partitioned policy cannot use partition_prefix rules")
+		}
+
+		for _, nsRule := range p.EnterprisePolicyRules.Partitions {
+			if nsRule.Partition != meta.Partition {
+				return nil, fmt.Errorf("Invalid policy rules: partitioned policy cannot define rules for other partitions")
+			}
+		}
+
+		// when the implicit partition of the top-level rules is not the default partition then we need
+		// to massage things a bit to put them in a partition rule.
+
+		partRule := &PartitionRule{
+			Partition:   meta.Partition,
+			PolicyRules: p.PolicyRules,
+		}
+
+		p.EnterprisePolicyRules.Partitions = append(p.EnterprisePolicyRules.Partitions, partRule)
+		// wipe out the rules at the top level
+		p.PolicyRules = PolicyRules{}
 	}
 
 	if meta.NamespaceOrDefault() != conf.GetDefaultNamespaceName() {
@@ -375,14 +425,8 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 		// and therefore need to put things right now by taking all those rules and synthesizing a new NamespaceRule
 		//
 
-		if len(p.EnterprisePolicyRules.NamespacePrefixes) > 0 {
-			return nil, fmt.Errorf("Invalid policy rules: namespaced policy cannot use namespace_prefix rules")
-		}
-
-		for _, nsRule := range p.EnterprisePolicyRules.Namespaces {
-			if nsRule.Namespace != meta.Namespace {
-				return nil, fmt.Errorf("Invalid policy rules: namespaced policy cannot define rules for other namespaces")
-			}
+		if err := validateNamespaceRules(meta.Namespace, p.EnterprisePolicyRules.Namespaces, p.EnterprisePolicyRules.NamespacePrefixes); err != nil {
+			return nil, err
 		}
 
 		// when the implicit namespace of the top-level rules is not the default namespace then we need
@@ -396,6 +440,18 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 		p.EnterprisePolicyRules.Namespaces = append(p.EnterprisePolicyRules.Namespaces, nsRule)
 		// wipe out the rules at the top level
 		p.PolicyRules = PolicyRules{}
+
+		// Validate the namespace and namespace_prefix blocks within any defined partition blocks
+		for _, rule := range p.EnterprisePolicyRules.Partitions {
+			if err := validateNamespaceRules(meta.Namespace, rule.Namespaces, rule.NamespacePrefixes); err != nil {
+				return nil, err
+			}
+		}
+		for _, rule := range p.EnterprisePolicyRules.PartitionPrefixes {
+			if err := validateNamespaceRules(meta.Namespace, rule.Namespaces, rule.NamespacePrefixes); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return p, nil
