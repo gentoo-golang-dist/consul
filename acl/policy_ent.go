@@ -202,10 +202,6 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 		}
 	}
 
-	if len(p.PolicyRules.PreparedQueries) > 0 || len(p.PolicyRules.PreparedQueryPrefixes) > 0 {
-		return fmt.Errorf("Invalid partition acl policy: prepared query rules are not allowed in partitioned policies")
-	}
-
 	if p.PolicyRules.Keyring != "" {
 		return fmt.Errorf("Invalid partition acl policy: keyring rules are not allowed in partitioned policies")
 	}

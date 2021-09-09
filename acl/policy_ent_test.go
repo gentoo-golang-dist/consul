@@ -312,6 +312,144 @@ const allTheRules = `
 			}
 		}
 	}
+
+	partition_prefix "bar" {
+		acl = "write"
+
+		node "baz" {
+			policy = "read"
+		}
+
+		node_prefix "" {
+			policy = "deny"
+		}
+
+		service "baz" {
+			policy = "write"
+			intentions = "write"
+		}
+
+		service_prefix "" {
+			policy = "read"
+			intentions = "deny"
+		}
+
+		key "baz" {
+			policy = "write"
+			sentinel {
+				code = "main = rule { value == \"bar\" }"
+				enforcementLevel = "hard-mandatory"
+			}
+		}
+
+		key_prefix "" {
+			policy = "write"
+			sentinel {
+				code = "main = rule { flags == 0 }"
+				enforcementLevel = "soft-mandatory"
+			}
+		}
+
+		session "baz" {
+			policy = "write"
+		}
+
+		session_prefix "" {
+			policy = "read"
+		}
+
+		namespace "baz" {
+			acl = "write"
+
+			node "baz" {
+				policy = "read"
+			}
+
+			node_prefix "" {
+				policy = "deny"
+			}
+
+			service "baz" {
+				policy = "write"
+				intentions = "write"
+			}
+
+			service_prefix "" {
+				policy = "read"
+				intentions = "deny"
+			}
+
+			key "baz" {
+				policy = "write"
+				sentinel {
+					code = "main = rule { value == \"bar\" }"
+					enforcementLevel = "hard-mandatory"
+				}
+			}
+
+			key_prefix "" {
+				policy = "write"
+				sentinel {
+					code = "main = rule { flags == 0 }"
+					enforcementLevel = "soft-mandatory"
+				}
+			}
+
+			session "baz" {
+				policy = "write"
+			}
+
+			session_prefix "" {
+				policy = "read"
+			}
+		}
+
+		namespace_prefix "zoo" {
+			acl = "write"
+
+			node "baz" {
+				policy = "read"
+			}
+
+			node_prefix "" {
+				policy = "deny"
+			}
+
+			service "baz" {
+				policy = "write"
+				intentions = "write"
+			}
+
+			service_prefix "" {
+				policy = "read"
+				intentions = "deny"
+			}
+
+			key "baz" {
+				policy = "write"
+				sentinel {
+					code = "main = rule { value == \"bar\" }"
+					enforcementLevel = "hard-mandatory"
+				}
+			}
+
+			key_prefix "" {
+				policy = "write"
+				sentinel {
+					code = "main = rule { flags == 0 }"
+					enforcementLevel = "soft-mandatory"
+				}
+			}
+
+			session "baz" {
+				policy = "write"
+			}
+
+			session_prefix "" {
+				policy = "read"
+			}
+		}
+	}
 `
 
 var allTheRulesPolicy *Policy = &Policy{
@@ -702,6 +840,216 @@ var allTheRulesPolicy *Policy = &Policy{
 				NamespacePrefixes: []*NamespaceRule{
 					{
 						Namespace: "baz",
+						PolicyRules: PolicyRules{
+							ACL: PolicyWrite,
+							Nodes: []*NodeRule{
+								{
+									Name:   "baz",
+									Policy: PolicyRead,
+								},
+							},
+							NodePrefixes: []*NodeRule{
+								{
+									Name:   "",
+									Policy: PolicyDeny,
+								},
+							},
+							Services: []*ServiceRule{
+								{
+									Name:       "baz",
+									Policy:     PolicyWrite,
+									Intentions: PolicyWrite,
+								},
+							},
+							ServicePrefixes: []*ServiceRule{
+								{
+									Name:       "",
+									Policy:     PolicyRead,
+									Intentions: PolicyDeny,
+								},
+							},
+							Keys: []*KeyRule{
+								{
+									Prefix: "baz",
+									Policy: PolicyWrite,
+									EnterpriseRule: EnterpriseRule{
+										Sentinel: Sentinel{
+											Code:             `main = rule { value == "bar" }`,
+											EnforcementLevel: "hard-mandatory",
+										},
+									},
+								},
+							},
+							KeyPrefixes: []*KeyRule{
+								{
+									Prefix: "",
+									Policy: PolicyWrite,
+									EnterpriseRule: EnterpriseRule{
+										Sentinel: Sentinel{
+											Code:             `main = rule { flags == 0 }`,
+											EnforcementLevel: "soft-mandatory",
+										},
+									},
+								},
+							},
+							Sessions: []*SessionRule{
+								{
+									Node:   "baz",
+									Policy: PolicyWrite,
+								},
+							},
+							SessionPrefixes: []*SessionRule{
+								{
+									Node:   "",
+									Policy: PolicyRead,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		PartitionPrefixes: []*PartitionRule{
+			{
+				Partition: "bar",
+				PolicyRules: PolicyRules{
+					ACL: PolicyWrite,
+					Nodes: []*NodeRule{
+						{
+							Name:   "baz",
+							Policy: PolicyRead,
+						},
+					},
+					NodePrefixes: []*NodeRule{
+						{
+							Name:   "",
+							Policy: PolicyDeny,
+						},
+					},
+					Services: []*ServiceRule{
+						{
+							Name:       "baz",
+							Policy:     PolicyWrite,
+							Intentions: PolicyWrite,
+						},
+					},
+					ServicePrefixes: []*ServiceRule{
+						{
+							Name:       "",
+							Policy:     PolicyRead,
+							Intentions: PolicyDeny,
+						},
+					},
+					Keys: []*KeyRule{
+						{
+							Prefix: "baz",
+							Policy: PolicyWrite,
+							EnterpriseRule: EnterpriseRule{
+								Sentinel: Sentinel{
+									Code:             `main = rule { value == "bar" }`,
+									EnforcementLevel: "hard-mandatory",
+								},
+							},
+						},
+					},
+					KeyPrefixes: []*KeyRule{
+						{
+							Prefix: "",
+							Policy: PolicyWrite,
+							EnterpriseRule: EnterpriseRule{
+								Sentinel: Sentinel{
+									Code:             `main = rule { flags == 0 }`,
+									EnforcementLevel: "soft-mandatory",
+								},
+							},
+						},
+					},
+					Sessions: []*SessionRule{
+						{
+							Node:   "baz",
+							Policy: PolicyWrite,
+						},
+					},
+					SessionPrefixes: []*SessionRule{
+						{
+							Node:   "",
+							Policy: PolicyRead,
+						},
+					},
+				},
+				Namespaces: []*NamespaceRule{
+					{
+						Namespace: "baz",
+						PolicyRules: PolicyRules{
+							ACL: PolicyWrite,
+							Nodes: []*NodeRule{
+								{
+									Name:   "baz",
+									Policy: PolicyRead,
+								},
+							},
+							NodePrefixes: []*NodeRule{
+								{
+									Name:   "",
+									Policy: PolicyDeny,
+								},
+							},
+							Services: []*ServiceRule{
+								{
+									Name:       "baz",
+									Policy:     PolicyWrite,
+									Intentions: PolicyWrite,
+								},
+							},
+							ServicePrefixes: []*ServiceRule{
+								{
+									Name:       "",
+									Policy:     PolicyRead,
+									Intentions: PolicyDeny,
+								},
+							},
+							Keys: []*KeyRule{
+								{
+									Prefix: "baz",
+									Policy: PolicyWrite,
+									EnterpriseRule: EnterpriseRule{
+										Sentinel: Sentinel{
+											Code:             `main = rule { value == "bar" }`,
+											EnforcementLevel: "hard-mandatory",
+										},
+									},
+								},
+							},
+							KeyPrefixes: []*KeyRule{
+								{
+									Prefix: "",
+									Policy: PolicyWrite,
+									EnterpriseRule: EnterpriseRule{
+										Sentinel: Sentinel{
+											Code:             `main = rule { flags == 0 }`,
+											EnforcementLevel: "soft-mandatory",
+										},
+									},
+								},
+							},
+							Sessions: []*SessionRule{
+								{
+									Node:   "baz",
+									Policy: PolicyWrite,
+								},
+							},
+							SessionPrefixes: []*SessionRule{
+								{
+									Node:   "",
+									Policy: PolicyRead,
+								},
+							},
+						},
+					},
+				},
+				NamespacePrefixes: []*NamespaceRule{
+					{
+						Namespace: "zoo",
 						PolicyRules: PolicyRules{
 							ACL: PolicyWrite,
 							Nodes: []*NodeRule{
