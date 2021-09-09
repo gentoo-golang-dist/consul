@@ -176,7 +176,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 				Namespace: ns,
 			}
 
-			rules.update(&nsRule.PolicyRules)
+			rules.fill(&nsRule.PolicyRules)
 			partitionRule.Namespaces = append(partitionRule.Namespaces, nsRule)
 		}
 
@@ -185,11 +185,11 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 				Namespace: ns,
 			}
 
-			rules.update(&nsRule.PolicyRules)
+			rules.fill(&nsRule.PolicyRules)
 			partitionRule.NamespacePrefixes = append(partitionRule.Namespaces, nsRule)
 		}
 
-		partitionCtx.Rules.update(&partitionRule.PolicyRules)
+		partitionCtx.Rules.fill(&partitionRule.PolicyRules)
 		merged.Partitions = append(merged.Partitions, partitionRule)
 	}
 
@@ -203,7 +203,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 				Namespace: ns,
 			}
 
-			rules.update(&nsRule.PolicyRules)
+			rules.fill(&nsRule.PolicyRules)
 			partitionRule.Namespaces = append(partitionRule.Namespaces, nsRule)
 		}
 
@@ -212,11 +212,11 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 				Namespace: ns,
 			}
 
-			rules.update(&nsRule.PolicyRules)
+			rules.fill(&nsRule.PolicyRules)
 			partitionRule.NamespacePrefixes = append(partitionRule.Namespaces, nsRule)
 		}
 
-		partitionCtx.Rules.update(&partitionRule.PolicyRules)
+		partitionCtx.Rules.fill(&partitionRule.PolicyRules)
 		merged.PartitionPrefixes = append(merged.PartitionPrefixes, partitionRule)
 	}
 }
