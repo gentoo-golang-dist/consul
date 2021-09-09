@@ -37,7 +37,9 @@ func (s *Server) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bo
 
 	// If the max index of the namespaces table is non-zero then we have replicated some namespaces.
 	// Until then we may need to allow remote resolution.
-	return s.InACLDatacenter() || index > 0, nil, NamespaceNotFoundError{Name: name}
+	err = NamespaceNotFoundError{Name: name, Partition: entMeta.PartitionOrDefault()}
+	return s.InACLDatacenter() || index > 0, nil, err
+
 }
 
 // validateEnterpriseToken ensures that if an MSP token is configured, it must be utilized in this endpoint
