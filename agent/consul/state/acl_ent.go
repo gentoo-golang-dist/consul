@@ -16,7 +16,11 @@ const (
 )
 
 func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexPolicies])
+	table.Indexes[indexPolicies].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery),
+		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexPoliciesFromACLToken),
+	}
+
 	addNamespaceIndex(table.Indexes[indexRoles])
 	addNamespaceWildcardIndex(table.Indexes[indexLocal])
 
@@ -262,7 +266,15 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 		return nil, fmt.Errorf("Cannot list tokens by linked policy with the wildcard namespace specifier")
 	}
 
-	return tx.Get(tableACLTokens, "policies", ns, policy)
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	// TODO: accept non-pointer value
+	q := Query{
+		Value:          policy,
+		EnterpriseMeta: *entMeta,
+	}
+	return tx.Get(tableACLTokens, indexPolicies, q)
 }
 
 func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
