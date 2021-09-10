@@ -300,7 +300,7 @@ func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[s
 		return "", false, err
 	}
 
-	valid := acl.IsValidNamespace(bindNamespace)
+	valid := acl.IsValidTenancyName(bindNamespace)
 
 	return bindNamespace, valid, nil
 }

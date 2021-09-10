@@ -697,21 +697,21 @@ func TestIsValidNamespace(t *testing.T) {
 	}
 
 	t.Run("*", func(t *testing.T) {
-		t.Run("IsValidNamespace", func(t *testing.T) {
-			require.False(t, IsValidNamespace("*"))
+		t.Run("IsValidTenancyName", func(t *testing.T) {
+			require.False(t, IsValidTenancyName("*"))
 		})
-		t.Run("IsValidNamespaceOrWildcard", func(t *testing.T) {
-			require.True(t, IsValidNamespaceOrWildcard("*"))
+		t.Run("IsValidTenancyNameOrWildcard", func(t *testing.T) {
+			require.True(t, IsValidTenancyNameOrWildcard("*"))
 		})
 	})
 
 	for name, expect := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Run("IsValidNamespace", func(t *testing.T) {
-				require.Equal(t, expect, IsValidNamespace(name))
+				require.Equal(t, expect, IsValidTenancyName(name))
 			})
-			t.Run("IsValidNamespaceOrWildcard", func(t *testing.T) {
-				require.Equal(t, expect, IsValidNamespaceOrWildcard(name))
+			t.Run("IsValidTenancyNameOrWildcard", func(t *testing.T) {
+				require.Equal(t, expect, IsValidTenancyNameOrWildcard(name))
 			})
 		})
 	}

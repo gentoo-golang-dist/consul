@@ -17,6 +17,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul-licensing/license"
+
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
@@ -262,6 +263,19 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 		}
 	}
 	return nil
+}
+
+func (s *Server) validateEnterpriseIntentionPartition(partition string) error {
+	//TODO(partition): could this be reused as an exported func?
+	if partition == "" || strings.EqualFold(partition, pbpartition.DefaultName) {
+		return nil
+	}
+
+	if partition == structs.WildcardSpecifier {
+		return errors.New("Cannot use a wildcard partition with this endpoint")
+	}
+
+	return s.licenseManager.FeatureCheck(license.FeatureAdminPartitions, false, true)
 }
 
 func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) error {

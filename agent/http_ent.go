@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
+
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -128,6 +129,14 @@ func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *structs.Enterpri
 	entMeta.Namespace = s.parseEntMetaNS(req)
 	return s.parseEntMetaPartition(req, entMeta)
 
+}
+
+func (s *HTTPHandlers) validateEnterpriseIntentionPartition(logName, partition string) error {
+	if partition == structs.WildcardSpecifier {
+		return BadRequestError{Reason: "Invalid " + logName + ": Cannot use a wildcard partition with this endpoint"}
+	}
+
+	return nil
 }
 
 func (s *HTTPHandlers) validateEnterpriseIntentionNamespace(logName, ns string, wildOK bool) error {

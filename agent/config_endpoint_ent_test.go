@@ -4,17 +4,17 @@ package agent
 
 import (
 	"bytes"
-	"github.com/hashicorp/consul/agent/structs"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
+
 	"github.com/stretchr/testify/require"
 )
 
-// The only enterprise specific logic being tested in the Config endpoint
-// is that the namespace argument is passed through correctly.
+// Test that multitenancy works correctly (partitions and namespaces)
 func TestConfig_Get_Enterprise(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -51,6 +51,55 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "baz",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+		},
+		{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name: "bar",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "", // normalize to default partition
+						},
+						Action: structs.IntentionActionAllow,
+					},
+					{
+						Name: "baz",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "part2",
+						},
+						Action: structs.IntentionActionAllow,
+					},
+				},
+			},
+		},
+		{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name: "bar",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "", // normalize to partition part1
+						},
+						Action: structs.IntentionActionAllow,
+					},
+					{
+						Name: "baz",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "part2",
+						},
+						Action: structs.IntentionActionAllow,
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part1",
+				},
 			},
 		},
 	}
@@ -103,6 +152,119 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 		require.Len(t, value, 1)
 		require.Equal(t, value[0].(*structs.ServiceConfigEntry).Name, "foo")
 	})
+
+	// Intentions
+
+	t.Run("cannot use wildcard partition", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions?partition=*", nil)
+		resp := httptest.NewRecorder()
+		_, err := a.srv.Config(resp, req)
+		require.Contains(t, err.Error(), "Cannot use a wildcard partition with this endpoint")
+	})
+
+	t.Run("list intentions in default partition", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(t, err)
+
+		value := obj.([]structs.ConfigEntry)
+		require.Len(t, value, 1)
+		require.Equal(t, "foo", value[0].(*structs.ServiceIntentionsConfigEntry).Name)
+		require.Equal(t, "default", value[0].(*structs.ServiceIntentionsConfigEntry).Partition)
+		expectSources := []*structs.SourceIntention{
+			{
+				Name: "bar",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "default", // normalized to default
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+			{
+				Name: "baz",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part2",
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+		}
+		require.Equal(t, expectSources, value[0].(*structs.ServiceIntentionsConfigEntry).Sources)
+	})
+
+	t.Run("list intentions in custom partition", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(t, err)
+
+		value := obj.([]structs.ConfigEntry)
+		require.Len(t, value, 1)
+		require.Equal(t, "foo", value[0].(*structs.ServiceIntentionsConfigEntry).Name)
+		require.Equal(t, "part1", value[0].(*structs.ServiceIntentionsConfigEntry).Partition)
+		expectSources := []*structs.SourceIntention{
+			{
+				Name: "bar",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part1", // normalized to part1
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+			{
+				Name: "baz",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part2",
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+		}
+		require.Equal(t, expectSources, value[0].(*structs.ServiceIntentionsConfigEntry).Sources)
+	})
+
+	t.Run("get a single intention in custom partition", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions/foo?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(t, err)
+
+		value := obj.(*structs.ServiceIntentionsConfigEntry)
+		require.Equal(t, "foo", value.Name)
+		require.Equal(t, "part1", value.Partition)
+		expectSources := []*structs.SourceIntention{
+			{
+				Name: "bar",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part1", // normalized to part1
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+			{
+				Name: "baz",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part2",
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+		}
+		require.Equal(t, expectSources, value.Sources)
+	})
 }
 
 func TestConfig_Delete_Enterprise(t *testing.T) {
@@ -141,6 +303,55 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "baz",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+		},
+		{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name: "bar",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "", // normalize to default partition
+						},
+						Action: structs.IntentionActionAllow,
+					},
+					{
+						Name: "baz",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "part2",
+						},
+						Action: structs.IntentionActionAllow,
+					},
+				},
+			},
+		},
+		{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name: "bar",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "", // normalize to partition part1
+						},
+						Action: structs.IntentionActionAllow,
+					},
+					{
+						Name: "baz",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "part2",
+						},
+						Action: structs.IntentionActionAllow,
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part1",
+				},
 			},
 		},
 	}
@@ -189,6 +400,41 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 		entry := out.Entries[0].(*structs.ServiceConfigEntry)
 		require.Equal(entry.Name, "baz")
 	}
+
+	// Intentions
+
+	// Delete entry from default partition
+	{
+		req, _ := http.NewRequest("DELETE", "/v1/config/service-intentions/foo", nil)
+		resp := httptest.NewRecorder()
+		_, err := a.srv.Config(resp, req)
+		require.NoError(err)
+	}
+	// Confirm part1/foo still exists
+	{
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(err)
+
+		value := obj.([]structs.ConfigEntry)
+		require.Len(value, 1)
+	}
+	// Delete entry from custom partition
+	{
+		req, _ := http.NewRequest("DELETE", "/v1/config/service-intentions/foo?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		_, err := a.srv.Config(resp, req)
+		require.NoError(err)
+	}
+	// Confirm part1/foo is gone
+	{
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(err)
+		require.Empty(obj)
+	}
 }
 
 func TestConfig_Apply_Enterprise(t *testing.T) {
@@ -222,6 +468,29 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 				Name:           "bar",
 				Protocol:       "http",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			},
+		},
+		{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name: "bar",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "", // normalize to default partition
+						},
+						Action: structs.IntentionActionAllow,
+					},
+					{
+						Name: "baz",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "part2",
+						},
+						Action: structs.IntentionActionAllow,
+					},
+				},
 			},
 		},
 	}
@@ -274,5 +543,102 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		entry := value.(*structs.ServiceConfigEntry)
 		require.Equal(entry.Name, "foo")
 		require.Equal(entry.Protocol, "http")
+	}
+
+	// Create a new config entry named foo in a custom partition.
+	{
+		body := bytes.NewBuffer([]byte(`
+		{
+			"Kind": "service-intentions",
+			"Name": "foo",
+			"Sources": [
+				{
+					"Name": "bar",
+					"Action": "allow"
+				},
+				{
+					"Name": "baz",
+					"Partition": "part2",
+					"Action": "allow"
+				}
+			]
+		}`))
+		req, _ := http.NewRequest("PUT", "/v1/config?partition=part1", body)
+		resp := httptest.NewRecorder()
+		_, err = a.srv.ConfigApply(resp, req)
+		require.NoError(err)
+		if resp.Code != 200 {
+			t.Fatalf(resp.Body.String())
+		}
+	}
+
+	// Get the intention.
+	{
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions/foo?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(err)
+
+		value := obj.(*structs.ServiceIntentionsConfigEntry)
+		require.Equal("foo", value.Name)
+		require.Equal("part1", value.Partition)
+		expectSources := []*structs.SourceIntention{
+			{
+				Name: "bar",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part1", // normalized to part1
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+			{
+				Name: "baz",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part2",
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+		}
+		require.Equal(expectSources, value.Sources)
+	}
+
+	// Get the intention in the default partition and make sure it's unchanged.
+	{
+		req, _ := http.NewRequest("GET", "/v1/config/service-intentions/foo", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.Config(resp, req)
+		require.NoError(err)
+
+		value := obj.(*structs.ServiceIntentionsConfigEntry)
+		require.Equal("foo", value.Name)
+		require.Equal("default", value.Partition)
+		expectSources := []*structs.SourceIntention{
+			{
+				Name: "bar",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "default", // normalized to default
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+			{
+				Name: "baz",
+				Type: "consul",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "part2",
+					Namespace: "default",
+				},
+				Precedence: 9,
+				Action:     structs.IntentionActionAllow,
+			},
+		}
+		require.Equal(expectSources, value.Sources)
 	}
 }

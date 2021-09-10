@@ -14,7 +14,7 @@ import (
 
 var (
 	// must be a valid DNS hostname
-	validNamespaceName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
+	validTenancyName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
 
 	// must be empty or a valid DNS hostname prefix (mainly this gets rid of the restriction of ending with a '-')
 	validPartialNamespaceName = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9\-]*)?$`)
@@ -83,7 +83,7 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 			return fmt.Errorf("Invalid Namespace name prefix %q", p.Namespace)
 		}
 	} else {
-		if !IsValidNamespace(p.Namespace) {
+		if !IsValidTenancyName(p.Namespace) {
 			return fmt.Errorf("Invalid Namespace name %q is not a valid DNS hostname", p.Namespace)
 		}
 	}
@@ -329,15 +329,16 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 	return p, nil
 }
 
-// TODO(partitions): rename to indicate it applies to partitions as well
-func IsValidNamespace(name string) bool {
-	return validNamespaceName.MatchString(name)
+// IsValidTenancyName returns true if the passed Namespace or Partition name is a valid DNS hostname.
+func IsValidTenancyName(name string) bool {
+	return validTenancyName.MatchString(name)
 }
 
-// TODO(partitions): rename to indicate it applies to partitions as well
-func IsValidNamespaceOrWildcard(name string) bool {
+// IsValidTenancyNameOrWildcard returns true if the passed Namespace or Partition name is a valid DNS
+// hostname or a wildcard '*'.
+func IsValidTenancyNameOrWildcard(name string) bool {
 	if name == WildcardName {
 		return true
 	}
-	return validNamespaceName.MatchString(name)
+	return validTenancyName.MatchString(name)
 }

@@ -7,27 +7,32 @@ import (
 )
 
 func (ixn *Intention) SourceEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaInDefaultPartition(ixn.SourceNS)
+	entMeta := NewEnterpriseMetaWithPartition(ixn.SourcePartition, ixn.SourceNS)
+	entMeta.Normalize()
 	return &entMeta
 }
 
 func (ixn *Intention) DestinationEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaInDefaultPartition(ixn.DestinationNS)
+	entMeta := NewEnterpriseMetaWithPartition(ixn.DestinationPartition, ixn.DestinationNS)
+	entMeta.Normalize()
 	return &entMeta
 }
 
 func (e *IntentionMatchEntry) GetEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaInDefaultPartition(e.Namespace)
+	entMeta := NewEnterpriseMetaWithPartition(e.Partition, e.Namespace)
+	entMeta.Normalize()
 	return &entMeta
 }
 
 func (e *IntentionQueryExact) SourceEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaInDefaultPartition(e.SourceNS)
+	entMeta := NewEnterpriseMetaWithPartition(e.SourcePartition, e.SourceNS)
+	entMeta.Normalize()
 	return &entMeta
 }
 
 func (e *IntentionQueryExact) DestinationEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaInDefaultPartition(e.DestinationNS)
+	entMeta := NewEnterpriseMetaWithPartition(e.DestinationPartition, e.DestinationNS)
+	entMeta.Normalize()
 	return &entMeta
 }
 
@@ -36,8 +41,10 @@ func (e *IntentionQueryExact) DestinationEnterpriseMeta() *EnterpriseMeta {
 func (ixn *Intention) FillAuthzContext(authzContext *acl.AuthorizerContext, dest bool) {
 	if dest {
 		authzContext.Namespace = ixn.DestinationNS
+		authzContext.Partition = ixn.DestinationPartition
 	} else {
 		authzContext.Namespace = ixn.SourceNS
+		authzContext.Partition = ixn.SourcePartition
 	}
 }
 
@@ -45,6 +52,7 @@ func (ixn *Intention) FillAuthzContext(authzContext *acl.AuthorizerContext, dest
 // field of the entry to the Namespace field of the AuthorizerContext.
 func (entry *IntentionMatchEntry) FillAuthzContext(authzContext *acl.AuthorizerContext) {
 	authzContext.Namespace = entry.Namespace
+	authzContext.Partition = entry.Partition
 }
 
 // FillAuthzContext populates the AuthorizerContext.Namespace field with the DestinationNS
@@ -54,34 +62,48 @@ func (check *IntentionQueryCheck) FillAuthzContext(authzContext *acl.AuthorizerC
 	// Intention type where we can switch on src vs dest but for now we wouldn't use it
 	// anywhere so I didn't add the branching.
 	authzContext.Namespace = check.DestinationNS
+	authzContext.Partition = check.DestinationPartition
 }
 
-// DefaultNamespaces will fill in the SourceNS and DestinationNS fields with
-// the default value if they are empty strings.
+// FillPartitionAndNamespace will fill in empty source and destination partition/namespaces.
+// If fillDefault is true, all fields are defaulted when the given enterprise meta does not
+// specify them.
 //
-// This should only be invoked by the Server.
-func (ixn *Intention) DefaultNamespaces(entMeta *EnterpriseMeta) {
-	if ixn.SourceNS == "" {
-		ixn.SourceNS = entMeta.NamespaceOrDefault()
-	}
-	if ixn.DestinationNS == "" {
-		ixn.DestinationNS = entMeta.NamespaceOrDefault()
-	}
-}
-
-// FillNonDefaultNamespaces will populate the SourceNS and DestinationNS fields
-// if they are empty with the proper defaults, but only if the proper defaults
-// are themselves not "default".
-//
-// This should usually be invoked by the Client.
-func (ixn *Intention) FillNonDefaultNamespaces(entMeta *EnterpriseMeta) {
+// fillDefault MUST be true on servers to ensure that all fields are populated on writes.
+// fillDefault MUST be false on clients so that servers can correctly fill in the
+// namespace/partition of the ACL token.
+func (ixn *Intention) FillPartitionAndNamespace(entMeta *EnterpriseMeta, fillDefault bool) {
 	if ixn == nil {
 		return
 	}
+	var (
+		ns        = entMeta.NamespaceOrEmpty()
+		partition = entMeta.PartitionOrEmpty()
+	)
+	if fillDefault {
+		if ns == "" {
+			ns = acl.DefaultNamespaceName
+		}
+		if partition == "" {
+			partition = acl.DefaultPartitionName
+		}
+	}
+
+	if ixn.SourcePartition == "" {
+		ixn.SourcePartition = partition
+	}
 	if ixn.SourceNS == "" {
-		ixn.SourceNS = entMeta.NamespaceOrEmpty()
+		ixn.SourceNS = ns
+	}
+	if ixn.DestinationPartition == "" {
+		ixn.DestinationPartition = partition
 	}
 	if ixn.DestinationNS == "" {
-		ixn.DestinationNS = entMeta.NamespaceOrEmpty()
+		ixn.DestinationNS = ns
 	}
+}
+
+func (ixn *Intention) NormalizePartitionFields() {
+	ixn.SourcePartition = PartitionOrDefault(ixn.SourcePartition)
+	ixn.DestinationPartition = PartitionOrDefault(ixn.DestinationPartition)
 }

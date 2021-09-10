@@ -109,7 +109,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 		},
-		"default dest partition can not have sources in any other partition": {
+		"default dest partition can have sources in other partitions": {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
@@ -126,7 +126,6 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Sources[0].Partition: "other" does not match current partition "default"`,
 		},
 		"named dest partition can have sources in that partition": {
 			entry: &ServiceIntentionsConfigEntry{
@@ -146,24 +145,61 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 		},
-		"named dest partition can not have sources in any other partition": {
+		"named dest partition can have sources in other partitions": {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
 				EnterpriseMeta: EnterpriseMeta{
-					Partition: "other",
+					Partition: "foo",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "default",
 						EnterpriseMeta: EnterpriseMeta{
-							Partition: "random",
+							Partition: "bar",
 						},
 						Action: IntentionActionAllow,
 					},
 				},
 			},
-			validateErr: `Sources[0].Partition: "random" does not match current partition "other"`,
+		},
+		"wildcard partitions not allowed": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "*",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "default",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "*",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: "Partition: cannot use wildcard '*' in partition",
+		},
+		"cannot contain wildcard": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: EnterpriseMeta{
+					Partition: "*dev",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "default",
+						EnterpriseMeta: EnterpriseMeta{
+							Partition: "*dev",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: "Partition: cannot use wildcard '*' in partition",
 		},
 
 		// ===== NAMESPACES =====
@@ -617,12 +653,15 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 					},
 					Sources: []*SourceIntention{
 						{
-							LegacyID:       legacyIDs[0],
-							Description:    "desc",
-							Name:           "foo",
-							EnterpriseMeta: EnterpriseMeta{Partition: acl.DefaultPartitionName},
-							Type:           IntentionSourceConsul,
-							Action:         IntentionActionAllow,
+							LegacyID:    legacyIDs[0],
+							Description: "desc",
+							Name:        "foo",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
+								Namespace: acl.DefaultNamespaceName,
+							},
+							Type:   IntentionSourceConsul,
+							Action: IntentionActionAllow,
 							LegacyMeta: map[string]string{
 								"key1": "val1",
 							},
@@ -640,12 +679,15 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 					},
 					Sources: []*SourceIntention{
 						{
-							LegacyID:       legacyIDs[1],
-							Description:    "desc2",
-							Name:           "*",
-							EnterpriseMeta: EnterpriseMeta{Partition: acl.DefaultPartitionName},
-							Type:           IntentionSourceConsul,
-							Action:         IntentionActionDeny,
+							LegacyID:    legacyIDs[1],
+							Description: "desc2",
+							Name:        "*",
+							EnterpriseMeta: EnterpriseMeta{
+								Partition: acl.DefaultPartitionName,
+								Namespace: acl.DefaultNamespaceName,
+							},
+							Type:   IntentionSourceConsul,
+							Action: IntentionActionDeny,
 							LegacyMeta: map[string]string{
 								"key2": "val2",
 							},
@@ -662,7 +704,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 		tc := tc
 		t.Run(name, func(t *testing.T) {
 			got := MigrateIntentions(tc.in)
-			require.ElementsMatch(t, tc.expect, got)
+			require.Equal(t, tc.expect, got)
 		})
 	}
 }

@@ -5,12 +5,14 @@ package consul
 import (
 	"os"
 	"testing"
+	"time"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
@@ -1220,5 +1222,95 @@ namespace "bar" {
 		var resp structs.IndexedIntentions
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
+	})
+}
+
+// Test intention create and update with partitions
+func TestIntentionApply_Partitions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	waitForLeaderEstablishment(t, s1)
+
+	// Setup a basic record to create
+	ixn := structs.IntentionRequest{
+		Datacenter: "dc1",
+		Op:         structs.IntentionOpCreate,
+		Intention: &structs.Intention{
+			SourcePartition:      "foo",
+			SourceNS:             structs.IntentionDefaultNamespace,
+			SourceName:           "test",
+			DestinationPartition: "bar",
+			DestinationNS:        structs.IntentionDefaultNamespace,
+			DestinationName:      "test",
+			Action:               structs.IntentionActionAllow,
+			SourceType:           structs.IntentionSourceConsul,
+			Meta:                 map[string]string{},
+		},
+	}
+	var reply string
+
+	// Record now to check created at time
+	now := time.Now()
+
+	// Create
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Apply", &ixn, &reply))
+	require.NotEmpty(t, reply)
+
+	// Read
+	ixn.Intention.ID = reply
+	{
+		req := &structs.IntentionQueryRequest{
+			Datacenter:  "dc1",
+			IntentionID: ixn.Intention.ID,
+		}
+		var resp structs.IndexedIntentions
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Get", req, &resp))
+		require.Len(t, resp.Intentions, 1)
+		actual := resp.Intentions[0]
+		require.Equal(t, resp.Index, actual.ModifyIndex)
+		require.WithinDuration(t, now, actual.CreatedAt, 5*time.Second)
+		require.WithinDuration(t, now, actual.UpdatedAt, 5*time.Second)
+
+		actual.CreateIndex, actual.ModifyIndex = 0, 0
+		actual.CreatedAt = ixn.Intention.CreatedAt
+		actual.UpdatedAt = ixn.Intention.UpdatedAt
+		actual.Hash = ixn.Intention.Hash
+		//nolint:staticcheck
+		ixn.Intention.UpdatePrecedence()
+		require.Equal(t, ixn.Intention, actual)
+	}
+
+	// Rename should fail
+	t.Run("renaming the destination partition should fail", func(t *testing.T) {
+		// Setup a basic record to create
+		ixn2 := structs.IntentionRequest{
+			Datacenter: "dc1",
+			Op:         structs.IntentionOpUpdate,
+			Intention: &structs.Intention{
+				ID: ixn.Intention.ID,
+				// omitting Source and Destination partitions imply "default"
+				SourceNS:        structs.IntentionDefaultNamespace,
+				SourceName:      "test",
+				DestinationNS:   structs.IntentionDefaultNamespace,
+				DestinationName: "test",
+				Action:          structs.IntentionActionAllow,
+				SourceType:      structs.IntentionSourceConsul,
+				Meta:            map[string]string{},
+			},
+		}
+
+		var reply string
+		err := msgpackrpc.CallWithCodec(codec, "Intention.Apply", &ixn2, &reply)
+		testutil.RequireErrorContains(t, err, "Cannot modify Destination partition/namespace/name for an intention once it exists.")
 	})
 }

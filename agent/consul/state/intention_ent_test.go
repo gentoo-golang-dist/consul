@@ -28,39 +28,49 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 		require.Nil(t, res)
 		require.Equal(t, lastIndex, idx)
 
-		testIntention := func(srcNS, src, dstNS, dst string) *structs.Intention {
-			return &structs.Intention{
-				ID:              testUUID(),
-				SourceNS:        srcNS,
-				SourceName:      src,
-				DestinationNS:   dstNS,
-				DestinationName: dst,
-				SourceType:      structs.IntentionSourceConsul,
-				Action:          structs.IntentionActionAllow,
-				Meta:            map[string]string{},
-				CreatedAt:       testTimeA,
-				UpdatedAt:       testTimeA,
-			}
+		type svc struct {
+			name, ns, part string
 		}
 
-		testConfigEntry := func(dstNS, dst string, srcTuples ...string) *structs.ServiceIntentionsConfigEntry {
-			if len(srcTuples)%2 != 0 {
-				panic("incorrect usage; need pairs of source stuff")
+		testIntention := func(src, dst svc) *structs.Intention {
+			ret := &structs.Intention{
+				ID:                   testUUID(),
+				SourceNS:             src.ns,
+				SourceName:           src.name,
+				SourcePartition:      src.part,
+				DestinationNS:        dst.ns,
+				DestinationName:      dst.name,
+				DestinationPartition: dst.part,
+				SourceType:           structs.IntentionSourceConsul,
+				Action:               structs.IntentionActionAllow,
+				Meta:                 map[string]string{},
+				CreatedAt:            testTimeA,
+				UpdatedAt:            testTimeA,
 			}
+			// clear for legacy intentions
+			if legacy {
+				ret.SourcePartition = ""
+				ret.DestinationPartition = ""
+			}
+			return ret
+		}
+
+		testConfigEntry := func(dst svc, srcs ...svc) *structs.ServiceIntentionsConfigEntry {
 			conf := &structs.ServiceIntentionsConfigEntry{
 				Kind: structs.ServiceIntentions,
-				Name: dst,
+				Name: dst.name,
 				EnterpriseMeta: structs.EnterpriseMeta{
-					Namespace: dstNS,
+					Namespace: dst.ns,
+					Partition: dst.part,
 				},
 			}
-			for i := 0; i < len(srcTuples); i += 2 {
-				srcNS, src := srcTuples[i], srcTuples[i+1]
+			for _, src := range srcs {
 				conf.Sources = append(conf.Sources, &structs.SourceIntention{
 					LegacyID: testUUID(),
-					Name:     src,
+					Name:     src.name,
 					EnterpriseMeta: structs.EnterpriseMeta{
-						Namespace: srcNS,
+						Namespace: src.ns,
+						Partition: src.part,
 					},
 					Action:           structs.IntentionActionAllow,
 					LegacyCreateTime: &testTimeA,
@@ -93,21 +103,30 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 		}
 
 		type memorykey struct {
-			srcNS, src, dstNS, dst string
+			src, dst svc
 		}
 
 		var (
 			idMap = map[memorykey]string{}
 		)
 
-		remember := func(id, srcNS, src, dstNS, dst string) {
-			idMap[memorykey{srcNS, src, dstNS, dst}] = id
+		remember := func(id string, src, dst svc) {
+			idMap[memorykey{src: src, dst: dst}] = id
 		}
 
 		cmpIntention := func(ixn *structs.Intention) *structs.Intention {
 			ixn2 := ixn.Clone()
 			ixn2.ID = idMap[memorykey{
-				ixn2.SourceNS, ixn2.SourceName, ixn2.DestinationNS, ixn2.DestinationName,
+				src: svc{
+					name: ixn2.SourceName,
+					ns:   ixn2.SourceNS,
+					part: ixn2.SourcePartition,
+				},
+				dst: svc{
+					name: ixn2.DestinationName,
+					ns:   ixn2.DestinationNS,
+					part: ixn2.DestinationPartition,
+				},
 			}]
 			clearIrrelevantFields(ixn2)
 			//nolint:staticcheck
@@ -123,21 +142,21 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 		// Create some intentions
 		if legacy {
 			ixns := structs.Intentions{
-				testIntention("alpha", "foo", "beta", "bar"),
-				testIntention("default", "foo", "default", "bar"),
+				testIntention(svc{ns: "alpha", name: "foo"}, svc{ns: "beta", name: "bar"}),
+				testIntention(svc{ns: "default", name: "foo"}, svc{ns: "default", name: "bar"}),
 
-				testIntention("alpha", "foo", "beta", "*"),
-				testIntention("default", "foo", "default", "*"),
+				testIntention(svc{ns: "alpha", name: "foo"}, svc{ns: "beta", name: "*"}),
+				testIntention(svc{ns: "default", name: "foo"}, svc{ns: "default", name: "*"}),
 
-				testIntention("*", "*", "alpha", "*"),
-				testIntention("*", "*", "beta", "*"),
-				testIntention("*", "*", "default", "*"),
+				testIntention(svc{ns: "*", name: "*"}, svc{ns: "alpha", name: "*"}),
+				testIntention(svc{ns: "*", name: "*"}, svc{ns: "beta", name: "*"}),
+				testIntention(svc{ns: "*", name: "*"}, svc{ns: "default", name: "*"}),
 
-				testIntention("alpha", "*", "*", "*"),
-				testIntention("beta", "*", "*", "*"),
-				testIntention("default", "*", "*", "*"),
+				testIntention(svc{ns: "alpha", name: "*"}, svc{ns: "*", name: "*"}),
+				testIntention(svc{ns: "beta", name: "*"}, svc{ns: "*", name: "*"}),
+				testIntention(svc{ns: "default", name: "*"}, svc{ns: "*", name: "*"}),
 
-				testIntention("*", "*", "*", "*"),
+				testIntention(svc{ns: "*", name: "*"}, svc{ns: "*", name: "*"}),
 			}
 
 			// Create
@@ -145,29 +164,47 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 				lastIndex++
 				require.NoError(t, s.LegacyIntentionSet(lastIndex, ixn))
 				remember(ixn.ID,
-					ixn.SourceNS, ixn.SourceName,
-					ixn.DestinationNS, ixn.DestinationName)
+					svc{
+						name: ixn.SourceName,
+						ns:   ixn.SourceNS,
+					},
+					svc{
+						name: ixn.DestinationName,
+						ns:   ixn.DestinationNS,
+					})
 			}
 		} else {
 			confs := []*structs.ServiceIntentionsConfigEntry{
-				testConfigEntry("beta", "bar", "alpha", "foo"),
-				testConfigEntry("default", "bar", "default", "foo"),
-
-				testConfigEntry("alpha", "*", "*", "*"),
-				testConfigEntry("beta", "*",
-					"alpha", "foo",
-					"*", "*",
+				testConfigEntry(
+					svc{ns: "beta", name: "bar"},
+					svc{ns: "alpha", name: "foo"},
 				),
-				testConfigEntry("default", "*",
-					"default", "foo",
-					"*", "*",
+				testConfigEntry(
+					svc{ns: "default", name: "bar"},
+					svc{ns: "default", name: "foo"},
 				),
 
-				testConfigEntry("*", "*",
-					"alpha", "*",
-					"beta", "*",
-					"default", "*",
-					"*", "*",
+				testConfigEntry(
+					svc{ns: "alpha", name: "*"},
+					svc{ns: "*", name: "*"},
+				),
+				testConfigEntry(
+					svc{ns: "beta", name: "*"},
+					svc{ns: "alpha", name: "foo"},
+					svc{ns: "*", name: "*"},
+				),
+				testConfigEntry(
+					svc{ns: "default", name: "*"},
+					svc{ns: "default", name: "foo"},
+					svc{ns: "*", name: "*"},
+				),
+
+				testConfigEntry(
+					svc{ns: "*", name: "*"},
+					svc{ns: "alpha", name: "*"},
+					svc{ns: "beta", name: "*"},
+					svc{ns: "default", name: "*"},
+					svc{ns: "*", name: "*"},
 				),
 			}
 
@@ -179,8 +216,9 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 				for _, src := range conf.Sources {
 					remember(src.LegacyID,
-						src.Namespace, src.Name,
-						conf.Namespace, conf.Name)
+						svc{part: src.Partition, ns: src.Namespace, name: src.Name},
+						svc{part: conf.Partition, ns: conf.Namespace, name: conf.Name},
+					)
 				}
 			}
 		}
@@ -190,17 +228,28 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("wildcard namespace", func(t *testing.T) {
 			expected := structs.Intentions{
-				cmpIntention(testIntention("alpha", "foo", "beta", "bar")),
-				cmpIntention(testIntention("default", "foo", "default", "bar")),
-				cmpIntention(testIntention("alpha", "foo", "beta", "*")),
-				cmpIntention(testIntention("default", "foo", "default", "*")),
-				cmpIntention(testIntention("*", "*", "alpha", "*")),
-				cmpIntention(testIntention("*", "*", "beta", "*")),
-				cmpIntention(testIntention("*", "*", "default", "*")),
-				cmpIntention(testIntention("alpha", "*", "*", "*")),
-				cmpIntention(testIntention("beta", "*", "*", "*")),
-				cmpIntention(testIntention("default", "*", "*", "*")),
-				cmpIntention(testIntention("*", "*", "*", "*")),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "beta", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
 			entMeta := structs.WildcardEnterpriseMetaInDefaultPartition()
@@ -209,17 +258,28 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("default namespace via nil", func(t *testing.T) {
 			expected := structs.Intentions{
-				// cmpIntention(testIntention("alpha", "foo", "beta", "bar")),
-				cmpIntention(testIntention("default", "foo", "default", "bar")),
-				// cmpIntention(testIntention("alpha", "foo", "beta", "*")),
-				cmpIntention(testIntention("default", "foo", "default", "*")),
-				cmpIntention(testIntention("*", "*", "alpha", "*")),
-				cmpIntention(testIntention("*", "*", "beta", "*")),
-				cmpIntention(testIntention("*", "*", "default", "*")),
-				cmpIntention(testIntention("alpha", "*", "*", "*")),
-				cmpIntention(testIntention("beta", "*", "*", "*")),
-				cmpIntention(testIntention("default", "*", "*", "*")),
-				cmpIntention(testIntention("*", "*", "*", "*")),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "beta", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
 			listAndCompare(t, nil, expected)
@@ -227,17 +287,28 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("default namespace explicit", func(t *testing.T) {
 			expected := structs.Intentions{
-				// cmpIntention(testIntention("alpha", "foo", "beta", "bar")),
-				cmpIntention(testIntention("default", "foo", "default", "bar")),
-				// cmpIntention(testIntention("alpha", "foo", "beta", "*")),
-				cmpIntention(testIntention("default", "foo", "default", "*")),
-				cmpIntention(testIntention("*", "*", "alpha", "*")),
-				cmpIntention(testIntention("*", "*", "beta", "*")),
-				cmpIntention(testIntention("*", "*", "default", "*")),
-				cmpIntention(testIntention("alpha", "*", "*", "*")),
-				cmpIntention(testIntention("beta", "*", "*", "*")),
-				cmpIntention(testIntention("default", "*", "*", "*")),
-				cmpIntention(testIntention("*", "*", "*", "*")),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "beta", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
 			entMeta := &structs.EnterpriseMeta{Namespace: "default"}
@@ -246,17 +317,28 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("alpha namespace", func(t *testing.T) {
 			expected := structs.Intentions{
-				cmpIntention(testIntention("alpha", "foo", "beta", "bar")),
-				// cmpIntention(testIntention("default", "foo", "default", "bar")),
-				cmpIntention(testIntention("alpha", "foo", "beta", "*")),
-				// cmpIntention(testIntention("default", "foo", "default", "*")),
-				cmpIntention(testIntention("*", "*", "alpha", "*")),
-				cmpIntention(testIntention("*", "*", "beta", "*")),
-				cmpIntention(testIntention("*", "*", "default", "*")),
-				cmpIntention(testIntention("alpha", "*", "*", "*")),
-				cmpIntention(testIntention("beta", "*", "*", "*")),
-				cmpIntention(testIntention("default", "*", "*", "*")),
-				cmpIntention(testIntention("*", "*", "*", "*")),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "beta", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
 			entMeta := &structs.EnterpriseMeta{Namespace: "alpha"}
@@ -265,17 +347,28 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("completely different namespace", func(t *testing.T) {
 			expected := structs.Intentions{
-				// cmpIntention(testIntention("alpha", "foo", "beta", "bar")),
-				// cmpIntention(testIntention("default", "foo", "default", "bar")),
-				// cmpIntention(testIntention("alpha", "foo", "beta", "*")),
-				// cmpIntention(testIntention("default", "foo", "default", "*")),
-				cmpIntention(testIntention("*", "*", "alpha", "*")),
-				cmpIntention(testIntention("*", "*", "beta", "*")),
-				cmpIntention(testIntention("*", "*", "default", "*")),
-				cmpIntention(testIntention("alpha", "*", "*", "*")),
-				cmpIntention(testIntention("beta", "*", "*", "*")),
-				cmpIntention(testIntention("default", "*", "*", "*")),
-				cmpIntention(testIntention("*", "*", "*", "*")),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
+				//cmpIntention(testIntention(
+				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "beta", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "default", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "alpha", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "beta", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "default", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
+				cmpIntention(testIntention(
+					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
 			entMeta := &structs.EnterpriseMeta{Namespace: "wacky"}

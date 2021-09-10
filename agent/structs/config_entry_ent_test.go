@@ -121,7 +121,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				},
 			},
 		},
-		"default partition can not have upstream configs in any other partition": {
+		"default partition can have upstream configs in other partitions": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
 				EnterpriseMeta: EnterpriseMeta{
@@ -139,7 +139,6 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Partition: "other" does not match current partition "default"`,
 		},
 		"named partition can have upstream configs in that partition": {
 			entry: &ServiceConfigEntry{
@@ -160,7 +159,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				},
 			},
 		},
-		"named partition can not have upstream configs in any other partition": {
+		"named partition can have upstream configs in other partitions": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
 				EnterpriseMeta: EnterpriseMeta{
@@ -178,7 +177,6 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Partition: "random" does not match current partition "other"`,
 		},
 		// ===== NAMESPACES =====
 		"upstream config defaults with namespace": {

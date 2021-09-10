@@ -16,11 +16,12 @@ func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *EnterpriseMet
 		dstPartition = parentEntMeta.PartitionOrDefault()
 	)
 
-	// TODO(rb)(partitions): use validateInnerEnterpriseMeta() somewhere
+	if !acl.IsValidTenancyName(srcPartition) {
+		return fmt.Errorf("Partition: %q is not a valid source partition", srcPartition)
+	}
 
-	// NOTE: this executes after Normalize() so we can do direct comparisons
-	if srcPartition != dstPartition {
-		return fmt.Errorf("Partition: %q does not match current partition %q", srcPartition, dstPartition)
+	if !acl.IsValidTenancyName(dstPartition) {
+		return fmt.Errorf("Partition: %q is not a valid destination partition", dstPartition)
 	}
 
 	if !validateSourceIntentionNamespace(ns) {
@@ -41,5 +42,5 @@ func validateSourceIntentionNamespace(ns string) bool {
 		return true
 	}
 
-	return acl.IsValidNamespace(ns)
+	return acl.IsValidTenancyName(ns)
 }
