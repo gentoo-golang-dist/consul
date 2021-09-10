@@ -246,14 +246,26 @@ func testcase_SplitNamespacing() compileTestCase {
 				Name: "main.foo",
 				Splits: []*structs.DiscoverySplit{
 					{
+						Definition: &structs.ServiceSplit{
+							Weight: 50.0,
+						},
 						Weight:   50.0,
 						NextNode: "resolver:main.foo.default.dc1",
 					},
 					{
+						Definition: &structs.ServiceSplit{
+							Weight:  25.0,
+							Service: "other",
+						},
 						Weight:   25.0,
 						NextNode: "resolver:other.foo.default.dc1",
 					},
 					{
+						Definition: &structs.ServiceSplit{
+							Weight:    25.0,
+							Service:   "other",
+							Namespace: "bar",
+						},
 						Weight:   25.0,
 						NextNode: "resolver:other.bar.default.dc1",
 					},
@@ -403,7 +415,6 @@ func testcase_NamespaceSwitching() compileTestCase {
 			},
 		},
 	)
-
 	entries.AddSplitters(
 		&structs.ServiceSplitterConfigEntry{
 			Kind:           "service-splitter",
@@ -522,7 +533,13 @@ func testcase_NamespaceSwitching() compileTestCase {
 		},
 	)
 
-	router := entries.GetRouter(structs.NewServiceID("main", &structs.EnterpriseMeta{Namespace: "foo"}))
+	nsFoo := &structs.EnterpriseMeta{Namespace: "foo"}
+	nsBar := &structs.EnterpriseMeta{Namespace: "bar"}
+
+	router := entries.GetRouter(structs.NewServiceID("main", nsFoo))
+	splitterFooMain := entries.GetSplitter(structs.NewServiceID("main", nsFoo))
+	splitterFooOther := entries.GetSplitter(structs.NewServiceID("other", nsFoo))
+	splitterBarOther := entries.GetSplitter(structs.NewServiceID("other", nsBar))
 
 	expect := &structs.CompiledDiscoveryChain{
 		Protocol:  "http",
@@ -583,40 +600,56 @@ func testcase_NamespaceSwitching() compileTestCase {
 				Name: "main.foo",
 				Splits: []*structs.DiscoverySplit{
 					{
-						Weight:   50.0,
+						Definition: &splitterFooMain.Splits[0],
+						Weight:     50.0,
+						// Note that this is other.foo not main.foo because main.foo
+						// resolver is a redirect to other.foo! This actually came from the
+						// 50% split to main.foo in main.foo splitter just also respects the
+						// redirect.
 						NextNode: "resolver:other.foo.default.dc1",
 					},
+					// foo/main [1] -> foo/other which splits into:
 					{
-						Weight:   12.5,
-						NextNode: "resolver:other.foo.default.dc1",
+						Definition: &splitterFooOther.Splits[0],
+						Weight:     12.5,
+						NextNode:   "resolver:other.foo.default.dc1",
 					},
 					{
-						Weight:   6.25,
-						NextNode: "resolver:tertiary.bar.default.dc1",
+						Definition: &splitterFooOther.Splits[1],
+						Weight:     6.25,
+						NextNode:   "resolver:tertiary.bar.default.dc1",
+					},
+					// foo/other [2] -> bar/other which splits into:
+					{
+						Definition: &splitterBarOther.Splits[0],
+						Weight:     3.13,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 					{
-						Weight:   3.13,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[1],
+						Weight:     1.56,
+						NextNode:   "resolver:tertiary.bar.default.dc1",
 					},
 					{
-						Weight:   1.56,
-						NextNode: "resolver:tertiary.bar.default.dc1",
+						Definition: &splitterBarOther.Splits[2],
+						Weight:     1.56,
+						NextNode:   "resolver:other.baz.default.dc1",
+					},
+					// back up to foo/main [2] -> bar/other which splits into:
+					{
+						Definition: &splitterBarOther.Splits[0],
+						Weight:     12.5,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 					{
-						Weight:   1.56,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[1],
+						Weight:     6.25,
+						NextNode:   "resolver:tertiary.bar.default.dc1",
 					},
 					{
-						Weight:   12.5,
-						NextNode: "resolver:other.baz.default.dc1",
-					},
-					{
-						Weight:   6.25,
-						NextNode: "resolver:tertiary.bar.default.dc1",
-					},
-					{
-						Weight:   6.25,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[2],
+						Weight:     6.25,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 				},
 			},
@@ -625,16 +658,19 @@ func testcase_NamespaceSwitching() compileTestCase {
 				Name: "other.bar",
 				Splits: []*structs.DiscoverySplit{
 					{
-						Weight:   50.0,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[0],
+						Weight:     50.0,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 					{
-						Weight:   25.0,
-						NextNode: "resolver:tertiary.bar.default.dc1",
+						Definition: &splitterBarOther.Splits[1],
+						Weight:     25.0,
+						NextNode:   "resolver:tertiary.bar.default.dc1",
 					},
 					{
-						Weight:   25.0,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[2],
+						Weight:     25.0,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 				},
 			},
@@ -643,24 +679,30 @@ func testcase_NamespaceSwitching() compileTestCase {
 				Name: "other.foo",
 				Splits: []*structs.DiscoverySplit{
 					{
-						Weight:   50.0,
-						NextNode: "resolver:other.foo.default.dc1",
+						Definition: &splitterFooOther.Splits[0],
+						Weight:     50.0,
+						NextNode:   "resolver:other.foo.default.dc1",
 					},
 					{
-						Weight:   25.0,
-						NextNode: "resolver:tertiary.bar.default.dc1",
+						Definition: &splitterFooOther.Splits[1],
+						Weight:     25.0,
+						NextNode:   "resolver:tertiary.bar.default.dc1",
+					},
+					// foo/other [2] -> bar/other which splits into:
+					{
+						Definition: &splitterBarOther.Splits[0],
+						Weight:     12.5,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 					{
-						Weight:   12.5,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[1],
+						Weight:     6.25,
+						NextNode:   "resolver:tertiary.bar.default.dc1",
 					},
 					{
-						Weight:   6.25,
-						NextNode: "resolver:tertiary.bar.default.dc1",
-					},
-					{
-						Weight:   6.25,
-						NextNode: "resolver:other.baz.default.dc1",
+						Definition: &splitterBarOther.Splits[2],
+						Weight:     6.25,
+						NextNode:   "resolver:other.baz.default.dc1",
 					},
 				},
 			},
