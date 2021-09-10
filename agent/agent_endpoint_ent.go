@@ -15,7 +15,7 @@ func (s *HTTPHandlers) validateRequestPartition(resp http.ResponseWriter, entMet
 	}
 
 	resp.WriteHeader(http.StatusBadRequest)
-	fmt.Fprintf(resp, "partition %q does not match current partition %q\n",
+	fmt.Fprintf(resp, "request targets partition %q which does not match agent partition %q\n",
 		entMeta.PartitionOrDefault(), s.agent.config.PartitionOrDefault())
 	return false
 }

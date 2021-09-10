@@ -12,8 +12,7 @@ import (
 
 func (e *ProxyConfigEntry) validateEnterpriseMeta() error {
 	if e.NamespaceOrDefault() != acl.DefaultNamespaceName {
-		return fmt.Errorf("invalid namespace %q, proxy-defaults can only be set globally "+
-			"through the default namespace", e.Namespace)
+		return fmt.Errorf("invalid namespace %q, proxy-defaults can only be set in the default namespace", e.Namespace)
 	}
 
 	return nil
@@ -43,7 +42,7 @@ func validateInnerEnterpriseMeta(inner, outer *EnterpriseMeta) error {
 
 	// NOTE: this executes after Normalize() so we can do direct comparisons
 	if innerPartition != outerPartition {
-		return fmt.Errorf("Partition: %q does not match current partition %q", innerPartition, outerPartition)
+		return fmt.Errorf("config-entry in partition %q can not reference services in partition %q", outerPartition, innerPartition)
 	}
 
 	return nil
