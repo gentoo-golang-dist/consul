@@ -62,6 +62,8 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 		Roles: []structs.ACLTokenRoleLink{
 			{ID: roleID1}, {ID: roleID2},
 		},
+		AuthMethod:                  "test-Auth-Method",
+		ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{AuthMethodNamespace: "Ns2"},
 	}
 	encodedPID1 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x01}
 	encodedPID2 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x02}
@@ -97,6 +99,23 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 				expected: [][]byte{
 					append([]byte("ap1\x00ns1\x00"), encodedRID1...),
 					append([]byte("ap1\x00ns1\x00"), encodedRID2...),
+				},
+			},
+		},
+		indexAuthMethod: {
+			read: indexValue{
+				source: AuthMethodQuery{
+					Value:             "test-Auth-Method",
+					EnterpriseMeta:    structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					AuthMethodEntMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+				},
+				expected: append(append([]byte("ap1\x00ns1\x00"), []byte("test-auth-method")...), []byte("\x00ns2\x00")...),
+			},
+			writeMulti: indexValueMulti{
+				source: obj,
+				expected: [][]byte{
+					append(append([]byte("ap1\x00*\x00"), []byte("test-auth-method")...), []byte("\x00ns2\x00")...),
+					append(append([]byte("ap1\x00ns1\x00"), []byte("test-auth-method")...), []byte("\x00ns2\x00")...),
 				},
 			},
 		},

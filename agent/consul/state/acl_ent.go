@@ -4,6 +4,7 @@ package state
 
 import (
 	"fmt"
+	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
 
@@ -26,12 +27,9 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	}
 	addNamespaceWildcardIndex(table.Indexes[indexLocal])
 
-	table.Indexes[indexAuthMethod].Indexer = &memdb.CompoundMultiIndex{
-		Indexes: []memdb.Indexer{
-			&namespaceWildcardIndex{},
-			table.Indexes[indexAuthMethod].Indexer, // the OSS index
-			&namespaceIndex{fieldName: "AuthMethodNamespace"},
-		},
+	table.Indexes[indexAuthMethod].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromAuthMethodQuery),
+		writeIndexMulti: indexWithWildcardNamespace(indexAuthMethodFromACLToken),
 	}
 
 	table.Indexes[indexNamespace] = &memdb.IndexSchema{
@@ -305,8 +303,15 @@ func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, ent
 		// in other namespaces.
 		return nil, fmt.Errorf("Cannot list tokens by auth method with the wildcard namespace specifier")
 	}
+	// TODO: accept non-pointer value
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	if authMethodMeta == nil {
+		authMethodMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
 
-	return tx.Get(tableACLTokens, "authmethod", entMeta.NamespaceOrDefault(), authMethod, authMethodMeta.NamespaceOrDefault())
+	return tx.Get(tableACLTokens, indexAuthMethod, AuthMethodQuery{Value: authMethod, EnterpriseMeta: *entMeta, AuthMethodEntMeta: *authMethodMeta})
 }
 
 func aclTokenDeleteWithToken(tx WriteTxn, token *structs.ACLToken, idx uint64) error {
@@ -684,4 +689,22 @@ func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMet
 	defer tx.Abort()
 
 	return aclAuthMethodUpsertValidateEnterprise(tx, method, existing)
+}
+
+func indexAuthMethodFromACLToken(raw interface{}) ([]byte, error) {
+	p, ok := raw.(*structs.ACLToken)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T for structs.ACLToken index", raw)
+	}
+
+	if p.AuthMethod == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(strings.ToLower(p.AuthMethod))
+
+	b.String(strings.ToLower(p.ACLAuthMethodEnterpriseMeta.ToEnterpriseMeta().NamespaceOrDefault()))
+
+	return b.Bytes(), nil
 }
