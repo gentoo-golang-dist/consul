@@ -4,12 +4,13 @@ package xds
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/acl"
 	"path/filepath"
 	"sort"
 	"testing"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -109,6 +110,70 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				}),
 			),
 		},
+		"default-deny-one-allow-partitioned": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-one-deny-partitioned": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+			),
+		},
+		"default-deny-allow-three-partitioned": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				// Expect principals:
+				// - west/foo/*
+				// - east/*/*
+				// - west/*/* AND NOT west/foo/*
+				// First principal is NOT'ed since they share a source partition and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "west".
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "east", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-deny-three-partitioned": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				// Expect principals:
+				// - west/foo/*
+				// - east/*/*
+				// - west/*/* AND NOT west/foo/*
+				// First principal is NOT'ed since they share a source partition and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "west".
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "east", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+			),
+		},
 		"default-deny-allow-deny-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
@@ -143,6 +208,10 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 					action: structs.IntentionActionAllow,
 				}),
 				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "one", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
 					srcNS: "two", src: "web",
 					action: structs.IntentionActionDeny,
 				}),
@@ -153,6 +222,10 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				testSourceIntention(ixnOpts{
 					srcNS: "two", src: "cron",
 					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "two", src: "cron",
+					action: structs.IntentionActionAllow,
 				}),
 
 				// (wild name)
@@ -173,10 +246,16 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 					action: structs.IntentionActionAllow,
 				}),
 
-				// and we invert the default-ness of the whole thing
+				// and we invert the default-ness of the whole thing in the default partition
 				testSourceIntention(ixnOpts{
 					srcNS: "*", src: "*",
 					action: structs.IntentionActionAllow,
+				}),
+
+				// wildcard deny in other partition should be flattened into default deny
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
 				}),
 			),
 		},
@@ -197,6 +276,10 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 					action: structs.IntentionActionDeny,
 				}),
 				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "one", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
 					srcNS: "two", src: "web",
 					action: structs.IntentionActionAllow,
 				}),
@@ -207,6 +290,10 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				testSourceIntention(ixnOpts{
 					srcNS: "two", src: "cron",
 					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "two", src: "cron",
+					action: structs.IntentionActionDeny,
 				}),
 
 				// (wild name)
@@ -227,10 +314,16 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 					action: structs.IntentionActionDeny,
 				}),
 
-				// and we invert the default-ness of the whole thing
+				// and we invert the default-ness of the whole thing in the default partition
 				testSourceIntention(ixnOpts{
 					srcNS: "*", src: "*",
 					action: structs.IntentionActionDeny,
+				}),
+
+				// wildcard allow in other partition should be flattened into default allow
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
 				}),
 			),
 		},
@@ -753,6 +846,81 @@ func TestCountWild(t *testing.T) {
 			}
 			got := countWild(tc.sn)
 			assert.Equal(t, tc.count, got)
+		})
+	}
+}
+
+func TestMakeSpiffePattern(t *testing.T) {
+	type testCase struct {
+		name      string
+		partition string
+		namespace string
+		service   string
+		expect    string
+		mustPanic bool
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		if tc.mustPanic {
+			assert.Panics(t, func() { makeSpiffePattern(tc.partition, tc.namespace, tc.service) })
+			return
+		}
+		got := makeSpiffePattern(tc.partition, tc.namespace, tc.service)
+		assert.Equal(t, tc.expect, got)
+	}
+
+	tt := []testCase{
+		{
+			name:      "wildcard namespace and exact service must panic",
+			namespace: structs.WildcardSpecifier,
+			service:   "api",
+			mustPanic: true,
+		},
+		{
+			name:      "wildcard partition must panic",
+			partition: structs.WildcardSpecifier,
+			mustPanic: true,
+		},
+		{
+			name:      "wildcard ns and service",
+			partition: "west",
+			namespace: structs.WildcardSpecifier,
+			service:   structs.WildcardSpecifier,
+			expect:    "^spiffe://[^/]+/ap/west/ns/[^/]+/dc/[^/]+/svc/[^/]+$",
+		},
+		{
+			name:      "wildcard svc",
+			partition: "west",
+			namespace: "finance",
+			service:   structs.WildcardSpecifier,
+			expect:    "^spiffe://[^/]+/ap/west/ns/finance/dc/[^/]+/svc/[^/]+$",
+		},
+		{
+			name:      "all exact values",
+			partition: "west",
+			namespace: "finance",
+			service:   "billing",
+			expect:    "^spiffe://[^/]+/ap/west/ns/finance/dc/[^/]+/svc/billing$",
+		},
+		{
+			name:      "default partition omitted",
+			partition: pbpartition.DefaultName,
+			namespace: "finance",
+			service:   "billing",
+			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+		},
+		{
+			name:      "empty partition omitted",
+			partition: pbpartition.DefaultName,
+			namespace: "finance",
+			service:   "billing",
+			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
 	}
 }
