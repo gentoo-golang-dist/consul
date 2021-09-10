@@ -189,12 +189,12 @@ func tokenNamespaceIndexName(ns string) string {
 
 func aclTokenInsert(tx WriteTxn, token *structs.ACLToken) error {
 	// insert the token into memdb
-	if err := tx.Insert("acl-tokens", token); err != nil {
+	if err := tx.Insert(tableACLTokens, token); err != nil {
 		return fmt.Errorf("failed inserting acl token: %v", err)
 	}
 
 	// update the overall acl-tokens index
-	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, "acl-tokens"); err != nil {
+	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, tableACLTokens); err != nil {
 		return fmt.Errorf("failed updating acl tokens index: %v", err)
 	}
 
@@ -207,7 +207,7 @@ func aclTokenInsert(tx WriteTxn, token *structs.ACLToken) error {
 }
 
 func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	watchCh, raw, err := tx.FirstWatch("acl-tokens", index, id)
+	watchCh, raw, err := tx.FirstWatch(tableACLTokens, index, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -236,21 +236,21 @@ func aclTokenListAll(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultI
 
 	if ns == pbnamespace.WildcardName {
 		// iterate through all policies in all namespaces
-		return tx.Get("acl-tokens", "id")
+		return tx.Get(tableACLTokens, "id")
 	}
-	return tx.Get("acl-tokens", "namespace", ns)
+	return tx.Get(tableACLTokens, "namespace", ns)
 }
 
 func aclTokenListLocal(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// if the namespace is the wildcard that will also be handled as the local index uses
 	// the NamespaceMultiIndex instead of the NamespaceIndex
-	return tx.Get("acl-tokens", "local", entMeta.NamespaceOrDefault(), true)
+	return tx.Get(tableACLTokens, "local", entMeta.NamespaceOrDefault(), true)
 }
 
 func aclTokenListGlobal(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// if the namespace is the wildcard that will also be handled as the local index uses
 	// the NamespaceMultiIndex instead of the NamespaceIndex
-	return tx.Get("acl-tokens", "local", entMeta.NamespaceOrDefault(), false)
+	return tx.Get(tableACLTokens, "local", entMeta.NamespaceOrDefault(), false)
 }
 
 func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -262,7 +262,7 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 		return nil, fmt.Errorf("Cannot list tokens by linked policy with the wildcard namespace specifier")
 	}
 
-	return tx.Get("acl-tokens", "policies", ns, policy)
+	return tx.Get(tableACLTokens, "policies", ns, policy)
 }
 
 func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -273,7 +273,7 @@ func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta
 		// so get the role and then make the token list request with the namespace of that role
 		return nil, fmt.Errorf("Cannot list tokens by linked role with the wildcard namespace specifier")
 	}
-	return tx.Get("acl-tokens", "roles", entMeta.NamespaceOrDefault(), role)
+	return tx.Get(tableACLTokens, "roles", entMeta.NamespaceOrDefault(), role)
 }
 
 func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -287,17 +287,17 @@ func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, ent
 		return nil, fmt.Errorf("Cannot list tokens by auth method with the wildcard namespace specifier")
 	}
 
-	return tx.Get("acl-tokens", "authmethod", entMeta.NamespaceOrDefault(), authMethod, authMethodMeta.NamespaceOrDefault())
+	return tx.Get(tableACLTokens, "authmethod", entMeta.NamespaceOrDefault(), authMethod, authMethodMeta.NamespaceOrDefault())
 }
 
 func aclTokenDeleteWithToken(tx WriteTxn, token *structs.ACLToken, idx uint64) error {
 	// remove the token
-	if err := tx.Delete("acl-tokens", token); err != nil {
+	if err := tx.Delete(tableACLTokens, token); err != nil {
 		return fmt.Errorf("failed deleting acl token: %v", err)
 	}
 
 	// update the overall acl-tokens index
-	if err := indexUpdateMaxTxn(tx, idx, "acl-tokens"); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tableACLTokens); err != nil {
 		return fmt.Errorf("failed updating acl tokens index: %v", err)
 	}
 
@@ -315,7 +315,7 @@ func aclTokenMaxIndex(tx ReadTxn, token *structs.ACLToken, entMeta *structs.Ente
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "acl-tokens")
+		return maxIndexTxn(tx, tableACLTokens)
 	}
 	return maxIndexTxn(tx, tokenNamespaceIndexName(ns))
 }
