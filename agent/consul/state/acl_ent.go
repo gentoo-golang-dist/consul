@@ -20,8 +20,10 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery),
 		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexPoliciesFromACLToken),
 	}
-
-	addNamespaceIndex(table.Indexes[indexRoles])
+	table.Indexes[indexRoles].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery, validateNotWildcardNamespace),
+		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexRolesFromACLToken),
+	}
 	addNamespaceWildcardIndex(table.Indexes[indexLocal])
 
 	table.Indexes[indexAuthMethod].Indexer = &memdb.CompoundMultiIndex{
@@ -258,6 +260,10 @@ func aclTokenListGlobal(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.Resu
 }
 
 func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+	// TODO: accept non-pointer value
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -266,10 +272,6 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 		return nil, fmt.Errorf("Cannot list tokens by linked policy with the wildcard namespace specifier")
 	}
 
-	if entMeta == nil {
-		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
-	}
-	// TODO: accept non-pointer value
 	q := Query{
 		Value:          policy,
 		EnterpriseMeta: *entMeta,
@@ -278,6 +280,10 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 }
 
 func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+	// TODO: accept non-pointer value
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -285,7 +291,8 @@ func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta
 		// so get the role and then make the token list request with the namespace of that role
 		return nil, fmt.Errorf("Cannot list tokens by linked role with the wildcard namespace specifier")
 	}
-	return tx.Get(tableACLTokens, "roles", entMeta.NamespaceOrDefault(), role)
+
+	return tx.Get(tableACLTokens, indexRoles, Query{Value: role, EnterpriseMeta: *entMeta})
 }
 
 func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
