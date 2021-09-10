@@ -8,11 +8,14 @@ import (
 	"sort"
 	"testing"
 
+	envoy_rbac_v3 "github.com/envoyproxy/go-control-plane/envoy/config/rbac/v3"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
@@ -921,6 +924,123 @@ func TestMakeSpiffePattern(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, tc)
+		})
+	}
+}
+
+func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
+	type ixnOpts struct {
+		srcAP, srcNS, src string
+		action            structs.IntentionAction
+	}
+	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
+		t.Helper()
+		ixn := structs.TestIntention(t)
+		ixn.SourcePartition = opts.srcAP
+		ixn.SourceNS = opts.srcNS
+		ixn.SourceName = opts.src
+		ixn.Action = opts.action
+
+		// Destination is hardcoded, since RBAC rules are generated for a single destination
+		ixn.DestinationPartition = "default"
+		ixn.DestinationNS = "default"
+		ixn.DestinationName = "api"
+
+		//nolint:staticcheck
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+	testSourceIntention := func(opts ixnOpts) *structs.Intention {
+		return testIntention(t, opts)
+	}
+	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+		sort.SliceStable(ixns, func(i, j int) bool {
+			return ixns[j].Precedence < ixns[i].Precedence
+		})
+		return structs.Intentions(ixns)
+	}
+
+	var (
+		nameWildWildWest = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "west", Namespace: "*"})
+		nameWildWildEast = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "east", Namespace: "*"})
+		nameWildFooWest  = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "west", Namespace: "foo"})
+	)
+
+	// NOTE: these default=(allow|deny) wild=(allow|deny) path=(allow|deny)
+	// tests below are meant to verify some of the behaviors work as expected
+	// when the default acl mode changes for the system
+	tests := map[string]struct {
+		intentionDefaultAllow bool
+		http                  bool
+		intentions            structs.Intentions
+		expect                []*rbacIntention
+	}{
+		"default-deny-allow-three-partitioned": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				// Expect principals:
+				// - west/foo/*
+				// - east/*/*
+				// - west/*/* AND NOT west/foo/*
+				// First principal is NOT'ed since they share a source partition and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "west".
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "east", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+			expect: []*rbacIntention{
+				{
+					Source:            nameWildFooWest,
+					Action:            intentionActionAllow,
+					Precedence:        8,
+					Skip:              false,
+					ComputedPrincipal: idPrincipal(nameWildFooWest),
+				},
+				{
+					Source:            nameWildWildEast,
+					Action:            intentionActionAllow,
+					Precedence:        7,
+					Skip:              false,
+					ComputedPrincipal: idPrincipal(nameWildWildEast),
+				},
+				{
+					Source: nameWildWildWest,
+					NotSources: []structs.ServiceName{
+						nameWildFooWest,
+					},
+					Action:      intentionActionAllow,
+					Permissions: nil,
+					Precedence:  7,
+					Skip:        false,
+					ComputedPrincipal: andPrincipals(
+						[]*envoy_rbac_v3.Principal{
+							idPrincipal(nameWildWildWest),
+							notPrincipal(
+								idPrincipal(nameWildFooWest),
+							),
+						},
+					),
+				},
+			},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, tt.http)
+			intentionDefaultAction := intentionActionFromBool(tt.intentionDefaultAllow)
+			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction)
+
+			require.Equal(t, tt.expect, rbacIxns)
 		})
 	}
 }
