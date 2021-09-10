@@ -475,7 +475,7 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 ///////////////////////////////////////////////////////////////////////////////
 
 func bindingRuleNamespaceIndexName(ns string) string {
-	return fmt.Sprintf("acl-binding-rules.%s", ns)
+	return fmt.Sprintf(tableACLBindingRules+".%s", ns)
 }
 
 func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
