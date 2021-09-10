@@ -551,7 +551,7 @@ func aclBindingRuleListByAuthMethod(tx ReadTxn, method string, entMeta *structs.
 		EnterpriseMeta: *entMeta,
 	}
 
-	return tx.Get(tableACLBindingRules, "authmethod", query)
+	return tx.Get(tableACLBindingRules, indexAuthMethod, query)
 }
 
 func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx uint64) error {
