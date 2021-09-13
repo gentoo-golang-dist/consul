@@ -99,7 +99,6 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 					Services: []IngressService{
 						{
 							Name:      "web",
-							Partition: defaultPartition,
 							Namespace: defaultNamespace,
 						},
 					},
@@ -119,7 +118,6 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 					Services: []IngressService{
 						{
 							Name:      "web",
-							Partition: defaultPartition,
 							Namespace: ingress2.Namespace, // default to the config entry's
 						},
 					},
@@ -130,7 +128,6 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 					Services: []IngressService{
 						{
 							Name:      "api",
-							Partition: defaultPartition,
 							Namespace: "custom",
 						},
 					},
@@ -217,7 +214,6 @@ func TestAPI_ConfigEntries_TerminatingGateway_Namespaces(t *testing.T) {
 
 			expected := []LinkedService{
 				{
-					Partition: defaultPartition,
 					Namespace: "default",
 					Name:      "web",
 					CAFile:    "/etc/web/ca.crt",
@@ -226,7 +222,6 @@ func TestAPI_ConfigEntries_TerminatingGateway_Namespaces(t *testing.T) {
 					SNI:       "mydomain",
 				},
 				{
-					Partition: defaultPartition,
 					Namespace: "custom",
 					Name:      "web",
 					CAFile:    "",
@@ -247,7 +242,6 @@ func TestAPI_ConfigEntries_TerminatingGateway_Namespaces(t *testing.T) {
 
 			expected := []LinkedService{
 				{
-					Partition: defaultPartition,
 					Namespace: "custom",
 					Name:      "*",
 					CAFile:    "/etc/certs/ca.crt",

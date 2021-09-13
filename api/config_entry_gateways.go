@@ -87,9 +87,7 @@ type IngressService struct {
 	// using a "tcp" listener.
 	Hosts []string
 
-	// Partition is the partition where the service is located.
-	// Partitioning is a Consul Enterprise feature.
-	Partition string `json:",omitempty"`
+	// Referencing other partitions is not supported.
 
 	// Namespace is the namespace where the service is located.
 	// Namespacing is a Consul Enterprise feature.
@@ -143,8 +141,7 @@ type TerminatingGatewayConfigEntry struct {
 
 // A LinkedService is a service represented by a terminating gateway
 type LinkedService struct {
-	// Partition is where the service is registered.
-	Partition string `json:",omitempty"`
+	// Referencing other partitions is not supported.
 
 	// Namespace is where the service is registered.
 	Namespace string `json:",omitempty"`
