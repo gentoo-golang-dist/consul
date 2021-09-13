@@ -5,6 +5,7 @@ package state
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -52,6 +53,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 	policyID2 := "123e4567-e89a-12d7-a456-426614174002"
 	roleID1 := "123e4567-e89a-12d7-a457-426614174001"
 	roleID2 := "123e4567-e89a-12d7-a457-426614174002"
+	date := time.Date(2008, 01, 02, 02, 23, 22, 04, time.UTC)
 	obj := &structs.ACLToken{
 		AccessorID:     "123e4567-e89a-12d7-a456-426614174abc",
 		SecretID:       "123e4567-e89a-12d7-a456-426614174abd",
@@ -65,11 +67,13 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 		AuthMethod:                  "test-Auth-Method",
 		ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{AuthMethodNamespace: "Ns2"},
 		Local:                       true,
+		ExpirationTime:              &date,
 	}
 	encodedPID1 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x01}
 	encodedPID2 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x02}
 	encodedRID1 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x57, 0x42, 0x66, 0x14, 0x17, 0x40, 0x1}
 	encodedRID2 := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x57, 0x42, 0x66, 0x14, 0x17, 0x40, 0x2}
+	dateBytes := []byte{0x0, 0x0, 0x0, 0x0, 0x47, 0x7a, 0xf5, 0x9a}
 	return map[string]indexerTestCase{
 		indexPolicies: {
 			read: indexValue{
@@ -134,6 +138,32 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 					append([]byte("ap1\x00*\x00"), []byte{0x01}...),
 					append([]byte("ap1\x00ns1\x00"), []byte{0x01}...),
 				},
+			},
+		},
+		indexExpiresLocal: {
+			read: indexValue{
+				source: &TimeQuery{
+					Value:          date,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				},
+				expected: dateBytes,
+			},
+			write: indexValue{
+				source:   obj,
+				expected: dateBytes,
+			},
+		},
+		indexExpiresGlobal: {
+			read: indexValue{
+				source: &TimeQuery{
+					Value:          date,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				},
+				expected: dateBytes,
+			},
+			write: indexValue{
+				source:               obj,
+				expectedIndexMissing: true,
 			},
 		},
 	}
