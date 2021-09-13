@@ -276,10 +276,9 @@ func bindingRulesTableSchema() *memdb.TableSchema {
 				Name:         indexAuthMethod,
 				AllowMissing: false,
 				Unique:       false,
-				Indexer: indexerSingleWithPrefix{
-					readIndex:   indexFromQuery,
-					writeIndex:  indexAuthMethodFromACLBindingRule,
-					prefixIndex: prefixIndexFromQuery,
+				Indexer: indexerSingle{
+					readIndex:  indexFromQuery,
+					writeIndex: indexAuthMethodFromACLBindingRule,
 				},
 			},
 		},
