@@ -77,7 +77,7 @@ func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64)
 func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateMax bool, restore bool) error {
 	session.EnterpriseMeta.Normalize()
 
-	if err := validateNamespaceExistence(tx, session.EnterpriseMeta, restore); err != nil {
+	if err := validateNamespaceExistenceInPartition(tx, session.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
 	}
 

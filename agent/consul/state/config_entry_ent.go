@@ -142,7 +142,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
-	if err := validateNamespaceExistence(tx, *entMeta, false); err != nil {
+	if err := validateNamespaceExistenceInPartition(tx, *entMeta, false); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
 	}
 

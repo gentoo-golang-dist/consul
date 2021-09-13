@@ -112,20 +112,17 @@ func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<
 	if err != nil {
 		return nil, nil, err
 	}
-
-	// TODO(partitions):
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
-		return watchCh, raw, nil
-	}
-
 	if raw == nil {
 		return watchCh, nil, nil
 	}
-
 	// we need to verify that the policy existed within the requested namespace
 	policy := raw.(*structs.ACLPolicy)
 
-	if policy.NamespaceOrDefault() == entMeta.NamespaceOrDefault() {
+	if entMeta == nil || (entMeta.Namespace == "" && entMeta.Partition == "") || (entMeta.Namespace == pbnamespace.WildcardName && policy.PartitionOrDefault() == entMeta.PartitionOrDefault()) {
+		return watchCh, raw, nil
+	}
+
+	if policy.NamespaceOrDefault() == entMeta.NamespaceOrDefault() && policy.PartitionOrDefault() == entMeta.PartitionOrDefault() {
 		return watchCh, raw, nil
 	}
 
@@ -173,7 +170,7 @@ func aclPolicyUpsertValidateEnterprise(tx ReadTxn, policy *structs.ACLPolicy, ex
 		}
 	}
 
-	return validateNamespaceExistence(tx, policy.EnterpriseMeta, false)
+	return validateNamespaceExistenceInPartition(tx, policy.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
@@ -219,10 +216,6 @@ func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.
 		return nil, nil, err
 	}
 
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
-		return watchCh, raw, nil
-	}
-
 	if raw == nil {
 		return watchCh, nil, nil
 	}
@@ -230,7 +223,11 @@ func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.
 	// we need to verify that the token existed within the requested namespace
 	token := raw.(*structs.ACLToken)
 
-	if token.NamespaceOrDefault() == entMeta.NamespaceOrDefault() {
+	if entMeta == nil || (entMeta.Namespace == "" && entMeta.Partition == "") || (entMeta.Namespace == pbnamespace.WildcardName && token.PartitionOrDefault() == entMeta.PartitionOrDefault()) {
+		return watchCh, raw, nil
+	}
+
+	if token.NamespaceOrDefault() == entMeta.NamespaceOrDefault() && token.PartitionOrDefault() == entMeta.PartitionOrDefault() {
 		return watchCh, raw, nil
 	}
 
@@ -261,6 +258,10 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 		return nil, fmt.Errorf("Cannot list tokens by linked policy with the wildcard namespace specifier")
 	}
 
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	// TODO: accept non-pointer value
 	q := Query{
 		Value:          policy,
 		EnterpriseMeta: *entMeta,
@@ -280,7 +281,10 @@ func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta
 		// so get the role and then make the token list request with the namespace of that role
 		return nil, fmt.Errorf("Cannot list tokens by linked role with the wildcard namespace specifier")
 	}
-
+	// TODO: accept non-pointer value
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
 	return tx.Get(tableACLTokens, indexRoles, Query{Value: role, EnterpriseMeta: *entMeta})
 }
 
@@ -341,9 +345,12 @@ func aclTokenUpsertValidateEnterprise(tx WriteTxn, token *structs.ACLToken, exis
 		if token.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
 			return fmt.Errorf("Changing an ACL token's namespace is not permitted")
 		}
+		if token.EnterpriseMeta.PartitionOrDefault() != existing.EnterpriseMeta.PartitionOrDefault() {
+			return fmt.Errorf("Changing an ACL token's partition is not permitted")
+		}
 	}
 
-	return validateNamespaceExistence(tx, token.EnterpriseMeta, false)
+	return validateNamespaceExistenceInPartition(tx, token.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
@@ -389,11 +396,6 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 		return nil, nil, err
 	}
 
-	// TODO(partitions):
-	if entMeta == nil || entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName {
-		return watchCh, raw, nil
-	}
-
 	if raw == nil {
 		return watchCh, nil, nil
 	}
@@ -401,7 +403,11 @@ func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-c
 	// we need to verify that the role existed within the requested namespace
 	role := raw.(*structs.ACLRole)
 
-	if role.NamespaceOrDefault() == entMeta.NamespaceOrDefault() {
+	if entMeta == nil || (entMeta.Namespace == "" && entMeta.Partition == "") || (entMeta.Namespace == pbnamespace.WildcardName && role.PartitionOrDefault() == entMeta.PartitionOrDefault()) {
+		return watchCh, raw, nil
+	}
+
+	if role.NamespaceOrDefault() == entMeta.NamespaceOrDefault() && role.PartitionOrDefault() == entMeta.PartitionOrDefault() {
 		return watchCh, raw, nil
 	}
 
@@ -449,7 +455,7 @@ func aclRoleUpsertValidateEnterprise(tx ReadTxn, role *structs.ACLRole, existing
 		}
 	}
 
-	return validateNamespaceExistence(tx, role.EnterpriseMeta, false)
+	return validateNamespaceExistenceInPartition(tx, role.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
@@ -581,7 +587,7 @@ func aclBindingRuleUpsertValidateEnterprise(tx ReadTxn, rule *structs.ACLBinding
 		return fmt.Errorf("Only binding rules in the %q namespace may using Node Identities", pbnamespace.DefaultName)
 	}
 
-	return validateNamespaceExistence(tx, rule.EnterpriseMeta, false)
+	return validateNamespaceExistenceInPartition(tx, rule.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
@@ -670,7 +676,7 @@ func aclAuthMethodMaxIndex(tx ReadTxn, method *structs.ACLAuthMethod, entMeta *s
 func aclAuthMethodUpsertValidateEnterprise(tx ReadTxn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
 	// since auth methods have no ids its impossible to attempt to change their namespace
 	// instead it would be just creating a new one.
-	return validateNamespaceExistence(tx, method.EnterpriseMeta, false)
+	return validateNamespaceExistenceInPartition(tx, method.EnterpriseMeta, false)
 }
 
 func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMethod, existing *structs.ACLAuthMethod) error {

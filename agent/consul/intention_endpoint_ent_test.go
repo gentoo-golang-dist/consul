@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/proto/pbpartition"
+
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 
@@ -1241,6 +1243,8 @@ func TestIntentionApply_Partitions(t *testing.T) {
 
 	waitForLeaderEstablishment(t, s1)
 
+	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "foo"})
+	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"})
 	// Setup a basic record to create
 	ixn := structs.IntentionRequest{
 		Datacenter: "dc1",

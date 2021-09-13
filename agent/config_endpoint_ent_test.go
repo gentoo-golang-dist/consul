@@ -4,9 +4,12 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/hashicorp/consul/proto/pbpartition"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
@@ -26,6 +29,13 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	writeReq := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name: "part1",
+		},
+	}
+	a.rpcClientPartitions.Write(context.Background(), &writeReq)
 
 	// Create a namespace.
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "ns1", nil)
@@ -279,6 +289,13 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
+	writeReq := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name: "part1",
+		},
+	}
+	a.rpcClientPartitions.Write(context.Background(), &writeReq)
+
 	// Create a namespace.
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "ns1", nil)
 	require.NoError(err)
@@ -448,6 +465,13 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	writeReq := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name: "part1",
+		},
+	}
+	a.rpcClientPartitions.Write(context.Background(), &writeReq)
 
 	// Create a namespace.
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "ns1", nil)

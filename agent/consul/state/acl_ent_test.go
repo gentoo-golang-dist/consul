@@ -2143,3 +2143,581 @@ func TestACLToken_Enterprise(t *testing.T) {
 
 	})
 }
+func testEntACLStateStorePartition(t *testing.T) *Store {
+	s := testStateStore(t)
+	setupGlobalManagement(t, s)
+	setupAnonymous(t, s)
+
+	// Insert the default Partition
+	if err := s.PartitionWrite(100, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	if err := s.PartitionWrite(100, &pbpartition.AdminPartition{Name: "team-foo"}); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	err := s.NamespaceWrite(124, &pbnamespace.Namespace{Name: "foo"}, true)
+	require.NoError(t, err)
+
+	return s
+}
+
+func TestACLToken_Enterprise_partition(t *testing.T) {
+	t.Parallel()
+
+	fooMeta := structs.EnterpriseMeta{Partition: "team-foo"}
+	barMeta := structs.EnterpriseMeta{Partition: "team-bar"}
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
+	wildcardMeta := *structs.WildcardEnterpriseMetaInDefaultPartition()
+	wildcardMeta.Partition = "team-foo"
+
+	// namespace must exist
+	t.Run("invalid-namespace", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		token := &structs.ACLToken{
+			SecretID:       "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
+			AccessorID:     "7712f266-2f86-41ab-b835-4973a55770ff",
+			EnterpriseMeta: barMeta,
+		}
+
+		err := s.ACLTokenSet(200, token, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Partition \"team-bar\" does not exist")
+	})
+
+	// cannot change namespace
+	t.Run("partition-change", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		token := &structs.ACLToken{
+			SecretID:   "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
+			AccessorID: "7712f266-2f86-41ab-b835-4973a55770ff",
+			Policies: []structs.ACLTokenPolicyLink{
+				{
+					ID: structs.ACLPolicyGlobalManagementID,
+				},
+			},
+			EnterpriseMeta: defaultMeta,
+		}
+		require.NoError(t, s.ACLTokenSet(200, token, false))
+
+		token = &structs.ACLToken{
+			SecretID:   "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
+			AccessorID: "7712f266-2f86-41ab-b835-4973a55770ff",
+			Policies: []structs.ACLTokenPolicyLink{
+				{
+					ID: structs.ACLPolicyGlobalManagementID,
+				},
+			},
+			EnterpriseMeta: fooMeta,
+		}
+
+		err := s.ACLTokenSet(200, token, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Changing an ACL token's partition is not permitted")
+	})
+
+	// basic setting a token into a non-default namespace and then retrieving
+	t.Run("basic", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		secret := "d8cbaa6f-e4d2-416d-b309-1aa5d242a6bb"
+		accessor := "8a60226b-5d15-40e6-9a52-8ca9dccf7a70"
+
+		token := &structs.ACLToken{
+			SecretID:   secret,
+			AccessorID: accessor,
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				{
+					ServiceName: "bar",
+				},
+			},
+			EnterpriseMeta: fooMeta,
+		}
+		require.NoError(t, s.ACLTokenSet(200, token, false))
+
+		// retrieval by id shouldn't need a namespace
+		idx, rtoken, err := s.ACLTokenGetBySecret(nil, secret, nil)
+		require.NoError(t, err)
+		require.NotNil(t, rtoken)
+		require.Equal(t, uint64(200), idx)
+		require.Equal(t, accessor, rtoken.AccessorID)
+		require.Equal(t, "team-foo", rtoken.EnterpriseMeta.Partition)
+
+		idx, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, nil)
+		require.NoError(t, err)
+		require.NotNil(t, rtoken)
+		require.Equal(t, uint64(200), idx)
+		require.Equal(t, secret, rtoken.SecretID)
+		require.Equal(t, "team-foo", rtoken.EnterpriseMeta.Partition)
+
+		// use default partition - shouldn't be found
+		_, rtoken, err = s.ACLTokenGetBySecret(nil, secret, &defaultMeta)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+		_, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, &defaultMeta)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+
+		// use actual namespace - should be found
+		_, rtoken, err = s.ACLTokenGetBySecret(nil, secret, &fooMeta)
+		require.NoError(t, err)
+		require.NotNil(t, rtoken)
+		require.Equal(t, accessor, rtoken.AccessorID)
+		_, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, &fooMeta)
+		require.NoError(t, err)
+		require.NotNil(t, rtoken)
+		require.Equal(t, secret, rtoken.SecretID)
+	})
+
+	// tests that tokens within a namespace can be deleted. Also tests that deleting an authmethod
+	// in one namespace deletes all the associated tokens.
+	t.Run("delete", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		method := &structs.ACLAuthMethod{
+			Name:           "test",
+			Type:           "jwt",
+			EnterpriseMeta: defaultMeta,
+		}
+
+		require.NoError(t, s.ACLAuthMethodSet(200, method))
+
+		secret1 := "372a39fc-2826-4aa5-9ff3-7b173434b4cd"
+		accessor1 := "c3fdf47e-d4f9-43d7-a63a-be36fde0928e"
+		secret2 := "2ef04796-f44e-4915-9f41-d4cee183227e"
+		accessor2 := "d159fcd3-0a69-42eb-849f-f8826a7cb7b3"
+
+		token := &structs.ACLToken{
+			SecretID:   secret1,
+			AccessorID: accessor1,
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				{
+					ServiceName: "bar",
+				},
+			},
+			EnterpriseMeta: fooMeta,
+		}
+		require.NoError(t, s.ACLTokenSet(200, token, false))
+
+		token = &structs.ACLToken{
+			SecretID:   secret2,
+			AccessorID: accessor2,
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				{
+					ServiceName: "bar",
+				},
+			},
+			AuthMethod:     "test",
+			Local:          true,
+			EnterpriseMeta: defaultMeta,
+		}
+		require.NoError(t, s.ACLTokenSet(300, token, false))
+
+		require.NoError(t, s.ACLTokenDeleteBySecret(400, secret1, &fooMeta))
+		// ensure its gone - use nil for ent meta to retrieve from any namespace
+		_, rtoken, err := s.ACLTokenGetBySecret(nil, secret1, nil)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+
+		// reinsert
+		token = &structs.ACLToken{
+			SecretID:   secret1,
+			AccessorID: accessor1,
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				{
+					ServiceName: "bar",
+				},
+			},
+			EnterpriseMeta: fooMeta,
+		}
+		require.NoError(t, s.ACLTokenSet(200, token, false))
+
+		require.NoError(t, s.ACLTokenDeleteByAccessor(400, accessor1, &fooMeta))
+		// ensure its gone - use nil for ent meta to retrieve from any namespace
+		_, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor1, nil)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+
+		// ensure all the tokens are deleted when the linked auth method is deleted
+		require.NoError(t, s.ACLAuthMethodDeleteByName(500, "test", &defaultMeta))
+
+		// ensure all the tokens is gone
+		_, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor2, nil)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+	})
+
+	// test for all the listing functionality
+	t.Run("list", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		// insert a bunch of stuff.
+		policies := []*structs.ACLPolicy{
+			{
+				ID:             testPolicyID_A,
+				Name:           "A",
+				Rules:          `operator = "read"`,
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				ID:             testPolicyID_B,
+				Name:           "B",
+				Rules:          `operator = "read"`,
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				ID:             testPolicyID_C,
+				Name:           "C",
+				Rules:          `operator = "read"`,
+				EnterpriseMeta: defaultMeta,
+			},
+		}
+		roles := []*structs.ACLRole{
+			{
+				ID:             testRoleID_A,
+				Name:           "A",
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				ID:             testRoleID_B,
+				Name:           "B",
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				ID:             testRoleID_C,
+				Name:           "C",
+				EnterpriseMeta: defaultMeta,
+			},
+		}
+		authmethods := []*structs.ACLAuthMethod{
+			{
+				Name:           "A",
+				Type:           "test",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			{
+				Name:           "B",
+				Type:           "test",
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			{
+				Name:           "A",
+				Type:           "test",
+				EnterpriseMeta: defaultMeta,
+			},
+		}
+
+		require.NoError(t, s.ACLPolicyBatchSet(100, policies))
+		require.NoError(t, s.ACLRoleBatchSet(101, roles, false))
+		require.NoError(t, s.ACLAuthMethodBatchSet(102, authmethods))
+
+		tokens := []*structs.ACLToken{
+			{
+				AccessorID: "e7c6ee2b-d111-4d0f-beb3-4aab0cfe50e7",
+				SecretID:   "612fc9ef-406d-4155-aa68-b3e07c7ec411",
+				Policies: []structs.ACLTokenPolicyLink{
+					{
+						ID: testPolicyID_A,
+					},
+				},
+				Roles: []structs.ACLTokenRoleLink{
+					{
+						ID: testRoleID_A,
+					},
+				},
+				AuthMethod: "A",
+				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
+					AuthMethodNamespace: "default",
+				},
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				AccessorID: "8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc",
+				SecretID:   "0a0289db-00a0-4862-801e-10a4addc0dbd",
+				Policies: []structs.ACLTokenPolicyLink{
+					{
+						ID: testPolicyID_B,
+					},
+				},
+				Roles: []structs.ACLTokenRoleLink{
+					{
+						ID: testRoleID_B,
+					},
+				},
+				AuthMethod: "B",
+				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
+					AuthMethodNamespace: "foo",
+				},
+				Local:          true,
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				AccessorID: "561888fd-1b77-410b-acf0-d65b8fc10eda",
+				SecretID:   "a1e3b7d3-a734-4e3c-a9be-6fdb91c8e9c7",
+				Policies: []structs.ACLTokenPolicyLink{
+					{
+						ID: testPolicyID_C,
+					},
+				},
+				Roles: []structs.ACLTokenRoleLink{
+					{
+						ID: testRoleID_C,
+					},
+				},
+				AuthMethod: "A",
+				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
+					AuthMethodNamespace: "default",
+				},
+				Local:          true,
+				EnterpriseMeta: defaultMeta,
+			},
+			{
+				AccessorID: "d4e6430e-3816-4a5a-ba0d-eaac5b4d71e0",
+				SecretID:   "6a799f9d-6290-4a93-83b2-eec33953008a",
+				Policies: []structs.ACLTokenPolicyLink{
+					{
+						ID: testPolicyID_B,
+					},
+				},
+				Roles: []structs.ACLTokenRoleLink{
+					{
+						ID: testRoleID_B,
+					},
+				},
+				AuthMethod: "A",
+				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
+					AuthMethodNamespace: "default",
+				},
+				Local:          false,
+				EnterpriseMeta: fooMeta,
+			},
+		}
+		// we want these to have different indexes to be able to test out the per-namespace indexing.
+		maxIndices := make(map[string]uint64)
+		var baseIdx uint64 = 200
+		var maxIdx uint64
+		for i, token := range tokens {
+			idx := baseIdx + uint64(i)
+			require.NoError(t, s.ACLTokenSet(idx, token, false))
+			maxIndices[token.PartitionOrDefault()] = idx
+			maxIdx = idx
+		}
+
+		fmt.Printf("Max: %v Indices: %+v\n", maxIdx, maxIndices)
+
+		// tests listing tokens from all namespaces at once.
+		t.Run("all", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "", nil, &wildcardMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIdx, idx)
+			// includes the anonymous token
+			require.Len(t, tokens, 5)
+		})
+
+		// tests listing tokens by policy within a namespace
+		t.Run("policy", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, true, testPolicyID_A, "", "", nil, &fooMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Len(t, tokens, 1)
+		})
+
+		// tests that you cannot use a wildcard ns and a policy for listing
+		t.Run("policy-wildcard", func(t *testing.T) {
+			t.Parallel()
+			_, _, err := s.ACLTokenList(nil, true, true, testPolicyID_A, "", "", nil, &wildcardMeta)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Cannot list tokens by linked policy")
+		})
+
+		// tests listing tokens by role within a namespace
+		t.Run("role", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", testRoleID_A, "", nil, &fooMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Len(t, tokens, 1)
+		})
+
+		// tests that you cannot use a wildcard ns and a role for listing
+		t.Run("role-wildcard", func(t *testing.T) {
+			t.Parallel()
+			_, _, err := s.ACLTokenList(nil, true, true, "", testRoleID_A, "", nil, &wildcardMeta)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Cannot list tokens by linked role")
+		})
+
+		// tests listing tokens by an authmethod within a namespace
+		t.Run("authmethod-default", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", nil, &fooMeta)
+			require.NoError(t, err)
+			// still only considering tokens from the foo namespace so we shouldn't consider the default token insertion.
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Len(t, tokens, 2)
+			require.Equal(t, pbnamespace.DefaultName, tokens[0].AuthMethodNamespace)
+			require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
+			require.Equal(t, pbnamespace.DefaultName, tokens[1].AuthMethodNamespace)
+			require.Equal(t, "team-foo", tokens[1].PartitionOrDefault())
+		})
+
+		// tests listing tokens by an authmethod within a namespace
+		t.Run("authmethod-foo", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &fooMeta, &fooMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Len(t, tokens, 2)
+			require.Equal(t, "default", tokens[0].AuthMethodNamespace)
+			require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
+			require.Equal(t, "default", tokens[1].AuthMethodNamespace)
+			require.Equal(t, "team-foo", tokens[1].PartitionOrDefault())
+		})
+
+		// tests that you can use a wildcard ns and an auth method for listing
+		// Note that we still will not allow using a wildcard for the authmethods ent meta
+		t.Run("method-wildcard", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &fooMeta, &wildcardMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIdx, idx)
+			require.Len(t, tokens, 2)
+
+			expectedTokens := []string{"e7c6ee2b-d111-4d0f-beb3-4aab0cfe50e7", "d4e6430e-3816-4a5a-ba0d-eaac5b4d71e0"}
+			for i, token := range tokens {
+				require.Equal(t, "team-foo", token.PartitionOrDefault())
+				require.Equal(t, expectedTokens[i], token.AccessorID)
+				require.Equal(t, "default", token.NamespaceOrDefault())
+			}
+		})
+
+		// tests listing tokens by locality within a namespace
+		t.Run("local", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &fooMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Len(t, tokens, 1)
+
+			idx, tokens, err = s.ACLTokenList(nil, false, true, "", "", "", nil, &fooMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Len(t, tokens, 2)
+		})
+
+		// tests that you can list tokens by locality with a wildcard namespace
+		t.Run("local-wildcard", func(t *testing.T) {
+			t.Parallel()
+			// 1 from each namespace
+			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &wildcardMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIdx, idx)
+			require.Len(t, tokens, 1)
+
+			// anonymous token is one global token + the one we created in this test
+			idx, tokens, err = s.ACLTokenList(nil, false, true, "", "", "", nil, &wildcardMeta)
+			require.NoError(t, err)
+			require.Equal(t, maxIdx, idx)
+			require.Len(t, tokens, 2)
+		})
+	})
+
+	// this tests that linking a token to a policy in a different namespace will fail
+	t.Run("validate-policy", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		policy := &structs.ACLPolicy{
+			ID:             testPolicyID_A,
+			Name:           "policyA",
+			Rules:          `operator = "read"`,
+			EnterpriseMeta: defaultMeta,
+		}
+		require.NoError(t, s.ACLPolicySet(100, policy))
+
+		token := &structs.ACLToken{
+			SecretID:   "fe2fd2fd-3e97-4fff-8722-be28006e57a3",
+			AccessorID: "b8a52468-e233-4899-9f64-269fc8473f02",
+			Policies: []structs.ACLTokenPolicyLink{
+				{
+					ID: testPolicyID_A,
+				},
+			},
+			EnterpriseMeta: fooMeta,
+		}
+		err := s.ACLTokenSet(200, token, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such policy with ID")
+	})
+
+	// this tests that linking a token to a role in a different namespace will fail
+	t.Run("validate-role", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		role := &structs.ACLRole{
+			ID:   testRoleID_A,
+			Name: "roleA",
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				{
+					ServiceName: "bar",
+				},
+			},
+			EnterpriseMeta: defaultMeta,
+		}
+		require.NoError(t, s.ACLRoleSet(100, role))
+
+		token := &structs.ACLToken{
+			SecretID:   "6ee101b2-807f-43e0-967b-228447bd4879",
+			AccessorID: "9c2f4bb2-dac9-4a88-8d52-3d7a17eb933e",
+			Roles: []structs.ACLTokenRoleLink{
+				{
+					ID: testRoleID_A,
+				},
+			},
+			EnterpriseMeta: fooMeta,
+		}
+		err := s.ACLTokenSet(200, token, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such role with ID")
+	})
+
+	// this tests that associating a token with an authmethod in a different namespace will fail
+	t.Run("validate-authmethod", func(t *testing.T) {
+		t.Parallel()
+		s := testEntACLStateStorePartition(t)
+
+		method := &structs.ACLAuthMethod{
+			Name:           "foo",
+			Type:           "test",
+			EnterpriseMeta: defaultMeta,
+		}
+		require.NoError(t, s.ACLAuthMethodSet(100, method))
+
+		token := &structs.ACLToken{
+			SecretID:   "e5665d5b-021a-4164-b664-425e89105179",
+			AccessorID: "2bb0b569-a51a-452a-873c-c709ef1fd175",
+			ServiceIdentities: []*structs.ACLServiceIdentity{
+				{
+					ServiceName: "bar",
+				},
+			},
+			AuthMethod:                  "foo",
+			ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{AuthMethodNamespace: "foo"},
+			EnterpriseMeta:              fooMeta,
+		}
+		err := s.ACLTokenSet(200, token, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "No such auth method with Name")
+
+	})
+}

@@ -520,12 +520,12 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	return nil
 }
 
-// TODO(partitions): rename this function
-func validateNamespaceExistence(tx ReadTxn, entMeta structs.EnterpriseMeta, restore bool) error {
-	if entMeta.NamespaceOrDefault() == pbnamespace.DefaultName {
+func validateNamespaceExistenceInPartition(tx ReadTxn, entMeta structs.EnterpriseMeta, restore bool) error {
+
+	// In case partition is non default and namespace is default we still need to check to that the partition exist.
+	if entMeta.NamespaceOrDefault() == pbnamespace.DefaultName && entMeta.PartitionOrDefault() == pbnamespace.DefaultName {
 		return nil
 	}
-
 	// During snapshot restores we don't validate namespaces as they already have been validated
 	// Not only is the double validation undesirable it can cause problems. In particular
 	// if a snapshot was made after a namespace was marked for deletion but prior to it actually
@@ -538,21 +538,25 @@ func validateNamespaceExistence(tx ReadTxn, entMeta structs.EnterpriseMeta, rest
 		return nil
 	}
 
-	q := Query{Value: entMeta.NamespaceOrDefault(), EnterpriseMeta: entMeta}
-	_, ns, err := namespaceReadTxn(tx, nil, q)
-	if err != nil {
-		return err
-	}
-
-	if ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()) {
-		return &NamespaceExistenceError{
-			Namespace:          entMeta.NamespaceOrDefault(),
-			Partition:          entMeta.PartitionOrDefault(),
-			DeletionInProgress: ns != nil,
+	if entMeta.NamespaceOrDefault() == pbnamespace.DefaultName {
+		return validatePartitionExistence(tx, entMeta.PartitionOrDefault())
+	} else {
+		q := Query{Value: entMeta.NamespaceOrDefault(), EnterpriseMeta: entMeta}
+		_, ns, err := namespaceReadTxn(tx, nil, q)
+		if err != nil {
+			return err
 		}
-	}
 
-	return nil
+		if ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()) {
+			return &NamespaceExistenceError{
+				Namespace:          entMeta.NamespaceOrDefault(),
+				Partition:          entMeta.PartitionOrDefault(),
+				DeletionInProgress: ns != nil,
+			}
+		}
+		return nil
+
+	}
 }
 
 func validatePartitionExistence(tx ReadTxn, name string) error {
