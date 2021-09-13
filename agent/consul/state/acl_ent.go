@@ -25,7 +25,10 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery, validateNotWildcardNamespace),
 		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexRolesFromACLToken),
 	}
-	addNamespaceWildcardIndex(table.Indexes[indexLocal])
+	table.Indexes[indexLocality].Indexer = indexerMulti{
+		readIndex:       indexWithEnterpriseIndexable(indexFromBoolQuery),
+		writeIndexMulti: indexWithWildcardNamespace(indexLocalFromACLToken),
+	}
 
 	table.Indexes[indexAuthMethod].Indexer = indexerMulti{
 		readIndex:       indexWithEnterpriseIndexable(indexFromAuthMethodQuery),
@@ -243,18 +246,6 @@ func aclTokenListAll(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultI
 		return tx.Get(tableACLTokens, "id")
 	}
 	return tx.Get(tableACLTokens, "namespace", ns)
-}
-
-func aclTokenListLocal(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	// if the namespace is the wildcard that will also be handled as the local index uses
-	// the NamespaceMultiIndex instead of the NamespaceIndex
-	return tx.Get(tableACLTokens, "local", entMeta.NamespaceOrDefault(), true)
-}
-
-func aclTokenListGlobal(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	// if the namespace is the wildcard that will also be handled as the local index uses
-	// the NamespaceMultiIndex instead of the NamespaceIndex
-	return tx.Get(tableACLTokens, "local", entMeta.NamespaceOrDefault(), false)
 }
 
 func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {

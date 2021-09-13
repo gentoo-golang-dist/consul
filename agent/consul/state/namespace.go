@@ -107,14 +107,6 @@ func indexDeletedFromNamespace(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// intFromBool returns 1 if cond is true, 0 otherwise.
-func intFromBool(cond bool) byte {
-	if cond {
-		return 1
-	}
-	return 0
-}
-
 func indexDeletedFromBoolQuery(raw interface{}) ([]byte, error) {
 	q, ok := raw.(BoolQuery)
 	if !ok {
