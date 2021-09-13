@@ -186,7 +186,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 			}
 
 			rules.fill(&nsRule.PolicyRules)
-			partitionRule.NamespacePrefixes = append(partitionRule.Namespaces, nsRule)
+			partitionRule.NamespacePrefixes = append(partitionRule.NamespacePrefixes, nsRule)
 		}
 
 		partitionCtx.Rules.fill(&partitionRule.PolicyRules)
@@ -213,7 +213,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 			}
 
 			rules.fill(&nsRule.PolicyRules)
-			partitionRule.NamespacePrefixes = append(partitionRule.Namespaces, nsRule)
+			partitionRule.NamespacePrefixes = append(partitionRule.NamespacePrefixes, nsRule)
 		}
 
 		partitionCtx.Rules.fill(&partitionRule.PolicyRules)
