@@ -92,30 +92,51 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, ingress1.Kind, readIngress.Kind)
 			require.Equal(t, ingress1.Name, readIngress.Name)
-
-			require.Len(t, readIngress.Listeners, 1)
-			require.Equal(t, ingress1.Listeners[0].Port, readIngress.Listeners[0].Port)
-			require.Equal(t, ingress1.Listeners[0].Protocol, readIngress.Listeners[0].Protocol)
-
-			// The first service's namespace was not specified so it should default to the config entry's
-			ingress1.Listeners[0].Services[0].Namespace = ingress1.Namespace
-			require.Equal(t, ingress1.Listeners, readIngress.Listeners)
+			expected := []IngressListener{
+				{
+					Port:     2222,
+					Protocol: "tcp",
+					Services: []IngressService{
+						{
+							Name:      "web",
+							Partition: defaultPartition,
+							Namespace: defaultNamespace,
+						},
+					},
+				},
+			}
+			require.Equal(t, expected, readIngress.Listeners)
 
 		case "bar":
 			readIngress, ok := entry.(*IngressGatewayConfigEntry)
 			require.True(t, ok)
 			require.Equal(t, ingress2.Kind, readIngress.Kind)
 			require.Equal(t, ingress2.Name, readIngress.Name)
-
-			require.Len(t, readIngress.Listeners, 2)
-			require.Equal(t, ingress2.Listeners[0].Port, readIngress.Listeners[0].Port)
-			require.Equal(t, ingress2.Listeners[0].Protocol, readIngress.Listeners[0].Protocol)
-			require.Equal(t, ingress2.Listeners[1].Port, readIngress.Listeners[1].Port)
-			require.Equal(t, ingress2.Listeners[1].Protocol, readIngress.Listeners[1].Protocol)
-
-			// The first service's namespace was not specified so it should default to the config entry's
-			ingress2.Listeners[0].Services[0].Namespace = ingress2.Namespace
-			require.Equal(t, ingress2.Listeners, readIngress.Listeners)
+			expected := []IngressListener{
+				{
+					Port:     3333,
+					Protocol: "tcp",
+					Services: []IngressService{
+						{
+							Name:      "web",
+							Partition: defaultPartition,
+							Namespace: ingress2.Namespace, // default to the config entry's
+						},
+					},
+				},
+				{
+					Port:     4444,
+					Protocol: "tcp",
+					Services: []IngressService{
+						{
+							Name:      "api",
+							Partition: defaultPartition,
+							Namespace: "custom",
+						},
+					},
+				},
+			}
+			require.Equal(t, expected, readIngress.Listeners)
 		}
 	}
 }
@@ -194,9 +215,28 @@ func TestAPI_ConfigEntries_TerminatingGateway_Namespaces(t *testing.T) {
 			require.Equal(t, terminating1.Name, readTerminating.Name)
 			require.Equal(t, terminating1.Namespace, readTerminating.Namespace)
 
-			// The first service's namespace was not specified so it should default to the config entry's
-			terminating1.Services[0].Namespace = terminating1.Namespace
-			require.Equal(t, terminating1.Services, readTerminating.Services)
+			expected := []LinkedService{
+				{
+					Partition: defaultPartition,
+					Namespace: "default",
+					Name:      "web",
+					CAFile:    "/etc/web/ca.crt",
+					CertFile:  "/etc/web/client.crt",
+					KeyFile:   "/etc/web/tls.key",
+					SNI:       "mydomain",
+				},
+				{
+					Partition: defaultPartition,
+					Namespace: "custom",
+					Name:      "web",
+					CAFile:    "",
+					CertFile:  "",
+					KeyFile:   "",
+					SNI:       "",
+				},
+			}
+
+			require.Equal(t, expected, readTerminating.Services)
 
 		case "bar":
 			readTerminating, ok := entry.(*TerminatingGatewayConfigEntry)
@@ -205,9 +245,18 @@ func TestAPI_ConfigEntries_TerminatingGateway_Namespaces(t *testing.T) {
 			require.Equal(t, terminating2.Name, readTerminating.Name)
 			require.Equal(t, terminating2.Namespace, readTerminating.Namespace)
 
-			// The first service's namespace was not specified so it should default to the config entry's
-			terminating2.Services[0].Namespace = terminating2.Namespace
-			require.Equal(t, terminating2.Services, readTerminating.Services)
+			expected := []LinkedService{
+				{
+					Partition: defaultPartition,
+					Namespace: "custom",
+					Name:      "*",
+					CAFile:    "/etc/certs/ca.crt",
+					CertFile:  "/etc/certs/client.crt",
+					KeyFile:   "/etc/certs/tls.key",
+					SNI:       "mydomain",
+				},
+			}
+			require.Equal(t, expected, readTerminating.Services)
 		}
 	}
 }
