@@ -261,6 +261,29 @@ func testIndexerTableACLBindingRules() map[string]indexerTestCase {
 	}
 }
 
+func testIndexerTableACLAuthMethods() map[string]indexerTestCase {
+	obj := &structs.ACLAuthMethod{
+		Name:           "ThEAuthMethod",
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+	}
+	encodedName := []byte{0x61, 0x70, 0x31, 0x0, 0x6e, 0x73, 0x31, 0x0, 0x74, 0x68, 0x65, 0x61, 0x75, 0x74, 0x68, 0x6d, 0x65, 0x74, 0x68, 0x6f, 0x64, 0x0}
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: Query{
+					Value:          obj.Name,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				},
+				expected: encodedName,
+			},
+			write: indexValue{
+				source:   obj,
+				expected: encodedName,
+			},
+		},
+	}
+}
+
 const (
 	testRoleID_C = "8fb230ed-07d6-47c0-8379-83cf9a37a8c0"
 	testRoleID_D = "2f2c9c6c-e2a3-4014-8869-0e9ccfdfd7bb"
