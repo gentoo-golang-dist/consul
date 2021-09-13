@@ -5,8 +5,8 @@ package acl
 type enterprisePolicyRulesMergeContext struct {
 	Namespaces        map[string]*policyRulesMergeContext
 	NamespacePrefixes map[string]*policyRulesMergeContext
-	Partitions        map[string]partitionRulesMergeContext
-	PartitionPrefixes map[string]partitionRulesMergeContext
+	Partitions        map[string]*partitionRulesMergeContext
+	PartitionPrefixes map[string]*partitionRulesMergeContext
 }
 
 type partitionRulesMergeContext struct {
@@ -18,8 +18,8 @@ type partitionRulesMergeContext struct {
 func (ctx *enterprisePolicyRulesMergeContext) init() {
 	ctx.Namespaces = make(map[string]*policyRulesMergeContext)
 	ctx.NamespacePrefixes = make(map[string]*policyRulesMergeContext)
-	ctx.Partitions = make(map[string]partitionRulesMergeContext)
-	ctx.PartitionPrefixes = make(map[string]partitionRulesMergeContext)
+	ctx.Partitions = make(map[string]*partitionRulesMergeContext)
+	ctx.PartitionPrefixes = make(map[string]*partitionRulesMergeContext)
 }
 
 func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRules) {
@@ -63,7 +63,7 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 			prCtx.init()
 			// merge all policy rules
 			prCtx.merge(&rule.PolicyRules)
-			ctx.Partitions[rule.Partition] = partitionRulesMergeContext{
+			ctx.Partitions[rule.Partition] = &partitionRulesMergeContext{
 				Rules:             prCtx,
 				Namespaces:        make(map[string]*policyRulesMergeContext),
 				NamespacePrefixes: make(map[string]*policyRulesMergeContext),
@@ -109,7 +109,7 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 			prCtx.init()
 			// merge all policy rules
 			prCtx.merge(&rule.PolicyRules)
-			ctx.PartitionPrefixes[rule.Partition] = partitionRulesMergeContext{
+			ctx.PartitionPrefixes[rule.Partition] = &partitionRulesMergeContext{
 				Rules:             prCtx,
 				Namespaces:        make(map[string]*policyRulesMergeContext),
 				NamespacePrefixes: make(map[string]*policyRulesMergeContext),

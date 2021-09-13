@@ -1205,6 +1205,49 @@ func TestPolicySourceParseEnt(t *testing.T) {
 				},
 			},
 		},
+		"Implicit-Partition-and-Namespace": {
+			Rules:           `acl = "write"`,
+			PolicyPartition: "foo",
+			PolicyNamespace: "bar",
+			Expected: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "foo",
+							Namespaces: []*NamespaceRule{
+								{
+									Namespace: "bar",
+									PolicyRules: PolicyRules{
+										ACL: "write",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		"Implicit-Partition-Explicit-Namespace": {
+			Rules:           `namespace "bar" { acl = "write" }`,
+			PolicyPartition: "foo",
+			Expected: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "foo",
+							Namespaces: []*NamespaceRule{
+								{
+									Namespace: "bar",
+									PolicyRules: PolicyRules{
+										ACL: "write",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
 		"Operator-in-Namespace": {
 			Rules: `namespace "foo" { operator = "read"}`,
 			Err:   "operator rules are not allowed in namespaced policies",

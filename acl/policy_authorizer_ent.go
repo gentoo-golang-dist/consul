@@ -1173,7 +1173,8 @@ func (p *partitionAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) Enf
 
 // OperatorRead determines if the read-only Consul operator functions can be used.
 func (p *partitionAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDecision {
-	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	// Operator rules can only be set in the default partition
+	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.OperatorRead(ctx)
 	}
@@ -1182,7 +1183,8 @@ func (p *partitionAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDe
 
 // OperatorWrite determines if the state-changing Consul operator functions can be used.
 func (p *partitionAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementDecision {
-	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	// Operator rules can only be set in the default partition
+	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.OperatorWrite(ctx)
 	}
