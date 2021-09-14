@@ -157,12 +157,15 @@ func TestResolveEnterpriseNamespace_Partitioned(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
+	// Creating:
+	// - Two partitions: east, west
+	insertTestPartitions(t, s1)
+
 	insertTestPartitionACLResources(t, s1)
 
 	// Creating:
-	// - Two partitions: east, west
 	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
-	insertTestPartitionedNamespaces(t, s1, codec)
+	insertTestPartitionedNamespaces(t, codec)
 
 	metas := []structs.EnterpriseMeta{
 		structs.NewEnterpriseMetaWithPartition("west", "foo"),

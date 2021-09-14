@@ -315,8 +315,7 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 
 // Create:
 // - Two partitions: east, west
-// - Namespace "foo" in each partition that links to ambiguously named roles and policies
-func insertTestPartitionedNamespaces(t *testing.T, srv *Server, codec rpc.ClientCodec) {
+func insertTestPartitions(t *testing.T, srv *Server) {
 	t.Helper()
 
 	apReqs := []pbpartition.PartitionWriteRequest{
@@ -341,6 +340,12 @@ func insertTestPartitionedNamespaces(t *testing.T, srv *Server, codec rpc.Client
 		require.NoError(t, err)
 		require.Nil(t, respRaw)
 	}
+}
+
+// Create:
+// - Namespace "foo" in each partition that links to ambiguously named roles and policies
+func insertTestPartitionedNamespaces(t *testing.T, codec rpc.ClientCodec) {
+	t.Helper()
 
 	nsReqs := []pbnamespace.NamespaceWriteRequest{
 		{
@@ -565,15 +570,17 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
+	// Creating:
+	// - Two partitions: east, west
+	insertTestPartitions(t, s1)
+
 	insertTestPartitionACLResources(t, s1)
 
 	// Create ambiguously named namespaces in different partitions to ensure their ACL links and
 	// deletions are processed separately.
 	//
-	// Creating:
-	// - Two partitions: east, west
 	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
-	insertTestPartitionedNamespaces(t, s1, codec)
+	insertTestPartitionedNamespaces(t, codec)
 
 	t.Run("Valid ACL Links", func(t *testing.T) {
 		metas := []structs.EnterpriseMeta{

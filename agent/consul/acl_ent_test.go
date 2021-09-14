@@ -1834,12 +1834,15 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
+	// Creating:
+	// - Two partitions: east, west
+	insertTestPartitions(t, s1)
+
 	insertTestPartitionACLResources(t, s1)
 
 	// Creating:
-	// - Two partitions: east, west
 	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
-	insertTestPartitionedNamespaces(t, s1, codec)
+	insertTestPartitionedNamespaces(t, codec)
 
 	// Resolve namespace ACL identities from synthetic tokens with enterprise meta.
 	// We should be able to fetch two distinct namespace identities, despite the ambiguous name "foo".

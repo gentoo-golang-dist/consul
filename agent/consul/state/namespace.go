@@ -587,8 +587,9 @@ func allowNamespaceDelete(ns *pbnamespace.Namespace) error {
 
 func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	if ns.ACLs != nil {
+		validMeta := structs.DefaultEnterpriseMetaInPartition(ns.Partition)
 		_, err := resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx ReadTxn, policyID string) (string, error) {
-			policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, nil)
+			policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, validMeta)
 
 			if err != nil {
 				return "", err
@@ -609,7 +610,7 @@ func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissin
 		}
 
 		_, err = resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
-			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMetaInDefaultPartition())
+			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, validMeta)
 
 			if err != nil {
 				return "", err
@@ -638,8 +639,10 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 		return ns, nil
 	}
 
+	validMeta := structs.DefaultEnterpriseMetaInPartition(ns.Partition)
+
 	fixedPolicies, policiesModified, err := fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx ReadTxn, policyID string) (string, error) {
-		policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, nil)
+		policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, validMeta)
 
 		if err != nil {
 			return "", err
@@ -656,7 +659,7 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 	}
 
 	fixedRoles, rolesModified, err := fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
-		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, structs.DefaultEnterpriseMetaInDefaultPartition())
+		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, validMeta)
 
 		if err != nil {
 			return "", err
