@@ -344,8 +344,8 @@ func (m *PolicyMerger) Merge(policy *Policy) {
 	m.idHasher.Write([]byte(policy.ID))
 	binary.Write(m.idHasher, binary.BigEndian, policy.Revision)
 
-	m.policyRulesMergeContext.fill(&policy.PolicyRules)
-	m.enterprisePolicyRulesMergeContext.fill(&policy.EnterprisePolicyRules)
+	m.policyRulesMergeContext.merge(&policy.PolicyRules)
+	m.enterprisePolicyRulesMergeContext.merge(&policy.EnterprisePolicyRules)
 }
 
 // Policy outputs the merged policy
