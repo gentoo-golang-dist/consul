@@ -748,10 +748,8 @@ type partitionAuthorizer struct {
 // partitionAuthorizerRadixLeaf is used as the main structure
 // for storing in the radix.Tree within the partitionAuthorizer
 type partitionAuthorizerRadixLeaf struct {
-	exact               Authorizer
-	exactPartitionRead  bool
-	prefix              Authorizer
-	prefixPartitionRead bool
+	exact  Authorizer
+	prefix Authorizer
 }
 
 func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
@@ -789,7 +787,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 		if err != nil {
 			return nil, err
 		}
-		authz.insertPartitionIntoRadix(partitionRule.Partition, nsAuthz, false, nsPolicy.anyReadAccess())
+		authz.insertPartitionIntoRadix(partitionRule.Partition, nsAuthz, false)
 	}
 
 	if !defaultInserted {
@@ -798,7 +796,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 			return nil, err
 		}
 
-		authz.insertPartitionIntoRadix(entConfig.GetDefaultPartitionName(), nsAuthz, false, policy.anyReadAccess())
+		authz.insertPartitionIntoRadix(entConfig.GetDefaultPartitionName(), nsAuthz, false)
 	}
 
 	for _, partitionRule := range policy.EnterprisePolicyRules.PartitionPrefixes {
@@ -815,7 +813,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 		if err != nil {
 			return nil, err
 		}
-		authz.insertPartitionIntoRadix(partitionRule.Partition, nsAuthz, true, nsPolicy.anyReadAccess())
+		authz.insertPartitionIntoRadix(partitionRule.Partition, nsAuthz, true)
 	}
 
 	return authz, nil
@@ -843,7 +841,7 @@ func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact A
 	return exact, prefix
 }
 
-func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz Authorizer, prefix bool, partRead bool) {
+func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz Authorizer, prefix bool) {
 	var partLeaf *partitionAuthorizerRadixLeaf
 	leaf, found := p.partitions.Get(partition)
 	if found {
@@ -855,10 +853,8 @@ func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz A
 
 	if prefix {
 		partLeaf.prefix = authz
-		partLeaf.prefixPartitionRead = partRead
 	} else {
 		partLeaf.exact = authz
-		partLeaf.exactPartitionRead = partRead
 	}
 }
 

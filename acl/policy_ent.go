@@ -179,7 +179,7 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 			return fmt.Errorf("Invalid Partition name prefix %q", p.Partition)
 		}
 	} else {
-		if !IsValidNamespace(p.Partition) {
+		if !IsValidTenancyName(p.Partition) {
 			return fmt.Errorf("Invalid Partition name %q is not a valid DNS hostname", p.Partition)
 		}
 	}
