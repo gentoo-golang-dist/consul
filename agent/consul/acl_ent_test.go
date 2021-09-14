@@ -4,8 +4,10 @@ package consul
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,189 +19,69 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 )
 
-func testIdentityForTokenEnterprise(token string) (bool, structs.ACLIdentity, error) {
-	switch token {
-	case "foo-token":
-		return true, &structs.ACLToken{
-			AccessorID: "a3b5ae84-708f-4502-b7d5-49914b73ea70",
-			SecretID:   "foo-token",
-			Policies: []structs.ACLTokenPolicyLink{
-				{
-					ID: "foo-policy",
-				},
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}, nil
-	case "bar-token":
-		return true, &structs.ACLToken{
-			AccessorID: "9beeb445-b6d2-4da5-9f80-05f33908fd2e",
-			SecretID:   "bar-token",
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "bar",
-				},
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
-		}, nil
-	case "baz-token":
-		return true, &structs.ACLToken{
-			AccessorID: "ed0d35a3-b8cb-4e20-bc96-d6051314a32a",
-			SecretID:   "baz-token",
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "baz",
-				},
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
-		}, nil
-	case "bazrole-token":
-		return true, &structs.ACLToken{
-			AccessorID: "8b750e6f-c566-476a-a7c9-6ebcd8b59e6e",
-			SecretID:   "bazrole-token",
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "bazrole",
-				},
-			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bazrole"},
-		}, nil
-	case "nsmanager":
-		return true, &structs.ACLToken{
-			AccessorID: "cbbb89de-9d25-48e2-b565-fcefd46ee438",
-			SecretID:   "nsmanager",
-			Policies: []structs.ACLTokenPolicyLink{
-				{
-					ID: "namespace-management",
-				},
-			},
-		}, nil
-	default:
-		return true, nil, acl.ErrNotFound
-	}
-}
-
-func testPolicyForIDEnterprise(policyID string) (bool, *structs.ACLPolicy, error) {
-	switch policyID {
-	case "foo-policy":
-		return true, &structs.ACLPolicy{
-			ID:             "foo-policy",
-			Name:           "foo-policy",
-			Description:    "foo-policy",
-			Rules:          `key_prefix "foo" { policy = "write" }`,
-			Syntax:         acl.SyntaxCurrent,
-			RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}, nil
-	case "ns-discovery-policy":
-		return true, &structs.ACLPolicy{
-			ID:          "ns-baz-policy",
-			Name:        "ns-baz-policy",
-			Description: "ns-baz-policy",
-			Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
-			Syntax:      acl.SyntaxCurrent,
-			RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-		}, nil
-	case "namespace-management":
-		return true, &structs.ACLPolicy{
-			ID:             "namespace-management",
-			Name:           "namespace-management",
-			Rules:          structs.ACLPolicyNamespaceManagement,
-			RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
-		}, nil
-	default:
-		return true, nil, acl.ErrNotFound
-	}
-}
-
-func testRoleForIDEnterprise(roleID string) (bool, *structs.ACLRole, error) {
-	switch roleID {
-	case "ns-discovery-role":
-		return true, &structs.ACLRole{
-			ID:          "ns-discovery-role",
-			Name:        "ns-discovery-role",
-			Description: "ns-discovery-role",
-			Policies: []structs.ACLRolePolicyLink{
-				{
-					ID: "ns-discovery-policy",
-				},
-			},
-			RaftIndex: structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-		}, nil
-	default:
-		return true, nil, acl.ErrNotFound
-	}
+func authContext(partition, namespace string) *acl.AuthorizerContext {
+	return &acl.AuthorizerContext{Partition: partition, Namespace: namespace}
 }
 
 type EnterpriseACLResolverTestDelegate struct {
 	localNamespaces    bool
 	namespaceCached    bool
 	namespaceResolveFn func(*pbnamespace.NamespaceReadRequest, *pbnamespace.NamespaceResponse) error
+
+	// testNamespaces is used by plainNamespaceReadFn if not nil
+	testNamespaces map[structs.EnterpriseMeta]*pbnamespace.Namespace
 }
 
-func testNamespaceForName(name string) (bool, *pbnamespace.Namespace, error) {
-	switch name {
-	// normal namespace with no ACL policies
-	case "foo":
-		return true, &pbnamespace.Namespace{
+func (d *EnterpriseACLResolverTestDelegate) UseTestLocalData(data []interface{}) {
+	d.testNamespaces = make(map[structs.EnterpriseMeta]*pbnamespace.Namespace)
+
+	insertedDoubleDefault := false
+	for _, item := range data {
+		switch x := item.(type) {
+		case *pbnamespace.Namespace:
+			em := structs.NewEnterpriseMetaWithPartition(x.Partition, x.Name)
+			em.Normalize()
+			d.testNamespaces[em] = x
+			if em.PartitionOrDefault() == pbpartition.DefaultName &&
+				em.NamespaceOrDefault() == pbnamespace.DefaultName {
+				insertedDoubleDefault = true
+			}
+		case string:
+			parts := strings.SplitN(x, ":", 3)
+			switch parts[0] {
+			case "namespace-not-found":
+				em := structs.NewEnterpriseMetaWithPartition(parts[1], parts[2])
+				em.Normalize()
+				d.testNamespaces[em] = nil
+			default:
+				panic(fmt.Sprintf("unexpected string prefix on %q", x))
+			}
+		default:
+			panic(fmt.Sprintf("unexpected data type: %T", item))
+		}
+	}
+
+	if !insertedDoubleDefault {
+		em := structs.NewEnterpriseMetaWithPartition("default", "default")
+		em.Normalize()
+		d.testNamespaces[em] = &pbnamespace.Namespace{
+			Partition:   "default",
 			Name:        "foo",
 			CreateIndex: 1,
 			ModifyIndex: 2,
-		}, nil
-	// present but deleted
-	case "bar":
-		// it's the delegate's responsibility to translate the deleted namespaces
-		// into a not found error
-		return true, nil, acl.ErrNotFound
-	// has policy defaults
-	case "baz":
-		return true, &pbnamespace.Namespace{
-			Name: "baz",
-			ACLs: &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
-					{
-						ID: "ns-discovery-policy",
-					},
-				},
-			},
-			CreateIndex: 1,
-			ModifyIndex: 2,
-		}, nil
-	case "bazrole":
-		return true, &pbnamespace.Namespace{
-			Name: "baz",
-			ACLs: &pbnamespace.NamespaceACLConfig{
-				RoleDefaults: []pbacl.ACLLink{
-					{
-						ID: "ns-discovery-role",
-					},
-				},
-			},
-			CreateIndex: 1,
-			ModifyIndex: 2,
-		}, nil
-	case "default":
-		return true, &pbnamespace.Namespace{
-			Name: "default",
-			ACLs: &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
-					{
-						ID: "ns-discovery-policy",
-					},
-				},
-			},
-			CreateIndex: 1,
-			ModifyIndex: 2,
-		}, nil
-	default:
-		return true, nil, acl.ErrNotFound
+		}
 	}
+}
+
+func (d *EnterpriseACLResolverTestDelegate) UseDefaultData() {
+	d.testNamespaces = nil
 }
 
 func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
@@ -207,7 +89,20 @@ func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(entMeta *
 		return false, nil, nil
 	}
 
-	return testNamespaceForName(entMeta.NamespaceOrDefault())
+	if d.testNamespaces != nil {
+		entMeta.Normalize()
+		if ns, ok := d.testNamespaces[*entMeta]; ok {
+			if ns != nil {
+				return true, ns, nil
+			}
+		}
+	}
+
+	// Pretend like they're ALL deleted.
+	//
+	// it's the delegate's responsibility to translate the deleted namespaces
+	// into a not found error
+	return true, nil, acl.ErrNotFound
 }
 
 func (_ *EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool {
@@ -226,7 +121,8 @@ func (d *EnterpriseACLResolverTestDelegate) RPC(method string, args interface{},
 		req := args.(*pbnamespace.NamespaceReadRequest)
 		if req.Name == pbnamespace.DefaultName {
 			resp.Namespace = &pbnamespace.Namespace{
-				Name: pbnamespace.DefaultName,
+				Partition: pbpartition.DefaultName,
+				Name:      pbnamespace.DefaultName,
 			}
 		} else {
 			resp.Namespace = nil
@@ -253,11 +149,18 @@ func (d *EnterpriseACLResolverTestDelegate) defaultNamespaceReadFn(errAfterCache
 }
 
 func (d *EnterpriseACLResolverTestDelegate) plainNamespaceReadFn(args *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
-	_, ns, err := testNamespaceForName(args.Name)
-	if ns != nil {
-		reply.Namespace = ns
+	if d.testNamespaces != nil {
+		entMeta := structs.NewEnterpriseMetaWithPartition(args.Partition, args.Name)
+		entMeta.Normalize()
+		if ns := d.testNamespaces[entMeta]; ns != nil {
+			reply.Namespace = ns
+			return nil
+		}
 	}
-	return err
+	// Pretend like they're ALL deleted.
+	// it's the delegate's responsibility to translate the deleted namespaces
+	// into a not found error
+	return acl.ErrNotFound
 }
 
 func TestACLResolver_Enterprise_LocalNamespaces(t *testing.T) {
@@ -265,13 +168,15 @@ func TestACLResolver_Enterprise_LocalNamespaces(t *testing.T) {
 	t.Parallel()
 
 	delegate := &ACLResolverTestDelegate{
-		enabled:                           true,
-		datacenter:                        "dc1",
-		legacy:                            false,
-		localTokens:                       true,
-		localPolicies:                     true,
-		localRoles:                        true,
-		EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{localNamespaces: true},
+		enabled:       true,
+		datacenter:    "dc1",
+		legacy:        false,
+		localTokens:   true,
+		localPolicies: true,
+		localRoles:    true,
+		EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
+			localNamespaces: true,
+		},
 	}
 
 	testACLResolver_enterprise_variousTokens(t, delegate)
@@ -297,8 +202,15 @@ func TestACLResolver_Enterprise_RemoteNamespaces(t *testing.T) {
 	testACLResolver_enterprise_variousTokens(t, delegate)
 }
 
+// TODO(rb): switch all of acl_test.go to use delegate.UseTestLocalData(nil)
+// and delete the weird global functions.
+
 func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolverTestDelegate) {
 	t.Helper()
+
+	// Make this test easier to understand by isolating the data used for the
+	// test in this function.
+	delegate.UseTestLocalData(nil)
 
 	r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 		config.Config.ACLTokenTTL = 600 * time.Second
@@ -324,6 +236,33 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 	}
 
 	runTwiceAndReset("Deleted Namespace", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "9beeb445-b6d2-4da5-9f80-05f33908fd2e",
+				SecretID:   "bar-token",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{ServiceName: "bar"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+		})
+		authz, err := r.ResolveToken("bar-token")
+		require.Nil(t, authz)
+		require.Error(t, err)
+		require.True(t, acl.IsErrNotFound(err))
+	})
+
+	runTwiceAndReset("Deleted Partition", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "9beeb445-b6d2-4da5-9f80-05f33908fd2e",
+				SecretID:   "bar-token",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{ServiceName: "bar"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "bar", Namespace: "default"},
+			},
+		})
 		authz, err := r.ResolveToken("bar-token")
 		require.Nil(t, authz)
 		require.Error(t, err)
@@ -331,53 +270,369 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 	})
 
 	runTwiceAndReset("No Default ACLs", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "a3b5ae84-708f-4502-b7d5-49914b73ea70",
+				SecretID:   "foo-token",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: "foo-policy"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			&structs.ACLPolicy{
+				ID:             "foo-policy",
+				Name:           "foo-policy",
+				Description:    "foo-policy",
+				Rules:          `key_prefix "foo" { policy = "write" }`,
+				Syntax:         acl.SyntaxCurrent,
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			&pbnamespace.Namespace{
+				Partition:   "default",
+				Name:        "foo",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "bar"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", authContext("", "bar")))
+	})
+
+	runTwiceAndReset("No Default ACLs in Partition", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "a3b5ae84-708f-4502-b7d5-49914b73ea70",
+				SecretID:   "foo-token",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: "foo-policy"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
+			},
+			&structs.ACLPolicy{
+				ID:             "foo-policy",
+				Name:           "foo-policy",
+				Description:    "foo-policy",
+				Rules:          `key_prefix "foo" { policy = "write" }`,
+				Syntax:         acl.SyntaxCurrent,
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
+			},
+			&pbnamespace.Namespace{
+				Partition:   "blah",
+				Name:        "bar",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
+		authz, err := r.ResolveToken("foo-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", authContext("blah", "bar")))
+		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", authContext("blah", "other")))
+		// default partition isn't touched
+		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", authContext("", "bar")))
+		require.Equal(t, acl.Deny, authz.KeyWrite("foo/bar", authContext("", "other")))
 	})
 
 	runTwiceAndReset("Default Policy", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "ed0d35a3-b8cb-4e20-bc96-d6051314a32a",
+				SecretID:   "baz-token",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{ServiceName: "baz"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+			},
+			&structs.ACLPolicy{
+				ID:          "ns-discovery-policy",
+				Name:        "ns-discovery-policy",
+				Description: "ns-discovery-policy",
+				Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
+				Syntax:      acl.SyntaxCurrent,
+				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+			&pbnamespace.Namespace{
+				Partition: "default",
+				Name:      "baz",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
+						{ID: "ns-discovery-policy"},
+					},
+				},
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
 		authz, err := r.ResolveToken("baz-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "baz"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("", "fake")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("", "baz")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("", "foo")))
+	})
+
+	runTwiceAndReset("Default Policy in Partition", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "ed0d35a3-b8cb-4e20-bc96-d6051314a32a",
+				SecretID:   "baz-token",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{ServiceName: "baz"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "baz"},
+			},
+			&structs.ACLPolicy{
+				ID:             "ns-discovery-policy",
+				Name:           "ns-discovery-policy",
+				Description:    "ns-discovery-policy",
+				Rules:          `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "default"},
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+			&pbnamespace.Namespace{
+				Partition: "blah",
+				Name:      "baz",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
+						{ID: "ns-discovery-policy"},
+					},
+				},
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
+		authz, err := r.ResolveToken("baz-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("blah", "fake")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("blah", "foo")))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("blah", "baz")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("blah", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("blah", "foo")))
+		// default partition isn't touched
+		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "fake")))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "baz")))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("", "foo")))
 	})
 
 	runTwiceAndReset("Default Role", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "8b750e6f-c566-476a-a7c9-6ebcd8b59e6e",
+				SecretID:   "bazrole-token",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{ServiceName: "bazrole"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+			},
+			&structs.ACLRole{
+				ID:          "ns-discovery-role",
+				Name:        "ns-discovery-role",
+				Description: "ns-discovery-role",
+				Policies: []structs.ACLRolePolicyLink{
+					{ID: "ns-discovery-policy"},
+				},
+				RaftIndex: structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+			&structs.ACLPolicy{
+				ID:          "ns-discovery-policy",
+				Name:        "ns-discovery-policy",
+				Description: "ns-discovery-policy",
+				Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
+				Syntax:      acl.SyntaxCurrent,
+				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+			&pbnamespace.Namespace{
+				Partition: "default",
+				Name:      "baz",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					RoleDefaults: []pbacl.ACLLink{
+						{ID: "ns-discovery-role"},
+					},
+				},
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
 		authz, err := r.ResolveToken("bazrole-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Allow, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
-		require.Equal(t, acl.Allow, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("", "fake")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("", "bazrole")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("", "bazrole")))
+	})
+
+	runTwiceAndReset("Default Role in Partition", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "8b750e6f-c566-476a-a7c9-6ebcd8b59e6e",
+				SecretID:   "bazrole-token",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{ServiceName: "bazrole"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "baz"},
+			},
+			&structs.ACLRole{
+				ID:          "ns-discovery-role",
+				Name:        "ns-discovery-role",
+				Description: "ns-discovery-role",
+				Policies: []structs.ACLRolePolicyLink{
+					{ID: "ns-discovery-policy"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "default"},
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+			&structs.ACLPolicy{
+				ID:             "ns-discovery-policy",
+				Name:           "ns-discovery-policy",
+				Description:    "ns-discovery-policy",
+				Rules:          `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "default"},
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+			&pbnamespace.Namespace{
+				Partition: "blah",
+				Name:      "baz",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					RoleDefaults: []pbacl.ACLLink{
+						{ID: "ns-discovery-role"},
+					},
+				},
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
+		authz, err := r.ResolveToken("bazrole-token")
+		require.NoError(t, err)
+		require.NotNil(t, authz)
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("blah", "fake")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("blah", "foo")))
+		require.Equal(t, acl.Allow, authz.NodeRead("node", authContext("blah", "bazrole")))
+		require.Equal(t, acl.Allow, authz.ServiceRead("service", authContext("blah", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("blah", "bazrole")))
+		// default partition isn't touched
+		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "fake")))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "bazrole")))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("", "bazrole")))
 	})
 
 	runTwiceAndReset("Anonymous", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "00000000-0000-0000-0000-000000000002",
+				SecretID:   anonymousToken,
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: "node-wr"},
+				},
+			},
+			&structs.ACLPolicy{
+				ID:          "node-wr",
+				Name:        "node-wr",
+				Description: "node-wr",
+				Rules:       `node_prefix "" { policy = "write"}`,
+				Syntax:      acl.SyntaxCurrent,
+				Datacenters: []string{"dc1"},
+				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+			},
+		})
 		identity, authz, err := r.ResolveTokenToIdentityAndAuthorizer("")
 		require.NoError(t, err)
 		// the policy assigned to the anon token should have operator read
-		require.Equal(t, acl.Allow, authz.NodeWrite("foo", &acl.AuthorizerContext{Namespace: "default"}), "Identity: %+v", identity)
+		require.Equal(t, acl.Allow, authz.NodeWrite("foo", authContext("", "default")), "Identity: %+v", identity)
 
 		// the defaults applied in the default namespace should not be used for the anonymous token
-		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "fake"}))
-		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.NodeRead("node", &acl.AuthorizerContext{Namespace: "bazrole"}))
-		require.Equal(t, acl.Deny, authz.ServiceRead("service", &acl.AuthorizerContext{Namespace: "foo"}))
-		require.Equal(t, acl.Deny, authz.KeyRead("key", &acl.AuthorizerContext{Namespace: "bazrole"}))
+		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "fake")))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "bazrole")))
+		require.Equal(t, acl.Deny, authz.ServiceRead("service", authContext("", "foo")))
+		require.Equal(t, acl.Deny, authz.KeyRead("key", authContext("", "bazrole")))
 	})
 
 	runTwiceAndReset("Namespace Manager", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "cbbb89de-9d25-48e2-b565-fcefd46ee438",
+				SecretID:   "nsmanager",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: "namespace-management"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			&structs.ACLPolicy{
+				ID:             "namespace-management",
+				Name:           "namespace-management",
+				Rules:          structs.ACLPolicyNamespaceManagement,
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			&pbnamespace.Namespace{
+				Partition:   "default",
+				Name:        "foo",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+			&pbnamespace.Namespace{
+				Partition:   "default",
+				Name:        "default",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
 		authz, err := r.ResolveToken("nsmanager")
 		require.NoError(t, err)
-		require.Equal(t, acl.Allow, authz.IntentionWrite("web", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.IntentionWrite("web", authContext("", "foo")))
+	})
+
+	runTwiceAndReset("Namespace Manager in Partition", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "cbbb89de-9d25-48e2-b565-fcefd46ee438",
+				SecretID:   "nsmanager",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: "namespace-management"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "foo"},
+			},
+			&structs.ACLPolicy{
+				ID:             "namespace-management",
+				Name:           "namespace-management",
+				Rules:          structs.ACLPolicyNamespaceManagement,
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "foo"},
+			},
+			&pbnamespace.Namespace{
+				Partition:   "blah",
+				Name:        "foo",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+			&pbnamespace.Namespace{
+				Partition:   "blah",
+				Name:        "default",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
+		authz, err := r.ResolveToken("nsmanager")
+		require.NoError(t, err)
+		require.Equal(t, acl.Allow, authz.IntentionWrite("web", authContext("blah", "foo")))
+		// default partition isn't touched
+		require.Equal(t, acl.Deny, authz.IntentionWrite("web", authContext("", "foo")))
 	})
 }
 
@@ -397,6 +652,34 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		}
 	}
 
+	insertTestData := func(delegate *ACLResolverTestDelegate) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "a3b5ae84-708f-4502-b7d5-49914b73ea70",
+				SecretID:   "foo-token",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: "foo-policy"},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			&structs.ACLPolicy{
+				ID:             "foo-policy",
+				Name:           "foo-policy",
+				Description:    "foo-policy",
+				Rules:          `key_prefix "foo" { policy = "write" }`,
+				Syntax:         acl.SyntaxCurrent,
+				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			},
+			&pbnamespace.Namespace{
+				Partition:   "default",
+				Name:        "foo",
+				CreateIndex: 1,
+				ModifyIndex: 2,
+			},
+		})
+	}
+
 	t.Run("Deny", func(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
@@ -412,6 +695,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 				},
 			},
 		}
+		insertTestData(delegate)
 
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "deny"
@@ -441,6 +725,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 				},
 			},
 		}
+		insertTestData(delegate)
 
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "allow"
@@ -466,6 +751,8 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 
 		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
 
+		insertTestData(delegate)
+
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "deny"
 			config.Config.ACLTokenTTL = 0
@@ -474,7 +761,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
@@ -482,7 +769,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz2)
 		require.NotEqual(t, authz, authz2)
-		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
@@ -499,6 +786,8 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 
 		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
 
+		insertTestData(delegate)
+
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "deny"
 			config.Config.ACLTokenTTL = 0
@@ -507,7 +796,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
@@ -515,7 +804,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz2)
 		require.NotEqual(t, authz, authz2)
-		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
@@ -532,6 +821,8 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 
 		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
 
+		insertTestData(delegate)
+
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "extend-cache"
 			config.Config.ACLTokenTTL = 0
@@ -540,7 +831,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
@@ -548,7 +839,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz)
 		verifyAuthorizerChain(t, authz, authz2)
-		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 	})
@@ -565,6 +856,8 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 
 		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(nil)
 
+		insertTestData(delegate)
+
 		r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
 			config.Config.ACLDownPolicy = "async-cache"
 			config.Config.ACLTokenTTL = 0
@@ -573,7 +866,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", authContext("", "foo")))
 
 		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
@@ -581,7 +874,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, authz)
 		verifyAuthorizerChain(t, authz, authz2)
-		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
+		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", authContext("", "foo")))
 
 		retry.Run(t, func(t *retry.R) {
 			authz3, err := r.ResolveToken("foo-token")

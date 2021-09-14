@@ -40,7 +40,7 @@ acl = "write"
 
 key_prefix "" {
 	policy = "write"
-}	
+}
 
 node_prefix "" {
 	# node policy is restricted to read within a namespace
@@ -59,18 +59,20 @@ service_prefix "" {
 	// aclPolicyTemplateServiceIdentity is the template used for synthesizing
 	// policies for service identities.
 	aclPolicyTemplateServiceIdentity = `
-namespace "%[1]s" {
-	service "%[2]s" {
-		policy = "write"
-	}
-	service "%[2]s-sidecar-proxy" {
-		policy = "write"
-	}
-	service_prefix "" {
-		policy = "read"
-	}
-	node_prefix "" {
-		policy = "read"
+partition "%[1]s" {
+	namespace "%[2]s" {
+		service "%[3]s" {
+			policy = "write"
+		}
+		service "%[3]s-sidecar-proxy" {
+			policy = "write"
+		}
+		service_prefix "" {
+			policy = "read"
+		}
+		node_prefix "" {
+			policy = "read"
+		}
 	}
 }`
 
@@ -88,15 +90,17 @@ namespace "%[1]s" {
 	// For enterprise the service:read permissions should be allowed
 	// for all namespaces in order for anti-entropy to work properly.
 	aclPolicyTemplateNodeIdentity = `
-namespace "default" {
-	node "%[1]s" {
-		policy = "write"
+partition "%[1]s" {
+	namespace "default" {
+		node "%[2]s" {
+			policy = "write"
+		}
 	}
-}
 
-namespace_prefix "" {
-	service_prefix "" {
-		policy = "read"
+	namespace_prefix "" {
+		service_prefix "" {
+			policy = "read"
+		}
 	}
 }
 `
@@ -140,7 +144,11 @@ func (authMeta *ACLAuthMethodEnterpriseMeta) ToEnterpriseMeta() *EnterpriseMeta 
 }
 
 func aclServiceIdentityRules(svc string, entMeta *EnterpriseMeta) string {
-	return fmt.Sprintf(aclPolicyTemplateServiceIdentity, entMeta.NamespaceOrDefault(), svc)
+	return fmt.Sprintf(aclPolicyTemplateServiceIdentity, entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), svc)
+}
+
+func aclNodeIdentityRules(node string, entMeta *EnterpriseMeta) string {
+	return fmt.Sprintf(aclPolicyTemplateNodeIdentity, entMeta.PartitionOrDefault(), node)
 }
 
 func (p *ACLPolicy) EnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
@@ -312,5 +320,6 @@ func (id *MSPTokenIdentity) IsLocal() bool {
 }
 
 func (id *MSPTokenIdentity) EnterpriseMetadata() *EnterpriseMeta {
+	// TODO(partitions): determine if this should change
 	return DefaultEnterpriseMetaInDefaultPartition()
 }

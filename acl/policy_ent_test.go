@@ -1481,7 +1481,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 	}
 }
 
-func TestIsValidNamespace(t *testing.T) {
+func TestIsValidTenancyName(t *testing.T) {
 	cases := map[string]bool{
 		"CrEaTeD":           true,
 		"created":           true,
@@ -1507,12 +1507,313 @@ func TestIsValidNamespace(t *testing.T) {
 
 	for name, expect := range cases {
 		t.Run(name, func(t *testing.T) {
-			t.Run("IsValidNamespace", func(t *testing.T) {
+			t.Run("IsValidTenancyName", func(t *testing.T) {
 				require.Equal(t, expect, IsValidTenancyName(name))
 			})
 			t.Run("IsValidTenancyNameOrWildcard", func(t *testing.T) {
 				require.Equal(t, expect, IsValidTenancyNameOrWildcard(name))
 			})
+		})
+	}
+}
+
+func TestEnterprise_DecodeRules(t *testing.T) {
+	type testcase struct {
+		partition string
+		namespace string
+		rules     string
+		expect    *Policy
+		// expectErr string
+	}
+	conf := &Config{
+		WildcardName: "*",
+		EnterpriseConfig: EnterpriseConfig{
+			DefaultNamespaceName:  "default",
+			WildcardNamespaceName: "*",
+			DefaultPartitionName:  "default",
+		},
+	}
+
+	run := func(t *testing.T, tc testcase) {
+		meta := &EnterprisePolicyMeta{
+			Partition: tc.partition,
+			Namespace: tc.namespace,
+		}
+
+		got, err := decodeRules(tc.rules, conf, meta)
+		require.NoError(t, err)
+		require.Equal(t, tc.expect, got)
+	}
+
+	cases := map[string]testcase{
+		"node-identity-synthetic-policy-ap-default-ns-default": {
+			partition: "default",
+			namespace: "default",
+			rules: `
+				partition "default" {
+					namespace "default" {
+						node "mynode" {
+							policy = "write"
+						}
+					}
+
+					namespace_prefix "" {
+						service_prefix "" {
+							policy = "read"
+						}
+					}
+				} `,
+			expect: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{{
+						Partition: "default",
+						Namespaces: []*NamespaceRule{{
+							Namespace: "default",
+							PolicyRules: PolicyRules{
+								Nodes: []*NodeRule{{
+									Name: "mynode", Policy: "write",
+								}},
+							},
+						}},
+						NamespacePrefixes: []*NamespaceRule{{
+							Namespace: "",
+							PolicyRules: PolicyRules{
+								ServicePrefixes: []*ServiceRule{{
+									Name: "", Policy: "read",
+								}},
+							},
+						}},
+					}},
+				},
+			},
+		},
+		"service-identity-synthetic-policy-ap-implicit-ns-implicit-OSS": {
+			partition: "default",
+			namespace: "default",
+			rules: `
+				service "service2" {
+					policy = "write"
+				}
+				service "service2-sidecar-proxy" {
+					policy = "write"
+				}
+				service_prefix "" {
+					policy = "read"
+				}
+				node_prefix "" {
+					policy = "read"
+				} `,
+			expect: &Policy{
+				PolicyRules: PolicyRules{
+					NodePrefixes: []*NodeRule{{
+						Name: "", Policy: "read",
+					}},
+					Services: []*ServiceRule{
+						{Name: "service2", Policy: "write"},
+						{Name: "service2-sidecar-proxy", Policy: "write"},
+					},
+					ServicePrefixes: []*ServiceRule{{
+						Name: "", Policy: "read",
+					}},
+				},
+			},
+		},
+		"service-identity-synthetic-policy-ap-implicit-and-not-default-ns-implicit": {
+			partition: "bar",
+			namespace: "default",
+			rules: `
+				service "service2" {
+					policy = "write"
+				}
+				service "service2-sidecar-proxy" {
+					policy = "write"
+				}
+				service_prefix "" {
+					policy = "read"
+				}
+				node_prefix "" {
+					policy = "read"
+				} `,
+			expect: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{{
+						Partition: "bar",
+						PolicyRules: PolicyRules{
+							NodePrefixes: []*NodeRule{{
+								Name: "", Policy: "read",
+							}},
+							Services: []*ServiceRule{
+								{Name: "service2", Policy: "write"},
+								{Name: "service2-sidecar-proxy", Policy: "write"},
+							},
+							ServicePrefixes: []*ServiceRule{{
+								Name: "", Policy: "read",
+							}},
+						},
+					}},
+				},
+			},
+		},
+		"service-identity-synthetic-policy-ap-implicit-ns-implicit-and-not-default": {
+			partition: "default",
+			namespace: "foo",
+			rules: `
+				service "service2" {
+					policy = "write"
+				}
+				service "service2-sidecar-proxy" {
+					policy = "write"
+				}
+				service_prefix "" {
+					policy = "read"
+				}
+				node_prefix "" {
+					policy = "read"
+				} `,
+			expect: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Namespaces: []*NamespaceRule{{
+						Namespace: "foo",
+						PolicyRules: PolicyRules{
+							NodePrefixes: []*NodeRule{{
+								Name: "", Policy: "read",
+							}},
+							Services: []*ServiceRule{
+								{Name: "service2", Policy: "write"},
+								{Name: "service2-sidecar-proxy", Policy: "write"},
+							},
+							ServicePrefixes: []*ServiceRule{{
+								Name: "", Policy: "read",
+							}},
+						},
+					}},
+				},
+			},
+		},
+		"service-identity-synthetic-policy-ap-implicit-and-not-defaultns-implicit-and-not-default": {
+			partition: "bar",
+			namespace: "foo",
+			rules: `
+				service "service2" {
+					policy = "write"
+				}
+				service "service2-sidecar-proxy" {
+					policy = "write"
+				}
+				service_prefix "" {
+					policy = "read"
+				}
+				node_prefix "" {
+					policy = "read"
+				} `,
+			expect: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{{
+						Partition: "bar",
+						Namespaces: []*NamespaceRule{{
+							Namespace: "foo",
+							PolicyRules: PolicyRules{
+								NodePrefixes: []*NodeRule{{
+									Name: "", Policy: "read",
+								}},
+								Services: []*ServiceRule{
+									{Name: "service2", Policy: "write"},
+									{Name: "service2-sidecar-proxy", Policy: "write"},
+								},
+								ServicePrefixes: []*ServiceRule{{
+									Name: "", Policy: "read",
+								}},
+							},
+						}},
+					}},
+				},
+			},
+		},
+		"service-identity-synthetic-policy-ap-implicit-ns-default-pre-1.11": {
+			partition: "default",
+			namespace: "default",
+			rules: `
+				namespace "default" {
+					service "service2" {
+						policy = "write"
+					}
+					service "service2-sidecar-proxy" {
+						policy = "write"
+					}
+					service_prefix "" {
+						policy = "read"
+					}
+					node_prefix "" {
+						policy = "read"
+					}
+				} `,
+			expect: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Namespaces: []*NamespaceRule{{
+						Namespace: "default",
+						PolicyRules: PolicyRules{
+							NodePrefixes: []*NodeRule{{
+								Name: "", Policy: "read",
+							}},
+							Services: []*ServiceRule{
+								{Name: "service2", Policy: "write"},
+								{Name: "service2-sidecar-proxy", Policy: "write"},
+							},
+							ServicePrefixes: []*ServiceRule{{
+								Name: "", Policy: "read",
+							}},
+						},
+					}},
+				},
+			},
+		},
+		"service-identity-synthetic-policy-ap-default-ns-default": {
+			partition: "default",
+			namespace: "default",
+			rules: `
+				partition "default" {
+					namespace "default" {
+						service "service2" {
+							policy = "write"
+						}
+						service "service2-sidecar-proxy" {
+							policy = "write"
+						}
+						service_prefix "" {
+							policy = "read"
+						}
+						node_prefix "" {
+							policy = "read"
+						}
+					}
+				} `,
+			expect: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{{
+						Partition: "default",
+						Namespaces: []*NamespaceRule{{
+							Namespace: "default",
+							PolicyRules: PolicyRules{
+								NodePrefixes: []*NodeRule{{
+									Name: "", Policy: "read",
+								}},
+								Services: []*ServiceRule{
+									{Name: "service2", Policy: "write"},
+									{Name: "service2-sidecar-proxy", Policy: "write"},
+								},
+								ServicePrefixes: []*ServiceRule{{
+									Name: "", Policy: "read",
+								}},
+							},
+						}},
+					}},
+				},
+			},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
 		})
 	}
 }
