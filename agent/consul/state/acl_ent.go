@@ -340,6 +340,11 @@ func aclTokenDeleteWithToken(tx WriteTxn, token *structs.ACLToken, idx uint64) e
 	}
 
 	// update the overall acl-tokens index
+	if err := indexUpdateMaxTxn(tx, idx, tableACLTokens); err != nil {
+		return fmt.Errorf("failed updating acl tokens index: %v", err)
+	}
+
+	// update the partitioned acl-tokens index
 	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexName(tableACLTokens, token.EnterpriseMetadata())); err != nil {
 		return fmt.Errorf("failed updating acl tokens index: %v", err)
 	}
@@ -449,6 +454,11 @@ func aclRoleDeleteWithRole(tx WriteTxn, role *structs.ACLRole, idx uint64) error
 	// remove the role
 	if err := tx.Delete(tableACLRoles, role); err != nil {
 		return fmt.Errorf("failed deleting acl role: %v", err)
+	}
+
+	// update the overall acl-roles index
+	if err := indexUpdateMaxTxn(tx, idx, tableACLRoles); err != nil {
+		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
 	// update the overall acl-roles index
@@ -599,6 +609,11 @@ func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx
 	}
 
 	// update the overall acl-binding-rules index
+	if err := indexUpdateMaxTxn(tx, idx, tableACLBindingRules); err != nil {
+		return fmt.Errorf("failed updating acl binding rules index: %v", err)
+	}
+
+	// update the per partition acl-binding-rules index
 	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexName(tableACLBindingRules, &rule.EnterpriseMeta)); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
