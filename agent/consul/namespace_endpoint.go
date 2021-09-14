@@ -159,12 +159,12 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	if req.Namespace.ACLs != nil {
 		// This enterprise meta must reference the default namespace because it is used to fetch policies and roles by name.
 		// The query can't be done in the request namespace because that namespace doesn't exist yet.
-		entMeta := structs.DefaultEnterpriseMetaInPartition(req.Namespace.Partition)
+		validMeta := structs.DefaultEnterpriseMetaInPartition(req.Namespace.Partition)
 
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
-			_, policy, err := store.ACLPolicyGetByName(nil, name, entMeta)
+			_, policy, err := store.ACLPolicyGetByName(nil, name, validMeta)
 			if err != nil {
-				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
+				return "", fmt.Errorf("Error looking up policy for name %q: %v", name, err)
 			}
 
 			if policy == nil {
@@ -174,16 +174,38 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			return policy.ID, nil
 		})
 
+		// Ensure that the policies referenced by ID exist in the default namespace of the request partition.
+		// This prevents namespaces from referencing policies that exist in other non-default namespaces or other partitions.
+		for _, policy := range defaultPolicies {
+			_, existing, err := store.ACLPolicyGetByID(nil, policy.ID, nil)
+			if err != nil {
+				return fmt.Errorf("Error looking up policy with id %q: %v", policy.ID, err)
+			}
+			if existing == nil {
+				return fmt.Errorf("ACL Policy ID %q does not exist", policy.ID)
+			}
+			if !existing.EnterpriseMeta.IsSame(validMeta) {
+				return fmt.Errorf(
+					`Namespace "%s/%s" cannot reference ACL Policy ID %q in distinct partition/namespace: "%s/%s"`,
+					req.Namespace.Partition, req.Namespace.Name,
+					policy.ID,
+					existing.Partition, existing.Namespace,
+				)
+			}
+		}
+
 		if err != nil {
 			return fmt.Errorf("Failed to resolve a default policy linked by name: %v", err)
 		}
 
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
 
+		// Ensure that the roles referenced by ID exist in the default namespace of the request partition.
+		// This prevents namespaces from referencing roles that exist in other non-default namespaces or other partitions.
 		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
-			_, role, err := store.ACLRoleGetByName(nil, name, entMeta)
+			_, role, err := store.ACLRoleGetByName(nil, name, validMeta)
 			if err != nil {
-				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
+				return "", fmt.Errorf("Error looking up role for name %q: %v", name, err)
 			}
 
 			if role == nil {
@@ -192,6 +214,23 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 			return role.ID, nil
 		})
+		for _, role := range defaultRoles {
+			_, existing, err := store.ACLRoleGetByID(nil, role.ID, nil)
+			if err != nil {
+				return fmt.Errorf("Error looking up role with id %q: %v", role.ID, err)
+			}
+			if existing == nil {
+				return fmt.Errorf("ACL Role ID %q does not exist", role.ID)
+			}
+			if !existing.EnterpriseMeta.IsSame(validMeta) {
+				return fmt.Errorf(
+					`Namespace "%s/%s" cannot reference ACL Role ID %q in distinct partition/namespace: "%s/%s"`,
+					req.Namespace.Partition, req.Namespace.Name,
+					role.ID,
+					existing.Partition, existing.Namespace,
+				)
+			}
+		}
 
 		if err != nil {
 			return fmt.Errorf("Failed to resolve a default role linked by name: %v", err)

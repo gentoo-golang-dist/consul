@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"fmt"
 	"net/rpc"
 	"os"
 	"testing"
@@ -574,7 +575,7 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
 	insertTestPartitionedNamespaces(t, s1, codec)
 
-	t.Run("ACL Links", func(t *testing.T) {
+	t.Run("Valid ACL Links", func(t *testing.T) {
 		metas := []structs.EnterpriseMeta{
 			structs.NewEnterpriseMetaWithPartition("west", "foo"),
 			structs.NewEnterpriseMetaWithPartition("east", "foo"),
@@ -616,6 +617,122 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 			}
 			require.Equal(t, expectRoles, ns.ACLs.RoleDefaults)
 		}
+	})
+
+	t.Run("Invalid ACL Links - Policy references other non-default namespace", func(t *testing.T) {
+		policyReq := structs.ACLPolicyBatchSetRequest{
+			Policies: structs.ACLPolicies{
+				&structs.ACLPolicy{
+					ID:             testPolicyACLWriteID,
+					Name:           "test-policy",
+					Rules:          `acl = "write"`,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "west", Namespace: "foo"},
+				},
+			},
+		}
+		respRaw, err := s1.raftApplyMsgpack(structs.ACLPolicySetRequestType, &policyReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				// Does not match "foo"
+				Name: "my-ns",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{{ID: testPolicyACLWriteID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err = msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/my-ns" cannot reference ACL Policy ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Invalid ACL Links - Policy references other non-default namespace", func(t *testing.T) {
+		roleID := "a71f840a-00ab-4fe5-90ba-120a1d8e51d2"
+
+		roleReq := structs.ACLRoleBatchSetRequest{
+			Roles: structs.ACLRoles{
+				&structs.ACLRole{
+					Name: "test-role",
+					ID:   roleID,
+					Policies: []structs.ACLRolePolicyLink{
+						{
+							ID: testPolicyACLWriteID,
+						},
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "west", Namespace: "foo"},
+				},
+			},
+		}
+		respRaw, err := s1.raftApplyMsgpack(structs.ACLRoleSetRequestType, &roleReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				// Does not match "foo"
+				Name: "my-ns",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					RoleDefaults: []pbacl.ACLLink{{ID: roleID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err = msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/my-ns" cannot reference ACL Role ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Invalid ACL Links - Policy references other partition", func(t *testing.T) {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:      "foo",
+				Partition: "default",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					// ID exists in partition "west"
+					PolicyDefaults: []pbacl.ACLLink{{ID: testPolicyWestID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/foo" cannot reference ACL Policy ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Invalid ACL Links - Role references other partition", func(t *testing.T) {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:      "foo",
+				Partition: "default",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					// ID exists in partition "west"
+					RoleDefaults: []pbacl.ACLLink{{ID: testRoleWestID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/foo" cannot reference ACL Role ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
 	})
 
 	t.Run("Delete", func(t *testing.T) {
