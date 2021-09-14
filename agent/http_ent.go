@@ -110,9 +110,6 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *structs.En
 	if meta.Partition == pbpartition.WildcardName {
 		return BadRequestError{Reason: "Cannot use a wildcard partition with this endpoint"}
 	}
-	if meta.PartitionOrEmpty() == "" && s.agent != nil && s.agent.agentEnterpriseMeta() != nil {
-		meta.Partition = s.agent.agentEnterpriseMeta().PartitionOrDefault()
-	}
 	return nil
 }
 

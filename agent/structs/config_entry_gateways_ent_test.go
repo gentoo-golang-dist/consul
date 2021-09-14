@@ -152,7 +152,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Services[0].Partition: "other" does not match current partition "default"`,
+			validateErr: `services[0]: config-entry in partition "default" can not reference services in partition "other"`,
 		},
 		"named partition can have listeners in that partition": {
 			entry: &IngressGatewayConfigEntry{
@@ -203,7 +203,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Services[0].Partition: "random" does not match current partition "other"`,
+			validateErr: `services[0]: config-entry in partition "other" can not reference services in partition "random"`,
 		},
 		// ===== NAMESPACES =====
 		"normalize: empty service and entry namespaces default to default namespace": {
@@ -479,7 +479,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Partition: "other" does not match current partition "default"`,
+			validateErr: `config-entry in partition "default" can not reference services in partition "other"`,
 		},
 		"named partition can have services in that partition": {
 			entry: &TerminatingGatewayConfigEntry{
@@ -514,7 +514,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `Partition: "random" does not match current partition "other"`,
+			validateErr: `config-entry in partition "other" can not reference services in partition "random"`,
 		},
 		// ===== NAMESPACES =====
 		"normalize: empty service and entry namespaces default to default namespace": {
