@@ -361,7 +361,7 @@ func TestStatusHandlerUpdateStatusAfterConsecutiveChecksThresholdIsReached_Enter
 	cid := entCheckID("foo")
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 2, 3, 0)
+	statusHandler := NewStatusHandler(notif, logger, 2, 3, 3)
 
 	// Set the initial status to passing after a single success
 	statusHandler.updateCheck(cid, api.HealthPassing, "bar")
@@ -403,7 +403,7 @@ func TestStatusHandlerResetCountersOnNonIdenticalsConsecutiveChecks_Enterprise(t
 	cid := entCheckID("foo")
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 2, 3, 0)
+	statusHandler := NewStatusHandler(notif, logger, 2, 3, 3)
 
 	// Set the initial status to passing after a single success
 	statusHandler.updateCheck(cid, api.HealthPassing, "bar")
