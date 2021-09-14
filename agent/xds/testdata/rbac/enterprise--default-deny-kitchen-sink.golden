@@ -60,6 +60,18 @@
               }
             },
             {
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {
+
+                    },
+                    "regex": "^spiffe://[^/]+/ap/other/ns/two/dc/[^/]+/svc/cron$"
+                  }
+                }
+              }
+            },
+            {
               "andIds": {
                 "ids": [
                   {

@@ -8,29 +8,43 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/structs"
+	envoy_rbac_v3 "github.com/envoyproxy/go-control-plane/envoy/config/rbac/v3"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
-	testIntention := func(t *testing.T, srcNS, src, dstNS, dst string, action structs.IntentionAction) *structs.Intention {
+	type ixnOpts struct {
+		srcAP, srcNS, src string
+		action            structs.IntentionAction
+	}
+	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
 		t.Helper()
 		ixn := structs.TestIntention(t)
-		ixn.SourceNS = srcNS
-		ixn.SourceName = src
-		ixn.DestinationNS = dstNS
-		ixn.DestinationName = dst
-		ixn.Action = action
+		ixn.SourcePartition = opts.srcAP
+		ixn.SourceNS = opts.srcNS
+		ixn.SourceName = opts.src
+		ixn.Action = opts.action
+
+		// Destination is hardcoded, since RBAC rules are generated for a single destination
+		ixn.DestinationPartition = "default"
+		ixn.DestinationNS = "default"
+		ixn.DestinationName = "api"
+
 		//nolint:staticcheck
 		ixn.UpdatePrecedence()
 		return ixn
 	}
-	testSourceIntention := func(srcNS, src string, action structs.IntentionAction, perms ...*structs.IntentionPermission) *structs.Intention {
-		return testIntention(t, srcNS, src, "default", "api", action)
+	testSourceIntention := func(opts ixnOpts) *structs.Intention {
+		return testIntention(t, opts)
 	}
-	testSourcePermIntention := func(srcNS, src string, perms ...*structs.IntentionPermission) *structs.Intention {
-		ixn := testIntention(t, srcNS, src, "default", "api", "")
+	testSourcePermIntention := func(opts ixnOpts, perms ...*structs.IntentionPermission) *structs.Intention {
+		ixn := testIntention(t, opts)
 		ixn.Permissions = perms
 		return ixn
 	}
@@ -48,89 +62,281 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		"default-deny-double-wildcard-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("*", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-double-wildcard-deny": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourceIntention("*", "*", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-one-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("default", "web", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-one-deny": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourceIntention("default", "web", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-one-allow-namespaced": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("foo", "web", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "foo", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-allow-one-deny-namespaced": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourceIntention("foo", "web", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "foo", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+			),
+		},
+		"default-deny-one-allow-partitioned": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-one-deny-partitioned": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+			),
+		},
+		"default-deny-allow-three-partitioned": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				// Expect principals:
+				// - west/foo/*
+				// - east/*/*
+				// - west/*/* AND NOT west/foo/*
+				// First principal is NOT'ed since they share a source partition and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "west".
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "east", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-deny-three-partitioned": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				// Expect principals:
+				// - west/foo/*
+				// - east/*/*
+				// - west/*/* AND NOT west/foo/*
+				// First principal is NOT'ed since they share a source partition and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "west".
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "east", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-deny-allow-deny-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourceIntention("default", "web", structs.IntentionActionAllow),
-				testSourceIntention("default", "*", structs.IntentionActionDeny),
-				testSourceIntention("*", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "default", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-deny-kitchen-sink": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
 				// (double exact) 2 sets of 3 that have inverted logic in both namespaces
-				testSourceIntention("one", "web", structs.IntentionActionAllow),
-				testSourceIntention("one", "unsafe", structs.IntentionActionDeny),
-				testSourceIntention("one", "cron", structs.IntentionActionAllow),
-				testSourceIntention("two", "web", structs.IntentionActionDeny),
-				testSourceIntention("two", "unsafe", structs.IntentionActionAllow),
-				testSourceIntention("two", "cron", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "unsafe",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "one", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "unsafe",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "two", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+
 				// (wild name)
-				testSourceIntention("wild-a", "foo", structs.IntentionActionAllow),
-				testSourceIntention("wild-a", "*", structs.IntentionActionDeny),
-				testSourceIntention("wild-b", "bar", structs.IntentionActionDeny),
-				testSourceIntention("wild-b", "*", structs.IntentionActionAllow),
-				// and we invert the default-ness of the whole thing
-				testSourceIntention("*", "*", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "foo",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "bar",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+
+				// and we invert the default-ness of the whole thing in the default partition
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+
+				// wildcard deny in other partition should be flattened into default deny
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
 			),
 		},
 		"default-allow-kitchen-sink": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
 				// (double exact) 2 sets of 3 that have inverted logic in both namespaces
-				testSourceIntention("one", "web", structs.IntentionActionDeny),
-				testSourceIntention("one", "unsafe", structs.IntentionActionAllow),
-				testSourceIntention("one", "cron", structs.IntentionActionDeny),
-				testSourceIntention("two", "web", structs.IntentionActionAllow),
-				testSourceIntention("two", "unsafe", structs.IntentionActionDeny),
-				testSourceIntention("two", "cron", structs.IntentionActionAllow),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "unsafe",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "one", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "unsafe",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "two", src: "cron",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "two", src: "cron",
+					action: structs.IntentionActionDeny,
+				}),
+
 				// (wild name)
-				testSourceIntention("wild-a", "foo", structs.IntentionActionDeny),
-				testSourceIntention("wild-a", "*", structs.IntentionActionAllow),
-				testSourceIntention("wild-b", "bar", structs.IntentionActionAllow),
-				testSourceIntention("wild-b", "*", structs.IntentionActionDeny),
-				// and we invert the default-ness of the whole thing
-				testSourceIntention("*", "*", structs.IntentionActionDeny),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "foo",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-a", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "bar",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcNS: "wild-b", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+
+				// and we invert the default-ness of the whole thing in the default partition
+				testSourceIntention(ixnOpts{
+					srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+
+				// wildcard allow in other partition should be flattened into default allow
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
 			),
 		},
 		"default-deny-single-intention-with-kitchen-sink-perms": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
-				testSourcePermIntention("one", "web",
+				testSourcePermIntention(
+					ixnOpts{
+						srcNS: "one", src: "web",
+					},
 					&structs.IntentionPermission{
 						Action: structs.IntentionActionDeny,
 						HTTP: &structs.IntentionHTTPPermission{
@@ -173,7 +379,10 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		"default-allow-single-intention-with-kitchen-sink-perms": {
 			intentionDefaultAllow: true,
 			intentions: sorted(
-				testSourcePermIntention("one", "web",
+				testSourcePermIntention(
+					ixnOpts{
+						srcNS: "one", src: "web",
+					},
 					&structs.IntentionPermission{
 						Action: structs.IntentionActionAllow,
 						HTTP: &structs.IntentionHTTPPermission{
@@ -239,13 +448,24 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 }
 
 func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
-	testIntention := func(t *testing.T, srcNS, src, dstNS, dst string) *structs.Intention {
+	type ixnOpts struct {
+		srcAP string
+		srcNS string
+		src   string
+		dstAP string
+		dstNS string
+		dst   string
+	}
+	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
 		t.Helper()
 		ixn := structs.TestIntention(t)
-		ixn.SourceNS = srcNS
-		ixn.SourceName = src
-		ixn.DestinationNS = dstNS
-		ixn.DestinationName = dst
+		ixn.SourcePartition = opts.srcAP
+		ixn.SourceNS = opts.srcNS
+		ixn.SourceName = opts.src
+		ixn.DestinationPartition = opts.dstAP
+		ixn.DestinationNS = opts.dstNS
+		ixn.DestinationName = opts.dst
+
 		//nolint:staticcheck
 		ixn.UpdatePrecedence()
 		return ixn
@@ -261,71 +481,178 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 		expect structs.Intentions
 	}{
 		"empty": {},
-		"one": {
+		"single intentions are not filtered": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcNS: "one", src: "*",
+					dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcNS: "one", src: "*",
+					dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with no match, same source namespace": {
+		"two with no source match, same source namespace and partition": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "one", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "one", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with no match, diff source namespace": {
+		"two with no source match, diff source namespace": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "two", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "two", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "two", "bar", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "two", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with match, service wildcard": {
+		"two with no source match, diff source partition": {
 			in: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "one", "*", "two", "foo"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 		},
-		"two with match, namespace wildcard": {
+		"two with source match, service wildcard": {
 			in: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "*", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
 			),
 		},
-		"three with one match": {
+		"two with source match, namespace wildcard": {
 			in: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "*", "*", "two", "*"),
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "one", "*", "two", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
 			),
 		},
-		"three with two matches": {
+		"four with one source match": {
 			in: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
-				testIntention(t, "*", "*", "two", "*"),
-				testIntention(t, "*", "*", "*", "*"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				// different ns
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				// different partition
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
-				testIntention(t, "*", "*", "two", "foo"),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "not-default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+		},
+		"three with two source matches": {
+			in: sorted(
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "*", dst: "*",
+				}),
+			),
+			expect: sorted(
+				testIntention(t, ixnOpts{
+					srcAP: "default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
 			),
 		},
 	}
@@ -346,28 +673,36 @@ func TestEnterprise_SimplifyNotSourceSlice(t *testing.T) {
 	}{
 		"empty": {},
 		"one": {
-			[]string{"foo/bar"},
-			[]string{"foo/bar"},
+			in:     []string{"default/foo/bar"},
+			expect: []string{"default/foo/bar"},
 		},
-		"two with no match": {
-			[]string{"billing/*", "foo/bar"},
-			[]string{"foo/bar", "billing/*"},
+		"two with no match - different ns": {
+			in:     []string{"default/billing/*", "default/foo/bar"},
+			expect: []string{"default/foo/bar", "default/billing/*"},
 		},
-		"two with match": {
-			[]string{"foo/*", "foo/bar"},
-			[]string{"foo/*"},
+		"two with no match - different partition": {
+			in:     []string{"default/foo/*", "other/foo/bar"},
+			expect: []string{"other/foo/bar", "default/foo/*"},
 		},
-		"three with one match": {
-			[]string{"bar/*", "foo/*", "foo/bar"},
-			[]string{"bar/*", "foo/*"},
+		"two with match - default/foo ns": {
+			in:     []string{"default/foo/*", "default/foo/bar"},
+			expect: []string{"default/foo/*"},
 		},
-		"three with two matches down to one": {
-			[]string{"*/*", "foo/*", "foo/bar"},
-			[]string{"*/*"},
+		"two with match - default partition": {
+			in:     []string{"default/*/*", "default/foo/*"},
+			expect: []string{"default/*/*"},
+		},
+		"three with one match - default/foo ns": {
+			in:     []string{"default/bar/*", "default/foo/*", "default/foo/bar"},
+			expect: []string{"default/bar/*", "default/foo/*"},
+		},
+		"four with two matches down to two - default partition": {
+			in:     []string{"other/*/*", "default/*/*", "default/foo/*", "default/foo/bar"},
+			expect: []string{"other/*/*", "default/*/*"},
 		},
 		"three with two matches": {
-			[]string{"foo/*", "foo/other", "foo/bar"},
-			[]string{"foo/*"},
+			in:     []string{"default/foo/*", "default/foo/other", "default/foo/bar"},
+			expect: []string{"default/foo/*"},
 		},
 	}
 
@@ -381,24 +716,89 @@ func TestEnterprise_SimplifyNotSourceSlice(t *testing.T) {
 }
 
 func TestEnterprise_IxnSourceMatches(t *testing.T) {
+	// Wildcard partitions are not supported, so there are no tests for */*/*
 	tests := []struct {
 		tester, against string
 		matches         bool
 	}{
 		// identical precedence
-		{"default/web", "default/api", false},
-		{"default/*", "default/*", false},
-		{"foo/*", "bar/*", false},
+		{
+			tester:  "default/default/web",
+			against: "default/default/api",
+			matches: false,
+		},
+		{
+			tester:  "default/default/*",
+			against: "default/default/*",
+			matches: false,
+		},
+		{
+			tester:  "default/foo/*",
+			against: "default/bar/*",
+			matches: false,
+		},
+		{
+			tester:  "default/*/*",
+			against: "default/*/*",
+			matches: false,
+		},
+		{
+			tester:  "zip/*/*",
+			against: "zap/*/*",
+			matches: false,
+		},
+
 		// backwards precedence
-		{"default/*", "default/web", false},
-		{"*/*", "default/web", false},
-		{"*/*", "default/*", false},
-		// name wildcards
-		{"default/web", "default/*", true},
-		{"default/web", "bar/*", false},
+		// services with a lower precedence must not match against higher precedence
+		{
+			tester:  "default/default/*",
+			against: "default/default/web",
+			matches: false,
+		},
+		{
+			tester:  "default/*/*",
+			against: "default/default/web",
+			matches: false,
+		},
+		{
+			tester:  "default/*/*",
+			against: "default/default/*",
+			matches: false,
+		},
+
+		// service name wildcards
+		{
+			tester:  "default/default/web",
+			against: "default/default/*",
+			matches: true,
+		},
+		{
+			tester:  "default/default/web",
+			against: "default/bar/*",
+			matches: false,
+		},
+		{
+			tester:  "default/default/web",
+			against: "zip/default/*",
+			matches: false,
+		},
+
 		// ns wildcards
-		{"default/web", "*/*", true},
-		{"default/*", "*/*", true},
+		{
+			tester:  "default/default/web",
+			against: "default/*/*",
+			matches: true,
+		},
+		{
+			tester:  "default/default/*",
+			against: "default/*/*",
+			matches: true,
+		},
+		{
+			tester:  "default/default/*",
+			against: "zip/*/*",
+			matches: false,
+		},
 	}
 
 	for _, tc := range tests {
@@ -408,6 +808,239 @@ func TestEnterprise_IxnSourceMatches(t *testing.T) {
 				structs.ServiceNameFromString(tc.against),
 			)
 			assert.Equal(t, tc.matches, matches)
+		})
+	}
+}
+
+func TestCountWild(t *testing.T) {
+	tt := []struct {
+		name      string
+		sn        structs.ServiceName
+		count     int
+		mustPanic bool
+	}{
+		{
+			name:  "no wildcard",
+			sn:    structs.NewServiceName("api", structs.DefaultEnterpriseMetaInDefaultPartition()),
+			count: 0,
+		},
+		{
+			name:  "single wildcard",
+			sn:    structs.NewServiceName("*", structs.DefaultEnterpriseMetaInDefaultPartition()),
+			count: 1,
+		},
+		{
+			name:  "double wildcard",
+			sn:    structs.NewServiceName("*", structs.WildcardEnterpriseMetaInDefaultPartition()),
+			count: 2,
+		},
+		{
+			name:      "triple wildcard",
+			sn:        structs.NewServiceName("*", structs.WildcardEnterpriseMetaInPartition(acl.WildcardName)),
+			mustPanic: true,
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.mustPanic {
+				assert.Panics(t, func() { countWild(tc.sn) })
+				return
+			}
+			got := countWild(tc.sn)
+			assert.Equal(t, tc.count, got)
+		})
+	}
+}
+
+func TestMakeSpiffePattern(t *testing.T) {
+	type testCase struct {
+		name      string
+		partition string
+		namespace string
+		service   string
+		expect    string
+		mustPanic bool
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		if tc.mustPanic {
+			assert.Panics(t, func() { makeSpiffePattern(tc.partition, tc.namespace, tc.service) })
+			return
+		}
+		got := makeSpiffePattern(tc.partition, tc.namespace, tc.service)
+		assert.Equal(t, tc.expect, got)
+	}
+
+	tt := []testCase{
+		{
+			name:      "wildcard namespace and exact service must panic",
+			namespace: structs.WildcardSpecifier,
+			service:   "api",
+			mustPanic: true,
+		},
+		{
+			name:      "wildcard partition must panic",
+			partition: structs.WildcardSpecifier,
+			mustPanic: true,
+		},
+		{
+			name:      "wildcard ns and service",
+			partition: "west",
+			namespace: structs.WildcardSpecifier,
+			service:   structs.WildcardSpecifier,
+			expect:    "^spiffe://[^/]+/ap/west/ns/[^/]+/dc/[^/]+/svc/[^/]+$",
+		},
+		{
+			name:      "wildcard svc",
+			partition: "west",
+			namespace: "finance",
+			service:   structs.WildcardSpecifier,
+			expect:    "^spiffe://[^/]+/ap/west/ns/finance/dc/[^/]+/svc/[^/]+$",
+		},
+		{
+			name:      "all exact values",
+			partition: "west",
+			namespace: "finance",
+			service:   "billing",
+			expect:    "^spiffe://[^/]+/ap/west/ns/finance/dc/[^/]+/svc/billing$",
+		},
+		{
+			name:      "default partition omitted",
+			partition: pbpartition.DefaultName,
+			namespace: "finance",
+			service:   "billing",
+			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+		},
+		{
+			name:      "empty partition omitted",
+			partition: pbpartition.DefaultName,
+			namespace: "finance",
+			service:   "billing",
+			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
+func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
+	type ixnOpts struct {
+		srcAP, srcNS, src string
+		action            structs.IntentionAction
+	}
+	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
+		t.Helper()
+		ixn := structs.TestIntention(t)
+		ixn.SourcePartition = opts.srcAP
+		ixn.SourceNS = opts.srcNS
+		ixn.SourceName = opts.src
+		ixn.Action = opts.action
+
+		// Destination is hardcoded, since RBAC rules are generated for a single destination
+		ixn.DestinationPartition = "default"
+		ixn.DestinationNS = "default"
+		ixn.DestinationName = "api"
+
+		//nolint:staticcheck
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+	testSourceIntention := func(opts ixnOpts) *structs.Intention {
+		return testIntention(t, opts)
+	}
+	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+		sort.SliceStable(ixns, func(i, j int) bool {
+			return ixns[j].Precedence < ixns[i].Precedence
+		})
+		return structs.Intentions(ixns)
+	}
+
+	var (
+		nameWildWildWest = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "west", Namespace: "*"})
+		nameWildWildEast = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "east", Namespace: "*"})
+		nameWildFooWest  = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "west", Namespace: "foo"})
+	)
+
+	// NOTE: these default=(allow|deny) wild=(allow|deny) path=(allow|deny)
+	// tests below are meant to verify some of the behaviors work as expected
+	// when the default acl mode changes for the system
+	tests := map[string]struct {
+		intentionDefaultAllow bool
+		http                  bool
+		intentions            structs.Intentions
+		expect                []*rbacIntention
+	}{
+		"default-deny-allow-three-partitioned": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				// Expect principals:
+				// - west/foo/*
+				// - east/*/*
+				// - west/*/* AND NOT west/foo/*
+				// First principal is NOT'ed since they share a source partition and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "west".
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "west", srcNS: "foo", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "east", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+			expect: []*rbacIntention{
+				{
+					Source:            nameWildFooWest,
+					Action:            intentionActionAllow,
+					Precedence:        8,
+					Skip:              false,
+					ComputedPrincipal: idPrincipal(nameWildFooWest),
+				},
+				{
+					Source:            nameWildWildEast,
+					Action:            intentionActionAllow,
+					Precedence:        7,
+					Skip:              false,
+					ComputedPrincipal: idPrincipal(nameWildWildEast),
+				},
+				{
+					Source: nameWildWildWest,
+					NotSources: []structs.ServiceName{
+						nameWildFooWest,
+					},
+					Action:      intentionActionAllow,
+					Permissions: nil,
+					Precedence:  7,
+					Skip:        false,
+					ComputedPrincipal: andPrincipals(
+						[]*envoy_rbac_v3.Principal{
+							idPrincipal(nameWildWildWest),
+							notPrincipal(
+								idPrincipal(nameWildFooWest),
+							),
+						},
+					),
+				},
+			},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, tt.http)
+			intentionDefaultAction := intentionActionFromBool(tt.intentionDefaultAllow)
+			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction)
+
+			require.Equal(t, tt.expect, rbacIxns)
 		})
 	}
 }
