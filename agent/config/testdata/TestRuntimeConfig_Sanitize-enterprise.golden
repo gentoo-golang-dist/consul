@@ -108,6 +108,7 @@
                 "Partition": ""
             },
             "FailuresBeforeCritical": 0,
+            "FailuresBeforeWarning": 0,
             "GRPC": "",
             "GRPCUseTLS": false,
             "H2PING": "",
@@ -320,6 +321,7 @@
                 "DeregisterCriticalServiceAfter": "0s",
                 "DockerContainerID": "",
                 "FailuresBeforeCritical": 0,
+                "FailuresBeforeWarning": 0,
                 "GRPC": "",
                 "GRPCUseTLS": false,
                 "H2PING": "",
