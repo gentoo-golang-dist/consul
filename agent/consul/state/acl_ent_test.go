@@ -225,6 +225,29 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 	}
 }
 
+func testIndexerTableACLBindingRules() map[string]indexerTestCase {
+	obj := &structs.ACLBindingRule{
+		ID:             "123e4567-e89a-12d7-a456-426614174abc",
+		AuthMethod:     "BinDingRuLe",
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+	}
+	return map[string]indexerTestCase{
+		indexAuthMethod: {
+			read: indexValue{
+				source: Query{
+					Value:          "BinDingRuLe",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				},
+				expected: []byte("ap1\x00ns1\x00bindingrule\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ap1\x00ns1\x00bindingrule\x00"),
+			},
+		},
+	}
+}
+
 const (
 	testRoleID_C = "8fb230ed-07d6-47c0-8379-83cf9a37a8c0"
 	testRoleID_D = "2f2c9c6c-e2a3-4014-8869-0e9ccfdfd7bb"

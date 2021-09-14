@@ -69,7 +69,10 @@ func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
-	addNamespaceIndex(table.Indexes[indexAuthMethod])
+	table.Indexes[indexAuthMethod].Indexer = indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromQuery),
+		writeIndex: indexWithEnterpriseIndexable(indexAuthMethodFromACLBindingRule),
+	}
 
 	// TODO: this IndexSchema is the same in a few tables
 	table.Indexes[indexNamespace] = &memdb.IndexSchema{
@@ -472,17 +475,17 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 ///////////////////////////////////////////////////////////////////////////////
 
 func bindingRuleNamespaceIndexName(ns string) string {
-	return fmt.Sprintf("acl-binding-rules.%s", ns)
+	return fmt.Sprintf(tableACLBindingRules+".%s", ns)
 }
 
 func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
 	// insert the role into memdb
-	if err := tx.Insert("acl-binding-rules", rule); err != nil {
+	if err := tx.Insert(tableACLBindingRules, rule); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
 	}
 
 	// update the overall acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, "acl-binding-rules"); err != nil {
+	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, tableACLBindingRules); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 
@@ -495,7 +498,7 @@ func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
 }
 
 func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	watchCh, raw, err := tx.FirstWatch("acl-binding-rules", "id", id)
+	watchCh, raw, err := tx.FirstWatch(tableACLBindingRules, "id", id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -524,9 +527,9 @@ func aclBindingRuleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.Resu
 
 	if ns == pbnamespace.WildcardName {
 		// iterate through all binding rules in all namespaces
-		return tx.Get("acl-binding-rules", "id")
+		return tx.Get(tableACLBindingRules, "id")
 	} else {
-		return tx.Get("acl-binding-rules", "namespace", ns)
+		return tx.Get(tableACLBindingRules, "namespace", ns)
 	}
 }
 
@@ -539,17 +542,26 @@ func aclBindingRuleListByAuthMethod(tx ReadTxn, method string, entMeta *structs.
 		return nil, fmt.Errorf("Cannot list binding rules by linked auth method with the wildcard namespace specifier")
 	}
 
-	return tx.Get("acl-binding-rules", "authmethod", entMeta.NamespaceOrDefault(), method)
+	// TODO: replace with helper
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	query := Query{
+		Value:          method,
+		EnterpriseMeta: *entMeta,
+	}
+
+	return tx.Get(tableACLBindingRules, indexAuthMethod, query)
 }
 
 func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx uint64) error {
 	// remove the rule
-	if err := tx.Delete("acl-binding-rules", rule); err != nil {
+	if err := tx.Delete(tableACLBindingRules, rule); err != nil {
 		return fmt.Errorf("failed deleting acl binding rule: %v", err)
 	}
 
 	// update the overall acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, idx, "acl-binding-rules"); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, tableACLBindingRules); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 
@@ -567,7 +579,7 @@ func aclBindingRuleMaxIndex(tx ReadTxn, rule *structs.ACLBindingRule, entMeta *s
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "acl-binding-rules")
+		return maxIndexTxn(tx, tableACLBindingRules)
 	} else {
 		return maxIndexTxn(tx, bindingRuleNamespaceIndexName(ns))
 	}
@@ -604,7 +616,7 @@ func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingR
 ///////////////////////////////////////////////////////////////////////////////
 
 func authMethodNamespaceIndexName(ns string) string {
-	return fmt.Sprintf("acl-auth-methods.%s", ns)
+	return fmt.Sprintf(tableACLAuthMethods+"%s", ns)
 }
 
 func aclAuthMethodInsert(tx WriteTxn, method *structs.ACLAuthMethod) error {
