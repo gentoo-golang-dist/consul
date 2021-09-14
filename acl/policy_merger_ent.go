@@ -12,7 +12,7 @@ func (ctx *enterprisePolicyRulesMergeContext) init() {
 	ctx.NamespacePrefixes = make(map[string]*policyRulesMergeContext)
 }
 
-func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRules) {
+func (ctx *enterprisePolicyRulesMergeContext) fill(policy *EnterprisePolicyRules) {
 	for _, rule := range policy.Namespaces {
 		policyRules, ok := ctx.Namespaces[rule.Namespace]
 		if ok {
@@ -48,7 +48,7 @@ func (ctx *enterprisePolicyRulesMergeContext) update(merged *EnterprisePolicyRul
 			Namespace: ns,
 		}
 
-		rules.update(&nsRule.PolicyRules)
+		rules.fill(&nsRule.PolicyRules)
 		merged.Namespaces = append(merged.Namespaces, nsRule)
 	}
 
@@ -57,7 +57,7 @@ func (ctx *enterprisePolicyRulesMergeContext) update(merged *EnterprisePolicyRul
 			Namespace: ns,
 		}
 
-		rules.update(&nsRule.PolicyRules)
+		rules.fill(&nsRule.PolicyRules)
 		merged.NamespacePrefixes = append(merged.NamespacePrefixes, nsRule)
 	}
 }

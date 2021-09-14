@@ -236,7 +236,7 @@ func (p *policyRulesMergeContext) merge(policy *PolicyRules) {
 	}
 }
 
-func (p *policyRulesMergeContext) update(merged *PolicyRules) {
+func (p *policyRulesMergeContext) fill(merged *PolicyRules) {
 	merged.ACL = p.aclRule
 	merged.Keyring = p.keyringRule
 	merged.Operator = p.operatorRule
@@ -344,8 +344,8 @@ func (m *PolicyMerger) Merge(policy *Policy) {
 	m.idHasher.Write([]byte(policy.ID))
 	binary.Write(m.idHasher, binary.BigEndian, policy.Revision)
 
-	m.policyRulesMergeContext.merge(&policy.PolicyRules)
-	m.enterprisePolicyRulesMergeContext.merge(&policy.EnterprisePolicyRules)
+	m.policyRulesMergeContext.fill(&policy.PolicyRules)
+	m.enterprisePolicyRulesMergeContext.fill(&policy.EnterprisePolicyRules)
 }
 
 // Policy outputs the merged policy
@@ -354,8 +354,8 @@ func (m *PolicyMerger) Policy() *Policy {
 		ID: fmt.Sprintf("%x", m.idHasher.Sum(nil)),
 	}
 
-	m.policyRulesMergeContext.update(&merged.PolicyRules)
-	m.enterprisePolicyRulesMergeContext.update(&merged.EnterprisePolicyRules)
+	m.policyRulesMergeContext.fill(&merged.PolicyRules)
+	m.enterprisePolicyRulesMergeContext.fill(&merged.EnterprisePolicyRules)
 
 	return merged
 }
