@@ -3,6 +3,7 @@
 package consul
 
 import (
+	"fmt"
 	"net/rpc"
 	"os"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -28,6 +30,14 @@ const (
 	testPolicyACLWriteID              = "a31a7e3b-1b97-49d9-90b2-e36c10277fd0"
 	testPolicyACLDenyID               = "e50dddf0-046e-4a1f-989c-828c7fd66e70"
 	testPolicyNamespacedServiceReadID = "935ea09d-c644-49ea-9769-0a21655a9bf1"
+
+	testAmbiguousPolicy = "policy"
+	testPolicyWestID    = "01773566-6ece-4db3-8ff3-4075fc09e3ca"
+	testPolicyEastID    = "fc8470c2-ba2b-4e4a-ab60-61353cb904af"
+
+	testAmbiguousRole = "role"
+	testRoleWestID    = "d483c9d5-8d02-45b9-bdf1-fb36320900b6"
+	testRoleEastID    = "44c2adb0-6c7a-47c6-be34-00c2c7c7bdc9"
 
 	testRoleReadID  = "5e69a26a-0a77-412b-ba70-fb51f41dc314"
 	testRoleWriteID = "1ae79c3a-a4dd-4280-a1c4-8912f38b547c"
@@ -204,6 +214,64 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 	require.Nil(t, respRaw)
 }
 
+func insertTestPartitionACLResources(t *testing.T, srv *Server) {
+	t.Helper()
+
+	// inject some policies
+	policyReq := structs.ACLPolicyBatchSetRequest{
+		Policies: structs.ACLPolicies{
+			&structs.ACLPolicy{
+				ID:             testPolicyWestID,
+				Name:           testAmbiguousPolicy,
+				Rules:          `acl = "write"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", acl.DefaultNamespaceName),
+			},
+			&structs.ACLPolicy{
+				ID:             testPolicyEastID,
+				Name:           testAmbiguousPolicy,
+				Rules:          `acl = "write"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", acl.DefaultNamespaceName),
+			},
+		},
+	}
+
+	respRaw, err := srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &policyReq)
+	require.NoError(t, err)
+	require.Nil(t, respRaw)
+
+	// inject some roles
+	roleReq := structs.ACLRoleBatchSetRequest{
+		Roles: structs.ACLRoles{
+			&structs.ACLRole{
+				ID:   testRoleWestID,
+				Name: testAmbiguousRole,
+				Policies: []structs.ACLRolePolicyLink{
+					{
+						ID: testPolicyWestID,
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", acl.DefaultNamespaceName),
+			},
+			&structs.ACLRole{
+				ID:   testRoleEastID,
+				Name: testAmbiguousRole,
+				Policies: []structs.ACLRolePolicyLink{
+					{
+						ID: testPolicyEastID,
+					},
+				},
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", acl.DefaultNamespaceName),
+			},
+		},
+	}
+
+	respRaw, err = srv.raftApplyMsgpack(structs.ACLRoleSetRequestType, &roleReq)
+	require.NoError(t, err)
+	require.Nil(t, respRaw)
+}
+
 func insertTestNamespaces(t *testing.T, srv *Server) {
 	t.Helper()
 
@@ -243,6 +311,87 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 	respRaw, err := srv.raftApplyProtobuf(structs.NamespaceWriteRequestType, &req)
 	require.NoError(t, err)
 	require.Nil(t, respRaw)
+}
+
+// Create:
+// - Two partitions: east, west
+// - Namespace "foo" in each partition that links to ambiguously named roles and policies
+func insertTestPartitionedNamespaces(t *testing.T, srv *Server, codec rpc.ClientCodec) {
+	t.Helper()
+
+	apReqs := []pbpartition.PartitionWriteRequest{
+		{
+			Partition: pbpartition.AdminPartition{
+				Name:        "east",
+				Description: "east ap",
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		},
+		{
+			Partition: pbpartition.AdminPartition{
+				Name:        "west",
+				Description: "west ap",
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		},
+	}
+
+	for _, req := range apReqs {
+		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+	}
+
+	nsReqs := []pbnamespace.NamespaceWriteRequest{
+		{
+			Namespace: pbnamespace.Namespace{
+				Name:        "foo",
+				Description: "east foo",
+				Partition:   "east",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
+						{
+							Name: testAmbiguousPolicy,
+						},
+					},
+					RoleDefaults: []pbacl.ACLLink{
+						{
+							Name: testAmbiguousRole,
+						},
+					},
+				},
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		},
+		{
+			Namespace: pbnamespace.Namespace{
+				Name:        "foo",
+				Description: "west foo",
+				Partition:   "west",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
+						{
+							Name: testAmbiguousPolicy,
+						},
+					},
+					RoleDefaults: []pbacl.ACLLink{
+						{
+							Name: testAmbiguousRole,
+						},
+					},
+				},
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		},
+	}
+
+	for _, req := range nsReqs {
+		var out pbnamespace.Namespace
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &req, &out)
+		require.NoError(t, err)
+	}
 }
 
 func TestNamespaceRPC_Read(t *testing.T) {
@@ -388,6 +537,227 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		})
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
 		require.Equal(t, "Updated", out.Namespace.Description, "Namespace.Read became unblocked too early")
+	})
+}
+
+// This test verifies that namespaces get linked to the correct policy and role IDs when linked by name.
+// To verify it we create two distinct partitions and inside of each we create ambiguously named namespaces, roles, and policies.
+func TestNamespaceRPC_Partitions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
+	})
+
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	insertTestPartitionACLResources(t, s1)
+
+	// Create ambiguously named namespaces in different partitions to ensure their ACL links and
+	// deletions are processed separately.
+	//
+	// Creating:
+	// - Two partitions: east, west
+	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
+	insertTestPartitionedNamespaces(t, s1, codec)
+
+	t.Run("Valid ACL Links", func(t *testing.T) {
+		metas := []structs.EnterpriseMeta{
+			structs.NewEnterpriseMetaWithPartition("west", "foo"),
+			structs.NewEnterpriseMetaWithPartition("east", "foo"),
+		}
+
+		// Each role and policy has a distinct ID but overlapping name.
+		// The maps below associate the unique IDs with the right partition.
+		assert.NotEqual(t, testRoleWestID, testRoleEastID)
+		roleMap := map[string]string{
+			"west": testRoleWestID,
+			"east": testRoleEastID,
+		}
+
+		assert.NotEqual(t, testPolicyWestID, testPolicyEastID)
+		policyMap := map[string]string{
+			"west": testPolicyWestID,
+			"east": testPolicyEastID,
+		}
+
+		for _, meta := range metas {
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: meta.Namespace, EnterpriseMeta: meta})
+			require.NoError(t, err)
+			require.NotNil(t, ns)
+			require.NotNil(t, ns.ACLs)
+
+			expectPolicies := []pbacl.ACLLink{
+				{
+					Name: testAmbiguousPolicy,
+					ID:   policyMap[meta.Partition],
+				},
+			}
+			require.Equal(t, expectPolicies, ns.ACLs.PolicyDefaults)
+
+			expectRoles := []pbacl.ACLLink{
+				{
+					Name: testAmbiguousRole,
+					ID:   roleMap[meta.Partition],
+				},
+			}
+			require.Equal(t, expectRoles, ns.ACLs.RoleDefaults)
+		}
+	})
+
+	t.Run("Invalid ACL Links - Policy references other non-default namespace", func(t *testing.T) {
+		policyReq := structs.ACLPolicyBatchSetRequest{
+			Policies: structs.ACLPolicies{
+				&structs.ACLPolicy{
+					ID:             testPolicyACLWriteID,
+					Name:           "test-policy",
+					Rules:          `acl = "write"`,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "west", Namespace: "foo"},
+				},
+			},
+		}
+		respRaw, err := s1.raftApplyMsgpack(structs.ACLPolicySetRequestType, &policyReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				// Does not match "foo"
+				Name: "my-ns",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{{ID: testPolicyACLWriteID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err = msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/my-ns" cannot reference ACL Policy ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Invalid ACL Links - Policy references other non-default namespace", func(t *testing.T) {
+		roleID := "a71f840a-00ab-4fe5-90ba-120a1d8e51d2"
+
+		roleReq := structs.ACLRoleBatchSetRequest{
+			Roles: structs.ACLRoles{
+				&structs.ACLRole{
+					Name: "test-role",
+					ID:   roleID,
+					Policies: []structs.ACLRolePolicyLink{
+						{
+							ID: testPolicyACLWriteID,
+						},
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "west", Namespace: "foo"},
+				},
+			},
+		}
+		respRaw, err := s1.raftApplyMsgpack(structs.ACLRoleSetRequestType, &roleReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				// Does not match "foo"
+				Name: "my-ns",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					RoleDefaults: []pbacl.ACLLink{{ID: roleID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err = msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/my-ns" cannot reference ACL Role ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Invalid ACL Links - Policy references other partition", func(t *testing.T) {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:      "foo",
+				Partition: "default",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					// ID exists in partition "west"
+					PolicyDefaults: []pbacl.ACLLink{{ID: testPolicyWestID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/foo" cannot reference ACL Policy ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Invalid ACL Links - Role references other partition", func(t *testing.T) {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:      "foo",
+				Partition: "default",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					// ID exists in partition "west"
+					RoleDefaults: []pbacl.ACLLink{{ID: testRoleWestID}},
+				},
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		expectErr := fmt.Sprintf(
+			`Namespace "default/foo" cannot reference ACL Role ID %q in distinct partition/namespace: "west/foo"`,
+			testPolicyACLWriteID,
+		)
+		require.Error(t, err, expectErr)
+	})
+
+	t.Run("Delete", func(t *testing.T) {
+		var out struct{}
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             "foo",
+			Partition:        "west",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+		require.NoError(t, err)
+
+		// Namespace in west partition should be gone
+		westMeta := structs.NewEnterpriseMetaWithPartition("west", "foo")
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo", EnterpriseMeta: westMeta})
+		require.NoError(t, err)
+		require.True(t, ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()))
+
+		// Namespace in east partition should remain
+		eastMeta := structs.NewEnterpriseMetaWithPartition("east", "foo")
+		_, ns, err = s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo", EnterpriseMeta: eastMeta})
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+		require.Equal(t, "east", ns.Partition)
 	})
 }
 

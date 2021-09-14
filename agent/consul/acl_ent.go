@@ -26,11 +26,12 @@ func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
 }
 
 type NamespaceNotFoundError struct {
-	Name string
+	Name      string
+	Partition string
 }
 
 func (e NamespaceNotFoundError) Error() string {
-	return fmt.Sprintf("Namespace %q does not exist", e.Name)
+	return fmt.Sprintf("Namespace %q does not exist in partition %q", e.Name, e.Partition)
 }
 
 func IsNamespaceNotFoundError(err error) bool {
@@ -53,7 +54,7 @@ func IsNamespaceRPCMissingError(err error) bool {
 
 // EnterpriseACLResolverDelegate stub
 type EnterpriseACLResolverDelegate interface {
-	ResolveEnterpriseNamespace(name string) (bool, *pbnamespace.Namespace, error)
+	ResolveEnterpriseNamespace(*structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error)
 	DatacenterSupportsNamespaces() bool
 }
 
@@ -68,8 +69,8 @@ func newACLConfig(logger hclog.Logger) *acl.Config {
 	}
 }
 
-func namespaceIdentityID(name string) string {
-	return "namespace:" + name
+func namespaceIdentityID(namespace, partition string) string {
+	return fmt.Sprintf("namespace:%s/%s", partition, namespace)
 }
 
 type namespaceACLIdentity struct {
@@ -78,7 +79,7 @@ type namespaceACLIdentity struct {
 }
 
 func (n *namespaceACLIdentity) ID() string {
-	return namespaceIdentityID(n.Namespace.Name)
+	return namespaceIdentityID(n.Namespace.Name, n.Namespace.Partition)
 }
 
 func (n *namespaceACLIdentity) SecretToken() string {
@@ -130,7 +131,7 @@ func (n *namespaceACLIdentity) IsLocal() bool {
 }
 
 func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
-	return &structs.EnterpriseMeta{Namespace: n.Namespace.Name}
+	return &structs.EnterpriseMeta{Partition: n.Namespace.Partition, Namespace: n.Namespace.Name}
 }
 
 // serviceProviderACLIdentity is a synthetic identity used to assert against its ID
@@ -196,7 +197,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIden
 
 	for i := 0; i < tokenPolicyResolutionMaxRetries; i++ {
 		// Resolve the token to an ACLIdentity
-		identity, err := r.resolveIdentityFromNamespaceWithToken(meta.NamespaceOrDefault(), identity.SecretToken())
+		identity, err := r.resolveNamespaceIdentityWithToken(meta, identity.SecretToken())
 		if err != nil {
 			if IsNamespaceRPCMissingError(err) {
 				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
@@ -249,7 +250,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndPolicies(identity structs.ACLI
 
 	for i := 0; i < tokenPolicyResolutionMaxRetries; i++ {
 		// Resolve the token to an ACLIdentity
-		identity, err := r.resolveIdentityFromNamespaceWithToken(meta.NamespaceOrDefault(), identity.SecretToken())
+		identity, err := r.resolveNamespaceIdentityWithToken(meta, identity.SecretToken())
 		if err != nil {
 			if IsNamespaceRPCMissingError(err) {
 				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
@@ -298,16 +299,19 @@ func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLI
 	return nil, nil
 }
 
-func cachedNamespaceOrNotFound(nsName string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+func cachedNamespaceOrNotFound(nsName string, partition string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
 	if cached.Identity != nil {
 		return cached.Identity, nil
 	}
 
-	return nil, NamespaceNotFoundError{Name: nsName}
+	return nil, NamespaceNotFoundError{Name: nsName, Partition: partition}
 }
 
-func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token string) (structs.ACLIdentity, error) {
-	if done, ns, err := r.delegate.ResolveEnterpriseNamespace(nsName); done {
+func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.EnterpriseMeta, token string) (structs.ACLIdentity, error) {
+	namespace := entMeta.NamespaceOrDefault()
+	partition := entMeta.PartitionOrDefault()
+
+	if done, ns, err := r.delegate.ResolveEnterpriseNamespace(entMeta); done {
 		if err != nil {
 			return nil, err
 		}
@@ -318,29 +322,30 @@ func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token
 		}, nil
 	}
 
-	nsID := namespaceIdentityID(nsName)
 	// Check the cache before making any RPC requests
-	cacheEntry := r.cache.GetIdentity(nsID)
+	id := namespaceIdentityID(namespace, entMeta.PartitionOrDefault())
+	cacheEntry := r.cache.GetIdentity(id)
+
 	// The namespace is treated like an Identity so we are reusing the token ttl - also enterprise
 	// only configurations would be very not fun to implement. Maybe at some point we should rename
 	// this configuration to ACLIdentityTTL
 	if r.config.ACLTokenTTL > 0 && cacheEntry != nil && cacheEntry.Age() <= r.config.ACLTokenTTL {
 		metrics.IncrCounter([]string{"acl", "namespace", "cache_hit"}, 1)
-		return cachedNamespaceOrNotFound(nsName, cacheEntry)
+		return cachedNamespaceOrNotFound(namespace, partition, cacheEntry)
 	}
 
 	metrics.IncrCounter([]string{"acl", "namespace", "cache_miss"}, 1)
 
 	// Background a RPC request and wait on it if we must
-	waitChan := r.identityGroup.DoChan(nsID, func() (interface{}, error) {
-		identity, err := r.fetchAndCacheIdentityFromNamespace(nsName, token, cacheEntry)
+	waitChan := r.identityGroup.DoChan(id, func() (interface{}, error) {
+		identity, err := r.fetchAndCacheNamespaceIdentity(entMeta, token, cacheEntry)
 		return identity, err
 	})
 
 	waitForResult := cacheEntry == nil || r.config.ACLDownPolicy != "async-cache"
 	if !waitForResult {
 		// waitForResult being false requires the cacheEntry to not be nil
-		return cachedNamespaceOrNotFound(nsName, cacheEntry)
+		return cachedNamespaceOrNotFound(namespace, partition, cacheEntry)
 	}
 
 	// block on the read here, this is why we don't need chan buffering
@@ -357,11 +362,15 @@ func (r *ACLResolver) resolveIdentityFromNamespaceWithToken(nsName string, token
 	return identity, res.Err
 }
 
-func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
-	nsID := namespaceIdentityID(nsName)
-
+func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.EnterpriseMeta, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+	var (
+		namespace = entMeta.NamespaceOrDefault()
+		partition = entMeta.PartitionOrDefault()
+		id        = namespaceIdentityID(namespace, partition)
+	)
 	req := pbnamespace.NamespaceReadRequest{
-		Name:             nsName,
+		Name:             namespace,
+		Partition:        partition,
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter(false)},
 		QueryOptions:     pbcommon.QueryOptions{Token: token},
 	}
@@ -370,15 +379,15 @@ func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token st
 	err := r.delegate.RPC("Namespace.Read", &req, &resp)
 	if err == nil {
 		if resp.Namespace == nil || (resp.Namespace.DeletedAt != nil && !resp.Namespace.DeletedAt.IsZero()) {
-			r.cache.PutIdentity(nsID, nil)
-			return nil, NamespaceNotFoundError{Name: nsName}
+			r.cache.PutIdentity(id, nil)
+			return nil, NamespaceNotFoundError{Name: namespace, Partition: partition}
 		} else {
 			identity := &namespaceACLIdentity{
 				Namespace: resp.Namespace,
 				Token:     token,
 			}
 
-			r.cache.PutIdentity(nsID, identity)
+			r.cache.PutIdentity(id, identity)
 			return identity, nil
 		}
 	}
@@ -391,18 +400,18 @@ func (r *ACLResolver) fetchAndCacheIdentityFromNamespace(nsName string, token st
 
 	if errMsg := err.Error(); strings.Contains(errMsg, "rpc: can't find service") || strings.Contains(errMsg, "rpc: can't find method") {
 		// the server we are asking doesn't support namespaces for whatever reason, we return no error but no identity.
-		r.cache.PutIdentity(nsID, nil)
+		r.cache.PutIdentity(id, nil)
 		return nil, &NamespaceRPCMissingError{Err: err}
 	}
 
 	// some other RPC error
 	if cached != nil && (r.config.ACLDownPolicy == "extend-cache" || r.config.ACLDownPolicy == "async-cache") {
 		// extend the cache
-		r.cache.PutIdentity(nsID, cached.Identity)
-		return cachedNamespaceOrNotFound(nsName, cached)
+		r.cache.PutIdentity(id, cached.Identity)
+		return cachedNamespaceOrNotFound(namespace, partition, cached)
 	}
 
-	r.cache.PutIdentity(nsID, nil)
+	r.cache.PutIdentity(id, nil)
 	return nil, err
 }
 

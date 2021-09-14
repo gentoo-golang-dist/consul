@@ -5,6 +5,7 @@ package consul
 import (
 	"bytes"
 	"html/template"
+	"os"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 )
 
@@ -200,12 +202,12 @@ func testNamespaceForName(name string) (bool, *pbnamespace.Namespace, error) {
 	}
 }
 
-func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(name string) (bool, *pbnamespace.Namespace, error) {
+func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
 	if !d.localNamespaces {
 		return false, nil, nil
 	}
 
-	return testNamespaceForName(name)
+	return testNamespaceForName(entMeta.NamespaceOrDefault())
 }
 
 func (_ *EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool {
@@ -421,7 +423,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotNil(t, authz)
 		require.Equal(t, authz, acl.DenyAll())
 
-		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
 
 	t.Run("Allow", func(t *testing.T) {
@@ -449,7 +451,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotNil(t, authz)
 		require.Equal(t, authz, acl.AllowAll())
 
-		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
 
 	t.Run("Expired-Namespace", func(t *testing.T) {
@@ -474,7 +476,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotNil(t, authz)
 		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
 		authz2, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
@@ -482,7 +484,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotEqual(t, authz, authz2)
 		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
 
 	t.Run("Expired-Namespace", func(t *testing.T) {
@@ -507,7 +509,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotNil(t, authz)
 		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
 		authz2, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
@@ -515,7 +517,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotEqual(t, authz, authz2)
 		require.Equal(t, acl.Deny, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
 
 	t.Run("Extend-Cache-Namespace", func(t *testing.T) {
@@ -540,7 +542,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotNil(t, authz)
 		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
 		authz2, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
@@ -548,7 +550,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		verifyAuthorizerChain(t, authz, authz2)
 		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 	})
 
 	t.Run("Async-Cache-Namespace", func(t *testing.T) {
@@ -573,7 +575,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.NotNil(t, authz)
 		require.Equal(t, acl.Allow, authz.KeyWrite("foo/bar", &acl.AuthorizerContext{Namespace: "foo"}))
 
-		requireIdentityCached(t, r, "namespace:foo", true, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", true, "not present")
 
 		authz2, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
@@ -584,11 +586,11 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		retry.Run(t, func(t *retry.R) {
 			authz3, err := r.ResolveToken("foo-token")
 			require.Error(t, err)
-			require.Equal(t, NamespaceNotFoundError{Name: "foo"}, err)
+			require.Equal(t, NamespaceNotFoundError{Name: "foo", Partition: "default"}, err)
 			require.Nil(t, authz3)
 		})
 
-		requireIdentityCached(t, r, "namespace:foo", false, "not present")
+		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
 }
 
@@ -1806,5 +1808,67 @@ func TestACLResolver_MSP(t *testing.T) {
 		require.Equal(t, tok.AccessorID, ident.ID())
 		require.NotNil(t, authz)
 		require.Equal(t, acl.ManageAll(), authz)
+	}
+}
+
+func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
+	})
+
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	insertTestPartitionACLResources(t, s1)
+
+	// Creating:
+	// - Two partitions: east, west
+	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
+	insertTestPartitionedNamespaces(t, s1, codec)
+
+	// Resolve namespace ACL identities from synthetic tokens with enterprise meta.
+	// We should be able to fetch two distinct namespace identities, despite the ambiguous name "foo".
+	testCases := []struct {
+		id    string
+		token structs.ACLToken
+	}{
+		{
+			id: testPolicyEastID,
+			token: structs.ACLToken{
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", "foo"),
+			},
+		},
+		{
+			id: testPolicyWestID,
+			token: structs.ACLToken{
+				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", "foo"),
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		identity, policies, err := s1.acls.resolveEnterpriseIdentityAndPolicies(&tc.token)
+		require.NoError(t, err)
+		require.Equal(t, identity.ID(), namespaceIdentityID(tc.token.Namespace, tc.token.Partition))
+
+		require.Len(t, policies, 1)
+		require.Equal(t, tc.token.Partition, policies[0].Partition)
+		require.Equal(t, testAmbiguousPolicy, policies[0].Name)
+		require.Equal(t, tc.id, policies[0].ID)
 	}
 }

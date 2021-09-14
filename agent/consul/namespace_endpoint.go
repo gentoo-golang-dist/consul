@@ -53,11 +53,31 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	if identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName && identity.ID() != structs.ACLTokenAnonymousID {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	if identity != nil &&
+		identity.EnterpriseMetadata().NamespaceOrDefault() == nsName &&
+		identity.EnterpriseMetadata().PartitionOrDefault() == req.Partition &&
+		identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own namespace - except for the anonymous token.
-	} else if authz != nil && authz.NamespaceRead(nsName, nil) != acl.Allow {
+
+	} else if authz != nil && authz.NamespaceRead(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -101,9 +121,25 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	// ensure all Namespace names are lower case
 	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
-	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if authz != nil && authz.NamespaceWrite(req.Namespace.Name, nil) != acl.Allow {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Namespace.Partition == "" {
+		req.Namespace.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	entMeta := structs.EnterpriseMeta{Partition: req.Namespace.PartitionOrDefault()}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(req.Namespace.Name, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -137,11 +173,14 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	if req.Namespace.ACLs != nil {
-		// TODO(partitions): support this attribute in non-default partitions
+		// This enterprise meta must reference the default namespace because it is used to fetch policies and roles by name.
+		// The query can't be done in the request namespace because that namespace doesn't exist yet.
+		validMeta := structs.DefaultEnterpriseMetaInPartition(req.Namespace.Partition)
+
 		defaultPolicies, err := n.resolveACLLinks(req.Namespace.ACLs.PolicyDefaults, func(name string) (string, error) {
-			_, policy, err := store.ACLPolicyGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
+			_, policy, err := store.ACLPolicyGetByName(nil, name, validMeta)
 			if err != nil {
-				return "", fmt.Errorf("Error lookup up policy for name %q: %v", name, err)
+				return "", fmt.Errorf("Error looking up policy for name %q: %v", name, err)
 			}
 
 			if policy == nil {
@@ -151,16 +190,38 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			return policy.ID, nil
 		})
 
+		// Ensure that the policies referenced by ID exist in the default namespace of the request partition.
+		// This prevents namespaces from referencing policies that exist in other non-default namespaces or other partitions.
+		for _, policy := range defaultPolicies {
+			_, existing, err := store.ACLPolicyGetByID(nil, policy.ID, nil)
+			if err != nil {
+				return fmt.Errorf("Error looking up policy with id %q: %v", policy.ID, err)
+			}
+			if existing == nil {
+				return fmt.Errorf("ACL Policy ID %q does not exist", policy.ID)
+			}
+			if !existing.EnterpriseMeta.IsSame(validMeta) {
+				return fmt.Errorf(
+					`Namespace "%s/%s" cannot reference ACL Policy ID %q in distinct partition/namespace: "%s/%s"`,
+					req.Namespace.Partition, req.Namespace.Name,
+					policy.ID,
+					existing.Partition, existing.Namespace,
+				)
+			}
+		}
+
 		if err != nil {
 			return fmt.Errorf("Failed to resolve a default policy linked by name: %v", err)
 		}
 
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
 
+		// Ensure that the roles referenced by ID exist in the default namespace of the request partition.
+		// This prevents namespaces from referencing roles that exist in other non-default namespaces or other partitions.
 		defaultRoles, err := n.resolveACLLinks(req.Namespace.ACLs.RoleDefaults, func(name string) (string, error) {
-			_, role, err := store.ACLRoleGetByName(nil, name, structs.DefaultEnterpriseMetaInDefaultPartition())
+			_, role, err := store.ACLRoleGetByName(nil, name, validMeta)
 			if err != nil {
-				return "", fmt.Errorf("Error lookup up role for name %q: %v", name, err)
+				return "", fmt.Errorf("Error looking up role for name %q: %v", name, err)
 			}
 
 			if role == nil {
@@ -169,6 +230,23 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 			return role.ID, nil
 		})
+		for _, role := range defaultRoles {
+			_, existing, err := store.ACLRoleGetByID(nil, role.ID, nil)
+			if err != nil {
+				return fmt.Errorf("Error looking up role with id %q: %v", role.ID, err)
+			}
+			if existing == nil {
+				return fmt.Errorf("ACL Role ID %q does not exist", role.ID)
+			}
+			if !existing.EnterpriseMeta.IsSame(validMeta) {
+				return fmt.Errorf(
+					`Namespace "%s/%s" cannot reference ACL Role ID %q in distinct partition/namespace: "%s/%s"`,
+					req.Namespace.Partition, req.Namespace.Name,
+					role.ID,
+					existing.Partition, existing.Namespace,
+				)
+			}
+		}
 
 		if err != nil {
 			return fmt.Errorf("Failed to resolve a default role linked by name: %v", err)
@@ -199,7 +277,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 					Description:    "Default policy that grants all available privileges within a single namespace",
 					Rules:          structs.ACLPolicyNamespaceManagement,
 					Syntax:         acl.SyntaxCurrent,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: req.Namespace.Name, Partition: req.Namespace.Partition},
+					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition(req.Namespace.Partition, req.Namespace.Name),
 				},
 			},
 		}
@@ -220,7 +298,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		}
 	}
 
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name))
+	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name, req.Namespace.Partition))
 
 	_, ns, err := store.NamespaceRead(nil, q)
 	if err != nil {
@@ -255,9 +333,25 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 
 	nsName := strings.ToLower(req.Name)
 
-	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
+	}
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -286,6 +380,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		Namespaces: []*pbnamespace.Namespace{
 			{
 				Name:      nsName,
+				Partition: req.Partition,
 				DeletedAt: &deletionTime,
 			},
 		},
@@ -296,7 +391,8 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
 	}
 
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name))
+	part := structs.PartitionOrDefault(req.Partition)
+	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
 	return nil
 }
 
@@ -319,11 +415,23 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 		return err
 	}
 
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
 	identityNS := ""
 	// only want to allow listing the ns based on the token for non-anon tokens
 	if identity != nil && identity.ID() != structs.ACLTokenAnonymousID {
 		identityNS = identity.EnterpriseMetadata().NamespaceOrDefault()
 	}
+
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
@@ -338,7 +446,8 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 			for _, ns := range namespaces {
 				if identityNS == ns.Name ||
 					authz == nil ||
-					authz.NamespaceRead(ns.Name, nil) == acl.Allow {
+					// TODO(partitions): Test authorization once partition authorizer work is merged
+					authz.NamespaceRead(ns.Name, &authzContext) == acl.Allow {
 
 					filtered = append(filtered, ns)
 				}
@@ -360,9 +469,25 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 
 	nsName := strings.ToLower(req.Name)
 
-	if authz, err := n.srv.ResolveToken(req.Token); err != nil {
+	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	if err != nil {
 		return err
-	} else if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
+	}
+
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	// Default the partition based on the token's meta
+	// TODO(partitions): Test partition defaulting once tokens are partitioned
+	if identity != nil && req.Partition == "" {
+		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
+	}
+
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
