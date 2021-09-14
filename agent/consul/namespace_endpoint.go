@@ -64,10 +64,20 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	// TODO(partitions): Update and test authorization once partition authorizer work is merged
-	if identity != nil && identity.EnterpriseMetadata().NamespaceOrDefault() == nsName && identity.ID() != structs.ACLTokenAnonymousID {
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	if identity != nil &&
+		identity.EnterpriseMetadata().NamespaceOrDefault() == nsName &&
+		identity.EnterpriseMetadata().PartitionOrDefault() == req.Partition &&
+		identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own namespace - except for the anonymous token.
-	} else if authz != nil && authz.NamespaceRead(nsName, nil) != acl.Allow {
+
+	} else if authz != nil && authz.NamespaceRead(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -122,8 +132,14 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		req.Namespace.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	// TODO(partitions): Update and test authorization once partition authorizer work is merged
-	if authz != nil && authz.NamespaceWrite(req.Namespace.Name, nil) != acl.Allow {
+	entMeta := structs.EnterpriseMeta{Partition: req.Namespace.PartitionOrDefault()}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(req.Namespace.Name, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -328,8 +344,14 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	// TODO(partitions): Update and test authorization once partition authorizer work is merged
-	if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -405,6 +427,12 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 		identityNS = identity.EnterpriseMetadata().NamespaceOrDefault()
 	}
 
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, state *state.Store) error {
 			index, namespaces, err := state.NamespaceList(ws, req.Partition)
@@ -418,8 +446,8 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 			for _, ns := range namespaces {
 				if identityNS == ns.Name ||
 					authz == nil ||
-					// TODO(partitions): Update and test authorization once partition authorizer work is merged
-					authz.NamespaceRead(ns.Name, nil) == acl.Allow {
+					// TODO(partitions): Test authorization once partition authorizer work is merged
+					authz.NamespaceRead(ns.Name, &authzContext) == acl.Allow {
 
 					filtered = append(filtered, ns)
 				}
@@ -446,14 +474,20 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		return err
 	}
 
+	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta.Normalize()
+
+	var authzContext acl.AuthorizerContext
+	entMeta.FillAuthzContext(&authzContext)
+
 	// Default the partition based on the token's meta
 	// TODO(partitions): Test partition defaulting once tokens are partitioned
 	if identity != nil && req.Partition == "" {
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	// TODO(partitions): Update and test authorization once partition authorizer work is merged
-	if authz != nil && authz.NamespaceWrite(nsName, nil) != acl.Allow {
+	// TODO(partitions): Test authorization once partition authorizer work is merged
+	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
