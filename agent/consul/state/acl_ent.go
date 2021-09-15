@@ -663,7 +663,7 @@ func authMethodNamespaceIndexName(ns string) string {
 
 func aclAuthMethodInsert(tx WriteTxn, method *structs.ACLAuthMethod) error {
 	// insert the auth method into memdb
-	if err := tx.Insert("acl-auth-methods", method); err != nil {
+	if err := tx.Insert(tableACLAuthMethods, method); err != nil {
 		return fmt.Errorf("failed inserting acl role: %v", err)
 	}
 
@@ -686,7 +686,7 @@ func aclAuthMethodInsert(tx WriteTxn, method *structs.ACLAuthMethod) error {
 }
 
 func aclAuthMethodGetByName(tx ReadTxn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
-	return tx.FirstWatch("acl-auth-methods", "id", entMeta.NamespaceOrDefault(), method)
+	return tx.FirstWatch(tableACLAuthMethods, indexID, entMeta.NamespaceOrDefault(), method)
 }
 
 func aclAuthMethodList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -694,15 +694,15 @@ func aclAuthMethodList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.Resul
 
 	if ns == pbnamespace.WildcardName {
 		// iterate through all auth methods in all namespaces
-		return tx.Get("acl-auth-methods", "id")
+		return tx.Get(tableACLAuthMethods, indexID)
 	} else {
-		return tx.Get("acl-auth-methods", "id_prefix", ns, "")
+		return tx.Get(tableACLAuthMethods, "id_prefix", ns, "")
 	}
 }
 
 func aclAuthMethodDeleteWithMethod(tx WriteTxn, method *structs.ACLAuthMethod, idx uint64) error {
 	// remove the method
-	if err := tx.Delete("acl-auth-methods", method); err != nil {
+	if err := tx.Delete(tableACLAuthMethods, method); err != nil {
 		return fmt.Errorf("failed deleting acl auth method: %v", err)
 	}
 
