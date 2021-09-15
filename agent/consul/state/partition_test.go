@@ -73,7 +73,7 @@ func insertTestPartitions(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert("index", &IndexEntry{tablePartition, 10})
+	err = tx.Insert(tableIndex, &IndexEntry{tablePartition, 10})
 	require.NoError(t, err)
 	tx.Commit()
 }

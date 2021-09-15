@@ -151,7 +151,7 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPart
 	if err := tx.Insert(tablePartition, partition); err != nil {
 		return fmt.Errorf("failed inserting partition: %v", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{tablePartition, idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{tablePartition, idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -214,7 +214,7 @@ func partitionDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 	if err := tx.Delete(tablePartition, existing); err != nil {
 		return fmt.Errorf("failed deleting partition: %v", err)
 	}
-	if err := tx.Insert("index", &IndexEntry{tablePartition, idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{tablePartition, idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
