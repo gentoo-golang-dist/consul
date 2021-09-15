@@ -231,7 +231,20 @@ func testIndexerTableACLBindingRules() map[string]indexerTestCase {
 		AuthMethod:     "BinDingRuLe",
 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
+	encodedID := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x4a, 0xbc}
+
 	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source:   obj.ID,
+				expected: encodedID,
+			},
+			write: indexValue{
+				source:   obj,
+				expected: encodedID,
+			},
+		},
+
 		indexAuthMethod: {
 			read: indexValue{
 				source: Query{
@@ -1347,7 +1360,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
@@ -1359,6 +1372,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test", rrule.AuthMethod)
 		require.Equal(t, "foo", rrule.EnterpriseMeta.Namespace)
+		require.Equal(t, "default", rrule.EnterpriseMeta.Partition)
 
 		// use default namespace - shouldn't be found
 		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &structs.EnterpriseMeta{Namespace: "default"})
