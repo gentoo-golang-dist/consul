@@ -10,7 +10,6 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 const (
@@ -547,19 +546,17 @@ func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMet
 		return nil, nil, err
 	}
 
-	// We historically treated empty namespace as wildcard here (which seems strange to me)
-	// so treating partition the same.
-	if entMeta == nil || (entMeta.Namespace == "" || entMeta.Namespace == pbnamespace.WildcardName) &&
-		(entMeta.Partition == "" || entMeta.Partition == pbpartition.WildcardName) {
-		return watchCh, raw, nil
-	}
-
 	if raw == nil {
 		return watchCh, nil, nil
 	}
-
 	// we need to verify that the rule existed within the requested namespace
 	rule := raw.(*structs.ACLBindingRule)
+
+	if entMeta == nil || (entMeta.Namespace == "" && entMeta.Partition == "") ||
+		(entMeta.Namespace == pbnamespace.WildcardName &&
+			rule.PartitionOrDefault() == entMeta.PartitionOrDefault()) {
+		return watchCh, raw, nil
+	}
 
 	// The *OrDefault might be unnecessary here because of the tests for "" above
 	if rule.Namespace == entMeta.NamespaceOrDefault() && rule.Partition == entMeta.PartitionOrDefault() {
