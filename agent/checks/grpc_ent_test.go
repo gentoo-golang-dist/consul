@@ -22,7 +22,7 @@ func TestGRPC_Proxied_Enterprise(t *testing.T) {
 		Output: ioutil.Discard,
 	})
 
-	statusHandler := NewStatusHandler(notif, logger, 0, 0)
+	statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 	cid := entCheckID("foo")
 
 	check := &CheckGRPC{
@@ -56,7 +56,7 @@ func TestGRPC_NotProxied_Enterprise(t *testing.T) {
 		Output: ioutil.Discard,
 	})
 
-	statusHandler := NewStatusHandler(notif, logger, 0, 0)
+	statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 	cid := entCheckID("foo")
 
 	check := &CheckGRPC{

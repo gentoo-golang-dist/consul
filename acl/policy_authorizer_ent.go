@@ -111,7 +111,7 @@ func newNamespaceAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 			ctx.merge(&policy.PolicyRules)
 
 			var finalRules PolicyRules
-			ctx.update(&finalRules)
+			ctx.fill(&finalRules)
 
 			rules = &finalRules
 			defaultInserted = true

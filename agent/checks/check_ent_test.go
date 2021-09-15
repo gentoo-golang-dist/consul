@@ -39,7 +39,7 @@ func TestCheckMonitor_Script_Enterprise(t *testing.T) {
 		t.Run(tt.status, func(t *testing.T) {
 			notif := mock.NewNotify()
 			logger := testutil.Logger(t)
-			statusHandler := NewStatusHandler(notif, logger, 0, 0)
+			statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 
 			cid := entCheckID("foo")
 			check := &CheckMonitor{
@@ -80,7 +80,7 @@ func TestCheckMonitor_Args_Enterprise(t *testing.T) {
 		t.Run(tt.status, func(t *testing.T) {
 			notif := mock.NewNotify()
 			logger := testutil.Logger(t)
-			statusHandler := NewStatusHandler(notif, logger, 0, 0)
+			statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 			cid := entCheckID("foo")
 
 			check := &CheckMonitor{
@@ -110,7 +110,7 @@ func TestCheckMonitor_Timeout_Enterprise(t *testing.T) {
 	// t.Parallel() // timing test. no parallel
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 0, 0)
+	statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 
 	cid := entCheckID("foo")
 	check := &CheckMonitor{
@@ -141,7 +141,7 @@ func TestCheckMonitor_RandomStagger_Enterprise(t *testing.T) {
 	// t.Parallel() // timing test. no parallel
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 0, 0)
+	statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 
 	cid := entCheckID("foo")
 
@@ -173,7 +173,7 @@ func TestCheckMonitor_LimitOutput_Enterprise(t *testing.T) {
 	t.Parallel()
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 0, 0)
+	statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 	cid := entCheckID("foo")
 
 	check := &CheckMonitor{
@@ -324,7 +324,7 @@ func TestCheckHTTP_Enterprise(t *testing.T) {
 
 			notif := mock.NewNotify()
 			logger := testutil.Logger(t)
-			statusHandler := NewStatusHandler(notif, logger, 0, 0)
+			statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 
 			cid := entCheckID("foo")
 
@@ -361,7 +361,7 @@ func TestStatusHandlerUpdateStatusAfterConsecutiveChecksThresholdIsReached_Enter
 	cid := entCheckID("foo")
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 2, 3)
+	statusHandler := NewStatusHandler(notif, logger, 2, 3, 3)
 
 	// Set the initial status to passing after a single success
 	statusHandler.updateCheck(cid, api.HealthPassing, "bar")
@@ -403,7 +403,7 @@ func TestStatusHandlerResetCountersOnNonIdenticalsConsecutiveChecks_Enterprise(t
 	cid := entCheckID("foo")
 	notif := mock.NewNotify()
 	logger := testutil.Logger(t)
-	statusHandler := NewStatusHandler(notif, logger, 2, 3)
+	statusHandler := NewStatusHandler(notif, logger, 2, 3, 3)
 
 	// Set the initial status to passing after a single success
 	statusHandler.updateCheck(cid, api.HealthPassing, "bar")
@@ -711,7 +711,7 @@ func TestCheck_Docker_Enterprise(t *testing.T) {
 
 			notif, upd := mock.NewNotifyChan()
 			logger := testutil.Logger(t)
-			statusHandler := NewStatusHandler(notif, logger, 0, 0)
+			statusHandler := NewStatusHandler(notif, logger, 0, 0, 0)
 			id := entCheckID("chk")
 
 			check := &CheckDocker{
