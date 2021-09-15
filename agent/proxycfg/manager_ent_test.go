@@ -110,6 +110,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			Entries: []structs.IntentionMatchEntry{
 				{
 					Namespace: "foo",
+					Partition: acl.DefaultPartitionName,
 					Name:      "web",
 				},
 			},
