@@ -27,18 +27,19 @@ func enterpriseGenerateConfigTestCases() []generateConfigTestCase {
 				AdminBindAddress:      "127.0.0.1",
 				AdminBindPort:         "19000",
 				LocalAgentClusterName: xds.LocalAgentClusterName,
-				// Namespace is not set in ENV or args so it will be empty here. But the
-				// final output _should_ include the actual namespace (default) for the
+				// Namespace and partition are not set in ENV or args so it will be empty here. But the
+				// final output _should_ include the actual namespace and partition (default) for the
 				// service returned by the agent - see the golden file which should have
-				// a stats tag for test-ns.
+				// a stats tag for the default ns.
 				Namespace:            "",
+				Partition:            "",
 				PrometheusScrapePath: "/metrics",
 			},
 		},
 		{
 			Name:              "explicit-namespace-ent",
 			Flags:             []string{"-proxy-id", "test-proxy"},
-			Env:               []string{"CONSUL_NAMESPACE=test-ns"},
+			Env:               []string{"CONSUL_NAMESPACE=test-ns", "CONSUL_PARTITION=test-ap"},
 			NamespacesEnabled: true,
 			WantArgs: BootstrapTplArgs{
 				EnvoyVersion: defaultEnvoyVersion,
@@ -56,6 +57,7 @@ func enterpriseGenerateConfigTestCases() []generateConfigTestCase {
 				AdminBindPort:         "19000",
 				LocalAgentClusterName: xds.LocalAgentClusterName,
 				Namespace:             "test-ns",
+				Partition:             "test-ap",
 				PrometheusScrapePath:  "/metrics",
 			},
 		},
