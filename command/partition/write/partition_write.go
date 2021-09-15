@@ -135,7 +135,7 @@ Usage: consul admin-partition write [options] <admin partition definition>
 
   Example (from file):
 
-    $ consul admin-partition write ns1.hcl
+    $ consul admin-partition write my-partition.hcl
 
   Example (from stdin):
 
