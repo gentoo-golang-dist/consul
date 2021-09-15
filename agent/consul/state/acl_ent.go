@@ -39,12 +39,19 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 		Name:         indexNamespace,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer:      &namespaceIndex{},
+		Indexer: indexerMulti{
+			readIndex:       indexWithEnterpriseIndexable(NilIndexer),
+			writeIndexMulti: indexWithWildcardNamespace(NilIndexer),
+		},
 	}
 
 	// Note: the expires-global and expires-local indexes are only used
 	// internally for expired token reaping so its fine if the index doesn't
 	// take the namespace into account.
+}
+
+func NilIndexer(_ interface{}) ([]byte, error) {
+	return nil, nil
 }
 
 func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
@@ -79,7 +86,10 @@ func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 		Name:         indexNamespace,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer:      &namespaceIndex{},
+		Indexer: indexerMulti{
+			readIndex:       indexWithEnterpriseIndexable(NilIndexer),
+			writeIndexMulti: indexWithWildcardNamespace(NilIndexer),
+		},
 	}
 }
 
@@ -259,13 +269,7 @@ func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.
 }
 
 func aclTokenListAll(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// iterate through all policies in all namespaces
-		return tx.Get(tableACLTokens, indexID)
-	}
-	return tx.Get(tableACLTokens, "namespace", ns)
+	return tx.Get(tableACLTokens, indexNamespace, entMeta)
 }
 
 func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -460,12 +464,7 @@ func aclRoleDeleteWithRole(tx WriteTxn, role *structs.ACLRole, idx uint64) error
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 
-	// update the overall acl-roles index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexName(tableACLRoles, &role.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// update the overall acl-roles index
+	// update the per partition acl-roles index
 	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexName(tableACLRoles, &role.EnterpriseMeta)); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
@@ -568,14 +567,7 @@ func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMet
 }
 
 func aclBindingRuleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		// iterate through all binding rules in all namespaces
-		return tx.Get(tableACLBindingRules, indexID)
-	} else {
-		return tx.Get(tableACLBindingRules, "namespace", ns)
-	}
+	return tx.Get(tableACLBindingRules, indexNamespace, entMeta)
 }
 
 func aclBindingRuleListByAuthMethod(tx ReadTxn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
@@ -607,11 +599,6 @@ func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx
 
 	// update the overall acl-binding-rules index
 	if err := indexUpdateMaxTxn(tx, idx, tableACLBindingRules); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-
-	// update the per partition acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexName(tableACLBindingRules, &rule.EnterpriseMeta)); err != nil {
 		return fmt.Errorf("failed updating acl binding rules index: %v", err)
 	}
 

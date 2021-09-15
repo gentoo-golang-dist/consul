@@ -2549,14 +2549,14 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 
 		fmt.Printf("Max: %v Indices: %+v\n", maxIdx, maxIndices)
 
-		// tests listing tokens from all namespaces at once.
+		// tests listing tokens from all namespaces at once (in default partition).
 		t.Run("all", func(t *testing.T) {
 			t.Parallel()
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
 			// includes the anonymous token
-			require.Len(t, tokens, 5)
+			require.Len(t, tokens, 3)
 		})
 
 		// tests listing tokens by policy within a namespace
