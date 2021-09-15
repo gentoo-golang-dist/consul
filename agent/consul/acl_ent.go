@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -64,6 +65,7 @@ func newACLConfig(logger hclog.Logger) *acl.Config {
 		EnterpriseConfig: acl.EnterpriseConfig{
 			DefaultNamespaceName:  pbnamespace.DefaultName,
 			WildcardNamespaceName: pbnamespace.WildcardName,
+			DefaultPartitionName:  pbpartition.DefaultName,
 			Sentinel:              sentinel.New(logger),
 		},
 	}
