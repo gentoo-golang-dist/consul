@@ -15,6 +15,14 @@ const (
 
 	EnterpriseACLPolicyGlobalManagement = `
 partition_prefix "" {
+	namespace "default" {
+		node_prefix "" {
+			policy = "write"
+		}
+		agent_prefix "" {
+			policy = "write"
+		}
+	}
 	namespace_prefix "" {
 		acl = "write"
 		key_prefix "" {

@@ -926,32 +926,24 @@ func (p *partitionAuthorizer) AgentWrite(node string, ctx *AuthorizerContext) En
 
 // EventRead determines if a specific event can be queried.
 func (p *partitionAuthorizer) EventRead(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	// TODO(partitions): decide if events should be partitioned
+
+	// event rules are only allowed in the default partition
+	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
-		if decision := exactAuthz.EventRead(name, ctx); decision != Default {
-			return decision
-		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.EventRead(name, ctx); decision != Default {
-			return decision
-		}
+		return exactAuthz.EventRead(name, ctx)
 	}
 	return Default
 }
 
 // EventWrite determines if a specific event may be fired.
 func (p *partitionAuthorizer) EventWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	// TODO(partitions): decide if events should be partitioned
+
+	// event rules are only allowed in the default partition
+	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
-		if decision := exactAuthz.EventWrite(name, ctx); decision != Default {
-			return decision
-		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.EventWrite(name, ctx); decision != Default {
-			return decision
-		}
+		return exactAuthz.EventWrite(name, ctx)
 	}
 	return Default
 }
@@ -1191,33 +1183,26 @@ func (p *partitionAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementD
 // PreparedQueryRead determines if a specific prepared query can be read
 // to show its contents (this is not used for execution).
 func (p *partitionAuthorizer) PreparedQueryRead(query string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	// TODO(partitions): decide if prepared queries should be partitioned
+
+	// query rules are only allowed in the default partition
+	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
-		if decision := exactAuthz.PreparedQueryRead(query, ctx); decision != Default {
-			return decision
-		}
+		return exactAuthz.PreparedQueryRead(query, ctx)
 	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.PreparedQueryRead(query, ctx); decision != Default {
-			return decision
-		}
-	}
+
 	return Default
 }
 
 // PreparedQueryWrite determines if a specific prepared query can be
 // created, modified, or deleted.
 func (p *partitionAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	// TODO(partitions): decide if prepared queries should be partitioned
+
+	// query rules are only allowed in the default partition
+	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
-		if decision := exactAuthz.PreparedQueryWrite(query, ctx); decision != Default {
-			return decision
-		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.PreparedQueryWrite(query, ctx); decision != Default {
-			return decision
-		}
+		return exactAuthz.PreparedQueryWrite(query, ctx)
 	}
 
 	return Default
