@@ -57,6 +57,7 @@ func IsNamespaceRPCMissingError(err error) bool {
 type EnterpriseACLResolverDelegate interface {
 	ResolveEnterpriseNamespace(*structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error)
 	DatacenterSupportsNamespaces() bool
+	// TODO(partitions): do we need another conditional here for partition support?
 }
 
 func newACLConfig(logger hclog.Logger) *acl.Config {
@@ -186,6 +187,7 @@ func (n *serviceProviderACLIdentity) EnterpriseMetadata() *structs.EnterpriseMet
 func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {
 	var lastErr error
 
+	// TODO(partitions): do we need another conditional check here for partition support?
 	if !r.delegate.DatacenterSupportsNamespaces() {
 		return nil, nil, nil
 	}
