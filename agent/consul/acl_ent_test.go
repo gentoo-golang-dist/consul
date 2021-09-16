@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
@@ -223,7 +224,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 		// prevent subtest bleedover
 		r.cache.Purge()
 		delegate.Reset()
-		delegate.EnterpriseACLResolverTestDelegate.Reset()
 	}
 
 	runTwiceAndReset := func(name string, f func(t *testing.T)) {
@@ -2167,4 +2167,211 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 		require.Equal(t, testAmbiguousPolicy, policies[0].Name)
 		require.Equal(t, tc.id, policies[0].ID)
 	}
+}
+
+func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// The easiest place to test structs.CreateACLAuthorizationResponses is in
+	// this package since the helper delegate is here and putting extensive
+	// test code into structs can be problematic.
+
+	delegate := &ACLResolverTestDelegate{
+		enabled:       true,
+		datacenter:    "dc1",
+		legacy:        false,
+		localTokens:   true,
+		localPolicies: true,
+		localRoles:    true,
+		EnterpriseACLResolverTestDelegate: EnterpriseACLResolverTestDelegate{
+			localNamespaces: true,
+		},
+	}
+
+	delegate.UseTestLocalData(nil)
+
+	r := newTestACLResolver(t, delegate, func(config *ACLResolverConfig) {
+		config.Config.ACLTokenTTL = 600 * time.Second
+		config.Config.ACLPolicyTTL = 30 * time.Millisecond
+		config.Config.ACLRoleTTL = 30 * time.Millisecond
+		config.Config.ACLDownPolicy = "extend-cache"
+	})
+
+	run := func(name string, f func(t *testing.T)) bool {
+		t.Helper()
+		defer func() {
+			// prevent subtest bleedover
+			r.cache.Purge()
+			delegate.Reset()
+		}()
+		return t.Run(name, f)
+	}
+
+	entMeta := func(partition, namespace string) structs.EnterpriseMeta {
+		return structs.EnterpriseMeta{
+			Partition: partition,
+			Namespace: namespace,
+		}
+	}
+
+	newReq := func(t *testing.T, s string) structs.ACLAuthorizationRequest {
+		parts := strings.Split(s, ":")
+
+		if len(parts) == 2 {
+			return structs.ACLAuthorizationRequest{
+				Resource: acl.Resource(parts[0]),
+				Access:   parts[1],
+			}
+		}
+
+		res, item, access := parts[0], parts[1], parts[2]
+
+		parts = strings.Split(item, "/")
+
+		return structs.ACLAuthorizationRequest{
+			Resource: acl.Resource(res),
+			Access:   access,
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: parts[0],
+				Namespace: parts[1],
+			},
+			Segment: parts[2],
+		}
+
+	}
+
+	run("global management", func(t *testing.T) {
+		delegate.UseTestLocalData([]interface{}{
+			&structs.ACLToken{
+				AccessorID: "9beeb445-b6d2-4da5-9f80-05f33908fd2e",
+				SecretID:   "root",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: structs.ACLPolicyGlobalManagementID},
+				},
+				EnterpriseMeta: entMeta("", ""),
+			},
+			&structs.ACLPolicy{
+				ID:             structs.ACLPolicyGlobalManagementID,
+				Name:           "global-management",
+				Description:    "Builtin Policy that grants unlimited access",
+				Rules:          structs.ACLPolicyGlobalManagement,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta("", ""),
+			},
+		})
+		authz, err := r.ResolveToken("root")
+		require.NotNil(t, authz)
+		require.NoError(t, err)
+		req := []structs.ACLAuthorizationRequest{
+			// global
+			newReq(t, "acl:default/default/:write"),
+			newReq(t, "acl:default/default/:read"),
+			newReq(t, "agent:default/default/:write"),
+			newReq(t, "agent:default/default/:read"),
+			newReq(t, "event:default/default/:write"),
+			newReq(t, "event:default/default/:read"),
+			newReq(t, "intention:default/default/:write"),
+			newReq(t, "intention:default/default/:read"),
+			newReq(t, "key:default/default/:write"),
+			newReq(t, "key:default/default/:read"),
+			newReq(t, "keyring:default/default/:write"),
+			newReq(t, "keyring:default/default/:read"),
+			newReq(t, "node:default/default/:write"),
+			newReq(t, "node:default/default/:read"),
+			newReq(t, "operator:default/default/:write"),
+			newReq(t, "operator:default/default/:read"),
+			newReq(t, "mesh:default/default/:write"),
+			newReq(t, "mesh:default/default/:read"),
+			newReq(t, "query:default/default/:write"),
+			newReq(t, "query:default/default/:read"),
+			newReq(t, "service:default/default/:write"),
+			newReq(t, "service:default/default/:read"),
+			newReq(t, "session:default/default/:write"),
+			newReq(t, "session:default/default/:read"),
+			// some namespace
+			newReq(t, "acl:default/foo/:write"),
+			newReq(t, "acl:default/foo/:read"),
+			newReq(t, "agent:default/foo/:write"),
+			newReq(t, "agent:default/foo/:read"),
+			newReq(t, "event:default/foo/:write"),
+			newReq(t, "event:default/foo/:read"),
+			newReq(t, "intention:default/foo/:write"),
+			newReq(t, "intention:default/foo/:read"),
+			newReq(t, "key:default/foo/:write"),
+			newReq(t, "key:default/foo/:read"),
+			newReq(t, "keyring:default/foo/:write"),
+			newReq(t, "keyring:default/foo/:read"),
+			newReq(t, "node:default/foo/:write"),
+			newReq(t, "node:default/foo/:read"),
+			newReq(t, "operator:default/foo/:write"),
+			newReq(t, "operator:default/foo/:read"),
+			newReq(t, "mesh:default/foo/:write"),
+			newReq(t, "mesh:default/foo/:read"),
+			newReq(t, "query:default/foo/:write"),
+			newReq(t, "query:default/foo/:read"),
+			newReq(t, "service:default/foo/:write"),
+			newReq(t, "service:default/foo/:read"),
+			newReq(t, "session:default/foo/:write"),
+			newReq(t, "session:default/foo/:read"),
+			// some partition
+			newReq(t, "acl:blah/default/:write"),
+			newReq(t, "acl:blah/default/:read"),
+			newReq(t, "agent:blah/default/:write"),
+			newReq(t, "agent:blah/default/:read"),
+			newReq(t, "event:blah/default/:write"),
+			newReq(t, "event:blah/default/:read"),
+			newReq(t, "intention:blah/default/:write"),
+			newReq(t, "intention:blah/default/:read"),
+			newReq(t, "key:blah/default/:write"),
+			newReq(t, "key:blah/default/:read"),
+			newReq(t, "keyring:blah/default/:write"),
+			newReq(t, "keyring:blah/default/:read"),
+			newReq(t, "node:blah/default/:write"),
+			newReq(t, "node:blah/default/:read"),
+			newReq(t, "operator:blah/default/:write"),
+			newReq(t, "operator:blah/default/:read"),
+			newReq(t, "mesh:blah/default/:write"),
+			newReq(t, "mesh:blah/default/:read"),
+			newReq(t, "query:blah/default/:write"),
+			newReq(t, "query:blah/default/:read"),
+			newReq(t, "service:blah/default/:write"),
+			newReq(t, "service:blah/default/:read"),
+			newReq(t, "session:blah/default/:write"),
+			newReq(t, "session:blah/default/:read"),
+			// some partition in some namespace
+			newReq(t, "acl:blah/foo/:write"),
+			newReq(t, "acl:blah/foo/:read"),
+			newReq(t, "agent:blah/foo/:write"),
+			newReq(t, "agent:blah/foo/:read"),
+			newReq(t, "event:blah/foo/:write"),
+			newReq(t, "event:blah/foo/:read"),
+			newReq(t, "intention:blah/foo/:write"),
+			newReq(t, "intention:blah/foo/:read"),
+			newReq(t, "key:blah/foo/:write"),
+			newReq(t, "key:blah/foo/:read"),
+			newReq(t, "keyring:blah/foo/:write"),
+			newReq(t, "keyring:blah/foo/:read"),
+			newReq(t, "node:blah/foo/:write"),
+			newReq(t, "node:blah/foo/:read"),
+			newReq(t, "operator:blah/foo/:write"),
+			newReq(t, "operator:blah/foo/:read"),
+			newReq(t, "mesh:blah/foo/:write"),
+			newReq(t, "mesh:blah/foo/:read"),
+			newReq(t, "query:blah/foo/:write"),
+			newReq(t, "query:blah/foo/:read"),
+			newReq(t, "service:blah/foo/:write"),
+			newReq(t, "service:blah/foo/:read"),
+			newReq(t, "session:blah/foo/:write"),
+			newReq(t, "session:blah/foo/:read"),
+		}
+		resp, err := structs.CreateACLAuthorizationResponses(authz, req)
+		require.NoError(t, err)
+		require.Len(t, resp, len(req))
+		for i, got := range resp {
+			myReq := req[i]
+			assert.Equal(t, myReq, got.ACLAuthorizationRequest)
+			assert.True(t, got.Allow, "for %+v", myReq)
+		}
+	})
 }
