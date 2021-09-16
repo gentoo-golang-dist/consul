@@ -12,7 +12,8 @@
     "cluster": "test-proxy",
     "id": "test-proxy",
     "metadata": {
-      "namespace": "default",
+      "namespace": "test-ns",
+      "partition": "test-ap",
       "envoy_version": "1.18.4"
     }
   },
@@ -142,7 +143,11 @@
       },
       {
         "tag_name": "consul.source.namespace",
-        "fixed_value": "default"
+        "fixed_value": "test-ns"
+      },
+      {
+        "tag_name": "consul.source.partition",
+        "fixed_value": "test-ap"
       },
       {
         "tag_name": "consul.source.datacenter",

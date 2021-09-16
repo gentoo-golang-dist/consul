@@ -12,13 +12,14 @@ func parseEnterpriseMeta(node *envoy_core_v3.Node) *structs.EnterpriseMeta {
 	// copy the default ent meta
 	entMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
-	val, ok := node.GetMetadata().GetFields()["namespace"]
-	if !ok {
-		return &entMeta
+	ns := node.GetMetadata().GetFields()["namespace"]
+	if namespace := ns.GetStringValue(); namespace != "" {
+		entMeta.Namespace = namespace
 	}
 
-	if namespace := val.GetStringValue(); namespace != "" {
-		entMeta.Namespace = namespace
+	ap := node.GetMetadata().GetFields()["partition"]
+	if partition := ap.GetStringValue(); partition != "" {
+		entMeta.Partition = partition
 	}
 
 	return &entMeta

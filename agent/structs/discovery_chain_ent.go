@@ -3,7 +3,7 @@
 package structs
 
 func (t *DiscoveryTarget) GetEnterpriseMetadata() *EnterpriseMeta {
-	entMeta := &EnterpriseMeta{Namespace: t.Namespace}
+	entMeta := &EnterpriseMeta{Namespace: t.Namespace, Partition: t.Partition}
 	entMeta.Normalize()
 	return entMeta
 }
