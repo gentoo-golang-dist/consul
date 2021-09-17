@@ -11,20 +11,20 @@ func getIntentionPrecedenceMatchServiceNames(serviceName string, entMeta *struct
 
 	if ns == structs.WildcardSpecifier { // double wildcard requested
 		return []structs.ServiceName{
-			structs.NewServiceName(structs.WildcardSpecifier, entMeta.WildcardEnterpriseMetaForPartition()),
+			structs.NewServiceName(structs.WildcardSpecifier, entMeta.WithWildcardNamespace()),
 		}
 	}
 
 	if serviceName == structs.WildcardSpecifier {
 		return []structs.ServiceName{
 			structs.NewServiceName(structs.WildcardSpecifier, entMeta),
-			structs.NewServiceName(structs.WildcardSpecifier, entMeta.WildcardEnterpriseMetaForPartition()),
+			structs.NewServiceName(structs.WildcardSpecifier, entMeta.WithWildcardNamespace()),
 		}
 	}
 
 	return []structs.ServiceName{
 		structs.NewServiceName(serviceName, entMeta),
 		structs.NewServiceName(structs.WildcardSpecifier, entMeta),
-		structs.NewServiceName(structs.WildcardSpecifier, entMeta.WildcardEnterpriseMetaForPartition()),
+		structs.NewServiceName(structs.WildcardSpecifier, entMeta.WithWildcardNamespace()),
 	}
 }

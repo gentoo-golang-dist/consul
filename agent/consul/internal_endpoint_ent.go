@@ -38,7 +38,7 @@ func (m *Internal) OIDCAuthMethods(args *structs.DCSpecificRequest,
 
 	return m.srv.blockingQuery(&args.QueryOptions, &reply.QueryMeta,
 		func(ws memdb.WatchSet, state *state.Store) error {
-			index, methods, err := state.ACLAuthMethodList(ws, args.WildcardEnterpriseMetaForPartition())
+			index, methods, err := state.ACLAuthMethodList(ws, args.WithWildcardNamespace())
 			if err != nil {
 				return err
 			}

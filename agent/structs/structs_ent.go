@@ -212,7 +212,12 @@ func (m *EnterpriseMeta) LessThan(other *EnterpriseMeta) bool {
 	return m.NamespaceOrDefault() < other.NamespaceOrDefault()
 }
 
-func (m *EnterpriseMeta) WildcardEnterpriseMetaForPartition() *EnterpriseMeta {
+// WithWildcardNamespace returns a new EnterpriseMeta with
+// the same partition, and with the namespace set to the wildcard namespace.
+func (m *EnterpriseMeta) WithWildcardNamespace() *EnterpriseMeta {
+	// TODO: using PartitionOrDefault here seems like it could be problematic
+	// in some cases. Can we avoid yet another place where we set defaults and
+	// instead use t.Partition directly?
 	return WildcardEnterpriseMetaInPartition(m.PartitionOrDefault())
 }
 
@@ -234,6 +239,7 @@ func WildcardEnterpriseMetaInDefaultPartition() *EnterpriseMeta {
 	return wildcardEnterpriseMeta
 }
 
+// TODO(partition): remove and replace with NewEnterpriseMetaWithPartition(partition, wildcard)
 func WildcardEnterpriseMetaInPartition(partition string) *EnterpriseMeta {
 	return &EnterpriseMeta{
 		Namespace: WildcardSpecifier,
@@ -246,6 +252,7 @@ func DefaultEnterpriseMetaInDefaultPartition() *EnterpriseMeta {
 	return defaultEnterpriseMeta
 }
 
+// TODO(partition): remove and replace with NewEnterpriseMetaWithPartition(partition, default)
 func DefaultEnterpriseMetaInPartition(partition string) *EnterpriseMeta {
 	return &EnterpriseMeta{
 		Partition: partition,
