@@ -216,14 +216,6 @@ func (m *EnterpriseMeta) WildcardEnterpriseMetaForPartition() *EnterpriseMeta {
 	return WildcardEnterpriseMetaInPartition(m.PartitionOrDefault())
 }
 
-func (m *EnterpriseMeta) DefaultEnterpriseMetaForPartition() *EnterpriseMeta {
-	return DefaultEnterpriseMetaInPartition(m.PartitionOrDefault())
-}
-
-func (m *EnterpriseMeta) NodeEnterpriseMetaForPartition() *EnterpriseMeta {
-	return NodeEnterpriseMetaInPartition(m.PartitionOrDefault())
-}
-
 func (m *EnterpriseMeta) NewEnterpriseMetaInPartition(ns string) *EnterpriseMeta {
 	entMeta := NewEnterpriseMetaWithPartition(m.PartitionOrDefault(), ns)
 	return &entMeta
