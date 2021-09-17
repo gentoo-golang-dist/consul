@@ -274,13 +274,16 @@ jobs:
           fi
 
   go-test:
+    parameters:
+      go-tags:
+        type: string
     docker:
       - image: *GOLANG_IMAGE
     parallelism: 12
     resource_class: large
     environment:
       <<: *ENVIRONMENT
-      GOTAGS: "consulent consulprem consuldev" # No tags for OSS but there are for enterprise
+      GOTAGS: "<<parameters.go-tags>>" # No tags for OSS but there are for enterprise
       # GOMAXPROCS defaults to number of cores on underlying hardware, set explicitly to avoid OOM issues https://support.circleci.com/hc/en-us/articles/360034684273-common-GoLang-memory-issues
       GOMAXPROCS: 8
       # The large resource class boxes are 4 vCPUs, 8GB RAM
@@ -1419,8 +1422,15 @@ workflows:
           context: *consul_exec_contexts
       - dev-build: *filter-ignore-non-go-branches
       - go-test:
+          name: "go-test"
           context: *consul_exec_contexts
           requires: [dev-build]
+          go-tags: "consulent consulprem consuldev"
+      - go-test:
+          name: "go-test-oss"
+          context: *consul_exec_contexts
+          requires: [ dev-build ]
+          go-tags: ""
       - go-test-lib:
           name: "go-test-api go1.16"
           path: api
