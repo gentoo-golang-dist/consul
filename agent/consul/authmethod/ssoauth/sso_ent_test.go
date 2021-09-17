@@ -86,6 +86,7 @@ func setupOIDC(t *testing.T) (*Validator, *oidcauthtest.Server) {
 		"OIDCDiscoveryCACert": oidcServer.CACert(),
 		"OIDCClientID":        "abc",
 		"OIDCClientSecret":    "def",
+		"OIDCACRValues":       []string{"acr1", "acr2"},
 		"AllowedRedirectURIs": []string{"https://example.com"},
 		"ClaimMappings": map[string]string{
 			"first_name":   "name",
@@ -134,6 +135,8 @@ func TestOIDC_OIDCAuthURL_Enterprise(t *testing.T) {
 			"redirect_uri":  "https://example.com",
 			"response_type": "code",
 			"scope":         "openid",
+			// optional values
+			"acr_values": "acr1 acr2",
 		}
 		for k, v := range expected {
 			assert.Equal(t, v, au.Query().Get(k), "key %q is incorrect", k)
@@ -405,6 +408,7 @@ func TestOIDC_ValidateLogin_Fails_Enterprise(t *testing.T) {
 			"OIDCClientID":        "abc",
 			"OIDCClientSecret":    "def",
 			"AllowedRedirectURIs": []string{"https://example.com"},
+			"OIDCACRValues":       []string{"acr1", "acr2"},
 		},
 	}
 

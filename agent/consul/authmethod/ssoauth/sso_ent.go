@@ -95,6 +95,7 @@ type enterpriseConfig struct {
 	OIDCClientID        string   `json:",omitempty"`
 	OIDCClientSecret    string   `json:",omitempty"`
 	OIDCScopes          []string `json:",omitempty"`
+	OIDCACRValues       []string `json:",omitempty"`
 	AllowedRedirectURIs []string `json:",omitempty"`
 	VerboseOIDCLogging  bool     `json:",omitempty"`
 }
@@ -104,6 +105,7 @@ func (c *Config) enterpriseConvertForLibrary(ssoConfig *oidcauth.Config) {
 	ssoConfig.OIDCClientID = c.OIDCClientID
 	ssoConfig.OIDCClientSecret = c.OIDCClientSecret
 	ssoConfig.OIDCScopes = c.OIDCScopes
+	ssoConfig.OIDCACRValues = c.OIDCACRValues
 	ssoConfig.AllowedRedirectURIs = c.AllowedRedirectURIs
 	ssoConfig.VerboseOIDCLogging = c.VerboseOIDCLogging
 }
