@@ -216,11 +216,6 @@ func (m *EnterpriseMeta) WildcardEnterpriseMetaForPartition() *EnterpriseMeta {
 	return WildcardEnterpriseMetaInPartition(m.PartitionOrDefault())
 }
 
-func (m *EnterpriseMeta) NewEnterpriseMetaInPartition(ns string) *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaWithPartition(m.PartitionOrDefault(), ns)
-	return &entMeta
-}
-
 // TODO(partition): stop using this
 func NewEnterpriseMetaInDefaultPartition(ns string) EnterpriseMeta {
 	return NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, ns)
