@@ -6,13 +6,14 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hashicorp/go-uuid"
+	"github.com/mitchellh/cli"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-uuid"
-	"github.com/mitchellh/cli"
-	"github.com/stretchr/testify/require"
 
 	// activate testing auth method
 	_ "github.com/hashicorp/consul/agent/consul/authmethod/testauth"
@@ -296,6 +297,9 @@ func getNamespacedTestMethod(t *testing.T, client *api.Client, namespace, method
 
 	if method.Namespace == "default" {
 		method.Namespace = ""
+	}
+	if method.Partition == "default" {
+		method.Partition = ""
 	}
 
 	return method
