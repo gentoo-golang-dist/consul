@@ -118,17 +118,6 @@ func indexDeletedFromBoolQuery(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func indexFromString(raw interface{}) ([]byte, error) {
-	q, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for string prefix query", raw)
-	}
-
-	var b indexBuilder
-	b.String(strings.ToLower(q))
-	return b.Bytes(), nil
-}
-
 func namespaceDeletionsTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: tableNamespaceDeletions,
