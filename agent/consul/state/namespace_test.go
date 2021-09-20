@@ -206,9 +206,9 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(pbpartition.DefaultName, tableNamespace), 9})
+	err = tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(pbpartition.DefaultName, tableNamespace), 9})
 	require.NoError(t, err)
-	err = tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName("foo", tableNamespace), 12})
+	err = tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName("foo", tableNamespace), 12})
 	require.NoError(t, err)
 	tx.Commit()
 }

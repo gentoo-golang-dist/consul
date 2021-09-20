@@ -188,10 +188,6 @@ func partitionedAndNamespacedIndexEntryName(entMeta *structs.EnterpriseMeta, ent
 	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
 }
 
-// Deprecated: use partitionedIndexEntryName
-func partitionIndexEntryName(partition string, entry string) string {
-	return partitionedIndexEntryName(partition, entry)
-}
 func partitionedIndexEntryName(partition string, entry string) string {
 	return fmt.Sprintf("partition.%s:%s", partition, entry)
 }
