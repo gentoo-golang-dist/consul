@@ -40,6 +40,7 @@ func (s *HTTPHandlers) PartitionCRUD(resp http.ResponseWriter, req *http.Request
 func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	var args pbpartition.PartitionListRequest
 	s.parseToken(req, &args.Token)
+	s.parseDC(req, &args.Datacenter)
 	parseConsistencyReadRequest(resp, req, &args.ReadRequest)
 
 	listResp, err := s.agent.rpcClientPartitions.List(req.Context(), &args)
@@ -60,6 +61,7 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 		Name: name,
 	}
 	s.parseToken(req, &args.Token)
+	s.parseDC(req, &args.Datacenter)
 	parseConsistencyReadRequest(resp, req, &args.ReadRequest)
 
 	readResp, err := s.agent.rpcClientPartitions.Read(req.Context(), &args)
@@ -78,6 +80,7 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	var args pbpartition.PartitionWriteRequest
 	s.parseToken(req, &args.Token)
+	s.parseDC(req, &args.Datacenter)
 
 	if req.Body == nil {
 		return nil, BadRequestError{Reason: "The Partition definition must be provided in the body"}
@@ -107,6 +110,7 @@ func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Reque
 		Name: name,
 	}
 	s.parseToken(req, &args.Token)
+	s.parseDC(req, &args.Datacenter)
 
 	_, err := s.agent.rpcClientPartitions.Delete(req.Context(), &args)
 	return nil, err

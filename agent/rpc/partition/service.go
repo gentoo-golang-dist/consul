@@ -41,9 +41,7 @@ type Backend interface {
 	// can accept writes for Partitions.
 	ServersSupportPartitions() bool
 
-	// ForwardToLeader checks if the current server is not the leader and forwards
-	// the request to the leader if it is not.
-	ForwardToLeader(f func(*grpc.ClientConn) error) (handled bool, err error)
+	Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error)
 
 	// TODO: a single interface for all these ResolveToken functions, share with subscribe.go
 	ResolveToken(secretID string) (structs.ACLIdentity, acl.Authorizer, error)
@@ -73,16 +71,14 @@ func (s *Service) Read(
 	// Only warn for expiration of a read request
 	_ = s.Backend.FeatureCheck(license.FeatureAdminPartitions)
 
-	if req.RequireConsistent {
-		var resp *pbpartition.PartitionResponse
-		handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
-			var err error
-			resp, err = pbpartition.NewPartitionServiceClient(conn).Read(ctx, req)
-			return err
-		})
-		if handled || err != nil {
-			return resp, err
-		}
+	var resp *pbpartition.PartitionResponse
+	handled, err := s.Backend.Forward(req, func(conn *grpc.ClientConn) error {
+		var err error
+		resp, err = pbpartition.NewPartitionServiceClient(conn).Read(ctx, req)
+		return err
+	})
+	if handled || err != nil {
+		return resp, err
 	}
 
 	defer metrics.MeasureSince([]string{"admin-partition", "read"}, time.Now())
@@ -123,7 +119,7 @@ func (s *Service) Write(
 	}
 
 	var resp *pbpartition.AdminPartition
-	handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
+	handled, err := s.Backend.Forward(req, func(conn *grpc.ClientConn) error {
 		var err error
 		resp, err = pbpartition.NewPartitionServiceClient(conn).Write(ctx, req)
 		return err
@@ -197,7 +193,7 @@ func (s *Service) Delete(
 		return nil, errFeatureNotAvailable
 	}
 
-	handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
+	handled, err := s.Backend.Forward(req, func(conn *grpc.ClientConn) error {
 		_, err := pbpartition.NewPartitionServiceClient(conn).Delete(ctx, req)
 		return err
 	})
@@ -253,16 +249,14 @@ func (s *Service) List(
 	// Only warn for expiration of a read request
 	_ = s.Backend.FeatureCheck(license.FeatureAdminPartitions)
 
-	if req.RequireConsistent {
-		var resp *pbpartition.PartitionListResponse
-		handled, err := s.Backend.ForwardToLeader(func(conn *grpc.ClientConn) error {
-			var err error
-			resp, err = pbpartition.NewPartitionServiceClient(conn).List(ctx, req)
-			return err
-		})
-		if handled || err != nil {
-			return resp, err
-		}
+	var resp *pbpartition.PartitionListResponse
+	handled, err := s.Backend.Forward(req, func(conn *grpc.ClientConn) error {
+		var err error
+		resp, err = pbpartition.NewPartitionServiceClient(conn).List(ctx, req)
+		return err
+	})
+	if handled || err != nil {
+		return resp, err
 	}
 
 	defer metrics.MeasureSince([]string{"admin-partition", "list"}, time.Now())
