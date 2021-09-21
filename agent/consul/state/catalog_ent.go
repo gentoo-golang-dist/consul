@@ -179,11 +179,6 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseM
 	return partitionedAndNamespacedIndexEntryName(entMeta, base)
 }
 
-// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
-func namespacedIndexEntryName(namespace string, entry string) string {
-	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
-}
-
 func partitionedAndNamespacedIndexEntryName(entMeta *structs.EnterpriseMeta, entry string) string {
 	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
 }
