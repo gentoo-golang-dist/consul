@@ -93,6 +93,7 @@ type Request struct {
 	Host        string              `json:"host,omitempty"`
 	RequestURI  string              `json:"request_uri,omitempty"`
 	QueryParams map[string][]string `json:"query_params,omitempty"`
+	Headers     map[string][]string `json:"headers,omitempty"`
 }
 
 // Response defines the result of a user request

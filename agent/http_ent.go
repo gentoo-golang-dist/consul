@@ -20,8 +20,18 @@ import (
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
-// Compile-check that we meet the interface for ResponseWriter
-var _ http.ResponseWriter = &EnterpriseResponseWriter{}
+var (
+	headersToExtract = []string{
+		"Forwarded",
+		"Via",
+		"X-Forwarded-For",
+		"X-Forwarded-Host",
+		"X-Forwarded-Proto",
+	}
+
+	// Compile-check that we meet the interface for ResponseWriter
+	_ http.ResponseWriter = &EnterpriseResponseWriter{}
+)
 
 // EnterpriseResponseWriter wraps the ResponseWriter so we can store the status code the response and make it available
 // within the enterpriseHandler.
@@ -168,6 +178,17 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	}
 	payload.ID = payloadID
 
+	var headers map[string][]string
+	for _, name := range headersToExtract {
+		values := req.Header.Values(name)
+		if len(values) > 0 {
+			if headers == nil {
+				headers = make(map[string][]string)
+			}
+			headers[name] = values
+		}
+	}
+
 	// Set the request.
 	params := redactTokens(req.URL.Query())
 	aReq := event.Request{
@@ -177,6 +198,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 		RemoteAddr:  req.RemoteAddr,
 		Host:        req.Host,
 		QueryParams: params,
+		Headers:     headers,
 	}
 	payload.Request = &aReq
 

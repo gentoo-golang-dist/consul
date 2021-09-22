@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
 )
 
@@ -156,5 +159,86 @@ func Test_isMachineEndpoint(t *testing.T) {
 		} else {
 			require.False(t, check, tc.url)
 		}
+	}
+}
+
+func TestAuditLogHeaderExtraction(t *testing.T) {
+	// we are duplicating entries to account for potential
+	// casing differences seeing as HTTP headers are
+	// supposed to be treated in a case insensitive manner
+	headers := map[string]string{
+		"Forwarded":         "Forwarded",
+		"forwarded":         "Forwarded",
+		"Via":               "Via",
+		"via":               "Via",
+		"X-Forwarded-For":   "X-Forwarded-For",
+		"x-forwarded-for":   "X-Forwarded-For",
+		"X-Forwarded-Host":  "X-Forwarded-Host",
+		"x-forwarded-host":  "X-Forwarded-Host",
+		"X-Forwarded-Proto": "X-Forwarded-Proto",
+		"x-forwarded-proto": "X-Forwarded-Proto",
+	}
+
+	for hdr, canonical := range headers {
+		t.Run(hdr, func(t *testing.T) {
+			auditFile := filepath.Join(t.TempDir(), "audit.json")
+
+			logger := hclog.NewInterceptLogger(nil)
+
+			eveCfg := event.Config{
+				Log: logger,
+				AuditConfig: event.AuditConfig{
+					Log:     logger,
+					Enabled: true,
+					Sinks: []event.AuditSink{
+						{
+							Name:              "test",
+							Type:              event.FileSink,
+							Format:            event.JSONSinkFormat,
+							Path:              auditFile,
+							DeliveryGuarantee: event.BestEffortDeliveryGuarantee,
+						},
+					},
+				},
+			}
+
+			eventer, err := event.NewEventer(eveCfg)
+			require.NoError(t, err)
+
+			m := &delegateMock{}
+			m.On("ResolveTokenToIdentity", "test-token").
+				Once().
+				Return(
+					structs.ACLIdentity(&structs.ACLToken{
+						AccessorID: "bbf15964-b7ad-4f81-bdfe-9765c0cf8d06",
+						SecretID:   "20a5cf51-f36e-42bf-8ff6-6157cbfd5bd1",
+					}),
+					nil,
+				)
+
+			// this should be enough for this tests purposes. We dont actually need
+			// a fully functioning agent.
+			handlers := HTTPHandlers{
+				agent: &Agent{
+					logger:   logger,
+					delegate: m,
+					enterpriseAgent: enterpriseAgent{
+						eventer: eventer,
+					},
+				},
+			}
+
+			req, err := http.NewRequest("GET", "/foo", nil)
+			require.NoError(t, err)
+			req.Header.Add(hdr, "test")
+			req.Header.Add("X-Consul-Token", "test-token")
+
+			payload := handlers.auditReq(req)
+			auditPayload, correctType := payload.(event.AuditPayload)
+			require.True(t, correctType)
+			require.NotNil(t, auditPayload.Request)
+			require.Contains(t, auditPayload.Request.Headers, canonical)
+			require.Equal(t, []string{"test"}, auditPayload.Request.Headers[canonical])
+		})
 	}
 }
