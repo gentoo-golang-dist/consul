@@ -50,7 +50,7 @@ func addEnterpriseServiceInstanceUsage(usageDeltas map[string]int, change memdb.
 	}
 
 	svc := changeObject(change).(*structs.ServiceNode)
-	usageDeltas[partitionedAndNamespacedIndexEntryName(&svc.EnterpriseMeta, tableServices)] += delta
+	usageDeltas[partitionedAndNamespacedIndexEntryName(tableServices, &svc.EnterpriseMeta)] += delta
 }
 
 // addEnterpriseServiceUsage updates the usageDeltas map with any
@@ -59,9 +59,9 @@ func addEnterpriseServiceInstanceUsage(usageDeltas map[string]int, change memdb.
 func addEnterpriseServiceUsage(usageDeltas map[string]int, serviceStates map[structs.ServiceName]uniqueServiceState) {
 	for svc, serviceState := range serviceStates {
 		if serviceState == Deleted {
-			usageDeltas[partitionedAndNamespacedIndexEntryName(&svc.EnterpriseMeta, serviceNamesUsageTable)] += -1
+			usageDeltas[partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &svc.EnterpriseMeta)] += -1
 		} else if serviceState == Created {
-			usageDeltas[partitionedAndNamespacedIndexEntryName(&svc.EnterpriseMeta, serviceNamesUsageTable)] += 1
+			usageDeltas[partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &svc.EnterpriseMeta)] += 1
 		}
 	}
 
@@ -126,12 +126,12 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 		for _, ns := range namespaces {
 			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
 
-			namespaceInstanceUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(&entMeta, tableServices))
+			namespaceInstanceUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(tableServices, &entMeta))
 			if err != nil {
 				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition.Name, ns.Name, err)
 			}
 
-			namespaceNamesUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(&entMeta, serviceNamesUsageTable))
+			namespaceNamesUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &entMeta))
 			if err != nil {
 				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition.Name, ns.Name, err)
 			}
