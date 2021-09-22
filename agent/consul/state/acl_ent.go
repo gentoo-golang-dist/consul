@@ -126,7 +126,7 @@ func aclPolicyInsert(tx WriteTxn, policy *structs.ACLPolicy) error {
 	}
 
 	// update the per partition acl-policies index
-	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, partitionedIndexEntryName(policy.EnterpriseMeta.PartitionOrDefault(), tableACLPolicies)); err != nil {
+	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, partitionedIndexEntryName(tableACLPolicies, policy.EnterpriseMeta.PartitionOrDefault())); err != nil {
 		return fmt.Errorf("failed updating acl policies index: %v", err)
 	}
 

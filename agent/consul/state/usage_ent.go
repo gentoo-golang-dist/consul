@@ -36,7 +36,7 @@ func addEnterpriseNodeUsage(usageDeltas map[string]int, change memdb.Change) {
 	}
 
 	svc := changeObject(change).(*structs.Node)
-	usageDeltas[partitionedIndexEntryName(svc.PartitionOrDefault(), tableNodes)] += delta
+	usageDeltas[partitionedIndexEntryName(tableNodes, svc.PartitionOrDefault())] += delta
 }
 
 // addEnterpriseServiceInstanceUsage updates the usageDeltas for
@@ -89,7 +89,7 @@ func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) 
 	partitionNodes := make(map[string]int)
 
 	for _, partition := range partitions {
-		nodes, err := firstUsageEntry(tx, partitionedIndexEntryName(partition.Name, tableNodes))
+		nodes, err := firstUsageEntry(tx, partitionedIndexEntryName(tableNodes, partition.Name))
 		if err != nil {
 			return NodeUsage{}, fmt.Errorf("failed partition %q nodes lookup: %s", partition.Name, err)
 		}
