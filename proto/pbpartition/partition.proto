@@ -64,6 +64,10 @@ message PartitionWriteRequest {
    // WriteRequest is a container for fields used to perform write operations.
    common.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // TargetDatacenter represents the datacenter where the RPC should be performed.
+   common.TargetDatacenter TargetDatacenter = 3
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
 // PartitionReadRequest is the RPC request struct to be passed to the
@@ -74,6 +78,10 @@ message PartitionReadRequest {
 
    // ReadRequest is a container for fields used to perform read operations.
    common.ReadRequest ReadRequest = 2
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // TargetDatacenter represents the datacenter where the RPC should be performed.
+   common.TargetDatacenter TargetDatacenter = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -86,6 +94,10 @@ message PartitionDeleteRequest {
    // WriteRequest is a container for fields used to perform write operations.
    common.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // TargetDatacenter represents the datacenter where the RPC should be performed.
+   common.TargetDatacenter TargetDatacenter = 3
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
 // PartitionListRequest is the RPC request struct to be passed to the
@@ -93,6 +105,10 @@ message PartitionDeleteRequest {
 message PartitionListRequest {
    // ReadRequest is a container for fields used to perform read operations.
    common.ReadRequest ReadRequest = 1
+      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+
+   // TargetDatacenter represents the datacenter where the RPC should be performed.
+   common.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 

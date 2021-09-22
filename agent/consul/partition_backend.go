@@ -40,17 +40,8 @@ func (b *partitionBackend) ServersSupportPartitions() bool {
 	return true
 }
 
-func (b *partitionBackend) ForwardToLeader(f func(*grpc.ClientConn) error) (handled bool, err error) {
-	if b.srv.IsLeader() {
-		return false, nil
-	}
-
-	conn, err := b.connPool.ClientConnLeader()
-	if err != nil {
-		return false, err
-	}
-
-	return true, f(conn)
+func (b *partitionBackend) Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error) {
+	return b.srv.ForwardGRPC(b.connPool, info, f)
 }
 
 func (b *partitionBackend) ResolveToken(token string) (structs.ACLIdentity, acl.Authorizer, error) {
