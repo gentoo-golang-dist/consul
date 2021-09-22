@@ -93,6 +93,15 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 						{Name: "namespace", Value: "default"},
 					},
 				},
+				// --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
 			},
 			getMembersFunc: func() []serf.Member { return []serf.Member{} },
 		},
@@ -213,6 +222,15 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 						{Name: "namespace", Value: "default"},
 					},
 				},
+				// --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
 			},
 		},
 	}
@@ -304,6 +322,15 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				// --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
 						{Name: "namespace", Value: "default"},
 					},
 				},
@@ -456,6 +483,266 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
+				// --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=bar": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=foo": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "foo"},
+					},
+				},
+			},
+		},
+	}
+
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			// Only have a single interval for the test
+			sink := metrics.NewInmemSink(1*time.Minute, 1*time.Minute)
+			cfg := metrics.DefaultConfig("consul.usage.test")
+			cfg.EnableHostname = false
+			metrics.NewGlobal(cfg, sink)
+
+			mockStateProvider := &mockStateProvider{}
+			s, err := newStateStore()
+			require.NoError(t, err)
+			if tcase.modfiyStateStore != nil {
+				tcase.modfiyStateStore(t, s)
+			}
+			mockStateProvider.On("State").Return(s)
+
+			reporter, err := NewUsageMetricsReporter(
+				new(Config).
+					WithStateProvider(mockStateProvider).
+					WithLogger(testutil.Logger(t)).
+					WithDatacenter("dc1").
+					WithGetMembersFunc(tcase.getMembersFunc),
+			)
+			require.NoError(t, err)
+
+			reporter.runOnce()
+
+			intervals := sink.Data()
+			require.Len(t, intervals, 1)
+			intv := intervals[0]
+
+			assertEqualGaugeMaps(t, tcase.expectedGauges, intv.Gauges)
+		})
+	}
+}
+
+func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
+	// TODO(partitions): create 2 partitions and two namespaces in each
+	type testCase struct {
+		modfiyStateStore func(t *testing.T, s *state.Store)
+		expectedGauges   map[string]metrics.GaugeValue
+		getMembersFunc   getMembersFunc
+	}
+	cases := map[string]testCase{
+		"empty-state": {
+			getMembersFunc: func() []serf.Member { return []serf.Member{} },
+			expectedGauges: map[string]metrics.GaugeValue{
+				// --- node ---
+				"consul.usage.test.consul.state.nodes;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.consul.state.nodes",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				// --- member ---
+				"consul.usage.test.consul.members.servers;datacenter=dc1": {
+					Name:  "consul.usage.test.consul.members.servers",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				"consul.usage.test.consul.members.clients;datacenter=dc1": {
+					Name:  "consul.usage.test.consul.members.clients",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				// --- service ---
+				"consul.usage.test.consul.state.services;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.consul.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.consul.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				// --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+			},
+		},
+		"kv-namespaces": {
+			modfiyStateStore: func(t *testing.T, s *state.Store) {
+				// Register two namespaces
+				require.NoError(t, s.NamespaceWrite(3, &pbnamespace.Namespace{Name: "foo"}, true))
+				require.NoError(t, s.NamespaceWrite(4, &pbnamespace.Namespace{Name: "bar"}, true))
+
+				require.NoError(t, s.KVSSet(5, &structs.DirEntry{
+					Key:            "a",
+					Value:          []byte{},
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				}))
+				require.NoError(t, s.KVSSet(6, &structs.DirEntry{
+					Key:            "b",
+					Value:          []byte{},
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				}))
+				require.NoError(t, s.KVSSet(7, &structs.DirEntry{
+					Key:            "c",
+					Value:          []byte{},
+					EnterpriseMeta: structs.EnterpriseMeta{},
+				}))
+			},
+			getMembersFunc: func() []serf.Member {
+				return nil
+			},
+			expectedGauges: map[string]metrics.GaugeValue{
+				// --- node ---
+				"consul.usage.test.consul.state.nodes;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.consul.state.nodes",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				// --- member ---
+				"consul.usage.test.consul.members.servers;datacenter=dc1": {
+					Name:  "consul.usage.test.consul.members.servers",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				"consul.usage.test.consul.members.clients;datacenter=dc1": {
+					Name:  "consul.usage.test.consul.members.clients",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				// --- service ---
+				"consul.usage.test.consul.state.services;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.consul.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.consul.state.services;datacenter=dc1;partition=default;namespace=foo": {
+					Name:  "consul.usage.test.consul.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "foo"},
+					},
+				},
+				"consul.usage.test.consul.state.services;datacenter=dc1;partition=default;namespace=bar": {
+					Name:  "consul.usage.test.consul.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
+				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.consul.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=default;namespace=bar": {
+					Name:  "consul.usage.test.consul.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
+				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=default;namespace=foo": {
+					Name:  "consul.usage.test.consul.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "foo"},
+					},
+				},
+				// --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				}, // --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=foo": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "foo"},
+					},
+				}, // --- kv ---
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=bar": {
+					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
 						{Name: "namespace", Value: "bar"},
 					},
 				},
