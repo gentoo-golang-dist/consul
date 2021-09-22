@@ -129,3 +129,64 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 		})
 	}
 }
+
+// TestFindIngressServiceMatchingUpstream had a subtle bug that was particularly
+// complex to setup in the test above as it only occurs if there is a namespace
+// wildcard service that matches the upstream being searched for and only if it
+// wasn't the last item in the service list. Rather than an elaborate set of
+// fixtures to simulate this above, just unit test this one scenario directly.
+func TestFindIngressServiceMatchingUpstream(t *testing.T) {
+	type testCase struct {
+		name     string
+		listener structs.IngressListener
+		u        structs.Upstream
+		want     *structs.IngressService
+	}
+
+	cases := []testCase{
+		{
+			name: "wildcard match not-at-the end",
+			listener: structs.IngressListener{
+				Services: []structs.IngressService{
+					{
+						Name: "foo",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Namespace: "n1",
+						},
+					},
+					{
+						Name: "*",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Namespace: "n2",
+						},
+					},
+					{
+						Name: "foo",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Namespace: "n3",
+						},
+					},
+				},
+			},
+			u: structs.Upstream{
+				// Should match the wildcard for n2 despite being same name as other
+				// explicit entries.
+				DestinationName:      "foo",
+				DestinationNamespace: "n2",
+			},
+			want: &structs.IngressService{
+				Name: "*",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Namespace: "n2",
+				},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := findIngressServiceMatchingUpstream(tc.listener, tc.u)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
