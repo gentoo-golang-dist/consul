@@ -22,6 +22,11 @@ type EnterpriseNodeUsage struct {
 	PartitionNodes map[string]int
 }
 
+type EnterpriseKVUsage struct {
+	// A map of namespace to number of KV entries in that namespace
+	NamespaceKV map[string]int
+}
+
 func addEnterpriseNodeUsage(usageDeltas map[string]int, change memdb.Change) {
 	var delta int
 	if change.Created() {
@@ -61,6 +66,18 @@ func addEnterpriseServiceUsage(usageDeltas map[string]int, serviceStates map[str
 	}
 
 	return
+}
+
+func addEnterpriseKVUsage(usageDeltas map[string]int, change memdb.Change) {
+	var delta int
+	if change.Created() {
+		delta = 1
+	} else if change.Deleted() {
+		delta = -1
+	}
+
+	svc := changeObject(change).(*structs.DirEntry)
+	usageDeltas[namespacedIndexEntryName(svc.EnterpriseMeta.Namespace, "kvs")] += delta
 }
 
 func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) {
@@ -130,6 +147,44 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 	usage.EnterpriseServiceUsage = EnterpriseServiceUsage{
 		PartitionNamespaceServiceInstances: partitionInstances,
 		PartitionNamespaceServices:         partitionServices,
+	}
+	return usage, nil
+}
+
+func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
+	_, partitions, err := partitionListTxn(tx)
+	if err != nil {
+		return KVUsage{}, err
+	}
+
+	// namespaces exist in a partition but aren't partition aware as far as the content
+	// goes so we're only going to track the entries per namespace
+	namespaceKV := make(map[string]int)
+
+	for _, partition := range partitions {
+		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
+		if err != nil {
+			return KVUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition.Name, err)
+		}
+
+		for _, ns := range namespaces {
+			if _, ok := namespaceKV[ns.Name]; ok {
+				// we've already looked up this namespace so skip it
+				continue
+			}
+			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+
+			namespaceKVUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(entMeta.Namespace, "kvs"))
+			if err != nil {
+				return KVUsage{}, fmt.Errorf("failed namespace lookup %q in partition %q kvs lookup: %w", ns.Name, partition.Name, err)
+			}
+
+			namespaceKV[ns.Name] += namespaceKVUsage.Count
+		}
+	}
+
+	usage.EnterpriseKVUsage = EnterpriseKVUsage{
+		NamespaceKV: namespaceKV,
 	}
 	return usage, nil
 }

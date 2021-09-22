@@ -317,3 +317,38 @@ func registerNodeAndNamepacedService(
 	}
 	require.NoError(t, s.EnsureRegistration(idx, req))
 }
+
+func TestStateStore_Usage_KV_Enterprise(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+
+	require.NoError(t, s.writeTestEntMeta())
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "p1"}))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "p1"}, true))
+
+	// we're only expecting namespace counts: default=5, foo=4, bar=0
+	testSetKey(t, s, 3, "a", "", nil)
+	testSetKey(t, s, 4, "b", "", nil)
+	testSetKey(t, s, 5, "c", "", nil)
+	testSetKey(t, s, 6, "foo-a", "", &structs.EnterpriseMeta{Namespace: "foo"})
+	testSetKey(t, s, 7, "foo-b", "", &structs.EnterpriseMeta{Namespace: "foo"})
+	testSetKey(t, s, 8, "p1-a", "", &structs.EnterpriseMeta{Partition: "p1"})
+	testSetKey(t, s, 9, "p1-b", "", &structs.EnterpriseMeta{Partition: "p1"})
+	testSetKey(t, s, 10, "p1-foo-a", "", &structs.EnterpriseMeta{Partition: "p1", Namespace: "foo"})
+	testSetKey(t, s, 11, "p1-foo-b", "", &structs.EnterpriseMeta{Partition: "p1", Namespace: "foo"})
+	require.NoError(t, s.KVSDelete(12, "foo", &structs.EnterpriseMeta{Namespace: "bar"}))
+
+	idx, usage, err := s.KVUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(11), idx)
+	require.Equal(t, 9, usage.KVCount)
+	require.Equal(t, map[string]int{
+		"default": 5,
+		"foo":     4,
+		"bar":     0,
+	}, usage.NamespaceKV)
+}

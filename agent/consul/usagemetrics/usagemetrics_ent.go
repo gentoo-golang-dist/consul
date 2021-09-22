@@ -105,3 +105,15 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage)
 		}
 	}
 }
+
+func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
+	for ns, kvCount := range kvUsage.NamespaceKV {
+		metrics.SetGaugeWithLabels(
+			[]string{"consul", "state", "kv_entries"},
+			float32(kvCount),
+			append(u.metricLabels,
+				metrics.Label{Name: "namespace", Value: ns},
+			),
+		)
+	}
+}
