@@ -110,33 +110,46 @@ func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
 	}
 }
 
+func maxIndexWithPartition(tx ReadTxn, tableName string, entMeta *structs.EnterpriseMeta) uint64 {
+	ns := entMeta.NamespaceOrDefault()
+
+	if ns == pbnamespace.WildcardName {
+		return maxIndexTxn(tx, partitionedIndexEntryName(tableName, entMeta.PartitionOrDefault()))
+	} else {
+		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableName, entMeta))
+	}
+}
+
+// updateTableIndexEntries creates or updates entries in tableIndex to track the maximum
+// index for table. The following entries will be updated to the value of modifyIndex:
+//
+//     <table>
+//     <entMeta.Partition>.<table>
+//     <entMeta.Partition>.<entMeta.Namespace>.<table>
+//
+// Use maxIndexWatchTxn and maxIndexTxn to retrieve the value from this table.
+func updateTableIndexEntries(tx WriteTxn, table string, modifyIndex uint64, entMeta *structs.EnterpriseMeta) error {
+
+	// update the overall table index
+	if err := indexUpdateMaxTxn(tx, modifyIndex, table); err != nil {
+		return fmt.Errorf("failed updating %s index: %v", table, err)
+	}
+
+	// update the per-partition table index
+	if err := indexUpdateMaxTxn(tx, modifyIndex, partitionedIndexEntryName(table, entMeta.PartitionOrDefault())); err != nil {
+		return fmt.Errorf("failed updating %s index: %v", table, err)
+	}
+
+	// udpate the per-namespace acl-tokens index
+	if err := indexUpdateMaxTxn(tx, modifyIndex, partitionedAndNamespacedIndexEntryName(table, entMeta)); err != nil {
+		return fmt.Errorf("failed updating %s index: %v", table, err)
+	}
+	return nil
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 /////                     ACL Policy Functions                            /////
 ///////////////////////////////////////////////////////////////////////////////
-
-func aclPolicyInsert(tx WriteTxn, policy *structs.ACLPolicy) error {
-	// insert the policy into memdb
-	if err := tx.Insert(tableACLPolicies, policy); err != nil {
-		return fmt.Errorf("failed inserting acl policy: %v", err)
-	}
-
-	// update the overall acl-policies index
-	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, tableACLPolicies); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// update the per partition acl-policies index
-	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, partitionedIndexEntryName(tableACLPolicies, policy.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// udpate the per-namespace acl-policies index
-	if err := indexUpdateMaxTxn(tx, policy.ModifyIndex, partitionedAndNamespacedIndexEntryName(tableACLPolicies, &policy.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	return nil
-}
 
 // Some paths into here can have nil for enterprise meta, (for example see acl_endpoint.go usage of ACLBindingRuleGetByID)
 func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
@@ -167,36 +180,15 @@ func aclPolicyDeleteWithPolicy(tx WriteTxn, policy *structs.ACLPolicy, idx uint6
 	if err := tx.Delete(tableACLPolicies, policy); err != nil {
 		return fmt.Errorf("failed deleting acl policy: %v", err)
 	}
-
-	// update the overall acl-policies index
-	if err := indexUpdateMaxTxn(tx, idx, tableACLPolicies); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// update the overall acl-policies index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableACLPolicies, policy.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// update the per-namespace acl-policies index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableACLPolicies, &policy.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-	return nil
+	return updateTableIndexEntries(tx, tableACLPolicies, idx, &policy.EnterpriseMeta)
 }
 
 func aclPolicyMaxIndex(tx ReadTxn, policy *structs.ACLPolicy, entMeta *structs.EnterpriseMeta) uint64 {
+	meta := entMeta
 	if policy != nil {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLPolicies, &policy.EnterpriseMeta))
+		meta = &policy.EnterpriseMeta
 	}
-
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableACLPolicies, entMeta.PartitionOrDefault()))
-	} else {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLPolicies, entMeta))
-	}
+	return maxIndexWithPartition(tx, tableACLPolicies, meta)
 }
 
 func aclPolicyUpsertValidateEnterprise(tx ReadTxn, policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
@@ -223,30 +215,6 @@ func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, exi
 ///////////////////////////////////////////////////////////////////////////////
 /////                        ACL Token Functions                          /////
 ///////////////////////////////////////////////////////////////////////////////
-
-func aclTokenInsert(tx WriteTxn, token *structs.ACLToken) error {
-	// insert the token into memdb
-	if err := tx.Insert(tableACLTokens, token); err != nil {
-		return fmt.Errorf("failed inserting acl token: %v", err)
-	}
-
-	// update the overall acl-tokens index
-	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, tableACLTokens); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-
-	// update the per-partition acl-tokens index
-	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, partitionedIndexEntryName(tableACLTokens, token.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-
-	// udpate the per-namespace acl-tokens index
-	if err := indexUpdateMaxTxn(tx, token.ModifyIndex, partitionedAndNamespacedIndexEntryName(tableACLTokens, token.EnterpriseMetadata())); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-
-	return nil
-}
 
 func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLTokens, index, id)
@@ -346,39 +314,15 @@ func aclTokenDeleteWithToken(tx WriteTxn, token *structs.ACLToken, idx uint64) e
 	if err := tx.Delete(tableACLTokens, token); err != nil {
 		return fmt.Errorf("failed deleting acl token: %v", err)
 	}
-
-	// update the overall acl-tokens index
-	if err := indexUpdateMaxTxn(tx, idx, tableACLTokens); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-
-	// update the partitioned acl-tokens index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableACLTokens, token.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-
-	// update the partitioned acl-tokens index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableACLTokens, token.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-
-	// update the per-namespace acl-tokens index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableACLTokens, token.EnterpriseMetadata())); err != nil {
-		return fmt.Errorf("failed updating acl tokens index: %v", err)
-	}
-	return nil
+	return updateTableIndexEntries(tx, tableACLTokens, idx, token.EnterpriseMetadata())
 }
 
 func aclTokenMaxIndex(tx ReadTxn, token *structs.ACLToken, entMeta *structs.EnterpriseMeta) uint64 {
+	meta := entMeta
 	if token != nil {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLTokens, token.EnterpriseMetadata()))
+		meta = &token.EnterpriseMeta
 	}
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableACLTokens, entMeta.PartitionOrDefault()))
-	}
-	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLTokens, entMeta))
+	return maxIndexWithPartition(tx, tableACLTokens, meta)
 }
 
 func aclTokenUpsertValidateEnterprise(tx WriteTxn, token *structs.ACLToken, existing *structs.ACLToken) error {
@@ -408,30 +352,6 @@ func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existi
 ///////////////////////////////////////////////////////////////////////////////
 /////                         ACL Role Functions                          /////
 ///////////////////////////////////////////////////////////////////////////////
-
-func aclRoleInsert(tx WriteTxn, role *structs.ACLRole) error {
-	// insert the role into memdb
-	if err := tx.Insert(tableACLRoles, role); err != nil {
-		return fmt.Errorf("failed inserting acl role: %v", err)
-	}
-
-	// update the overall acl-roles index
-	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, tableACLRoles); err != nil {
-		return fmt.Errorf("failed updating acl roles index: %v", err)
-	}
-
-	// update the per partition acl-roles index
-	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, partitionedIndexEntryName(tableACLRoles, role.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl roles index: %v", err)
-	}
-
-	// udpate the per-namespace acl-roles index
-	if err := indexUpdateMaxTxn(tx, role.ModifyIndex, partitionedAndNamespacedIndexEntryName(tableACLRoles, &role.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl roles index: %v", err)
-	}
-
-	return nil
-}
 
 func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLRoles, indexID, id)
@@ -464,35 +384,16 @@ func aclRoleDeleteWithRole(tx WriteTxn, role *structs.ACLRole, idx uint64) error
 		return fmt.Errorf("failed deleting acl role: %v", err)
 	}
 
-	// update the overall acl-roles index
-	if err := indexUpdateMaxTxn(tx, idx, tableACLRoles); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// update the per partition acl-roles index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableACLRoles, role.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-
-	// update the per-namespace acl-roles index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableACLRoles, &role.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl policies index: %v", err)
-	}
-	return nil
+	// update  acl-roles index
+	return updateTableIndexEntries(tx, tableACLRoles, idx, &role.EnterpriseMeta)
 }
 
 func aclRoleMaxIndex(tx ReadTxn, role *structs.ACLRole, entMeta *structs.EnterpriseMeta) uint64 {
+	meta := entMeta
 	if role != nil {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLRoles, &role.EnterpriseMeta))
+		meta = &role.EnterpriseMeta
 	}
-
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableACLRoles, entMeta.PartitionOrDefault()))
-	} else {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLRoles, entMeta))
-	}
+	return maxIndexWithPartition(tx, tableACLRoles, meta)
 }
 
 func aclRoleUpsertValidateEnterprise(tx ReadTxn, role *structs.ACLRole, existing *structs.ACLRole) error {
@@ -518,31 +419,6 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 ///////////////////////////////////////////////////////////////////////////////
 /////                     ACL Binding Rule Functions                      /////
 ///////////////////////////////////////////////////////////////////////////////
-
-func aclBindingRuleInsert(tx WriteTxn, rule *structs.ACLBindingRule) error {
-	rule.EnterpriseMeta.Normalize()
-	// insert the role into memdb
-	if err := tx.Insert(tableACLBindingRules, rule); err != nil {
-		return fmt.Errorf("failed inserting acl role: %v", err)
-	}
-
-	// update the overall acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, tableACLBindingRules); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-
-	// update the per partition acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, partitionedIndexEntryName(tableACLBindingRules, rule.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-
-	// update the per-namespace acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, rule.ModifyIndex, partitionedAndNamespacedIndexEntryName(tableACLBindingRules, &rule.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-
-	return nil
-}
 
 func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLBindingRules, indexID, id)
@@ -602,34 +478,16 @@ func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx
 		return fmt.Errorf("failed deleting acl binding rule: %v", err)
 	}
 
-	// update the overall acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, idx, tableACLBindingRules); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-
-	// update the per partition acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableACLBindingRules, rule.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-
-	// update the per-namespace acl-binding-rules index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableACLBindingRules, &rule.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl binding rules index: %v", err)
-	}
-	return nil
+	// update acl-binding-rules index
+	return updateTableIndexEntries(tx, tableACLBindingRules, idx, &rule.EnterpriseMeta)
 }
 
 func aclBindingRuleMaxIndex(tx ReadTxn, rule *structs.ACLBindingRule, entMeta *structs.EnterpriseMeta) uint64 {
+	meta := entMeta
 	if rule != nil {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLBindingRules, &rule.EnterpriseMeta))
+		meta = &rule.EnterpriseMeta
 	}
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableACLBindingRules, entMeta.PartitionOrDefault()))
-	} else {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLBindingRules, entMeta))
-	}
+	return maxIndexWithPartition(tx, tableACLBindingRules, meta)
 }
 
 func aclBindingRuleUpsertValidateEnterprise(tx ReadTxn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
@@ -661,28 +519,9 @@ func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingR
 ///////////////////////////////////////////////////////////////////////////////
 /////                     ACL Auth Method Functions                       /////
 ///////////////////////////////////////////////////////////////////////////////
-func aclAuthMethodInsert(tx WriteTxn, method *structs.ACLAuthMethod) error {
-	// insert the auth method into memdb
-	if err := tx.Insert(tableACLAuthMethods, method); err != nil {
-		return fmt.Errorf("failed inserting acl role: %v", err)
-	}
 
-	// update the overall acl-auth-methods index
-	if err := indexUpdateMaxTxn(tx, method.ModifyIndex, tableACLAuthMethods); err != nil {
-		return fmt.Errorf("failed updating acl auth methods index: %v", err)
-	}
-
-	// update the per partition acl-auth-methods index
-	if err := indexUpdateMaxTxn(tx, method.ModifyIndex, partitionedIndexEntryName(tableACLAuthMethods, method.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl auth methods index: %v", err)
-	}
-
-	// update the per-namespace acl-auth-methods index
-	if err := indexUpdateMaxTxn(tx, method.ModifyIndex, partitionedAndNamespacedIndexEntryName(tableACLAuthMethods, &method.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl auth methods index: %v", err)
-	}
-
-	return nil
+func authMethodNamespaceIndexName(ns string) string {
+	return fmt.Sprintf("%s.%s", tableACLAuthMethods, ns)
 }
 
 func aclAuthMethodGetByName(tx ReadTxn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
@@ -702,35 +541,16 @@ func aclAuthMethodDeleteWithMethod(tx WriteTxn, method *structs.ACLAuthMethod, i
 		return fmt.Errorf("failed deleting acl auth method: %v", err)
 	}
 
-	// update the overall acl-auth-methods index
-	if err := indexUpdateMaxTxn(tx, idx, tableACLAuthMethods); err != nil {
-		return fmt.Errorf("failed updating acl auth methods index: %v", err)
-	}
-
-	// update the per partition acl-auth-methods index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableACLAuthMethods, method.EnterpriseMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating acl auth methods index: %v", err)
-	}
-
-	// update the per-namespace acl-auth-methods index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableACLAuthMethods, &method.EnterpriseMeta)); err != nil {
-		return fmt.Errorf("failed updating acl auth methods index: %v", err)
-	}
-	return nil
+	// update acl-auth-methods index
+	return updateTableIndexEntries(tx, tableACLAuthMethods, idx, &method.EnterpriseMeta)
 }
 
 func aclAuthMethodMaxIndex(tx ReadTxn, method *structs.ACLAuthMethod, entMeta *structs.EnterpriseMeta) uint64 {
+	meta := entMeta
 	if method != nil {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLAuthMethods, &method.EnterpriseMeta))
+		meta = &method.EnterpriseMeta
 	}
-
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableACLAuthMethods, entMeta.PartitionOrDefault()))
-	} else {
-		return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableACLAuthMethods, entMeta))
-	}
+	return maxIndexWithPartition(tx, tableACLAuthMethods, meta)
 }
 
 func aclAuthMethodUpsertValidateEnterprise(tx ReadTxn, method *structs.ACLAuthMethod, _ *structs.ACLAuthMethod) error {
