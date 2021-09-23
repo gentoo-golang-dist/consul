@@ -118,17 +118,6 @@ func indexDeletedFromBoolQuery(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func indexFromString(raw interface{}) ([]byte, error) {
-	q, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for string prefix query", raw)
-	}
-
-	var b indexBuilder
-	b.String(strings.ToLower(q))
-	return b.Bytes(), nil
-}
-
 func namespaceDeletionsTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
 		Name: tableNamespaceDeletions,
@@ -324,7 +313,7 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 	if err := tx.Insert(tableNamespace, ns); err != nil {
 		return fmt.Errorf("failed inserting namespace: %v", err)
 	}
-	if err := tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(ns.PartitionOrDefault(), tableNamespace), ns.ModifyIndex}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableNamespace, ns.PartitionOrDefault()), ns.ModifyIndex}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -370,7 +359,7 @@ func namespaceReadTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64, *pbnamesp
 	ws.Add(watchCh)
 	if ns == nil {
 		// Return the tables index and watch it for changes if the partition doesn't exist
-		return maxIndexWatchTxn(tx, ws, partitionIndexEntryName(q.PartitionOrDefault(), tableNamespace)), nil, nil
+		return maxIndexWatchTxn(tx, ws, partitionedIndexEntryName(tableNamespace, q.PartitionOrDefault())), nil, nil
 	}
 
 	fixed, err := fixupNamespaceACLLinks(tx, ns.(*pbnamespace.Namespace))
@@ -392,7 +381,7 @@ func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, 
 
 	// Instead of watching iter.WatchCh() we only need to watch the index entry for the namespace table
 	// This is sufficient to pick up any changes to namespaces.
-	idx := maxIndexWatchTxn(tx, ws, partitionIndexEntryName(partition, tableNamespace))
+	idx := maxIndexWatchTxn(tx, ws, partitionedIndexEntryName(tableNamespace, partition))
 
 	var result []*pbnamespace.Namespace
 	for ns := iter.Next(); ns != nil; ns = iter.Next() {
@@ -497,7 +486,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	if err := tx.Delete(tableNamespace, existing); err != nil {
 		return fmt.Errorf("failed deleting namespace: %v", err)
 	}
-	if err := tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(q.PartitionOrDefault(), tableNamespace), idx}); err != nil {
+	if err := tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableNamespace, q.PartitionOrDefault()), idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
 	}
 
@@ -512,7 +501,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 			return fmt.Errorf("failed removing namespace deletion status: %v", err)
 		}
 
-		if err := tx.Insert(tableIndex, &IndexEntry{partitionIndexEntryName(q.PartitionOrDefault(), tableNamespaceDeletions), idx}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableNamespaceDeletions, q.PartitionOrDefault()), idx}); err != nil {
 			return fmt.Errorf("failed updating index: %v", err)
 		}
 	}

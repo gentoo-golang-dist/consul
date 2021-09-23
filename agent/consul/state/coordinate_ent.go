@@ -102,7 +102,7 @@ func prefixIndexFromCoordinateQueryEnterprise(arg interface{}) ([]byte, error) {
 }
 
 func coordinatesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
-	return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableCoordinates))
+	return maxIndexTxn(tx, partitionedIndexEntryName(tableCoordinates, entMeta.PartitionOrDefault()))
 }
 
 func updateCoordinatesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
@@ -114,7 +114,7 @@ func updateCoordinatesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpri
 	}
 
 	// partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(ap, tableCoordinates)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableCoordinates, ap)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 

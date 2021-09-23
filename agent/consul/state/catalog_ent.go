@@ -159,7 +159,7 @@ func indexMetaFromNodeEnterprise(raw interface{}) ([][]byte, error) {
 }
 
 func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
-	return partitionedAndNamespacedIndexEntryName(entMeta, fmt.Sprintf("service.%s", name))
+	return partitionedAndNamespacedIndexEntryName(fmt.Sprintf("service.%s", name), entMeta)
 }
 
 func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) string {
@@ -173,26 +173,17 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseM
 	}
 
 	if ns := entMeta.NamespaceOrDefault(); ns == pbnamespace.WildcardName {
-		return partitionedIndexEntryName(entMeta.PartitionOrDefault(), base)
+		return partitionedIndexEntryName(base, entMeta.PartitionOrDefault())
 	}
 
-	return partitionedAndNamespacedIndexEntryName(entMeta, base)
+	return partitionedAndNamespacedIndexEntryName(base, entMeta)
 }
 
-// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
-func namespacedIndexEntryName(namespace string, entry string) string {
-	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
-}
-
-func partitionedAndNamespacedIndexEntryName(entMeta *structs.EnterpriseMeta, entry string) string {
+func partitionedAndNamespacedIndexEntryName(entry string, entMeta *structs.EnterpriseMeta) string {
 	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
 }
 
-// Deprecated: use partitionedIndexEntryName
-func partitionIndexEntryName(partition string, entry string) string {
-	return partitionedIndexEntryName(partition, entry)
-}
-func partitionedIndexEntryName(partition string, entry string) string {
+func partitionedIndexEntryName(entry string, partition string) string {
 	return fmt.Sprintf("partition.%s:%s", partition, entry)
 }
 
@@ -205,11 +196,16 @@ func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 	}
 
 	// partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(ap, tableNodes)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableNodes, ap)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
 	return nil
+}
+
+// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
+func namespacedIndexEntryName(namespace string, entry string) string {
+	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
 }
 
 func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
@@ -219,12 +215,12 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Ente
 	}
 
 	// update the per-partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableServices)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableServices, entMeta.PartitionOrDefault())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
 	// partition+namespace index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(entMeta, tableServices)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableServices, entMeta)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -260,11 +256,11 @@ func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *struc
 	}
 
 	// update the per-partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), indexServiceExtinction)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault())); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(entMeta, indexServiceExtinction)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(indexServiceExtinction, entMeta)); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
@@ -318,15 +314,15 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 }
 
 func catalogNodesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
-	return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableNodes))
+	return maxIndexTxn(tx, partitionedIndexEntryName(tableNodes, entMeta.PartitionOrDefault()))
 }
 
 func catalogServicesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableServices))
+		return maxIndexTxn(tx, partitionedIndexEntryName(tableServices, entMeta.PartitionOrDefault()))
 	}
 
-	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(entMeta, tableServices))
+	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableServices, entMeta))
 }
 
 func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
@@ -370,10 +366,10 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 
 func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		return tx.First(tableIndex, "id", partitionedIndexEntryName(entMeta.PartitionOrDefault(), indexServiceExtinction))
+		return tx.First(tableIndex, "id", partitionedIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault()))
 	}
 
-	return tx.First(tableIndex, "id", partitionedAndNamespacedIndexEntryName(entMeta, indexServiceExtinction))
+	return tx.First(tableIndex, "id", partitionedAndNamespacedIndexEntryName(indexServiceExtinction, entMeta))
 }
 
 func catalogMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
@@ -389,14 +385,14 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 
 		if checks {
 			return maxIndexWatchTxn(tx, ws,
-				partitionedIndexEntryName(ap, tableNodes),
-				partitionedIndexEntryName(ap, tableServices),
-				partitionedIndexEntryName(ap, tableChecks),
+				partitionedIndexEntryName(tableNodes, ap),
+				partitionedIndexEntryName(tableServices, ap),
+				partitionedIndexEntryName(tableChecks, ap),
 			)
 		}
 		return maxIndexWatchTxn(tx, ws,
-			partitionedIndexEntryName(ap, tableNodes),
-			partitionedIndexEntryName(ap, tableServices),
+			partitionedIndexEntryName(tableNodes, ap),
+			partitionedIndexEntryName(tableServices, ap),
 		)
 	}
 
@@ -404,15 +400,15 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 
 	if checks {
 		return maxIndexWatchTxn(tx, ws,
-			partitionedIndexEntryName(ap, tableNodes),
-			partitionedAndNamespacedIndexEntryName(entMeta, tableServices),
-			partitionedAndNamespacedIndexEntryName(entMeta, tableChecks),
+			partitionedIndexEntryName(tableNodes, ap),
+			partitionedAndNamespacedIndexEntryName(tableServices, entMeta),
+			partitionedAndNamespacedIndexEntryName(tableChecks, entMeta),
 		)
 	}
 
 	return maxIndexWatchTxn(tx, ws,
-		partitionedIndexEntryName(ap, tableNodes),
-		partitionedAndNamespacedIndexEntryName(entMeta, tableServices),
+		partitionedIndexEntryName(tableNodes, ap),
+		partitionedAndNamespacedIndexEntryName(tableServices, entMeta),
 	)
 }
 
@@ -423,12 +419,12 @@ func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 	}
 
 	// update the per-partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableChecks)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableChecks, entMeta.PartitionOrDefault())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
 	// update the per-partition+namespace index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(entMeta, tableChecks)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableChecks, entMeta)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -437,10 +433,10 @@ func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 
 func catalogChecksMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(entMeta.PartitionOrDefault(), tableChecks))
+		return maxIndexTxn(tx, partitionedIndexEntryName(tableChecks, entMeta.PartitionOrDefault()))
 	}
 
-	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(entMeta, tableChecks))
+	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableChecks, entMeta))
 }
 
 func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) {
