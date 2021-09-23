@@ -104,6 +104,10 @@ func (m *EnterpriseMeta) PartitionOrEmpty() string {
 	return strings.ToLower(m.Partition)
 }
 
+func (m *EnterpriseMeta) InDefaultPartition() bool {
+	return m.PartitionOrDefault() == acl.DefaultPartitionName
+}
+
 func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	if m == nil || m.Namespace == "" {
 		return acl.DefaultNamespaceName
@@ -126,6 +130,10 @@ func (m *EnterpriseMeta) NamespaceOrEmpty() string {
 	}
 
 	return strings.ToLower(m.Namespace)
+}
+
+func (m *EnterpriseMeta) InDefaultNamespace() bool {
+	return m.NamespaceOrDefault() == acl.DefaultNamespaceName
 }
 
 func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {

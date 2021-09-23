@@ -66,6 +66,77 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 				})
 			},
 		},
+		{
+			// Verify the SDS configuration for ingress actually handles namespaces
+			// properly.
+			name: "enterprise-ingress-with-sds-namespace-kitchen-sink",
+			// Test gateway is in default namespace
+			create: proxycfg.TestConfigSnapshotIngressWithGatewaySDS,
+			setup: func(snap *proxycfg.ConfigSnapshot) {
+				// Disable GW-level defaults so we can test only service-level
+				snap.IngressGateway.TLSConfig.SDS = nil
+
+				// Setup http listeners, one multiple services with SDS
+				snap.IngressGateway.Upstreams = map[proxycfg.IngressListenerKey]structs.Upstreams{
+					{Protocol: "http", Port: 8080}: {
+						{
+							DestinationName:      "s1",
+							DestinationNamespace: "ns1",
+							LocalBindPort:        8080,
+						},
+						{
+							DestinationName: "s1",
+							// Default namespace
+							LocalBindPort: 8080,
+						},
+						{
+							DestinationName:      "s2",
+							DestinationNamespace: "ns2",
+							LocalBindPort:        8080,
+						},
+					},
+				}
+				snap.IngressGateway.Listeners = map[proxycfg.IngressListenerKey]structs.IngressListener{
+					{Protocol: "http", Port: 8080}: {
+						Port: 8080,
+						Services: []structs.IngressService{
+							{
+								Name:           "s1",
+								EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+								Hosts:          []string{"s1.example.com"},
+								TLS: &structs.GatewayServiceTLSConfig{
+									SDS: &structs.GatewayTLSSDSConfig{
+										ClusterName:  "sds-cluster-1",
+										CertResource: "s1.example.com-cert",
+									},
+								},
+							},
+							{
+								Name:  "s1",
+								Hosts: []string{"s1.example.com"},
+								TLS: &structs.GatewayServiceTLSConfig{
+									SDS: &structs.GatewayTLSSDSConfig{
+										ClusterName:  "sds-cluster-1",
+										CertResource: "s1.example.com-cert",
+									},
+								},
+							},
+							{
+								Name:           "s2",
+								EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns2"},
+								// s2 uses the default listener cert
+							},
+						},
+						TLS: &structs.GatewayTLSConfig{
+							SDS: &structs.GatewayTLSSDSConfig{
+								ClusterName:  "sds-cluster-2",
+								CertResource: "*.example.com-cert",
+							},
+						},
+					},
+				}
+			},
+		},
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
@@ -133,6 +204,17 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 						}
 
 						gName += ".v2compat"
+
+						// It's easy to miss a new type that encodes a version from just
+						// looking at the golden files so lets make it an error here. If
+						// there are ever false positives we can maybe include an allow list
+						// here as it seems safer to assume something was missed than to
+						// assume we'll notice the golden file being wrong. Note the first
+						// one matches both resourceApiVersion and transportApiVersion. I
+						// left it as a suffix in case there are other field names that
+						// follow that convention now or in the future.
+						require.NotContains(t, gotJSON, `ApiVersion": "V3"`)
+						require.NotContains(t, gotJSON, `type.googleapis.com/envoy.api.v3`)
 
 						require.JSONEq(t, goldenEnvoy(t, filepath.Join("listeners", gName), envoyVersion, latestEnvoyVersion_v2, gotJSON), gotJSON)
 					})
