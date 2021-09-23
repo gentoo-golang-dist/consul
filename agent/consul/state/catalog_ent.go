@@ -203,6 +203,11 @@ func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 	return nil
 }
 
+// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
+func namespacedIndexEntryName(namespace string, entry string) string {
+	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
+}
+
 func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// overall services index
 	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
