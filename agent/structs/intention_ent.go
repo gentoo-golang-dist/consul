@@ -102,8 +102,3 @@ func (ixn *Intention) FillPartitionAndNamespace(entMeta *EnterpriseMeta, fillDef
 		ixn.DestinationNS = ns
 	}
 }
-
-func (ixn *Intention) NormalizePartitionFields() {
-	ixn.SourcePartition = PartitionOrDefault(ixn.SourcePartition)
-	ixn.DestinationPartition = PartitionOrDefault(ixn.DestinationPartition)
-}
