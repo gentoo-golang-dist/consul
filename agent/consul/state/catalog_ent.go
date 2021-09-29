@@ -229,7 +229,7 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Ente
 
 func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	// service-kind index
-	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, entMeta.WildcardEnterpriseMetaForPartition())); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, entMeta.WithWildcardNamespace())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
