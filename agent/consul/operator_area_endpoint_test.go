@@ -150,27 +150,7 @@ func TestOperator_AreaApply_ACLDeny(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var token string
-	{
-		var rules = `
-                    operator = "write"
-                `
-
-		req := structs.ACLRequest{
-			Datacenter: "dc1",
-			Op:         structs.ACLSet,
-			ACL: structs.ACL{
-				Name:  "User token",
-				Type:  structs.ACLTokenTypeClient,
-				Rules: rules,
-			},
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token); err != nil {
-			t.Fatalf("err: %v", err)
-		}
-	}
-
+	token := createToken(t, codec, ` operator = "write" `)
 	req.Token = token
 	req.Op = structs.AreaCreate
 	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaApply", &req, &reply)
@@ -274,27 +254,7 @@ func TestOperator_AreaList_ACLDeny(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var token string
-	{
-		var rules = `
-                    operator = "read"
-                `
-
-		req := structs.ACLRequest{
-			Datacenter: "dc1",
-			Op:         structs.ACLSet,
-			ACL: structs.ACL{
-				Name:  "User token",
-				Type:  structs.ACLTokenTypeClient,
-				Rules: rules,
-			},
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token); err != nil {
-			t.Fatalf("err: %v", err)
-		}
-	}
-
+	token := createToken(t, codec, ` operator = "read" `)
 	req.Token = token
 	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaList", &req, &reply)
 	if err != nil {
@@ -400,27 +360,7 @@ func TestOperator_AreaGet_ACLDeny(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var token string
-	{
-		var rules = `
-                    operator = "read"
-                `
-
-		req := structs.ACLRequest{
-			Datacenter: "dc1",
-			Op:         structs.ACLSet,
-			ACL: structs.ACL{
-				Name:  "User token",
-				Type:  structs.ACLTokenTypeClient,
-				Rules: rules,
-			},
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token); err != nil {
-			t.Fatalf("err: %v", err)
-		}
-	}
-
+	token := createToken(t, codec, ` operator = "read" `)
 	req.Token = token
 	err = msgpackrpc.CallWithCodec(codec, "Operator.AreaGet", &req, &reply)
 	if err != nil {
@@ -527,29 +467,9 @@ func TestOperator_AreaMembers_ACLDeny(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var token string
-	{
-		var rules = `
-                    operator = "read"
-                `
-
-		req := structs.ACLRequest{
-			Datacenter: "dc1",
-			Op:         structs.ACLSet,
-			ACL: structs.ACL{
-				Name:  "User token",
-				Type:  structs.ACLTokenTypeClient,
-				Rules: rules,
-			},
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token); err != nil {
-			t.Fatalf("err: %v", err)
-		}
-	}
-
-	// We need to wait for the gossip network to get setup.
+	token := createToken(t, codec, ` operator = "read" `)
 	req.Token = token
+	// We need to wait for the gossip network to get setup.
 	retry.Run(t, func(r *retry.R) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaMembers", &req, &reply)
 		if err != nil {
@@ -662,29 +582,9 @@ func TestOperator_AreaJoin_ACLDeny(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var token string
-	{
-		var rules = `
-                    operator = "write"
-                `
-
-		req := structs.ACLRequest{
-			Datacenter: "dc1",
-			Op:         structs.ACLSet,
-			ACL: structs.ACL{
-				Name:  "User token",
-				Type:  structs.ACLTokenTypeClient,
-				Rules: rules,
-			},
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token); err != nil {
-			t.Fatalf("err: %v", err)
-		}
-	}
-
-	// We need to wait for the gossip network to get setup.
+	token := createToken(t, codec, ` operator = "write" `)
 	req.Token = token
+	// We need to wait for the gossip network to get setup.
 	retry.Run(t, func(r *retry.R) {
 		err := msgpackrpc.CallWithCodec(codec, "Operator.AreaJoin", &req, &reply)
 		if err != nil {

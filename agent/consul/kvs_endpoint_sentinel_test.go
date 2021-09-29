@@ -15,16 +15,6 @@ import (
 
 func TestKVS_Apply_Sentinel(t *testing.T) {
 	maybeSkipEntTest(t)
-	t.Run("newSyntax", func(t *testing.T) {
-		testKVS_Apply_Sentinel(t, aclWithSentinelRules)
-	})
-	t.Run("oldSyntax", func(t *testing.T) {
-		testKVS_Apply_Sentinel(t, aclWithSentinelRulesOldHCL)
-	})
-}
-
-func testKVS_Apply_Sentinel(t *testing.T, tokenRules string) {
-	t.Helper()
 
 	t.Parallel()
 
@@ -41,22 +31,7 @@ func testKVS_Apply_Sentinel(t *testing.T, tokenRules string) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	// Create the ACL
-	arg := structs.ACLRequest{
-		Datacenter: "dc1",
-		Op:         structs.ACLSet,
-		ACL: structs.ACL{
-			Name:  "User token",
-			Type:  structs.ACLTokenTypeClient,
-			Rules: tokenRules,
-		},
-		WriteRequest: structs.WriteRequest{Token: "root"},
-	}
-	var out string
-	if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &arg, &out); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	id := out
+	id := createToken(t, codec, aclWithSentinelRules)
 
 	// Try a write that should be denied because of sentinel rules
 	argR := structs.KVSRequest{
@@ -139,19 +114,6 @@ key "test" {
 			import "strings"
 			main = rule { strings.has_prefix(value,"magic") }
 EOF
-	}
-}
-`
-
-var aclWithSentinelRulesOldHCL = `
-key "" {
-	policy = "deny"
-}
-key "test" {
-	policy = "write"
-	sentinel {
-		code = "import \"strings\"
-			main = rule { strings.has_prefix(value, \"magic\") }"
 	}
 }
 `

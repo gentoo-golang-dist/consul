@@ -141,26 +141,7 @@ func TestOperator_SegmentList_ACLDeny(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var token string
-	{
-		var rules = `
-                    operator = "read"
-                `
-
-		req := structs.ACLRequest{
-			Datacenter: "dc1",
-			Op:         structs.ACLSet,
-			ACL: structs.ACL{
-				Name:  "User token",
-				Type:  structs.ACLTokenTypeClient,
-				Rules: rules,
-			},
-			WriteRequest: structs.WriteRequest{Token: "root"},
-		}
-		if err := msgpackrpc.CallWithCodec(codec, "ACL.Apply", &req, &token); err != nil {
-			t.Fatalf("err: %v", err)
-		}
-	}
+	token := createToken(t, codec, ` operator = "read" `)
 
 	req.Token = token
 	err = msgpackrpc.CallWithCodec(codec, "Operator.SegmentList", &req, &reply)
