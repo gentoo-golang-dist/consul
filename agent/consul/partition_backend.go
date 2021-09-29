@@ -50,10 +50,6 @@ func (b *partitionBackend) ServersSupportPartitions() bool {
 		return true
 	}
 
-	if b.srv.licenseManager.FeatureCheck(license.FeatureAdminPartitions, false, false) != nil {
-		return false
-	}
-
 	state := serversPartitionsState{}
 	b.srv.router.CheckServers(b.srv.config.Datacenter, state.update)
 
