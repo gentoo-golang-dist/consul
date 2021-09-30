@@ -1790,28 +1790,9 @@ func TestACLToken_Enterprise(t *testing.T) {
 		}
 		require.NoError(t, s.ACLTokenSet(300, token, false))
 
-		require.NoError(t, s.ACLTokenDeleteBySecret(400, secret1, &fooMeta))
-		// ensure its gone - use nil for ent meta to retrieve from any namespace
-		_, rtoken, err := s.ACLTokenGetBySecret(nil, secret1, nil)
-		require.NoError(t, err)
-		require.Nil(t, rtoken)
-
-		// reinsert
-		token = &structs.ACLToken{
-			SecretID:   secret1,
-			AccessorID: accessor1,
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "bar",
-				},
-			},
-			EnterpriseMeta: fooMeta,
-		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
-
 		require.NoError(t, s.ACLTokenDeleteByAccessor(400, accessor1, &fooMeta))
 		// ensure its gone - use nil for ent meta to retrieve from any namespace
-		_, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor1, nil)
+		_, rtoken, err := s.ACLTokenGetByAccessor(nil, accessor1, nil)
 		require.NoError(t, err)
 		require.Nil(t, rtoken)
 
@@ -2379,28 +2360,9 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		}
 		require.NoError(t, s.ACLTokenSet(300, token, false))
 
-		require.NoError(t, s.ACLTokenDeleteBySecret(400, secret1, &fooMeta))
-		// ensure its gone - use nil for ent meta to retrieve from any namespace
-		_, rtoken, err := s.ACLTokenGetBySecret(nil, secret1, nil)
-		require.NoError(t, err)
-		require.Nil(t, rtoken)
-
-		// reinsert
-		token = &structs.ACLToken{
-			SecretID:   secret1,
-			AccessorID: accessor1,
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "bar",
-				},
-			},
-			EnterpriseMeta: fooMeta,
-		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
-
 		require.NoError(t, s.ACLTokenDeleteByAccessor(400, accessor1, &fooMeta))
 		// ensure its gone - use nil for ent meta to retrieve from any namespace
-		_, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor1, nil)
+		_, rtoken, err := s.ACLTokenGetByAccessor(nil, accessor1, nil)
 		require.NoError(t, err)
 		require.Nil(t, rtoken)
 
