@@ -9,11 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestEnterprise_IntentionList(t *testing.T) {
@@ -1036,52 +1037,87 @@ func resetIntentions(t *testing.T, a *TestAgent) {
 
 func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 	cases := []struct {
-		Namespace                string
-		Input                    string
-		ExpectedNS, ExpectedName string
-		Err                      bool
+		TestName     string
+		Input        string
+		EntMeta      *structs.EnterpriseMeta
+		ExpectedAP   string
+		ExpectedNS   string
+		ExpectedName string
+		Err          bool
 	}{
 		{
-			"",
-			"foo",
-			"", "foo",
-			false,
+			TestName:     "single name",
+			Input:        "foo",
+			EntMeta:      &structs.EnterpriseMeta{},
+			ExpectedAP:   "",
+			ExpectedNS:   "",
+			ExpectedName: "foo",
 		},
 		{
-			"default",
-			"foo",
-			"default", "foo",
-			false,
+			TestName:     "namespace and name",
+			Input:        "foo/bar",
+			EntMeta:      &structs.EnterpriseMeta{},
+			ExpectedAP:   "",
+			ExpectedNS:   "foo",
+			ExpectedName: "bar",
 		},
 		{
-			"blah",
-			"foo",
-			"blah", "foo",
-			false,
+			TestName:     "partition, namespace, and name",
+			Input:        "foo/bar/baz",
+			EntMeta:      &structs.EnterpriseMeta{},
+			ExpectedAP:   "foo",
+			ExpectedNS:   "bar",
+			ExpectedName: "baz",
 		},
 		{
-			"default",
-			"foo/bar",
-			"foo", "bar",
-			false,
+			TestName:     "infer AP and NS from EntMeta",
+			Input:        "foo",
+			EntMeta:      &structs.EnterpriseMeta{Partition: "part1", Namespace: "ns1"},
+			ExpectedAP:   "part1",
+			ExpectedNS:   "ns1",
+			ExpectedName: "foo",
 		},
 		{
-			"default",
-			"foo/bar/baz",
-			"", "",
-			true,
+			TestName:     "infer AP from EntMeta",
+			Input:        "blah/foo",
+			EntMeta:      &structs.EnterpriseMeta{Partition: "part1"},
+			ExpectedAP:   "part1",
+			ExpectedNS:   "blah",
+			ExpectedName: "foo",
+		},
+		{
+			TestName:     "ignore EntMeta if input declares ns",
+			Input:        "foo/bar",
+			EntMeta:      &structs.EnterpriseMeta{Partition: "part1", Namespace: "default"},
+			ExpectedAP:   "part1",
+			ExpectedNS:   "foo",
+			ExpectedName: "bar",
+		},
+		{
+			TestName:     "ignore EntMeta if input declares ap and ns",
+			Input:        "blah/foo/bar",
+			EntMeta:      &structs.EnterpriseMeta{Partition: "part1", Namespace: "default"},
+			ExpectedAP:   "blah",
+			ExpectedNS:   "foo",
+			ExpectedName: "bar",
+		},
+		{
+			TestName: "invalid input",
+			Input:    "uhoh/blah/foo/bar",
+			EntMeta:  &structs.EnterpriseMeta{Partition: "part1", Namespace: "default"},
+			Err:      true,
 		},
 	}
 
 	for _, tc := range cases {
-		t.Run(tc.Input, func(t *testing.T) {
-			entMeta := &structs.EnterpriseMeta{Namespace: tc.Namespace}
-			ns, name, err := parseIntentionStringComponent(tc.Input, entMeta)
+		t.Run(tc.TestName, func(t *testing.T) {
+			ap, ns, name, err := parseIntentionStringComponent(tc.Input, tc.EntMeta)
 			if tc.Err {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
 
+				assert.Equal(t, tc.ExpectedAP, ap)
 				assert.Equal(t, tc.ExpectedNS, ns)
 				assert.Equal(t, tc.ExpectedName, name)
 			}
