@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -14,8 +15,8 @@ func TestAPI_ACLToken_CreateReadDelete_InPartition(t *testing.T) {
 	c, s := makeACLClient(t)
 	defer s.Stop()
 
-	_, _, err2 := c.Partitions().Create(context.Background(), &AdminPartition{Name: "foo-part"}, nil)
-	require.NoError(t, err2)
+	_, _, err := c.Partitions().Create(context.Background(), &AdminPartition{Name: "foo-part"}, nil)
+	require.NoError(t, err)
 	acl := c.ACL()
 
 	policies := prepTokenPoliciesInPartition(t, acl, "foo-part")
@@ -90,11 +91,11 @@ func TestAPI_ACLToken_CreateUpdate_InPartition(t *testing.T) {
 	acl := c.ACL()
 	partition := "bar-part"
 	fooPartition := "foo-part"
-	_, _, err2 := c.Partitions().Create(context.Background(), &AdminPartition{Name: partition}, nil)
-	require.NoError(t, err2)
+	_, _, err := c.Partitions().Create(context.Background(), &AdminPartition{Name: fooPartition}, nil)
+	require.NoError(t, err)
 
-	_, _, err2 = c.Partitions().Create(context.Background(), &AdminPartition{Name: fooPartition}, nil)
-	require.NoError(t, err2)
+	_, _, err = c.Partitions().Create(context.Background(), &AdminPartition{Name: partition}, nil)
+	require.NoError(t, err)
 
 	qwPart := WriteOptions{Partition: partition}
 
@@ -183,4 +184,79 @@ func TestAPI_ACLToken_CreateUpdate_InPartition(t *testing.T) {
 	notUpdatedRead, _, err := acl.TokenRead(created2.AccessorID, &qFooPart)
 	require.NoError(t, err)
 	require.Equal(t, created2, notUpdatedRead)
+}
+
+func TestAPI_AuthMethod_List_Partitioned(t *testing.T) {
+	t.Parallel()
+	c, s := makeACLClient(t)
+	defer s.Stop()
+
+	acl := c.ACL()
+	s.WaitForSerfCheck(t)
+
+	// Create a partition
+	{
+		_, _, err := c.Partitions().Create(context.Background(), &AdminPartition{Name: "team-foo"}, nil)
+		require.NoError(t, err)
+	}
+	// Create 2 auth methods
+	method1 := ACLAuthMethod{
+		Name:          "test_1",
+		Type:          "kubernetes",
+		Description:   "test 1",
+		MaxTokenTTL:   260 * time.Second,
+		Partition:     "team-foo",
+		TokenLocality: "global",
+		Config:        AuthMethodCreateKubernetesConfigHelper(),
+	}
+
+	created1, wm, err := acl.AuthMethodCreate(&method1, nil)
+
+	require.NoError(t, err)
+	require.NotNil(t, created1)
+	require.NotEqual(t, "", created1.Name)
+	require.NotEqual(t, 0, wm.RequestTime)
+
+	method2 := ACLAuthMethod{
+		Name:          "test_2",
+		Type:          "kubernetes",
+		Description:   "test 2",
+		MaxTokenTTL:   0,
+		TokenLocality: "local",
+		Config:        AuthMethodCreateKubernetesConfigHelper(),
+	}
+
+	_, _, err = acl.AuthMethodCreate(&method2, nil)
+	require.NoError(t, err)
+
+	// List auth-methods in `team-foo` partition and check we have the right auth-method
+	{
+		entries, _, err := acl.AuthMethodList(&QueryOptions{
+			Partition: "team-foo",
+		})
+		require.NoError(t, err)
+		require.NotNil(t, entries)
+		require.Equal(t, 1, len(entries))
+
+		{
+			entry := entries[0]
+			require.Equal(t, "test_1", entry.Name)
+			require.Equal(t, 260*time.Second, entry.MaxTokenTTL)
+			require.Equal(t, "global", entry.TokenLocality)
+		}
+	}
+	// List auth-methods in `default` partition and check we have the right auth-method
+	{
+		entries, _, err := acl.AuthMethodList(nil)
+		require.NoError(t, err)
+		require.NotNil(t, entries)
+		require.Equal(t, 1, len(entries))
+
+		{
+			entry := entries[0]
+			require.Equal(t, "test_2", entry.Name)
+			require.Equal(t, time.Duration(0), entry.MaxTokenTTL)
+			require.Equal(t, "local", entry.TokenLocality)
+		}
+	}
 }
