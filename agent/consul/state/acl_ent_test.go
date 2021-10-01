@@ -2194,10 +2194,12 @@ func testEntACLStateStorePartition(t *testing.T) *Store {
 		t.Fatalf("err: %s", err)
 	}
 
-	if err := s.PartitionWrite(100, &pbpartition.AdminPartition{Name: "team-foo"}); err != nil {
+	if err := s.PartitionWrite(101, &pbpartition.AdminPartition{Name: "team-foo"}); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	err := s.NamespaceWrite(124, &pbnamespace.Namespace{Name: "foo"}, true)
+	require.NoError(t, err)
+	err = s.NamespaceWrite(125, &pbnamespace.Namespace{Name: "foo", Partition: "team-foo"}, true)
 	require.NoError(t, err)
 
 	return s
@@ -2422,15 +2424,15 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			{
 				Name:           "A",
 				Type:           "test",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"},
 			},
 			{
 				Name:           "B",
 				Type:           "test",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"},
 			},
 			{
-				Name:           "A",
+				Name:           "A-def",
 				Type:           "test",
 				EnterpriseMeta: defaultMeta,
 			},
@@ -2456,7 +2458,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 				},
 				AuthMethod: "A",
 				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
-					AuthMethodNamespace: "default",
+					AuthMethodNamespace: "foo",
 				},
 				EnterpriseMeta: fooMeta,
 			},
@@ -2493,7 +2495,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 						ID: testRoleID_C,
 					},
 				},
-				AuthMethod: "A",
+				AuthMethod: "A-def",
 				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
 					AuthMethodNamespace: "default",
 				},
@@ -2515,7 +2517,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 				},
 				AuthMethod: "A",
 				ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{
-					AuthMethodNamespace: "default",
+					AuthMethodNamespace: "foo",
 				},
 				Local:          false,
 				EnterpriseMeta: fooMeta,
@@ -2527,7 +2529,8 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		var maxIdx uint64
 		for i, token := range tokens {
 			idx := baseIdx + uint64(i)
-			require.NoError(t, s.ACLTokenSet(idx, token, false))
+			err := s.ACLTokenSet(idx, token, false)
+			require.NoError(t, err)
 			maxIndices[token.PartitionOrDefault()] = idx
 			maxIdx = idx
 		}
@@ -2579,37 +2582,41 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		})
 
 		// tests listing tokens by an authmethod within a namespace
-		t.Run("authmethod-default", func(t *testing.T) {
+		t.Run("authmethod-foo", func(t *testing.T) {
 			t.Parallel()
-			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", nil, &fooMeta)
+			meta := structs.EnterpriseMeta{
+				Partition: "team-foo",
+				Namespace: "foo",
+			}
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &meta, &fooMeta)
 			require.NoError(t, err)
 			// still only considering tokens from the foo namespace so we shouldn't consider the default token insertion.
 			require.Equal(t, maxIndices["team-foo"], idx)
 			require.Len(t, tokens, 2)
-			require.Equal(t, pbnamespace.DefaultName, tokens[0].AuthMethodNamespace)
+			require.Equal(t, "foo", tokens[0].AuthMethodNamespace)
 			require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
-			require.Equal(t, pbnamespace.DefaultName, tokens[1].AuthMethodNamespace)
+			require.Equal(t, "foo", tokens[1].AuthMethodNamespace)
 			require.Equal(t, "team-foo", tokens[1].PartitionOrDefault())
 		})
 
 		// tests listing tokens by an authmethod within a namespace
-		t.Run("authmethod-foo", func(t *testing.T) {
+		t.Run("authmethod-default", func(t *testing.T) {
 			t.Parallel()
-			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &fooMeta, &fooMeta)
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A-def", &defaultMeta, &defaultMeta)
 			require.NoError(t, err)
-			require.Equal(t, maxIndices["team-foo"], idx)
-			require.Len(t, tokens, 2)
+			require.Equal(t, maxIndices["default"], idx)
+			require.Len(t, tokens, 1)
 			require.Equal(t, "default", tokens[0].AuthMethodNamespace)
-			require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
-			require.Equal(t, "default", tokens[1].AuthMethodNamespace)
-			require.Equal(t, "team-foo", tokens[1].PartitionOrDefault())
+			require.Equal(t, "default", tokens[0].PartitionOrDefault())
 		})
 
 		// tests that you can use a wildcard ns and an auth method for listing
 		// Note that we still will not allow using a wildcard for the authmethods ent meta
 		t.Run("method-wildcard", func(t *testing.T) {
 			t.Parallel()
-			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &fooMeta, &wildcardMeta)
+			authmeta := structs.EnterpriseMeta{Partition: "team-foo", Namespace: "foo"}
+			meta := structs.EnterpriseMeta{Partition: "team-foo", Namespace: "*"}
+			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &authmeta, &meta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
 			require.Len(t, tokens, 2)

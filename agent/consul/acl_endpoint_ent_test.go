@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/proto/pbpartition"
+
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -45,9 +47,14 @@ type entACLEndpointServer struct {
 }
 
 func upsertTestCustomizedNamespace(codec rpc.ClientCodec, secret, datacenter, name string, modify func(*pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
+	return upsertTestCustomizedNamespaceInPartition(codec, secret, datacenter, name, "", modify)
+}
+
+func upsertTestCustomizedNamespaceInPartition(codec rpc.ClientCodec, secret, datacenter, name string, partition string, modify func(*pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
 	req := pbnamespace.NamespaceWriteRequest{
 		Namespace: pbnamespace.Namespace{
-			Name: name,
+			Name:      name,
+			Partition: partition,
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
 		WriteRequest:     pbcommon.WriteRequest{Token: secret},
@@ -3576,6 +3583,110 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 		testutil.RequireErrorContains(t, err, "missing redirect_uri")
 	})
 }
+func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	waitForLeaderEstablishment(t, s1)
+
+	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "team-foo"})
+	_, err := upsertTestCustomizedNamespaceInPartition(codec, "root", "dc1", "foo", "team-foo", nil)
+	require.NoError(t, err)
+
+	acl := ACL{srv: s1}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"}
+
+	t.Run("normal case", func(t *testing.T) {
+		method, oidcServer := setupOIDCInPartition(t, codec, "root", "dc1", "team-foo")
+
+		req := structs.ACLOIDCAuthURLRequest{
+			Auth: &structs.ACLOIDCAuthURLParams{
+				AuthMethod:     method.Name,
+				RedirectURI:    "https://example.com",
+				ClientNonce:    "my-nonce",
+				Meta:           map[string]string{"foo": "bar"},
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp := structs.ACLOIDCAuthURLResponse{}
+
+		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+
+		authURL := resp.AuthURL
+
+		require.True(t, strings.HasPrefix(authURL, oidcServer.Addr()+"/auth?"))
+
+		au, err := url.Parse(authURL)
+		require.NoError(t, err)
+
+		expected := map[string]string{
+			"client_id":     "abc",
+			"redirect_uri":  "https://example.com",
+			"response_type": "code",
+			"scope":         "openid",
+		}
+		for k, v := range expected {
+			assert.Equal(t, v, au.Query().Get(k), "key %q is incorrect", k)
+		}
+
+		assert.Regexp(t, `^[a-z0-9]{40}$`, au.Query().Get("nonce"))
+		assert.Regexp(t, `^[a-z0-9]{40}$`, au.Query().Get("state"))
+	})
+
+	t.Run("invalid redirect uri", func(t *testing.T) {
+		method, _ := setupOIDCInPartition(t, codec, "root", "dc1", "team-foo")
+
+		req := structs.ACLOIDCAuthURLRequest{
+			Auth: &structs.ACLOIDCAuthURLParams{
+				AuthMethod:     method.Name,
+				RedirectURI:    "http://bitc0in-4-less.cx",
+				ClientNonce:    "my-nonce",
+				Meta:           map[string]string{"foo": "bar"},
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp := structs.ACLOIDCAuthURLResponse{}
+
+		err := acl.OIDCAuthURL(&req, &resp)
+		testutil.RequireErrorContains(t, err, "unauthorized redirect_uri: http://bitc0in-4-less.cx")
+	})
+
+	t.Run("missing redirect uri", func(t *testing.T) {
+		method, _ := setupOIDCInPartition(t, codec, "root", "dc1", "team-foo")
+
+		req := structs.ACLOIDCAuthURLRequest{
+			Auth: &structs.ACLOIDCAuthURLParams{
+				AuthMethod:     method.Name,
+				RedirectURI:    "",
+				ClientNonce:    "my-nonce",
+				Meta:           map[string]string{"foo": "bar"},
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp := structs.ACLOIDCAuthURLResponse{}
+
+		err := acl.OIDCAuthURL(&req, &resp)
+		testutil.RequireErrorContains(t, err, "missing redirect_uri")
+	})
+}
 
 func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	if testing.Short() {
@@ -3721,12 +3832,160 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	})
 }
 
+func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = "root"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	waitForLeaderEstablishment(t, s1)
+	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "team-foo"})
+	_, err := upsertTestCustomizedNamespaceInPartition(codec, "root", "dc1", "foo", "team-foo", nil)
+	require.NoError(t, err)
+
+	acl := ACL{srv: s1}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"}
+
+	sampleClaims := func(nonce string) map[string]interface{} {
+		return map[string]interface{}{
+			"nonce":      nonce,
+			"first_name": "jeff2",
+			"org": map[string]interface{}{
+				"primary": "engineering",
+			},
+			"https://consul.test/groups": []interface{}{"foo", "bar"},
+		}
+	}
+
+	t.Run("successful login", func(t *testing.T) {
+		method, oidcServer := setupOIDCInPartition(t, codec, "root", "dc1", "team-foo")
+
+		_, err = upsertTestCustomizedBindingRule(
+			codec, "root", "dc1", func(rule *structs.ACLBindingRule) {
+				rule.AuthMethod = method.Name
+				rule.BindType = structs.BindingRuleBindTypeService
+				rule.BindName = "test--${value.name}--${value.primary_org}"
+				rule.Selector = "value.name == jeff2 and value.primary_org == engineering and foo in list.groups"
+				rule.EnterpriseMeta = fooMeta
+			})
+		require.NoError(t, err)
+
+		req := structs.ACLOIDCAuthURLRequest{
+			Auth: &structs.ACLOIDCAuthURLParams{
+				AuthMethod:     method.Name,
+				RedirectURI:    "https://example.com",
+				ClientNonce:    "my-nonce",
+				Meta:           map[string]string{"foo": "bar"},
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp := structs.ACLOIDCAuthURLResponse{}
+
+		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+
+		authURL := resp.AuthURL
+
+		state := getQueryParam(t, authURL, "state")
+		nonce := getQueryParam(t, authURL, "nonce")
+
+		// set provider claims that will be returned by the mock server
+		oidcServer.SetCustomClaims(sampleClaims(nonce))
+
+		// set mock provider's expected code
+		oidcServer.SetExpectedAuthCode("abc")
+
+		req2 := structs.ACLOIDCCallbackRequest{
+			Auth: &structs.ACLOIDCCallbackParams{
+				AuthMethod:     method.Name,
+				State:          state,
+				Code:           "abc",
+				ClientNonce:    "my-nonce",
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp2 := structs.ACLToken{}
+
+		require.NoError(t, acl.OIDCCallback(&req2, &resp2))
+
+		require.Equal(t, method.Name, resp2.AuthMethod)
+		require.Equal(t, `token created via OIDC login: {"foo":"bar"}`, resp2.Description)
+		require.True(t, resp2.Local)
+		require.Len(t, resp2.Roles, 0)
+		require.Len(t, resp2.ServiceIdentities, 1)
+		svcid := resp2.ServiceIdentities[0]
+		require.Len(t, svcid.Datacenters, 0)
+		require.Equal(t, "test--jeff2--engineering", svcid.ServiceName)
+	})
+
+	t.Run("nearly successful login - no binding rules", func(t *testing.T) {
+		method, oidcServer := setupOIDCInPartition(t, codec, "root", "dc1", "team-foo")
+
+		req := structs.ACLOIDCAuthURLRequest{
+			Auth: &structs.ACLOIDCAuthURLParams{
+				AuthMethod:     method.Name,
+				RedirectURI:    "https://example.com",
+				ClientNonce:    "my-nonce",
+				Meta:           map[string]string{"foo": "bar"},
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp := structs.ACLOIDCAuthURLResponse{}
+
+		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+
+		authURL := resp.AuthURL
+
+		state := getQueryParam(t, authURL, "state")
+		nonce := getQueryParam(t, authURL, "nonce")
+
+		// set provider claims that will be returned by the mock server
+		oidcServer.SetCustomClaims(sampleClaims(nonce))
+
+		// set mock provider's expected code
+		oidcServer.SetExpectedAuthCode("abc")
+
+		req2 := structs.ACLOIDCCallbackRequest{
+			Auth: &structs.ACLOIDCCallbackParams{
+				AuthMethod:     method.Name,
+				State:          state,
+				Code:           "abc",
+				ClientNonce:    "my-nonce",
+				EnterpriseMeta: fooMeta,
+			},
+			Datacenter: "dc1",
+		}
+		resp2 := structs.ACLToken{}
+
+		testutil.RequireErrorContains(t, acl.OIDCCallback(&req2, &resp2), "Permission denied")
+	})
+}
+
 func setupOIDC(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
+	return setupOIDCInPartition(t, codec, masterToken, datacenter, "")
+}
+
+func setupOIDCInPartition(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
 	// spin up a fake oidc server
 	oidcServer := startSSOTestServer(t)
 	oidcServer.SetClientCreds("abc", "def")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: partition}
 
 	method, err := upsertTestCustomizedAuthMethod(codec, "root", "dc1", func(method *structs.ACLAuthMethod) {
 		method.EnterpriseMeta = fooMeta
