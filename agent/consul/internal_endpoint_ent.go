@@ -1,9 +1,9 @@
+//go:build consulent
 // +build consulent
 
 package consul
 
 import (
-	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -111,10 +111,5 @@ func (m *Internal) aclPreCheck() error {
 	if !m.srv.config.ACLsEnabled {
 		return acl.ErrDisabled
 	}
-
-	if m.srv.UseLegacyACLs() {
-		return fmt.Errorf("The ACL system is currently in legacy mode.")
-	}
-
 	return nil
 }

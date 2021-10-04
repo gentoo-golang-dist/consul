@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -23,7 +24,6 @@ import (
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
-	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -298,20 +298,5 @@ func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMe
 
 	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
 		tags["ap"] = partition
-	}
-}
-
-// updateEnterpriseSerfTags in enterprise will update any instances of Serf with the tag that
-// are not the normal LAN or WAN serf instances (network segments and network areas)
-func (s *Server) updateEnterpriseSerfTags(key, value string) {
-	for _, segment := range s.segmentLAN {
-		libserf.UpdateTag(segment, key, value)
-	}
-
-	// Update all the network areas
-	for _, id := range s.gossipNetwork.ListAreas() {
-		if cluster, ok := s.gossipNetwork.GetArea(id); ok {
-			libserf.UpdateTag(cluster, key, value)
-		}
 	}
 }
