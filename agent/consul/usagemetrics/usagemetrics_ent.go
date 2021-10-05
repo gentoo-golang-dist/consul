@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package usagemetrics
@@ -104,6 +105,22 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage)
 			)
 		}
 	}
+
+	for partition, namespaceConnectServiceInstances := range serviceUsage.PartitionNamespaceConnectServiceInstances {
+		for ns, connectServiceKindInstances := range namespaceConnectServiceInstances {
+			for kind, connectServiceCount := range connectServiceKindInstances {
+				metrics.SetGaugeWithLabels(
+					[]string{"consul", "state", "connect_instances"},
+					float32(connectServiceCount),
+					append(u.metricLabels,
+						metrics.Label{Name: "partition", Value: partition},
+						metrics.Label{Name: "namespace", Value: ns},
+						metrics.Label{Name: "kind", Value: kind},
+					),
+				)
+			}
+		}
+	}
 }
 
 func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
@@ -115,5 +132,23 @@ func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
 				metrics.Label{Name: "namespace", Value: ns},
 			),
 		)
+	}
+}
+
+func (u *UsageMetricsReporter) emitConfigUsage(configUsage state.ConfigEntryUsage) {
+	for partition, namespaceConfigByKind := range configUsage.PartitionNamespaceConfigByKind {
+		for ns, configByKind := range namespaceConfigByKind {
+			for kind, i := range configByKind {
+				metrics.SetGaugeWithLabels(
+					[]string{"consul", "state", "config_entries"},
+					float32(i),
+					append(u.metricLabels,
+						metrics.Label{Name: "partition", Value: partition},
+						metrics.Label{Name: "namespace", Value: ns},
+						metrics.Label{Name: "kind", Value: kind},
+					),
+				)
+			}
+		}
 	}
 }

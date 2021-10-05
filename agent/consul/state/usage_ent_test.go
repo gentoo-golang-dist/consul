@@ -3,6 +3,7 @@
 package state
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -82,8 +83,8 @@ func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 	testRegisterService(t, s, 3, "node2", "service1")
 	testRegisterService(t, s, 4, "node2", "service2")
 
-	registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1")
-	registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "db", "db1")
+	registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1", false)
+	registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "db", "db1", false)
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
@@ -168,10 +169,10 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 	testRegisterService(t, s, 3, "node2", "service1")
 	testRegisterService(t, s, 4, "node2", "service2")
 
-	registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1")
-	registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "cache", "cache1")
-	registerNodeAndNamepacedService(t, s, 7, "node3", "bar", "db", "db1")
-	registerNodeAndNamepacedService(t, s, 8, "node4", "bar", "db", "db2")
+	registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1", false)
+	registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "cache", "cache1", false)
+	registerNodeAndNamepacedService(t, s, 7, "node3", "bar", "db", "db1", false)
+	registerNodeAndNamepacedService(t, s, 8, "node4", "bar", "db", "db2", false)
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
@@ -230,9 +231,9 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	registerNodeAndNamepacedService(t, s, 5, "node1", "foo", "redis", "redis")
-	registerNodeAndNamepacedService(t, s, 6, "node1", "bar", "cache", "cache1")
-	registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2")
+	registerNodeAndNamepacedService(t, s, 5, "node1", "foo", "redis", "redis", false)
+	registerNodeAndNamepacedService(t, s, 6, "node1", "bar", "cache", "cache1", false)
+	registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2", false)
 
 	idx, usage, err := s.ServiceUsage()
 	require.NoError(t, err)
@@ -253,7 +254,7 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 	}, usage.PartitionNamespaceServiceInstances)
 
 	// Create a new service "new-redis"
-	registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis")
+	registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis", false)
 	idx, usage, err = s.ServiceUsage()
 	require.NoError(t, err)
 	require.Equal(t, uint64(8), idx)
@@ -275,7 +276,7 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 	}, usage.PartitionNamespaceServiceInstances)
 
 	// Create a new service "new-cache"
-	registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2")
+	registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2", false)
 	idx, usage, err = s.ServiceUsage()
 	require.NoError(t, err)
 	require.Equal(t, uint64(9), idx)
@@ -301,7 +302,7 @@ func registerNodeAndNamepacedService(
 	t *testing.T,
 	s *Store,
 	idx uint64,
-	nodeName, namespace, serviceName, serviceID string,
+	nodeName, namespace, serviceName, serviceID string, connectProxy bool,
 ) {
 	nodeID := makeRandomNodeID(t)
 	req := &structs.RegisterRequest{
@@ -315,7 +316,25 @@ func registerNodeAndNamepacedService(
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
 		},
 	}
+
 	require.NoError(t, s.EnsureRegistration(idx, req))
+
+	if connectProxy {
+		req := &structs.RegisterRequest{
+			ID:      nodeID,
+			Node:    nodeName,
+			Address: "1.2.3.4",
+			Service: &structs.NodeService{
+				ID:             fmt.Sprintf("%s-connect-proxy", serviceID),
+				Service:        fmt.Sprintf("%s-connect-proxy", serviceName),
+				Port:           8080,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+				Kind:           structs.ServiceKindConnectProxy,
+				Connect:        structs.ServiceConnect{},
+			},
+		}
+		require.NoError(t, s.EnsureRegistration(idx, req))
+	}
 }
 
 func TestStateStore_Usage_KV_Enterprise(t *testing.T) {
@@ -351,4 +370,199 @@ func TestStateStore_Usage_KV_Enterprise(t *testing.T) {
 		"foo":     4,
 		"bar":     0,
 	}, usage.NamespaceKV)
+}
+
+func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+
+	require.NoError(t, s.writeTestEntMeta())
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+	registerNodeAndNamepacedService(t, s, 5, "node1", "foo", "redis", "redis", false)
+	registerNodeAndNamepacedService(t, s, 6, "node1", "bar", "cache", "cache1", false)
+	registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2", false)
+
+	t.Run("no connect entries", func(t *testing.T) {
+		idx, usage, err := s.ServiceUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(7), idx)
+		require.Equal(t, map[string]int{
+			"connect-native":      0,
+			"connect-proxy":       0,
+			"ingress-gateway":     0,
+			"mesh-gateway":        0,
+			"terminating-gateway": 0,
+		}, usage.ConnectServiceInstances)
+		require.Equal(t, map[string]map[string]map[string]int{
+			"default": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"bar": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+		}, usage.PartitionNamespaceConnectServiceInstances)
+	})
+
+	t.Run("1 connect service in foo namespace", func(t *testing.T) {
+		// Create a new connect service "new-redis"
+		registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis", true)
+		idx, usage, err := s.ServiceUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(8), idx)
+		require.Equal(t, map[string]int{
+			"connect-native":      0,
+			"connect-proxy":       1,
+			"ingress-gateway":     0,
+			"mesh-gateway":        0,
+			"terminating-gateway": 0,
+		}, usage.ConnectServiceInstances)
+		require.Equal(t, map[string]map[string]map[string]int{
+			"default": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       1,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"bar": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+		}, usage.PartitionNamespaceConnectServiceInstances)
+	})
+
+	t.Run("1 new connect service in bar namespace", func(t *testing.T) {
+		// Create a new service "new-cache"
+		registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2", true)
+		idx, usage, err := s.ServiceUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Equal(t, map[string]int{
+			"connect-native":      0,
+			"connect-proxy":       2,
+			"ingress-gateway":     0,
+			"mesh-gateway":        0,
+			"terminating-gateway": 0,
+		}, usage.ConnectServiceInstances)
+		require.Equal(t, map[string]map[string]map[string]int{
+			"default": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       1,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"bar": {
+					"connect-native":      0,
+					"connect-proxy":       1,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+		}, usage.PartitionNamespaceConnectServiceInstances)
+	})
+
+	t.Run("update service in bar namespace", func(t *testing.T) {
+		nodeID := makeRandomNodeID(t)
+		require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
+			ID:      nodeID,
+			Node:    "node1",
+			Address: "1.2.3.4",
+			Service: &structs.NodeService{
+				ID:             "cache",
+				Service:        "cache2",
+				Port:           8080,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				Kind:           structs.ServiceKindConnectProxy,
+			},
+		}))
+		require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
+			ID:      nodeID,
+			Node:    "node1",
+			Address: "1.2.3.4",
+			Service: &structs.NodeService{
+				ID:             "cache",
+				Service:        "cache2",
+				Port:           8080,
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			},
+		}))
+		idx, usage, err := s.ServiceUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(10), idx)
+		require.Equal(t, map[string]int{
+			"connect-native":      0,
+			"connect-proxy":       2,
+			"ingress-gateway":     0,
+			"mesh-gateway":        0,
+			"terminating-gateway": 0,
+		}, usage.ConnectServiceInstances)
+		require.Equal(t, map[string]map[string]map[string]int{
+			"default": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       1,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"bar": {
+					"connect-native":      0,
+					"connect-proxy":       1,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+		}, usage.PartitionNamespaceConnectServiceInstances)
+	})
 }
