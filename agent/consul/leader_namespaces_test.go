@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -301,7 +302,6 @@ func TestReplication_Namespaces(t *testing.T) {
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
 	}, false)
-	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
 	_, s2, _ := testACLServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
@@ -314,10 +314,10 @@ func TestReplication_Namespaces(t *testing.T) {
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
 	}, true)
-	testrpc.WaitForLeader(t, s2.RPC, "dc2")
 
 	// Try to join.
 	joinWAN(t, s2, s1)
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	testrpc.WaitForLeader(t, s1.RPC, "dc2")
 
 	// Create some new configuration entries
@@ -452,6 +452,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	})
 
 	ctx := testutil.TestContext(t)
+	s2.startACLReplication(ctx)
 	s1.startDeferredDeletion(ctx)
 	s2.startDeferredDeletion(ctx)
 

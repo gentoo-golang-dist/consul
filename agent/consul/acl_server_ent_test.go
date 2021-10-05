@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -300,11 +301,10 @@ func TestSegment_UpdateACLAdvertisement(t *testing.T) {
 		require.NotNil(r, node)
 	})
 
-	// Make sure the acl mode is correctly set on both nodes in the segment serf.
+	// Make sure the acl mode is correctly set on the server in the segment serf.
 	retry.Run(t, func(r *retry.R) {
 		segmentSerf, ok := s1.segmentLAN["alpha"]
 		require.True(r, ok)
 		require.Equal(r, string(structs.ACLModeEnabled), segmentSerf.LocalMember().Tags["acls"])
-		require.Equal(r, string(structs.ACLModeEnabled), c1.serf.LocalMember().Tags["acls"])
 	})
 }

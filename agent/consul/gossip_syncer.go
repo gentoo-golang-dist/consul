@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 // The gossip syncer is responsible for syncing the gossip network with the
@@ -132,16 +133,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Tags["build"] = s.config.Build
 
 	if s.acls.ACLsEnabled() {
-		// we need to start advertising whatever mode Consul is in right now
-		// this is somewhat racey as before we finish setting up the network area
-		// we might transition from legacy to new ACLs. To mitigate this we will
-		// Check on the ACL mode after actually starting up the Serf instance
-		// and update as necessary
-		if s.UseLegacyACLs() {
-			config.Tags["acls"] = string(structs.ACLModeLegacy)
-		} else {
-			config.Tags["acls"] = string(structs.ACLModeEnabled)
-		}
+		config.Tags["acls"] = string(structs.ACLModeEnabled)
 	} else {
 		config.Tags["acls"] = string(structs.ACLModeDisabled)
 	}
@@ -287,12 +279,6 @@ func (s *Server) syncGossipAreasAndBlock() error {
 			}
 
 			s.tlsConfigurator.UpdateAreaPeerDatacenterUseTLS(area.PeerDatacenter, area.UseTLS)
-
-			// acls cannot be enabled while online so we just need to check if we transitioned from legacy
-			// to new acls between creating the config and starting serf.
-			if s.acls.ACLsEnabled() && !s.UseLegacyACLs() && config.Tags["acls"] == string(structs.ACLModeLegacy) {
-				libserf.UpdateTag(cluster, "acls", string(structs.ACLModeEnabled))
-			}
 
 			// Register the area with the router, which will make it
 			// available for RPC forwarding. We also arrange to plumb

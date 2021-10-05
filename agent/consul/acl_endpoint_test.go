@@ -74,30 +74,6 @@ func TestACLEndpoint_BootstrapTokens(t *testing.T) {
 	require.Equal(t, out.CreateIndex, out.ModifyIndex)
 }
 
-func TestACLEndpoint_GetPolicy_Management(t *testing.T) {
-	if testing.Short() {
-		t.Skip("too slow for testing.Short")
-	}
-
-	t.Parallel()
-	_, srv, codec := testACLServerWithConfig(t, nil, false)
-
-	// wait for leader election and leader establishment to finish.
-	// after this the global management policy, master token and
-	// anonymous token will have been injected into the state store
-	// and we will be ready to resolve the master token
-	waitForLeaderEstablishment(t, srv)
-
-	req := structs.ACLPolicyResolveLegacyRequest{
-		Datacenter: srv.config.Datacenter,
-		ACL:        TestDefaultMasterToken,
-	}
-
-	var resp structs.ACLPolicyResolveLegacyResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.GetPolicy", &req, &resp))
-	require.Equal(t, "manage", resp.Parent)
-}
-
 func TestACLEndpoint_ReplicationStatus(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -1416,9 +1392,6 @@ func TestACLEndpoint_TokenDelete(t *testing.T) {
 
 	// Try to join
 	joinWAN(t, s2, s1)
-
-	waitForNewACLs(t, s1)
-	waitForNewACLs(t, s2)
 
 	// Ensure s2 is authoritative.
 	waitForNewACLReplication(t, s2, structs.ACLReplicateTokens, 1, 1, 0)
@@ -3656,9 +3629,6 @@ func TestACLEndpoint_SecureIntroEndpoints_LocalTokensDisabled(t *testing.T) {
 	// Try to join
 	joinWAN(t, s2, s1)
 
-	waitForNewACLs(t, s1)
-	waitForNewACLs(t, s2)
-
 	acl2 := ACL{srv: s2}
 	var ignored bool
 
@@ -3759,9 +3729,6 @@ func TestACLEndpoint_SecureIntroEndpoints_OnlyCreateLocalData(t *testing.T) {
 
 	// Try to join
 	joinWAN(t, s2, s1)
-
-	waitForNewACLs(t, s1)
-	waitForNewACLs(t, s2)
 
 	// Ensure s2 is authoritative.
 	waitForNewACLReplication(t, s2, structs.ACLReplicateTokens, 1, 1, 0)
@@ -4646,9 +4613,6 @@ func TestACLEndpoint_Login_with_TokenLocality(t *testing.T) {
 	waitForLeaderEstablishment(t, s2)
 
 	joinWAN(t, s2, s1)
-
-	waitForNewACLs(t, s1)
-	waitForNewACLs(t, s2)
 
 	// Ensure s2 is authoritative.
 	waitForNewACLReplication(t, s2, structs.ACLReplicateTokens, 1, 1, 0)
