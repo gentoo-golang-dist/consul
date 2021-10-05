@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -147,6 +148,116 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSegment_Server_Leave(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	segPorts := freeport.MustTake(3)
+	defer freeport.Return(segPorts)
+
+	configFn := func(port int) func(c *Config) {
+		return func(c *Config) {
+			c.Build = "1.7.3" // Ensure we can use Operator.SegmentAddr capability
+			c.Bootstrap = false
+			c.BootstrapExpect = 3
+			c.Segments = []NetworkSegment{
+				makeSegment("alpha", port),
+			}
+		}
+	}
+
+	dir1, s1 := testServerWithConfig(t, configFn(segPorts[0]))
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	dir2, s2 := testServerWithConfig(t, configFn(segPorts[1]))
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	dir3, s3 := testServerWithConfig(t, configFn(segPorts[2]))
+	defer os.RemoveAll(dir3)
+	defer s3.Shutdown()
+
+	dir4, c1 := testClientWithConfig(t, func(conf *Config) {
+		conf.Segment = "alpha"
+	})
+	defer os.RemoveAll(dir4)
+	defer c1.Shutdown()
+	if _, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Now join the servers so we get an election.
+	joinLAN(t, s1, s2)
+	joinLAN(t, s1, s3)
+	waitForLeader(s1, s2, s3)
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s2.RPC, "dc1")
+	testrpc.WaitForLeader(t, s3.RPC, "dc1")
+
+	keepAlive := func(members []serf.Member) []serf.Member {
+		var out []serf.Member
+		for _, m := range members {
+			if m.Status == serf.StatusAlive {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+
+	retry.Run(t, func(r *retry.R) {
+		m1, err := s1.LANMembersAllSegments()
+		require.NoError(r, err)
+		m2, err := s2.LANMembersAllSegments()
+		require.NoError(r, err)
+		m3, err := s3.LANMembersAllSegments()
+		require.NoError(r, err)
+
+		segM1, err := s1.LANSegmentMembers("alpha")
+		require.NoError(r, err)
+		segM2, err := s2.LANSegmentMembers("alpha")
+		require.NoError(r, err)
+		segM3, err := s3.LANSegmentMembers("alpha")
+		require.NoError(r, err)
+
+		assert.Equal(r, 4, len(keepAlive(m1)))
+		assert.Equal(r, 4, len(keepAlive(m2)))
+		assert.Equal(r, 4, len(keepAlive(m3)))
+
+		assert.Equal(r, 4, len(keepAlive(segM1)))
+		assert.Equal(r, 4, len(keepAlive(segM2)))
+		assert.Equal(r, 4, len(keepAlive(segM3)))
+		assert.Equal(r, 4, len(keepAlive(c1.LANMembers())))
+	})
+
+	// now have one of the servers leave
+	require.NoError(t, s3.Leave())
+
+	retry.Run(t, func(r *retry.R) {
+		m1, err := s1.LANMembersAllSegments()
+		require.NoError(r, err)
+		m2, err := s2.LANMembersAllSegments()
+		require.NoError(r, err)
+
+		segM1, err := s1.LANSegmentMembers("alpha")
+		require.NoError(r, err)
+		segM2, err := s2.LANSegmentMembers("alpha")
+		require.NoError(r, err)
+
+		assert.Equal(r, 3, len(keepAlive(m1)))
+		assert.Equal(r, 3, len(keepAlive(m2)))
+
+		assert.Equal(r, 3, len(keepAlive(segM1)))
+		assert.Equal(r, 3, len(keepAlive(segM2)))
+		assert.Equal(r, 3, len(keepAlive(c1.LANMembers())))
+	})
 }
 
 func TestSegment_Reconcile(t *testing.T) {

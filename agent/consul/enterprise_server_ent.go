@@ -165,6 +165,12 @@ func (s *Server) handleEnterpriseLeave() {
 			s.logger.Error("failed to leave area", "area", id, "error", err)
 		}
 	}
+
+	for name, segment := range s.segmentLAN {
+		if err := segment.Leave(); err != nil {
+			s.logger.Error("failed to leave segment", "segment", name, "error", err)
+		}
+	}
 }
 
 type serversNamespaceState struct {
