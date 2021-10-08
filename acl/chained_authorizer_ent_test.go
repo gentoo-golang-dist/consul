@@ -1,8 +1,11 @@
+//go:build consulent
 // +build consulent
 
 package acl
 
-import "testing"
+import (
+	"testing"
+)
 
 func (authz testAuthorizer) NamespaceRead(string, *AuthorizerContext) EnforcementDecision {
 	return EnforcementDecision(authz)

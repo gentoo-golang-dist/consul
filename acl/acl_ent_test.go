@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package acl
@@ -115,9 +116,7 @@ func TestACL_ReadAll_Enterprise(t *testing.T) {
 		},
 	}
 
-	body := func(t *testing.T, rules string, defaultPolicy Authorizer, check, checkAllNS func(t *testing.T, authz Authorizer, prefix string, entCtx *AuthorizerContext)) {
-		t.Helper()
-
+	run := func(t *testing.T, rules string, defaultPolicy Authorizer, check, checkAllNS func(t *testing.T, authz Authorizer, prefix string, entCtx *AuthorizerContext)) {
 		policy, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, nil)
 		require.NoError(t, err)
 
@@ -139,11 +138,15 @@ func TestACL_ReadAll_Enterprise(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Run("default deny", func(t *testing.T) {
-				body(t, tc.rules, DenyAll(), tc.check, tc.checkAllNS)
+				run(t, tc.rules, DenyAll(), tc.check, tc.checkAllNS)
 			})
 			t.Run("default allow", func(t *testing.T) {
-				body(t, tc.rules, AllowAll(), checkAllowNodeReadAll, checkAllowNodeReadAll)
+				run(t, tc.rules, AllowAll(), checkAllowNodeReadAll, checkAllowNodeReadAll)
 			})
 		})
 	}
+}
+
+func TestACLPolicyNamespaceManagement_AllNamespaceAccess(t *testing.T) {
+	// TODO:
 }

@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package acl
@@ -2536,4 +2537,138 @@ func TestAllAllowedEnt(t *testing.T) {
 			require.Equal(t, tcase.writeEnforcement, authz.allAllowed(nodeWrite))
 		})
 	}
+}
+
+func TestPartitionAuthorizer_NamespaceAccessPolicyLine(t *testing.T) {
+	rules := `
+	namespace_prefix "prefix-can-write" {
+		policy = "write"
+	}
+
+	namespace "can-read" {
+		policy = "read"
+	}
+
+	partition "part1" {
+		namespace_prefix "b-prefix-can-write" {
+			policy = "write"
+		}
+
+		namespace_prefix "b-prefix-can-read" {
+			policy = "read"
+		}
+
+		namespace "b-can-read" {
+			policy = "read"
+		}
+
+		namespace "b-can-write" {
+			policy = "write"
+		}
+	}
+
+	partition_prefix "pre-part2" {
+		namespace_prefix "c-prefix-can-write" {
+			policy = "write"
+		}
+
+		namespace_prefix "c-prefix-can-read" {
+			policy = "read"
+		}
+
+		namespace "c-can-read" {
+			policy = "read"
+		}
+
+		namespace "c-can-write" {
+			policy = "write"
+		}
+	}
+
+	partition "part-merge" {
+		namespace "one" {
+			policy = "read"
+		}
+	}
+
+	partition "part-merge" {
+		namespace "one" {
+			policy = "write"
+		}
+	}
+`
+
+	policy, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, nil)
+	require.NoError(t, err)
+
+	authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy}, nil)
+	require.NoError(t, err)
+
+	t.Run("default partition", func(t *testing.T) {
+		require.Equal(t, Deny, authz.NamespaceWrite("no-match", nil))
+		require.Equal(t, Deny, authz.NamespaceRead("no-match", nil))
+
+		require.Equal(t, Allow, authz.NamespaceWrite("prefix-can-write", nil))
+		require.Equal(t, Allow, authz.NamespaceRead("prefix-can-write", nil))
+		require.Equal(t, Allow, authz.NamespaceRead("can-read", nil))
+	})
+
+	t.Run("no partition match", func(t *testing.T) {
+		ctx := &AuthorizerContext{Partition: "other"}
+
+		require.Equal(t, Deny, authz.NamespaceWrite("b-prefix-can-write-a", ctx))
+		require.Equal(t, Deny, authz.NamespaceRead("b-prefix-can-write-a", ctx))
+	})
+
+	t.Run("partition exact", func(t *testing.T) {
+		ctx := &AuthorizerContext{Partition: "part1"}
+
+		t.Run("namespace prefix", func(t *testing.T) {
+			require.Equal(t, Allow, authz.NamespaceWrite("b-prefix-can-write-a", ctx))
+			require.Equal(t, Deny, authz.NamespaceWrite("other-ns", ctx))
+
+			require.Equal(t, Allow, authz.NamespaceRead("b-prefix-can-write-a", ctx))
+			require.Equal(t, Deny, authz.NamespaceRead("other-ns", ctx))
+
+			require.Equal(t, Allow, authz.NamespaceRead("b-prefix-can-read-a", ctx))
+			require.Equal(t, Deny, authz.NamespaceWrite("b-prefix-can-read-a", ctx))
+		})
+		t.Run("namespace exact", func(t *testing.T) {
+			require.Equal(t, Allow, authz.NamespaceWrite("b-can-write", ctx))
+			require.Equal(t, Allow, authz.NamespaceRead("b-can-read", ctx))
+			require.Equal(t, Deny, authz.NamespaceWrite("b-can-read", ctx))
+		})
+	})
+
+	t.Run("partition prefix", func(t *testing.T) {
+		ctx := &AuthorizerContext{Partition: "pre-part2-extra"}
+
+		t.Run("namespace prefix", func(t *testing.T) {
+			require.Equal(t, Allow, authz.NamespaceWrite("c-prefix-can-write-a", ctx))
+			require.Equal(t, Deny, authz.NamespaceWrite("other-ns", ctx))
+
+			require.Equal(t, Allow, authz.NamespaceRead("c-prefix-can-write-a", ctx))
+			require.Equal(t, Deny, authz.NamespaceRead("other-ns", ctx))
+
+			require.Equal(t, Allow, authz.NamespaceRead("c-prefix-can-read-a", ctx))
+			require.Equal(t, Deny, authz.NamespaceWrite("c-prefix-can-read-a", ctx))
+		})
+		t.Run("namespace exact", func(t *testing.T) {
+			require.Equal(t, Allow, authz.NamespaceWrite("c-can-write", ctx))
+			require.Equal(t, Allow, authz.NamespaceRead("c-can-read", ctx))
+			require.Equal(t, Deny, authz.NamespaceWrite("c-can-read", ctx))
+		})
+	})
+
+	t.Run("merge precedence", func(t *testing.T) {
+		ctx := &AuthorizerContext{Partition: "part-merge"}
+		require.Equal(t, Allow, authz.NamespaceWrite("one", ctx))
+	})
+}
+
+func TestPartitionAuthorizer_NamespaceAccessDefaultsToOperator(t *testing.T) {
+	// operator read/write top-level
+	// operator read/write namespace
+	// operator read/write namespace/partition
+	// namespace rule overrides operator
 }

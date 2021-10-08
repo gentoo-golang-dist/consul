@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package structs
@@ -44,6 +45,8 @@ partition_prefix "" {
 `
 
 	ACLPolicyNamespaceManagement = `
+policy = "write"
+
 acl = "write"
 
 key_prefix "" {
