@@ -567,7 +567,6 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 		}, usage.PartitionNamespaceConnectServiceInstances)
 	})
 }
-
 func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
@@ -640,48 +639,48 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 		// 3 foo, 4 bar, 2 default
 		// foo
 		require.NoError(t, s.EnsureConfigEntry(3, &structs.IngressGatewayConfigEntry{
-			Kind:           string(structs.IngressGateway),
+			Kind:           structs.IngressGateway,
 			Name:           "foo-boo",
 			EnterpriseMeta: fooEntMeta,
 		}))
 		require.NoError(t, s.EnsureConfigEntry(4, &structs.IngressGatewayConfigEntry{
-			Kind:           string(structs.IngressGateway),
+			Kind:           structs.IngressGateway,
 			Name:           "foo-booo-bar",
 			EnterpriseMeta: fooEntMeta,
 		}))
 		require.NoError(t, s.EnsureConfigEntry(5, &structs.IngressGatewayConfigEntry{
-			Kind:           string(structs.IngressGateway),
+			Kind:           structs.IngressGateway,
 			Name:           "foo-boo-baz",
 			EnterpriseMeta: fooEntMeta,
 		}))
 		// bar
 		require.NoError(t, s.EnsureConfigEntry(6, &structs.TerminatingGatewayConfigEntry{
-			Kind:           string(structs.TerminatingGateway),
+			Kind:           structs.TerminatingGateway,
 			Name:           "bar-booo-fej",
 			EnterpriseMeta: barEntMeta,
 		}))
 		require.NoError(t, s.EnsureConfigEntry(7, &structs.TerminatingGatewayConfigEntry{
-			Kind:           string(structs.TerminatingGateway),
+			Kind:           structs.TerminatingGateway,
 			Name:           "bar-boo-fehfewfewf",
 			EnterpriseMeta: barEntMeta,
 		}))
 		require.NoError(t, s.EnsureConfigEntry(8, &structs.TerminatingGatewayConfigEntry{
-			Kind:           string(structs.TerminatingGateway),
+			Kind:           structs.TerminatingGateway,
 			Name:           "bar-fewfjieowjfoiewbooo",
 			EnterpriseMeta: barEntMeta,
 		}))
 		require.NoError(t, s.EnsureConfigEntry(9, &structs.TerminatingGatewayConfigEntry{
-			Kind:           string(structs.TerminatingGateway),
+			Kind:           structs.TerminatingGateway,
 			Name:           "bar-fewfewfboo",
 			EnterpriseMeta: barEntMeta,
 		}))
 		// default
 		require.NoError(t, s.EnsureConfigEntry(10, &structs.ProxyConfigEntry{
-			Kind: string(structs.ProxyDefaults),
+			Kind: structs.ProxyDefaults,
 			Name: "default-ewfewfbooo",
 		}))
 		require.NoError(t, s.EnsureConfigEntry(11, &structs.ProxyConfigEntry{
-			Kind: string(structs.ProxyDefaults),
+			Kind: structs.ProxyDefaults,
 			Name: "default-fewfewfsboo",
 		}))
 

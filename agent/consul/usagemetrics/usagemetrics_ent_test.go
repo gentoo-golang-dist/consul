@@ -2396,34 +2396,34 @@ func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
 				require.NoError(t, s.EnsureService(7, "bar", structs.TestNodeServiceProxyInPartition(t, "config-alpha")))
 				require.NoError(t, s.EnsureRegistration(8, structs.TestRegisterIngressGateway(t)))
 				require.NoError(t, s.EnsureConfigEntry(9, &structs.IngressGatewayConfigEntry{
-					Kind: string(structs.IngressGateway),
+					Kind: structs.IngressGateway,
 					Name: "boo",
 				}))
 				require.NoError(t, s.EnsureConfigEntry(10, &structs.IngressGatewayConfigEntry{
-					Kind: string(structs.IngressGateway),
+					Kind: structs.IngressGateway,
 					Name: "booo",
 				}))
 				require.NoError(t, s.EnsureConfigEntry(11, &structs.IngressGatewayConfigEntry{
-					Kind: string(structs.IngressGateway),
+					Kind: structs.IngressGateway,
 					Name: "boooo",
 				}))
 				require.NoError(t, s.EnsureConfigEntry(12, &structs.IngressGatewayConfigEntry{
-					Kind:           string(structs.IngressGateway),
+					Kind:           structs.IngressGateway,
 					Name:           "boo",
 					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 				require.NoError(t, s.EnsureConfigEntry(13, &structs.IngressGatewayConfigEntry{
-					Kind:           string(structs.IngressGateway),
+					Kind:           structs.IngressGateway,
 					Name:           "booo",
 					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 				require.NoError(t, s.EnsureConfigEntry(14, &structs.IngressGatewayConfigEntry{
-					Kind:           string(structs.IngressGateway),
+					Kind:           structs.IngressGateway,
 					Name:           "boooo",
 					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 				require.NoError(t, s.EnsureConfigEntry(14, &structs.IngressGatewayConfigEntry{
-					Kind:           string(structs.IngressGateway),
+					Kind:           structs.IngressGateway,
 					Name:           "booooo",
 					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
