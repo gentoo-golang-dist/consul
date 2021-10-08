@@ -249,7 +249,6 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 	for _, partition := range partitions {
 
 		namespaceConfigByKind := make(map[string]map[string]int)
-		configByKind := make(map[string]int)
 
 		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
 		if err != nil {
@@ -257,6 +256,7 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 		}
 
 		for _, ns := range namespaces {
+			configByKind := make(map[string]int)
 			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
 
 			for _, kind := range structs.AllConfigEntryKinds {

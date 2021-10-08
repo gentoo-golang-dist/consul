@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -564,5 +565,176 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				},
 			},
 		}, usage.PartitionNamespaceConnectServiceInstances)
+	})
+}
+
+func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	s := testStateStore(t)
+
+	require.NoError(t, s.writeTestEntMeta())
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+	t.Run("no config entries", func(t *testing.T) {
+		idx, usage, err := s.ConfigEntryUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(0), idx)
+		require.Equal(t, map[string]int{
+			structs.ServiceDefaults:    0,
+			structs.MeshConfig:         0,
+			structs.IngressGateway:     0,
+			structs.ServiceRouter:      0,
+			structs.ServiceSplitter:    0,
+			structs.ServiceResolver:    0,
+			structs.TerminatingGateway: 0,
+			structs.ServiceIntentions:  0,
+			structs.ProxyDefaults:      0,
+		}, usage.ConfigByKind)
+		require.Equal(t, map[string]map[string]map[string]int{
+			"default": {
+				"foo": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+				},
+				"bar": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+				},
+				"default": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+				},
+			},
+		}, usage.PartitionNamespaceConfigByKind)
+	})
+
+	t.Run("several config entries foo namespace", func(t *testing.T) {
+		// Create a new connect service "new-redis"
+
+		fooEntMeta := structs.NewEnterpriseMetaWithPartition("default", "foo")
+		barEntMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
+		// 3 foo, 4 bar, 2 default
+		// foo
+		require.NoError(t, s.EnsureConfigEntry(3, &structs.IngressGatewayConfigEntry{
+			Kind:           string(structs.IngressGateway),
+			Name:           "foo-boo",
+			EnterpriseMeta: fooEntMeta,
+		}))
+		require.NoError(t, s.EnsureConfigEntry(4, &structs.IngressGatewayConfigEntry{
+			Kind:           string(structs.IngressGateway),
+			Name:           "foo-booo-bar",
+			EnterpriseMeta: fooEntMeta,
+		}))
+		require.NoError(t, s.EnsureConfigEntry(5, &structs.IngressGatewayConfigEntry{
+			Kind:           string(structs.IngressGateway),
+			Name:           "foo-boo-baz",
+			EnterpriseMeta: fooEntMeta,
+		}))
+		// bar
+		require.NoError(t, s.EnsureConfigEntry(6, &structs.TerminatingGatewayConfigEntry{
+			Kind:           string(structs.TerminatingGateway),
+			Name:           "bar-booo-fej",
+			EnterpriseMeta: barEntMeta,
+		}))
+		require.NoError(t, s.EnsureConfigEntry(7, &structs.TerminatingGatewayConfigEntry{
+			Kind:           string(structs.TerminatingGateway),
+			Name:           "bar-boo-fehfewfewf",
+			EnterpriseMeta: barEntMeta,
+		}))
+		require.NoError(t, s.EnsureConfigEntry(8, &structs.TerminatingGatewayConfigEntry{
+			Kind:           string(structs.TerminatingGateway),
+			Name:           "bar-fewfjieowjfoiewbooo",
+			EnterpriseMeta: barEntMeta,
+		}))
+		require.NoError(t, s.EnsureConfigEntry(9, &structs.TerminatingGatewayConfigEntry{
+			Kind:           string(structs.TerminatingGateway),
+			Name:           "bar-fewfewfboo",
+			EnterpriseMeta: barEntMeta,
+		}))
+		// default
+		require.NoError(t, s.EnsureConfigEntry(10, &structs.ProxyConfigEntry{
+			Kind: string(structs.ProxyDefaults),
+			Name: "default-ewfewfbooo",
+		}))
+		require.NoError(t, s.EnsureConfigEntry(11, &structs.ProxyConfigEntry{
+			Kind: string(structs.ProxyDefaults),
+			Name: "default-fewfewfsboo",
+		}))
+
+		idx, usage, err := s.ConfigEntryUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(11), idx)
+		require.Equal(t, map[string]int{
+			structs.ServiceDefaults:    0,
+			structs.MeshConfig:         0,
+			structs.IngressGateway:     3,
+			structs.ServiceRouter:      0,
+			structs.ServiceSplitter:    0,
+			structs.ServiceResolver:    0,
+			structs.TerminatingGateway: 4,
+			structs.ProxyDefaults:      2,
+			structs.ServiceIntentions:  0,
+		}, usage.ConfigByKind)
+		require.Equal(t, map[string]map[string]map[string]int{
+			"default": {
+				"foo": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     3,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ProxyDefaults:      0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+				},
+				"bar": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ProxyDefaults:      0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 4,
+					structs.ServiceIntentions:  0,
+				},
+				"default": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ProxyDefaults:      2,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+				},
+			},
+		}, usage.PartitionNamespaceConfigByKind)
 	})
 }
