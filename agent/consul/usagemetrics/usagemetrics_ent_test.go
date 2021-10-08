@@ -2371,6 +2371,211 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 	}
 }
 
+func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
+	// TODO(partitions): create 2 partitions
+	type testCase struct {
+		modfiyStateStore func(t *testing.T, s *state.Store)
+		getMembersFunc   getMembersFunc
+		expectedGauges   map[string]metrics.GaugeValue
+	}
+	serviceName := "consul.config-entry-usage.test"
+
+	cases := map[string]testCase{
+		"empty-state": {
+			expectedGauges: testGaugeGenerator(t, nil, serviceName, nil),
+			getMembersFunc: func() []serf.Member { return []serf.Member{} },
+		},
+		"config-entry-partition-namespaces": {
+			modfiyStateStore: func(t *testing.T, s *state.Store) {
+				// Register two namespaces
+				require.NoError(t, s.PartitionWrite(4, &pbpartition.AdminPartition{Name: "config-alpha"}))
+				require.NoError(t, s.NamespaceWrite(5, &pbnamespace.Namespace{Name: "default", Partition: "config-alpha"}, true))
+				require.NoError(t, s.EnsureNode(6, &structs.Node{Node: "bar", Address: "127.0.0.2"}))
+				require.NoError(t, s.EnsureService(7, "bar", structs.TestNodeServiceProxyInPartition(t, "")))
+				require.NoError(t, s.EnsureNode(6, &structs.Node{Node: "bar", Address: "127.0.0.2", Partition: "config-alpha"}))
+				require.NoError(t, s.EnsureService(7, "bar", structs.TestNodeServiceProxyInPartition(t, "config-alpha")))
+				require.NoError(t, s.EnsureRegistration(8, structs.TestRegisterIngressGateway(t)))
+				require.NoError(t, s.EnsureConfigEntry(9, &structs.IngressGatewayConfigEntry{
+					Kind: string(structs.IngressGateway),
+					Name: "boo",
+				}))
+				require.NoError(t, s.EnsureConfigEntry(10, &structs.IngressGatewayConfigEntry{
+					Kind: string(structs.IngressGateway),
+					Name: "booo",
+				}))
+				require.NoError(t, s.EnsureConfigEntry(11, &structs.IngressGatewayConfigEntry{
+					Kind: string(structs.IngressGateway),
+					Name: "boooo",
+				}))
+				require.NoError(t, s.EnsureConfigEntry(12, &structs.IngressGatewayConfigEntry{
+					Kind:           string(structs.IngressGateway),
+					Name:           "boo",
+					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+				}))
+				require.NoError(t, s.EnsureConfigEntry(13, &structs.IngressGatewayConfigEntry{
+					Kind:           string(structs.IngressGateway),
+					Name:           "booo",
+					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+				}))
+				require.NoError(t, s.EnsureConfigEntry(14, &structs.IngressGatewayConfigEntry{
+					Kind:           string(structs.IngressGateway),
+					Name:           "boooo",
+					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+				}))
+				require.NoError(t, s.EnsureConfigEntry(14, &structs.IngressGatewayConfigEntry{
+					Kind:           string(structs.IngressGateway),
+					Name:           "booooo",
+					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+				}))
+				//require.NoError(t, test)
+			},
+			expectedGauges: testGaugeGenerator(t, map[string]metrics.GaugeValue{
+				"consul.config-entry-usage.test.consul.state.nodes;datacenter=dc1;partition=default": {
+					Name:  "consul.config-entry-usage.test.consul.state.nodes",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.nodes;datacenter=dc1;partition=config-alpha": {
+					Name:  "consul.config-entry-usage.test.consul.state.nodes",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "config-alpha"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.services;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.config-entry-usage.test.consul.state.services",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.services;datacenter=dc1;partition=config-alpha;namespace=default": {
+					Name:  "consul.config-entry-usage.test.consul.state.services",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "config-alpha"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.service_instances;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.config-entry-usage.test.consul.state.service_instances",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.service_instances;datacenter=dc1;partition=config-alpha;namespace=default": {
+					Name:  "consul.config-entry-usage.test.consul.state.service_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "config-alpha"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.connect_instances;datacenter=dc1;partition=default;namespace=default;kind=connect-proxy": {
+					Name:  "consul.config-entry-usage.test.consul.state.connect_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "connect-proxy"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.connect_instances;datacenter=dc1;partition=default;namespace=default;kind=ingress-gateway": {
+					Name:  "consul.config-entry-usage.test.consul.state.connect_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "ingress-gateway"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.connect_instances;datacenter=dc1;partition=config-alpha;namespace=default;kind=connect-proxy": {
+					Name:  "consul.config-entry-usage.test.consul.state.connect_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "config-alpha"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "connect-proxy"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=ingress-gateway": {
+					Name:  "consul.config-entry-usage.test.consul.state.config_entries",
+					Value: 3,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "ingress-gateway"},
+					},
+				},
+				"consul.config-entry-usage.test.consul.state.config_entries;datacenter=dc1;partition=config-alpha;namespace=default;kind=ingress-gateway": {
+					Name:  "consul.config-entry-usage.test.consul.state.config_entries",
+					Value: 4,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "config-alpha"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "ingress-gateway"},
+					},
+				},
+			}, serviceName, map[string][]string{
+				"default":      {"default"},
+				"config-alpha": {"default"},
+			}),
+			getMembersFunc: func() []serf.Member { return []serf.Member{} },
+		},
+	}
+
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			// Only have a single interval for the test
+			sink := metrics.NewInmemSink(1*time.Minute, 1*time.Minute)
+			cfg := metrics.DefaultConfig(serviceName)
+			cfg.EnableHostname = false
+			metrics.NewGlobal(cfg, sink)
+
+			mockStateProvider := &mockStateProvider{}
+			s, err := newStateStore()
+			require.NoError(t, err)
+			if tcase.modfiyStateStore != nil {
+				tcase.modfiyStateStore(t, s)
+			}
+			mockStateProvider.On("State").Return(s)
+
+			reporter, err := NewUsageMetricsReporter(
+				new(Config).
+					WithStateProvider(mockStateProvider).
+					WithLogger(testutil.Logger(t)).
+					WithDatacenter("dc1").
+					WithGetMembersFunc(tcase.getMembersFunc),
+			)
+			require.NoError(t, err)
+
+			reporter.runOnce()
+
+			intervals := sink.Data()
+			require.Len(t, intervals, 1)
+			intv := intervals[0]
+
+			assertEqualGaugeMaps(t, tcase.expectedGauges, intv.Gauges)
+		})
+	}
+}
+
 func testGaugeGenerator(t *testing.T, expectedGauges map[string]metrics.GaugeValue, serviceName string, partitionNamespace map[string][]string) map[string]metrics.GaugeValue {
 	gauges := make(map[string]metrics.GaugeValue)
 	// first put manual gauges into our generated gauges
