@@ -81,7 +81,7 @@ func addEnterpriseKVUsage(usageDeltas map[string]int, change memdb.Change) {
 }
 
 func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) {
-	_, partitions, err := partitionListTxn(tx)
+	_, partitions, err := partitionListTxn(tx, nil)
 	if err != nil {
 		return NodeUsage{}, err
 	}
@@ -104,7 +104,7 @@ func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) 
 }
 
 func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error) {
-	_, partitions, err := partitionListTxn(tx)
+	_, partitions, err := partitionListTxn(tx, nil)
 	if err != nil {
 		return ServiceUsage{}, err
 	}
@@ -152,7 +152,7 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 }
 
 func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
-	_, partitions, err := partitionListTxn(tx)
+	_, partitions, err := partitionListTxn(tx, nil)
 	if err != nil {
 		return KVUsage{}, err
 	}

@@ -259,7 +259,7 @@ func (s *Server) reconcile() (err error) {
 	// Iterate over all known partitions and reconcile each one, even if we
 	// have no known members so that they get cleaned up properly.
 	state := s.fsm.State()
-	_, partitions, err := state.PartitionList()
+	_, partitions, err := state.PartitionList(nil)
 	if err != nil {
 		return fmt.Errorf("error listing partitions during reconcile: %w", err)
 	}

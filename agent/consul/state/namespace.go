@@ -396,6 +396,8 @@ func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, 
 }
 
 func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
+	// NOTE: This function doesn't care about partitions, since there's one
+	// namespace deletion routine for all partitions.
 	iter, err := tx.Get(tableNamespace, indexDeleted, BoolQuery{Value: true})
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
@@ -554,7 +556,7 @@ func validatePartitionExistence(tx ReadTxn, name string) error {
 		return nil
 	}
 
-	_, partition, err := partitionReadTxn(tx, name)
+	_, partition, err := partitionReadTxn(tx, nil, name)
 	if err != nil {
 		return err
 	}

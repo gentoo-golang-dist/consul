@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -88,12 +89,100 @@ func testPartitionStore(t *testing.T) *Store {
 func TestStateStore_Partition_Read(t *testing.T) {
 	t.Run("no-acls", func(t *testing.T) {
 		s := testPartitionStore(t)
-		idx, partition, err := s.PartitionRead("no-acls")
+		idx, partition, err := s.PartitionRead(nil, "no-acls")
 		require.NoError(t, err)
 		require.Equal(t, uint64(4), idx)
 		require.Equal(t, "no-acls", partition.Name)
 		require.Equal(t, uint64(4), partition.CreateIndex)
 		require.Equal(t, uint64(4), partition.ModifyIndex)
+	})
+}
+
+func TestStateStore_Partition_Read_Watches(t *testing.T) {
+	s := NewStateStore(nil)
+
+	var lastIdx uint64
+
+	// create JUST the default
+	lastIdx++
+	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}))
+
+	runStep(t, "inserts fire read watch", func(t *testing.T) {
+		// set up a watch
+		ws := memdb.NewWatchSet()
+
+		idx, partition, err := s.PartitionRead(ws, "foo")
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		require.Nil(t, partition)
+
+		// insert partition
+		lastIdx++
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: "foo"}))
+
+		// Inserts wake up the read
+		require.True(t, watchFired(ws))
+
+		idx, partition, err = s.PartitionRead(ws, "foo")
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		require.NotNil(t, partition)
+		require.Equal(t, "foo", partition.Name)
+		require.Empty(t, partition.Description)
+	})
+
+	runStep(t, "updates fire read watch", func(t *testing.T) {
+		// set up a watch
+		ws := memdb.NewWatchSet()
+
+		idx, partition, err := s.PartitionRead(ws, "foo")
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		require.NotNil(t, partition)
+		require.Equal(t, "foo", partition.Name)
+		require.Empty(t, partition.Description)
+
+		// update a partition (and mark it so that the next delete will work)
+		lastIdx++
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{
+			Name:        "foo",
+			DeletedAt:   &testDeletedAt,
+			Description: "blah",
+		}))
+
+		// Updates wake up the read
+		require.True(t, watchFired(ws))
+
+		idx, partition, err = s.PartitionRead(ws, "foo")
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		require.NotNil(t, partition)
+		require.Equal(t, "foo", partition.Name)
+		require.Equal(t, "blah", partition.Description)
+	})
+
+	runStep(t, "deletes fire read watch", func(t *testing.T) {
+		// set up a watch
+		ws := memdb.NewWatchSet()
+
+		idx, partition, err := s.PartitionRead(ws, "foo")
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		require.NotNil(t, partition)
+		require.Equal(t, "foo", partition.Name)
+		require.Equal(t, "blah", partition.Description)
+
+		// insert partition
+		lastIdx++
+		require.NoError(t, s.PartitionDelete(lastIdx, "foo"))
+
+		// Updates wake up the read
+		require.True(t, watchFired(ws))
+
+		idx, partition, err = s.PartitionRead(ws, "foo")
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		require.Nil(t, partition)
 	})
 }
 
@@ -119,7 +208,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		idx, partition, err := s.PartitionRead("foo")
+		idx, partition, err := s.PartitionRead(nil, "foo")
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, partition)
@@ -145,7 +234,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 		require.NoError(t, err)
 
 		// Ensure the update took effect and raft indices got updated accordingly
-		idx, partition, err := s.PartitionRead("foo")
+		idx, partition, err := s.PartitionRead(nil, "foo")
 		require.NoError(t, err)
 		require.Equal(t, uint64(43), idx)
 		require.NotNil(t, partition)
@@ -158,7 +247,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 func TestStateStore_Partition_List(t *testing.T) {
 	s := testPartitionStore(t)
 
-	idx, partitions, err := s.PartitionList()
+	idx, partitions, err := s.PartitionList(nil)
 
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), idx)
@@ -189,6 +278,120 @@ func TestStateStore_Partition_ListDeleted(t *testing.T) {
 	require.ElementsMatch(t, partitionNames, []string{"deleted"})
 }
 
+func TestStateStore_Partition_List_Watches(t *testing.T) {
+	testStateStore_Partition_List_Watches(t, (*Store).PartitionList, false)
+}
+func TestStateStore_Partition_ListDeleted_Watches(t *testing.T) {
+	testStateStore_Partition_List_Watches(t, (*Store).PartitionListDeleted, true)
+}
+func testStateStore_Partition_List_Watches(
+	t *testing.T,
+	partitionListFn func(s *Store, ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error),
+	deletedOnly bool,
+) {
+	s := NewStateStore(nil)
+
+	var lastIdx uint64
+
+	// create JUST the default
+	lastIdx++
+	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}))
+
+	runStep(t, "inserts fire list watch", func(t *testing.T) {
+		// set up a watch
+		ws := memdb.NewWatchSet()
+
+		idx, partitions, err := partitionListFn(s, ws)
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		if deletedOnly {
+			require.Len(t, partitions, 0)
+		} else {
+			require.Len(t, partitions, 1)
+		}
+
+		// insert partition
+		lastIdx++
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: "foo"}))
+
+		// Inserts wake up the list
+		require.True(t, watchFired(ws))
+
+		idx, partitions, err = partitionListFn(s, ws)
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		if deletedOnly {
+			require.Len(t, partitions, 0)
+		} else {
+			require.Len(t, partitions, 2)
+		}
+	})
+
+	runStep(t, "updates fire list watch", func(t *testing.T) {
+		// set up a watch
+		ws := memdb.NewWatchSet()
+
+		idx, partitions, err := partitionListFn(s, ws)
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		if deletedOnly {
+			require.Len(t, partitions, 0)
+		} else {
+			require.Len(t, partitions, 2)
+		}
+
+		// update a partition (and mark it so that the next delete will work)
+		lastIdx++
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{
+			Name:        "foo",
+			DeletedAt:   &testDeletedAt,
+			Description: "blah",
+		}))
+
+		// Updates wake up the list
+		require.True(t, watchFired(ws))
+
+		idx, partitions, err = partitionListFn(s, ws)
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		if deletedOnly {
+			require.Len(t, partitions, 1)
+		} else {
+			require.Len(t, partitions, 2)
+		}
+	})
+
+	runStep(t, "deletes fire list watch", func(t *testing.T) {
+		// set up a watch
+		ws := memdb.NewWatchSet()
+
+		idx, partitions, err := partitionListFn(s, ws)
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		if deletedOnly {
+			require.Len(t, partitions, 1)
+		} else {
+			require.Len(t, partitions, 2)
+		}
+
+		// delete partition
+		lastIdx++
+		require.NoError(t, s.PartitionDelete(lastIdx, "foo"))
+
+		// Inserts wake up the list
+		require.True(t, watchFired(ws))
+
+		idx, partitions, err = partitionListFn(s, nil)
+		require.NoError(t, err)
+		require.Equal(t, lastIdx, idx)
+		if deletedOnly {
+			require.Len(t, partitions, 0)
+		} else {
+			require.Len(t, partitions, 1)
+		}
+	})
+}
+
 func TestStateStore_Partition_Delete(t *testing.T) {
 	t.Run("delete-without-marking", func(t *testing.T) {
 		s := testPartitionStore(t)
@@ -204,7 +407,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		err := s.PartitionDelete(9, "deleted")
 		require.NoError(t, err)
 
-		_, partition, err := s.PartitionRead("deleted")
+		_, partition, err := s.PartitionRead(nil, "deleted")
 		require.NoError(t, err)
 		require.Nil(t, partition)
 	})

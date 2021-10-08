@@ -11,6 +11,7 @@ import (
 	"github.com/armon/go-metrics"
 	"github.com/gogo/protobuf/types"
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-memdb"
 	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul-licensing/license"
@@ -54,8 +55,8 @@ type Backend interface {
 
 // Store provides a read-only interface for querying Partition data.
 type Store interface {
-	PartitionRead(name string) (uint64, *pbpartition.AdminPartition, error)
-	PartitionList() (uint64, []*pbpartition.AdminPartition, error)
+	PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.AdminPartition, error)
+	PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error)
 }
 
 // Apply provides a write-only interface for persisting Partition data.
@@ -97,7 +98,8 @@ func (s *Service) Read(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	_, partition, err := s.Backend.Store().PartitionRead(partitionName)
+	// TODO(partitions): handle blocking queries
+	_, partition, err := s.Backend.Store().PartitionRead(nil, partitionName)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +147,7 @@ func (s *Service) Write(
 		return nil, err
 	}
 
-	_, existing, err := s.Backend.Store().PartitionRead(req.Partition.Name)
+	_, existing, err := s.Backend.Store().PartitionRead(nil, req.Partition.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +176,7 @@ func (s *Service) Write(
 		}
 	}
 
-	_, partition, err := s.Backend.Store().PartitionRead(req.Partition.Name)
+	_, partition, err := s.Backend.Store().PartitionRead(nil, req.Partition.Name)
 	if err != nil {
 		return nil, fmt.Errorf("failed admin partition lookup after applying the write request: %v", err)
 	}
@@ -216,7 +218,7 @@ func (s *Service) Delete(
 		return nil, err
 	}
 
-	_, existing, err := s.Backend.Store().PartitionRead(req.Name)
+	_, existing, err := s.Backend.Store().PartitionRead(nil, req.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +271,8 @@ func (s *Service) List(
 		return nil, acl.ErrPermissionDenied
 	}
 
-	_, partitions, err := s.Backend.Store().PartitionList()
+	// TODO(partitions): handle blocking queries
+	_, partitions, err := s.Backend.Store().PartitionList(nil)
 	if err != nil {
 		return nil, err
 	}

@@ -61,7 +61,7 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 
 	// Make sure the state store has been updated on the leader, indicating a forwarded request
 	store := server1.FSM().State()
-	_, partition, err := store.PartitionRead(req.Partition.Name)
+	_, partition, err := store.PartitionRead(nil, req.Partition.Name)
 	require.NoError(t, err)
 	require.Equal(t, partition.Name, req.Partition.Name)
 	require.Equal(t, partition.Description, req.Partition.Description)

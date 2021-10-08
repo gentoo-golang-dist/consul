@@ -71,7 +71,7 @@ func TestService_IntegrationWithBackend_Write(t *testing.T) {
 	_, err := client.Write(ctx, &req)
 	require.NoError(t, err)
 
-	_, partition, err := s.Backend.Store().PartitionRead("foo")
+	_, partition, err := s.Backend.Store().PartitionRead(nil, "foo")
 	require.NoError(t, err)
 	require.Equal(t, partition.Description, "updated")
 }
@@ -90,7 +90,7 @@ func TestService_IntegrationWithBackend_Delete(t *testing.T) {
 	_, err := client.Delete(ctx, &req)
 	require.NoError(t, err)
 
-	_, partition, err := s.Backend.Store().PartitionRead("foo")
+	_, partition, err := s.Backend.Store().PartitionRead(nil, "foo")
 	require.NoError(t, err)
 	require.False(t, partition.IsActive())
 }
@@ -173,7 +173,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		_, err := client.Write(ctx, &req)
 		require.NoError(t, err)
 
-		_, partition, err := s.Backend.Store().PartitionRead("foo")
+		_, partition, err := s.Backend.Store().PartitionRead(nil, "foo")
 		require.NoError(t, err)
 		require.Equal(t, partition.Description, "updated-acl")
 	})
@@ -196,7 +196,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, partition, err := s.Backend.Store().PartitionRead("to-delete")
+		_, partition, err := s.Backend.Store().PartitionRead(nil, "to-delete")
 		require.NoError(t, err)
 		require.True(t, partition.IsActive())
 
@@ -207,7 +207,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 		_, err = client.Delete(ctx, &req)
 		require.NoError(t, err)
 
-		idx, partition, err := s.Backend.Store().PartitionRead("to-delete")
+		idx, partition, err := s.Backend.Store().PartitionRead(nil, "to-delete")
 		require.NoError(t, err)
 		require.False(t, partition.IsActive())
 
