@@ -1,4 +1,3 @@
-//go:build consulent
 // +build consulent
 
 package usagemetrics
@@ -135,7 +134,7 @@ func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
 	}
 }
 
-func (u *UsageMetricsReporter) emitConfigUsage(configUsage state.ConfigEntryUsage) {
+func (u *UsageMetricsReporter) emitConfigEntryUsage(configUsage state.ConfigEntryUsage) {
 	for partition, namespaceConfigByKind := range configUsage.PartitionNamespaceConfigByKind {
 		for ns, configByKind := range namespaceConfigByKind {
 			for kind, i := range configByKind {

@@ -31,7 +31,7 @@ type EnterpriseKVUsage struct {
 	NamespaceKV map[string]int
 }
 
-type EnterpriseConfigUsage struct {
+type EnterpriseConfigEntryUsage struct {
 	// A map of partition+namespace+kind to number of config entries registered in that partition+namespace
 	PartitionNamespaceConfigByKind map[string]map[string]map[string]int
 }
@@ -99,7 +99,7 @@ func addEnterpriseKVUsage(usageDeltas map[string]int, change memdb.Change) {
 	usageDeltas[namespacedIndexEntryName(svc.EnterpriseMeta.Namespace, "kvs")] += delta
 }
 
-func addEnterpriseConfigUsage(usageDeltas map[string]int, change memdb.Change) {
+func addEnterpriseConfigEntryUsage(usageDeltas map[string]int, change memdb.Change) {
 	var delta int
 	if change.Created() {
 		delta = 1
@@ -261,7 +261,7 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 
 			for _, kind := range structs.AllConfigEntryKinds {
 				configEntryUsageTable := fmt.Sprintf("%s-%s", tableConfigEntries, kind)
-				usage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(configEntryUsageEntry, &entMeta))
+				usage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(configEntryUsageTable, &entMeta))
 				if err != nil {
 					return ConfigEntryUsage{}, fmt.Errorf("failed services lookup: %s", err)
 				}
@@ -274,7 +274,7 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 		partitionConfigByKind[partition.Name] = namespaceConfigByKind
 	}
 
-	usage.EnterpriseConfigUsage = EnterpriseConfigUsage{
+	usage.EnterpriseConfigEntryUsage = EnterpriseConfigEntryUsage{
 		PartitionNamespaceConfigByKind: partitionConfigByKind,
 	}
 	return usage, nil
