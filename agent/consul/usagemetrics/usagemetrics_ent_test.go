@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package usagemetrics
@@ -2318,7 +2319,7 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 				},
 				"consul.connect-usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=ingress-gateway": {
 					Name:  "consul.connect-usage.test.consul.state.config_entries",
-					Value: 1,
+					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
