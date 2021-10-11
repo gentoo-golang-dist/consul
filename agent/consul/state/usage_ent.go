@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -16,6 +17,9 @@ type EnterpriseServiceUsage struct {
 
 	// A map of partition+namespace to number of service instances registered in that namespace
 	PartitionNamespaceServiceInstances map[string]map[string]int
+
+	// A map of partition+namespace+kind to number of service-mesh instances registered in that namespace
+	PartitionNamespaceConnectServiceInstances map[string]map[string]map[string]int
 }
 
 type EnterpriseNodeUsage struct {
@@ -25,6 +29,11 @@ type EnterpriseNodeUsage struct {
 type EnterpriseKVUsage struct {
 	// A map of namespace to number of KV entries in that namespace
 	NamespaceKV map[string]int
+}
+
+type EnterpriseConfigEntryUsage struct {
+	// A map of partition+namespace+kind to number of config entries registered in that partition+namespace
+	PartitionNamespaceConfigByKind map[string]map[string]map[string]int
 }
 
 func addEnterpriseNodeUsage(usageDeltas map[string]int, change memdb.Change) {
@@ -53,6 +62,16 @@ func addEnterpriseServiceInstanceUsage(usageDeltas map[string]int, change memdb.
 	usageDeltas[partitionedAndNamespacedIndexEntryName(tableServices, &svc.EnterpriseMeta)] += delta
 }
 
+func addEnterpriseConnectServiceInstanceUsage(usageDeltas map[string]int, svc *structs.ServiceNode, delta int) {
+	if svc.ServiceConnect.Native == true {
+		tableName := connectUsageTableName(connectNativeInstancesTable)
+		usageDeltas[partitionedAndNamespacedIndexEntryName(tableName, &svc.EnterpriseMeta)] += delta
+	} else if svc.ServiceKind != structs.ServiceKindTypical {
+		tableName := connectUsageTableName(string(svc.ServiceKind))
+		usageDeltas[partitionedAndNamespacedIndexEntryName(tableName, &svc.EnterpriseMeta)] += delta
+	}
+}
+
 // addEnterpriseServiceUsage updates the usageDeltas map with any
 // enterprise-specific information, mostly related to tracking service usage
 // per namespace.
@@ -78,6 +97,19 @@ func addEnterpriseKVUsage(usageDeltas map[string]int, change memdb.Change) {
 
 	svc := changeObject(change).(*structs.DirEntry)
 	usageDeltas[namespacedIndexEntryName(svc.EnterpriseMeta.Namespace, "kvs")] += delta
+}
+
+func addEnterpriseConfigEntryUsage(usageDeltas map[string]int, change memdb.Change) {
+	var delta int
+	if change.Created() {
+		delta = 1
+	} else if change.Deleted() {
+		delta = -1
+	}
+
+	entry := changeObject(change).(structs.ConfigEntry)
+	configEntryUsageTable := fmt.Sprintf("%s-%s", tableConfigEntries, entry.GetKind())
+	usageDeltas[partitionedAndNamespacedIndexEntryName(configEntryUsageTable, entry.GetEnterpriseMeta())] += delta
 }
 
 func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) {
@@ -110,13 +142,15 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 	}
 
 	var (
-		partitionInstances = make(map[string]map[string]int)
-		partitionServices  = make(map[string]map[string]int)
+		partitionInstances        = make(map[string]map[string]int)
+		partitionServices         = make(map[string]map[string]int)
+		partitionConnectInstances = make(map[string]map[string]map[string]int)
 	)
 
 	for _, partition := range partitions {
 		namespaceInstances := make(map[string]int)
 		namespaceServices := make(map[string]int)
+		namespaceConnectKindInstances := make(map[string]map[string]int)
 
 		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
 		if err != nil {
@@ -136,17 +170,30 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition.Name, ns.Name, err)
 			}
 
+			serviceKindInstances := make(map[string]int)
+			for _, kind := range allConnectKind {
+				usage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(connectUsageTableName(kind), &entMeta))
+				if err != nil {
+					return ServiceUsage{}, fmt.Errorf("failed services lookup: %s", err)
+				}
+				serviceKindInstances[kind] = usage.Count
+			}
+
 			namespaceInstances[ns.Name] = namespaceInstanceUsage.Count
 			namespaceServices[ns.Name] = namespaceNamesUsage.Count
+			namespaceConnectKindInstances[ns.Name] = serviceKindInstances
+
 		}
 
 		partitionInstances[partition.Name] = namespaceInstances
 		partitionServices[partition.Name] = namespaceServices
+		partitionConnectInstances[partition.Name] = namespaceConnectKindInstances
 	}
 
 	usage.EnterpriseServiceUsage = EnterpriseServiceUsage{
-		PartitionNamespaceServiceInstances: partitionInstances,
-		PartitionNamespaceServices:         partitionServices,
+		PartitionNamespaceServiceInstances:        partitionInstances,
+		PartitionNamespaceServices:                partitionServices,
+		PartitionNamespaceConnectServiceInstances: partitionConnectInstances,
 	}
 	return usage, nil
 }
@@ -185,6 +232,50 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 
 	usage.EnterpriseKVUsage = EnterpriseKVUsage{
 		NamespaceKV: namespaceKV,
+	}
+	return usage, nil
+}
+
+func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (ConfigEntryUsage, error) {
+	_, partitions, err := partitionListTxn(tx)
+	if err != nil {
+		return ConfigEntryUsage{}, err
+	}
+
+	var (
+		partitionConfigByKind = make(map[string]map[string]map[string]int)
+	)
+
+	for _, partition := range partitions {
+
+		namespaceConfigByKind := make(map[string]map[string]int)
+
+		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
+		if err != nil {
+			return ConfigEntryUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition.Name, err)
+		}
+
+		for _, ns := range namespaces {
+			configByKind := make(map[string]int)
+			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+
+			for _, kind := range structs.AllConfigEntryKinds {
+				configEntryUsageTable := fmt.Sprintf("%s-%s", tableConfigEntries, kind)
+				usage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(configEntryUsageTable, &entMeta))
+				if err != nil {
+					return ConfigEntryUsage{}, fmt.Errorf("failed services lookup: %s", err)
+				}
+				configByKind[kind] = usage.Count
+			}
+
+			namespaceConfigByKind[ns.Name] = configByKind
+		}
+
+		partitionConfigByKind[partition.Name] = namespaceConfigByKind
+	}
+
+	usage.EnterpriseConfigEntryUsage = EnterpriseConfigEntryUsage{
+		PartitionNamespaceConfigByKind: partitionConfigByKind,
 	}
 	return usage, nil
 }
