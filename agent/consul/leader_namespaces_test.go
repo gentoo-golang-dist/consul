@@ -656,7 +656,7 @@ func TestLeader_CreateDefaultPartition(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	_, part, err := s1.fsm.State().PartitionRead(pbpartition.DefaultName)
+	_, part, err := s1.fsm.State().PartitionRead(nil, pbpartition.DefaultName)
 
 	require.NoError(t, err)
 	require.NotNil(t, part)
