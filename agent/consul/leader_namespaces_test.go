@@ -639,3 +639,26 @@ func testUUID() string {
 		buf[8:10],
 		buf[10:16])
 }
+
+func TestLeader_CreateDefaultPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.Build = "1.11.0"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	_, part, err := s1.fsm.State().PartitionRead(pbpartition.DefaultName)
+
+	require.NoError(t, err)
+	require.NotNil(t, part)
+	require.Equal(t, pbpartition.DefaultName, part.Name)
+}

@@ -18,6 +18,10 @@ type partitionBackend struct {
 	apply        *partitionApply
 	connPool     GRPCClientConner
 	namespaceRPC *Namespace
+
+	// supported tracks if all the servers in the datacenter have been shown to
+	// support admin partitions.
+	supported int32
 }
 
 func NewPartitionBackend(srv *Server, connPool GRPCClientConner) partition.Backend {
@@ -36,8 +40,16 @@ func (b *partitionBackend) FeatureCheck(features license.Features) error {
 }
 
 func (b *partitionBackend) ServersSupportPartitions() bool {
-	// TODO(partitions)
-	return true
+	// short circuit and return true if the partition already exists
+	_, partition, err := b.srv.fsm.State().PartitionRead(pbpartition.DefaultName)
+	if err == nil && partition != nil {
+		return true
+	}
+
+	return b.srv.DatacenterSupportsFeature(serversFeatureState{
+		featureName: "partitions",
+		featureFlag: gossipFeatureFlagAdminPartitions,
+	}, &b.supported, false)
 }
 
 func (b *partitionBackend) Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error) {

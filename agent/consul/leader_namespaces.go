@@ -98,7 +98,10 @@ func (s *Server) initLeaderNamespaces() error {
 }
 
 func (s *Server) initLeaderPartitions() error {
-	// todo(partitions): verify server versions support partitions
+	if !s.partitionBackend.ServersSupportPartitions() {
+		s.logger.Warn("not initializing the default partition - server versions not new enough", "partition", pbpartition.DefaultName)
+		return nil
+	}
 
 	_, ns, err := s.fsm.State().PartitionRead(nil, pbpartition.DefaultName)
 	if err != nil {

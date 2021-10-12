@@ -63,7 +63,7 @@ func (c *Client) DatacenterSupportsNamespaces() bool {
 		return true
 	}
 
-	state := serversNamespaceState{
+	state := serversFeatureState{
 		supported: true,
 		found:     false,
 	}

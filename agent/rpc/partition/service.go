@@ -106,7 +106,7 @@ func (s *Service) Read(
 	return &pbpartition.PartitionResponse{Partition: partition}, nil
 }
 
-var errFeatureNotAvailable = fmt.Errorf("admin partitions are not available until all servers in the datacenter supports the feature")
+var errFeatureNotAvailable = fmt.Errorf("admin partitions are not available until all servers in the datacenter support the feature")
 
 func (s *Service) Write(
 	ctx context.Context,
@@ -151,8 +151,6 @@ func (s *Service) Write(
 	if err != nil {
 		return nil, err
 	}
-
-	// todo(partitions): handle deferred deletes for partitions
 
 	// TODO: separate types for Raft operations?
 	writeReqCopy := req.WriteRequest

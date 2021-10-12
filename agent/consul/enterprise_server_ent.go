@@ -18,11 +18,11 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul-licensing/license"
-
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
+	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -72,6 +72,8 @@ type EnterpriseServer struct {
 	// DC must be on a version of Consul enterprise supporting Namespaces
 	// before this will get enabled.
 	dcSupportsNamespaces int32
+
+	partitionBackend partition.Backend
 }
 
 // canMultiplex checks server for correct version for connection multiplexing.
@@ -98,6 +100,7 @@ func (s *Server) initEnterprise(deps Deps) error {
 	logger := s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, logger, s.canMultiplex)
 	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
+	s.partitionBackend = NewPartitionBackend(s, deps.GRPCConnPool)
 
 	if err := s.initNamespaceReplicator(); err != nil {
 		return err
@@ -173,17 +176,23 @@ func (s *Server) handleEnterpriseLeave() {
 	}
 }
 
-type serversNamespaceState struct {
-	// supported indicates whether every processed server supports namespaces
+const (
+	gossipFeatureFlagNamespaces      = "ns"
+	gossipFeatureFlagAdminPartitions = "admpart"
+)
+
+type serversFeatureState struct {
+	featureName string
+	featureFlag string
+
+	// supported indicates whether every processed server supports the feature
 	supported bool
 
 	// found indicates that at least one server was processed
 	found bool
 }
 
-var gossipFeatureFlagNamespaces = "ns"
-
-func (s *serversNamespaceState) update(srv *metadata.Server) bool {
+func (s *serversFeatureState) update(srv *metadata.Server) bool {
 	if srv.Status != serf.StatusAlive && srv.Status != serf.StatusFailed {
 		// they are left or something so regardless we treat these servers as meeting
 		// the version requirement
@@ -193,11 +202,11 @@ func (s *serversNamespaceState) update(srv *metadata.Server) bool {
 	// mark that we processed at least one server
 	s.found = true
 
-	if enabled, ok := srv.FeatureFlags[gossipFeatureFlagNamespaces]; ok && enabled == 1 {
+	if enabled, ok := srv.FeatureFlags[s.featureFlag]; ok && enabled == 1 {
 		return true
 	}
 
-	// mark that at least one server does not support namespaces
+	// mark that at least one server does not support the feature
 	s.supported = false
 
 	// prevent continuing server evaluation
@@ -205,21 +214,26 @@ func (s *serversNamespaceState) update(srv *metadata.Server) bool {
 }
 
 func (s *Server) DatacenterSupportsNamespaces() bool {
-	if atomic.LoadInt32(&s.dcSupportsNamespaces) != 0 {
+	return s.DatacenterSupportsFeature(serversFeatureState{
+		featureName: "namespaces",
+		featureFlag: gossipFeatureFlagNamespaces,
+	}, &s.dcSupportsNamespaces, true)
+}
+
+func (s *Server) DatacenterSupportsFeature(state serversFeatureState, supported *int32, checkPrimaryDC bool) bool {
+	if atomic.LoadInt32(supported) != 0 {
 		return true
 	}
 
-	state := serversNamespaceState{
-		supported: true,
-		found:     false,
-	}
+	state.supported = true
+	state.found = false
 
 	// check if they are supported in the primary dc
-	if s.config.PrimaryDatacenter != s.config.Datacenter {
+	if s.config.PrimaryDatacenter != s.config.Datacenter && checkPrimaryDC {
 		s.router.CheckServers(s.config.PrimaryDatacenter, state.update)
 
 		if !state.supported || !state.found {
-			s.logger.Debug("namespaces are not enabled in the primary dc")
+			s.logger.Debug(fmt.Sprintf("%s are not enabled in the primary dc", state.featureName))
 			return false
 		}
 	}
@@ -229,11 +243,11 @@ func (s *Server) DatacenterSupportsNamespaces() bool {
 
 	// Only enable this once we are licensed
 	if state.supported && state.found {
-		atomic.StoreInt32(&s.dcSupportsNamespaces, 1)
+		atomic.StoreInt32(supported, 1)
 		return true
 	}
 
-	s.logger.Debug("namespaces are not enabled in this datacenter", "datacenter", s.config.Datacenter)
+	s.logger.Debug("feature is not enabled in this datacenter", "feature", state.featureName, "datacenter", s.config.Datacenter)
 	return false
 }
 
@@ -301,6 +315,7 @@ func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) er
 
 func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMeta) {
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagNamespaces)
+	metadata.AddFeatureFlags(tags, gossipFeatureFlagAdminPartitions)
 
 	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
 		tags["ap"] = partition
