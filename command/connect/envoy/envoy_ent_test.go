@@ -13,7 +13,6 @@ func enterpriseGenerateConfigTestCases() []generateConfigTestCase {
 			Flags:             []string{"-proxy-id", "test-proxy"},
 			NamespacesEnabled: true,
 			WantArgs: BootstrapTplArgs{
-				EnvoyVersion: defaultEnvoyVersion,
 				ProxyCluster: "test-proxy",
 				ProxyID:      "test-proxy",
 				// We don't know this til after the lookup so it will be empty in the
@@ -42,7 +41,6 @@ func enterpriseGenerateConfigTestCases() []generateConfigTestCase {
 			Env:               []string{"CONSUL_NAMESPACE=test-ns", "CONSUL_PARTITION=test-ap"},
 			NamespacesEnabled: true,
 			WantArgs: BootstrapTplArgs{
-				EnvoyVersion: defaultEnvoyVersion,
 				ProxyCluster: "test-proxy",
 				ProxyID:      "test-proxy",
 				// We don't know this til after the lookup so it will be empty in the
