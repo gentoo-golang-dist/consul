@@ -93,6 +93,28 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		testutil.RequireErrorContains(t, err, "must be in the default namespace")
 	})
 
+	t.Run("insert MeshConfig into non-default namespace", func(t *testing.T) {
+		entry := &structs.MeshConfigEntry{
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Namespace: "ns1",
+				Partition: pbpartition.DefaultName,
+			},
+		}
+		err := s.EnsureConfigEntry(0, entry)
+		testutil.RequireErrorContains(t, err, "must be in the default namespace")
+	})
+
+	t.Run("insert ServiceExports into non-default namespace", func(t *testing.T) {
+		entry := &structs.ServiceExportsConfigEntry{
+			Partition: pbpartition.DefaultName,
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Namespace: "ns1",
+			},
+		}
+		err := s.EnsureConfigEntry(0, entry)
+		testutil.RequireErrorContains(t, err, "must be in the default namespace")
+	})
+
 	t.Run("insert into non-default partition", func(t *testing.T) {
 		entry := &structs.ServiceConfigEntry{
 			Kind: structs.ServiceDefaults,
