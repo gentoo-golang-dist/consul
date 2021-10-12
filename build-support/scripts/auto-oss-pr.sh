@@ -96,6 +96,15 @@ function isEnterpriseFileContent {
    elif grep -q -c "// +build consulprem" <<< "$1"
    then
       return 0
+   elif grep -q -c "//go:build consulent" <<< "$1"
+   then
+      return 0
+   elif grep -q -c "//go:build consulpro" <<< "$1"
+   then
+      return 0
+   elif grep -q -c "//go:build consulprem" <<< "$1"
+   then
+      return 0
    fi
    
    return 1
