@@ -237,7 +237,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 }
 
 func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (ConfigEntryUsage, error) {
-	_, partitions, err := partitionListTxn(tx)
+	_, partitions, err := partitionListTxn(tx, nil)
 	if err != nil {
 		return ConfigEntryUsage{}, err
 	}
