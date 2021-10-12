@@ -40,6 +40,12 @@ func (b *partitionBackend) FeatureCheck(features license.Features) error {
 }
 
 func (b *partitionBackend) ServersSupportPartitions() bool {
+	// short circuit and return true if the partition already exists
+	_, partition, err := b.srv.fsm.State().PartitionRead(pbpartition.DefaultName)
+	if err == nil && partition != nil {
+		return true
+	}
+
 	return b.srv.DatacenterSupportsFeature(serversFeatureState{
 		featureName: "partitions",
 		featureFlag: gossipFeatureFlagAdminPartitions,

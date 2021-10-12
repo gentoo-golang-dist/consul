@@ -102,10 +102,6 @@ func (s *Server) initLeaderPartitions() error {
 		return nil
 	}
 
-	if s.licenseManager.FeatureCheck(license.FeatureAdminPartitions, false, false) != nil {
-		return fmt.Errorf("not initializing the default partition - partitions are not supported")
-	}
-
 	_, ns, err := s.fsm.State().PartitionRead(pbpartition.DefaultName)
 	if err != nil {
 		return fmt.Errorf("failed to lookup the builtin %q partition: %v", pbpartition.DefaultName, err)
