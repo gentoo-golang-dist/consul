@@ -13,6 +13,28 @@ import (
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
+func indexFromConfigEntryKindOnly(raw interface{}) ([]byte, error) {
+	switch x := raw.(type) {
+	case structs.ConfigEntry:
+		if x.GetKind() == "" {
+			return nil, errMissingValueForIndex
+		}
+
+		var b indexBuilder
+		b.String(strings.ToLower(x.GetKind()))
+		return b.Bytes(), nil
+	case string:
+		if x == "" {
+			return nil, errMissingValueForIndex
+		}
+		var b indexBuilder
+		b.String(strings.ToLower(x))
+		return b.Bytes(), nil
+	default:
+		return nil, fmt.Errorf("type must be structs.ConfigEntry or string: %T", raw)
+	}
+}
+
 func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 	schema.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexFromConfigEntryKindName,
@@ -27,6 +49,15 @@ func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 		Indexer: indexerMulti{
 			readIndex:       indexFromConfigEntryKindQueryEnterprise,
 			writeIndexMulti: indexWithWildcardNamespace(indexKindFromConfigEntry),
+		},
+	}
+	schema.Indexes[indexKindOnly] = &memdb.IndexSchema{
+		Name:         indexKindOnly,
+		AllowMissing: false,
+		Unique:       false,
+		Indexer: indexerSingle{
+			readIndex:  indexFromConfigEntryKindOnly,
+			writeIndex: indexFromConfigEntryKindOnly,
 		},
 	}
 }
@@ -161,6 +192,10 @@ func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (me
 	return tx.Get(tableConfigEntries, indexID+"_prefix", entMeta)
 }
 
+func getAllConfigEntriesByKindWithTxn(tx ReadTxn, kind string) (memdb.ResultIterator, error) {
+	return tx.Get(tableConfigEntries, indexKindOnly, kind)
+}
+
 func getConfigEntryKindsWithTxn(
 	tx ReadTxn,
 	kind string,
@@ -177,16 +212,22 @@ func getConfigEntryKindsWithTxn(
 func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {
 	ns := entMeta.NamespaceOrDefault()
 	nsWild := ns == structs.WildcardSpecifier
+	ap := entMeta.PartitionOrDefault()
 
 	var results structs.Intentions
 	for v := iter.Next(); v != nil; v = iter.Next() {
 		entry := v.(*structs.ServiceIntentionsConfigEntry)
 		for _, src := range entry.Sources {
 			ixn := entry.ToIntention(src)
-			if nsWild || ixn.SourceNS == structs.WildcardSpecifier ||
-				ixn.DestinationNS == structs.WildcardSpecifier ||
-				ixn.SourceNS == ns ||
-				ixn.DestinationNS == ns {
+			if ixn.SourcePartition != ap && ixn.DestinationPartition != ap {
+				continue
+			}
+
+			if nsWild ||
+				ixn.SourcePartition == ap && ixn.SourceNS == structs.WildcardSpecifier ||
+				ixn.SourcePartition == ap && ixn.SourceNS == ns ||
+				ixn.DestinationPartition == ap && ixn.DestinationNS == structs.WildcardSpecifier ||
+				ixn.DestinationPartition == ap && ixn.DestinationNS == ns {
 				results = append(results, ixn)
 			}
 		}
