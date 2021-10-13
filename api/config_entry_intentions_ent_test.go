@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,7 +16,7 @@ func TestAPI_ConfigEntries_ServiceIntentions_Enterprise(t *testing.T) {
 
 	ns := c.Namespaces()
 	part := c.Partitions()
-	if _, _, err := part.Create(nil, &AdminPartition{Name: "part1"}, nil); err != nil {
+	if _, _, err := part.Create(context.TODO(), &AdminPartition{Name: "part1"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if _, _, err := ns.Create(&Namespace{Name: "ns1"}, &WriteOptions{Partition: "part1"}); err != nil {
@@ -75,17 +76,17 @@ func TestAPI_ConfigEntries_ServiceIntentions_Enterprise(t *testing.T) {
 	}
 
 	// foo doesn't exist in default/default
-	entry, qm, err := config_entries.Get(ServiceIntentions, "foo", nil)
+	_, _, err = config_entries.Get(ServiceIntentions, "foo", nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "not found")
 
 	// foo doesn't exist in default/ns1
-	entry, qm, err = config_entries.Get(ServiceIntentions, "foo", &QueryOptions{Namespace: "ns1"})
+	_, _, err = config_entries.Get(ServiceIntentions, "foo", &QueryOptions{Namespace: "ns1"})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "not found")
 
 	// foo exists in part1/ns1
-	entry, qm, err = config_entries.Get(ServiceIntentions, "foo", &QueryOptions{Partition: "part1", Namespace: "ns1"})
+	entry, qm, err := config_entries.Get(ServiceIntentions, "foo", &QueryOptions{Partition: "part1", Namespace: "ns1"})
 	require.NoError(t, err)
 	require.NotNil(t, qm)
 	require.NotEqual(t, 0, qm.RequestTime)
@@ -222,7 +223,7 @@ func TestAPI_ConfigEntries_ServiceIntentions_Enterprise(t *testing.T) {
 	require.NotEqual(t, 0, wm.RequestTime)
 
 	// foo still exists in part1/ns1
-	entry, qm, err = config_entries.Get(ServiceIntentions, "foo", &QueryOptions{Partition: "part1", Namespace: "ns1"})
+	_, qm, err = config_entries.Get(ServiceIntentions, "foo", &QueryOptions{Partition: "part1", Namespace: "ns1"})
 	require.NoError(t, err)
 	require.NotNil(t, qm)
 
