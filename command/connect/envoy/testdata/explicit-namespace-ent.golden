@@ -13,8 +13,7 @@
     "id": "test-proxy",
     "metadata": {
       "namespace": "test-ns",
-      "partition": "test-ap",
-      "envoy_version": "1.19.1"
+      "partition": "test-ap"
     }
   },
   "static_resources": {
