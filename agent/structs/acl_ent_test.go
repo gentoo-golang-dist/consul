@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package structs
@@ -7,9 +8,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/hashicorp/consul/lib"
 	"github.com/mitchellh/copystructure"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/lib"
 )
 
 func TestInternalOIDCAuthMethods_Sort(t *testing.T) {
@@ -87,4 +91,22 @@ func TestInternalOIDCAuthMethods_Sort(t *testing.T) {
 			require.Equal(t, expect, methods)
 		})
 	}
+}
+
+func TestACLPolicyNamespaceManagement_AllNamespaceAccess(t *testing.T) {
+	// TODO: can we find a way to iterate all namespaced resources so that
+	// this test fails when new resources are added?
+
+	rules := ACLPolicyNamespaceManagement
+	entMeta := acl.EnterprisePolicyMeta{Partition: "ap1", Namespace: "ns1"}
+	policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, nil, &entMeta)
+	require.NoError(t, err)
+
+	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
+	require.NoError(t, err)
+
+	authCtx := &acl.AuthorizerContext{Partition: "ap1", Namespace: "ns1"}
+	assert.Equal(t, acl.Allow, authz.ACLWrite(authCtx))
+	assert.Equal(t, acl.Allow, authz.ServiceWrite("some-service", authCtx))
+	assert.Equal(t, acl.Allow, authz.NamespaceWrite("ns1", authCtx))
 }

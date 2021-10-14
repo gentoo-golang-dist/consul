@@ -94,6 +94,7 @@ func (r *EnterprisePolicyRules) Validate(conf *Config) error {
 type NamespaceRule struct {
 	Namespace string `hcl:",key"`
 
+	// Access level for the namespace itself.
 	Access string `hcl:"policy"`
 
 	// This is the full rules language - we will validate that only the namespace
@@ -388,13 +389,25 @@ func validateNamespaceRules(namespace string, rules []*NamespaceRule, prefixRule
 	return nil
 }
 
-func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
-	p := &Policy{}
+type decodeTarget struct {
+	// NamespaceAccess is the "namespace policy line" used to grant
+	// namespace:read, and namespace:write. It exists here for the scenario when
+	// the top-level policy applies to a non-default namespace (ex:
+	// structs.ACLPolicyNamespaceManagement). For namespace rules defined in an
+	// hcl block, the field is NamespaceRule.Access.
+	NamespaceAccess string `hcl:"policy"`
 
-	if err := hcl.Decode(p, rules); err != nil {
+	Policy `hcl:",squash"`
+}
+
+func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
+	target := &decodeTarget{}
+
+	if err := hcl.Decode(target, rules); err != nil {
 		return nil, fmt.Errorf("Failed to parse ACL rules: %v", err)
 	}
 
+	p := &target.Policy
 	if meta.NamespaceOrDefault() != conf.GetDefaultNamespaceName() {
 		// namespaces policies need some special treatment
 		//
@@ -417,6 +430,7 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 		// to massage things a bit to put them in a namespace rule.
 		nsRule := &NamespaceRule{
 			Namespace:   meta.Namespace,
+			Access:      target.NamespaceAccess,
 			PolicyRules: p.PolicyRules,
 		}
 

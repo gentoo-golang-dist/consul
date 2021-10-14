@@ -2746,3 +2746,20 @@ func TestPartitionAuthorizer_NamespaceAccessDefaultsToOperator(t *testing.T) {
 		})
 	}
 }
+
+func TestPartitionAuthorizer_MergeTopLevelNamespacePolicyLine(t *testing.T) {
+	meta := &EnterprisePolicyMeta{Namespace: "ns1"}
+
+	rules := `policy = "read"`
+	policy1, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, meta)
+	require.NoError(t, err)
+
+	rules = `policy = "write"`
+	policy2, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, meta)
+	require.NoError(t, err)
+
+	authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy1, policy2}, nil)
+	require.NoError(t, err)
+
+	require.Equal(t, Allow, authz.NamespaceWrite("ns1", nil))
+}
