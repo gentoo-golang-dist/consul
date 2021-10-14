@@ -108,15 +108,27 @@ func upsertTestNamespacedTokenWithPolicyRules(codec rpc.ClientCodec, secret, dat
 }
 
 func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
+	return newEntACLEndpointServerInPartition(t, pbpartition.DefaultName)
+}
+func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entACLEndpointServer {
 	dir, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
+	if partition != pbpartition.DefaultName {
+		req := pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{Name: partition},
+		}
+		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+	}
+
+	_, err := upsertTestCustomizedNamespaceInPartition(codec, TestDefaultMasterToken, "dc1", "foo", partition, func(ns *pbnamespace.Namespace) {
 		ns.Description = "foo"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "bar", func(ns *pbnamespace.Namespace) {
+	_, err = upsertTestCustomizedNamespaceInPartition(codec, TestDefaultMasterToken, "dc1", "bar", partition, func(ns *pbnamespace.Namespace) {
 		ns.Description = "bar"
 	})
 	require.NoError(t, err)
@@ -3006,7 +3018,13 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	require.Nil(t, resp.Token)
 }
 
-func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
+func TestACLEndpoint_Enterprise_Login_AlternateNamespace_DefaultPartition(t *testing.T) {
+	testACLEndpoint_Enterprise_Login_AlternateNamespace(t, "default")
+}
+func TestACLEndpoint_Enterprise_Login_AlternateNamespace_NonDefaultPartition(t *testing.T) {
+	testACLEndpoint_Enterprise_Login_AlternateNamespace(t, "blah")
+}
+func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition string) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -3014,12 +3032,13 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	s := newEntACLEndpointServer(t)
+	s := newEntACLEndpointServerInPartition(t, partition)
 
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
 
 	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Partition = partition
 		method.Namespace = "foo"
 		method.Config = map[string]interface{}{
 			"SessionID": testSessionID,
@@ -3030,6 +3049,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 	require.NoError(t, err)
 
 	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Partition = partition
 		method.Namespace = "default"
 		method.Config = map[string]interface{}{
 			"SessionID":    testSessionID,
@@ -3042,12 +3062,14 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeService
 		rule.BindName = "web"
+		rule.Partition = partition
 		rule.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
 		role.Name = "web-role"
+		role.Partition = partition
 		role.Namespace = "foo"
 		role.ServiceIdentities = []*structs.ACLServiceIdentity{
 			{
@@ -3061,6 +3083,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 		rule.AuthMethod = defaultMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeRole
 		rule.BindName = "web-role"
+		rule.Partition = partition
 		rule.Namespace = "default"
 	})
 	require.NoError(t, err)
@@ -3074,7 +3097,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 			AuthMethod:     fooMethod.Name,
 			BearerToken:    "token1",
 			Meta:           map[string]string{"foo": "bar"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: "foO"},
 		},
 	}
 
@@ -3082,6 +3105,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 
 	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq, &token))
 	// new token shouldn't have been allowed to go into the default namespace
+	require.Equal(t, partition, token.Partition)
 	require.Equal(t, "foo", token.Namespace)
 
 	loginReq2 := structs.ACLLoginRequest{
@@ -3090,7 +3114,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 			AuthMethod:     defaultMethod.Name,
 			BearerToken:    "token2",
 			Meta:           map[string]string{"foo": "bar"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: "default"},
 		},
 	}
 
@@ -3100,22 +3124,30 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T) {
 	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq2, &token2))
 	// new token should have been created in the foo namespace instead of default where the
 	// auth method resides.
+	require.Equal(t, partition, token2.Partition)
 	require.Equal(t, "foo", token2.Namespace)
 }
 
-func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.T) {
+func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight_DefaultPartition(t *testing.T) {
+	testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t, pbpartition.DefaultName)
+}
+func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight_NonDefaultPartition(t *testing.T) {
+	testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t, "blah")
+}
+func testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.T, partition string) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
 	t.Parallel()
 
-	s := newEntACLEndpointServer(t)
+	s := newEntACLEndpointServerInPartition(t, partition)
 
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
 
 	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Partition = partition
 		method.Namespace = "foo"
 		method.Config = map[string]interface{}{
 			"SessionID": testSessionID,
@@ -3128,6 +3160,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	testutil.RequireErrorContains(t, err, "Invalid Auth Method: NamespaceRules are only allowed in default namespace")
 
 	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.Partition = partition
 		method.Namespace = "default"
 		method.Config = map[string]interface{}{
 			"SessionID": testSessionID,
@@ -3140,6 +3173,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 
 	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
 		role.Name = "web-role"
+		role.Partition = partition
 		role.Namespace = "foo"
 		role.ServiceIdentities = []*structs.ACLServiceIdentity{
 			{
@@ -3153,6 +3187,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 		rule.AuthMethod = defaultMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeRole
 		rule.BindName = "web-role"
+		rule.Partition = partition
 		rule.Namespace = "default"
 	})
 	require.NoError(t, err)
@@ -3166,7 +3201,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 			AuthMethod:     defaultMethod.Name,
 			BearerToken:    "token2",
 			Meta:           map[string]string{"foo": "bar"},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: "default"},
 		},
 	}
 
@@ -3176,6 +3211,7 @@ func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ACL.Login", &loginReq2, &token2))
 	// new token should have been created in the foo namespace instead of default where the
 	// auth method resides.
+	require.Equal(t, partition, token2.Partition)
 	require.Equal(t, "foo", token2.Namespace)
 }
 

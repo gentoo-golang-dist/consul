@@ -246,19 +246,30 @@ func computeTargetEnterpriseMeta(
 	method *structs.ACLAuthMethod,
 	verifiedIdentity *authmethod.Identity,
 ) (*structs.EnterpriseMeta, error) {
-	desiredMeta := verifiedIdentity.EnterpriseMeta
+	var desiredMeta structs.EnterpriseMeta
+	if method.NamespaceOrDefault() == acl.DefaultNamespaceName {
+		// The default namespace in each partition is blessed with letting
+		// namespace rules function.
 
-	// This is the normal thing the OSS flow would use. This is what you do if
-	// you AREN'T customizing it for something like NamespaceRules.
-	ordinaryResult := method.TargetEnterpriseMeta(desiredMeta)
-
-	if len(method.NamespaceRules) == 0 {
-		return ordinaryResult, nil
+		// If the Consul 1.7.x kube auth method approach to namespace mapping
+		// did something, respect that.
+		desiredMeta.Merge(verifiedIdentity.EnterpriseMeta)
 	}
 
-	if !method.EnterpriseMeta.IsSame(desiredMeta) {
+	// Fill in the rest off of the method itself.
+	desiredMeta.Merge(&method.EnterpriseMeta)
+
+	// Tokens are always bound to share the same partition of their auth method
+	// that created them.
+	desiredMeta.Partition = method.PartitionOrDefault()
+
+	if len(method.NamespaceRules) == 0 {
+		return &desiredMeta, nil
+	}
+
+	if !method.EnterpriseMeta.IsSame(&desiredMeta) {
 		// If the kube integration overrides, then use that.
-		return ordinaryResult, nil
+		return &desiredMeta, nil
 	}
 
 	// Did the auth method higher level config express a desire to change
@@ -273,7 +284,7 @@ func computeTargetEnterpriseMeta(
 		}
 	}
 	if matchingRule == nil {
-		return ordinaryResult, nil
+		return &desiredMeta, nil
 	}
 
 	bindNamespace, valid, err := computeNamespaceRuleBindNamespace(matchingRule.BindNamespace, verifiedIdentity.ProjectedVars)
@@ -284,10 +295,13 @@ func computeTargetEnterpriseMeta(
 	}
 
 	if bindNamespace == "" {
-		return ordinaryResult, nil
+		return &desiredMeta, nil
 	}
 
-	return &structs.EnterpriseMeta{Namespace: bindNamespace}, nil
+	return &structs.EnterpriseMeta{
+		Partition: method.PartitionOrDefault(),
+		Namespace: bindNamespace,
+	}, nil
 }
 
 // computeNamespaceRuleBindNamespace processes the HIL for the provided bind

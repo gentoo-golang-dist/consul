@@ -7,7 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"testing"
+
+	"github.com/hashicorp/go-uuid"
+	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
@@ -17,8 +21,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-uuid"
-	"github.com/stretchr/testify/require"
 )
 
 //
@@ -2034,6 +2036,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
+	// SETUP: Two partitions: each with one non-default namespace with a similar name.
+
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "team-foo", nil)
 	require.NoError(t, err)
@@ -2047,8 +2051,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
-	{
-
+	{ // SETUP: one auth method in team-foo/foo
 		fooMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
 			method.Name = "test"
 			method.Namespace = "foo"
@@ -2067,27 +2070,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		})
 		require.NoError(t, err2)
 	}
-	{
-		fooMethod2, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
-			method.Name = "test2"
-			method.Namespace = "foo"
-			method.Config = map[string]interface{}{
-				"SessionID": testSessionID,
-			}
-			method.Partition = "team-foo"
-		})
-		require.NoError(t, err)
-
-		_, err2 := upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
-			rule.AuthMethod = fooMethod2.Name
-			rule.BindType = structs.BindingRuleBindTypeService
-			rule.BindName = "web"
-			rule.Namespace = "foo"
-			rule.Partition = "team-foo"
-		})
-		require.NoError(t, err2)
-	}
-	{
+	{ // SETUP: one auth method in default/default
 		defaultMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
 			method.Name = "test2"
 			method.Config = map[string]interface{}{
@@ -2103,8 +2086,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		})
 		require.NoError(t, err2)
 	}
-
-	{
+	{ // SETUP: one auth method in team-bar/default with namespace mapping enabled
 		barMethod, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
 			method.Name = "test"
 			method.Namespace = "default"
@@ -2128,8 +2110,13 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 	testauth.InstallSessionToken(testSessionID, "token1", "bar", "demo1", "abc123")
 	testauth.InstallSessionToken(testSessionID, "token2", "foo", "demo2", "abc123")
 	testauth.InstallSessionToken(testSessionID, "token3", "default", "demo3", "abc123")
+	testauth.InstallSessionToken(testSessionID, "token4", "bar", "demo4", "abc123")
 
-	login := func(t *testing.T, ns, ap, bearer, authmethod string) *structs.ACLToken {
+	login := func(t *testing.T, ns, ap, bearer, authmethod, expectNamespace string) {
+		if expectNamespace == "" {
+			expectNamespace = ns
+		}
+
 		loginInput := &structs.ACLLoginParams{
 			AuthMethod:  authmethod,
 			BearerToken: bearer,
@@ -2145,31 +2132,86 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		token, ok := obj.(*structs.ACLToken)
 		require.True(t, ok)
 		require.NotNil(t, token)
-		return token
+
+		require.Equal(t, structs.PartitionOrDefault(ap), token.Partition)
+		require.Equal(t, structs.NamespaceOrDefault(expectNamespace), token.Namespace)
 	}
 
-	// login to create some tokens
-	// 3 associated with the auth method from the default namespace
-	// 1 associated with the auth method in the foo namespace
-	_ = login(t, "foo", "team-foo", "token1", "test")
-	_ = login(t, "foo", "team-foo", "token2", "test")
-	_ = login(t, "default", "team-bar", "token2", "test")
-	_ = login(t, "default", "", "token3", "test2")
-	_ = login(t, "default", "default", "token2", "test2")
+	request := func(t *testing.T, reqAP, reqNS, amNS, amName string) (structs.ACLTokenListStubs, error) {
+		url := "/v1/acl/tokens?"
+		if amNS != "" {
+			url += "authmethod-ns=" + amNS + "&"
+		}
+		url += "authmethod=" + amName
 
-	t.Run("wildcard-token-namespace-partition-team-foo", func(t *testing.T) {
 		// setup the request
-		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=foo&authmethod=test", nil)
-		req.Header.Add("X-Consul-Namespace", "*")
-		req.Header.Add("X-Consul-Partition", "team-foo")
+		req, _ := http.NewRequest("GET", url, nil)
+		if reqAP != "" {
+			req.Header.Add("X-Consul-Partition", reqAP)
+		}
+		if reqNS != "" {
+			req.Header.Add("X-Consul-Namespace", reqNS)
+		}
 		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
 		resp := httptest.NewRecorder()
 
 		// make the request
 		raw, err := a.srv.ACLTokenList(resp, req)
-		require.NoError(t, err)
+		if err != nil {
+			return nil, err
+		}
 		tokens, ok := raw.(structs.ACLTokenListStubs)
 		require.True(t, ok)
+		return tokens, nil
+	}
+
+	// login to create some tokens
+	//
+	// 2 associated with the auth method in the default namespace
+	// 2 associated with the auth method in the foo namespace
+	// 2 associated with the auth method in the bar namespace
+	login(t, "foo", "team-foo", "token1", "test", "foo")
+	login(t, "foo", "team-foo", "token2", "test", "foo")
+	login(t, "default", "team-bar", "token4", "test", "bar")
+	login(t, "default", "team-bar", "token3", "test", "default")
+	login(t, "default", "", "token3", "test2", "default")
+	login(t, "default", "default", "token2", "test2", "default")
+
+	// SETUP: one auth method in team-foo/foo
+	// SETUP: one auth method in default/default
+	// SETUP: one auth method in team-bar/default with namespace mapping enabled
+
+	assertTokenPartitions := func(t *testing.T, tokens structs.ACLTokenListStubs, expect []string) {
+		require.Len(t, tokens, len(expect))
+
+		var got []string
+		for _, tok := range tokens {
+			got = append(got, tok.Partition+"/"+tok.Namespace)
+		}
+		sort.Strings(got)
+
+		require.ElementsMatch(t, expect, got)
+	}
+
+	t.Run("default method has two tokens in the partition", func(t *testing.T) {
+		tokens, err := request(t, "default", "*", "default", "test2")
+		require.NoError(t, err)
+		assertTokenPartitions(t, tokens, []string{"default/default", "default/default"})
+	})
+	t.Run("bar method has two tokens in the partition", func(t *testing.T) {
+		tokens, err := request(t, "team-bar", "*", "default", "test")
+		require.NoError(t, err)
+		assertTokenPartitions(t, tokens, []string{"team-bar/bar", "team-bar/default"})
+	})
+	t.Run("foo method has two tokens in the partition", func(t *testing.T) {
+		tokens, err := request(t, "team-foo", "*", "foo", "test")
+		require.NoError(t, err)
+		assertTokenPartitions(t, tokens, []string{"team-foo/foo", "team-foo/foo"})
+	})
+
+	t.Run("wildcard-token-namespace-partition-team-foo", func(t *testing.T) {
+		tokens, err := request(t, "team-foo", "*", "foo", "test")
+		require.NoError(t, err)
 		require.Len(t, tokens, 2)
 		for _, token := range tokens {
 			require.Equal(t, token.EnterpriseMeta.Partition, "team-foo")
@@ -2177,29 +2219,13 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 	})
 
 	t.Run("wildcard-token-partition-not-allowed", func(t *testing.T) {
-		// setup the request
-		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=foo&authmethod=test", nil)
-		req.Header.Add("X-Consul-Namespace", "*")
-		req.Header.Add("X-Consul-Partition", "*")
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
-		resp := httptest.NewRecorder()
-
-		// make the request
-		_, err := a.srv.ACLTokenList(resp, req)
+		_, err := request(t, "*", "*", "foo", "test")
 		require.Error(t, err, "Cannot use a wildcard partition with this endpoint")
 	})
 
 	t.Run("no-partition-no-namespace-provided", func(t *testing.T) {
-		// setup the request
-		req, _ := http.NewRequest("GET", "/v1/acl/tokens?&authmethod=test2", nil)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
-		resp := httptest.NewRecorder()
-
-		// make the request
-		raw, err := a.srv.ACLTokenList(resp, req)
+		tokens, err := request(t, "", "", "", "test2")
 		require.NoError(t, err)
-		tokens, ok := raw.(structs.ACLTokenListStubs)
-		require.True(t, ok)
 		require.Len(t, tokens, 2)
 		for _, token := range tokens {
 			require.Equal(t, token.EnterpriseMeta.Partition, "default")
@@ -2208,17 +2234,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 	})
 
 	t.Run("partition-with-no-namespace", func(t *testing.T) {
-		// setup the request
-		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod=test", nil)
-		req.Header.Add("X-Consul-Partition", "team-bar")
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
-		resp := httptest.NewRecorder()
-
-		// make the request
-		raw, err := a.srv.ACLTokenList(resp, req)
+		tokens, err := request(t, "team-bar", "", "", "test")
 		require.NoError(t, err)
-		tokens, ok := raw.(structs.ACLTokenListStubs)
-		require.True(t, ok)
 		require.Len(t, tokens, 1)
 		for _, token := range tokens {
 			require.Equal(t, token.EnterpriseMeta.Partition, "team-bar")
@@ -2227,15 +2244,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 	})
 
 	t.Run("wildcard-authmethod-ns", func(t *testing.T) {
-		// setup the request
-		req, _ := http.NewRequest("GET", "/v1/acl/tokens?authmethod-ns=*&authmethod=test2", nil)
-		req.Header.Add("X-Consul-Namespace", "foo")
-		req.Header.Add("X-Consul-Partition", "team-foo")
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
-		resp := httptest.NewRecorder()
-
-		// make the request
-		_, err := a.srv.ACLTokenList(resp, req)
+		_, err := request(t, "team-foo", "foo", "*", "test2")
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot list tokens by auth method with the wildcard namespace specifier")
 	})
