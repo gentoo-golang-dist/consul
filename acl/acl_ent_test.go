@@ -146,7 +146,3 @@ func TestACL_ReadAll_Enterprise(t *testing.T) {
 		})
 	}
 }
-
-func TestACLPolicyNamespaceManagement_AllNamespaceAccess(t *testing.T) {
-	// TODO:
-}

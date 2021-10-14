@@ -2667,8 +2667,82 @@ func TestPartitionAuthorizer_NamespaceAccessPolicyLine(t *testing.T) {
 }
 
 func TestPartitionAuthorizer_NamespaceAccessDefaultsToOperator(t *testing.T) {
-	// operator read/write top-level
-	// operator read/write namespace
-	// operator read/write namespace/partition
-	// namespace rule overrides operator
+	type testCase struct {
+		name          string
+		rules         string
+		expectedRead  EnforcementDecision
+		expectedWrite EnforcementDecision
+		namespace     string
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		policy, err := NewPolicyFromSource("", 0, tc.rules, SyntaxCurrent, nil, nil)
+		require.NoError(t, err)
+
+		authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy}, nil)
+		require.NoError(t, err)
+
+		if tc.namespace == "" {
+			tc.namespace = "default"
+		}
+
+		require.Equal(t, tc.expectedRead, authz.NamespaceRead(tc.namespace, nil))
+		require.Equal(t, tc.expectedWrite, authz.NamespaceWrite(tc.namespace, nil))
+	}
+
+	var testCases = []testCase{
+		{
+			name:         "operator read top-level",
+			rules:        `operator = "read"`,
+			expectedRead: Allow,
+		},
+		{
+			name:          "operator write top-level",
+			rules:         `operator = "write"`,
+			expectedRead:  Allow,
+			expectedWrite: Allow,
+		},
+		{
+			name:         "operator read namespaced",
+			rules:        `namespace "default" { operator = "read" }`,
+			expectedRead: Allow,
+		},
+		{
+			name:          "operator write namespaced",
+			rules:         `namespace "default" { operator = "write" }`,
+			expectedRead:  Allow,
+			expectedWrite: Allow,
+		},
+		{
+			name:         "operator read partition/namespaced",
+			rules:        `partition "default" { namespace "default" { operator = "read" } }`,
+			expectedRead: Allow,
+		},
+		{
+			name:          "operator write partition/namespaced",
+			rules:         `partition "default" { namespace "default" { operator = "write" } }`,
+			expectedRead:  Allow,
+			expectedWrite: Allow,
+		},
+		{
+			name: "namespace rule overrides operator",
+			rules: `
+				operator = "write"
+
+				partition "default" {
+					namespace "ns1" {
+						policy = "read"
+					}
+				}`,
+			namespace:     "ns1",
+			expectedRead:  Allow,
+			expectedWrite: Deny,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
