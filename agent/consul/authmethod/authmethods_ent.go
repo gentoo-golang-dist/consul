@@ -3,19 +3,22 @@
 package authmethod
 
 import (
+	"fmt"
 	"sync"
 
 	"github.com/hashicorp/consul/agent/structs"
 )
 
 type entCache struct {
-	lock       sync.RWMutex
-	namespaces map[string]Cache
+	lock sync.RWMutex
+
+	// caches contains a cache for each partition/namespace combination.
+	caches map[string]Cache
 }
 
 func NewCache() Cache {
 	return &entCache{
-		namespaces: make(map[string]Cache),
+		caches: make(map[string]Cache),
 	}
 }
 
@@ -23,7 +26,8 @@ func (c *entCache) GetValidator(method *structs.ACLAuthMethod) (uint64, Validato
 	c.lock.RLock()
 	defer c.lock.RUnlock()
 
-	nsCache, ok := c.namespaces[method.EnterpriseMeta.NamespaceOrDefault()]
+	key := fmt.Sprintf("%s/%s", method.EnterpriseMeta.PartitionOrDefault(), method.EnterpriseMeta.NamespaceOrDefault())
+	nsCache, ok := c.caches[key]
 	if ok {
 		return nsCache.GetValidator(method)
 	}
@@ -35,10 +39,11 @@ func (c *entCache) PutValidatorIfNewer(method *structs.ACLAuthMethod, validator 
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
-	nsCache, ok := c.namespaces[method.EnterpriseMeta.NamespaceOrDefault()]
+	key := fmt.Sprintf("%s/%s", method.EnterpriseMeta.PartitionOrDefault(), method.EnterpriseMeta.NamespaceOrDefault())
+	nsCache, ok := c.caches[key]
 	if !ok {
 		nsCache = newCache()
-		c.namespaces[method.EnterpriseMeta.NamespaceOrDefault()] = nsCache
+		c.caches[key] = nsCache
 	}
 
 	return nsCache.PutValidatorIfNewer(method, validator, idx)
@@ -48,8 +53,8 @@ func (c *entCache) Purge() {
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
-	for _, cache := range c.namespaces {
+	for _, cache := range c.caches {
 		cache.Purge()
 	}
-	c.namespaces = make(map[string]Cache)
+	c.caches = make(map[string]Cache)
 }
