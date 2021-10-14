@@ -4,9 +4,8 @@ package connect
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
@@ -14,10 +13,7 @@ import (
 // In enterprise this maps the spiffe id's Namespace and Partition into the EnterpriseMeta struct.
 // This function will never return nil.
 func (id SpiffeIDAgent) GetEnterpriseMeta() *structs.EnterpriseMeta {
-	return &structs.EnterpriseMeta{
-		Partition: id.Partition,
-		Namespace: acl.DefaultNamespaceName,
-	}
+	return structs.DefaultEnterpriseMetaInPartition(id.Partition)
 }
 
 func (id SpiffeIDAgent) uriPath() string {

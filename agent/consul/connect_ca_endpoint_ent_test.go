@@ -27,7 +27,8 @@ func TestConnectCASign_AgentPartition(t *testing.T) {
 	defer codec.Close()
 	waitForLeaderEstablishment(t, srv)
 
-	defaultToken := generateUUID()
+	defaultBadToken := generateUUID()
+	defaultGoodToken := generateUUID()
 	eastToken := generateUUID()
 
 	// Setup:
@@ -45,16 +46,23 @@ func TestConnectCASign_AgentPartition(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, respRaw)
 
-		defaultPolicy := generateUUID()
+		defaultBadPolicy := generateUUID()
+		defaultGoodPolicy := generateUUID()
 		eastPolicy := generateUUID()
 
 		// Inject policies into two partitions
 		policyReq := structs.ACLPolicyBatchSetRequest{
 			Policies: structs.ACLPolicies{
 				&structs.ACLPolicy{
-					ID:             defaultPolicy,
+					ID:             defaultBadPolicy,
 					Name:           "default node policy",
 					Rules:          `node "windows-ME" { policy = "write" }`,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName},
+				},
+				&structs.ACLPolicy{
+					ID:             defaultGoodPolicy,
+					Name:           "default node policy with east permissions",
+					Rules:          `partition "east" { node "windows-ME" { policy = "write" } }`,
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName},
 				},
 				&structs.ACLPolicy{
@@ -73,10 +81,17 @@ func TestConnectCASign_AgentPartition(t *testing.T) {
 		tokenReq := structs.ACLTokenBatchSetRequest{
 			Tokens: structs.ACLTokens{
 				&structs.ACLToken{
-					SecretID:       defaultToken,
+					SecretID:       defaultBadToken,
 					AccessorID:     generateUUID(),
 					Description:    "default node token",
-					Policies:       []structs.ACLTokenPolicyLink{{ID: defaultPolicy}},
+					Policies:       []structs.ACLTokenPolicyLink{{ID: defaultBadPolicy}},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName},
+				},
+				&structs.ACLToken{
+					SecretID:       defaultGoodToken,
+					AccessorID:     generateUUID(),
+					Description:    "default node token with east permissions",
+					Policies:       []structs.ACLTokenPolicyLink{{ID: defaultGoodPolicy}},
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName},
 				},
 				&structs.ACLToken{
@@ -135,8 +150,13 @@ func TestConnectCASign_AgentPartition(t *testing.T) {
 		},
 		{
 			name:                 "token in different partition",
-			token:                defaultToken,
+			token:                defaultBadToken,
 			wantPermissionDenied: true,
+		},
+		{
+			name:                 "token with cross-partition permissions",
+			token:                defaultGoodToken,
+			wantPermissionDenied: false,
 		},
 	}
 	for _, c := range cases {
