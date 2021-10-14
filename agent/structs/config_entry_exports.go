@@ -10,20 +10,32 @@ import (
 // across other admin partitions.
 type ServiceExportsConfigEntry struct {
 	Partition string
-	Services  []ExportedService `json:",omitempty"`
+
+	// Services is a list of services to be exported and the list of partitions
+	// to expose them to.
+	Services []ExportedService
 
 	Meta           map[string]string `json:",omitempty"`
 	EnterpriseMeta `hcl:",squash" mapstructure:",squash"`
 	RaftIndex
 }
 
+// ExportedService manages the exporting of a service in the local partition to
+// other partitions.
 type ExportedService struct {
-	Name      string
-	Namespace string
+	// Name is the name of the service to be exported.
+	Name string
+
+	// Namespace is the namespace to export the service from.
+	Namespace string `json:",omitempty"`
+
+	// Consumers is a list of downstream consumers of the service to be exported.
 	Consumers []ServiceConsumer
 }
 
+// ServiceConsumer represents a downstream consumer of the service to be exported.
 type ServiceConsumer struct {
+	// Partition is the admin partition to export the service to.
 	Partition string
 }
 
@@ -66,6 +78,8 @@ func (e *ServiceExportsConfigEntry) Normalize() error {
 		return fmt.Errorf("config entry is nil")
 	}
 
+	meta := DefaultEnterpriseMetaInPartition(e.Partition)
+	e.EnterpriseMeta.Merge(meta)
 	e.EnterpriseMeta.Normalize()
 
 	for i := range e.Services {
@@ -88,6 +102,9 @@ func (e *ServiceExportsConfigEntry) Validate() error {
 	for _, svc := range e.Services {
 		if svc.Name == "" {
 			return fmt.Errorf("service name cannot be empty")
+		}
+		if len(svc.Consumers) == 0 {
+			return fmt.Errorf("service %q must have at least one consumer", svc.Name)
 		}
 		for _, consumer := range svc.Consumers {
 			if consumer.Partition == WildcardSpecifier {

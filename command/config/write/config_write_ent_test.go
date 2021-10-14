@@ -721,6 +721,87 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "service-exports: double wildcard destination",
+			snake: `
+				kind = "service-exports"
+				partition = "foo"
+				services = [
+					{
+						name = "*"
+						namespace = "*"
+						consumers = [
+							{
+								partition = "bar"
+							}
+						]
+					}
+				]
+			`,
+			camel: `
+				Kind = "service-exports"
+				Partition = "foo"
+				Services = [
+					{
+						Name = "*"
+						Namespace = "*"
+						Consumers = [
+							{
+								Partition = "bar"
+							}
+						]
+					}
+				]
+			`,
+			snakeJSON: `
+			{
+				"kind": "service-exports",
+				"partition": "foo",
+				"services": [
+					{
+						"name": "*",
+						"namespace": "*",
+						"consumers": [
+							{
+								"partition": "bar"
+							}
+						]
+					}
+				]
+			}
+			`,
+			camelJSON: `
+			{
+				"Kind": "service-exports",
+				"Partition": "foo",
+				"Services": [
+					{
+						"Name": "*",
+						"Namespace": "*",
+						"Consumers": [
+							{
+								"Partition": "bar"
+							}
+						]
+					}
+				]
+			}
+			`,
+			expect: &api.ServiceExportsConfigEntry{
+				Partition: "foo",
+				Services: []api.ExportedService{
+					{
+						Name:      "*",
+						Namespace: "*",
+						Consumers: []api.ServiceConsumer{
+							{
+								Partition: "bar",
+							},
+						},
+					},
+				},
+			},
+		},
 	} {
 		tc := tc
 

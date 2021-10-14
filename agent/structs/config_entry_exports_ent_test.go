@@ -16,6 +16,11 @@ func TestServiceExportsConfigEntry(t *testing.T) {
 				Services: []ExportedService{
 					{
 						Name: "web",
+						Consumers: []ServiceConsumer{
+							{
+								Partition: "bar",
+							},
+						},
 					},
 				},
 			},
@@ -25,9 +30,14 @@ func TestServiceExportsConfigEntry(t *testing.T) {
 					{
 						Name:      "web",
 						Namespace: acl.DefaultNamespaceName,
+						Consumers: []ServiceConsumer{
+							{
+								Partition: "bar",
+							},
+						},
 					},
 				},
-				EnterpriseMeta: *defaultEnterpriseMeta,
+				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("foo"),
 			},
 		},
 		"validate: empty service name": {
@@ -40,6 +50,17 @@ func TestServiceExportsConfigEntry(t *testing.T) {
 				},
 			},
 			validateErr: `service name cannot be empty`,
+		},
+		"validate: empty consumer list": {
+			entry: &ServiceExportsConfigEntry{
+				Partition: "foo",
+				Services: []ExportedService{
+					{
+						Name: "web",
+					},
+				},
+			},
+			validateErr: `must have at least one consumer`,
 		},
 		"validate: no wildcard for partition": {
 			entry: &ServiceExportsConfigEntry{
