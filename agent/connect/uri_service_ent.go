@@ -10,7 +10,7 @@ import (
 )
 
 // GetEnterpriseMeta will synthesize an EnterpriseMeta struct from the SpiffeIDService
-// In enterprise this just maps the spiffe id's Namespace into the EnterpriseMeta struct.
+// In enterprise this maps the spiffe id's Namespace and Partition into the EnterpriseMeta struct.
 // This function will never return nil.
 func (id SpiffeIDService) GetEnterpriseMeta() *structs.EnterpriseMeta {
 	return &structs.EnterpriseMeta{
