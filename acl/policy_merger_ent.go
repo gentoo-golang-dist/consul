@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package acl
@@ -28,9 +29,10 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 		policyRules, ok := ctx.Namespaces[rule.Namespace]
 		if ok {
 			policyRules.merge(&rule.PolicyRules)
+			mergeNamespaceAccess(policyRules, rule)
 		} else {
 			// make a new policy rules context
-			prCtx := &policyRulesMergeContext{}
+			prCtx := &policyRulesMergeContext{namespaceRule: rule.Access}
 			prCtx.init()
 			// merge all policy rules
 			prCtx.merge(&rule.PolicyRules)
@@ -42,9 +44,10 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 		policyRules, ok := ctx.NamespacePrefixes[rule.Namespace]
 		if ok {
 			policyRules.merge(&rule.PolicyRules)
+			mergeNamespaceAccess(policyRules, rule)
 		} else {
 			// make a new policy rules context
-			prCtx := &policyRulesMergeContext{}
+			prCtx := &policyRulesMergeContext{namespaceRule: rule.Access}
 			prCtx.init()
 			// merge all policy rules
 			prCtx.merge(&rule.PolicyRules)
@@ -74,9 +77,10 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 			policyRules, ok := ctx.Partitions[rule.Partition].Namespaces[nsRule.Namespace]
 			if ok {
 				policyRules.merge(&nsRule.PolicyRules)
+				mergeNamespaceAccess(policyRules, nsRule)
 			} else {
 				// make a new policy rules context
-				prCtx := &policyRulesMergeContext{}
+				prCtx := &policyRulesMergeContext{namespaceRule: nsRule.Access}
 				prCtx.init()
 				// merge all policy rules
 				prCtx.merge(&nsRule.PolicyRules)
@@ -88,9 +92,10 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 			policyRules, ok := ctx.Partitions[rule.Partition].NamespacePrefixes[nsRule.Namespace]
 			if ok {
 				policyRules.merge(&nsRule.PolicyRules)
+				mergeNamespaceAccess(policyRules, nsRule)
 			} else {
 				// make a new policy rules context
-				prCtx := &policyRulesMergeContext{}
+				prCtx := &policyRulesMergeContext{namespaceRule: nsRule.Access}
 				prCtx.init()
 				// merge all policy rules
 				prCtx.merge(&nsRule.PolicyRules)
@@ -120,9 +125,10 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 			policyRules, ok := ctx.PartitionPrefixes[rule.Partition].Namespaces[nsRule.Namespace]
 			if ok {
 				policyRules.merge(&nsRule.PolicyRules)
+				mergeNamespaceAccess(policyRules, nsRule)
 			} else {
 				// make a new policy rules context
-				prCtx := &policyRulesMergeContext{}
+				prCtx := &policyRulesMergeContext{namespaceRule: nsRule.Access}
 				prCtx.init()
 				// merge all policy rules
 				prCtx.merge(&nsRule.PolicyRules)
@@ -134,9 +140,10 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 			policyRules, ok := ctx.PartitionPrefixes[rule.Partition].NamespacePrefixes[nsRule.Namespace]
 			if ok {
 				policyRules.merge(&nsRule.PolicyRules)
+				mergeNamespaceAccess(policyRules, nsRule)
 			} else {
 				// make a new policy rules context
-				prCtx := &policyRulesMergeContext{}
+				prCtx := &policyRulesMergeContext{namespaceRule: nsRule.Access}
 				prCtx.init()
 				// merge all policy rules
 				prCtx.merge(&nsRule.PolicyRules)
@@ -146,10 +153,17 @@ func (ctx *enterprisePolicyRulesMergeContext) merge(policy *EnterprisePolicyRule
 	}
 }
 
+func mergeNamespaceAccess(target *policyRulesMergeContext, next *NamespaceRule) {
+	if takesPrecedenceOver(next.Access, target.namespaceRule) {
+		target.namespaceRule = next.Access
+	}
+}
+
 func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules) {
 	for ns, rules := range ctx.Namespaces {
 		nsRule := &NamespaceRule{
 			Namespace: ns,
+			Access:    rules.namespaceRule,
 		}
 
 		rules.fill(&nsRule.PolicyRules)
@@ -159,6 +173,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 	for ns, rules := range ctx.NamespacePrefixes {
 		nsRule := &NamespaceRule{
 			Namespace: ns,
+			Access:    rules.namespaceRule,
 		}
 
 		rules.fill(&nsRule.PolicyRules)
@@ -174,6 +189,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 		for ns, rules := range partitionCtx.Namespaces {
 			nsRule := &NamespaceRule{
 				Namespace: ns,
+				Access:    rules.namespaceRule,
 			}
 
 			rules.fill(&nsRule.PolicyRules)
@@ -183,6 +199,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 		for ns, rules := range partitionCtx.NamespacePrefixes {
 			nsRule := &NamespaceRule{
 				Namespace: ns,
+				Access:    rules.namespaceRule,
 			}
 
 			rules.fill(&nsRule.PolicyRules)
@@ -201,6 +218,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 		for ns, rules := range partitionCtx.Namespaces {
 			nsRule := &NamespaceRule{
 				Namespace: ns,
+				Access:    rules.namespaceRule,
 			}
 
 			rules.fill(&nsRule.PolicyRules)
@@ -210,6 +228,7 @@ func (ctx *enterprisePolicyRulesMergeContext) fill(merged *EnterprisePolicyRules
 		for ns, rules := range partitionCtx.NamespacePrefixes {
 			nsRule := &NamespaceRule{
 				Namespace: ns,
+				Access:    rules.namespaceRule,
 			}
 
 			rules.fill(&nsRule.PolicyRules)

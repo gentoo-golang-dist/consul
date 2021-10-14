@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package acl
@@ -92,6 +93,8 @@ func (r *EnterprisePolicyRules) Validate(conf *Config) error {
 
 type NamespaceRule struct {
 	Namespace string `hcl:",key"`
+
+	Access string `hcl:"policy"`
 
 	// This is the full rules language - we will validate that only the namespace
 	// policy subset of the rules language is actually used after parsing.

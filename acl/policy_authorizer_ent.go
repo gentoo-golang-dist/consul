@@ -1,8 +1,11 @@
+//go:build consulent
 // +build consulent
 
 package acl
 
 import (
+	"fmt"
+
 	"github.com/armon/go-radix"
 
 	"github.com/hashicorp/consul/sentinel"
@@ -62,43 +65,46 @@ func (authz *enterprisePolicyAuthorizer) executeCodePolicy(rule *EnterpriseRule,
 }
 
 func (p *policyAuthorizer) NamespaceRead(string, *AuthorizerContext) EnforcementDecision {
+	if p.operatorRule == nil {
+		return Default
+	}
 	// This should never be hit but just in case we want to enforce operator:read access which
 	// would be slightly more strict than allowing operator:read OR any read access within the namespace
 	return enforce(p.operatorRule.access, AccessRead)
 }
 
 func (p *policyAuthorizer) NamespaceWrite(string, *AuthorizerContext) EnforcementDecision {
+	if p.operatorRule == nil {
+		return Default
+	}
 	return enforce(p.operatorRule.access, AccessWrite)
 }
 
 type namespaceAuthorizer struct {
 	// defaultNamespace to use when the AuthorizerContext hasn't set the Namespace field
 	config *Config
-	// namespaces contains the embedded policyAuthorizers for individual namespaces
+	// namespaces is a tree of namespaceAuthorizerRadixLeaf used to look up a
+	// namespace by prefix or exact name match.
 	namespaces *radix.Tree
 }
 
-// namespaceAuthorizerRadixLeaf is used as the main structure
-// for storing in the radix.Tree within the namespaceAuthorizer
+// namespaceAuthorizerRadixLeaf is used as the leaf in the radix.Tree to store
+// Authorizers scoped to a namespace within the namespaceAuthorizer.
 type namespaceAuthorizerRadixLeaf struct {
+	// access level for the namespace itself.
+	access AccessLevel
+
 	exact        Authorizer
 	exactNSRead  bool
 	prefix       Authorizer
 	prefixNSRead bool
 }
 
-func newNamespaceAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
+func newNamespaceAuthorizer(policy *Policy, entConfig *Config) (*namespaceAuthorizer, error) {
 	authz := &namespaceAuthorizer{
 		config:     entConfig,
 		namespaces: radix.New(),
 	}
-
-	// Not only will this merge the top level rules that don't have an explicit namespace
-	// but will also merge the policy rules associated with each namespace. The end result
-	// is that we have 1 set of un-namespaced policyRules and 1 set of policyRules for each
-	// namespace. We still need to merge the un-namespaced policyRules with any rules
-	// for the same namespace but explicitly defined.
-	policy := MergePolicies(policies)
 
 	defaultInserted := false
 	for _, nsRule := range policy.EnterprisePolicyRules.Namespaces {
@@ -124,7 +130,15 @@ func newNamespaceAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 			return nil, err
 		}
 
-		authz.insertNamespaceIntoRadix(nsRule.Namespace, nsAuthz, false, rules.anyReadAccess())
+		leaf := authz.getLeaf(nsRule.Namespace)
+		leaf.exact = nsAuthz
+		leaf.exactNSRead = rules.anyReadAccess()
+		if nsRule.Access != "" {
+			leaf.access, err = AccessLevelFromString(nsRule.Access)
+			if err != nil {
+				return nil, fmt.Errorf("namespace %v: %w", nsRule.Namespace, err)
+			}
+		}
 	}
 
 	if !defaultInserted {
@@ -133,7 +147,9 @@ func newNamespaceAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 			return nil, err
 		}
 
-		authz.insertNamespaceIntoRadix(entConfig.GetDefaultNamespaceName(), nsAuthz, false, policy.PolicyRules.anyReadAccess())
+		leaf := authz.getLeaf(entConfig.GetDefaultNamespaceName())
+		leaf.exact = nsAuthz
+		leaf.exactNSRead = policy.PolicyRules.anyReadAccess()
 	}
 
 	for _, nsRule := range policy.EnterprisePolicyRules.NamespacePrefixes {
@@ -142,7 +158,15 @@ func newNamespaceAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 			return nil, err
 		}
 
-		authz.insertNamespaceIntoRadix(nsRule.Namespace, nsAuthz, true, nsRule.PolicyRules.anyReadAccess())
+		leaf := authz.getLeaf(nsRule.Namespace)
+		leaf.prefix = nsAuthz
+		leaf.prefixNSRead = nsRule.PolicyRules.anyReadAccess()
+		if nsRule.Access != "" {
+			leaf.access, err = AccessLevelFromString(nsRule.Access)
+			if err != nil {
+				return nil, fmt.Errorf("namespace prefix %v: %w", nsRule.Namespace, err)
+			}
+		}
 	}
 
 	return authz, nil
@@ -170,23 +194,17 @@ func (n *namespaceAuthorizer) getNamespaceAuthorizers(ns string) (exact Authoriz
 	return
 }
 
-func (n *namespaceAuthorizer) insertNamespaceIntoRadix(ns string, authz Authorizer, prefix bool, nsRead bool) {
-	var nsLeaf *namespaceAuthorizerRadixLeaf
-	leaf, found := n.namespaces.Get(ns)
+// getLeaf from a namespace nameOrPrefix. If the leaf does not yet exist, it will
+// be created and inserted before being returned.
+func (n *namespaceAuthorizer) getLeaf(nameOrPrefix string) *namespaceAuthorizerRadixLeaf {
+	leaf, found := n.namespaces.Get(nameOrPrefix)
 	if found {
-		nsLeaf = leaf.(*namespaceAuthorizerRadixLeaf)
-	} else {
-		nsLeaf = &namespaceAuthorizerRadixLeaf{}
-		n.namespaces.Insert(ns, nsLeaf)
+		return leaf.(*namespaceAuthorizerRadixLeaf)
 	}
 
-	if prefix {
-		nsLeaf.prefix = authz
-		nsLeaf.prefixNSRead = nsRead
-	} else {
-		nsLeaf.exact = authz
-		nsLeaf.exactNSRead = nsRead
-	}
+	nsLeaf := &namespaceAuthorizerRadixLeaf{}
+	n.namespaces.Insert(nameOrPrefix, nsLeaf)
+	return nsLeaf
 }
 
 // NewPolicyAuthorizer merges the policies and returns an Authorizer that will enforce them
@@ -714,12 +732,22 @@ func (n *namespaceAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 }
 
 // NamespaceRead checks for permissions to read or list namespaces
-func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) EnforcementDecision {
-	// default to the OperatorRead access
-	decision := n.OperatorRead(ctx)
+func (n *namespaceAuthorizer) NamespaceRead(ns string, _ *AuthorizerContext) EnforcementDecision {
+	var decision = Default
 
-	// In addition to operator:read if the rules granted read access on any resource within that namespace then
-	// we also will allow read access here.
+	// First look for an explicit policy = read
+	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
+		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
+		if leaf.exact != nil && path == ns || leaf.prefix != nil {
+			decision = enforce(leaf.access, AccessRead)
+		}
+		return false
+	})
+	if decision != Default {
+		return decision
+	}
+
+	// Next check if the rules grant read access on any resource in the namespace
 	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
 		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
 		if leaf.exact != nil && path == ns && leaf.exactNSRead {
@@ -733,26 +761,38 @@ func (n *namespaceAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) E
 }
 
 // NamespaceWrite checks for permissions to create, update or delete namespaces
-func (n *namespaceAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) EnforcementDecision {
-	return n.OperatorWrite(ctx)
+func (n *namespaceAuthorizer) NamespaceWrite(ns string, _ *AuthorizerContext) EnforcementDecision {
+	var decision = Default
+
+	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
+		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
+		if leaf.exact != nil && path == ns {
+			decision = enforce(leaf.access, AccessWrite)
+		} else if leaf.prefix != nil {
+			decision = enforce(leaf.access, AccessWrite)
+		}
+		return false
+	})
+	return decision
 }
 
 type partitionAuthorizer struct {
 	// defaultPartition to use when the AuthorizerContext hasn't set the Partition field
 	config *Config
 
-	// partitions contains the embedded policyAuthorizers for individual partitions
+	// partitions is a tree of partitionAuthorizerRadixLeaf used to look up a
+	// partition by prefix or exact name match.
 	partitions *radix.Tree
 }
 
 // partitionAuthorizerRadixLeaf is used as the main structure
 // for storing in the radix.Tree within the partitionAuthorizer
 type partitionAuthorizerRadixLeaf struct {
-	exact  Authorizer
-	prefix Authorizer
+	exact  *namespaceAuthorizer
+	prefix *namespaceAuthorizer
 }
 
-func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, error) {
+func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (*partitionAuthorizer, error) {
 	authz := &partitionAuthorizer{
 		config:     entConfig,
 		partitions: radix.New(),
@@ -783,7 +823,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 		nsPolicy := nsCtx.Policy()
 		nsPolicy.Namespaces = partitionRule.Namespaces
 		nsPolicy.NamespacePrefixes = partitionRule.NamespacePrefixes
-		nsAuthz, err := newNamespaceAuthorizer([]*Policy{nsPolicy}, entConfig)
+		nsAuthz, err := newNamespaceAuthorizer(nsPolicy, entConfig)
 		if err != nil {
 			return nil, err
 		}
@@ -791,7 +831,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 	}
 
 	if !defaultInserted {
-		nsAuthz, err := newNamespaceAuthorizer([]*Policy{policy}, entConfig)
+		nsAuthz, err := newNamespaceAuthorizer(policy, entConfig)
 		if err != nil {
 			return nil, err
 		}
@@ -809,7 +849,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (Authorizer, 
 		nsPolicy := nsCtx.Policy()
 		nsPolicy.Namespaces = partitionRule.Namespaces
 		nsPolicy.NamespacePrefixes = partitionRule.NamespacePrefixes
-		nsAuthz, err := newNamespaceAuthorizer([]*Policy{nsPolicy}, entConfig)
+		nsAuthz, err := newNamespaceAuthorizer(nsPolicy, entConfig)
 		if err != nil {
 			return nil, err
 		}
@@ -826,7 +866,7 @@ func (p *partitionAuthorizer) targetPartition(ctx *AuthorizerContext) string {
 	return p.config.GetDefaultPartitionName()
 }
 
-func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact Authorizer, prefix Authorizer) {
+func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact *namespaceAuthorizer, prefix *namespaceAuthorizer) {
 	visitLeaf := func(path string, leaf interface{}) bool {
 		authorizers := leaf.(*partitionAuthorizerRadixLeaf)
 		if authorizers.exact != nil && path == partition {
@@ -841,7 +881,7 @@ func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact A
 	return exact, prefix
 }
 
-func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz Authorizer, prefix bool) {
+func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz *namespaceAuthorizer, prefix bool) {
 	var partLeaf *partitionAuthorizerRadixLeaf
 	leaf, found := p.partitions.Get(partition)
 	if found {
@@ -1302,18 +1342,35 @@ func (p *partitionAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 
 // NamespaceRead checks for permissions to read or list namespaces
 func (p *partitionAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) EnforcementDecision {
-	// default to the OperatorRead access
-	decision := p.OperatorRead(ctx)
-
-	authz, _ := p.getPartitionAuthorizers(p.targetPartition(ctx))
-	if authz != nil {
-		return authz.NamespaceRead(ns, ctx)
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.NamespaceRead(ns, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.NamespaceRead(ns, ctx); decision != Default {
+			return decision
+		}
 	}
 
-	return decision
+	// default to the OperatorRead access
+	return p.OperatorRead(ctx)
 }
 
 // NamespaceWrite checks for permissions to create, update or delete namespaces
 func (p *partitionAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.NamespaceWrite(ns, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.NamespaceWrite(ns, ctx); decision != Default {
+			return decision
+		}
+	}
+
 	return p.OperatorWrite(ctx)
 }
