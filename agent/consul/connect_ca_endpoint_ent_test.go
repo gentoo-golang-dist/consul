@@ -3,14 +3,149 @@
 package consul
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
+
+func TestConnectCASign_AgentPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	dir, srv, codec := testACLServerWithConfig(t, nil, false)
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+	defer codec.Close()
+	waitForLeaderEstablishment(t, srv)
+
+	defaultToken := generateUUID()
+	eastToken := generateUUID()
+
+	// Setup:
+	// - "East" partition
+	// - Two tokens: one with NodeWrite in the East partition, and another for the same name in the West partition
+	{
+		// Create an "East" partition
+		req := pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name: "east",
+			},
+			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		}
+		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		defaultPolicy := generateUUID()
+		eastPolicy := generateUUID()
+
+		// Inject policies into two partitions
+		policyReq := structs.ACLPolicyBatchSetRequest{
+			Policies: structs.ACLPolicies{
+				&structs.ACLPolicy{
+					ID:             defaultPolicy,
+					Name:           "default node policy",
+					Rules:          `node "windows-ME" { policy = "write" }`,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName},
+				},
+				&structs.ACLPolicy{
+					ID:             eastPolicy,
+					Name:           "east node policy",
+					Rules:          `node "windows-ME" { policy = "write" }`,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "east", Namespace: acl.DefaultNamespaceName},
+				},
+			},
+		}
+		respRaw, err = srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &policyReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		// Inject tokens into two partitions
+		tokenReq := structs.ACLTokenBatchSetRequest{
+			Tokens: structs.ACLTokens{
+				&structs.ACLToken{
+					SecretID:       defaultToken,
+					AccessorID:     generateUUID(),
+					Description:    "default node token",
+					Policies:       []structs.ACLTokenPolicyLink{{ID: defaultPolicy}},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName},
+				},
+				&structs.ACLToken{
+					SecretID:       eastToken,
+					AccessorID:     generateUUID(),
+					Description:    "east node token",
+					Policies:       []structs.ACLTokenPolicyLink{{ID: eastPolicy}},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "east", Namespace: acl.DefaultNamespaceName},
+				},
+			},
+		}
+		respRaw, err = srv.raftApplyMsgpack(structs.ACLTokenSetRequestType, &tokenReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+	}
+
+	testID := connect.SpiffeIDAgent{
+		// Only the token in the east partition will be able to request a leaf cert
+		Partition:  "east",
+		Host:       connect.TestClusterID + ".consul",
+		Datacenter: "us",
+		Agent:      "windows-ME",
+	}
+	csr, _ := connect.TestCSR(t, testID)
+
+	type testCase struct {
+		name                 string
+		token                string
+		wantPermissionDenied bool
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		args := &structs.CASignRequest{
+			Datacenter:   "dc1",
+			CSR:          csr,
+			WriteRequest: structs.WriteRequest{Token: tc.token},
+		}
+		var reply structs.IssuedCert
+		err := msgpackrpc.CallWithCodec(codec, "ConnectCA.Sign", args, &reply)
+		if tc.wantPermissionDenied {
+			require.True(t, acl.IsErrPermissionDenied(err))
+			return
+		}
+		require.NoError(t, err)
+
+		require.Equal(t, testID.Agent, reply.Agent)
+		require.Equal(t, testID.URI().String(), reply.AgentURI)
+		require.Equal(t, *testID.GetEnterpriseMeta(), reply.EnterpriseMeta)
+	}
+
+	cases := []testCase{
+		{
+			name:                 "token in agent partition",
+			token:                eastToken,
+			wantPermissionDenied: false,
+		},
+		{
+			name:                 "token in different partition",
+			token:                defaultToken,
+			wantPermissionDenied: true,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			run(t, c)
+		})
+	}
+
+}
 
 func TestConnectCASignValidation_Enterprise(t *testing.T) {
 	if testing.Short() {
