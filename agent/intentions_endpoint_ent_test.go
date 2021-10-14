@@ -3,7 +3,6 @@
 package agent
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,57 +27,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
-	// insert test namespaces
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
-	require.NoError(t, err)
-
-	_, err = upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "bar", nil)
-	require.NoError(t, err)
-
-	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
-		policy.Namespace = "foo"
-		policy.Rules = `service_prefix "" { policy = "read" }`
-	})
-	require.NoError(t, err)
-
-	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
-		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
-	})
-	require.NoError(t, err)
-
-	// insert partition part1 and namespace foo within part1
-	_, err = upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "part1", nil)
-	require.NoError(t, err)
-
-	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultMasterToken, "dc1", "foo", "part1", nil)
-	require.NoError(t, err)
-
-	part1Policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
-		policy.Partition = "part1"
-		policy.Rules = `service_prefix "" { policy = "read" }`
-	})
-	require.NoError(t, err)
-
-	part1Token, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Partition = "part1"
-		token.Policies = []structs.ACLTokenPolicyLink{{ID: part1Policy.ID}}
-	})
-	require.NoError(t, err)
-
-	part1fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
-		policy.Partition = "part1"
-		policy.Namespace = "foo"
-		policy.Rules = `service_prefix "" { policy = "read" }`
-	})
-	require.NoError(t, err)
-
-	part1fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Partition = "part1"
-		token.Namespace = "foo"
-		token.Policies = []structs.ACLTokenPolicyLink{{ID: part1fooPolicy.ID}}
-	})
-	require.NoError(t, err)
+	fooToken, part1Token, part1fooToken := makeTenantedTokens(t, a)
 
 	// Create some intentions for the tests to use
 	for _, v := range []struct {
@@ -90,6 +39,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 		{"foo/alpha", "foo/beta"},
 		{"foo/*", "default/*"},
 		{"foo/*", "*/*"},
+		{"*/*", "*/*"},
 		// with partitions
 		{"part1/default/alpha", "part1/default/beta"},
 		{"part1/foo/alpha", "part1/default/beta"},
@@ -173,6 +123,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				{"default/foo/*", "default/default/*"},
 				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -204,6 +155,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				{"default/foo/alpha", "default/foo/beta"},
 				{"default/foo/*", "default/default/*"},
 				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -235,6 +187,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				{"default/foo/alpha", "default/foo/beta"},
 				{"default/foo/*", "default/default/*"},
 				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -266,6 +219,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				{"default/foo/alpha", "default/foo/beta"},
 				{"default/foo/*", "default/default/*"},
 				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -297,6 +251,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				// {"default/foo/*", "default/default/*"},
 				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -328,6 +283,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				// {"default/foo/*", "default/default/*"},
 				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
 
 				// with partitions
 				{"part1/default/alpha", "part1/default/beta"},
@@ -359,6 +315,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				// {"default/foo/*", "default/default/*"},
 				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
 
 				// with partitions
 				{"part1/default/alpha", "part1/default/beta"},
@@ -390,6 +347,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				// {"default/foo/*", "default/default/*"},
 				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -421,6 +379,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				// {"default/foo/*", "default/default/*"},
 				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
 
 				// with partitions
 				{"part1/default/alpha", "part1/default/beta"},
@@ -452,6 +411,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				// {"default/foo/alpha", "default/foo/beta"},
 				// {"default/foo/*", "default/default/*"},
 				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
 
 				// with partitions
 				// {"part1/default/alpha", "part1/default/beta"},
@@ -608,31 +568,34 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
-	// insert test namespaces
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
-	require.NoError(t, err)
-
-	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
-		policy.Namespace = "foo"
-		policy.Rules = `service_prefix "" { policy = "read" }`
-	})
-	require.NoError(t, err)
-
-	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
-		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
-	})
-	require.NoError(t, err)
+	fooToken, part1Token, part1fooToken := makeTenantedTokens(t, a)
 
 	// Create some intentions for the tests to use
-	for _, v := range [][]string{
-		{"default", "alpha", "default", "beta"},
-		{"foo", "alpha", "default", "beta"},
-		{"default", "alpha", "foo", "beta"},
-		{"foo", "alpha", "foo", "beta"},
-		{"foo", "*", "default", "*"},
-		{"foo", "*", "*", "*"},
-		{"*", "*", "*", "*"},
+	for _, v := range []struct {
+		src, dst string
+	}{
+		{"default/alpha", "default/beta"},
+		{"foo/alpha", "default/beta"},
+		{"default/alpha", "foo/beta"},
+		{"foo/alpha", "foo/beta"},
+		{"foo/*", "default/*"},
+		{"foo/*", "*/*"},
+		{"*/*", "*/*"},
+		// with partitions
+		{"part1/default/alpha", "part1/default/beta"},
+		{"part1/foo/alpha", "part1/default/beta"},
+		{"part1/default/alpha", "part1/foo/beta"},
+		{"part1/foo/alpha", "part1/foo/beta"},
+		{"part1/foo/*", "part1/default/*"},
+		{"part1/foo/*", "part1/*/*"},
+		{"part1/*/*", "part1/foo/*"},
+		// cross-partition
+		{"part1/default/alpha", "default/default/beta"},
+		{"part1/foo/*", "default/foo/*"},
+		{"part1/*/*", "default/foo/*"},
+		{"part1/foo/*", "default/*/*"},
+		{"part1/*/*", "default/*/*"},
+		{"default/*/*", "part1/*/*"},
 	} {
 		req := structs.IntentionRequest{
 			Datacenter: "dc1",
@@ -642,223 +605,563 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 				Token: TestDefaultMasterToken,
 			},
 		}
-		req.Intention.SourceNS = v[0]
-		req.Intention.SourceName = v[1]
-		req.Intention.DestinationNS = v[2]
-		req.Intention.DestinationName = v[3]
+		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
+		require.NoError(t, err)
+		dstAP, dstNS, dstName, err := parseIntentionStringComponent(v.dst, nil)
+		require.NoError(t, err)
+		req.Intention.SourcePartition = srcAP
+		req.Intention.SourceNS = srcNS
+		req.Intention.SourceName = srcName
+		req.Intention.DestinationPartition = dstAP
+		req.Intention.DestinationNS = dstNS
+		req.Intention.DestinationName = dstName
 		var reply string
 		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
 	}
 
-	doMatch := func(ns, token, by, name string) (structs.Intentions, error) {
-		req, err := http.NewRequest("GET", "/v1/connect/intentions/match?by="+by+"&name="+name, nil)
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Add("X-Consul-Token", token)
-		req.Header.Add("X-Consul-Namespace", ns)
+	type testcase struct {
+		tname                   string
+		by, token, ap, ns, name string
+		expect                  [][]string
+		expectErr               string
+	}
+
+	run := func(t *testing.T, tc testcase) {
+		t.Helper()
+		req, err := http.NewRequest("GET", "/v1/connect/intentions/match?by="+tc.by+"&name="+tc.name, nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", tc.token)
+		req.Header.Add("X-Consul-Namespace", tc.ns)
+		req.Header.Add("X-Consul-Partition", tc.ap)
 
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.IntentionMatch(resp, req)
-		if err != nil {
-			return nil, err
+		if tc.expectErr != "" {
+			testutil.RequireErrorContains(t, err, tc.expectErr)
+			return
+		} else {
+			require.NoError(t, err)
 		}
 
-		got := obj.(map[string]structs.Intentions)
+		ixnMap := obj.(map[string]structs.Intentions)
+		require.Lenf(t, ixnMap, 1, "unexpected map keys: %v", ixnMap)
 
-		if len(got) != 1 {
-			return nil, fmt.Errorf("unexpected map keys: %v", got)
-		}
+		ixns, ok := ixnMap[tc.name]
+		require.Truef(t, ok, "unexpected map keys: %v", ixnMap)
 
-		ret, ok := got[name]
-		if !ok {
-			return nil, fmt.Errorf("unexpected map keys: %v", got)
-		}
-
-		return ret, nil
-	}
-
-	requireMatches := func(t *testing.T, got structs.Intentions, expect [][]string) {
-		t.Helper()
-		var actual [][]string
-		for _, ixn := range got {
-			actual = append(actual, []string{
-				ixn.SourceNS,
-				ixn.SourceName,
-				ixn.DestinationNS,
-				ixn.DestinationName,
+		var got [][]string
+		for _, ixn := range ixns {
+			got = append(got, []string{
+				ixn.SourcePartition + "/" + ixn.SourceNS + "/" + ixn.SourceName,
+				ixn.DestinationPartition + "/" + ixn.DestinationNS + "/" + ixn.DestinationName,
 			})
 		}
-		require.Equal(t, expect, actual)
+		require.ElementsMatch(t, tc.expect, got)
 	}
 
-	t.Run("wildcard namespace fails", func(t *testing.T) {
-		t.Run("destination", func(t *testing.T) {
-			_, err := doMatch(structs.WildcardSpecifier, TestDefaultMasterToken, "destination", "beta")
-			testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
-		})
+	tcs := []testcase{
+		{
+			tname:     "wildcard namespace fails",
+			by:        "destination",
+			token:     TestDefaultMasterToken,
+			ap:        "",
+			ns:        structs.WildcardSpecifier,
+			name:      "beta",
+			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+		},
+		{
+			tname:     "wildcard namespace fails",
+			by:        "source",
+			token:     TestDefaultMasterToken,
+			ap:        "",
+			ns:        structs.WildcardSpecifier,
+			name:      "beta",
+			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+		},
+		{
+			tname: "blank partition and namespace defaulted",
+			by:    "destination",
+			token: TestDefaultMasterToken,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				{"default/default/alpha", "default/default/beta"},
+				{"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				{"default/foo/*", "default/default/*"},
+				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
-		t.Run("source", func(t *testing.T) {
-			_, err := doMatch(structs.WildcardSpecifier, TestDefaultMasterToken, "source", "beta")
-			testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
-		})
-	})
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
 
-	t.Run("blank namespaces defaulted to default", func(t *testing.T) {
-		t.Run("destination", func(t *testing.T) {
-			got, err := doMatch("", TestDefaultMasterToken, "destination", "beta")
-			require.NoError(t, err)
-			requireMatches(t, got, [][]string{
-				{"default", "alpha", "default", "beta"},
-				{"foo", "alpha", "default", "beta"},
-				{"foo", "*", "default", "*"},
-				{"foo", "*", "*", "*"},
-				{"*", "*", "*", "*"},
-			})
-		})
+				// cross-partition
+				{"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				{"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "blank partition and namespace defaulted",
+			by:    "source",
+			token: TestDefaultMasterToken,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
-		t.Run("source", func(t *testing.T) {
-			got, err := doMatch("", TestDefaultMasterToken, "source", "beta")
-			require.NoError(t, err)
-			requireMatches(t, got, [][]string{
-				{"*", "*", "*", "*"},
-			})
-		})
-	})
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
 
-	t.Run("blank namespaces defaulted to provided namespace", func(t *testing.T) {
-		t.Run("destination", func(t *testing.T) {
-			got, err := doMatch("foo", TestDefaultMasterToken, "destination", "beta")
-			require.NoError(t, err)
-			requireMatches(t, got, [][]string{
-				// {"default", "alpha", "default", "beta"},
-				// {"foo", "alpha", "default", "beta"},
-				{"default", "alpha", "foo", "beta"},
-				{"foo", "alpha", "foo", "beta"},
-				// {"foo", "*", "default", "*"},
-				{"foo", "*", "*", "*"},
-				{"*", "*", "*", "*"},
-			})
-		})
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				// {"part1/*/*", "default/*/*"},
+				{"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "destination name non-match sanity check",
+			by:    "destination",
+			token: TestDefaultMasterToken,
+			ap:    "",
+			ns:    "",
+			name:  "alpha", // non-existent destination
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				{"default/foo/*", "default/default/*"},
+				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
-		t.Run("source", func(t *testing.T) {
-			got, err := doMatch("foo", TestDefaultMasterToken, "source", "beta")
-			require.NoError(t, err)
-			requireMatches(t, got, [][]string{
-				// {"default", "alpha", "default", "beta"},
-				// {"foo", "alpha", "default", "beta"},
-				// {"default", "alpha", "foo", "beta"},
-				// {"foo", "alpha", "foo", "beta"},
-				{"foo", "*", "default", "*"},
-				{"foo", "*", "*", "*"},
-				{"*", "*", "*", "*"},
-			})
-		})
-	})
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
 
-	t.Run("blank namespaces defaulted to token's namespace", func(t *testing.T) {
-		t.Run("destination", func(t *testing.T) {
-			got, err := doMatch("", fooToken.SecretID, "destination", "beta")
-			require.NoError(t, err)
-			requireMatches(t, got, [][]string{
-				// {"default", "alpha", "default", "beta"},
-				// {"foo", "alpha", "default", "beta"},
-				{"default", "alpha", "foo", "beta"},
-				{"foo", "alpha", "foo", "beta"},
-				// {"foo", "*", "default", "*"},
-				{"foo", "*", "*", "*"},
-				{"*", "*", "*", "*"},
-			})
-		})
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				{"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "provided namespace",
+			by:    "destination",
+			token: TestDefaultMasterToken,
+			ap:    "",
+			ns:    "foo",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				{"default/default/alpha", "default/foo/beta"},
+				{"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
 
-		t.Run("source", func(t *testing.T) {
-			got, err := doMatch("", fooToken.SecretID, "source", "beta")
-			require.NoError(t, err)
-			requireMatches(t, got, [][]string{
-				// {"default", "alpha", "default", "beta"},
-				// {"foo", "alpha", "default", "beta"},
-				// {"default", "alpha", "foo", "beta"},
-				// {"foo", "alpha", "foo", "beta"},
-				{"foo", "*", "default", "*"},
-				{"foo", "*", "*", "*"},
-				{"*", "*", "*", "*"},
-			})
-		})
-	})
-}
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
 
-func TestEnterprise_IntentionMatch_basic(t *testing.T) {
-	if testing.Short() {
-		t.Skip("too slow for testing.Short")
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				{"part1/foo/*", "default/foo/*"},
+				{"part1/*/*", "default/foo/*"},
+				{"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "provided namespace",
+			by:    "source",
+			token: TestDefaultMasterToken,
+			ap:    "",
+			ns:    "foo",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				{"default/foo/*", "default/default/*"},
+				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				// {"part1/*/*", "default/*/*"},
+				{"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "token provided namespace",
+			by:    "destination",
+			token: fooToken.SecretID,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				{"default/default/alpha", "default/foo/beta"},
+				{"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				{"part1/foo/*", "default/foo/*"},
+				{"part1/*/*", "default/foo/*"},
+				{"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "token provided namespace",
+			by:    "source",
+			token: fooToken.SecretID,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				{"default/foo/*", "default/default/*"},
+				{"default/foo/*", "default/*/*"},
+				{"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				// {"part1/*/*", "default/*/*"},
+				{"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "populated partition, defaulted namespace",
+			by:    "destination",
+			token: TestDefaultMasterToken,
+			ap:    "part1",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
+
+				// with partitions
+				{"part1/default/alpha", "part1/default/beta"},
+				{"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				{"part1/foo/*", "part1/default/*"},
+				{"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				// {"part1/*/*", "default/*/*"},
+				{"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "populated partition, defaulted namespace",
+			by:    "source",
+			token: TestDefaultMasterToken,
+			ap:    "part1",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				{"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				{"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "part1 defaulted from token, default namespace",
+			by:    "destination",
+			token: part1Token.SecretID,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
+
+				// with partitions
+				{"part1/default/alpha", "part1/default/beta"},
+				{"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				{"part1/foo/*", "part1/default/*"},
+				{"part1/foo/*", "part1/*/*"},
+				// {"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				// {"part1/*/*", "default/*/*"},
+				{"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "part1 defaulted from token, default namespace",
+			by:    "source",
+			token: part1Token.SecretID,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				// {"part1/foo/*", "part1/*/*"},
+				{"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				{"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "token-defaulted partition and namespace",
+			by:    "destination",
+			token: part1fooToken.SecretID,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				{"part1/default/alpha", "part1/foo/beta"},
+				{"part1/foo/alpha", "part1/foo/beta"},
+				// {"part1/foo/*", "part1/default/*"},
+				{"part1/foo/*", "part1/*/*"},
+				{"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				// {"part1/foo/*", "default/foo/*"},
+				// {"part1/*/*", "default/foo/*"},
+				// {"part1/foo/*", "default/*/*"},
+				// {"part1/*/*", "default/*/*"},
+				{"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname: "token-defaulted partition and namespace",
+			by:    "source",
+			token: part1fooToken.SecretID,
+			ap:    "",
+			ns:    "",
+			name:  "beta",
+			expect: [][]string{
+				// {"default/default/alpha", "default/default/beta"},
+				// {"default/foo/alpha", "default/default/beta"},
+				// {"default/default/alpha", "default/foo/beta"},
+				// {"default/foo/alpha", "default/foo/beta"},
+				// {"default/foo/*", "default/default/*"},
+				// {"default/foo/*", "default/*/*"},
+				// {"default/*/*", "default/*/*"},
+
+				// with partitions
+				// {"part1/default/alpha", "part1/default/beta"},
+				// {"part1/foo/alpha", "part1/default/beta"},
+				// {"part1/default/alpha", "part1/foo/beta"},
+				// {"part1/foo/alpha", "part1/foo/beta"},
+				{"part1/foo/*", "part1/default/*"},
+				{"part1/foo/*", "part1/*/*"},
+				{"part1/*/*", "part1/foo/*"},
+
+				// cross-partition
+				// {"part1/default/alpha", "default/default/beta"},
+				{"part1/foo/*", "default/foo/*"},
+				{"part1/*/*", "default/foo/*"},
+				{"part1/foo/*", "default/*/*"},
+				{"part1/*/*", "default/*/*"},
+				// {"default/*/*", "part1/*/*"},
+			},
+		},
+		{
+			tname:  "non-existent partition",
+			by:     "destination",
+			token:  TestDefaultMasterToken,
+			ap:     "part2",
+			ns:     "",
+			name:   "beta",
+			expect: [][]string{},
+		},
+		{
+			tname:  "non-existent partition",
+			by:     "source",
+			token:  TestDefaultMasterToken,
+			ap:     "part2",
+			ns:     "",
+			name:   "beta",
+			expect: [][]string{},
+		},
+		{
+			tname:     "wildcard fails even with partition",
+			by:        "destination",
+			token:     TestDefaultMasterToken,
+			ap:        "part1",
+			ns:        structs.WildcardSpecifier,
+			name:      "beta",
+			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+		},
+		{
+			tname:     "wildcard fails even with partition",
+			by:        "source",
+			token:     TestDefaultMasterToken,
+			ap:        "part1",
+			ns:        structs.WildcardSpecifier,
+			name:      "beta",
+			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+		},
 	}
-
-	t.Parallel()
-
-	a := NewTestAgent(t, "")
-	defer a.Shutdown()
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-	for _, ns := range []string{"foo", "bar"} {
-		_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", ns, nil)
-		require.NoError(t, err)
-	}
-
-	// Create some intentions
-	{
-		insert := [][]string{
-			{"foo", "*", "foo", "*"},
-			{"foo", "*", "foo", "bar"},
-			{"foo", "*", "foo", "baz"}, // shouldn't match
-			{"foo", "*", "bar", "bar"}, // shouldn't match
-			{"foo", "*", "bar", "*"},   // shouldn't match
-			{"foo", "*", "*", "*"},
-			{"bar", "*", "foo", "bar"}, // duplicate destination different source
-		}
-
-		for _, v := range insert {
-			ixn := structs.IntentionRequest{
-				Datacenter: "dc1",
-				Op:         structs.IntentionOpCreate,
-				Intention:  structs.TestIntention(t),
-			}
-			ixn.Intention.SourceNS = v[0]
-			ixn.Intention.SourceName = v[1]
-			ixn.Intention.DestinationNS = v[2]
-			ixn.Intention.DestinationName = v[3]
-
-			// Create
-			var reply string
-			require.Nil(t, a.RPC("Intention.Apply", &ixn, &reply))
-		}
-	}
-
-	// Request
-	req, _ := http.NewRequest("GET",
-		"/v1/connect/intentions/match?by=destination&name=foo/bar", nil)
-	resp := httptest.NewRecorder()
-	obj, err := a.srv.IntentionMatch(resp, req)
-	require.Nil(t, err)
-
-	value := obj.(map[string]structs.Intentions)
-	require.Len(t, value, 1)
-
-	var actual [][]string
-	expected := [][]string{
-		{"bar", "*", "foo", "bar"},
-		{"foo", "*", "foo", "bar"},
-		{"foo", "*", "foo", "*"},
-		{"foo", "*", "*", "*"},
-	}
-	for _, ixn := range value["foo/bar"] {
-		actual = append(actual, []string{
-			ixn.SourceNS,
-			ixn.SourceName,
-			ixn.DestinationNS,
-			ixn.DestinationName,
+	for _, tc := range tcs {
+		t.Run(tc.tname+"("+tc.by+")", func(t *testing.T) {
+			run(t, tc)
 		})
 	}
-
-	require.Equal(t, expected, actual)
 }
 
 func TestEnterprise_IntentionCheck_basic(t *testing.T) {
@@ -1439,4 +1742,63 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 			}
 		})
 	}
+}
+
+// makeTenantedTokens returns *structs.ACLToken for (partition/namespace):
+// 	- "default/foo"
+// 	- "part1/default"
+// 	- "part1/foo"
+func makeTenantedTokens(t *testing.T, a *TestAgent) (*structs.ACLToken, *structs.ACLToken, *structs.ACLToken) {
+	t.Helper()
+
+	// insert test namespaces
+	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	require.NoError(t, err)
+
+	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Namespace = "foo"
+		policy.Rules = `service_prefix "" { policy = "read" }`
+	})
+	require.NoError(t, err)
+
+	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
+	})
+	require.NoError(t, err)
+
+	// insert partition part1 and namespace foo within part1
+	_, err = upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "part1", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultMasterToken, "dc1", "foo", "part1", nil)
+	require.NoError(t, err)
+
+	part1Policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Partition = "part1"
+		policy.Rules = `service_prefix "" { policy = "read" }`
+	})
+	require.NoError(t, err)
+
+	part1Token, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Partition = "part1"
+		token.Policies = []structs.ACLTokenPolicyLink{{ID: part1Policy.ID}}
+	})
+	require.NoError(t, err)
+
+	part1fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Partition = "part1"
+		policy.Namespace = "foo"
+		policy.Rules = `service_prefix "" { policy = "read" }`
+	})
+	require.NoError(t, err)
+
+	part1fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Partition = "part1"
+		token.Namespace = "foo"
+		token.Policies = []structs.ACLTokenPolicyLink{{ID: part1fooPolicy.ID}}
+	})
+	require.NoError(t, err)
+
+	return fooToken, part1Token, part1fooToken
 }
