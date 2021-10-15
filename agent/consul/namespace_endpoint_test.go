@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -42,11 +43,12 @@ const (
 	testRoleReadID  = "5e69a26a-0a77-412b-ba70-fb51f41dc314"
 	testRoleWriteID = "1ae79c3a-a4dd-4280-a1c4-8912f38b547c"
 
-	testTokenOperatorReadSecret  = "9a83c138-a0c7-40f1-89fa-6acf9acd78f5"
-	testTokenOperatorWriteSecret = "91f90a41-0840-4afe-b615-68745f9e16c1"
-	testTokenACLReadSecret       = "bce83645-c70e-49a1-a5b5-68c500afe255"
-	testTokenACLDenySecret       = "fe18f342-402e-465c-83f4-7b6e72115805"
-	testTokenNSServiceReadSecret = "1176f698-fc74-43c1-bff7-266e554d461b"
+	testTokenOperatorReadSecret   = "9a83c138-a0c7-40f1-89fa-6acf9acd78f5"
+	testTokenOperatorWriteSecret  = "91f90a41-0840-4afe-b615-68745f9e16c1"
+	testTokenACLReadSecret        = "bce83645-c70e-49a1-a5b5-68c500afe255"
+	testTokenACLDenySecret        = "fe18f342-402e-465c-83f4-7b6e72115805"
+	testTokenNSServiceReadSecret  = "1176f698-fc74-43c1-bff7-266e554d461b"
+	testTokenNamespaceWriteSecret = "bce83645-c70e-49a1-a5b5-68c500afe233"
 
 	testNamespaceRootToken = "a3482482-7cb1-416f-918d-e029f470f01f"
 )
@@ -171,9 +173,9 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				SecretID:    testTokenOperatorWriteSecret,
 				Description: "operator write",
 				Policies: []structs.ACLTokenPolicyLink{
-					{
-						ID: testPolicyOperatorWriteID,
-					},
+					{ID: testPolicyOperatorWriteID},
+					// acl:write is necessary to create a namespace with policy defaults
+					{ID: testPolicyACLWriteID},
 				},
 			},
 			&structs.ACLToken{
@@ -204,6 +206,14 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 					{
 						ID: testPolicyNamespacedServiceReadID,
 					},
+				},
+			},
+			&structs.ACLToken{
+				AccessorID:  "9d553898-d69b-4c5a-9c9b-e1dc09151233",
+				SecretID:    testTokenNamespaceWriteSecret,
+				Description: "operator write",
+				Policies: []structs.ACLTokenPolicyLink{
+					{ID: testPolicyOperatorWriteID},
 				},
 			},
 		},
@@ -1005,6 +1015,25 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Len(t, ns.ACLs.RoleDefaults, 1)
 		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 		require.Nil(t, ns.DeletedAt)
+	})
+
+	t.Run("Create with policy defaults not authorized", func(t *testing.T) {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD",
+				Description: "created",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{{Name: "operator-read"}},
+					RoleDefaults:   []pbacl.ACLLink{{Name: "role1"}},
+				},
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenNamespaceWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		require.Error(t, err)
+		require.True(t, acl.IsErrPermissionDenied(err))
 	})
 }
 

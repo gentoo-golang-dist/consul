@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -139,7 +140,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	entMeta.FillAuthzContext(&authzContext)
 
 	// TODO(partitions): Test authorization once partition authorizer work is merged
-	if authz != nil && authz.NamespaceWrite(req.Namespace.Name, &authzContext) != acl.Allow {
+	if authz.NamespaceWrite(req.Namespace.Name, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -189,6 +190,9 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 			return policy.ID, nil
 		})
+		if err != nil {
+			return fmt.Errorf("Failed to resolve a default policy linked by name: %v", err)
+		}
 
 		// Ensure that the policies referenced by ID exist in the default namespace of the request partition.
 		// This prevents namespaces from referencing policies that exist in other non-default namespaces or other partitions.
@@ -208,10 +212,11 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 					existing.Partition, existing.Namespace,
 				)
 			}
-		}
-
-		if err != nil {
-			return fmt.Errorf("Failed to resolve a default policy linked by name: %v", err)
+			var policyAuthCtx acl.AuthorizerContext
+			existing.EnterpriseMeta.FillAuthzContext(&policyAuthCtx)
+			if authz.ACLWrite(&policyAuthCtx) != acl.Allow {
+				return acl.ErrPermissionDenied
+			}
 		}
 
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
@@ -230,6 +235,10 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 			return role.ID, nil
 		})
+		if err != nil {
+			return fmt.Errorf("Failed to resolve a default role linked by name: %v", err)
+		}
+
 		for _, role := range defaultRoles {
 			_, existing, err := store.ACLRoleGetByID(nil, role.ID, nil)
 			if err != nil {
@@ -246,10 +255,11 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 					existing.Partition, existing.Namespace,
 				)
 			}
-		}
-
-		if err != nil {
-			return fmt.Errorf("Failed to resolve a default role linked by name: %v", err)
+			var roleAuthCtx acl.AuthorizerContext
+			existing.EnterpriseMeta.FillAuthzContext(&roleAuthCtx)
+			if authz.ACLWrite(&roleAuthCtx) != acl.Allow {
+				return acl.ErrPermissionDenied
+			}
 		}
 		req.Namespace.ACLs.RoleDefaults = defaultRoles
 	}
