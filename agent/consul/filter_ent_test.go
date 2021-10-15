@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -13,7 +14,7 @@ import (
 
 func TestFilter_Enterprise_DirEnt(t *testing.T) {
 	t.Parallel()
-	policy, _ := acl.NewPolicyFromSource("", 0, testFilterRulesEnt, acl.SyntaxCurrent, nil, &acl.EnterprisePolicyMeta{Namespace: "foo"})
+	policy, _ := acl.NewPolicyFromSource(testFilterRulesEnt, acl.SyntaxCurrent, nil, &acl.EnterprisePolicyMeta{Namespace: "foo"})
 	aclR, _ := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
 
 	in := structs.DirEntries{
@@ -30,7 +31,7 @@ func TestFilter_Enterprise_DirEnt(t *testing.T) {
 
 func TestFilter_Enterprise_TxnResults(t *testing.T) {
 	t.Parallel()
-	policy, _ := acl.NewPolicyFromSource("", 0, testFilterRulesEnt, acl.SyntaxCurrent, nil, &acl.EnterprisePolicyMeta{Namespace: "foo"})
+	policy, _ := acl.NewPolicyFromSource(testFilterRulesEnt, acl.SyntaxCurrent, nil, &acl.EnterprisePolicyMeta{Namespace: "foo"})
 	aclR, _ := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
 
 	fooMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")

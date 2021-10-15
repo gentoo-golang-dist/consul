@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package sentinel
@@ -5,10 +6,11 @@ package sentinel
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sentinel"
-	"github.com/stretchr/testify/require"
 )
 
 func TestACLPolicy_Sentinel_HCL(t *testing.T) {
@@ -31,7 +33,7 @@ EOF
 	logger := testutil.Logger(t)
 	validator := sentinel.New(logger)
 	defer validator.Close()
-	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, &acl.Config{EnterpriseConfig: acl.EnterpriseConfig{Sentinel: validator}}, nil)
+	out, err := acl.NewPolicyFromSource(inp, acl.SyntaxLegacy, &acl.Config{EnterpriseConfig: acl.EnterpriseConfig{Sentinel: validator}}, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -64,7 +66,7 @@ func TestACLPolicy_Sentinel_JSON(t *testing.T) {
 			Policy:         acl.PolicyWrite,
 			EnterpriseRule: acl.EnterpriseRule{Sentinel: acl.Sentinel{Code: "import \"time\"\n\t\tmain = rule { time.hour > 8 }"}},
 		}}}}
-	out, err := acl.NewPolicyFromSource("", 0, inp, acl.SyntaxLegacy, nil, nil)
+	out, err := acl.NewPolicyFromSource(inp, acl.SyntaxLegacy, nil, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

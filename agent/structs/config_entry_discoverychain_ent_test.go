@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package structs
@@ -7,8 +8,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/consul/acl"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 )
 
 func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
@@ -25,7 +27,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Enterprise(t *testing.T) {
 			buf.WriteString(fmt.Sprintf("namespace %q {service %q { policy = \"write\" }}\n", s.NamespaceOrDefault(), s.ID))
 		}
 
-		policy, err := acl.NewPolicyFromSource("", 0, buf.String(), acl.SyntaxCurrent, nil, nil)
+		policy, err := acl.NewPolicyFromSource(buf.String(), acl.SyntaxCurrent, nil, nil)
 		require.NoError(t, err)
 
 		authorizer, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)

@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package agent
@@ -148,11 +149,10 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity
 			return nil, nil, err
 		}
 
-		policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig,
-			&acl.EnterprisePolicyMeta{
-				Namespace: pbnamespace.DefaultName,
-				Partition: pbpartition.DefaultName,
-			})
+		policy, err := acl.NewPolicyFromSource(rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{
+			Namespace: pbnamespace.DefaultName,
+			Partition: pbpartition.DefaultName,
+		})
 		if err != nil {
 			return nil, nil, err
 		}
