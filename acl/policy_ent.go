@@ -451,6 +451,12 @@ func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Polic
 		}
 	}
 
+	if meta.NamespaceOrDefault() == conf.GetDefaultNamespaceName() {
+		if target.NamespaceAccess != "" {
+			return nil, fmt.Errorf("namespace policy line not allowed in default namespace")
+		}
+	}
+
 	if meta.PartitionOrDefault() != conf.GetDefaultPartitionName() {
 		// Do similar validation to namespaces for the partition rules, and also validate the
 		// namespace blocks within each partition rule.
