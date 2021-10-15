@@ -2746,3 +2746,29 @@ func TestPartitionAuthorizer_NamespaceAccessDefaultsToOperator(t *testing.T) {
 		})
 	}
 }
+
+func TestPartitionAuthorizer_TopLevelNamespacePolicyLine(t *testing.T) {
+	t.Run("merge non-default namespace", func(t *testing.T) {
+		meta := &EnterprisePolicyMeta{Namespace: "ns1"}
+
+		rules := `policy = "read"`
+		policy1, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, meta)
+		require.NoError(t, err)
+
+		rules = `policy = "write"`
+		policy2, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, meta)
+		require.NoError(t, err)
+
+		authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy1, policy2}, nil)
+		require.NoError(t, err)
+
+		require.Equal(t, Allow, authz.NamespaceWrite("ns1", nil))
+	})
+
+	t.Run("error in default namespace", func(t *testing.T) {
+		rules := `policy = "write"`
+		_, err := NewPolicyFromSource("", 0, rules, SyntaxCurrent, nil, nil)
+		testutil.RequireErrorContains(t, err, "not allowed in default namespace")
+	})
+
+}
