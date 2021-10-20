@@ -1164,71 +1164,6 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 	}
 }
 
-func TestEnterprise_IntentionCheck_basic(t *testing.T) {
-	if testing.Short() {
-		t.Skip("too slow for testing.Short")
-	}
-
-	t.Parallel()
-
-	a := NewTestAgent(t, "")
-	defer a.Shutdown()
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-	for _, ns := range []string{"foo", "bar"} {
-		_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", ns, nil)
-		require.NoError(t, err)
-	}
-
-	// Create some intentions
-	{
-		insert := [][]string{
-			{"foo", "*", "foo", "*"},
-			{"foo", "*", "foo", "bar"},
-			{"bar", "*", "foo", "bar"},
-		}
-
-		for _, v := range insert {
-			ixn := structs.IntentionRequest{
-				Datacenter: "dc1",
-				Op:         structs.IntentionOpCreate,
-				Intention:  structs.TestIntention(t),
-			}
-			ixn.Intention.SourceNS = v[0]
-			ixn.Intention.SourceName = v[1]
-			ixn.Intention.DestinationNS = v[2]
-			ixn.Intention.DestinationName = v[3]
-			ixn.Intention.Action = structs.IntentionActionDeny
-
-			// Create
-			var reply string
-			require.NoError(t, a.RPC("Intention.Apply", &ixn, &reply))
-		}
-	}
-
-	// Request matching intention
-	{
-		req, _ := http.NewRequest("GET",
-			"/v1/connect/intentions/test?source=foo/bar&destination=foo/baz", nil)
-		resp := httptest.NewRecorder()
-		obj, err := a.srv.IntentionCheck(resp, req)
-		require.NoError(t, err)
-		value := obj.(*structs.IntentionQueryCheckResponse)
-		require.False(t, value.Allowed)
-	}
-
-	// Request non-matching intention
-	{
-		req, _ := http.NewRequest("GET",
-			"/v1/connect/intentions/test?source=foo/bar&destination=bar/qux", nil)
-		resp := httptest.NewRecorder()
-		obj, err := a.srv.IntentionCheck(resp, req)
-		require.NoError(t, err)
-		value := obj.(*structs.IntentionQueryCheckResponse)
-		require.True(t, value.Allowed)
-	}
-}
-
 func TestEnterprise_IntentionCheck(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -1240,68 +1175,214 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
-	// insert test namespaces
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
-	require.NoError(t, err)
+	fooToken, part1Token, part1FooToken := makeTenantedTokens(t, a)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
-		policy.Namespace = "foo"
-		policy.Rules = `service_prefix "" { policy = "read" }`
-	})
-	require.NoError(t, err)
+	// Create some intentions for the tests to use
+	for _, v := range []struct {
+		allow    bool
+		src, dst string
+	}{
+		{true, "default/alpha", "default/beta"},
+		{true, "foo/*", "default/beta"},
 
-	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
-		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
-	})
-	require.NoError(t, err)
+		// with partitions
+		{true, "part1/default/alpha", "part1/default/beta"},
+		{true, "part1/foo/*", "part1/default/beta"},
 
-	createTestIntentions(t, a,
-		"allow", "default/s1", "default/s2",
-		"allow", "foo/s3", "foo/s4",
-	)
-
-	doCheck := func(ns, token, src, dst string) (bool, error) {
-		req, err := http.NewRequest("GET", "/v1/connect/intentions/test?source="+src+"&destination="+dst, nil)
-		if err != nil {
-			return false, err
+		// cross-partition
+		{true, "part1/default/alpha", "default/default/beta"},
+		{true, "part1/foo/*", "default/default/beta"},
+		{false, "part1/foo/gamma", "default/default/beta"},
+		{false, "default/*/*", "part1/*/*"},
+		{true, "default/foo/*", "part1/*/*"},
+	} {
+		req := structs.IntentionRequest{
+			Datacenter: "dc1",
+			Op:         structs.IntentionOpCreate,
+			Intention:  structs.TestIntention(t),
+			WriteRequest: structs.WriteRequest{
+				Token: TestDefaultMasterToken,
+			},
 		}
-		req.Header.Add("X-Consul-Token", token)
-		req.Header.Add("X-Consul-Namespace", ns)
+		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
+		require.NoError(t, err)
+		dstAP, dstNS, dstName, err := parseIntentionStringComponent(v.dst, nil)
+		require.NoError(t, err)
+		req.Intention.SourcePartition = srcAP
+		req.Intention.SourceNS = srcNS
+		req.Intention.SourceName = srcName
+		req.Intention.DestinationPartition = dstAP
+		req.Intention.DestinationNS = dstNS
+		req.Intention.DestinationName = dstName
+		if !v.allow {
+			req.Intention.Action = structs.IntentionActionDeny
+		}
+		var reply string
+		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
+	}
+
+	type testcase struct {
+		tname         string
+		token, ap, ns string
+		src, dst      string
+		expectAllowed bool
+		expectErr     string
+	}
+
+	run := func(t *testing.T, tc testcase) {
+		t.Helper()
+		req, err := http.NewRequest("GET", "/v1/connect/intentions/test?source="+tc.src+"&destination="+tc.dst, nil)
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Token", tc.token)
+		req.Header.Add("X-Consul-Partition", tc.ap)
+		req.Header.Add("X-Consul-Namespace", tc.ns)
 
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.IntentionCheck(resp, req)
-		if err != nil {
-			return false, err
+		if tc.expectErr != "" {
+			testutil.RequireErrorContains(t, err, tc.expectErr)
+			return
+		} else {
+			require.NoError(t, err)
 		}
 
 		got := obj.(*structs.IntentionQueryCheckResponse)
-
-		return got.Allowed, nil
+		require.Equal(t, got.Allowed, tc.expectAllowed)
 	}
 
-	t.Run("wildcard namespace fails", func(t *testing.T) {
-		_, err := doCheck(structs.WildcardSpecifier, TestDefaultMasterToken, "alpha", "beta")
-		testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
-	})
-
-	t.Run("blank namespaces defaulted to default", func(t *testing.T) {
-		allowed, err := doCheck("", TestDefaultMasterToken, "s1", "s2")
-		require.NoError(t, err)
-		require.True(t, allowed)
-	})
-
-	t.Run("blank namespaces defaulted to provided namespace", func(t *testing.T) {
-		allowed, err := doCheck("foo", TestDefaultMasterToken, "s3", "s4")
-		require.NoError(t, err)
-		require.True(t, allowed)
-	})
-
-	t.Run("blank namespaces defaulted to token's namespace", func(t *testing.T) {
-		allowed, err := doCheck("", fooToken.SecretID, "s3", "s4")
-		require.NoError(t, err)
-		require.True(t, allowed)
-	})
+	tcs := []testcase{
+		{
+			tname:     "wildcard namespace fails",
+			token:     TestDefaultMasterToken,
+			ap:        "",
+			ns:        structs.WildcardSpecifier,
+			src:       "alpha",
+			dst:       "beta",
+			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+		},
+		{
+			tname:         "defaulted partition and namespace",
+			token:         TestDefaultMasterToken,
+			ap:            "",
+			ns:            "",
+			src:           "alpha",
+			dst:           "beta",
+			expectAllowed: true,
+		},
+		{
+			tname:         "provided namespace applied to both src and dst",
+			token:         TestDefaultMasterToken,
+			ap:            "",
+			ns:            "foo",
+			src:           "alpha",
+			dst:           "beta",
+			expectAllowed: false,
+		},
+		{
+			tname:         "provided namespace applied to src only, dst has own namespace",
+			token:         TestDefaultMasterToken,
+			ap:            "",
+			ns:            "foo",
+			src:           "alpha",
+			dst:           "default/beta",
+			expectAllowed: true,
+		},
+		{
+			tname:         "token provided namespace",
+			token:         fooToken.SecretID,
+			ap:            "",
+			ns:            "",
+			src:           "alpha",
+			dst:           "beta",
+			expectAllowed: false,
+		},
+		{
+			tname:     "token provided namespace has no permission for default namespace",
+			token:     fooToken.SecretID,
+			ap:        "",
+			ns:        "",
+			src:       "alpha",
+			dst:       "default/beta",
+			expectErr: "Permission denied",
+		},
+		{
+			tname:         "provided namespace and partition applied to both src and dst",
+			token:         TestDefaultMasterToken,
+			ap:            "part1",
+			ns:            "foo",
+			src:           "alpha",
+			dst:           "beta",
+			expectAllowed: false,
+		},
+		{
+			tname:         "token defaulted partition applied to both src and dst",
+			token:         part1Token.SecretID,
+			ap:            "",
+			ns:            "",
+			src:           "alpha",
+			dst:           "beta",
+			expectAllowed: true,
+		},
+		{
+			tname:         "token defaulted namespace and partition applied to both src and dst",
+			token:         part1FooToken.SecretID,
+			ap:            "",
+			ns:            "",
+			src:           "alpha",
+			dst:           "beta",
+			expectAllowed: false,
+		},
+		{
+			tname:     "token defaulted namespace and partition has no permission for default partition",
+			token:     part1FooToken.SecretID,
+			ap:        "",
+			ns:        "",
+			src:       "alpha",
+			dst:       "default/foo/beta",
+			expectErr: "Permission denied",
+		},
+		{
+			tname:         "provided namespace and partition applied to src, dst has own tenancy",
+			token:         TestDefaultMasterToken,
+			ap:            "part1",
+			ns:            "foo",
+			src:           "alpha",
+			dst:           "default/default/beta",
+			expectAllowed: true,
+		},
+		{
+			tname:         "specifically denied intention",
+			token:         TestDefaultMasterToken,
+			ap:            "part1",
+			ns:            "foo",
+			src:           "gamma",
+			dst:           "default/default/beta",
+			expectAllowed: false,
+		},
+		{
+			tname:         "default/*/* -> part1/*/* denied",
+			token:         TestDefaultMasterToken,
+			ap:            "",
+			ns:            "",
+			src:           "alpha",
+			dst:           "part1/default/beta",
+			expectAllowed: false,
+		},
+		{
+			tname:         "default/foo/* -> part1/*/* allowed",
+			token:         TestDefaultMasterToken,
+			ap:            "",
+			ns:            "foo",
+			src:           "alpha",
+			dst:           "part1/default/beta",
+			expectAllowed: true,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.tname, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
 
 func TestEnterprise_IntentionPutExact(t *testing.T) {
