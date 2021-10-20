@@ -124,8 +124,11 @@ func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
 		return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
 	}
 
-	if c.GetKind() == structs.ProxyDefaults && ei.NamespaceOrDefault() != pbnamespace.DefaultName {
-		return nil, fmt.Errorf("ProxyDefaults must be in the default namespace")
+	if (c.GetKind() == structs.ProxyDefaults ||
+		c.GetKind() == structs.ServiceExports ||
+		c.GetKind() == structs.MeshConfig) &&
+		ei.NamespaceOrDefault() != pbnamespace.DefaultName {
+		return nil, fmt.Errorf("%q must be in the default namespace", c.GetKind())
 	}
 
 	var b indexBuilder

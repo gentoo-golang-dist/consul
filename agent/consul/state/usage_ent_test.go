@@ -591,6 +591,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			structs.TerminatingGateway: 0,
 			structs.ServiceIntentions:  0,
 			structs.ProxyDefaults:      0,
+			structs.ServiceExports:     0,
 		}, usage.ConfigByKind)
 		require.Equal(t, map[string]map[string]map[string]int{
 			"default": {
@@ -604,6 +605,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
+					structs.ServiceExports:     0,
 				},
 				"bar": {
 					structs.ServiceDefaults:    0,
@@ -615,6 +617,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
+					structs.ServiceExports:     0,
 				},
 				"default": {
 					structs.ServiceDefaults:    0,
@@ -626,6 +629,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
+					structs.ServiceExports:     0,
 				},
 			},
 		}, usage.PartitionNamespaceConfigByKind)
@@ -683,10 +687,13 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			Kind: structs.ProxyDefaults,
 			Name: "default-fewfewfsboo",
 		}))
+		require.NoError(t, s.EnsureConfigEntry(12, &structs.ServiceExportsConfigEntry{
+			Partition: "default",
+		}))
 
 		idx, usage, err := s.ConfigEntryUsage()
 		require.NoError(t, err)
-		require.Equal(t, uint64(11), idx)
+		require.Equal(t, uint64(12), idx)
 		require.Equal(t, map[string]int{
 			structs.ServiceDefaults:    0,
 			structs.MeshConfig:         0,
@@ -697,6 +704,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			structs.TerminatingGateway: 4,
 			structs.ProxyDefaults:      2,
 			structs.ServiceIntentions:  0,
+			structs.ServiceExports:     1,
 		}, usage.ConfigByKind)
 		require.Equal(t, map[string]map[string]map[string]int{
 			"default": {
@@ -710,6 +718,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.ServiceResolver:    0,
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
+					structs.ServiceExports:     0,
 				},
 				"bar": {
 					structs.ServiceDefaults:    0,
@@ -721,6 +730,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.ServiceResolver:    0,
 					structs.TerminatingGateway: 4,
 					structs.ServiceIntentions:  0,
+					structs.ServiceExports:     0,
 				},
 				"default": {
 					structs.ServiceDefaults:    0,
@@ -732,6 +742,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.ServiceResolver:    0,
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
+					structs.ServiceExports:     1,
 				},
 			},
 		}, usage.PartitionNamespaceConfigByKind)
