@@ -4,6 +4,7 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"io/ioutil"
@@ -1373,4 +1374,314 @@ func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 	uriService, ok := uri.(*connect.SpiffeIDService)
 	require.True(t, ok)
 	require.Equal(t, "foo", uriService.Namespace)
+}
+
+func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	// SETUP START
+
+	// defaultAgent is in server mode and is used to create relevant ACL entities.
+	defaultAgent := NewTestAgent(t, TestACLConfigWithParams(nil))
+	testrpc.WaitForLeader(t, defaultAgent.RPC, "dc1")
+
+	// insert partitions
+	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap1", nil)
+	require.NoError(t, err)
+	_, err = upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap2", nil)
+	require.NoError(t, err)
+
+	// ap1Agent is in client mode and should be limited to custom partition "part1".
+	makeAp1Agent := func() *TestAgent {
+		a := NewTestAgent(t, fmt.Sprintf(`
+			server = false
+			bootstrap = false
+			partition = "ap1"
+			acl {
+				enabled = true
+				default_policy = "deny"
+				tokens {
+					agent_master = "%s"
+				}
+			}
+ 		`, TestDefaultAgentMasterToken))
+		part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
+		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN})
+		require.NoError(t, err)
+		return a
+	}
+	ap1Agent := makeAp1Agent()
+
+	// Create a mix of read/write policies for ap1/ap2
+	type tokenKey struct {
+		partition, resource, policy string
+	}
+	tokenBag := map[tokenKey]string{}
+	for _, tk := range []tokenKey{
+		{"ap1", "agent", "read"},
+		{"ap1", "agent", "write"},
+		{"ap2", "agent", "read"},
+		{"ap2", "agent", "write"},
+		{"ap1", "node", "read"},
+		{"ap1", "node", "write"},
+		{"ap2", "node", "read"},
+		{"ap2", "node", "write"},
+	} {
+		tokenBag[tk] = makePolicyToken(t, defaultAgent, &structs.ACLPolicy{
+			Name:  fmt.Sprintf("%s-%s", tk.resource, tk.policy),
+			Rules: fmt.Sprintf(`%s_prefix "" { policy = "%s" }`, tk.resource, tk.policy),
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: tk.partition,
+			},
+		}).SecretID
+	}
+
+	// SETUP END
+
+	type agentEndpoint struct {
+		method, url, arg string
+		body             interface{}
+		// resource that authz is applied to
+		resource string
+		// optional func to clean up side-effects of endpoint
+		cleanup func()
+	}
+	agentEndpoints := []agentEndpoint{
+		{
+			method:   "GET",
+			url:      "/v1/agent/self",
+			resource: "agent",
+		},
+		{
+			method:   "GET",
+			url:      "/v1/agent/metrics",
+			resource: "agent",
+		},
+		{
+			method:   "GET",
+			url:      "/v1/agent/metrics/stream",
+			resource: "agent",
+		},
+		{
+			method:   "PUT",
+			url:      "/v1/agent/reload",
+			resource: "agent",
+		},
+		{
+			method: "PUT",
+			url:    "/v1/agent/join",
+			// arbitrary valid address
+			arg:      fmt.Sprintf("/127.0.0.1:%d", defaultAgent.Config.SerfPortLAN),
+			resource: "agent",
+		},
+		{
+			method: "PUT",
+			url:    "/v1/agent/leave",
+			cleanup: func() {
+				// AgentLeave shuts down the agent so we re-create another one.
+				if ap1Agent.shutdown {
+					ap1Agent = makeAp1Agent()
+				}
+			},
+			resource: "agent",
+		},
+		{
+			method:   "GET",
+			url:      "/v1/agent/monitor",
+			resource: "agent",
+		},
+		{
+			method:   "PUT",
+			url:      "/v1/agent/token",
+			arg:      "/acl_agent_token",
+			body:     &api.AgentToken{Token: ""},
+			resource: "agent",
+		},
+		{
+			method:   "PUT",
+			url:      "/v1/agent/maintenance",
+			arg:      "?enable=true",
+			resource: "node",
+		},
+	}
+
+	type testcase struct {
+		ep         agentEndpoint
+		agent      *TestAgent
+		token      string
+		allowRead  bool
+		allowWrite bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		t.Helper()
+		if tc.ep.cleanup != nil {
+			t.Cleanup(tc.ep.cleanup)
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel() // cancel early so streaming endpoints return.
+
+		// Pass cancelable context here so we can return from streaming endpoints.
+		req, _ := http.NewRequestWithContext(ctx, tc.ep.method, tc.ep.url+tc.ep.arg, jsonReader(tc.ep.body))
+		req.Header.Add("X-Consul-Token", tc.token)
+
+		resp := httptest.NewRecorder()
+		tc.agent.srv.h.ServeHTTP(resp, req)
+		if tc.allowWrite || (tc.ep.method == "GET" && tc.allowRead) {
+			require.Equalf(t, http.StatusOK, resp.Code, "resp: %v", resp.Body.String())
+		} else {
+			require.Equalf(t, http.StatusForbidden, resp.Code, "resp: %v", resp.Body.String())
+			require.Equal(t, acl.ErrPermissionDenied.Error(), resp.Body.String())
+		}
+	}
+
+	t.Run("default agent cannot authz with ap1 token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      defaultAgent,
+					ep:         ep,
+					token:      tokenBag[tokenKey{"ap1", ep.resource, "write"}],
+					allowRead:  false,
+					allowWrite: false,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent can read and write with ap1 write token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      tokenBag[tokenKey{"ap1", ep.resource, "write"}],
+					allowRead:  true,
+					allowWrite: true,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent can read only with ap1 read token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      tokenBag[tokenKey{"ap1", ep.resource, "read"}],
+					allowRead:  true,
+					allowWrite: false,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent cannnot authz with ap2 write token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      tokenBag[tokenKey{"ap2", ep.resource, "write"}],
+					allowRead:  false,
+					allowWrite: false,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent cannnot authz with ap2 read token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      tokenBag[tokenKey{"ap2", ep.resource, "read"}],
+					allowRead:  false,
+					allowWrite: false,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent cannot authz with agent master token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      TestDefaultAgentMasterToken,
+					allowRead:  false,
+					allowWrite: false,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent can read and write with master token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      TestDefaultMasterToken,
+					allowRead:  true,
+					allowWrite: true,
+				})
+			})
+		}
+	})
+
+	t.Run("ap1 agent cannot authz with another resource token", func(t *testing.T) {
+		for _, ep := range agentEndpoints {
+			var token string
+			switch ep.resource {
+			case "node":
+				token = tokenBag[tokenKey{"ap1", "agent", "write"}]
+			case "agent":
+				token = tokenBag[tokenKey{"ap1", "node", "write"}]
+			default:
+				t.Error("unknown resource")
+			}
+			t.Run(ep.method+ep.url, func(t *testing.T) {
+				run(t, testcase{
+					agent:      ap1Agent,
+					ep:         ep,
+					token:      token,
+					allowRead:  false,
+					allowWrite: false,
+				})
+			})
+		}
+	})
+}
+
+func makePolicyToken(t *testing.T, a *TestAgent, policy *structs.ACLPolicy) *structs.ACLToken {
+	req, _ := http.NewRequest("PUT", "/v1/acl/policy", jsonReader(policy))
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+
+	resp := httptest.NewRecorder()
+	_, err := a.srv.ACLPolicyCreate(resp, req)
+	require.NoError(t, err)
+
+	token := &structs.ACLToken{
+		Description:    policy.Name + "-token-for-test",
+		Policies:       []structs.ACLTokenPolicyLink{{Name: policy.Name}},
+		EnterpriseMeta: policy.EnterpriseMeta,
+	}
+	req, _ = http.NewRequest("PUT", "/v1/acl/token", jsonReader(token))
+	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+
+	resp = httptest.NewRecorder()
+	raw, err := a.srv.ACLTokenCreate(resp, req)
+	require.NoError(t, err)
+
+	token, ok := raw.(*structs.ACLToken)
+	require.True(t, ok)
+
+	return token
 }
