@@ -2053,19 +2053,15 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			configFunc: func(c *Config) {
 				c.LocalPartition = "default"
 				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
-					"alpha": {
-						"foo": {"*"},
-					},
 					"beta": {
-						"bar": {"alpha"},
-						"baz": {"default"},
+						"foo": {"alpha"},
+						"bar": {"default"},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadAllowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "alpha"}},
-				{name: "ServiceReadDefault", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "ServiceReadAllowed", prefix: "baz", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition from non-default": {
@@ -2089,19 +2085,15 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			configFunc: func(c *Config) {
 				c.LocalPartition = "alpha"
 				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
-					"default": {
-						"foo": {"*"},
-					},
 					"beta": {
-						"bar": {"alpha"},
-						"baz": {"default"},
+						"foo": {"alpha"},
+						"bar": {"default"},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadAllowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "default"}},
-				{name: "ServiceReadDefault", prefix: "baz", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadDefault", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
 			},
 		},
 	}
@@ -2124,6 +2116,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 					entConf := &Config{
 						EnterpriseConfig: EnterpriseConfig{
 							DefaultNamespaceName: "default",
+							DefaultPartitionName: "default",
 							Sentinel:             evaluator,
 						},
 					}
