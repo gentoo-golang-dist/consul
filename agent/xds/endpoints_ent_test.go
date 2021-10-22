@@ -46,6 +46,12 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 			create: proxycfg.TestConfigSnapshot_Enterprise,
 			setup:  nil,
 		},
+		{
+			// this test ensures that clusters are created with
+			// endpoints for partitioned gateways
+			name:   "enterprise-proxy-cross-partition-mgw",
+			create: proxycfg.TestConfigSnapshot_Partitions,
+		},
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]

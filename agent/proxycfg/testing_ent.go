@@ -95,6 +95,116 @@ func TestUpstreamNodesAlternate_Enterprise(t testing.T) structs.CheckServiceNode
 	}
 }
 
+func TestGatewayNode_Enterprise(t testing.T) structs.CheckServiceNodes {
+	return structs.CheckServiceNodes{
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "alt-test1",
+				Node:       "alt-test1",
+				Address:    "10.0.0.1",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:           structs.ServiceKindMeshGateway,
+				Service:        "mesh-gateway",
+				Port:           443,
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("zip"),
+			},
+		},
+	}
+}
+
+func TestGatewayNodeAlternate_Enterprise(t testing.T) structs.CheckServiceNodes {
+	return structs.CheckServiceNodes{
+		structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "alt-test2",
+				Node:       "alt-test2",
+				Address:    "10.20.20.1",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Kind:           structs.ServiceKindMeshGateway,
+				Service:        "mesh-gateway",
+				Port:           443,
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+			},
+		},
+	}
+}
+
+// Setup:
+// - web sidecar in default partition with two upstreams: zip/bar/db and zap/foo/cache
+// - cache is reached via local mesh gateway in zip partition of dc1
+// - db is reached via remote mesh gateway in default partition of dc1
+func TestConfigSnapshot_Partitions(t testing.T) *ConfigSnapshot {
+	roots, leaf := TestCerts_Enterprise(t)
+
+	upstreams := structs.Upstreams{
+		{
+			DestinationName:      "db",
+			DestinationNamespace: "bar",
+			DestinationPartition: "zip",
+			LocalBindPort:        9191,
+		},
+		{
+			DestinationName:      "cache",
+			DestinationNamespace: "foo",
+			DestinationPartition: "zap",
+			LocalBindPort:        8181,
+		},
+	}
+
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", "dc1", nil)
+	dbChain.Targets["db.bar.zip.dc1"].MeshGateway = structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeRemote}
+
+	cacheChain := discoverychain.TestCompileConfigEntries(t, "cache", "foo", "zap", "dc1", connect.TestClusterID+".consul", "dc1", nil)
+	cacheChain.Targets["cache.foo.zap.dc1"].MeshGateway = structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeLocal}
+
+	return &ConfigSnapshot{
+		Kind:    structs.ServiceKindConnectProxy,
+		Service: "web-sidecar-proxy",
+		ProxyID: structs.NewServiceID("web-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		Address: "0.0.0.0",
+		Port:    9999,
+		Proxy: structs.ConnectProxyConfig{
+			DestinationServiceID:   "web",
+			DestinationServiceName: "web",
+			LocalServiceAddress:    "127.0.0.1",
+			LocalServicePort:       8080,
+			Upstreams:              upstreams,
+		},
+		Roots: roots,
+		ConnectProxy: configSnapshotConnectProxy{
+			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
+				Leaf:           leaf,
+				UpstreamConfig: upstreams.ToMap(),
+				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+					"zip/bar/db":    dbChain,
+					"zap/foo/cache": cacheChain,
+				},
+				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+					"zip/bar/db": {
+						"db.bar.zip.dc1": TestUpstreamNodes_Enterprise(t),
+					},
+					"zap/foo/cache": {
+						"cache.foo.zap.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+					},
+				},
+				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
+					"zip/bar/db": {
+						"zip.dc1": TestGatewayNode_Enterprise(t),
+					},
+					"zap/foo/cache": {
+						"default.dc1": TestGatewayNodeAlternate_Enterprise(t),
+					},
+				},
+			},
+		},
+		Datacenter: "dc1",
+	}
+}
+
 // TestConfigSnapshot returns a fully populated snapshot
 func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 	roots, leaf := TestCerts_Enterprise(t)
@@ -126,6 +236,11 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 					"bar/db": dbChain,
 				},
 				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+					"bar/db": {
+						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
+					},
+				},
+				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 					"bar/db": {
 						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
 					},
