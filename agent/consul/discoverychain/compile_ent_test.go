@@ -46,7 +46,6 @@ func TestCompile_Enterprise(t *testing.T) {
 				EvaluateInPartition:   "default",
 				EvaluateInDatacenter:  "dc1",
 				EvaluateInTrustDomain: "trustdomain.consul",
-				UseInDatacenter:       "dc1",
 				Entries:               tc.entries,
 			}
 			if tc.setup != nil {
