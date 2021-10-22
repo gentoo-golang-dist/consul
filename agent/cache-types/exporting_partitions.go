@@ -10,7 +10,7 @@ import (
 )
 
 // Recommended name for registration.
-const ExportingPartitionsName = "gateway-services"
+const ExportingPartitionsName = "exporting-partitions"
 
 // GatewayUpstreams supports fetching upstreams for a given gateway name.
 type ExportingPartitions struct {
