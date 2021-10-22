@@ -321,7 +321,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}),
 					},
@@ -330,7 +330,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-remote?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
 						}),
 					},
@@ -339,7 +339,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-local?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
 						}),
 					},
@@ -348,7 +348,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-direct?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
 						}),
 					},
@@ -357,7 +357,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}, &structs.ServiceResolverConfigEntry{
 							Kind: structs.ServiceResolver,
@@ -375,7 +375,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:west/default/api-west",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-west", "default", "west", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-west", "default", "west", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}),
 					},
@@ -384,7 +384,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:east/default/api-east",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-east", "default", "east", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-east", "default", "east", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}),
 					},
@@ -1096,14 +1096,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						{
 							CorrelationID: "discovery-chain:foo",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "default", "dc1", "trustdomain.consul", "dc1", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "default", "dc1", "trustdomain.consul", nil),
 							},
 							Err: nil,
 						},
 						{
 							CorrelationID: "discovery-chain:bar",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", "dc1", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", nil),
 							},
 							Err: nil,
 						},

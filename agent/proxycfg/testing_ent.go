@@ -155,10 +155,10 @@ func TestConfigSnapshot_Partitions(t testing.T) *ConfigSnapshot {
 		},
 	}
 
-	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", "dc1", nil)
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil)
 	dbChain.Targets["db.bar.zip.dc1"].MeshGateway = structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeRemote}
 
-	cacheChain := discoverychain.TestCompileConfigEntries(t, "cache", "foo", "zap", "dc1", connect.TestClusterID+".consul", "dc1", nil)
+	cacheChain := discoverychain.TestCompileConfigEntries(t, "cache", "foo", "zap", "dc1", connect.TestClusterID+".consul", nil)
 	cacheChain.Targets["cache.foo.zap.dc1"].MeshGateway = structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeLocal}
 
 	return &ConfigSnapshot{
@@ -210,7 +210,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 	roots, leaf := TestCerts_Enterprise(t)
 
 	// no entries implies we'll get a default chain
-	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", "dc1", nil)
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", nil)
 
 	return &ConfigSnapshot{
 		Kind:    structs.ServiceKindConnectProxy,
