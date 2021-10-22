@@ -285,6 +285,16 @@ func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, writ
 	return nil
 }
 
+func (s *Server) ensurePartitionsLicensed() error {
+	if err := s.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
+		return err
+	}
+	if err := s.licenseManager.FeatureCheck(license.FeatureAdminPartitions, false, true); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *Server) validateEnterpriseIntentionPartition(partition string) error {
 	//TODO(partition): could this be reused as an exported func?
 	if partition == "" || strings.EqualFold(partition, pbpartition.DefaultName) {

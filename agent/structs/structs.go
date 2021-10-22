@@ -2017,6 +2017,11 @@ type IndexedServiceTopology struct {
 	QueryMeta
 }
 
+type IndexedPartitionNames struct {
+	Partitions []string
+	QueryMeta
+}
+
 type ServiceTopology struct {
 	Upstreams   CheckServiceNodes
 	Downstreams CheckServiceNodes
