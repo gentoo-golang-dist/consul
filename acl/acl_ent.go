@@ -2,7 +2,9 @@
 
 package acl
 
-import "github.com/hashicorp/consul/sentinel"
+import (
+	"github.com/hashicorp/consul/sentinel"
+)
 
 const (
 	DefaultPartitionName = "default"
@@ -16,6 +18,17 @@ type EnterpriseConfig struct {
 	WildcardNamespaceName string
 	DefaultPartitionName  string
 	Sentinel              sentinel.Evaluator
+
+	// LocalPartition is the local partition for the ACL identity of the authorizer.
+	LocalPartition string
+
+	// PartitionExportInfo is used for looking up information about exported services.
+	PartitionExportInfo PartitionExportInfo
+}
+
+type PartitionExportInfo interface {
+	// DownstreamPartitions returns the list of partitions the given service has been exported to.
+	DownstreamPartitions(service string, ctx *AuthorizerContext) []string
 }
 
 func (c *Config) GetSentinel() sentinel.Evaluator {
