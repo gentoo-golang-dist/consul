@@ -125,7 +125,7 @@ func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
 	}
 
 	if (c.GetKind() == structs.ProxyDefaults ||
-		c.GetKind() == structs.ServiceExports ||
+		c.GetKind() == structs.PartitionExports ||
 		c.GetKind() == structs.MeshConfig) &&
 		ei.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return nil, fmt.Errorf("%q must be in the default namespace", c.GetKind())

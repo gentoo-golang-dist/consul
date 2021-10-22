@@ -104,11 +104,12 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		testutil.RequireErrorContains(t, err, "must be in the default namespace")
 	})
 
-	t.Run("insert ServiceExports into non-default namespace", func(t *testing.T) {
-		entry := &structs.ServiceExportsConfigEntry{
-			Partition: pbpartition.DefaultName,
+	t.Run("insert PartitionExports into non-default namespace", func(t *testing.T) {
+		entry := &structs.PartitionExportsConfigEntry{
+			Name: pbpartition.DefaultName,
 			EnterpriseMeta: structs.EnterpriseMeta{
 				Namespace: "ns1",
+				Partition: pbpartition.DefaultName,
 			},
 		}
 		err := s.EnsureConfigEntry(0, entry)

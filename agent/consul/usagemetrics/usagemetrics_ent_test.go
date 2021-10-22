@@ -246,14 +246,14 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 			},
@@ -527,14 +527,14 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 			},
@@ -782,14 +782,14 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 			},
@@ -1213,14 +1213,14 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 				// --- config entries --- partition:default namespace:foo
@@ -1314,14 +1314,14 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=foo;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=foo;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "foo"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 				// --- config entries --- partition:default namespace:bar
@@ -1415,14 +1415,14 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=bar;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=bar;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "bar"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 			},
@@ -1670,14 +1670,14 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 			},
@@ -1954,14 +1954,14 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 				// --- service mesh --- namespace:foo
@@ -2106,14 +2106,14 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=foo;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=foo;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "foo"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 				// --- service mesh --- namespace:bar
@@ -2258,14 +2258,14 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "terminating-gateway"},
 					},
 				},
-				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=bar;kind=service-exports": {
+				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=default;namespace=bar;kind=partition-exports": {
 					Name:  "consul.usage.test.consul.state.config_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "bar"},
-						{Name: "kind", Value: "service-exports"},
+						{Name: "kind", Value: "partition-exports"},
 					},
 				},
 			},
