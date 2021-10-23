@@ -456,8 +456,8 @@ func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
 				structs.NewServiceName("api", &barMeta): nil,
 			},
 			WatchedServicesSet: true,
-			WatchedDatacenters: map[string]context.CancelFunc{
-				"dc2": nil,
+			WatchedGateways: map[string]context.CancelFunc{
+				"default.dc2": nil,
 			},
 			ServiceGroups: map[structs.ServiceName]structs.CheckServiceNodes{
 				structs.NewServiceName("web", &fooMeta): TestGatewayServiceGroupWebDC1_Enterprise(t),

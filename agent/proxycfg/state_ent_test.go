@@ -25,10 +25,19 @@ func genVerifyGatewayWatch_Enterprise(expectedDatacenter, expectedPartition stri
 		reqReal, ok := request.(*structs.ServiceDumpRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
-		require.Equal(t, expectedPartition, reqReal.Partition)
 		require.True(t, reqReal.UseServiceKind)
 		require.Equal(t, structs.ServiceKindMeshGateway, reqReal.ServiceKind)
-		require.Equal(t, structs.DefaultEnterpriseMetaInDefaultPartition(), &reqReal.EnterpriseMeta)
+		require.Equal(t, structs.DefaultEnterpriseMetaInPartition(expectedPartition), &reqReal.EnterpriseMeta)
+	}
+}
+func genVerifyExportsWatch(expectedPartition, expectedName string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.ExportingPartitionsName, cacheType)
+
+		reqReal, ok := request.(*structs.ServiceSpecificRequest)
+		require.True(t, ok)
+		require.Equal(t, expectedName, reqReal.ServiceName)
+		require.Equal(t, expectedPartition, reqReal.Partition)
 	}
 }
 
@@ -450,23 +459,50 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
-		// "connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
-		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
-		"initial-gateway": {
+		"mesh-gateway-non-default-partition": {
 			ns: structs.NodeService{
-				Kind:    structs.ServiceKindMeshGateway,
-				ID:      "mesh-gateway",
-				Service: "mesh-gateway",
-				Address: "10.0.1.1",
-				Port:    443,
+				Kind:           structs.ServiceKindMeshGateway,
+				ID:             "mesh-gateway",
+				Service:        "mesh-gateway",
+				Address:        "10.0.1.1",
+				Port:           443,
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
 			},
 			sourceDC: "dc1",
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:       genVerifyRootsWatch("dc1"),
-						serviceListWatchID: genVerifyListServicesWatch("dc1"),
-						datacentersWatchID: verifyDatacentersWatch,
+						rootsWatchID:               genVerifyRootsWatch("dc1"),
+						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("ap1", "mesh-gateway"),
+
+						// Datacenters are not watched by gateways in non-default partitions
+						// datacentersWatchID:         verifyDatacentersWatch,
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.False(t, snap.Valid(), "gateway without root is not valid")
+						require.True(t, snap.ConnectProxy.IsEmpty())
+					},
+				},
+			},
+		},
+		"mesh-gateway-default-partition": {
+			ns: structs.NodeService{
+				Kind:           structs.ServiceKindMeshGateway,
+				ID:             "mesh-gateway",
+				Service:        "mesh-gateway",
+				Address:        "10.0.1.1",
+				Port:           443,
+				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+			},
+			sourceDC: "dc1",
+			stages: []verificationStage{
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:               genVerifyRootsWatch("dc1"),
+						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
+						datacentersWatchID:         verifyDatacentersWatch,
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "gateway without root is not valid")
@@ -476,21 +512,6 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
-					},
-					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						require.False(t, snap.Valid(), "gateway without services is valid")
-						require.True(t, snap.ConnectProxy.IsEmpty())
-						require.Equal(t, indexedRoots, snap.Roots)
-						require.Empty(t, snap.MeshGateway.WatchedServices)
-						require.False(t, snap.MeshGateway.WatchedServicesSet)
-						require.Empty(t, snap.MeshGateway.WatchedDatacenters)
-						require.Empty(t, snap.MeshGateway.ServiceGroups)
-						require.Empty(t, snap.MeshGateway.ServiceResolvers)
-						require.Empty(t, snap.MeshGateway.GatewayGroups)
-					},
-				},
-				{
-					events: []cache.UpdateEvent{
 						{
 							CorrelationID: serviceListWatchID,
 							Result: &structs.IndexedServiceList{
@@ -500,19 +521,123 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
-						require.True(t, snap.Valid(), "gateway with empty service list is vaild")
+						require.True(t, snap.Valid(), "gateway with roots and empty services is valid")
 						require.True(t, snap.ConnectProxy.IsEmpty())
 						require.Equal(t, indexedRoots, snap.Roots)
 						require.Empty(t, snap.MeshGateway.WatchedServices)
 						require.True(t, snap.MeshGateway.WatchedServicesSet)
-						require.Empty(t, snap.MeshGateway.WatchedDatacenters)
+						require.Empty(t, snap.MeshGateway.WatchedGateways)
 						require.Empty(t, snap.MeshGateway.ServiceGroups)
 						require.Empty(t, snap.MeshGateway.ServiceResolvers)
 						require.Empty(t, snap.MeshGateway.GatewayGroups)
 					},
 				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:               genVerifyRootsWatch("dc1"),
+						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
+						datacentersWatchID:         verifyDatacentersWatch,
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: exportingPartitionsWatchID,
+							Result: &structs.IndexedPartitionNames{
+								Partitions: []string{"ap1", "ap2", "default"},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid())
+						require.Equal(t, indexedRoots, snap.Roots)
+						require.Len(t, snap.MeshGateway.WatchedGateways, 2)
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap2.dc1")
+						require.Empty(t, snap.MeshGateway.WatchedServices)
+						require.True(t, snap.MeshGateway.WatchedServicesSet)
+						require.Empty(t, snap.MeshGateway.ServiceGroups)
+						require.Empty(t, snap.MeshGateway.ServiceResolvers)
+						require.Empty(t, snap.MeshGateway.GatewayGroups)
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:               genVerifyRootsWatch("dc1"),
+						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
+						datacentersWatchID:         verifyDatacentersWatch,
+						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
+						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: datacentersWatchID,
+							Result:        &[]string{"dc1", "dc2"},
+							Err:           nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid())
+						require.Equal(t, indexedRoots, snap.Roots)
+						require.Len(t, snap.MeshGateway.WatchedGateways, 3)
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap2.dc1")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "default.dc2")
+						require.Empty(t, snap.MeshGateway.WatchedServices)
+						require.True(t, snap.MeshGateway.WatchedServicesSet)
+						require.Empty(t, snap.MeshGateway.ServiceGroups)
+						require.Empty(t, snap.MeshGateway.ServiceResolvers)
+						require.Empty(t, snap.MeshGateway.GatewayGroups)
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:               genVerifyRootsWatch("dc1"),
+						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
+						datacentersWatchID:         verifyDatacentersWatch,
+						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
+						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
+						"mesh-gateway:default.dc2": genVerifyGatewayWatch_Enterprise("dc2", "default"),
+					},
+					events: []cache.UpdateEvent{
+						{
+							CorrelationID: exportingPartitionsWatchID,
+							Result: &structs.IndexedPartitionNames{
+								// ap2 was not in the latest response, so it should no longer be watched
+								Partitions: []string{"ap1"},
+							},
+							Err: nil,
+						},
+					},
+					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
+						require.True(t, snap.Valid())
+						require.Equal(t, indexedRoots, snap.Roots)
+						require.Empty(t, snap.MeshGateway.WatchedServices)
+						require.True(t, snap.MeshGateway.WatchedServicesSet)
+						require.Empty(t, snap.MeshGateway.ServiceGroups)
+						require.Empty(t, snap.MeshGateway.ServiceResolvers)
+						require.Empty(t, snap.MeshGateway.GatewayGroups)
+						require.Len(t, snap.MeshGateway.WatchedGateways, 2)
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "default.dc2")
+					},
+				},
+				{
+					requiredWatches: map[string]verifyWatchRequest{
+						rootsWatchID:               genVerifyRootsWatch("dc1"),
+						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
+						datacentersWatchID:         verifyDatacentersWatch,
+						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
+						"mesh-gateway:default.dc2": genVerifyGatewayWatch_Enterprise("dc2", "default"),
+					},
+				},
 			},
 		},
+		"connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
+		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
 	}
 
 	for name, tc := range cases {
