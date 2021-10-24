@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package acl
@@ -24,11 +25,6 @@ type EnterpriseConfig struct {
 
 	// PartitionExportInfo is used for looking up information about exported services.
 	PartitionExportInfo PartitionExportInfo
-}
-
-type PartitionExportInfo interface {
-	// DownstreamPartitions returns the list of partitions the given service has been exported to.
-	DownstreamPartitions(service string, ctx *AuthorizerContext) []string
 }
 
 func (c *Config) GetSentinel() sentinel.Evaluator {

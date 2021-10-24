@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
@@ -1002,7 +1004,7 @@ func TestACL_Enterprise_filterHealthChecks(t *testing.T) {
 	// has service but not node privileges should be filtered
 	t.Run("no-node-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
@@ -1014,7 +1016,7 @@ func TestACL_Enterprise_filterHealthChecks(t *testing.T) {
 	// has node but not service privileges should be filtered
 	t.Run("no-service-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
@@ -1026,7 +1028,7 @@ func TestACL_Enterprise_filterHealthChecks(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("wrong-ns", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
@@ -1038,7 +1040,7 @@ func TestACL_Enterprise_filterHealthChecks(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("not-filtered", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
@@ -1080,7 +1082,7 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 	// Try restrictive filtering with version 8 enforcement.
 	t.Run("wrong-ns", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, `service_prefix "service" { policy = "read" }`, "bar", aclConfig)
@@ -1091,13 +1093,48 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 
 	t.Run("good", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, `service_prefix "service" { policy = "read" }`, "foo", aclConfig)
 		services := fill()
 		filt.filterServices(services, &fooMeta)
 		require.Len(t, services, 2, "should have filtered only `consul")
+	})
+
+	t.Run("exported cross-partition", func(t *testing.T) {
+		logger := testutil.Logger(t)
+		store := state.NewStateStore(nil)
+		aclConfig := newACLConfig(&partitionInfo{stateFunc: func() *state.Store {
+			return store
+		}}, logger)
+		defer aclConfig.Close()
+		aclConfig.LocalPartition = "foo"
+
+		require.NoError(t, store.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+		conf := structs.ServiceExportsConfigEntry{
+			Partition: "bar",
+			Services: []structs.ExportedService{
+				{
+					Name: "service1",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Partition: "foo",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("bar"),
+		}
+		require.NoError(t, store.EnsureConfigEntry(1, &conf))
+
+		filt := buildACLFilter(t, `partition "foo" {
+			service "anything" { policy = "write" }
+		}`, "default", aclConfig)
+		services := fill()
+		filt.filterServices(services, structs.DefaultEnterpriseMetaInPartition("bar"))
+		require.Len(t, services, 1, "should have kept only 'service1'")
+		require.Contains(t, services, "service1")
 	})
 }
 
@@ -1146,7 +1183,7 @@ func TestACL_Enterprise_filterServiceNodes(t *testing.T) {
 	// has service but not node privileges should be filtered
 	t.Run("no-node-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
@@ -1158,7 +1195,7 @@ func TestACL_Enterprise_filterServiceNodes(t *testing.T) {
 	// has node but not service privileges should be filtered
 	t.Run("no-service-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
@@ -1170,7 +1207,7 @@ func TestACL_Enterprise_filterServiceNodes(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("wrong-ns", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
@@ -1182,7 +1219,7 @@ func TestACL_Enterprise_filterServiceNodes(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("not-filtered", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
@@ -1243,7 +1280,7 @@ func TestACL_Enterprise_filterNodeServices(t *testing.T) {
 	// has service but not node privileges - whole thing should be nullified
 	t.Run("no-node-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
@@ -1255,7 +1292,7 @@ func TestACL_Enterprise_filterNodeServices(t *testing.T) {
 	// has node but not service privileges, only the service should be filtered
 	t.Run("no-service-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
@@ -1268,7 +1305,7 @@ func TestACL_Enterprise_filterNodeServices(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("wrong-ns", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
@@ -1283,7 +1320,7 @@ func TestACL_Enterprise_filterNodeServices(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("not-filtered", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
@@ -1352,7 +1389,7 @@ func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
 	// has service but not node privileges - whole thing should be nullified
 	t.Run("no-node-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
@@ -1364,7 +1401,7 @@ func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
 	// has node but not service privileges, only the service should be filtered
 	t.Run("no-service-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
@@ -1376,7 +1413,7 @@ func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("wrong-ns", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
@@ -1388,7 +1425,7 @@ func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("not-filtered", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
@@ -1456,7 +1493,7 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 	// has service but not node privileges - whole thing should be nullified
 	t.Run("no-node-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, false, true), "foo", aclConfig)
@@ -1468,7 +1505,7 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 	// has node but not service privileges, only the service should be filtered
 	t.Run("no-service-privs", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, false), "foo", aclConfig)
@@ -1482,7 +1519,7 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("wrong-ns", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "bar", aclConfig)
@@ -1497,7 +1534,7 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 	// has service & node privs but in the wrong namespace
 	t.Run("not-filtered", func(t *testing.T) {
 		logger := testutil.Logger(t)
-		aclConfig := newACLConfig(logger)
+		aclConfig := newACLConfig(nil, logger)
 		defer aclConfig.Close()
 
 		filt := buildACLFilter(t, rules(t, true, true), "foo", aclConfig)
@@ -1801,7 +1838,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 
 		t.Run(name, func(t *testing.T) {
 			logger := testutil.Logger(t)
-			aclConfig := newACLConfig(logger)
+			aclConfig := newACLConfig(nil, logger)
 			defer aclConfig.Close()
 
 			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
@@ -1968,7 +2005,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 
 		t.Run(name, func(t *testing.T) {
 			logger := testutil.Logger(t)
-			aclConfig := newACLConfig(logger)
+			aclConfig := newACLConfig(nil, logger)
 			defer aclConfig.Close()
 
 			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
@@ -1981,7 +2018,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 
 func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 	logger := testutil.Logger(t)
-	aclConfig := newACLConfig(logger)
+	aclConfig := newACLConfig(nil, logger)
 	defer aclConfig.Close()
 
 	svcAuthz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
@@ -2038,7 +2075,7 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 
 func TestACL_Enterprise_servicePreApply(t *testing.T) {
 	logger := testutil.Logger(t)
-	aclConfig := newACLConfig(logger)
+	aclConfig := newACLConfig(nil, logger)
 	defer aclConfig.Close()
 
 	authz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)

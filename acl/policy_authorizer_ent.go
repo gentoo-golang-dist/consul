@@ -1285,7 +1285,7 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 		}
 	}
 
-	if p.config.LocalPartition == ctx.Partition {
+	if p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
 		return Default
 	}
 
@@ -1296,15 +1296,16 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 
 	// If the token's partition is non-default and the service has been exported to it,
 	// verify we have service:write to any service in the partition.
+	wildcardNS := &AuthorizerContext{Namespace: WildcardName}
 	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
 		exactAuthz, prefixAuthz = p.getPartitionAuthorizers(p.config.LocalPartition)
 		if exactAuthz != nil {
-			if decision := exactAuthz.ServiceWriteAny(nil); decision != Default {
+			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision != Default {
 				return decision
 			}
 		}
 		if prefixAuthz != nil {
-			if decision := prefixAuthz.ServiceWriteAny(nil); decision != Default {
+			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision != Default {
 				return decision
 			}
 		}
@@ -1318,12 +1319,12 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	for _, d := range p.config.PartitionExportInfo.DownstreamPartitions(name, ctx) {
 		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
 		if exactAuthz != nil {
-			if decision := exactAuthz.ServiceWriteAny(ctx); decision == Allow {
+			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
 				return decision
 			}
 		}
 		if prefixAuthz != nil {
-			if decision := prefixAuthz.ServiceWriteAny(ctx); decision == Allow {
+			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
 				return decision
 			}
 		}
