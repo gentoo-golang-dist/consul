@@ -33,12 +33,17 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 		overrideGoldenName string
 	}{
 		{
-			name:   "enterprise-simple-namespaced",
-			create: proxycfg.TestConfigSnapshot_Enterprise,
+			name:   "enterprise-mesh-gateway-namespaced",
+			create: proxycfg.TestConfigSnapshotMeshGateway_Namespaces,
 		},
 		{
-			name:   "enterprise-mesh-gateway",
-			create: proxycfg.TestConfigSnapshotMeshGateway_Enterprise,
+			name:   "enterprise-mesh-gateway-partitioned",
+			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
+			setup:  nil,
+		},
+		{
+			name:   "enterprise-simple-namespaced",
+			create: proxycfg.TestConfigSnapshot_Enterprise,
 		},
 		{
 			name:   "enterprise-proxy-cross-partition-mgw",
