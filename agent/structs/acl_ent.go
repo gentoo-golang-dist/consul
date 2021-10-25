@@ -297,10 +297,6 @@ func (id *MSPTokenIdentity) RoleIDs() []string {
 	return nil
 }
 
-func (id *MSPTokenIdentity) EmbeddedPolicy() *ACLPolicy {
-	return nil
-}
-
 func (id *MSPTokenIdentity) ServiceIdentityList() []*ACLServiceIdentity {
 	return nil
 }

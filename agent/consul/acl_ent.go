@@ -113,10 +113,6 @@ func (n *namespaceACLIdentity) RoleIDs() []string {
 	return ids
 }
 
-func (n *namespaceACLIdentity) EmbeddedPolicy() *structs.ACLPolicy {
-	return nil
-}
-
 func (n *namespaceACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdentity {
 	return nil
 }
@@ -156,10 +152,6 @@ func (n *serviceProviderACLIdentity) PolicyIDs() []string {
 }
 
 func (n *serviceProviderACLIdentity) RoleIDs() []string {
-	return nil
-}
-
-func (n *serviceProviderACLIdentity) EmbeddedPolicy() *structs.ACLPolicy {
 	return nil
 }
 
