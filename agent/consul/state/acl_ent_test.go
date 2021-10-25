@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -1653,7 +1654,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			EnterpriseMeta: barMeta,
 		}
 
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Namespace \"bar\" does not exist")
 	})
@@ -1673,7 +1674,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			},
 			EnterpriseMeta: defaultMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
+		require.NoError(t, s.ACLTokenSet(200, token))
 
 		token = &structs.ACLToken{
 			SecretID:   "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
@@ -1686,7 +1687,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			EnterpriseMeta: fooMeta,
 		}
 
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Changing an ACL token's namespace is not permitted")
 	})
@@ -1709,7 +1710,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
+		require.NoError(t, s.ACLTokenSet(200, token))
 
 		// retrieval by id shouldn't need a namespace
 		idx, rtoken, err := s.ACLTokenGetBySecret(nil, secret, nil)
@@ -1774,7 +1775,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
+		require.NoError(t, s.ACLTokenSet(200, token))
 
 		token = &structs.ACLToken{
 			SecretID:   secret2,
@@ -1788,7 +1789,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			Local:          true,
 			EnterpriseMeta: defaultMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(300, token, false))
+		require.NoError(t, s.ACLTokenSet(300, token))
 
 		require.NoError(t, s.ACLTokenDeleteByAccessor(400, accessor1, &fooMeta))
 		// ensure its gone - use nil for ent meta to retrieve from any namespace
@@ -1957,7 +1958,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		var maxIdx uint64
 		for i, token := range tokens {
 			idx := baseIdx + uint64(i)
-			require.NoError(t, s.ACLTokenSet(idx, token, false))
+			require.NoError(t, s.ACLTokenSet(idx, token))
 			maxIndices[token.NamespaceOrDefault()] = idx
 			maxIdx = idx
 		}
@@ -2117,7 +2118,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such policy with ID")
 	})
@@ -2149,7 +2150,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such role with ID")
 	})
@@ -2178,7 +2179,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 			ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{AuthMethodNamespace: "foo"},
 			EnterpriseMeta:              fooMeta,
 		}
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such auth method with Name")
 
@@ -2225,7 +2226,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			EnterpriseMeta: barMeta,
 		}
 
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Partition \"team-bar\" does not exist")
 	})
@@ -2245,7 +2246,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			},
 			EnterpriseMeta: defaultMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
+		require.NoError(t, s.ACLTokenSet(200, token))
 
 		token = &structs.ACLToken{
 			SecretID:   "a381d2d6-5953-48d1-8df7-44cfb982e6b8",
@@ -2258,7 +2259,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			EnterpriseMeta: fooMeta,
 		}
 
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Changing an ACL token's partition is not permitted")
 	})
@@ -2281,7 +2282,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
+		require.NoError(t, s.ACLTokenSet(200, token))
 
 		// retrieval by id shouldn't need a namespace
 		idx, rtoken, err := s.ACLTokenGetBySecret(nil, secret, nil)
@@ -2346,7 +2347,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(200, token, false))
+		require.NoError(t, s.ACLTokenSet(200, token))
 
 		token = &structs.ACLToken{
 			SecretID:   secret2,
@@ -2360,7 +2361,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			Local:          true,
 			EnterpriseMeta: defaultMeta,
 		}
-		require.NoError(t, s.ACLTokenSet(300, token, false))
+		require.NoError(t, s.ACLTokenSet(300, token))
 
 		require.NoError(t, s.ACLTokenDeleteByAccessor(400, accessor1, &fooMeta))
 		// ensure its gone - use nil for ent meta to retrieve from any namespace
@@ -2529,7 +2530,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		var maxIdx uint64
 		for i, token := range tokens {
 			idx := baseIdx + uint64(i)
-			err := s.ACLTokenSet(idx, token, false)
+			err := s.ACLTokenSet(idx, token)
 			require.NoError(t, err)
 			maxIndices[token.PartitionOrDefault()] = idx
 			maxIdx = idx
@@ -2683,7 +2684,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such policy with ID")
 	})
@@ -2715,7 +2716,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			},
 			EnterpriseMeta: fooMeta,
 		}
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such role with ID")
 	})
@@ -2744,7 +2745,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			ACLAuthMethodEnterpriseMeta: structs.ACLAuthMethodEnterpriseMeta{AuthMethodNamespace: "foo"},
 			EnterpriseMeta:              fooMeta,
 		}
-		err := s.ACLTokenSet(200, token, false)
+		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such auth method with Name")
 

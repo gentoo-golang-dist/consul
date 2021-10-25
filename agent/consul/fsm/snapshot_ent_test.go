@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package fsm
@@ -40,13 +41,13 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 		AccessorID:     "feda355f-54bb-4287-8b33-dd0b70101905",
 		SecretID:       "87fa5749-2479-4332-8c51-283cc0ca6ac1",
 		EnterpriseMeta: fooMeta,
-	}, false))
+	}))
 
 	require.NoError(t, fsm.state.ACLTokenSet(26, &structs.ACLToken{
 		AccessorID:     "4f5884ae-a8bf-4204-901b-5ec3d4829494",
 		SecretID:       "81e8132c-5402-4df1-b8a7-5a1a1ba1cbb2",
 		EnterpriseMeta: barMeta,
-	}, false))
+	}))
 
 	// insert acl roles
 	require.NoError(t, fsm.state.ACLRoleSet(26, &structs.ACLRole{

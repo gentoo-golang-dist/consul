@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -367,7 +368,7 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 	req := pbnamespace.NamespaceReadRequest{
 		Name:             namespace,
 		Partition:        partition,
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter(false)},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter()},
 		QueryOptions:     pbcommon.QueryOptions{Token: token},
 	}
 
