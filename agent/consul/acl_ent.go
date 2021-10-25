@@ -73,11 +73,11 @@ type partitionInfo struct {
 func (p *partitionInfo) DownstreamPartitions(service string, ctx *acl.AuthorizerContext) []string {
 	state := p.stateFunc()
 	entMeta := structs.DefaultEnterpriseMetaInPartition(ctx.Partition)
-	_, conf, err := state.ConfigEntry(nil, structs.ServiceExports, ctx.Partition, entMeta)
+	_, conf, err := state.ConfigEntry(nil, structs.PartitionExports, ctx.Partition, entMeta)
 	if err != nil || conf == nil {
 		return []string{}
 	}
-	exports := conf.(*structs.ServiceExportsConfigEntry)
+	exports := conf.(*structs.PartitionExportsConfigEntry)
 
 	var downstreams []string
 	for _, export := range exports.Services {
