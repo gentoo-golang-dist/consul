@@ -159,7 +159,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 
 	t.Run("no name", func(t *testing.T) {
 		req := structs.ServiceSpecificRequest{
-			// ServiceName:    "api",
+			ServiceName:    "",
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
@@ -171,9 +171,9 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 
 	t.Run("no partition", func(t *testing.T) {
 		req := structs.ServiceSpecificRequest{
-			ServiceName: "api",
-			// EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
-			QueryOptions: structs.QueryOptions{Token: token.SecretID},
+			ServiceName:    "api",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: ""},
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 
 		var reply structs.IndexedPartitionNames
@@ -185,7 +185,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 		req := structs.ServiceSpecificRequest{
 			ServiceName:    "api",
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
-			// QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+			QueryOptions:   structs.QueryOptions{Token: ""},
 		}
 
 		var reply structs.IndexedPartitionNames
