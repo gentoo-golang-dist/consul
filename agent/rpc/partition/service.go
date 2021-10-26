@@ -10,16 +10,21 @@ import (
 
 	"github.com/armon/go-metrics"
 	"github.com/gogo/protobuf/types"
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"google.golang.org/grpc"
 
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+)
+
+var (
+	errFeatureNotAvailable = fmt.Errorf("admin partitions are not available until all servers in the datacenter support the feature")
+	errNotPrimaryDC        = fmt.Errorf("admin partitions are only available in the primary datacenter")
 )
 
 // Service implements pbpartition.PartitionService to provide RPC operations for managing
@@ -37,6 +42,9 @@ type Backend interface {
 	// FeatureCheck will also log a warning, so in some cases the error can be
 	// ignored if the desire is to simply log a warning.
 	FeatureCheck(features license.Features) error
+
+	// InPrimaryDatacenter checks if the current server is in the PrimaryDatacenter.
+	InPrimaryDatacenter() bool
 
 	// ServersSupportPartitions returns true if all servers have been upgraded and
 	// can accept writes for Partitions.
@@ -106,8 +114,6 @@ func (s *Service) Read(
 	return &pbpartition.PartitionResponse{Partition: partition}, nil
 }
 
-var errFeatureNotAvailable = fmt.Errorf("admin partitions are not available until all servers in the datacenter support the feature")
-
 func (s *Service) Write(
 	ctx context.Context,
 	req *pbpartition.PartitionWriteRequest,
@@ -131,6 +137,10 @@ func (s *Service) Write(
 	}
 
 	defer metrics.MeasureSince([]string{"admin-partition", "write"}, time.Now())
+
+	if !s.Backend.InPrimaryDatacenter() {
+		return nil, errNotPrimaryDC
+	}
 
 	// ensure all Partition names are lower case
 	req.Partition.Name = strings.ToLower(req.Partition.Name)

@@ -6,6 +6,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul-licensing/license"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
@@ -50,6 +51,10 @@ func (b *partitionBackend) ServersSupportPartitions() bool {
 		featureName: "partitions",
 		featureFlag: gossipFeatureFlagAdminPartitions,
 	}, &b.supported, false)
+}
+
+func (b *partitionBackend) InPrimaryDatacenter() bool {
+	return b.srv.InACLDatacenter()
 }
 
 func (b *partitionBackend) Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error) {

@@ -76,6 +76,27 @@ func TestService_IntegrationWithBackend_Write(t *testing.T) {
 	require.Equal(t, partition.Description, "updated")
 }
 
+func TestService_IntegrationWithBackend_Write_NonPrimary(t *testing.T) {
+	s2 := newTestServer(t, func(c *consul.Config) {
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc1"
+	})
+	client2 := pbpartition.NewPartitionServiceClient(s2.ClientConn(t))
+
+	req2 := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name:        "foo",
+			Description: "updated",
+		},
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	_, err := client2.Write(ctx, &req2)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "admin partitions are only available in the primary datacenter")
+}
+
 func TestService_IntegrationWithBackend_Delete(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -311,7 +332,7 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 	}
 
 	// Apply config to copied fields because many tests only set the old
-	//values.
+	// values.
 	conf.ACLResolverSettings.ACLsEnabled = conf.ACLsEnabled
 	conf.ACLResolverSettings.NodeName = conf.NodeName
 	conf.ACLResolverSettings.Datacenter = conf.Datacenter
@@ -324,7 +345,7 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 		require.NoError(t, server.Shutdown())
 	})
 
-	testrpc.WaitForLeader(t, server.RPC, "dc1")
+	testrpc.WaitForLeader(t, server.RPC, conf.Datacenter)
 
 	backend := consul.NewPartitionBackend(server, deps.GRPCConnPool)
 	handler := &partition.Service{Backend: backend, Logger: hclog.New(nil)}
