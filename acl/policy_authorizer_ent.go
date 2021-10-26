@@ -1187,7 +1187,13 @@ func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 		}
 	}
 
-	return Default
+	if p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
+		return Default
+	}
+	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, true, ctx) {
+		return Default
+	}
+	return p.CanWriteToConsumer(name, true, ctx)
 }
 
 func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
@@ -1288,17 +1294,31 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	if p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
 		return Default
 	}
-
-	// Check the service-exports for the service's partition to see if it's been exported
-	if !serviceExportedFromPartition(p.config.EnterpriseConfig, name, ctx) {
+	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, false, ctx) {
 		return Default
 	}
+	return p.CanWriteToConsumer(name, false, ctx)
+}
 
+// Returns true if there is an export to the partition of the AuthorizerContext
+// For services we check if the given name is exported.
+// For nodes we check if any service is exported.
+func (p *partitionAuthorizer) exportedFromPartition(config EnterpriseConfig, name string, isNode bool, ctx *AuthorizerContext) bool {
+	downstreamPartitions := p.config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx)
+	for _, d := range downstreamPartitions {
+		if d == config.LocalPartition {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *partitionAuthorizer) CanWriteToConsumer(name string, isNode bool, ctx *AuthorizerContext) EnforcementDecision {
 	// If the token's partition is non-default and the service has been exported to it,
 	// verify we have service:write to any service in the partition.
 	wildcardNS := &AuthorizerContext{Namespace: WildcardName}
 	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
-		exactAuthz, prefixAuthz = p.getPartitionAuthorizers(p.config.LocalPartition)
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
 		if exactAuthz != nil {
 			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision != Default {
 				return decision
@@ -1309,14 +1329,14 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 				return decision
 			}
 		}
-
 		return Default
 	}
 
 	// The token is in the default partition, so we have to check if we have service:write for
 	// any of the partitions the service has been exported to. Tokens in the default partition are
 	// a special case, and can have permissions for any service in any partition.
-	for _, d := range p.config.PartitionExportInfo.DownstreamPartitions(name, ctx) {
+
+	for _, d := range p.config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx) {
 		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
 		if exactAuthz != nil {
 			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
@@ -1329,18 +1349,7 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 			}
 		}
 	}
-
 	return Default
-}
-
-func serviceExportedFromPartition(config EnterpriseConfig, partition string, ctx *AuthorizerContext) bool {
-	downstreamPartitions := config.PartitionExportInfo.DownstreamPartitions(partition, ctx)
-	for _, d := range downstreamPartitions {
-		if d == config.LocalPartition {
-			return true
-		}
-	}
-	return false
 }
 
 func (p *partitionAuthorizer) ServiceReadAll(ctx *AuthorizerContext) EnforcementDecision {

@@ -69,11 +69,11 @@ type partitionInfo struct {
 }
 
 // DownstreamPartitions looks up the config entry for the target partition and returns the list of
-// consuming partitions for the target service.
-func (p *partitionInfo) DownstreamPartitions(service string, ctx *acl.AuthorizerContext) []string {
-	state := p.stateFunc()
+// consuming partitions for the target service. If anyService is true, then all consuming partitions
+// are returned.
+func (p *partitionInfo) DownstreamPartitions(service string, anyService bool, ctx *acl.AuthorizerContext) []string {
 	entMeta := structs.DefaultEnterpriseMetaInPartition(ctx.Partition)
-	_, conf, err := state.ConfigEntry(nil, structs.PartitionExports, ctx.Partition, entMeta)
+	_, conf, err := p.stateFunc().ConfigEntry(nil, structs.PartitionExports, ctx.Partition, entMeta)
 	if err != nil || conf == nil {
 		return []string{}
 	}
@@ -81,14 +81,12 @@ func (p *partitionInfo) DownstreamPartitions(service string, ctx *acl.Authorizer
 
 	var downstreams []string
 	for _, export := range exports.Services {
-		if export.Name != service {
+		if !anyService && export.Name != service && export.Name != structs.WildcardSpecifier {
 			continue
 		}
-		if structs.NamespaceOrDefault(export.Namespace) != structs.NamespaceOrDefault(ctx.Namespace) &&
-			export.Namespace != structs.WildcardSpecifier {
+		if !anyService && export.Namespace != ctx.Namespace && export.Namespace != structs.WildcardSpecifier {
 			continue
 		}
-
 		for _, consumer := range export.Consumers {
 			downstreams = append(downstreams, consumer.Partition)
 		}

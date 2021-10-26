@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/proto/pbpartition"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
@@ -1153,4 +1154,86 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, existing)
 	})
+}
+
+func TestConfigEntry_ExportsACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	maybeSkipEntTest(t)
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+
+	var token string
+	// Setup:
+	// - One instance of a db service
+	// - Export db service in default partition to frontend partition
+	// - Frontend partition
+	// - Token with api service identity in frontend partition
+	{
+		regReq := structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "foo",
+			Address:    "127.0.0.1",
+			Service: &structs.NodeService{
+				ID:      "db",
+				Service: "db",
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		var out struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &regReq, &out))
+
+		cfgReq := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.PartitionExportsConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{
+					{
+						Name:      "db",
+						Namespace: "default",
+						Consumers: []structs.ServiceConsumer{
+							{
+								Partition: "frontend",
+							},
+						},
+					},
+				},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		var cfgResp bool
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &cfgReq, &cfgResp))
+
+		apReq := pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{Name: "frontend"},
+		}
+		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &apReq)
+		require.NoError(t, err)
+		require.Nil(t, respRaw)
+
+		tt, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+			t.ServiceIdentities = []*structs.ACLServiceIdentity{
+				{ServiceName: "api"},
+			}
+			t.EnterpriseMeta = structs.EnterpriseMeta{Partition: "frontend"}
+		})
+		require.NoError(t, err)
+		token = tt.SecretID
+	}
+
+	args := structs.ServiceSpecificRequest{
+		ServiceName:    "db",
+		Datacenter:     "dc1",
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+		QueryOptions:   structs.QueryOptions{Token: token},
+	}
+	resp := structs.IndexedCheckServiceNodes{}
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &args, &resp))
+
+	// Partition export should allow reading default/default/db with service identity frontend/default/api.
+	// This requires authorizing both ServiceRead and NodeRead.
+	require.Len(t, resp.Nodes, 1)
 }

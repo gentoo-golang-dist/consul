@@ -2032,6 +2032,70 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.session:write.denied", prefix: "foo", check: checkDenySessionWrite, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 			},
 		},
+		"Node Read - Cross Partition from default": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "default",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+					"beta": {
+						"foo": {"alpha"},
+						"bar": {"default"},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "NodeReadDefault", prefix: "foo", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "NodeReadAllowed", prefix: "bar", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+			},
+		},
+		"Node Read - Cross Partition from non-default": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "alpha",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "alpha"
+				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+					"beta": {
+						"foo": {"alpha"},
+						"bar": {"default"},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "NodeReadAllowed", prefix: "foo", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "NodeReadDefault", prefix: "bar", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+			},
+		},
 		"Service Read - Cross Partition from default": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
@@ -2847,6 +2911,6 @@ type testPartitionInfo struct {
 	exportedServices map[string]map[string][]string
 }
 
-func (p *testPartitionInfo) DownstreamPartitions(service string, ctx *AuthorizerContext) []string {
+func (p *testPartitionInfo) DownstreamPartitions(service string, anyService bool, ctx *AuthorizerContext) []string {
 	return p.exportedServices[ctx.Partition][service]
 }
