@@ -3,7 +3,7 @@
 package sentinel
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"github.com/hashicorp/consul/logging"
@@ -53,7 +53,7 @@ func (se *SentinelEvaluator) Execute(policy string, enforcementLevel string, inj
 		return true
 	}
 
-	policyId := md5Hash(policy, enforcementLevel)
+	policyId := sha256Hash(policy, enforcementLevel)
 	p := se.sentinel.Policy(policyId)
 	var ps []*sentinel.Policy
 	if p.Ready() {
@@ -148,8 +148,8 @@ func (se *SentinelEvaluator) Close() {
 	se.sentinel.Close()
 }
 
-func md5Hash(policy string, enforcementLevel string) string {
-	hasher := md5.New()
+func sha256Hash(policy string, enforcementLevel string) string {
+	hasher := sha256.New()
 	hasher.Write([]byte(policy))
 	hasher.Write([]byte(enforcementLevel))
 	return hex.EncodeToString(hasher.Sum(nil))
