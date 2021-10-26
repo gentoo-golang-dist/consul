@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package agent
@@ -1411,6 +1412,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 		part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
 		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN})
 		require.NoError(t, err)
+		testrpc.WaitForLeader(t, a.RPC, "dc1")
 		return a
 	}
 	ap1Agent := makeAp1Agent()
