@@ -760,6 +760,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 			name: "partition-exports: wildcard namespace",
 			snake: `
 				kind = "partition-exports"
+				name = "foo"
 				partition = "foo"
 				services = [
 					{
@@ -775,6 +776,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 			`,
 			camel: `
 				Kind = "partition-exports"
+				Name = "foo"
 				Partition = "foo"
 				Services = [
 					{
@@ -789,6 +791,7 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 				]
 			`,
 			expect: &PartitionExportsConfigEntry{
+				Name: "foo",
 				Services: []ExportedService{
 					{
 						Name:      "web",
