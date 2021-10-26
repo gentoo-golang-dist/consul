@@ -476,6 +476,6 @@ func (r *ACLResolver) resolveLocallyManagedEnterpriseToken(token string) (struct
 	return nil, nil, false
 }
 
-func (r *ACLResolver) setEnterpriseConf(identity structs.ACLIdentity, conf *acl.Config) {
-	conf.LocalPartition = identity.EnterpriseMetadata().PartitionOrDefault()
+func setEnterpriseConf(entMeta *structs.EnterpriseMeta, conf *acl.Config) {
+	conf.LocalPartition = entMeta.PartitionOrDefault()
 }

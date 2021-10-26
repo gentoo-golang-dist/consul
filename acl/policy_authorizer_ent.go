@@ -1190,7 +1190,7 @@ func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 	if ctx == nil {
 		ctx = p.config.DefaultAuthorizerContext()
 	}
-	if p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
+	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
 		return Default
 	}
 	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, true, ctx) {
@@ -1297,7 +1297,7 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	if ctx == nil {
 		ctx = p.config.DefaultAuthorizerContext()
 	}
-	if p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
+	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
 		return Default
 	}
 	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, false, ctx) {
