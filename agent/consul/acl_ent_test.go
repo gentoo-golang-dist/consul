@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -1434,6 +1435,149 @@ func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
 		filt.filterCheckServiceNodes(&checkServiceNodes)
 		require.Len(t, checkServiceNodes, 1, "should not have filtered the check service node")
 	})
+}
+
+func TestACL_Enterprise_filterCoordinates(t *testing.T) {
+	t.Parallel()
+
+	// Create some coordinates.
+	newCoords := func() structs.Coordinates {
+		return structs.Coordinates{
+			&structs.Coordinate{
+				Node:  "node1",
+				Coord: generateRandomCoordinate(),
+			},
+			&structs.Coordinate{
+				Node:  "node2",
+				Coord: generateRandomCoordinate(),
+			},
+			&structs.Coordinate{
+				Node:      "node1",
+				Coord:     generateRandomCoordinate(),
+				Partition: "foo",
+			},
+			&structs.Coordinate{
+				Node:      "node3",
+				Coord:     generateRandomCoordinate(),
+				Partition: "foo",
+			},
+			&structs.Coordinate{
+				Node:      "node2",
+				Coord:     generateRandomCoordinate(),
+				Partition: "bar",
+			},
+			&structs.Coordinate{
+				Node:      "node4",
+				Coord:     generateRandomCoordinate(),
+				Partition: "bar",
+			},
+		}
+	}
+
+	stringify := func(coords structs.Coordinates) []string {
+		var out []string
+		for _, c := range coords {
+			out = append(out, fmt.Sprintf("%s/%s/%s", c.PartitionOrDefault(), c.Node, c.Segment))
+		}
+		sort.Strings(out)
+		return out
+	}
+
+	type testcase struct {
+		authz          acl.Authorizer
+		policy         string
+		tokenPartition string
+		expect         []string
+	}
+
+	cases := map[string]testcase{
+		"allow all": {
+			authz: acl.AllowAll(),
+			expect: []string{
+				"bar/node2/",
+				"bar/node4/",
+				"default/node1/",
+				"default/node2/",
+				"foo/node1/",
+				"foo/node3/",
+			},
+		},
+		"deny all": {
+			authz:  acl.DenyAll(),
+			expect: nil,
+		},
+		"only foo with default deny": {
+			authz:  acl.DenyAll(),
+			policy: ` partition "foo" { node_prefix "" { policy = "read" } } `,
+			expect: []string{
+				"foo/node1/",
+				"foo/node3/",
+			},
+		},
+		"only default with default deny": {
+			authz:  acl.DenyAll(),
+			policy: ` partition "default" { node_prefix "" { policy = "read" } } `,
+			expect: []string{
+				"default/node1/",
+				"default/node2/",
+			},
+		},
+		"only foo with default deny via partitioned token": {
+			authz:          acl.DenyAll(),
+			policy:         ` node_prefix "" { policy = "read" } `,
+			tokenPartition: "foo",
+			expect: []string{
+				"foo/node1/",
+				"foo/node3/",
+			},
+		},
+		"only default with default deny via partitioned token": {
+			authz:          acl.DenyAll(),
+			policy:         ` node_prefix "" { policy = "read" } `,
+			tokenPartition: "default",
+			expect: []string{
+				"default/node1/",
+				"default/node2/",
+			},
+		},
+		"only one node in a partition": {
+			authz:  acl.DenyAll(),
+			policy: ` partition "foo" { node "node3" { policy = "read" } } `,
+			expect: []string{
+				"foo/node3/",
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if tc.policy != "" {
+				aclConfig := &acl.Config{
+					WildcardName: "*",
+					EnterpriseConfig: acl.EnterpriseConfig{
+						DefaultNamespaceName:  "default",
+						WildcardNamespaceName: "*",
+						DefaultPartitionName:  "default",
+					},
+				}
+				entPolicyMeta := &acl.EnterprisePolicyMeta{
+					Partition: tc.tokenPartition,
+				}
+
+				policy, err := acl.NewPolicyFromSource(tc.policy, acl.SyntaxCurrent, aclConfig, entPolicyMeta)
+				require.NoError(t, err)
+				perms, err := acl.NewPolicyAuthorizerWithDefaults(tc.authz, []*acl.Policy{policy}, aclConfig)
+				require.NoError(t, err)
+				tc.authz = perms
+			}
+			filt := newTestACLFilter(t, tc.authz)
+
+			coords := newCoords()
+			filt.filterCoordinates(&coords)
+
+			require.Equal(t, tc.expect, stringify(coords))
+		})
+	}
 }
 
 func TestACL_Enterprise_filterNodeDump(t *testing.T) {

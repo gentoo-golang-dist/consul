@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package agent
@@ -463,4 +464,12 @@ func (a *Agent) reloadLicense(conf *config.RuntimeConfig) error {
 
 func (a *Agent) AgentEnterpriseMeta() *structs.EnterpriseMeta {
 	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(a.config.Partition))
+}
+
+func (a *Agent) ListSerfPartitions() ([]string, error) {
+	srv, ok := a.delegate.(*consul.Server)
+	if !ok {
+		return nil, fmt.Errorf("Must be a server to list serf partitions")
+	}
+	return srv.ListSerfPartitions()
 }

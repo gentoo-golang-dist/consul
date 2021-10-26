@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 )
@@ -1395,6 +1396,13 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 	_, err = upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap2", nil)
 	require.NoError(t, err)
 
+	// need to wait until server spins up the partitioned serf instance
+	retry.Run(t, func(r *retry.R) {
+		parts, err := defaultAgent.ListSerfPartitions()
+		require.NoError(r, err)
+		require.Len(r, parts, 3)
+	})
+
 	// ap1Agent is in client mode and should be limited to custom partition "part1".
 	makeAp1Agent := func() *TestAgent {
 		a := NewTestAgent(t, fmt.Sprintf(`
@@ -1410,7 +1418,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 			}
  		`, TestDefaultAgentMasterToken))
 		part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
-		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN}, nil)
+		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
 		require.NoError(t, err)
 		testrpc.WaitForLeader(t, a.RPC, "dc1")
 		return a
