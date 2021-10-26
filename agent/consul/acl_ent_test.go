@@ -1126,6 +1126,7 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 			},
 			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("bar"),
 		}
+		require.NoError(t, conf.Normalize())
 		require.NoError(t, store.EnsureConfigEntry(1, &conf))
 
 		filt := buildACLFilter(t, `partition "foo" {
