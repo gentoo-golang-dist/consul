@@ -213,7 +213,7 @@ func (a *Agent) startLicenseSync() error {
 	err := a.routineManager.Start(agentCtx, licenseSyncRoutineName, func(ctx context.Context) error {
 		return a.baseDeps.AutoConfig.RunLicenseSync(ctx, func() int {
 			if a.delegate != nil {
-				return len(a.LANMembers())
+				return len(a.LANMembersInAgentPartition())
 			}
 			// while this is probably very inaccurate we should not really ever
 			// hit this case. If we do it is because we failed to create the
@@ -456,6 +456,6 @@ func (a *Agent) reloadLicense(conf *config.RuntimeConfig) error {
 	return a.startLicenseSync()
 }
 
-func (a *Agent) agentEnterpriseMeta() *structs.EnterpriseMeta {
+func (a *Agent) AgentEnterpriseMeta() *structs.EnterpriseMeta {
 	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(a.config.Partition))
 }

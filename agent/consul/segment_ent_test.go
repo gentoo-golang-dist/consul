@@ -189,7 +189,7 @@ func TestSegment_Server_Leave(t *testing.T) {
 	})
 	defer os.RemoveAll(dir4)
 	defer c1.Shutdown()
-	if _, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}); err != nil {
+	if _, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -212,19 +212,22 @@ func TestSegment_Server_Leave(t *testing.T) {
 		return out
 	}
 
+	allSegFilter := LANMemberFilter{AllSegments: true}
+	alphaSegFilter := LANMemberFilter{Segment: "alpha"}
+
 	retry.Run(t, func(r *retry.R) {
-		m1, err := s1.LANMembersAllSegments()
+		m1, err := s1.LANMembers(allSegFilter)
 		require.NoError(r, err)
-		m2, err := s2.LANMembersAllSegments()
+		m2, err := s2.LANMembers(allSegFilter)
 		require.NoError(r, err)
-		m3, err := s3.LANMembersAllSegments()
+		m3, err := s3.LANMembers(allSegFilter)
 		require.NoError(r, err)
 
-		segM1, err := s1.LANSegmentMembers("alpha")
+		segM1, err := s1.LANMembers(alphaSegFilter)
 		require.NoError(r, err)
-		segM2, err := s2.LANSegmentMembers("alpha")
+		segM2, err := s2.LANMembers(alphaSegFilter)
 		require.NoError(r, err)
-		segM3, err := s3.LANSegmentMembers("alpha")
+		segM3, err := s3.LANMembers(alphaSegFilter)
 		require.NoError(r, err)
 
 		assert.Equal(r, 4, len(keepAlive(m1)))
@@ -234,21 +237,21 @@ func TestSegment_Server_Leave(t *testing.T) {
 		assert.Equal(r, 4, len(keepAlive(segM1)))
 		assert.Equal(r, 4, len(keepAlive(segM2)))
 		assert.Equal(r, 4, len(keepAlive(segM3)))
-		assert.Equal(r, 4, len(keepAlive(c1.LANMembers())))
+		assert.Equal(r, 4, len(keepAlive(c1.LANMembersInAgentPartition())))
 	})
 
 	// now have one of the servers leave
 	require.NoError(t, s3.Leave())
 
 	retry.Run(t, func(r *retry.R) {
-		m1, err := s1.LANMembersAllSegments()
+		m1, err := s1.LANMembers(allSegFilter)
 		require.NoError(r, err)
-		m2, err := s2.LANMembersAllSegments()
+		m2, err := s2.LANMembers(allSegFilter)
 		require.NoError(r, err)
 
-		segM1, err := s1.LANSegmentMembers("alpha")
+		segM1, err := s1.LANMembers(alphaSegFilter)
 		require.NoError(r, err)
-		segM2, err := s2.LANSegmentMembers("alpha")
+		segM2, err := s2.LANMembers(alphaSegFilter)
 		require.NoError(r, err)
 
 		assert.Equal(r, 3, len(keepAlive(m1)))
@@ -256,7 +259,7 @@ func TestSegment_Server_Leave(t *testing.T) {
 
 		assert.Equal(r, 3, len(keepAlive(segM1)))
 		assert.Equal(r, 3, len(keepAlive(segM2)))
-		assert.Equal(r, 3, len(keepAlive(c1.LANMembers())))
+		assert.Equal(r, 3, len(keepAlive(c1.LANMembersInAgentPartition())))
 	})
 }
 
@@ -301,7 +304,7 @@ func TestSegment_Reconcile(t *testing.T) {
 	})
 	defer os.RemoveAll(dir4)
 	defer c1.Shutdown()
-	if _, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}); err != nil {
+	if _, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -315,11 +318,11 @@ func TestSegment_Reconcile(t *testing.T) {
 	testrpc.WaitForLeader(t, s3.RPC, "dc1")
 
 	retry.Run(t, func(r *retry.R) {
-		m1, err := s1.LANMembersAllSegments()
+		m1, err := s1.LANMembers(LANMemberFilter{AllSegments: true})
 		require.NoError(r, err)
-		m2, err := s2.LANMembersAllSegments()
+		m2, err := s2.LANMembers(LANMemberFilter{AllSegments: true})
 		require.NoError(r, err)
-		m3, err := s3.LANMembersAllSegments()
+		m3, err := s3.LANMembers(LANMemberFilter{AllSegments: true})
 		require.NoError(r, err)
 
 		assert.Equal(r, 4, len(m1))
@@ -359,7 +362,7 @@ func TestSegment_Reconcile(t *testing.T) {
 	})
 	defer os.RemoveAll(dir5)
 	defer c2.Shutdown()
-	if _, err := c2.JoinLAN([]string{s1.LANSegmentAddr("")}); err != nil {
+	if _, err := c2.JoinLAN([]string{s1.LANSegmentAddr("")}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

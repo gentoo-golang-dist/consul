@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/sdk/freeport"
-	"github.com/mitchellh/cli"
 )
 
 func TestSegment_Members(t *testing.T) {
@@ -120,7 +121,7 @@ func TestSegment_Members(t *testing.T) {
 	a2 := agent.NewTestAgent(t, clientHclConfig)
 	defer a2.Shutdown()
 
-	_, err := a2.JoinLAN([]string{a1.SegmentAddr("alpha")})
+	_, err := a2.JoinLAN([]string{a1.SegmentAddr("alpha")}, nil)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

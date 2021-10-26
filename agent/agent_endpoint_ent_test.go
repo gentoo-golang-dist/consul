@@ -1410,7 +1410,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 			}
  		`, TestDefaultAgentMasterToken))
 		part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
-		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN})
+		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN}, nil)
 		require.NoError(t, err)
 		testrpc.WaitForLeader(t, a.RPC, "dc1")
 		return a

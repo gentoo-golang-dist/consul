@@ -291,7 +291,7 @@ func TestSegment_UpdateACLAdvertisement(t *testing.T) {
 	})
 	defer os.RemoveAll(dir2)
 	defer c1.Shutdown()
-	_, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")})
+	_, err := c1.JoinLAN([]string{s1.LANSegmentAddr("alpha")}, nil)
 	require.NoError(t, err)
 
 	// Make sure the client gets registered.

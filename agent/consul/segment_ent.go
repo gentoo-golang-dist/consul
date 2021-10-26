@@ -23,35 +23,6 @@ const serfLANSegmentSnapshot = "serf/local-segment-%s.snapshot"
 
 var SegmentOSSSummaries []prometheus.SummaryDefinition
 
-// LANMembersAllSegments returns members from all segments.
-func (s *Server) LANMembersAllSegments() ([]serf.Member, error) {
-	members := s.LANMembers()
-	for _, segment := range s.segmentLAN {
-		for _, member := range segment.Members() {
-			// Only add servers from the default segment so they
-			// don't show up multiple times.
-			if ok, _ := metadata.IsConsulServer(member); ok {
-				continue
-			}
-			members = append(members, member)
-		}
-	}
-	return members, nil
-}
-
-// LANSegmentMembers is used to return the members of the given LAN segment.
-func (s *Server) LANSegmentMembers(name string) ([]serf.Member, error) {
-	if name == "" {
-		return s.LANMembers(), nil
-	}
-
-	if segment, ok := s.segmentLAN[name]; ok {
-		return segment.Members(), nil
-	}
-
-	return nil, fmt.Errorf("segment %q not found", name)
-}
-
 // LANSegmentAddr is used to return the address used for the given LAN segment.
 func (s *Server) LANSegmentAddr(name string) string {
 	for _, segment := range s.config.Segments {
@@ -202,12 +173,12 @@ func (s *Server) reconcile() (err error) {
 	defer metrics.MeasureSince([]string{"leader", "reconcile"}, time.Now())
 
 	// This version reconciles across all the segments, unlike the OSS
-	// version. Note that LANMembersAllSegments *won't* return the
+	// version. Note that lanPoolAllMembers *won't* return the
 	// servers multiple times (only for the default segment), so this should
 	// be robust to spurious server events in other segments.
 	//
 	// NOTE: this should cover all nodes in all partitions as well.
-	members, err := s.LANMembersAllSegments()
+	members, err := s.lanPoolAllMembers()
 	if err != nil {
 		return err
 	}

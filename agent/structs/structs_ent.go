@@ -88,6 +88,18 @@ func (m *EnterpriseMeta) PartitionOrDefault() string {
 	return strings.ToLower(m.Partition)
 }
 
+func EqualPartitions(a, b string) bool {
+	if IsDefaultPartition(a) && IsDefaultPartition(b) {
+		return true
+	}
+
+	return strings.EqualFold(a, b)
+}
+
+func IsDefaultPartition(partition string) bool {
+	return partition == "" || strings.EqualFold(partition, acl.DefaultPartitionName)
+}
+
 func PartitionOrDefault(partition string) string {
 	if partition == "" {
 		return acl.DefaultPartitionName

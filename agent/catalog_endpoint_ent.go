@@ -13,5 +13,5 @@ func (s *HTTPHandlers) nodeMetricsLabels() []metrics.Label {
 
 // nodePartition returns the node partition of the agent or default
 func (s *HTTPHandlers) nodePartition() string {
-	return s.agent.agentEnterpriseMeta().PartitionOrDefault()
+	return s.agent.AgentEnterpriseMeta().PartitionOrDefault()
 }
