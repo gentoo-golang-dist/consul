@@ -14,6 +14,8 @@ import (
 	"github.com/hashicorp/consul/logging"
 )
 
+const exportingPartitionsWatchID = "exporting-partitions"
+
 func (s *handlerMeshGateway) initializeEntWatches(ctx context.Context) error {
 	err := s.cache.Notify(ctx, cachetype.ExportingPartitionsName, &structs.ServiceSpecificRequest{
 		Datacenter:     s.source.Datacenter,
