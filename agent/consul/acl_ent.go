@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -113,10 +114,6 @@ func (n *namespaceACLIdentity) RoleIDs() []string {
 	return ids
 }
 
-func (n *namespaceACLIdentity) EmbeddedPolicy() *structs.ACLPolicy {
-	return nil
-}
-
 func (n *namespaceACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdentity {
 	return nil
 }
@@ -156,10 +153,6 @@ func (n *serviceProviderACLIdentity) PolicyIDs() []string {
 }
 
 func (n *serviceProviderACLIdentity) RoleIDs() []string {
-	return nil
-}
-
-func (n *serviceProviderACLIdentity) EmbeddedPolicy() *structs.ACLPolicy {
 	return nil
 }
 
@@ -375,7 +368,7 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 	req := pbnamespace.NamespaceReadRequest{
 		Name:             namespace,
 		Partition:        partition,
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter(false)},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter()},
 		QueryOptions:     pbcommon.QueryOptions{Token: token},
 	}
 
