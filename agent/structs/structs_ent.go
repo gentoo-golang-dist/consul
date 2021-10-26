@@ -560,3 +560,8 @@ func (s *ServiceNode) NodeIdentity() Identity {
 		},
 	}
 }
+
+type IndexedPartitionNames struct {
+	Partitions []string
+	QueryMeta
+}
