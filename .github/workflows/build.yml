@@ -21,12 +21,13 @@ jobs:
       - name: get product version
         id: get-product-version
         run: |
-          IFS="-"; OUTPUT=$(build-support/scripts/version.sh -r);
-          read -a V <<< "$OUTPUT"; unset IFS;
+          CONSUL_VERSION=$(build-support/scripts/version.sh -r)
 
-          VERSION=${V[0]}
-          PREREL_VERSION=${V[1]}
+          ## TODO: This assumes `make version` outputs 1.1.1+ent-prerel
+          IFS="+" read VERSION _other <<< "$CONSUL_VERSION"
+          IFS="-" read _other PREREL_VERSION <<< "$CONSUL_VERSION"
 
+          # The +ent/+prem/+pro portion of the version will be handled as part of the build matrix
           echo "::set-output name=product-version::${VERSION}-${PREREL_VERSION}"
           echo "::set-output name=pre-version::${PREREL_VERSION}"
           echo "::set-output name=pkg-version::${VERSION}"
@@ -61,18 +62,36 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17", goos: "linux", goarch: "386"}
-          - {go: "1.17", goos: "linux", goarch: "amd64"}
-          - {go: "1.17", goos: "linux", goarch: "arm"}
-          - {go: "1.17", goos: "linux", goarch: "arm64"}
-          - {go: "1.17", goos: "freebsd", goarch: "386"}
-          - {go: "1.17", goos: "freebsd", goarch: "amd64"}
-          - {go: "1.17", goos: "windows", goarch: "386"}
-          - {go: "1.17", goos: "windows", goarch: "amd64"}
-          - {go: "1.17", goos: "solaris", goarch: "amd64"}
+          - {go: "1.17", goos: "linux", goarch: "386", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "linux", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "linux", goarch: "arm", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "linux", goarch: "arm64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "freebsd", goarch: "386", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "freebsd", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "windows", goarch: "386", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "windows", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "solaris", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17", goos: "linux", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "linux", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "linux", goarch: "arm", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "linux", goarch: "arm64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "freebsd", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "windows", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "windows", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "solaris", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "linux", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "linux", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "linux", goarch: "arm", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "linux", goarch: "arm64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "freebsd", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "windows", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "windows", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17", goos: "solaris", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.variant }} build
     steps:
       - uses: actions/checkout@v2
 
@@ -80,6 +99,9 @@ jobs:
         uses: actions/setup-go@v2
         with:
           go-version: ${{ matrix.go }}
+
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
 
       - name: Install project dependencies
         run: |
@@ -116,16 +138,16 @@ jobs:
           GOLDFLAGS: "${{needs.get-product-version.outputs.shared-ldflags}}"
         run: |
           mkdir dist out
-          go build -ldflags="$GOLDFLAGS" -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
+          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
       - name: Package
-        if: ${{ matrix.goos == 'linux' }}
+        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
         uses: hashicorp/actions-packaging-linux@v1
         with:
           name: ${{ github.event.repository.name }}
@@ -144,19 +166,19 @@ jobs:
           postremove: ".release/linux/postremove"
 
       - name: Set Package Names
-        if: ${{ matrix.goos == 'linux' }}
+        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
         run: |
           echo "RPM_PACKAGE=$(basename out/*.rpm)" >> $GITHUB_ENV
           echo "DEB_PACKAGE=$(basename out/*.deb)" >> $GITHUB_ENV
 
       - uses: actions/upload-artifact@v2
-        if: ${{ matrix.goos == 'linux' }}
+        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
         with:
           name: ${{ env.RPM_PACKAGE }}
           path: out/${{ env.RPM_PACKAGE }}
 
       - uses: actions/upload-artifact@v2
-        if: ${{ matrix.goos == 'linux' }}
+        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
         with:
           name: ${{ env.DEB_PACKAGE }}
           path: out/${{ env.DEB_PACKAGE }}
@@ -166,9 +188,10 @@ jobs:
     runs-on: macos-latest
     strategy:
       matrix:
-        goos: [ darwin ]
-        goarch: [ "amd64" ]
-        go: [ "1.17" ]
+        include:
+          - {go: "1.17", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
+          - {go: "1.17", goos: "darwin", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17", goos: "darwin", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
@@ -179,6 +202,9 @@ jobs:
         uses: actions/setup-go@v2
         with:
           go-version: ${{ matrix.go }}
+
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
 
       - name: Install project dependencies
         run: |
@@ -214,13 +240,13 @@ jobs:
           GOLDFLAGS: "${{ needs.get-product-version.outputs.shared-ldflags }}"
         run: |
           mkdir dist out
-          go build -ldflags="$GOLDFLAGS" -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
+          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
   build-docker:
     name: Docker ${{ matrix.arch }} build
@@ -233,7 +259,7 @@ jobs:
         arch: ["arm", "arm64", "386", "amd64"]
     env:
       repo: ${{github.event.repository.name}}
-      version: ${{needs.get-product-version.outputs.product-version}}
+      version: ${{needs.get-product-version.outputs.pkg-version}}+ent-${{needs.get-product-version.outputs.pre-version}}
 
     steps:
       - uses: actions/checkout@v2
