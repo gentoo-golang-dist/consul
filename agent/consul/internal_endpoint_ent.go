@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -17,6 +18,46 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 )
+
+// Exporting partitions returns the list of partition names that define the given partition as
+// a consumer via partition-exports.
+func (m *Internal) ExportingPartitions(args *structs.ServiceSpecificRequest, reply *structs.IndexedPartitionNames) error {
+	if done, err := m.srv.ForwardRPC("Internal.ExportingPartitions", args, reply); done {
+		return err
+	}
+	if err := m.srv.ensurePartitionsLicensed(); err != nil {
+		return err
+	}
+	if args.ServiceName == "" {
+		return fmt.Errorf("Must provide a service name")
+	}
+	if args.EnterpriseMeta.Partition == "" {
+		return fmt.Errorf("Must provide a partition name")
+	}
+
+	var authzContext acl.AuthorizerContext
+	authz, err := m.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, &authzContext)
+	if err != nil {
+		return err
+	}
+	if authz.ServiceWrite(args.ServiceName, &authzContext) != acl.Allow {
+		return acl.ErrPermissionDenied
+	}
+
+	return m.srv.blockingQuery(
+		&args.QueryOptions,
+		&reply.QueryMeta,
+		func(ws memdb.WatchSet, state *state.Store) error {
+			index, partitions, err := state.ExportingPartitions(ws, args.Partition)
+			if err != nil {
+				return err
+			}
+
+			reply.Index = index
+			reply.Partitions = partitions
+			return nil
+		})
+}
 
 // OIDCAuthMethods is an unauthenticated request to list available auth methods.
 func (m *Internal) OIDCAuthMethods(args *structs.DCSpecificRequest,

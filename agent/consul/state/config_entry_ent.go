@@ -125,7 +125,7 @@ func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
 	}
 
 	if (c.GetKind() == structs.ProxyDefaults ||
-		c.GetKind() == structs.ServiceExports ||
+		c.GetKind() == structs.PartitionExports ||
 		c.GetKind() == structs.MeshConfig) &&
 		ei.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return nil, fmt.Errorf("%q must be in the default namespace", c.GetKind())
@@ -236,6 +236,55 @@ func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.E
 		}
 	}
 	return results
+}
+
+// Exporting partitions returns the list of partition names that define the given partition as
+// a consumer via partition-exports.
+func (s *Store) ExportingPartitions(ws memdb.WatchSet, partition string) (uint64, []string, error) {
+	tx := s.db.ReadTxn()
+	defer tx.Abort()
+
+	return exportingPartitionsTxn(tx, ws, partition)
+}
+
+func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, []string, error) {
+	_, allPartitions, err := partitionListTxn(tx, ws)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed to list partitions: %v", err)
+	}
+
+	var maxIdx uint64
+	var resp []string
+	for _, part := range allPartitions {
+		if part.Name == partition {
+			continue
+		}
+
+		entMeta := structs.EnterpriseMeta{Partition: part.Name}
+		_, raw, err := configEntryTxn(tx, ws, structs.PartitionExports, part.Name, &entMeta)
+		if err != nil {
+			return 0, nil, fmt.Errorf("failed to get service exports for partition %q: %v", part.Name, err)
+		}
+		if raw == nil {
+			continue
+		}
+		entry := raw.(*structs.PartitionExportsConfigEntry)
+
+	EntryLoop:
+
+		for _, svc := range entry.Services {
+			for _, consumer := range svc.Consumers {
+				if consumer.Partition == partition {
+					if entry.ModifyIndex > maxIdx {
+						maxIdx = entry.ModifyIndex
+					}
+					resp = append(resp, entry.Partition)
+					break EntryLoop
+				}
+			}
+		}
+	}
+	return maxIdx, resp, nil
 }
 
 // Normalize the EnterpriseMeta fields. This method is required so that

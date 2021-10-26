@@ -5,9 +5,12 @@ package consul
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent/structs"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func TestInternal_InferNamespace(t *testing.T) {
@@ -130,6 +133,167 @@ func TestInternal_InferNamespace(t *testing.T) {
 		}
 
 		require.ElementsMatch(t, expected, actual)
+	})
+}
+
+func TestInternal_ExportingPartitions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	maybeSkipEntTest(t)
+
+	s := newEntACLEndpointServerInPartition(t, "ap1")
+	waitForLeaderEstablishment(t, s.srv)
+
+	policy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		policy.Rules = `service "api" { policy = "write" }`
+		policy.Partition = "ap1"
+	})
+	require.NoError(t, err)
+
+	token, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		token.Policies = []structs.ACLTokenPolicyLink{{ID: policy.ID}}
+		token.Partition = "ap1"
+	})
+	require.NoError(t, err)
+
+	t.Run("no name", func(t *testing.T) {
+		req := structs.ServiceSpecificRequest{
+			ServiceName:    "",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+
+		var reply structs.IndexedPartitionNames
+		err := msgpackrpc.CallWithCodec(s.codec, "Internal.ExportingPartitions", &req, &reply)
+		require.Error(t, err)
+	})
+
+	t.Run("no partition", func(t *testing.T) {
+		req := structs.ServiceSpecificRequest{
+			ServiceName:    "api",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: ""},
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+
+		var reply structs.IndexedPartitionNames
+		err := msgpackrpc.CallWithCodec(s.codec, "Internal.ExportingPartitions", &req, &reply)
+		require.Error(t, err)
+	})
+
+	t.Run("unauthenticated", func(t *testing.T) {
+		req := structs.ServiceSpecificRequest{
+			ServiceName:    "api",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			QueryOptions:   structs.QueryOptions{Token: ""},
+		}
+
+		var reply structs.IndexedPartitionNames
+		err = msgpackrpc.CallWithCodec(s.codec, "Internal.ExportingPartitions", &req, &reply)
+		require.True(t, acl.IsErrPermissionDenied(err))
+	})
+
+	t.Run("invalid token", func(t *testing.T) {
+		defaultPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+			policy.Rules = `service "api" { policy = "write" }`
+			policy.Partition = "default" // Different partition
+		})
+		require.NoError(t, err)
+
+		defaultToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+			token.Policies = []structs.ACLTokenPolicyLink{{ID: defaultPolicy.ID}}
+			token.Partition = "default" // Different partition
+		})
+		require.NoError(t, err)
+
+		req := structs.ServiceSpecificRequest{
+			ServiceName:    "api",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			QueryOptions:   structs.QueryOptions{Token: defaultToken.SecretID},
+		}
+
+		var reply structs.IndexedPartitionNames
+		err = msgpackrpc.CallWithCodec(s.codec, "Internal.ExportingPartitions", &req, &reply)
+		require.True(t, acl.IsErrPermissionDenied(err))
+	})
+
+	t.Run("partition exporting", func(t *testing.T) {
+		// Setup:
+		// - default partition exporting to ap1 and ap2 partitions
+		// - ap1 partition exporting to default partition
+		{
+			req := pbpartition.PartitionWriteRequest{
+				Partition: pbpartition.AdminPartition{Name: "ap2"},
+			}
+			respRaw, err := s.srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
+			require.NoError(t, err)
+			require.Nil(t, respRaw)
+
+			entries := []*structs.PartitionExportsConfigEntry{
+				{
+					Name: "ap2",
+					Services: []structs.ExportedService{
+						{
+							Name: "billing",
+							Consumers: []structs.ServiceConsumer{
+								{
+									Partition: "ap1",
+								},
+							},
+						},
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default", Partition: "ap2"},
+				},
+				{
+					Name: "default",
+					Services: []structs.ExportedService{
+						{
+							Name: "db",
+							Consumers: []structs.ServiceConsumer{
+								{
+									Partition: "ap2",
+								},
+								{
+									Partition: "ap1",
+								},
+							},
+						},
+						{
+							Name: "cache",
+							Consumers: []structs.ServiceConsumer{
+								{
+									Partition: "ap1",
+								},
+							},
+						},
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "default"},
+				},
+			}
+
+			for _, entry := range entries {
+				req := structs.ConfigEntryRequest{
+					Datacenter:   "dc1",
+					Entry:        entry,
+					WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+					Op:           structs.ConfigEntryUpsert,
+				}
+				_, err := s.srv.raftApply(structs.ConfigEntryRequestType, &req)
+				require.NoError(t, err)
+			}
+		}
+
+		req := structs.ServiceSpecificRequest{
+			ServiceName:    "api",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
+		}
+		var reply structs.IndexedPartitionNames
+		err := msgpackrpc.CallWithCodec(s.codec, "Internal.ExportingPartitions", &req, &reply)
+		require.NoError(t, err)
+
+		expect := []string{"ap2", "default"}
+		require.Equal(t, expect, reply.Partitions)
 	})
 }
 

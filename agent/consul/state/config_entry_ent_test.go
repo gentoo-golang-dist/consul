@@ -104,11 +104,12 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		testutil.RequireErrorContains(t, err, "must be in the default namespace")
 	})
 
-	t.Run("insert ServiceExports into non-default namespace", func(t *testing.T) {
-		entry := &structs.ServiceExportsConfigEntry{
-			Partition: pbpartition.DefaultName,
+	t.Run("insert PartitionExports into non-default namespace", func(t *testing.T) {
+		entry := &structs.PartitionExportsConfigEntry{
+			Name: pbpartition.DefaultName,
 			EnterpriseMeta: structs.EnterpriseMeta{
 				Namespace: "ns1",
+				Partition: pbpartition.DefaultName,
 			},
 		}
 		err := s.EnsureConfigEntry(0, entry)
@@ -1420,5 +1421,106 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 				},
 			},
 		},
+	}
+}
+
+func TestStore_ExportingPartitions(t *testing.T) {
+	s := NewStateStore(nil)
+
+	// Setup:
+	// - ap1 partition exporting to default and ap2 partitions
+	// - ap2 partition exporting to ap1 partition
+	{
+		err := s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "ap1"})
+		require.NoError(t, err)
+
+		entry := &structs.PartitionExportsConfigEntry{
+			Name: "ap1",
+			Services: []structs.ExportedService{
+				{
+					Name: "db",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Partition: "default",
+						},
+						{
+							Partition: "ap2",
+						},
+					},
+				},
+				{
+					Name: "cache",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Partition: "ap2",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
+		}
+		err = s.EnsureConfigEntry(2, entry)
+		require.NoError(t, err)
+
+		err = s.PartitionWrite(3, &pbpartition.AdminPartition{Name: "ap2"})
+		require.NoError(t, err)
+
+		entry = &structs.PartitionExportsConfigEntry{
+			Name: "ap2",
+			Services: []structs.ExportedService{
+				{
+					Name: "billing",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Partition: "ap1",
+						},
+						{
+							Partition: "default",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap2"),
+		}
+		err = s.EnsureConfigEntry(4, entry)
+		require.NoError(t, err)
+	}
+
+	type testCase struct {
+		partition string
+		expect    []string
+		idx       uint64
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		ws := memdb.NewWatchSet()
+		idx, partitions, err := s.ExportingPartitions(ws, tc.partition)
+		require.NoError(t, err)
+		require.Equal(t, tc.idx, idx)
+		require.Equal(t, tc.expect, partitions)
+	}
+
+	cases := []testCase{
+		{
+			partition: "ap1",
+			expect:    []string{"ap2"},
+			idx:       4,
+		},
+		{
+			partition: "ap2",
+			expect:    []string{"ap1"},
+			idx:       2,
+		},
+		{
+			partition: "default",
+			expect:    []string{"ap1", "ap2"},
+			idx:       4,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.partition, func(t *testing.T) {
+			run(t, tc)
+		})
 	}
 }
