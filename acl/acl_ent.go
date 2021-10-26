@@ -34,6 +34,10 @@ func (c *Config) GetSentinel() sentinel.Evaluator {
 	return c.Sentinel
 }
 
+func (c *Config) DefaultAuthorizerContext() *AuthorizerContext {
+	return &AuthorizerContext{Namespace: c.GetDefaultNamespaceName(), Partition: c.GetDefaultPartitionName()}
+}
+
 func (c *Config) GetDefaultNamespaceName() string {
 	if c == nil || c.DefaultNamespaceName == "" {
 		return DefaultNamespaceName
