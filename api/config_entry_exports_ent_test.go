@@ -26,19 +26,7 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 	runStep(t, "set and get", func(t *testing.T) {
 		exports := &PartitionExportsConfigEntry{
 			Name: defaultPartition,
-			Services: []ExportedService{
-				{
-					Name:      "db",
-					Namespace: defaultNamespace,
-					Consumers: []ServiceConsumer{
-						{
-							Partition: "alpha",
-						},
-					},
-				},
-			},
 			Meta: map[string]string{
-				"foo": "bar",
 				"gir": "zim",
 			},
 			Partition: defaultPartition,
