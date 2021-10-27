@@ -4,6 +4,8 @@
 package acl
 
 import (
+	"strings"
+
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -23,8 +25,68 @@ type EnterpriseConfig struct {
 	// LocalPartition is the local partition for the ACL identity of the authorizer.
 	LocalPartition string
 
-	// PartitionExportInfo is used for looking up information about exported services.
-	PartitionExportInfo PartitionExportInfo
+	// ExportFetcher is used for looking up information about exported services.
+	ExportFetcher ExportFetcher
+}
+
+func (e *PartitionExports) consumersForService(service, ns string) []string {
+	seen := make(map[string]struct{})
+
+	// TODO(partitions) This will be removed in beta3. The data in the exports map will need to be updated
+	//  				so that the service names in the map are for the connect instances, rather than
+	//  				the destination service name.
+	service = strings.TrimSuffix(service, "-sidecar-proxy")
+
+	if consumers, ok := e.Data[ns][service]; ok {
+		for _, c := range consumers {
+			if _, ok := seen[c]; !ok {
+				seen[c] = struct{}{}
+			}
+		}
+	}
+	if consumers, ok := e.Data[ns][WildcardName]; ok {
+		for _, c := range consumers {
+			if _, ok := seen[c]; !ok {
+				seen[c] = struct{}{}
+			}
+		}
+	}
+	if consumers, ok := e.Data[WildcardName][WildcardName]; ok {
+		for _, c := range consumers {
+			if _, ok := seen[c]; !ok {
+				seen[c] = struct{}{}
+			}
+		}
+	}
+
+	resp := make([]string, len(seen))
+	for part := range seen {
+		resp = append(resp, part)
+	}
+	return resp
+}
+
+func (e *PartitionExports) consumersForNode() []string {
+	seen := make(map[string]struct{})
+
+	// The exports config entry does not specify node names.
+	// This has a key implication: NodeReads are not restricted to the nodes of exported services.
+	// Exporting any one service leads to making all nodes in the partition visible to all consuming partitions.
+	for _, services := range e.Data {
+		for _, consumers := range services {
+			for _, c := range consumers {
+				if _, ok := seen[c]; !ok {
+					seen[c] = struct{}{}
+				}
+			}
+
+		}
+	}
+	var consumers []string
+	for part := range seen {
+		consumers = append(consumers, part)
+	}
+	return consumers
 }
 
 func (c *Config) GetSentinel() sentinel.Evaluator {

@@ -2032,7 +2032,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.session:write.denied", prefix: "foo", check: checkDenySessionWrite, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 			},
 		},
-		"Node Read - Cross Partition from default": {
+		"Node Read - Cross Partition from default (Allow)": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Partitions: []*PartitionRule{
@@ -2052,19 +2052,22 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "default"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "NodeReadDefault", prefix: "foo", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "NodeReadAllowed", prefix: "bar", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				// Read to any node name in the beta partition is allowed from default because we don't know  what
+				// nodes are assigned to the "foo" service.
+				{name: "NodeReadAllowed", prefix: "any", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
 			},
 		},
-		"Node Read - Cross Partition from non-default": {
+		"Node Read - Cross Partition from non-default (Allow)": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Partitions: []*PartitionRule{
@@ -2084,16 +2087,85 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "alpha"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "NodeReadAllowed", prefix: "foo", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "NodeReadDefault", prefix: "bar", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				// Read to any node name in the beta partition is allowed from alpha because we don't know what
+				// nodes are assigned to the "foo" service.
+				{name: "NodeReadAllowed", prefix: "any", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+			},
+		},
+		"Node Read - Cross Partition - No export to local partition": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "alpha",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "alpha"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"default"},
+							"bar": {"beta"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "NodeReadDefault", prefix: "any", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+			},
+		},
+		"Node Read - Cross Partition - Exported to local partition but policy has no rules in it": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "not-LocalPartition",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "NodeReadDefault", prefix: "any", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition from default": {
@@ -2116,16 +2188,21 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "default"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+
+				// Both the destination name and proxy name should be readable.
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar-sidecar-proxy", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition from non-default": {
@@ -2148,16 +2225,153 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "alpha"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadAllowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "ServiceReadDefault", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+
+				// Both the destination name and proxy name should be readable.
+				{name: "ServiceReadDefault", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "foo-sidecar-proxy", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Cross Partition wildcard name": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "default",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"*": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Cross Partition wildcard namespace": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "default",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"*": {
+							"*": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Cross Partition - No export to local partition": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "alpha",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "alpha"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"beta"},
+							"bar": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Exported to local partition but policy has no rules in it": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "not-LocalPartition",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"beta"},
+							"bar": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
 	}
@@ -2204,28 +2418,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 	}
 }
 
-// test authorizer
-type anyAllAuthorizer struct {
-	access AccessLevel
-	staticAuthorizer
-}
-
-func (authz *anyAllAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessRead)
-}
-
-func (authz *anyAllAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessWrite)
-}
-
-func (authz *anyAllAuthorizer) NodeRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessRead)
-}
-
-func (authz *anyAllAuthorizer) NodeWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessWrite)
-}
-
 func TestAnyAllowedEnt(t *testing.T) {
 	type radixInsertion struct {
 		segment string
@@ -2239,29 +2431,38 @@ func TestAnyAllowedEnt(t *testing.T) {
 		writeEnforcement EnforcementDecision
 	}
 
-	denyAuthz := &anyAllAuthorizer{
-		access: AccessDeny,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: false,
+	rules := PolicyRules{
+		Nodes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		NodePrefixes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		Services: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		ServicePrefixes: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
 		},
 	}
+	denyAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	readAuthz := &anyAllAuthorizer{
-		access: AccessRead,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyRead
+	rules.NodePrefixes[0].Policy = PolicyRead
+	rules.Services[0].Policy = PolicyRead
+	rules.ServicePrefixes[0].Policy = PolicyRead
+	readAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	writeAuthz := &anyAllAuthorizer{
-		access: AccessWrite,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyWrite
+	rules.NodePrefixes[0].Policy = PolicyWrite
+	rules.Services[0].Policy = PolicyWrite
+	rules.Services[0].Intentions = PolicyWrite
+	rules.ServicePrefixes[0].Policy = PolicyWrite
+	rules.ServicePrefixes[0].Intentions = PolicyWrite
+	writeAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
 	cases := map[string]testCase{
 		"no-rules-default": {
@@ -2421,16 +2622,16 @@ func TestAnyAllowedEnt(t *testing.T) {
 		},
 	}
 
-	intentionRead := func(authz Authorizer) EnforcementDecision {
+	intentionRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionRead("*", nil)
 	}
-	intentionWrite := func(authz Authorizer) EnforcementDecision {
+	intentionWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionWrite("*", nil)
 	}
-	nodeRead := func(authz Authorizer) EnforcementDecision {
+	nodeRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeRead("*", nil)
 	}
-	nodeWrite := func(authz Authorizer) EnforcementDecision {
+	nodeWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeWrite("*", nil)
 	}
 	for name, tcase := range cases {
@@ -2466,29 +2667,38 @@ func TestAllAllowedEnt(t *testing.T) {
 		writeEnforcement EnforcementDecision
 	}
 
-	denyAuthz := &anyAllAuthorizer{
-		access: AccessDeny,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: false,
+	rules := PolicyRules{
+		Nodes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		NodePrefixes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		Services: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		ServicePrefixes: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
 		},
 	}
+	denyAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	readAuthz := &anyAllAuthorizer{
-		access: AccessRead,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyRead
+	rules.NodePrefixes[0].Policy = PolicyRead
+	rules.Services[0].Policy = PolicyRead
+	rules.ServicePrefixes[0].Policy = PolicyRead
+	readAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	writeAuthz := &anyAllAuthorizer{
-		access: AccessWrite,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyWrite
+	rules.NodePrefixes[0].Policy = PolicyWrite
+	rules.Services[0].Policy = PolicyWrite
+	rules.Services[0].Intentions = PolicyWrite
+	rules.ServicePrefixes[0].Policy = PolicyWrite
+	rules.ServicePrefixes[0].Intentions = PolicyWrite
+	writeAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
 	cases := map[string]testCase{
 		"no-rules-default": {
@@ -2641,16 +2851,16 @@ func TestAllAllowedEnt(t *testing.T) {
 		},
 	}
 
-	intentionRead := func(authz Authorizer) EnforcementDecision {
+	intentionRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionRead("*", nil)
 	}
-	intentionWrite := func(authz Authorizer) EnforcementDecision {
+	intentionWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionWrite("*", nil)
 	}
-	nodeRead := func(authz Authorizer) EnforcementDecision {
+	nodeRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeRead("*", nil)
 	}
-	nodeWrite := func(authz Authorizer) EnforcementDecision {
+	nodeWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeWrite("*", nil)
 	}
 	for name, tcase := range cases {
@@ -2908,9 +3118,9 @@ func TestPartitionAuthorizer_TopLevelNamespacePolicyLine(t *testing.T) {
 }
 
 type testPartitionInfo struct {
-	exportedServices map[string]map[string][]string
+	exportedServices map[string]map[string]map[string][]string
 }
 
-func (p *testPartitionInfo) DownstreamPartitions(service string, anyService bool, ctx *AuthorizerContext) []string {
-	return p.exportedServices[ctx.Partition][service]
+func (p *testPartitionInfo) ExportsForPartition(partition string) PartitionExports {
+	return PartitionExports{Data: p.exportedServices[partition]}
 }

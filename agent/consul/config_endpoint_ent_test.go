@@ -1173,18 +1173,37 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 	// - Frontend partition
 	// - Token with api service identity in frontend partition
 	{
-		regReq := structs.RegisterRequest{
-			Datacenter: "dc1",
-			Node:       "foo",
-			Address:    "127.0.0.1",
-			Service: &structs.NodeService{
-				ID:      "db",
-				Service: "db",
+		regReqs := []structs.RegisterRequest{
+			{
+				Datacenter: "dc1",
+				Node:       "foo",
+				Address:    "127.0.0.1",
+				Service: &structs.NodeService{
+					ID:      "db",
+					Service: "db",
+				},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			{
+				Datacenter: "dc1",
+				Node:       "foo",
+				Address:    "127.0.0.1",
+				Service: &structs.NodeService{
+					ID:      "db-sidecar-proxy",
+					Service: "db-sidecar-proxy",
+					Port:    21000,
+					Kind:    structs.ServiceKindConnectProxy,
+					Proxy: structs.ConnectProxyConfig{
+						DestinationServiceName: "db",
+					},
+				},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			},
 		}
-		var out struct{}
-		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &regReq, &out))
+		for _, req := range regReqs {
+			var out struct{}
+			require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &req, &out))
+		}
 
 		cfgReq := structs.ConfigEntryRequest{
 			Datacenter: "dc1",
@@ -1193,6 +1212,15 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 				Services: []structs.ExportedService{
 					{
 						Name:      "db",
+						Namespace: "default",
+						Consumers: []structs.ServiceConsumer{
+							{
+								Partition: "backend",
+							},
+						},
+					},
+					{
+						Name:      "*",
 						Namespace: "default",
 						Consumers: []structs.ServiceConsumer{
 							{
@@ -1230,10 +1258,22 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		QueryOptions:   structs.QueryOptions{Token: token},
 	}
+
+	// Read the typical instance
 	resp := structs.IndexedCheckServiceNodes{}
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &args, &resp))
 
 	// Partition export should allow reading default/default/db with service identity frontend/default/api.
 	// This requires authorizing both ServiceRead and NodeRead.
 	require.Len(t, resp.Nodes, 1)
+	require.Equal(t, "db", resp.Nodes[0].Service.Service)
+
+	// Read the connect instance
+	args.Connect = true
+	resp = structs.IndexedCheckServiceNodes{}
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &args, &resp))
+
+	// Partition export should allow reading both db and its proxy.
+	require.Len(t, resp.Nodes, 1)
+	require.Equal(t, "db-sidecar-proxy", resp.Nodes[0].Service.Service)
 }
