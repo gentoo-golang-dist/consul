@@ -2032,7 +2032,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.session:write.denied", prefix: "foo", check: checkDenySessionWrite, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 			},
 		},
-		"Node Read - Cross Partition from default": {
+		"Node Read - Cross Partition from default (Allow)": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Partitions: []*PartitionRule{
@@ -2052,19 +2052,22 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "default"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "NodeReadDefault", prefix: "foo", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "NodeReadAllowed", prefix: "bar", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				// Read to any node name in the beta partition is allowed from default because we don't know  what
+				// nodes are assigned to the "foo" service.
+				{name: "NodeReadAllowed", prefix: "any", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
 			},
 		},
-		"Node Read - Cross Partition from non-default": {
+		"Node Read - Cross Partition from non-default (Allow)": {
 			policy: &Policy{
 				EnterprisePolicyRules: EnterprisePolicyRules{
 					Partitions: []*PartitionRule{
@@ -2084,16 +2087,85 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "alpha"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "NodeReadAllowed", prefix: "foo", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "NodeReadDefault", prefix: "bar", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				// Read to any node name in the beta partition is allowed from alpha because we don't know what
+				// nodes are assigned to the "foo" service.
+				{name: "NodeReadAllowed", prefix: "any", check: checkAllowNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+			},
+		},
+		"Node Read - Cross Partition - No export to local partition": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "alpha",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "alpha"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"default"},
+							"bar": {"beta"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "NodeReadDefault", prefix: "any", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+			},
+		},
+		"Node Read - Cross Partition - Exported to local partition but policy has no rules in it": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "not-LocalPartition",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "NodeReadDefault", prefix: "any", check: checkDefaultNodeRead, entCtx: &AuthorizerContext{Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition from default": {
@@ -2116,16 +2188,18 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "default"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition from non-default": {
@@ -2148,16 +2222,150 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			configFunc: func(c *Config) {
 				c.LocalPartition = "alpha"
-				c.PartitionExportInfo = &testPartitionInfo{exportedServices: map[string]map[string][]string{
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
-						"foo": {"alpha"},
-						"bar": {"default"},
+						"default": {
+							"foo": {"alpha"},
+							"bar": {"default"},
+						},
 					},
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadAllowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
-				{name: "ServiceReadDefault", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Partition: "beta"}},
+				{name: "ServiceReadDefault", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Cross Partition wildcard name": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "default",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"*": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Cross Partition wildcard namespace": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "default",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"*": {
+							"*": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Cross Partition - No export to local partition": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "alpha",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "alpha"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"beta"},
+							"bar": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+			},
+		},
+		"Service Read - Exported to local partition but policy has no rules in it": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					Partitions: []*PartitionRule{
+						{
+							Partition: "not-LocalPartition",
+							PolicyRules: PolicyRules{
+								Services: []*ServiceRule{
+									{
+										Name:   "anything",
+										Policy: PolicyWrite,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			configFunc: func(c *Config) {
+				c.LocalPartition = "default"
+				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
+					"beta": {
+						"default": {
+							"foo": {"beta"},
+							"bar": {"default"},
+						},
+					},
+				}}
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
 	}
@@ -2904,9 +3112,9 @@ func TestPartitionAuthorizer_TopLevelNamespacePolicyLine(t *testing.T) {
 }
 
 type testPartitionInfo struct {
-	exportedServices map[string]map[string][]string
+	exportedServices map[string]map[string]map[string][]string
 }
 
-func (p *testPartitionInfo) DownstreamPartitions(service string, anyService bool, ctx *AuthorizerContext) []string {
-	return p.exportedServices[ctx.Partition][service]
+func (p *testPartitionInfo) ExportsForPartition(partition string) PartitionExports {
+	return PartitionExports{Data: p.exportedServices[partition]}
 }

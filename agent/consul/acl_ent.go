@@ -68,41 +68,26 @@ type partitionInfo struct {
 	stateFunc func() *state.Store
 }
 
-// DownstreamPartitions looks up the config entry for the target partition and returns the list of
+// ExportsForPartition looks up the config entry for the target partition and returns the list of
 // consuming partitions for the target service. If anyService is true, then all consuming partitions
 // are returned.
-func (p *partitionInfo) DownstreamPartitions(service string, anyService bool, ctx *acl.AuthorizerContext) []string {
-	entMeta := structs.DefaultEnterpriseMetaInPartition(ctx.Partition)
-	_, conf, err := p.stateFunc().ConfigEntry(nil, structs.PartitionExports, ctx.Partition, entMeta)
+func (p *partitionInfo) ExportsForPartition(partition string) acl.PartitionExports {
+	entMeta := structs.DefaultEnterpriseMetaInPartition(partition)
+	_, conf, err := p.stateFunc().ConfigEntry(nil, structs.PartitionExports, partition, entMeta)
 	if err != nil || conf == nil {
-		return []string{}
+		return acl.PartitionExports{}
 	}
 	exports := conf.(*structs.PartitionExportsConfigEntry)
-
-	var downstreams []string
-	for _, export := range exports.Services {
-		if !anyService && export.Name != service && export.Name != structs.WildcardSpecifier {
-			continue
-		}
-		if !anyService && export.Namespace != ctx.Namespace && export.Namespace != structs.WildcardSpecifier {
-			continue
-		}
-		for _, consumer := range export.Consumers {
-			downstreams = append(downstreams, consumer.Partition)
-		}
-		break
-	}
-
-	return downstreams
+	return acl.PartitionExports{Data: exports.ToMap()}
 }
 
-func serverPartitionInfo(s *Server) acl.PartitionExportInfo {
+func serverPartitionInfo(s *Server) acl.ExportFetcher {
 	return &partitionInfo{stateFunc: func() *state.Store {
 		return s.FSM().State()
 	}}
 }
 
-func newACLConfig(p acl.PartitionExportInfo, logger hclog.Logger) *acl.Config {
+func newACLConfig(p acl.ExportFetcher, logger hclog.Logger) *acl.Config {
 	return &acl.Config{
 		WildcardName: structs.WildcardSpecifier,
 		EnterpriseConfig: acl.EnterpriseConfig{
@@ -110,7 +95,7 @@ func newACLConfig(p acl.PartitionExportInfo, logger hclog.Logger) *acl.Config {
 			WildcardNamespaceName: pbnamespace.WildcardName,
 			DefaultPartitionName:  pbpartition.DefaultName,
 			Sentinel:              sentinel.New(logger),
-			PartitionExportInfo:   p,
+			ExportFetcher:         p,
 		},
 	}
 }

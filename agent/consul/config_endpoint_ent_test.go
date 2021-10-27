@@ -1196,6 +1196,15 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 						Namespace: "default",
 						Consumers: []structs.ServiceConsumer{
 							{
+								Partition: "backend",
+							},
+						},
+					},
+					{
+						Name:      "*",
+						Namespace: "default",
+						Consumers: []structs.ServiceConsumer{
+							{
 								Partition: "frontend",
 							},
 						},
