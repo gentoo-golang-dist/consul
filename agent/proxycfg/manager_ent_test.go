@@ -23,7 +23,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 	roots, leaf := TestCerts_Enterprise(t)
 
 	dbDefaultChain := func() *structs.CompiledDiscoveryChain {
-		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", "dc1", func(req *discoverychain.CompileRequest) {
+		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", func(req *discoverychain.CompileRequest) {
 			// This is because structs.TestUpstreams uses an opaque config
 			// to override connect timeouts.
 			req.OverrideConnectTimeout = 1 * time.Second
@@ -34,7 +34,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		})
 	}
 	dbSplitChain := func() *structs.CompiledDiscoveryChain {
-		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+		return discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 			// This is because structs.TestUpstreams uses an opaque config
 			// to override connect timeouts.
 			req.OverrideConnectTimeout = 1 * time.Second

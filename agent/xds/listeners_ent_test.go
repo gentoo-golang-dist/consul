@@ -36,6 +36,10 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 		generatorSetup     func(*ResourceGenerator)
 	}{
 		{
+			name:   "enterprise-proxy-cross-partition-mgw",
+			create: proxycfg.TestConfigSnapshot_Partitions,
+		},
+		{
 			// currently the only enterprise specific thing that happens in the listeners
 			// is that we need to retrieve the health checks associated with the
 			// destination service. Arguably this should really be done within the proxycfg

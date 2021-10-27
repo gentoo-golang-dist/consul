@@ -18,6 +18,20 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
+func genVerifyGatewayWatch_Enterprise(expectedDatacenter, expectedPartition string) verifyWatchRequest {
+	return func(t testing.TB, cacheType string, request cache.Request) {
+		require.Equal(t, cachetype.InternalServiceDumpName, cacheType)
+
+		reqReal, ok := request.(*structs.ServiceDumpRequest)
+		require.True(t, ok)
+		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
+		require.Equal(t, expectedPartition, reqReal.Partition)
+		require.True(t, reqReal.UseServiceKind)
+		require.Equal(t, structs.ServiceKindMeshGateway, reqReal.ServiceKind)
+		require.Equal(t, structs.DefaultEnterpriseMetaInDefaultPartition(), &reqReal.EnterpriseMeta)
+	}
+}
+
 func genVerifyLeafWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
 	return genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace, expectedDatacenter, nil)
 }
@@ -193,6 +207,20 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						DestinationNamespace: "bar",
 						LocalBindPort:        10006,
 					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-west",
+						DestinationNamespace: "default",
+						DestinationPartition: "west",
+						LocalBindPort:        10007,
+					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-east",
+						DestinationNamespace: "default",
+						DestinationPartition: "east",
+						LocalBindPort:        10008,
+					},
 				},
 			},
 		}
@@ -257,6 +285,26 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						Mode: meshGatewayProxyConfigValue,
 					},
 				}),
+				"discovery-chain:west/default/api-west": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-west",
+					EvaluateInDatacenter: "dc1",
+					EvaluateInNamespace:  "default",
+					EvaluateInPartition:  "west",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: meshGatewayProxyConfigValue,
+					},
+				}),
+				"discovery-chain:east/default/api-east": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-east",
+					EvaluateInDatacenter: "dc1",
+					EvaluateInNamespace:  "default",
+					EvaluateInPartition:  "east",
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: meshGatewayProxyConfigValue,
+					},
+				}),
 			},
 			events: []cache.UpdateEvent{
 				rootWatchEvent(),
@@ -273,7 +321,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}),
 					},
@@ -282,7 +330,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-remote?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
 						}),
 					},
@@ -291,7 +339,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-local?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
 						}),
 					},
@@ -300,7 +348,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-failover-direct?dc=dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "default", "dc2", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
 						}),
 					},
@@ -309,7 +357,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				{
 					CorrelationID: "discovery-chain:default/bar/api-dc2",
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "default", "dc1", "trustdomain.consul", "dc1", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}, &structs.ServiceResolverConfigEntry{
 							Kind: structs.ServiceResolver,
@@ -324,6 +372,24 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					Err: nil,
 				},
+				{
+					CorrelationID: "discovery-chain:west/default/api-west",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-west", "default", "west", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+						}),
+					},
+					Err: nil,
+				},
+				{
+					CorrelationID: "discovery-chain:east/default/api-east",
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-east", "default", "east", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+						}),
+					},
+					Err: nil,
+				},
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
@@ -331,11 +397,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				require.Equal(t, indexedRoots, snap.Roots)
 
 				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
-				require.Len(t, snap.ConnectProxy.DiscoveryChain, 5, "%+v", snap.ConnectProxy.DiscoveryChain)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 5, "%+v", snap.ConnectProxy.WatchedUpstreams)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 5, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
-				require.Len(t, snap.ConnectProxy.WatchedGateways, 5, "%+v", snap.ConnectProxy.WatchedGateways)
-				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 5, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
+				require.Len(t, snap.ConnectProxy.DiscoveryChain, 7, "%+v", snap.ConnectProxy.DiscoveryChain)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 7, "%+v", snap.ConnectProxy.WatchedUpstreams)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 7, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
+				require.Len(t, snap.ConnectProxy.WatchedGateways, 7, "%+v", snap.ConnectProxy.WatchedGateways)
+				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 7, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
 
 				require.Len(t, snap.ConnectProxy.WatchedServiceChecks, 0, "%+v", snap.ConnectProxy.WatchedServiceChecks)
 				require.Len(t, snap.ConnectProxy.PreparedQueryEndpoints, 0, "%+v", snap.ConnectProxy.PreparedQueryEndpoints)
@@ -345,11 +411,13 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		stage1 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
 				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "bar", "dc1", true),
+				"upstream-target:api-west.default.west.dc1:west/default/api-west":                            genVerifyServiceWatch_Enterprise("api-west", "", "default", "dc1", true),
+				"upstream-target:api-east.default.east.dc1:east/default/api-east":                            genVerifyServiceWatch_Enterprise("api-east", "", "default", "dc1", true),
 				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
 				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
 				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
-				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch("dc2"),
-				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch("dc1"),
+				"mesh-gateway:default.dc2:default/bar/api-failover-remote?dc=dc2":                            genVerifyGatewayWatch_Enterprise("dc2", "default"),
+				"mesh-gateway:default.dc1:default/bar/api-failover-local?dc=dc2":                             genVerifyGatewayWatch_Enterprise("dc1", "default"),
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
@@ -357,11 +425,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				require.Equal(t, indexedRoots, snap.Roots)
 
 				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
-				require.Len(t, snap.ConnectProxy.DiscoveryChain, 5, "%+v", snap.ConnectProxy.DiscoveryChain)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 5, "%+v", snap.ConnectProxy.WatchedUpstreams)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 5, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
-				require.Len(t, snap.ConnectProxy.WatchedGateways, 5, "%+v", snap.ConnectProxy.WatchedGateways)
-				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 5, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
+				require.Len(t, snap.ConnectProxy.DiscoveryChain, 7, "%+v", snap.ConnectProxy.DiscoveryChain)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 7, "%+v", snap.ConnectProxy.WatchedUpstreams)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 7, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
+				require.Len(t, snap.ConnectProxy.WatchedGateways, 7, "%+v", snap.ConnectProxy.WatchedGateways)
+				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 7, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
 
 				require.Len(t, snap.ConnectProxy.WatchedServiceChecks, 0, "%+v", snap.ConnectProxy.WatchedServiceChecks)
 				require.Len(t, snap.ConnectProxy.PreparedQueryEndpoints, 0, "%+v", snap.ConnectProxy.PreparedQueryEndpoints)
@@ -369,7 +437,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		}
 
 		if meshGatewayProxyConfigValue == structs.MeshGatewayModeLocal {
-			stage1.requiredWatches["mesh-gateway:dc1:default/bar/api-dc2"] = genVerifyGatewayWatch("dc1")
+			stage1.requiredWatches["mesh-gateway:default.dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:default.dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:default.dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
 		}
 
 		return testCase{
@@ -380,6 +450,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 	}
 
 	cases := map[string]testCase{
+		// "connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
+		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
 		"initial-gateway": {
 			ns: structs.NodeService{
 				Kind:    structs.ServiceKindMeshGateway,
@@ -441,8 +513,6 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 			},
 		},
-		"connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
-		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
 	}
 
 	for name, tc := range cases {
@@ -1026,14 +1096,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						{
 							CorrelationID: "discovery-chain:foo",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "default", "dc1", "trustdomain.consul", "dc1", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "default", "dc1", "trustdomain.consul", nil),
 							},
 							Err: nil,
 						},
 						{
 							CorrelationID: "discovery-chain:bar",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", "dc1", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", nil),
 							},
 							Err: nil,
 						},
