@@ -687,6 +687,29 @@ func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 	return Default
 }
 
+func (n *namespaceAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+			return authz.ServiceWriteAny(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
 // SessionRead checks for permission to read sessions for a given node.
 func (n *namespaceAuthorizer) SessionRead(node string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
@@ -1164,7 +1187,16 @@ func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 		}
 	}
 
-	return Default
+	if ctx == nil {
+		ctx = p.config.DefaultAuthorizerContext()
+	}
+	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
+		return Default
+	}
+	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, true, ctx) {
+		return Default
+	}
+	return p.CanWriteToConsumer(name, true, ctx)
 }
 
 func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
@@ -1261,6 +1293,68 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 			return decision
 		}
 	}
+
+	if ctx == nil {
+		ctx = p.config.DefaultAuthorizerContext()
+	}
+	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
+		return Default
+	}
+	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, false, ctx) {
+		return Default
+	}
+	return p.CanWriteToConsumer(name, false, ctx)
+}
+
+// Returns true if there is an export to the partition of the AuthorizerContext
+// For services we check if the given name is exported.
+// For nodes we check if any service is exported.
+func (p *partitionAuthorizer) exportedFromPartition(config EnterpriseConfig, name string, isNode bool, ctx *AuthorizerContext) bool {
+	downstreamPartitions := p.config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx)
+	for _, d := range downstreamPartitions {
+		if d == config.LocalPartition {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *partitionAuthorizer) CanWriteToConsumer(name string, isNode bool, ctx *AuthorizerContext) EnforcementDecision {
+	// If the token's partition is non-default and the service has been exported to it,
+	// verify we have service:write to any service in the partition.
+	wildcardNS := &AuthorizerContext{Namespace: WildcardName}
+	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
+		if exactAuthz != nil {
+			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision != Default {
+				return decision
+			}
+		}
+		if prefixAuthz != nil {
+			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision != Default {
+				return decision
+			}
+		}
+		return Default
+	}
+
+	// The token is in the default partition, so we have to check if we have service:write for
+	// any of the partitions the service has been exported to. Tokens in the default partition are
+	// a special case, and can have permissions for any service in any partition.
+
+	for _, d := range p.config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx) {
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
+		if exactAuthz != nil {
+			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
+				return decision
+			}
+		}
+		if prefixAuthz != nil {
+			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
+				return decision
+			}
+		}
+	}
 	return Default
 }
 
@@ -1290,6 +1384,21 @@ func (p *partitionAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 	}
 	if prefixAuthz != nil {
 		if decision := prefixAuthz.ServiceWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+func (p *partitionAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
 			return decision
 		}
 	}

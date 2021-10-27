@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -61,7 +62,47 @@ type EnterpriseACLResolverDelegate interface {
 	// TODO(partitions): do we need another conditional here for partition support?
 }
 
-func newACLConfig(logger hclog.Logger) *acl.Config {
+// partitionInfo is a delegate used by the ACL system to retrieve information about exported
+// partitions when authorizing requests.
+type partitionInfo struct {
+	stateFunc func() *state.Store
+}
+
+// DownstreamPartitions looks up the config entry for the target partition and returns the list of
+// consuming partitions for the target service. If anyService is true, then all consuming partitions
+// are returned.
+func (p *partitionInfo) DownstreamPartitions(service string, anyService bool, ctx *acl.AuthorizerContext) []string {
+	entMeta := structs.DefaultEnterpriseMetaInPartition(ctx.Partition)
+	_, conf, err := p.stateFunc().ConfigEntry(nil, structs.PartitionExports, ctx.Partition, entMeta)
+	if err != nil || conf == nil {
+		return []string{}
+	}
+	exports := conf.(*structs.PartitionExportsConfigEntry)
+
+	var downstreams []string
+	for _, export := range exports.Services {
+		if !anyService && export.Name != service && export.Name != structs.WildcardSpecifier {
+			continue
+		}
+		if !anyService && export.Namespace != ctx.Namespace && export.Namespace != structs.WildcardSpecifier {
+			continue
+		}
+		for _, consumer := range export.Consumers {
+			downstreams = append(downstreams, consumer.Partition)
+		}
+		break
+	}
+
+	return downstreams
+}
+
+func serverPartitionInfo(s *Server) acl.PartitionExportInfo {
+	return &partitionInfo{stateFunc: func() *state.Store {
+		return s.FSM().State()
+	}}
+}
+
+func newACLConfig(p acl.PartitionExportInfo, logger hclog.Logger) *acl.Config {
 	return &acl.Config{
 		WildcardName: structs.WildcardSpecifier,
 		EnterpriseConfig: acl.EnterpriseConfig{
@@ -69,6 +110,7 @@ func newACLConfig(logger hclog.Logger) *acl.Config {
 			WildcardNamespaceName: pbnamespace.WildcardName,
 			DefaultPartitionName:  pbpartition.DefaultName,
 			Sentinel:              sentinel.New(logger),
+			PartitionExportInfo:   p,
 		},
 	}
 }
@@ -424,4 +466,8 @@ func (r *ACLResolver) resolveLocallyManagedEnterpriseToken(token string) (struct
 		}
 	}
 	return nil, nil, false
+}
+
+func setEnterpriseConf(entMeta *structs.EnterpriseMeta, conf *acl.Config) {
+	conf.LocalPartition = entMeta.PartitionOrDefault()
 }

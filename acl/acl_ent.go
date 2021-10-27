@@ -1,8 +1,11 @@
+//go:build consulent
 // +build consulent
 
 package acl
 
-import "github.com/hashicorp/consul/sentinel"
+import (
+	"github.com/hashicorp/consul/sentinel"
+)
 
 const (
 	DefaultPartitionName = "default"
@@ -16,6 +19,12 @@ type EnterpriseConfig struct {
 	WildcardNamespaceName string
 	DefaultPartitionName  string
 	Sentinel              sentinel.Evaluator
+
+	// LocalPartition is the local partition for the ACL identity of the authorizer.
+	LocalPartition string
+
+	// PartitionExportInfo is used for looking up information about exported services.
+	PartitionExportInfo PartitionExportInfo
 }
 
 func (c *Config) GetSentinel() sentinel.Evaluator {
@@ -23,6 +32,10 @@ func (c *Config) GetSentinel() sentinel.Evaluator {
 		return nil
 	}
 	return c.Sentinel
+}
+
+func (c *Config) DefaultAuthorizerContext() *AuthorizerContext {
+	return &AuthorizerContext{Namespace: c.GetDefaultNamespaceName(), Partition: c.GetDefaultPartitionName()}
 }
 
 func (c *Config) GetDefaultNamespaceName() string {
