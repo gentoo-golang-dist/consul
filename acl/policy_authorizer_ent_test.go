@@ -2204,28 +2204,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 	}
 }
 
-// test authorizer
-type anyAllAuthorizer struct {
-	access AccessLevel
-	staticAuthorizer
-}
-
-func (authz *anyAllAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessRead)
-}
-
-func (authz *anyAllAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessWrite)
-}
-
-func (authz *anyAllAuthorizer) NodeRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessRead)
-}
-
-func (authz *anyAllAuthorizer) NodeWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	return enforce(authz.access, AccessWrite)
-}
-
 func TestAnyAllowedEnt(t *testing.T) {
 	type radixInsertion struct {
 		segment string
@@ -2239,29 +2217,38 @@ func TestAnyAllowedEnt(t *testing.T) {
 		writeEnforcement EnforcementDecision
 	}
 
-	denyAuthz := &anyAllAuthorizer{
-		access: AccessDeny,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: false,
+	rules := PolicyRules{
+		Nodes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		NodePrefixes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		Services: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		ServicePrefixes: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
 		},
 	}
+	denyAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	readAuthz := &anyAllAuthorizer{
-		access: AccessRead,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyRead
+	rules.NodePrefixes[0].Policy = PolicyRead
+	rules.Services[0].Policy = PolicyRead
+	rules.ServicePrefixes[0].Policy = PolicyRead
+	readAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	writeAuthz := &anyAllAuthorizer{
-		access: AccessWrite,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyWrite
+	rules.NodePrefixes[0].Policy = PolicyWrite
+	rules.Services[0].Policy = PolicyWrite
+	rules.Services[0].Intentions = PolicyWrite
+	rules.ServicePrefixes[0].Policy = PolicyWrite
+	rules.ServicePrefixes[0].Intentions = PolicyWrite
+	writeAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
 	cases := map[string]testCase{
 		"no-rules-default": {
@@ -2421,16 +2408,16 @@ func TestAnyAllowedEnt(t *testing.T) {
 		},
 	}
 
-	intentionRead := func(authz Authorizer) EnforcementDecision {
+	intentionRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionRead("*", nil)
 	}
-	intentionWrite := func(authz Authorizer) EnforcementDecision {
+	intentionWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionWrite("*", nil)
 	}
-	nodeRead := func(authz Authorizer) EnforcementDecision {
+	nodeRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeRead("*", nil)
 	}
-	nodeWrite := func(authz Authorizer) EnforcementDecision {
+	nodeWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeWrite("*", nil)
 	}
 	for name, tcase := range cases {
@@ -2466,29 +2453,38 @@ func TestAllAllowedEnt(t *testing.T) {
 		writeEnforcement EnforcementDecision
 	}
 
-	denyAuthz := &anyAllAuthorizer{
-		access: AccessDeny,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: false,
+	rules := PolicyRules{
+		Nodes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		NodePrefixes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		Services: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		ServicePrefixes: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
 		},
 	}
+	denyAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	readAuthz := &anyAllAuthorizer{
-		access: AccessRead,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyRead
+	rules.NodePrefixes[0].Policy = PolicyRead
+	rules.Services[0].Policy = PolicyRead
+	rules.ServicePrefixes[0].Policy = PolicyRead
+	readAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
-	writeAuthz := &anyAllAuthorizer{
-		access: AccessWrite,
-		staticAuthorizer: staticAuthorizer{
-			allowManage:  false,
-			defaultAllow: true,
-		},
-	}
+	rules.Nodes[0].Policy = PolicyWrite
+	rules.NodePrefixes[0].Policy = PolicyWrite
+	rules.Services[0].Policy = PolicyWrite
+	rules.Services[0].Intentions = PolicyWrite
+	rules.ServicePrefixes[0].Policy = PolicyWrite
+	rules.ServicePrefixes[0].Intentions = PolicyWrite
+	writeAuthz, err := newPolicyAuthorizerFromRules(&rules, nil)
+	require.NoError(t, err)
 
 	cases := map[string]testCase{
 		"no-rules-default": {
@@ -2641,16 +2637,16 @@ func TestAllAllowedEnt(t *testing.T) {
 		},
 	}
 
-	intentionRead := func(authz Authorizer) EnforcementDecision {
+	intentionRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionRead("*", nil)
 	}
-	intentionWrite := func(authz Authorizer) EnforcementDecision {
+	intentionWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.IntentionWrite("*", nil)
 	}
-	nodeRead := func(authz Authorizer) EnforcementDecision {
+	nodeRead := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeRead("*", nil)
 	}
-	nodeWrite := func(authz Authorizer) EnforcementDecision {
+	nodeWrite := func(authz *policyAuthorizer) EnforcementDecision {
 		return authz.NodeWrite("*", nil)
 	}
 	for name, tcase := range cases {

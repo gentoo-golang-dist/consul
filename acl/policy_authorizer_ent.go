@@ -94,9 +94,9 @@ type namespaceAuthorizerRadixLeaf struct {
 	// access level for the namespace itself.
 	access AccessLevel
 
-	exact        Authorizer
+	exact        *policyAuthorizer
 	exactNSRead  bool
-	prefix       Authorizer
+	prefix       *policyAuthorizer
 	prefixNSRead bool
 }
 
@@ -179,7 +179,7 @@ func (n *namespaceAuthorizer) targetNamespace(ctx *AuthorizerContext) string {
 	return n.config.GetDefaultNamespaceName()
 }
 
-func (n *namespaceAuthorizer) getNamespaceAuthorizers(ns string) (exact Authorizer, prefix Authorizer) {
+func (n *namespaceAuthorizer) getNamespaceAuthorizers(ns string) (exact *policyAuthorizer, prefix *policyAuthorizer) {
 	n.namespaces.WalkPath(ns, func(path string, leaf interface{}) bool {
 		authorizers := leaf.(*namespaceAuthorizerRadixLeaf)
 		if authorizers.exact != nil && path == ns {
@@ -223,7 +223,7 @@ func NewPolicyAuthorizerWithDefaults(defaultAuthz Authorizer, policies []*Policy
 	return NewChainedAuthorizer([]Authorizer{authz, defaultAuthz}), nil
 }
 
-func (n *namespaceAuthorizer) anyAllowed(auth func(Authorizer) EnforcementDecision) EnforcementDecision {
+func (n *namespaceAuthorizer) anyAllowed(auth func(*policyAuthorizer) EnforcementDecision) EnforcementDecision {
 	return anyAllowed(n.namespaces, func(raw interface{}, prefixOnly bool) EnforcementDecision {
 		leaf := raw.(*namespaceAuthorizerRadixLeaf)
 		decision := Default
@@ -240,7 +240,7 @@ func (n *namespaceAuthorizer) anyAllowed(auth func(Authorizer) EnforcementDecisi
 	})
 }
 
-func (n *namespaceAuthorizer) allAllowed(auth func(Authorizer) EnforcementDecision) EnforcementDecision {
+func (n *namespaceAuthorizer) allAllowed(auth func(*policyAuthorizer) EnforcementDecision) EnforcementDecision {
 	return allAllowed(n.namespaces, func(raw interface{}, prefixOnly bool) EnforcementDecision {
 		leaf := raw.(*namespaceAuthorizerRadixLeaf)
 		prefixDecision := Default
@@ -276,7 +276,7 @@ func (n *namespaceAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecisio
 	// instead of returning Default. In default-deny cases this should be pretty much the same
 	// thing but if you are using default-allow then there is a difference.
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
 			return authz.ACLRead(ctx)
 		})
 	}
@@ -365,7 +365,7 @@ func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContex
 	ns := n.targetNamespace(ctx)
 
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
 			return authz.IntentionRead(prefix, ctx)
 		})
 	}
@@ -390,7 +390,7 @@ func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerConte
 	ns := n.targetNamespace(ctx)
 
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.allAllowed(func(authz Authorizer) EnforcementDecision {
+		return n.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
 			return authz.IntentionWrite(prefix, ctx)
 		})
 	}
@@ -506,7 +506,7 @@ func (n *namespaceAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 	// instead of returning Default. In default-deny cases this should be pretty much the same
 	// thing but if you are using default-allow then there is a difference.
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
+		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
 			return authz.NodeRead(name, ctx)
 		})
 	}
@@ -530,7 +530,7 @@ func (n *namespaceAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDec
 	ns := n.targetNamespace(ctx)
 
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.allAllowed(func(authz Authorizer) EnforcementDecision {
+		return n.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
 			return authz.NodeReadAll(ctx)
 		})
 	}
@@ -651,7 +651,7 @@ func (n *namespaceAuthorizer) ServiceReadAll(ctx *AuthorizerContext) Enforcement
 	ns := n.targetNamespace(ctx)
 
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.allAllowed(func(authz Authorizer) EnforcementDecision {
+		return n.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
 			return authz.ServiceReadAll(ctx)
 		})
 	}
@@ -687,23 +687,23 @@ func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 	return Default
 }
 
-func (n *namespaceAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) serviceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
 	ns := n.targetNamespace(ctx)
 
 	if ns == n.config.GetWildcardNamespaceName() {
-		return n.anyAllowed(func(authz Authorizer) EnforcementDecision {
-			return authz.ServiceWriteAny(ctx)
+		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+			return authz.serviceWriteAny(ctx)
 		})
 	}
 
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
 	if exactAuthz != nil {
-		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
+		if decision := exactAuthz.serviceWriteAny(ctx); decision != Default {
 			return decision
 		}
 	}
 	if prefixAuthz != nil {
-		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
+		if decision := prefixAuthz.serviceWriteAny(ctx); decision != Default {
 			return decision
 		}
 	}
@@ -1326,12 +1326,12 @@ func (p *partitionAuthorizer) CanWriteToConsumer(name string, isNode bool, ctx *
 	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
 		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
 		if exactAuthz != nil {
-			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision != Default {
+			if decision := exactAuthz.serviceWriteAny(wildcardNS); decision != Default {
 				return decision
 			}
 		}
 		if prefixAuthz != nil {
-			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision != Default {
+			if decision := prefixAuthz.serviceWriteAny(wildcardNS); decision != Default {
 				return decision
 			}
 		}
@@ -1345,12 +1345,12 @@ func (p *partitionAuthorizer) CanWriteToConsumer(name string, isNode bool, ctx *
 	for _, d := range p.config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx) {
 		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
 		if exactAuthz != nil {
-			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
+			if decision := exactAuthz.serviceWriteAny(wildcardNS); decision == Allow {
 				return decision
 			}
 		}
 		if prefixAuthz != nil {
-			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
+			if decision := prefixAuthz.serviceWriteAny(wildcardNS); decision == Allow {
 				return decision
 			}
 		}
@@ -1384,21 +1384,6 @@ func (p *partitionAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 	}
 	if prefixAuthz != nil {
 		if decision := prefixAuthz.ServiceWrite(name, ctx); decision != Default {
-			return decision
-		}
-	}
-	return Default
-}
-
-func (p *partitionAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
-	if exactAuthz != nil {
-		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
-			return decision
-		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
 			return decision
 		}
 	}
