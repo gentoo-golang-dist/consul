@@ -1196,7 +1196,7 @@ func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, true, ctx) {
 		return Default
 	}
-	return p.CanWriteToConsumer(name, true, ctx)
+	return p.canWriteToConsumer(name, true, ctx)
 }
 
 func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
@@ -1300,17 +1300,17 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.PartitionExportInfo == nil {
 		return Default
 	}
-	if !p.exportedFromPartition(p.config.EnterpriseConfig, name, false, ctx) {
+	if !exportedFromPartition(p.config.EnterpriseConfig, name, false, ctx) {
 		return Default
 	}
-	return p.CanWriteToConsumer(name, false, ctx)
+	return p.canWriteToConsumer(name, false, ctx)
 }
 
 // Returns true if there is an export to the partition of the AuthorizerContext
 // For services we check if the given name is exported.
 // For nodes we check if any service is exported.
-func (p *partitionAuthorizer) exportedFromPartition(config EnterpriseConfig, name string, isNode bool, ctx *AuthorizerContext) bool {
-	downstreamPartitions := p.config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx)
+func exportedFromPartition(config EnterpriseConfig, name string, isNode bool, ctx *AuthorizerContext) bool {
+	downstreamPartitions := config.PartitionExportInfo.DownstreamPartitions(name, isNode, ctx)
 	for _, d := range downstreamPartitions {
 		if d == config.LocalPartition {
 			return true
@@ -1319,7 +1319,7 @@ func (p *partitionAuthorizer) exportedFromPartition(config EnterpriseConfig, nam
 	return false
 }
 
-func (p *partitionAuthorizer) CanWriteToConsumer(name string, isNode bool, ctx *AuthorizerContext) EnforcementDecision {
+func (p *partitionAuthorizer) canWriteToConsumer(name string, isNode bool, ctx *AuthorizerContext) EnforcementDecision {
 	// If the token's partition is non-default and the service has been exported to it,
 	// verify we have service:write to any service in the partition.
 	wildcardNS := &AuthorizerContext{Namespace: WildcardName}
