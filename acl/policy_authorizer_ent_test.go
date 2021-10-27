@@ -2199,7 +2199,10 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			checks: []aclCheck{
 				{name: "ServiceReadDefault", prefix: "foo", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+
+				// Both the destination name and proxy name should be readable.
 				{name: "ServiceReadAllowed", prefix: "bar", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "bar-sidecar-proxy", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition from non-default": {
@@ -2232,8 +2235,11 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				}}
 			},
 			checks: []aclCheck{
-				{name: "ServiceReadDefault", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+
+				// Both the destination name and proxy name should be readable.
+				{name: "ServiceReadDefault", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
+				{name: "ServiceReadAllowed", prefix: "foo-sidecar-proxy", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
 		"Service Read - Cross Partition wildcard name": {
