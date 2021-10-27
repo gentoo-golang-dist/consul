@@ -23,74 +23,102 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 
 	entries := c.ConfigEntries()
 
-	exports := &PartitionExportsConfigEntry{
-		Name: "foo",
-		Meta: map[string]string{
-			"foo": "bar",
-		},
-	}
-
-	_, wm, err := entries.Set(exports, nil)
-	require.NoError(t, err)
-	require.NotNil(t, wm)
-	require.NotEqual(t, 0, wm.RequestTime)
-
-	// get it
-	entry, qm, err := entries.Get(PartitionExports, "foo", &QueryOptions{Partition: "foo"})
-	require.NoError(t, err)
-	require.NotNil(t, qm)
-	require.NotEqual(t, 0, qm.RequestTime)
-
-	// verify it
-	readExports, ok := entry.(*PartitionExportsConfigEntry)
-	require.True(t, ok)
-	require.Equal(t, exports.Name, readExports.Name)
-	require.Equal(t, exports.Meta, readExports.Meta)
-	require.Equal(t, exports.Meta, readExports.GetMeta())
-
-	// update it
-	exportsUpdated := &PartitionExportsConfigEntry{
-		Name: "foo",
-		Services: []ExportedService{
-			{
-				Name: "web",
-				Consumers: []ServiceConsumer{
-					{
-						Partition: "bar",
+	runStep(t, "set and get", func(t *testing.T) {
+		exports := &PartitionExportsConfigEntry{
+			Name: defaultPartition,
+			Services: []ExportedService{
+				{
+					Name:      "db",
+					Namespace: defaultNamespace,
+					Consumers: []ServiceConsumer{
+						{
+							Partition: "alpha",
+						},
 					},
 				},
 			},
-		},
-		Meta: map[string]string{
-			"foo": "1",
-		},
-	}
-	_, wm, err = entries.Set(exportsUpdated, nil)
-	require.NoError(t, err)
-	require.NotNil(t, wm)
-	require.NotEqual(t, 0, wm.RequestTime)
+			Meta: map[string]string{
+				"foo": "bar",
+				"gir": "zim",
+			},
+			Partition: defaultPartition,
+		}
 
-	// get it
-	entry, qm, err = entries.Get(PartitionExports, "foo", &QueryOptions{Partition: "foo"})
-	require.NoError(t, err)
-	require.NotNil(t, qm)
-	require.NotEqual(t, 0, qm.RequestTime)
+		_, wm, err := entries.Set(exports, nil)
+		require.NoError(t, err)
+		require.NotNil(t, wm)
+		require.NotEqual(t, 0, wm.RequestTime)
 
-	// verify it
-	readExports, ok = entry.(*PartitionExportsConfigEntry)
-	require.True(t, ok)
-	require.Equal(t, exportsUpdated.Name, readExports.Name)
-	require.Equal(t, exportsUpdated.Meta, readExports.Meta)
-	require.Equal(t, exportsUpdated.Meta, readExports.GetMeta())
-	require.Equal(t, exportsUpdated.GetPartition(), readExports.GetPartition())
+		entry, qm, err := entries.Get(PartitionExports, defaultPartition, nil)
+		require.NoError(t, err)
+		require.NotNil(t, qm)
+		require.NotEqual(t, 0, qm.RequestTime)
 
-	// delete it
-	wm, err = entries.Delete(PartitionExports, "foo", nil)
-	require.NoError(t, err)
-	require.NotNil(t, wm)
-	require.NotEqual(t, 0, wm.RequestTime)
+		result, ok := entry.(*PartitionExportsConfigEntry)
+		require.True(t, ok)
 
-	// verify deletion
-	_, _, err = entries.Get(PartitionExports, "foo", nil)
-	require.Error(t, err)
+		// ignore indexes
+		result.CreateIndex = 0
+		result.ModifyIndex = 0
+		require.Equal(t, exports, result)
+	})
+
+	runStep(t, "update", func(t *testing.T) {
+		updated := &PartitionExportsConfigEntry{
+			Name: defaultPartition,
+			Services: []ExportedService{
+				{
+					Name:      "db",
+					Namespace: defaultNamespace,
+					Consumers: []ServiceConsumer{
+						{
+							Partition: "alpha",
+						},
+					},
+				},
+			},
+			Meta: map[string]string{
+				"foo": "bar",
+				"gir": "zim",
+			},
+			Partition: defaultPartition,
+		}
+
+		_, wm, err := entries.Set(updated, nil)
+		require.NoError(t, err)
+		require.NotNil(t, wm)
+		require.NotEqual(t, 0, wm.RequestTime)
+
+		entry, qm, err := entries.Get(PartitionExports, defaultPartition, nil)
+		require.NoError(t, err)
+		require.NotNil(t, qm)
+		require.NotEqual(t, 0, qm.RequestTime)
+
+		result, ok := entry.(*PartitionExportsConfigEntry)
+		require.True(t, ok)
+
+		// ignore indexes
+		result.CreateIndex = 0
+		result.ModifyIndex = 0
+		require.Equal(t, updated, result)
+	})
+
+	runStep(t, "list", func(t *testing.T) {
+		entries, qm, err := entries.List(PartitionExports, nil)
+		require.NoError(t, err)
+		require.NotNil(t, qm)
+		require.NotEqual(t, 0, qm.RequestTime)
+		require.Len(t, entries, 1)
+	})
+
+	runStep(t, "delete", func(t *testing.T) {
+		wm, err := entries.Delete(PartitionExports, defaultPartition, nil)
+		require.NoError(t, err)
+		require.NotNil(t, wm)
+		require.NotEqual(t, 0, wm.RequestTime)
+
+		// verify deletion
+		_, _, err = entries.Get(MeshConfig, defaultPartition, nil)
+		require.Error(t, err)
+	})
 }
