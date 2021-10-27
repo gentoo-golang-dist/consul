@@ -101,7 +101,7 @@ func TestGatewayNode_Enterprise(t testing.T) structs.CheckServiceNodes {
 			Node: &structs.Node{
 				ID:         "alt-test1",
 				Node:       "alt-test1",
-				Address:    "10.0.0.1",
+				Address:    "172.217.22.14",
 				Datacenter: "dc1",
 			},
 			Service: &structs.NodeService{
@@ -120,7 +120,7 @@ func TestGatewayNodeAlternate_Enterprise(t testing.T) structs.CheckServiceNodes 
 			Node: &structs.Node{
 				ID:         "alt-test2",
 				Node:       "alt-test2",
-				Address:    "10.20.20.1",
+				Address:    "172.180.20.12",
 				Datacenter: "dc1",
 			},
 			Service: &structs.NodeService{
@@ -424,7 +424,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 	}
 }
 
-func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
+func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 	roots, _ := TestCerts_Enterprise(t)
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
@@ -456,8 +456,8 @@ func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
 				structs.NewServiceName("api", &barMeta): nil,
 			},
 			WatchedServicesSet: true,
-			WatchedDatacenters: map[string]context.CancelFunc{
-				"dc2": nil,
+			WatchedGateways: map[string]context.CancelFunc{
+				"default.dc2": nil,
 			},
 			ServiceGroups: map[structs.ServiceName]structs.CheckServiceNodes{
 				structs.NewServiceName("web", &fooMeta): TestGatewayServiceGroupWebDC1_Enterprise(t),
@@ -465,6 +465,44 @@ func TestConfigSnapshotMeshGateway_Enterprise(t testing.T) *ConfigSnapshot {
 			},
 			GatewayGroups: map[string]structs.CheckServiceNodes{
 				"dc2": TestGatewayNodesDC2(t),
+			},
+		},
+	}
+}
+
+func TestConfigSnapshotMeshGateway_Partitions(t testing.T) *ConfigSnapshot {
+	roots, _ := TestCerts_Enterprise(t)
+
+	return &ConfigSnapshot{
+		Kind:    structs.ServiceKindMeshGateway,
+		Service: "mesh-gateway",
+		ProxyID: structs.NewServiceID("mesh-gateway", nil),
+		Address: "1.2.3.4",
+		Port:    8443,
+		Proxy: structs.ConnectProxyConfig{
+			Config: map[string]interface{}{},
+		},
+		TaggedAddresses: map[string]structs.ServiceAddress{
+			structs.TaggedAddressLAN: {
+				Address: "1.2.3.4",
+				Port:    8443,
+			},
+			structs.TaggedAddressWAN: {
+				Address: "198.18.0.1",
+				Port:    443,
+			},
+		},
+		Roots:      roots,
+		Datacenter: "dc1",
+		MeshGateway: configSnapshotMeshGateway{
+			WatchedServicesSet: true,
+			WatchedGateways: map[string]context.CancelFunc{
+				"default.dc2": nil,
+				"zip.dc1":     nil,
+			},
+			GatewayGroups: map[string]structs.CheckServiceNodes{
+				"default.dc2": TestGatewayNodesDC2(t),
+				"zip.dc1":     TestGatewayNode_Enterprise(t),
 			},
 		},
 	}

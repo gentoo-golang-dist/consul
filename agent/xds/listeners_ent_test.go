@@ -36,6 +36,11 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 		generatorSetup     func(*ResourceGenerator)
 	}{
 		{
+			name:   "enterprise-mesh-gateway-partitioned",
+			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
+			setup:  nil,
+		},
+		{
 			name:   "enterprise-proxy-cross-partition-mgw",
 			create: proxycfg.TestConfigSnapshot_Partitions,
 		},

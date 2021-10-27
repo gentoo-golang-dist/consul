@@ -33,15 +33,22 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 		overrideGoldenName string
 	}{
 		{
-			// this test is really just ensuring that the cluster names
+			// this test ensures that the cluster names for local services
 			// get created with the namespaces instead of "default"
-			name:   "enterprise-mesh-gateway",
-			create: proxycfg.TestConfigSnapshotMeshGateway_Enterprise,
+			name:   "enterprise-mesh-gateway-namespaced",
+			create: proxycfg.TestConfigSnapshotMeshGateway_Namespaces,
 			setup:  nil,
 		},
 		{
-			// this test is really just ensuring that the cluster names
-			// get created with the namespaces instead of "default"
+			// this test ensures that the partition is encoded for gateways
+			// in the non-default partition.
+			name:   "enterprise-mesh-gateway-partitioned",
+			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
+			setup:  nil,
+		},
+		{
+			// this test ensures that the cluster names
+			// get created with the given namespaces instead of "default"
 			name:   "enterprise-proxy-namespaced",
 			create: proxycfg.TestConfigSnapshot_Enterprise,
 			setup:  nil,

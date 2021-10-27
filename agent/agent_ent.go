@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/eventlogger"
 
 	"github.com/hashicorp/consul-licensing/license"
+	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/event"
@@ -69,6 +70,10 @@ func fillAgentServiceEnterpriseMeta(as *api.AgentService, entMeta *structs.Enter
 func fillHealthCheckEnterpriseMeta(hc *api.HealthCheck, entMeta *structs.EnterpriseMeta) {
 	hc.Namespace = entMeta.NamespaceOrDefault()
 	hc.Partition = entMeta.PartitionOrDefault()
+}
+
+func (a *Agent) registerEntCache() {
+	a.cache.RegisterType(cachetype.ExportingPartitionsName, &cachetype.ExportingPartitions{RPC: a})
 }
 
 // initEnterprise initializes enterprise specific agent functionality
