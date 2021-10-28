@@ -1535,6 +1535,7 @@ workflows:
           requires:
             - dev-build
       - envoy-integration-test-1_20_0:
+          context: *consul_exec_contexts
           requires:
             - dev-build
 
