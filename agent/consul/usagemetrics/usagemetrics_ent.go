@@ -1,13 +1,14 @@
+//go:build consulent
 // +build consulent
 
 package usagemetrics
 
 import (
 	"github.com/armon/go-metrics"
-
 	"github.com/hashicorp/serf/serf"
 
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
@@ -30,19 +31,16 @@ func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 	}
 
 	var (
-		servers               = 0
-		clients               = make(map[partAndSeg]int)
-		totalClients          = 0
-		partitionTotalClients = make(map[string]int)
+		servers      = 0
+		clients      = make(map[partAndSeg]int)
+		totalClients = 0
 	)
 
 	for _, m := range members {
 		switch m.Tags["role"] {
 		case "node":
-			// TODO(partitions): incorporate the partition here
-			clients[partAndSeg{partition: "default", segment: m.Tags["segment"]}]++
-			// TODO(partitions): incorporate the partition here
-			partitionTotalClients["default"]++
+			partition := structs.PartitionOrDefault(m.Tags["ap"])
+			clients[partAndSeg{partition: partition, segment: m.Tags["segment"]}]++
 			totalClients++
 		case "consul":
 			servers++
