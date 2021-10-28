@@ -1117,15 +1117,14 @@ jobs:
               hadolint $file || true
             done
 
-  # Envoy integration tests. Require docker dev binary to be built already
-  envoy-integration-test-1_16_5: &ENVOY_TESTS
+  envoy-integration-test-1_17_4: &ENVOY_TESTS
     docker:
       # We only really need bash and docker-compose which is installed on all
       # Circle images but pick Go since we have to pick one of them.
       - image: *GOLANG_IMAGE
     parallelism: 2
     environment:
-      ENVOY_VERSION: "1.16.5"
+      ENVOY_VERSION: "1.17.4"
     steps: &ENVOY_INTEGRATION_TEST_STEPS
       - *add-private-ssh-key
       - checkout
@@ -1169,17 +1168,6 @@ jobs:
       - run: *rerun-fails-report
       - run: *notify-slack-failure
 
-  envoy-integration-test-1_16_5-v2compat:
-    <<: *ENVOY_TESTS
-    environment:
-      ENVOY_VERSION: "1.16.5"
-      TEST_V2_XDS: "1"
-
-  envoy-integration-test-1_17_4:
-    <<: *ENVOY_TESTS
-    environment:
-      ENVOY_VERSION: "1.17.4"
-
   envoy-integration-test-1_18_4:
     <<: *ENVOY_TESTS
     environment:
@@ -1189,6 +1177,11 @@ jobs:
     <<: *ENVOY_TESTS
     environment:
       ENVOY_VERSION: "1.19.1"
+
+  envoy-integration-test-1_20_0:
+    <<: *ENVOY_TESTS
+    environment:
+      ENVOY_VERSION: "1.20.0"
 
   # run integration tests for the connect ca providers
   test-connect-ca-providers:
@@ -1529,14 +1522,6 @@ workflows:
           context: *consul_exec_contexts
           requires:
             - dev-build
-      - envoy-integration-test-1_16_5:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
-      - envoy-integration-test-1_16_5-v2compat:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
       - envoy-integration-test-1_17_4:
           context: *consul_exec_contexts
           requires:
@@ -1547,6 +1532,9 @@ workflows:
             - dev-build
       - envoy-integration-test-1_19_1:
           context: *consul_exec_contexts
+          requires:
+            - dev-build
+      - envoy-integration-test-1_20_0:
           requires:
             - dev-build
 
