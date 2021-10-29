@@ -49,7 +49,7 @@ func TestLeafForCA_Enterprise(t testing.T, ca *structs.CARoot) *structs.IssuedCe
 
 // TestUpstreamNodes returns a sample service discovery result useful to
 // mocking service discovery cache results.
-func TestUpstreamNodes_Enterprise(t testing.T) structs.CheckServiceNodes {
+func TestUpstreamNodes_Enterprise(t testing.T, partition string) structs.CheckServiceNodes {
 	return structs.CheckServiceNodes{
 		structs.CheckServiceNode{
 			Node: &structs.Node{
@@ -57,6 +57,10 @@ func TestUpstreamNodes_Enterprise(t testing.T) structs.CheckServiceNodes {
 				Node:       "test1",
 				Address:    "10.10.1.1",
 				Datacenter: "dc1",
+				Partition:  partition,
+				TaggedAddresses: map[string]string{
+					structs.TaggedAddressWAN: "172.217.40.40",
+				},
 			},
 			Service: structs.TestNodeService_Enterprise(t),
 		},
@@ -66,13 +70,17 @@ func TestUpstreamNodes_Enterprise(t testing.T) structs.CheckServiceNodes {
 				Node:       "test2",
 				Address:    "10.10.1.2",
 				Datacenter: "dc1",
+				Partition:  partition,
+				TaggedAddresses: map[string]string{
+					structs.TaggedAddressWAN: "172.217.50.50",
+				},
 			},
 			Service: structs.TestNodeService_Enterprise(t),
 		},
 	}
 }
 
-func TestUpstreamNodesAlternate_Enterprise(t testing.T) structs.CheckServiceNodes {
+func TestUpstreamNodesAlternate_Enterprise(t testing.T, partition string) structs.CheckServiceNodes {
 	return structs.CheckServiceNodes{
 		structs.CheckServiceNode{
 			Node: &structs.Node{
@@ -80,6 +88,10 @@ func TestUpstreamNodesAlternate_Enterprise(t testing.T) structs.CheckServiceNode
 				Node:       "alt-test1",
 				Address:    "10.20.1.1",
 				Datacenter: "dc1",
+				Partition:  partition,
+				TaggedAddresses: map[string]string{
+					structs.TaggedAddressWAN: "172.217.30.30",
+				},
 			},
 			Service: structs.TestNodeService_Enterprise(t),
 		},
@@ -89,44 +101,53 @@ func TestUpstreamNodesAlternate_Enterprise(t testing.T) structs.CheckServiceNode
 				Node:       "alt-test2",
 				Address:    "10.20.1.2",
 				Datacenter: "dc1",
+				Partition:  partition,
 			},
-			Service: structs.TestNodeService_Enterprise(t),
+			Service: structs.TestNodeServiceAlternate_Enterprise(t),
 		},
 	}
 }
 
-func TestGatewayNode_Enterprise(t testing.T) structs.CheckServiceNodes {
+func TestGatewayNode_Enterprise(t testing.T, partition string) structs.CheckServiceNodes {
 	return structs.CheckServiceNodes{
 		structs.CheckServiceNode{
 			Node: &structs.Node{
 				ID:         "alt-test1",
 				Node:       "alt-test1",
-				Address:    "172.217.22.14",
+				Address:    "10.0.0.1",
 				Datacenter: "dc1",
+				Partition:  partition,
 			},
 			Service: &structs.NodeService{
-				Kind:           structs.ServiceKindMeshGateway,
-				Service:        "mesh-gateway",
-				Port:           443,
+				Kind:    structs.ServiceKindMeshGateway,
+				Service: "mesh-gateway",
+				Port:    443,
+				TaggedAddresses: map[string]structs.ServiceAddress{
+					structs.TaggedAddressWAN: {Address: "172.100.00.14", Port: 8080},
+				},
 				EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("zip"),
 			},
 		},
 	}
 }
 
-func TestGatewayNodeAlternate_Enterprise(t testing.T) structs.CheckServiceNodes {
+func TestGatewayNodeAlternate_Enterprise(t testing.T, partition string) structs.CheckServiceNodes {
 	return structs.CheckServiceNodes{
 		structs.CheckServiceNode{
 			Node: &structs.Node{
 				ID:         "alt-test2",
 				Node:       "alt-test2",
-				Address:    "172.180.20.12",
+				Address:    "10.0.0.1",
 				Datacenter: "dc1",
+				Partition:  partition,
 			},
 			Service: &structs.NodeService{
-				Kind:           structs.ServiceKindMeshGateway,
-				Service:        "mesh-gateway",
-				Port:           443,
+				Kind:    structs.ServiceKindMeshGateway,
+				Service: "mesh-gateway",
+				Port:    443,
+				TaggedAddresses: map[string]structs.ServiceAddress{
+					structs.TaggedAddressWAN: {Address: "172.200.00.16", Port: 8080},
+				},
 				EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 			},
 		},
@@ -185,18 +206,18 @@ func TestConfigSnapshot_Partitions(t testing.T) *ConfigSnapshot {
 				},
 				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 					"zip/bar/db": {
-						"db.bar.zip.dc1": TestUpstreamNodes_Enterprise(t),
+						"db.bar.zip.dc1": TestUpstreamNodes_Enterprise(t, "zip"),
 					},
 					"zap/foo/cache": {
-						"cache.foo.zap.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+						"cache.foo.zap.dc1": TestUpstreamNodesAlternate_Enterprise(t, "zap"),
 					},
 				},
 				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 					"zip/bar/db": {
-						"zip.dc1": TestGatewayNode_Enterprise(t),
+						"zip.dc1": TestGatewayNode_Enterprise(t, "zip"),
 					},
 					"zap/foo/cache": {
-						"default.dc1": TestGatewayNodeAlternate_Enterprise(t),
+						"default.dc1": TestGatewayNodeAlternate_Enterprise(t, "zap"),
 					},
 				},
 			},
@@ -237,12 +258,12 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 				},
 				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 					"bar/db": {
-						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
+						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 					},
 				},
 				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
 					"bar/db": {
-						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
+						"db.bar.default.dc1": TestGatewayNode_Enterprise(t, "default"),
 					},
 				},
 			},
@@ -502,7 +523,7 @@ func TestConfigSnapshotMeshGateway_Partitions(t testing.T) *ConfigSnapshot {
 			},
 			GatewayGroups: map[string]structs.CheckServiceNodes{
 				"default.dc2": TestGatewayNodesDC2(t),
-				"zip.dc1":     TestGatewayNode_Enterprise(t),
+				"zip.dc1":     TestGatewayNode_Enterprise(t, "zip"),
 			},
 		},
 	}

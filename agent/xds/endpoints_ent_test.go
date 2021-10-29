@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -57,6 +58,19 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 			// endpoints for partitioned gateways
 			name:   "enterprise-proxy-cross-partition-mgw",
 			create: proxycfg.TestConfigSnapshot_Partitions,
+		},
+		{
+			// this test ensures that clusters are created using WAN
+			// address of the upstream's endpoints
+			name:   "enterprise-proxy-cross-partition-without-mgw",
+			create: proxycfg.TestConfigSnapshot_Partitions,
+			setup: func(snap *proxycfg.ConfigSnapshot) {
+				for _, chain := range snap.ConnectProxy.DiscoveryChain {
+					for _, target := range chain.Targets {
+						target.MeshGateway.Mode = structs.MeshGatewayModeNone
+					}
+				}
+			},
 		},
 	}
 
