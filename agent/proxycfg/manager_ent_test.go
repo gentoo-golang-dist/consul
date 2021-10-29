@@ -171,7 +171,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			setup: func(t *testing.T, types *TestCacheTypes) {
 				// Note that we deliberately leave the 'geo-cache' prepared query to time out
 				types.health.Set(dbHealthCacheKey, &structs.IndexedCheckServiceNodes{
-					Nodes: TestUpstreamNodes_Enterprise(t),
+					Nodes: TestUpstreamNodes_Enterprise(t, "default"),
 				})
 				types.compiledChain.Set(dbChainCacheKey, &structs.DiscoveryChainResponse{
 					Chain: dbDefaultChain(),
@@ -197,7 +197,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"default/bar/db": {
-								"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
+								"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
@@ -213,6 +213,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					IntentionsSet:          true,
 				},
 				Datacenter: "dc1",
+				Locality:   GatewayKey{Partition: "default", Datacenter: "dc1"},
 			},
 		},
 		{
@@ -220,10 +221,10 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			setup: func(t *testing.T, types *TestCacheTypes) {
 				// Note that we deliberately leave the 'geo-cache' prepared query to time out
 				types.health.Set(db_v1_HealthCacheKey, &structs.IndexedCheckServiceNodes{
-					Nodes: TestUpstreamNodes_Enterprise(t),
+					Nodes: TestUpstreamNodes_Enterprise(t, "default"),
 				})
 				types.health.Set(db_v2_HealthCacheKey, &structs.IndexedCheckServiceNodes{
-					Nodes: TestUpstreamNodesAlternate_Enterprise(t),
+					Nodes: TestUpstreamNodesAlternate_Enterprise(t, "default"),
 				})
 				types.compiledChain.Set(dbChainCacheKey, &structs.DiscoveryChainResponse{
 					Chain: dbSplitChain(),
@@ -249,8 +250,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
 							"default/bar/db": {
-								"v1.db.bar.default.dc1": TestUpstreamNodes_Enterprise(t),
-								"v2.db.bar.default.dc1": TestUpstreamNodesAlternate_Enterprise(t),
+								"v1.db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
+								"v2.db.bar.default.dc1": TestUpstreamNodesAlternate_Enterprise(t, "default"),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
@@ -266,6 +267,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					IntentionsSet:          true,
 				},
 				Datacenter: "dc1",
+				Locality:   GatewayKey{Partition: "default", Datacenter: "dc1"},
 			},
 		},
 	}

@@ -6,11 +6,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/mitchellh/go-testing-interface"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/mitchellh/go-testing-interface"
-	"github.com/stretchr/testify/require"
 )
 
 // TestCerts_Enterprise generates a CA and Leaf suitable for returning as mock CA
@@ -183,11 +185,12 @@ func TestConfigSnapshot_Partitions(t testing.T) *ConfigSnapshot {
 	cacheChain.Targets["cache.foo.zap.dc1"].MeshGateway = structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeLocal}
 
 	return &ConfigSnapshot{
-		Kind:    structs.ServiceKindConnectProxy,
-		Service: "web-sidecar-proxy",
-		ProxyID: structs.NewServiceID("web-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-		Address: "0.0.0.0",
-		Port:    9999,
+		Locality: GatewayKey{Datacenter: "dc1", Partition: acl.DefaultPartitionName},
+		Kind:     structs.ServiceKindConnectProxy,
+		Service:  "web-sidecar-proxy",
+		ProxyID:  structs.NewServiceID("web-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		Address:  "0.0.0.0",
+		Port:     9999,
 		Proxy: structs.ConnectProxyConfig{
 			DestinationServiceID:   "web",
 			DestinationServiceName: "web",
@@ -234,11 +237,12 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", nil)
 
 	return &ConfigSnapshot{
-		Kind:    structs.ServiceKindConnectProxy,
-		Service: "web-sidecar-proxy",
-		ProxyID: structs.NewServiceID("web-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-		Address: "0.0.0.0",
-		Port:    9999,
+		Locality: GatewayKey{Datacenter: "dc1", Partition: acl.DefaultPartitionName},
+		Kind:     structs.ServiceKindConnectProxy,
+		Service:  "web-sidecar-proxy",
+		ProxyID:  structs.NewServiceID("web-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+		Address:  "0.0.0.0",
+		Port:     9999,
 		Proxy: structs.ConnectProxyConfig{
 			DestinationServiceID:   "web",
 			DestinationServiceName: "web",
@@ -451,11 +455,12 @@ func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 
 	return &ConfigSnapshot{
-		Kind:    structs.ServiceKindMeshGateway,
-		Service: "mesh-gateway",
-		ProxyID: structs.NewServiceID("mesh-gateway", nil),
-		Address: "1.2.3.4",
-		Port:    8443,
+		Locality: GatewayKey{Datacenter: "dc1", Partition: acl.DefaultPartitionName},
+		Kind:     structs.ServiceKindMeshGateway,
+		Service:  "mesh-gateway",
+		ProxyID:  structs.NewServiceID("mesh-gateway", nil),
+		Address:  "1.2.3.4",
+		Port:     8443,
 		Proxy: structs.ConnectProxyConfig{
 			Config: map[string]interface{}{},
 		},
@@ -495,11 +500,12 @@ func TestConfigSnapshotMeshGateway_Partitions(t testing.T) *ConfigSnapshot {
 	roots, _ := TestCerts_Enterprise(t)
 
 	return &ConfigSnapshot{
-		Kind:    structs.ServiceKindMeshGateway,
-		Service: "mesh-gateway",
-		ProxyID: structs.NewServiceID("mesh-gateway", nil),
-		Address: "1.2.3.4",
-		Port:    8443,
+		Locality: GatewayKey{Datacenter: "dc1", Partition: acl.DefaultPartitionName},
+		Kind:     structs.ServiceKindMeshGateway,
+		Service:  "mesh-gateway",
+		ProxyID:  structs.NewServiceID("mesh-gateway", nil),
+		Address:  "1.2.3.4",
+		Port:     8443,
 		Proxy: structs.ConnectProxyConfig{
 			Config: map[string]interface{}{},
 		},
