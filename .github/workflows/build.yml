@@ -132,7 +132,7 @@ jobs:
       - name: Set variant version
         run: |
           version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> $GITHUB_ENV
+          echo "EDITION_VERSION=${version//\+ent/\+${{ matrix.variant }}}" >> $GITHUB_ENV
 
       - name: Build
         env:
@@ -240,7 +240,7 @@ jobs:
       - name: Set variant version
         run: |
           version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> $GITHUB_ENV
+          echo "EDITION_VERSION=${version//\+ent/\+${{ matrix.variant }}}" >> $GITHUB_ENV
 
       - name: Build
         env:
