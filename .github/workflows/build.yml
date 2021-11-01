@@ -3,7 +3,7 @@ name: build
 on:
   push:
     # Sequence of patterns matched against refs/heads
-    branches: [no/branches]
+    branches: [ crt-release-migration-1.11.x ]
 
 env:
   PKG_NAME: consul
@@ -131,8 +131,8 @@ jobs:
 
       - name: Set variant version
         run: |
-          version="${{ needs.get-product-version.output.product-version }}"
-          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> GITHUB_ENV
+          version="${{ needs.get-product-version.outputs.product-version }}"
+          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> $GITHUB_ENV
 
       - name: Build
         env:
@@ -239,9 +239,9 @@ jobs:
 
       - name: Set variant version
         run: |
-          version="${{ needs.get-product-version.output.product-version }}"
-          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> GITHUB_ENV
-
+          version="${{ needs.get-product-version.outputs.product-version }}"
+          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> $GITHUB_ENV
+      - name: UI Build
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
