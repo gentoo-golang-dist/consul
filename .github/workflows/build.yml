@@ -27,8 +27,7 @@ jobs:
           IFS="+" read VERSION _other <<< "$CONSUL_VERSION"
           IFS="-" read _other PREREL_VERSION <<< "$CONSUL_VERSION"
 
-          # The +ent/+prem/+pro portion of the version will be handled as part of the build matrix
-          echo "::set-output name=product-version::${VERSION}-${PREREL_VERSION}"
+          echo "::set-output name=product-version::${VERSION}+ent-${PREREL_VERSION}"
           echo "::set-output name=pre-version::${PREREL_VERSION}"
           echo "::set-output name=pkg-version::${VERSION}"
 
@@ -48,7 +47,7 @@ jobs:
         id: generate-metadata-file
         uses: hashicorp/actions-generate-metadata@main
         with:
-          version: ${{ needs.get-product-version.outputs.product-version }}+ent
+          version: ${{ needs.get-product-version.outputs.product-version }}
           product: ${{ env.PKG_NAME }}
 
       - uses: actions/upload-artifact@v2
@@ -130,6 +129,11 @@ jobs:
       - name: Build static-assets
         run: make static-assets
 
+      - name: Set variant version
+        run: |
+          version="${{ needs.get-product-version.output.product-version }}"
+          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> GITHUB_ENV
+
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
@@ -139,12 +143,12 @@ jobs:
         run: |
           mkdir dist out
           go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
       - name: Package
         if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
@@ -233,6 +237,11 @@ jobs:
       - name: Build static-assets
         run: make static-assets
 
+      - name: Set variant version
+        run: |
+          version="${{ needs.get-product-version.output.product-version }}"
+          echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> GITHUB_ENV
+
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
@@ -241,12 +250,12 @@ jobs:
         run: |
           mkdir dist out
           go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}+${{ matrix.variant }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
   build-docker:
     name: Docker ${{ matrix.arch }} build
