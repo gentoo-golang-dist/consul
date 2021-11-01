@@ -752,7 +752,7 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 		Entry:      entry,
 	}
 	args.Entry = entry
-	var out struct{}
+	var out structs.ConfigEntryDeleteResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out))
 
 	// Verify the entry was deleted.
@@ -824,7 +824,7 @@ namespace "default" {
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
-		var out struct{}
+		var out structs.ConfigEntryDeleteResponse
 		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out)
 		if !acl.IsErrPermissionDenied(err) {
 			t.Fatalf("err: %v", err)
@@ -858,7 +858,7 @@ namespace "default" {
 			},
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
-		var out struct{}
+		var out structs.ConfigEntryDeleteResponse
 		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out)
 		if acl.IsErrPermissionDenied(err) {
 			t.Fatalf("err: %v", err)
@@ -1146,7 +1146,7 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 			},
 			WriteRequest: structs.WriteRequest{Token: fooToken.SecretID},
 		}
-		var out struct{}
+		var out structs.ConfigEntryDeleteResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out))
 
 		// Verify the entry was deleted.

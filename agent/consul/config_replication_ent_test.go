@@ -297,7 +297,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 			Entry:      entry,
 		}
 
-		var out struct{}
+		var out structs.ConfigEntryDeleteResponse
 		require.NoError(t, s1.RPC("ConfigEntry.Delete", &arg, &out))
 	}
 
@@ -434,7 +434,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 			Entry:      barEntry.Clone(),
 		}
 
-		var out struct{}
+		var out structs.ConfigEntryDeleteResponse
 		require.NoError(t, s1.RPC("ConfigEntry.Delete", &arg, &out))
 	}
 
