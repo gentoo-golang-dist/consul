@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -54,7 +55,7 @@ func (b *partitionBackend) ServersSupportPartitions() bool {
 }
 
 func (b *partitionBackend) InPrimaryDatacenter() bool {
-	return b.srv.InACLDatacenter()
+	return b.srv.InPrimaryDatacenter()
 }
 
 func (b *partitionBackend) Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error) {

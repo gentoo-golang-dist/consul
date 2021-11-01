@@ -13,6 +13,7 @@ import (
 	"time"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/time/rate"
 
@@ -142,13 +143,16 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	maybeSkipEntTest(t)
 
-	// The primary will be used for editing global data.
+	// The primary will be used for editing global data and also partition stuff.
 	_, s1, codec := testACLServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.Build = "1.7.0"
 		c.NamespaceDeletionRoundRate = 10
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
+		c.CoordinateUpdatePeriod = 500 * time.Millisecond
+		c.CoordinateUpdateBatchSize = 5
+		c.CoordinateUpdateMaxBatches = 2
 	}, false)
 	waitForLeaderEstablishment(t, s1)
 
@@ -163,6 +167,9 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		c.NamespaceDeletionRoundRate = 10
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
+		c.CoordinateUpdatePeriod = 500 * time.Millisecond
+		c.CoordinateUpdateBatchSize = 5
+		c.CoordinateUpdateMaxBatches = 2
 	}, true)
 	waitForLeaderEstablishment(t, s2)
 
@@ -170,6 +177,64 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 	joinWAN(t, s2, s1)
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	testrpc.WaitForLeader(t, s1.RPC, "dc2")
+	// wait for the default namespace to be created
+	retry.Run(t, func(r *retry.R) {
+		_, nsList, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+		require.NoError(r, err)
+		require.Len(r, nsList, 1)
+	})
+	// and replicated
+	retry.Run(t, func(r *retry.R) {
+		_, nsList, err := s2.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+		require.NoError(r, err)
+		require.Len(r, nsList, 1)
+	})
+
+	dumpDB := func(t *testing.T, srv *Server) map[string][]interface{} {
+		snap := make(map[string][]interface{})
+		require.NoError(t, srv.fsm.State().WalkAllTables(func(table string, item interface{}) bool {
+			switch table {
+			case
+				"autopilot-config",
+				"connect-ca-builtin",
+				"connect-ca-config",
+				"connect-ca-roots",
+				"federation-states",
+				"system-metadata",
+				"usage":
+				return true
+			case "index":
+				return true // we might want to do some light comparison here?
+			case "tombstones":
+				// TODO(partitions): should we be cleaning up tombstones?
+				return true
+			case "nodes":
+				node := item.(*structs.Node)
+				node.RaftIndex = structs.RaftIndex{} // anti-entropy messes with this during the test
+
+				if node.Node == "test-node" && node.PartitionOrDefault() == pbpartition.DefaultName {
+					// Since we don't delete the default partition, this node
+					// (created later) outlives the cleanup as expected.
+					return true
+				}
+			}
+			snap[table] = append(snap[table], item)
+			return true
+		}))
+		return snap
+	}
+
+	// Dump memdb before we do a bunch of inserts.
+	snap1 := dumpDB(t, s1)
+	snap2 := dumpDB(t, s2)
+
+	// Create a partition that we will eventually delete.
+	partitionClient := testPartitionClient(t, s1)
+	_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+		Partition:    pbpartition.AdminPartition{Name: "part1"},
+		WriteRequest: pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+	})
+	require.NoError(t, err)
 
 	// create the namespace
 	require.NoError(t, upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil))
@@ -179,9 +244,19 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		p.EnterpriseMeta.Namespace = "foo"
 	})
 	require.NoError(t, err)
+	policyPart, err := upsertTestCustomizedPolicy(codec, TestDefaultMasterToken, "dc1", func(p *structs.ACLPolicy) {
+		p.EnterpriseMeta.Namespace = "default"
+		p.EnterpriseMeta.Partition = "part1"
+	})
+	require.NoError(t, err)
 
 	role, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
 		r.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+	rolePart, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
+		r.EnterpriseMeta.Namespace = "default"
+		r.EnterpriseMeta.Partition = "part1"
 	})
 	require.NoError(t, err)
 
@@ -189,9 +264,19 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		t.EnterpriseMeta.Namespace = "foo"
 	})
 	require.NoError(t, err)
+	tokenPart, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+		t.EnterpriseMeta.Namespace = "default"
+		t.EnterpriseMeta.Partition = "part1"
+	})
+	require.NoError(t, err)
 
 	method, err := upsertTestCustomizedAuthMethod(codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+	methodPart, err := upsertTestCustomizedAuthMethod(codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.EnterpriseMeta.Namespace = "default"
+		method.EnterpriseMeta.Partition = "part1"
 	})
 	require.NoError(t, err)
 
@@ -202,20 +287,65 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		rule.BindName = "test-service"
 	})
 	require.NoError(t, err)
+	rulePart, err := upsertTestCustomizedBindingRule(codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = methodPart.Name
+		rule.EnterpriseMeta.Namespace = "default"
+		rule.EnterpriseMeta.Partition = "part1"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "test-service"
+	})
+	require.NoError(t, err)
 
 	kv, err := upsertTestDirEntry(codec, TestDefaultMasterToken, "dc1", func(ent *structs.DirEntry) {
 		ent.EnterpriseMeta.Namespace = "foo"
 	})
 	require.NoError(t, err)
+	kvPart, err := upsertTestDirEntry(codec, TestDefaultMasterToken, "dc1", func(ent *structs.DirEntry) {
+		ent.EnterpriseMeta.Namespace = "default"
+		ent.EnterpriseMeta.Partition = "part1"
+	})
+	require.NoError(t, err)
 
 	// we have to insert a node before the session, service and check but the deferred deletion shouldn't delete this
 	svcNode := "test-node"
-	err = upsertTestNode(codec, TestDefaultMasterToken, "dc1", svcNode, nil)
+	err = upsertTestNode(codec, TestDefaultMasterToken, "dc1", svcNode, "default", nil)
 	require.NoError(t, err)
+	err = upsertTestNode(codec, TestDefaultMasterToken, "dc1", svcNode, "part1", nil)
+	require.NoError(t, err)
+
+	/* TODO(partitions): uncomment this when coordinates work properly in a future PR
+	// create coordinates for those nodes
+	err = upsertTestCoordinate(codec, TestDefaultMasterToken, "dc1", svcNode, "default")
+	require.NoError(t, err)
+	err = upsertTestCoordinate(codec, TestDefaultMasterToken, "dc1", svcNode, "part1")
+	require.NoError(t, err)
+
+	// Wait a while and the coordinate updates should get picked up.
+	time.Sleep(3 * s1.config.CoordinateUpdatePeriod)
+	retry.Run(t, func(r *retry.R) {
+		store := s1.fsm.State()
+		{
+			_, rcoord, err := store.Coordinate(nil, svcNode, nil)
+			require.NoError(t, err)
+			require.NotEmpty(t, rcoord)
+		}
+		{
+			_, rcoord, err := store.Coordinate(nil, svcNode, &structs.EnterpriseMeta{Partition: "part1"})
+			require.NoError(t, err)
+			require.NotEmpty(t, rcoord)
+		}
+	})
+	*/
 
 	session, err := upsertTestSession(codec, TestDefaultMasterToken, "dc1", func(s *structs.Session) {
 		s.Node = svcNode
 		s.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+	sessionPart, err := upsertTestSession(codec, TestDefaultMasterToken, "dc1", func(s *structs.Session) {
+		s.Node = svcNode
+		s.EnterpriseMeta.Namespace = "default"
+		s.EnterpriseMeta.Partition = "part1"
 	})
 	require.NoError(t, err)
 
@@ -223,90 +353,239 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "foo"
 	})
 	require.NoError(t, err)
+	cfgPart, err := upsertTestConfigEntry(codec, TestDefaultMasterToken, "dc1", structs.ServiceDefaults, func(cfg structs.ConfigEntry) {
+		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "default"
+		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Partition = "part1"
+	})
+	require.NoError(t, err)
 
 	svcName := "test-service"
-	err = upsertTestService(codec, TestDefaultMasterToken, "dc1", svcName, svcNode, func(s *structs.NodeService) {
+	err = upsertTestService(codec, TestDefaultMasterToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
 		s.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+	err = upsertTestService(codec, TestDefaultMasterToken, "dc1", svcName, svcNode, "part1", func(s *structs.NodeService) {
+		s.EnterpriseMeta.Namespace = "default"
 	})
 	require.NoError(t, err)
 
 	checkName := "test-check"
-	err = upsertTestCheck(codec, TestDefaultMasterToken, "dc1", checkName, svcNode, func(c *structs.HealthCheck) {
+	err = upsertTestCheck(codec, TestDefaultMasterToken, "dc1", checkName, svcNode, "default", func(c *structs.HealthCheck) {
 		c.ServiceID = svcName
 		c.ServiceName = svcName
 		c.EnterpriseMeta.Namespace = "foo"
 	})
 	require.NoError(t, err)
+	err = upsertTestCheck(codec, TestDefaultMasterToken, "dc1", checkName, svcNode, "part1", func(c *structs.HealthCheck) {
+		c.ServiceID = svcName
+		c.ServiceName = svcName
+		c.EnterpriseMeta.Namespace = "default"
+	})
+	require.NoError(t, err)
 
-	// now delete the namespace
-	deleteRequest := pbnamespace.NamespaceDeleteRequest{
-		Name:             "foo",
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
-	}
-	var ignored struct{}
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
+	t.Run("delete namespace in default partition", func(t *testing.T) {
+		// now delete the namespace
+		deleteRequest := pbnamespace.NamespaceDeleteRequest{
+			Name:             "foo",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		var ignored struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
 
-	// wait for the namespace to actually be deleted
-	retry.Run(t, func(r *retry.R) {
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
-		require.NoError(r, err)
-		require.Nil(r, ns)
+		// wait for the namespace to actually be deleted
+		retry.Run(t, func(r *retry.R) {
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+			require.NoError(r, err)
+			require.Nil(r, ns)
+		})
+
+		// ensure that all namespaced resources were deleted
+		store := s1.fsm.State()
+		fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+		// ensure that the token was deleted
+		_, rtoken, err := store.ACLTokenGetByAccessor(nil, token.AccessorID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+
+		// ensure that the role was deleted
+		_, rrole, err := store.ACLRoleGetByID(nil, role.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rrole)
+
+		// ensure that the policy was deleted
+		_, rpolicy, err := store.ACLPolicyGetByID(nil, policy.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rpolicy)
+
+		// ensure that the auth method was removed
+		_, rmethod, err := store.ACLAuthMethodGetByName(nil, method.Name, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rmethod)
+
+		// ensure that the binding rule was removed
+		_, rrule, err := store.ACLBindingRuleGetByID(nil, rule.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rrule)
+
+		// ensure that the kv entry was removed
+		_, rkv, err := store.KVSGet(nil, kv.Key, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rkv)
+
+		// ensure that the session was removed
+		_, rsession, err := store.SessionGet(nil, session.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rsession)
+
+		// ensure that the config entry was removed
+		_, rcfg, err := store.ConfigEntry(nil, cfg.GetKind(), cfg.GetName(), &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rcfg)
+
+		// ensure that the service was removed
+		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rsvc)
+
+		// ensure that the check was removed
+		_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta)
+		require.NoError(t, err)
+		require.Empty(t, checks)
+
+		// ensure the node was not removed
+		_, rnode, err := store.GetNode(svcNode, nil)
+		require.NoError(t, err)
+		require.NotNil(t, rnode)
+
+		/* TODO(partitions): uncomment this when coordinates work properly in a future PR
+		// ensure the coordinate was not removed
+		_, rcoord, err := store.Coordinate(nil, svcNode, nil)
+		require.NoError(t, err)
+		require.NotEmpty(t, rcoord)
+		*/
 	})
 
-	// ensure that all namespaced resources were deleted
-	store := s1.fsm.State()
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	t.Run("delete namespace via deleting partition", func(t *testing.T) {
+		// now delete the partition
+		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
+			Name:         "part1",
+			WriteRequest: pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		})
+		require.NoError(t, err)
 
-	// ensure that the token was deleted
-	_, rtoken, err := store.ACLTokenGetByAccessor(nil, token.AccessorID, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rtoken)
+		// wait for the partition to actually be deleted
+		retry.Run(t, func(r *retry.R) {
+			_, part, err := s1.fsm.State().PartitionRead(nil, "part1")
+			require.NoError(r, err)
+			require.Nil(r, part)
+		})
 
-	// ensure that the role was deleted
-	_, rrole, err := store.ACLRoleGetByID(nil, role.ID, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rrole)
+		// wait for the namespace to actually be deleted
+		retry.Run(t, func(r *retry.R) {
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+				Value:          "default",
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+			})
+			require.NoError(r, err)
+			require.Nil(r, ns)
+		})
 
-	// ensure that the policy was deleted
-	_, rpolicy, err := store.ACLPolicyGetByID(nil, policy.ID, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rpolicy)
+		// ensure that all namespaced resources were deleted
+		store := s1.fsm.State()
+		partMeta := structs.EnterpriseMeta{Partition: "part1", Namespace: "default"}
 
-	// ensure that the auth method was removed
-	_, rmethod, err := store.ACLAuthMethodGetByName(nil, method.Name, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rmethod)
+		// ensure that the token was deleted
+		_, rtoken, err := store.ACLTokenGetByAccessor(nil, tokenPart.AccessorID, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
 
-	// ensure that the binding rule was removed
-	_, rrule, err := store.ACLBindingRuleGetByID(nil, rule.ID, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rrule)
+		// ensure that the role was deleted
+		_, rrole, err := store.ACLRoleGetByID(nil, rolePart.ID, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rrole)
 
-	// ensure that the kv entry was removed
-	_, rkv, err := store.KVSGet(nil, kv.Key, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rkv)
+		// ensure that the policy was deleted
+		_, rpolicy, err := store.ACLPolicyGetByID(nil, policyPart.ID, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rpolicy)
 
-	// ensure that the session was removed
-	_, rsession, err := store.SessionGet(nil, session.ID, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rsession)
+		// ensure that the auth method was removed
+		_, rmethod, err := store.ACLAuthMethodGetByName(nil, methodPart.Name, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rmethod)
 
-	// ensure that the config entry was removed
-	_, rcfg, err := store.ConfigEntry(nil, cfg.GetKind(), cfg.GetName(), &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rcfg)
+		// ensure that the binding rule was removed
+		_, rrule, err := store.ACLBindingRuleGetByID(nil, rulePart.ID, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rrule)
 
-	// ensure that the service was removed
-	_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta)
-	require.NoError(t, err)
-	require.Nil(t, rsvc)
+		// ensure that the kv entry was removed
+		_, rkv, err := store.KVSGet(nil, kvPart.Key, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rkv)
 
-	// ensure that the check was removed
-	_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta)
-	require.NoError(t, err)
-	require.Empty(t, checks)
+		// ensure that the session was removed
+		_, rsession, err := store.SessionGet(nil, sessionPart.ID, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rsession)
+
+		// ensure that the config entry was removed
+		_, rcfg, err := store.ConfigEntry(nil, cfgPart.GetKind(), cfgPart.GetName(), &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rcfg)
+
+		// ensure that the service was removed
+		_, rsvc, err := store.NodeService(svcNode, svcName, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rsvc)
+
+		// ensure that the check was removed
+		_, checks, err := store.ChecksInState(nil, api.HealthAny, &partMeta)
+		require.NoError(t, err)
+		require.Empty(t, checks)
+
+		// ensure the node was removed
+		_, rnode, err := store.GetNode(svcNode, &partMeta)
+		require.NoError(t, err)
+		require.Nil(t, rnode)
+
+		/* TODO(partitions): uncomment this when coordinates work properly in a future PR
+		// ensure the coordinate was removed
+		_, rcoord, err := store.Coordinate(nil, svcNode, &partMeta)
+		require.NoError(t, err)
+		require.Empty(t, rcoord)
+		*/
+	})
+
+	t.Run("verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
+		diffSnap := func(t *testing.T, base, updated map[string][]interface{}) {
+			for k := range base {
+				if _, ok := updated[k]; !ok {
+					t.Errorf("updated database doesn't have table %q", k)
+				}
+			}
+			for k := range updated {
+				if _, ok := base[k]; !ok {
+					t.Errorf("updated database shouldn't have table %q", k)
+				}
+			}
+
+			for k := range base {
+				baseItems := base[k]
+				updatedItems := updated[k]
+				assert.ElementsMatch(t, baseItems, updatedItems)
+			}
+		}
+
+		t.Run("primary", func(t *testing.T) {
+			diffSnap(t, snap1, dumpDB(t, s1))
+		})
+		t.Run("secondary", func(t *testing.T) {
+			diffSnap(t, snap2, dumpDB(t, s2))
+		})
+	})
 }
 
 func TestReplication_Namespaces(t *testing.T) {
@@ -341,7 +620,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	testrpc.WaitForLeader(t, s1.RPC, "dc2")
 
-	// Create some new configuration entries
+	// Create some new namespaces
 	for i := 0; i < 50; i++ {
 		arg := pbnamespace.NamespaceWriteRequest{
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
@@ -682,4 +961,10 @@ func TestLeader_CreateDefaultPartition(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, part)
 	require.Equal(t, pbpartition.DefaultName, part.Name)
+}
+
+func testPartitionClient(t *testing.T, srv *Server) pbpartition.PartitionServiceClient {
+	conn, err := srv.grpcConnPool.ClientConn(srv.config.Datacenter)
+	require.NoError(t, err)
+	return pbpartition.NewPartitionServiceClient(conn)
 }

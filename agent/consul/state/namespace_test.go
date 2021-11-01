@@ -1,8 +1,10 @@
+//go:build consulent
 // +build consulent
 
 package state
 
 import (
+	"sort"
 	"testing"
 	"time"
 
@@ -349,16 +351,22 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 func TestStateStore_Namespace_List(t *testing.T) {
 	s := testNamespaceStore(t)
 
+	sliceify := func(namespaces []*pbnamespace.Namespace) []string {
+		var nsNames []string
+		for _, ns := range namespaces {
+			nsNames = append(nsNames, ns.Name)
+		}
+		sort.Strings(nsNames)
+		return nsNames
+	}
+
 	t.Run("default-partition", func(t *testing.T) {
 		idx, namespaces, err := s.NamespaceList(nil, pbpartition.DefaultName)
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
-		require.Len(t, namespaces, 6)
 
-		nsNames := make(map[string]struct{})
 		for _, ns := range namespaces {
-			nsNames[ns.Name] = struct{}{}
 			// basically just ensuring that role and policy links get resolved during listing
 			if ns.Name == "acl-role-and-policy-defaults" {
 				require.NotNil(t, ns.ACLs)
@@ -378,12 +386,14 @@ func TestStateStore_Namespace_List(t *testing.T) {
 			}
 		}
 
-		require.Contains(t, nsNames, "deleted")
-		require.Contains(t, nsNames, "no-acls")
-		require.Contains(t, nsNames, "acl-policy-defaults")
-		require.Contains(t, nsNames, "acl-role-defaults")
-		require.Contains(t, nsNames, "acl-role-and-policy-defaults")
-		require.Contains(t, nsNames, "no-acls-default-partition")
+		require.Equal(t, []string{
+			"acl-policy-defaults",
+			"acl-role-and-policy-defaults",
+			"acl-role-defaults",
+			"deleted",
+			"no-acls",
+			"no-acls-default-partition",
+		}, sliceify(namespaces))
 	})
 
 	t.Run("foo-partition", func(t *testing.T) {
@@ -391,31 +401,17 @@ func TestStateStore_Namespace_List(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
-		require.Len(t, namespaces, 3)
 
-		nsNames := make(map[string]struct{})
-		for _, ns := range namespaces {
-			nsNames[ns.Name] = struct{}{}
-		}
-
-		require.Contains(t, nsNames, "no-acls-foo-partition")
-		require.Contains(t, nsNames, "no-acls-foo-partition-2")
-		require.Contains(t, nsNames, "deleted-foo-partition")
+		require.Equal(t, []string{"deleted-foo-partition", "no-acls-foo-partition", "no-acls-foo-partition-2"}, sliceify(namespaces))
 	})
 
-	t.Run("deleted", func(t *testing.T) {
+	t.Run("all deleted", func(t *testing.T) {
 		idx, namespaces, err := s.NamespaceListDeleted(nil)
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(0), idx)
-		require.Len(t, namespaces, 2)
 
-		nsNames := make(map[string]struct{})
-		for _, ns := range namespaces {
-			nsNames[ns.Name] = struct{}{}
-		}
-
-		require.Contains(t, nsNames, "deleted", "deleted-foo-partition")
+		require.Equal(t, []string{"deleted", "deleted-foo-partition"}, sliceify(namespaces))
 	})
 }
 
