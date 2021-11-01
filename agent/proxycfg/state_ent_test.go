@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -425,8 +427,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
 				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
 				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
-				"mesh-gateway:default.dc2:default/bar/api-failover-remote?dc=dc2":                            genVerifyGatewayWatch_Enterprise("dc2", "default"),
-				"mesh-gateway:default.dc1:default/bar/api-failover-local?dc=dc2":                             genVerifyGatewayWatch_Enterprise("dc1", "default"),
+				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch_Enterprise("dc2", "default"),
+				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch_Enterprise("dc1", "default"),
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
@@ -446,9 +448,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		}
 
 		if meshGatewayProxyConfigValue == structs.MeshGatewayModeLocal {
-			stage1.requiredWatches["mesh-gateway:default.dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
-			stage1.requiredWatches["mesh-gateway:default.dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
-			stage1.requiredWatches["mesh-gateway:default.dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
 		}
 
 		return testCase{
@@ -583,7 +585,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Len(t, snap.MeshGateway.WatchedGateways, 3)
 						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
 						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap2.dc1")
-						require.Contains(t, snap.MeshGateway.WatchedGateways, "default.dc2")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "dc2")
 						require.Empty(t, snap.MeshGateway.WatchedServices)
 						require.True(t, snap.MeshGateway.WatchedServicesSet)
 						require.Empty(t, snap.MeshGateway.ServiceGroups)
@@ -599,7 +601,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						datacentersWatchID:         verifyDatacentersWatch,
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
 						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
-						"mesh-gateway:default.dc2": genVerifyGatewayWatch_Enterprise("dc2", "default"),
+						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
 					},
 					events: []cache.UpdateEvent{
 						{
@@ -621,7 +623,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Empty(t, snap.MeshGateway.GatewayGroups)
 						require.Len(t, snap.MeshGateway.WatchedGateways, 2)
 						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
-						require.Contains(t, snap.MeshGateway.WatchedGateways, "default.dc2")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "dc2")
 					},
 				},
 				{
@@ -631,7 +633,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
-						"mesh-gateway:default.dc2": genVerifyGatewayWatch_Enterprise("dc2", "default"),
+						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
 					},
 				},
 			},
@@ -1413,6 +1415,177 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					}
 				}))
 			}
+		})
+	}
+}
+
+func Test_hostnameEndpoints_Partitions(t *testing.T) {
+	type testCase struct {
+		name     string
+		localKey GatewayKey
+		nodes    structs.CheckServiceNodes
+		want     structs.CheckServiceNodes
+	}
+	run := func(t *testing.T, tc testCase) {
+		logger := hclog.New(nil)
+		got := hostnameEndpoints(logger, tc.localKey, tc.nodes)
+		require.Equal(t, tc.want, got)
+	}
+
+	cases := []testCase{
+		{
+			name:     "same locality and no LAN hostname endpoints",
+			localKey: GatewayKey{Datacenter: "dc1", Partition: "west"},
+			nodes: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.1.1", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-1.elb.notaws.com", Port: 443}),
+				},
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.2.2", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
+				},
+			},
+			want: nil,
+		},
+		{
+			name:     "same locality and one LAN hostname endpoint",
+			localKey: GatewayKey{Datacenter: "dc1", Partition: "west"},
+			nodes: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"gateway.mydomain", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-1.elb.notaws.com", Port: 443}),
+				},
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.2.2", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
+				},
+			},
+			want: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"gateway.mydomain", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-1.elb.notaws.com", Port: 443}),
+				},
+			},
+		},
+		{
+			name:     "different dc and one WAN hostname endpoint",
+			localKey: GatewayKey{Datacenter: "dc2", Partition: acl.DefaultPartitionName},
+			nodes: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"gateway.mydomain", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "8.8.8.8", Port: 443}),
+				},
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.2.2", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
+				},
+			},
+			want: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.2.2", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
+				},
+			},
+		},
+		{
+			name:     "different partition and one WAN hostname endpoint",
+			localKey: GatewayKey{Datacenter: "dc2", Partition: acl.DefaultPartitionName},
+			nodes: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"gateway.mydomain", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "8.8.8.8", Port: 443}),
+				},
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.2.2", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
+				},
+			},
+			want: structs.CheckServiceNodes{
+				{
+					Node: &structs.Node{
+						Node:       "mesh-gateway",
+						Datacenter: "dc1",
+						Partition:  "west",
+					},
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+						"10.0.2.2", 8443,
+						structs.ServiceAddress{},
+						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
+				},
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			run(t, c)
 		})
 	}
 }

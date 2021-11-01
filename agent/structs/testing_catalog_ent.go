@@ -15,3 +15,15 @@ func TestNodeService_Enterprise(t testing.T) *NodeService {
 		EnterpriseMeta: EnterpriseMeta{Namespace: "foo"},
 	}
 }
+
+func TestNodeServiceAlternate_Enterprise(t testing.T) *NodeService {
+	return &NodeService{
+		Kind:    ServiceKindTypical,
+		Service: "web",
+		Port:    8080,
+		TaggedAddresses: map[string]ServiceAddress{
+			TaggedAddressWAN: {Address: "172.217.20.20", Port: 8080},
+		},
+		EnterpriseMeta: EnterpriseMeta{Namespace: "foo"},
+	}
+}

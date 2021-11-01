@@ -39,7 +39,7 @@
               "name": "envoy.filters.network.tcp_proxy",
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
-                "statPrefix": "mesh_gateway_remote.default.default.dc2",
+                "statPrefix": "mesh_gateway_remote.default.dc2",
                 "cluster": "dc2.internal.11111111-2222-3333-4444-555555555555.consul"
               }
             }
