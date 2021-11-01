@@ -427,8 +427,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
 				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
 				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
-				"mesh-gateway:default.dc2:default/bar/api-failover-remote?dc=dc2":                            genVerifyGatewayWatch_Enterprise("dc2", "default"),
-				"mesh-gateway:default.dc1:default/bar/api-failover-local?dc=dc2":                             genVerifyGatewayWatch_Enterprise("dc1", "default"),
+				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch_Enterprise("dc2", "default"),
+				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch_Enterprise("dc1", "default"),
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
@@ -448,9 +448,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		}
 
 		if meshGatewayProxyConfigValue == structs.MeshGatewayModeLocal {
-			stage1.requiredWatches["mesh-gateway:default.dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
-			stage1.requiredWatches["mesh-gateway:default.dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
-			stage1.requiredWatches["mesh-gateway:default.dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			stage1.requiredWatches["mesh-gateway:dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
 		}
 
 		return testCase{
@@ -585,7 +585,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Len(t, snap.MeshGateway.WatchedGateways, 3)
 						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
 						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap2.dc1")
-						require.Contains(t, snap.MeshGateway.WatchedGateways, "default.dc2")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "dc2")
 						require.Empty(t, snap.MeshGateway.WatchedServices)
 						require.True(t, snap.MeshGateway.WatchedServicesSet)
 						require.Empty(t, snap.MeshGateway.ServiceGroups)
@@ -601,7 +601,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						datacentersWatchID:         verifyDatacentersWatch,
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
 						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
-						"mesh-gateway:default.dc2": genVerifyGatewayWatch_Enterprise("dc2", "default"),
+						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
 					},
 					events: []cache.UpdateEvent{
 						{
@@ -623,7 +623,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Empty(t, snap.MeshGateway.GatewayGroups)
 						require.Len(t, snap.MeshGateway.WatchedGateways, 2)
 						require.Contains(t, snap.MeshGateway.WatchedGateways, "ap1.dc1")
-						require.Contains(t, snap.MeshGateway.WatchedGateways, "default.dc2")
+						require.Contains(t, snap.MeshGateway.WatchedGateways, "dc2")
 					},
 				},
 				{
@@ -633,7 +633,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
-						"mesh-gateway:default.dc2": genVerifyGatewayWatch_Enterprise("dc2", "default"),
+						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
 					},
 				},
 			},

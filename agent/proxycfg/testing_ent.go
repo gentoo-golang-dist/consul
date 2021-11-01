@@ -220,7 +220,7 @@ func TestConfigSnapshot_Partitions(t testing.T) *ConfigSnapshot {
 						"zip.dc1": TestGatewayNode_Enterprise(t, "zip"),
 					},
 					"zap/foo/cache": {
-						"default.dc1": TestGatewayNodeAlternate_Enterprise(t, "zap"),
+						"dc1": TestGatewayNodeAlternate_Enterprise(t, "zap"),
 					},
 				},
 			},
@@ -483,7 +483,7 @@ func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 			},
 			WatchedServicesSet: true,
 			WatchedGateways: map[string]context.CancelFunc{
-				"default.dc2": nil,
+				"dc2": nil,
 			},
 			ServiceGroups: map[structs.ServiceName]structs.CheckServiceNodes{
 				structs.NewServiceName("web", &fooMeta): TestGatewayServiceGroupWebDC1_Enterprise(t),
@@ -524,12 +524,12 @@ func TestConfigSnapshotMeshGateway_Partitions(t testing.T) *ConfigSnapshot {
 		MeshGateway: configSnapshotMeshGateway{
 			WatchedServicesSet: true,
 			WatchedGateways: map[string]context.CancelFunc{
-				"default.dc2": nil,
-				"zip.dc1":     nil,
+				"dc2":     nil,
+				"zip.dc1": nil,
 			},
 			GatewayGroups: map[string]structs.CheckServiceNodes{
-				"default.dc2": TestGatewayNodesDC2(t),
-				"zip.dc1":     TestGatewayNode_Enterprise(t, "zip"),
+				"dc2":     TestGatewayNodesDC2(t),
+				"zip.dc1": TestGatewayNode_Enterprise(t, "zip"),
 			},
 		},
 	}
