@@ -48,7 +48,7 @@ jobs:
         id: generate-metadata-file
         uses: hashicorp/actions-generate-metadata@main
         with:
-          version: ${{ needs.get-product-version.outputs.product-version }}
+          version: ${{ needs.get-product-version.outputs.product-version }}+ent
           product: ${{ env.PKG_NAME }}
 
       - uses: actions/upload-artifact@v2
