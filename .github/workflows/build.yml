@@ -240,7 +240,7 @@ jobs:
       - name: Set variant version
         run: |
           version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=${version//\+ent/\+${{ matrix.variant }}}" >> $GITHUB_ENV
+          echo "EDITION_VERSION=${version//+ent/+${{ matrix.variant }}}" >> $GITHUB_ENV
 
       - name: Build
         env:
@@ -268,7 +268,7 @@ jobs:
         arch: ["arm", "arm64", "386", "amd64"]
     env:
       repo: ${{github.event.repository.name}}
-      version: ${{needs.get-product-version.outputs.product-version}}
+      version: ${{needs.get-product-version.outputs.pkg-version}}-${{needs.get-product-version.outputs.pre-version}}
 
     steps:
       - uses: actions/checkout@v2
