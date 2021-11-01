@@ -241,7 +241,7 @@ jobs:
         run: |
           version="${{ needs.get-product-version.outputs.product-version }}"
           echo "EDITION_VERSION=\"${version//\+ent/\+${{ matrix.variant }}}\"" >> $GITHUB_ENV
-      - name: UI Build
+
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
