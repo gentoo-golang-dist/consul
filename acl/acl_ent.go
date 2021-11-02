@@ -4,8 +4,6 @@
 package acl
 
 import (
-	"strings"
-
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -31,11 +29,6 @@ type EnterpriseConfig struct {
 
 func (e *PartitionExports) consumersForService(service, ns string) []string {
 	seen := make(map[string]struct{})
-
-	// TODO(partitions) This will be removed in beta3. The data in the exports map will need to be updated
-	//  				so that the service names in the map are for the connect instances, rather than
-	//  				the destination service name.
-	service = strings.TrimSuffix(service, "-sidecar-proxy")
 
 	if consumers, ok := e.Data[ns][service]; ok {
 		for _, c := range consumers {
