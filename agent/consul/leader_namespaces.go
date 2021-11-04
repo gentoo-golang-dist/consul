@@ -307,7 +307,11 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 	}
 
 	for ; remoteIdx < len(remote); remoteIdx++ {
-		updates = append(updates, remote[remoteIdx])
+		if remote[remoteIdx].IsActive() {
+			updates = append(updates, remote[remoteIdx])
+		} else {
+			deletionCompletions = append(deletionCompletions, remote[remoteIdx].Name)
+		}
 	}
 
 	for _, nsName := range deletionCompletions {

@@ -141,14 +141,35 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 	}
 
 	maybeSkipEntTest(t)
-	_, srv, codec := testACLServerWithConfig(t, func(c *Config) {
+
+	// The primary will be used for editing global data.
+	_, s1, codec := testACLServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.Build = "1.7.0"
 		c.NamespaceDeletionRoundRate = 10
 		c.NamespaceDeletionRoundBurst = 100
 		c.NamespaceDeletionApplyRate = 1000000
 	}, false)
-	waitForLeaderEstablishment(t, srv)
+	waitForLeaderEstablishment(t, s1)
+
+	// The secondary will be used for finalizing global data deletion.
+	_, s2, _ := testACLServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Datacenter = "dc2"
+		c.Build = "1.7.0"
+		c.NamespaceReplicationRate = 100
+		c.NamespaceReplicationBurst = 100
+		c.NamespaceReplicationApplyLimit = 1000000
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+	}, true)
+	waitForLeaderEstablishment(t, s2)
+
+	// Try to join.
+	joinWAN(t, s2, s1)
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc2")
 
 	// create the namespace
 	require.NoError(t, upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil))
@@ -228,13 +249,13 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	// wait for the namespace to actually be deleted
 	retry.Run(t, func(r *retry.R) {
-		_, ns, err := srv.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
 		require.NoError(r, err)
 		require.Nil(r, ns)
 	})
 
 	// ensure that all namespaced resources were deleted
-	store := srv.fsm.State()
+	store := s1.fsm.State()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
 	// ensure that the token was deleted
