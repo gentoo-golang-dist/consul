@@ -894,7 +894,7 @@ func newTestACLFilter(t *testing.T, authz acl.Authorizer) *aclFilter {
 }
 
 func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {
-	policy, err := acl.NewPolicyFromSource("", 0, rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
+	policy, err := acl.NewPolicyFromSource(rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
 	require.NoError(t, err)
 
 	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, aclConfig)

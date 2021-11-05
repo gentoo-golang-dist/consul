@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package acl
@@ -1468,7 +1469,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 				}
 			}
 
-			actual, err := NewPolicyFromSource("", 0, tc.Rules, SyntaxCurrent, entConf, entMeta)
+			actual, err := NewPolicyFromSource(tc.Rules, SyntaxCurrent, entConf, entMeta)
 			if tc.Err != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.Err)
