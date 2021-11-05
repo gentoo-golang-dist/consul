@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package agent
@@ -7,18 +8,24 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io/ioutil"
+	"net"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/config"
-	"github.com/hashicorp/consul/agent/licensemanager"
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/sdk/testutil/retry"
-	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/go-licensing/v2"
+	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/env"
+
+	"github.com/hashicorp/consul/agent/config"
+	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/ipaddr"
+	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 var (
@@ -922,4 +929,121 @@ func moveLicenseToTempDir(t *testing.T) (string, string) {
 func clearEnvLicense(t *testing.T) {
 	env.Patch(t, "CONSUL_LICENSE", "")
 	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+}
+
+// TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs test that IPs might be
+// blocked with Serf.
+//
+// To run properly, this test requires to be able to bind and have access on
+// 127.0.1.1 which is the case for most Linux machines and Windows, so Unit
+// test will run in the CI.
+//
+// To run it on Mac OS, please run this command first, otherwise the test will
+// be skipped: `sudo ifconfig lo0 alias 127.0.1.1 up`
+func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
+	// This test is just here to test segments
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	const targetAddr = "127.0.1.1"
+
+	maybeSkipEntTest(t)
+	skipIfCannotBindToIP(t, targetAddr)
+
+	// Deliberately not choosing t.Parallel() here because this test uses so
+	// many ports.
+
+	segPorts := freeport.MustTake(1)
+	defer freeport.Return(segPorts)
+
+	// 1 server and 2 segment clients
+	s1 := StartTestAgent(t, TestAgent{Name: "server", HCL: fmt.Sprintf(`
+		node_name = "server"
+		bootstrap = true
+		bootstrap_expect = 1
+		server = true
+		serf_lan_allowed_cidrs = ["127.0.0.1/32"]
+		segments = [{ name = "alpha" port = %d }]
+	`, segPorts[0])})
+	defer s1.Shutdown()
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+
+	var (
+		serverAddrAlphaSegment = fmt.Sprintf("127.0.0.1:%d", segPorts[0])
+	)
+
+	// create segment clients
+	alpha1 := StartTestAgent(t, TestAgent{Name: "client-alpha1", HCL: fmt.Sprintf(`
+		node_name = "client-alpha1"
+		bind_addr = %[1]q
+		advertise_addr = %[1]q
+		client_addr = %[1]q
+		server = false
+		bootstrap = false
+		segment = "alpha"
+	`, targetAddr)}) // can't join
+	defer alpha1.Shutdown()
+	alpha2 := StartTestAgent(t, TestAgent{Name: "client-alpha2", HCL: `
+		node_name = "client-alpha2"
+		server = false
+		bootstrap = false
+		segment = "alpha"
+		serf_lan_allowed_cidrs = ["127.0.0.1/32"]
+	`})
+	defer alpha2.Shutdown()
+
+	// just join the twos
+	_, err := alpha2.JoinLAN([]string{serverAddrAlphaSegment}, nil)
+	require.NoError(t, err)
+
+	var (
+		nodeServer1      = "default/" + s1.config.NodeName
+		nodeClientAlpha1 = "default/" + alpha1.config.NodeName
+		nodeClientAlpha2 = "default/" + alpha2.config.NodeName
+	)
+
+	serfMembersToStringSlice := func(members []serf.Member) []string {
+		var out []string
+		for _, m := range members {
+			part := "default"
+			out = append(out, part+"/"+m.Name)
+		}
+		return out
+	}
+	elemMatch := func(t *testing.T, expect []string, got []serf.Member) {
+		t.Helper()
+		require.ElementsMatch(t, expect, serfMembersToStringSlice(got))
+	}
+
+	// Try to join the straggler
+	t.Run("segment join should be blocked", func(t *testing.T) {
+		// Joining should be fine
+		_, err := alpha1.JoinLAN([]string{serverAddrAlphaSegment}, nil)
+		require.NoError(t, err)
+		// But membership is blocked if you go and take a peek on the server.
+		t.Run("membership from the server", func(t *testing.T) {
+			found, err := s1.LANMembers(consul.LANMemberFilter{Segment: "alpha"})
+			require.NoError(t, err)
+			elemMatch(t, []string{nodeServer1, nodeClientAlpha2}, found)
+		})
+		t.Run("membership from the good client", func(t *testing.T) {
+			elemMatch(t, []string{nodeServer1, nodeClientAlpha2}, alpha2.LANMembersInAgentPartition())
+		})
+		t.Run("membership from the bad client", func(t *testing.T) {
+			elemMatch(t, []string{nodeServer1, nodeClientAlpha1, nodeClientAlpha2}, alpha1.LANMembersInAgentPartition())
+		})
+	})
+}
+
+func skipIfCannotBindToIP(t *testing.T, ip string) {
+	ports := freeport.MustTake(1)
+	defer freeport.Return(ports)
+
+	addr := ipaddr.FormatAddressPort(ip, ports[0])
+	l, err := net.Listen("tcp", addr)
+	l.Close()
+	if err != nil {
+		t.Skipf("Cannot bind on %s, to run on Mac OS: `sudo ifconfig lo0 alias %s up`", ip, ip)
+	}
 }
