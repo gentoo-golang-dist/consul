@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -481,8 +482,25 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 		return nil
 	}
 
-	if err := allowNamespaceDelete(existing.(*pbnamespace.Namespace)); err != nil {
-		return err
+	var (
+		partitionName         = q.PartitionOrDefault()
+		partitionBeingDeleted bool
+	)
+	if partitionName != pbpartition.DefaultName {
+		_, partition, err := partitionReadTxn(tx, nil, partitionName)
+		if err != nil {
+			return err
+		}
+
+		if partition != nil && !partition.IsActive() {
+			partitionBeingDeleted = true
+		}
+	}
+
+	if !partitionBeingDeleted {
+		if err := allowNamespaceDelete(existing.(*pbnamespace.Namespace)); err != nil {
+			return err
+		}
 	}
 
 	if err := tx.Delete(tableNamespace, existing); err != nil {

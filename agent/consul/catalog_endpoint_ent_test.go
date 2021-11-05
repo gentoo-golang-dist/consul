@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -7,14 +8,15 @@ import (
 	"os"
 	"testing"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/require"
 )
 
 // requirePermissionDeniedError is a helper routine for asserting that the given error interface
@@ -24,19 +26,32 @@ func requirePermissionDeniedError(t *testing.T, err error) {
 	require.True(t, acl.IsErrPermissionDenied(err), "Error is not a permission denied error: %v", err)
 }
 
+func upsertTestCoordinate(codec rpc.ClientCodec, secret, datacenter, name, partition string) error {
+	req := structs.CoordinateUpdateRequest{
+		Datacenter:     datacenter,
+		Node:           name,
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+		Coord:          generateRandomCoordinate(),
+		WriteRequest:   structs.WriteRequest{Token: secret},
+	}
+	var out struct{}
+	return msgpackrpc.CallWithCodec(codec, "Coordinate.Update", &req, &out)
+}
+
 // upsertTestNode is a helper for using the Catalog.Register RPC to register a new node.
-func upsertTestNode(codec rpc.ClientCodec, secret, datacenter, name string, modify func(*structs.RegisterRequest)) error {
+func upsertTestNode(codec rpc.ClientCodec, secret, datacenter, name, partition string, modify func(*structs.RegisterRequest)) error {
 	nodeID, err := lib.GenerateUUID(nil)
 	if err != nil {
 		return err
 	}
 
 	req := structs.RegisterRequest{
-		Datacenter:   datacenter,
-		ID:           types.NodeID(nodeID),
-		Node:         name,
-		Address:      "127.0.0.1",
-		WriteRequest: structs.WriteRequest{Token: secret},
+		Datacenter:     datacenter,
+		ID:             types.NodeID(nodeID),
+		Node:           name,
+		Address:        "127.0.0.1",
+		EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(partition),
+		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
@@ -48,7 +63,7 @@ func upsertTestNode(codec rpc.ClientCodec, secret, datacenter, name string, modi
 }
 
 // upsertTestService is a helper for using the Catalog.Register RPC to register a new service
-func upsertTestService(codec rpc.ClientCodec, secret, datacenter, name, node string, modify func(*structs.NodeService)) error {
+func upsertTestService(codec rpc.ClientCodec, secret, datacenter, name, node, nodePartition string, modify func(*structs.NodeService)) error {
 	req := structs.RegisterRequest{
 		Datacenter:     datacenter,
 		Node:           node,
@@ -58,7 +73,8 @@ func upsertTestService(codec rpc.ClientCodec, secret, datacenter, name, node str
 			Service: name,
 			Port:    8080,
 		},
-		WriteRequest: structs.WriteRequest{Token: secret},
+		EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(nodePartition),
+		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
@@ -70,7 +86,7 @@ func upsertTestService(codec rpc.ClientCodec, secret, datacenter, name, node str
 }
 
 // upsertTestCheck is a helper for using the Catalog.Register RPC to register a new check
-func upsertTestCheck(codec rpc.ClientCodec, secret, datacenter, name, node string, modify func(*structs.HealthCheck)) error {
+func upsertTestCheck(codec rpc.ClientCodec, secret, datacenter, name, node, nodePartition string, modify func(*structs.HealthCheck)) error {
 	req := structs.RegisterRequest{
 		Datacenter:     datacenter,
 		Node:           node,
@@ -82,7 +98,8 @@ func upsertTestCheck(codec rpc.ClientCodec, secret, datacenter, name, node strin
 			Status:  "passing",
 			Type:    "ttl",
 		},
-		WriteRequest: structs.WriteRequest{Token: secret},
+		EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(nodePartition),
+		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
@@ -263,6 +280,8 @@ func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc 
 		chk.EnterpriseMeta.Namespace = "bar"
 	}
 
+	// TODO(partitions): add partitions and namespaced partitions here to get wider coverage
+
 	// insert the test namespace
 	err := upsertTestNamespace(codec, secret, dc, "foo", nil)
 	require.NoError(t, err)
@@ -270,38 +289,38 @@ func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc 
 	err = upsertTestNamespace(codec, secret, dc, "bar", nil)
 	require.NoError(t, err)
 
-	require.NoError(t, upsertTestNode(codec, secret, dc, "test-node", nil))
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "test-node-chk", "test-node", nil))
+	require.NoError(t, upsertTestNode(codec, secret, dc, "test-node", "default", nil))
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "test-node-chk", "test-node", "default", nil))
 
-	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", assignFooNSToService))
-	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", assignBarNSToService))
-	require.NoError(t, upsertTestService(codec, secret, dc, "api", "test-node", assignFooNSToService))
-	require.NoError(t, upsertTestService(codec, secret, dc, "api-sidecar-proxy", "test-node", func(svc *structs.NodeService) {
+	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", "default", assignFooNSToService))
+	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", "default", assignBarNSToService))
+	require.NoError(t, upsertTestService(codec, secret, dc, "api", "test-node", "default", assignFooNSToService))
+	require.NoError(t, upsertTestService(codec, secret, dc, "api-sidecar-proxy", "test-node", "default", func(svc *structs.NodeService) {
 		assignFooNSToService(svc)
 		svc.Kind = structs.ServiceKindConnectProxy
 		svc.Proxy.DestinationServiceName = "api"
 		svc.Proxy.DestinationServiceID = "api"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", "default", func(hc *structs.HealthCheck) {
 		assignFooNSToCheck(hc)
 		hc.ServiceName = "web"
 		hc.ServiceID = "web"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", "default", func(hc *structs.HealthCheck) {
 		assignBarNSToCheck(hc)
 		hc.ServiceName = "web"
 		hc.ServiceID = "web"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-chk", "test-node", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-chk", "test-node", "default", func(hc *structs.HealthCheck) {
 		assignFooNSToCheck(hc)
 		hc.ServiceName = "api"
 		hc.ServiceID = "api"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-proxy-chk", "test-node", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-proxy-chk", "test-node", "default", func(hc *structs.HealthCheck) {
 		assignFooNSToCheck(hc)
 		hc.ServiceName = "api-sidecar-proxy"
 		hc.ServiceID = "api-sidecar-proxy"
@@ -490,6 +509,8 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 
 	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
 
+	// TODO(partitions): assert stuff about partitions after they're added to setupEnterpriseCatalogData
+
 	// create a bunch of tokens needed by the various test cases
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
@@ -528,11 +549,11 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	// -------------------------------------------------------------------------------
 	t.Run("register-node-denied", func(t *testing.T) {
 		// namespaced token with the namespace-management policy should not be able to register a node
-		requirePermissionDeniedError(t, upsertTestNode(codec, fooToken.SecretID, "dc1", "denied-node", nil))
+		requirePermissionDeniedError(t, upsertTestNode(codec, fooToken.SecretID, "dc1", "denied-node", "default", nil))
 	})
 
 	t.Run("register-node-check-denied", func(t *testing.T) {
-		requirePermissionDeniedError(t, upsertTestCheck(codec, fooToken.SecretID, "dc1", "denied-chk", "test-node", func(req *structs.HealthCheck) {
+		requirePermissionDeniedError(t, upsertTestCheck(codec, fooToken.SecretID, "dc1", "denied-chk", "test-node", "default", func(req *structs.HealthCheck) {
 			// without this we get a different error for attempting to define a node-level check outside the default namespace due to namespace
 			// inference by the token.
 			req.EnterpriseMeta.Namespace = "default"
@@ -540,19 +561,19 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	})
 
 	t.Run("register-service-denied", func(t *testing.T) {
-		requirePermissionDeniedError(t, upsertTestService(codec, fooToken.SecretID, "dc1", "denied-svc", "test-node", func(req *structs.NodeService) {
+		requirePermissionDeniedError(t, upsertTestService(codec, fooToken.SecretID, "dc1", "denied-svc", "test-node", "default", func(req *structs.NodeService) {
 			req.EnterpriseMeta.Namespace = "bar"
 		}))
 	})
 
 	t.Run("register-service-allowed", func(t *testing.T) {
-		require.NoError(t, upsertTestService(codec, fooToken.SecretID, "dc1", "allowed-svc", "test-node", func(req *structs.NodeService) {
+		require.NoError(t, upsertTestService(codec, fooToken.SecretID, "dc1", "allowed-svc", "test-node", "default", func(req *structs.NodeService) {
 			req.EnterpriseMeta.Namespace = "foo"
 		}))
 	})
 
 	t.Run("register-check-denied-ns", func(t *testing.T) {
-		requirePermissionDeniedError(t, upsertTestCheck(codec, barToken.SecretID, "dc1", "denied-chk", "test-node", func(req *structs.HealthCheck) {
+		requirePermissionDeniedError(t, upsertTestCheck(codec, barToken.SecretID, "dc1", "denied-chk", "test-node", "default", func(req *structs.HealthCheck) {
 			req.EnterpriseMeta.Namespace = "foo"
 			req.ServiceName = "web"
 			req.ServiceID = "web"
@@ -560,7 +581,7 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	})
 
 	t.Run("register-check-allowed-ns", func(t *testing.T) {
-		require.NoError(t, upsertTestCheck(codec, barToken.SecretID, "dc1", "denied-chk", "test-node", func(req *structs.HealthCheck) {
+		require.NoError(t, upsertTestCheck(codec, barToken.SecretID, "dc1", "denied-chk", "test-node", "default", func(req *structs.HealthCheck) {
 			req.EnterpriseMeta.Namespace = "bar"
 			req.ServiceName = "web"
 			req.ServiceID = "web"

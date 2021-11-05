@@ -137,7 +137,7 @@ func (s *Server) initLeaderPartitions() error {
 }
 
 func (s *Server) startNamespaceReplication(ctx context.Context) {
-	if s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter {
+	if s.InPrimaryDatacenter() {
 		// replication should not run in the primary DC
 		return
 	}
@@ -152,10 +152,14 @@ func (s *Server) stopNamespaceReplication() {
 
 func (s *Server) startDeferredDeletion(ctx context.Context) {
 	s.leaderRoutineManager.Start(ctx, namespaceDeletionRoutineName, s.runNamespaceDeletions)
-	s.leaderRoutineManager.Start(ctx, partitionDeletionRoutineName, s.runPartitionDeletions)
+	if s.InPrimaryDatacenter() {
+		// Partitions only can be created in the primary datacenter.
+		s.leaderRoutineManager.Start(ctx, partitionDeletionRoutineName, s.runPartitionDeletions)
+	}
 }
 
 func (s *Server) stopDeferredDeletion() {
+	// will be a no-op when not started
 	s.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
 	s.leaderRoutineManager.Stop(partitionDeletionRoutineName)
 }
@@ -420,33 +424,47 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 	return false, nil
 }
 
-func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, deleteGlobals bool) {
+// removeNamespaceAndData returns true if the the contents of the namespace and
+// the namespace itself was deleted.
+func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) bool {
+	// The primary datacenter can delete whatever it likes within any namespace
+	// (global or non-global) while secondary datacenters need to wait until
+	// the deletes are replicated to them through existing mechanisms.
+	//
+	// Non-default partitions aren't replicated, so they can delete whatever
+	// they like as well.
+	var (
+		canWeDeleteGlobalData           = s.InPrimaryDatacenter() || !entMeta.InDefaultPartition()
+		shouldWaitForSecondaryDeletions = s.InPrimaryDatacenter() && entMeta.InDefaultPartition()
+		shouldSendSecondaryDeletion     = !s.InPrimaryDatacenter() && entMeta.InDefaultPartition()
+	)
+
 	namespaceLogger := s.loggers.Named(logging.Namespace).With("partition", entMeta.Partition).With("namespace", entMeta.Namespace)
 	// we can delete the ns unless we have a good reason not to.
 	canDelete := true
 
 	// delete the namespaced ACL Tokens
-	if globalDataRemains, err := s.deleteAllACLTokensInNamespace(ctx, limiter, entMeta, deleteGlobals); err != nil {
+	if globalDataRemains, err := s.deleteAllACLTokensInNamespace(ctx, limiter, entMeta, canWeDeleteGlobalData); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Tokens for namespace", "error", err)
-		return
+		return false
 	} else if globalDataRemains {
 		namespaceLogger.Debug("Global ACL Tokens still exist for namespace - deferring namespace deletion")
 		canDelete = false
 	}
 
 	// delete the namespaced ACL Roles
-	if globalDataRemains, err := s.deleteAllACLRolesInNamespace(ctx, limiter, entMeta, deleteGlobals); err != nil {
+	if globalDataRemains, err := s.deleteAllACLRolesInNamespace(ctx, limiter, entMeta, canWeDeleteGlobalData); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Roles for namespace", "error", err)
-		return
+		return false
 	} else if globalDataRemains {
 		namespaceLogger.Debug("Global ACL Roles still exist for namespace - deferring namespace deletion")
 		canDelete = false
 	}
 
 	// delete the namespaced ACL Policies
-	if globalDataRemains, err := s.deleteAllACLPoliciesInNamespace(ctx, limiter, entMeta, deleteGlobals); err != nil {
+	if globalDataRemains, err := s.deleteAllACLPoliciesInNamespace(ctx, limiter, entMeta, canWeDeleteGlobalData); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Policies for namespace", "error", err)
-		return
+		return false
 	} else if globalDataRemains {
 		namespaceLogger.Debug("Global ACL Policies still exist for namespace - deferring namespace deletion")
 		canDelete = false
@@ -455,37 +473,37 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	// delete the namespaced ACL BindingRules
 	if err := s.deleteAllACLBindingRulesInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Binding Rules for namespace", "error", err)
-		return
+		return false
 	}
 
 	// delete the namespaced ACL AuthMethods
 	if err := s.deleteAllACLAuthMethodsInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove ACL Auth Methods for namespace", "error", err)
-		return
+		return false
 	}
 
 	// delete the namespaced KV entries
 	if err := s.deleteAllKVSInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove KV entries for namespace", "error", err)
-		return
+		return false
 	}
 
 	// delete the namespaced Sessions
 	if err := s.deleteAllSessionsInNamespace(ctx, limiter, entMeta); err != nil {
 		namespaceLogger.Error("Failed to remove Sessions for namespace", "error", err)
-		return
+		return false
 	}
 
 	// delete the namespaced Config entries
 	if err := s.deleteAllConfigEntriesInNamespace(ctx, limiter, entMeta); err != nil {
-		s.logger.Error("Failed to remove Config entries for namespace", "partition", entMeta.Partition, "namespace", entMeta.Namespace, "error", err)
-		return
+		namespaceLogger.Error("Failed to remove Config entries for namespace", "error", err)
+		return false
 	}
 
 	// delete namespaced services
 	if err := s.deleteAllServicesInNamespace(ctx, limiter, entMeta); err != nil {
-		s.logger.Error("Failed to remove Services for namespace", "partition", entMeta.Partition, "namespace", entMeta.Namespace, "error", err)
-		return
+		namespaceLogger.Error("Failed to remove Services for namespace", "error", err)
+		return false
 	}
 
 	// delete namespaced checks
@@ -494,26 +512,26 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	// still exist. However its good to have this in place to ensure things get removed properly even if
 	// the underlying FSM doesn't delete all service checks in future, or we introduce other namespaced checks.
 	if err := s.deleteAllChecksInNamespace(ctx, limiter, entMeta); err != nil {
-		s.logger.Error("Failed to remove Checks for namespace", "partition", entMeta.Partition, "namespace", entMeta.Namespace, "error", err)
-		return
+		namespaceLogger.Error("Failed to remove Checks for namespace", "error", err)
+		return false
 	}
 
 	// global data still remains - must defer namespace deletion for longer
 	if !canDelete {
-		return
+		return false
 	}
 
-	if deleteGlobals && entMeta.Partition == pbpartition.DefaultName {
+	if shouldWaitForSecondaryDeletions {
 		// ensure the Primary waits for all secondaries to complete their deletion
 		_, status, err := s.fsm.State().NamespaceDeletionStatus(nil, state.Query{Value: entMeta.Namespace, EnterpriseMeta: entMeta})
 		if err != nil {
 			namespaceLogger.Error("Failed to retrieve secondary datacenter deletion statuses for namespace", "error", err)
-			return
+			return false
 		}
 
 		// this should never happen but we can't do much if it does
 		if status == nil {
-			return
+			return false
 		}
 
 		dcs := s.router.GetDatacenters()
@@ -525,13 +543,13 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 
 			if status, ok := status.Statuses[dc]; !ok || !status.Complete {
 				namespaceLogger.Debug("datacenter has yet to delete namespace - deferring deletion", "datacenter", dc)
-				return
+				return false
 			}
 		}
 	}
 
 	if err := limiter.Wait(ctx); err != nil {
-		return
+		return false
 	}
 
 	req := pbnamespace.NamespaceRaftDeleteRequest{
@@ -542,18 +560,18 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	_, err := s.raftApplyProtobuf(structs.NamespaceDeleteRequestType, &req)
 	if err != nil {
 		namespaceLogger.Error("failed to apply full namespace deletion", "error", err)
-		return
+		return false
 	}
 
-	if !deleteGlobals && entMeta.Partition == pbpartition.DefaultName {
+	if shouldSendSecondaryDeletion {
 		s.sendNamespaceDeletionCompletion(entMeta.Namespace)
 	}
+
+	return true
 }
 
 func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 	namespaceLogger := s.loggers.Named(logging.Namespace)
-
-	inPrimaryDC := s.config.PrimaryDatacenter == "" || s.config.PrimaryDatacenter == s.config.Datacenter
 
 	// This limiter's purpose is to control the rate of deletion rounds - this is to keep the utilization from
 	// getting out of control in the even we have found stuff to delete but cannot delete the ns yet due to
@@ -586,9 +604,8 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 		}
 
 		for _, ns := range namespaces {
-			deleteGlobals := inPrimaryDC || ns.Partition != pbpartition.DefaultName
 			entMeta := structs.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
-			s.removeNamespaceAndData(ctx, raftLimiter, entMeta, deleteGlobals)
+			_ = s.removeNamespaceAndData(ctx, raftLimiter, entMeta)
 		}
 	}
 }
@@ -601,6 +618,9 @@ func (s *Server) runPartitionDeletions(ctx context.Context) error {
 	// needing to wait for replicated global data to be deleted via the usual means.
 	roundLimiter := rate.NewLimiter(s.config.NamespaceDeletionRoundRate, s.config.NamespaceDeletionRoundBurst)
 
+	// This limiter's purpose is to control the rate of raft applies caused by the deferred deletion
+	// process. This includes deletion of the namespaces themselves in addition to any namespaced data
+	raftLimiter := rate.NewLimiter(s.config.NamespaceDeletionApplyRate, int(s.config.NamespaceDeletionApplyRate))
 	for {
 		if err := roundLimiter.Wait(ctx); err != nil {
 			return err
@@ -623,40 +643,60 @@ func (s *Server) runPartitionDeletions(ctx context.Context) error {
 			continue
 		}
 
-		for _, partition := range partitions {
-			_, namespaces, err := state.NamespaceList(ws, partition.Name)
-			if err != nil {
-				partitionLogger.Warn("encountered an error while searching for deleted namespaces in partition", "error", err)
-				continue
-			}
+		// TODO(partitions): prevent explicit deletion of the default partition
+		// or default namespace in a partition elsewhere, but probably at least
+		// semi-handle the situation should it leak through here somehow.
 
-			// todo(partitions): Move this check into state store so we can verify there's no nodes left too
-			if len(namespaces) == 0 {
-				if err := s.applyDeletePartition(partition.Name); err != nil {
-					partitionLogger.Error("failed to apply partition deletion", "error", err)
-				}
-			} else {
-				partitionLogger.Debug("Namespaces still exist for partition - deferring partition deletion", "partition", partition.Name)
-			}
+		for _, partition := range partitions {
+			s.removePartitionAndData(ctx, raftLimiter, partition.Name)
 		}
 	}
 }
 
-func (s *Server) applyDeletePartition(name string) error {
-	req := pbpartition.PartitionDeleteRequest{
-		Name: name,
-	}
+func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limiter, partition string) {
+	partitionLogger := s.loggers.Named(logging.Partition).With("partition", partition)
 
-	resp, err := s.raftApplyProtobuf(structs.PartitionDeleteRequestType, &req)
+	_, namespaces, err := s.fsm.State().NamespaceList(nil, partition)
 	if err != nil {
-		return err
+		partitionLogger.Warn("encountered an error while searching for namespaces in deleted partition", "error", err)
+		return
 	}
 
-	if err, ok := resp.(error); ok {
-		return err
+	// we can delete the partition unless we have a good reason not to.
+	canDelete := true
+
+	// Clean up namespaces
+	for _, ns := range namespaces {
+		entMeta := structs.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
+		if !s.removeNamespaceAndData(ctx, limiter, entMeta) {
+			canDelete = false
+		}
 	}
 
-	return nil
+	// TODO(partitions): Move this check into state store so we can verify there's no nodes left too
+	if !canDelete {
+		partitionLogger.Debug("Namespaces still exist for partition - deferring partition deletion")
+		return
+	}
+
+	// delete partitioned nodes only after anything that might reference them in a namespace is gone
+	if err := s.deleteAllNodesInPartition(ctx, limiter, structs.EnterpriseMeta{Partition: partition}); err != nil {
+		partitionLogger.Error("Failed to remove Nodes for partition", "error", err)
+		canDelete = false
+	}
+
+	if !canDelete {
+		partitionLogger.Debug("Some partitioned data still exists for partition - deferring partition deletion")
+		return
+	}
+
+	req := pbpartition.PartitionDeleteRequest{
+		Name: partition,
+	}
+
+	if _, err := s.raftApplyProtobuf(structs.PartitionDeleteRequestType, &req); err != nil {
+		partitionLogger.Error("failed to apply partition deletion", "error", err)
+	}
 }
 
 func (s *Server) sendNamespaceDeletionCompletion(name string) {
@@ -902,6 +942,7 @@ func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limi
 
 			// Add entries to the transaction until it reaches the max batch size
 			batchSize += len(entry.Value)
+			// TODO(partitions): add partition and namespace names into this size calc
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -923,7 +964,7 @@ func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limi
 		}
 	}
 
-	// TODO (namespaces) decide what do to about tombstones
+	// TODO(partitions,namespaces) decide what do to about tombstones
 
 	return nil
 }
@@ -954,6 +995,7 @@ func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate
 			}
 			ops = append(ops, &op)
 			batchSize++
+			// TODO(partitions): add partition name into this size calc???
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -1010,6 +1052,61 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 	return nil
 }
 
+func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+	// Same as ACL batch upsert size
+	nodeBatchSizeBytes := 256 * 1024
+
+	_, nodes, err := s.fsm.State().NodeDump(nil, &entMeta)
+	if err != nil {
+		return err
+	}
+	if len(nodes) == 0 {
+		return nil
+	}
+
+	i := 0
+	for {
+		var ops structs.TxnOps
+		for batchSize := 0; batchSize < nodeBatchSizeBytes && i < len(nodes); i++ {
+			entry := nodes[i]
+
+			op := structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeDelete,
+					Node: structs.Node{
+						Node:      entry.Node,
+						Partition: entry.Partition,
+					},
+				},
+			}
+			ops = append(ops, &op)
+
+			// Add entries to the transaction until it reaches the max batch size
+			batchSize += len(entry.Node) + len(entry.Partition)
+		}
+
+		// Send each batch as a TXN Req to avoid sending one at a time
+		req := structs.TxnRequest{
+			Datacenter: s.config.Datacenter,
+			Ops:        ops,
+		}
+		if len(req.Ops) > 0 {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			_, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
+			if err != nil {
+				return err
+			}
+		} else {
+			break
+		}
+	}
+
+	return nil
+}
+
 func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	serviceBatchSizeBytes := 256 * 1024
@@ -1039,6 +1136,7 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 
 			// Add entries to the transaction until it reaches the max batch size
 			batchSize += len(entry.Node.Node) + len(entry.Service.ID) + len(entMeta.Namespace)
+			// TODO(partitions): add partition name into this size calc
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -1091,6 +1189,7 @@ func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.L
 
 			// Add entries to the transaction until it reaches the max batch size
 			batchSize += len(entry.Node) + len(entry.CheckID) + len(entMeta.Namespace)
+			// TODO(partitions): add partition name into this size calc
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time

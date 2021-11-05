@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -6,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/structs"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestCoordinate_Enterprise_ACLs(t *testing.T) {
@@ -24,8 +26,10 @@ func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 	}, false)
 	waitForLeaderEstablishment(t, srv)
 
+	// TODO(partition): add a partitioned node in this test
+
 	// Register some nodes.
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", "default", nil))
 	err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
