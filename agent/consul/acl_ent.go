@@ -78,7 +78,44 @@ func (p *partitionInfo) ExportsForPartition(partition string) acl.PartitionExpor
 		return acl.PartitionExports{}
 	}
 	exports := conf.(*structs.PartitionExportsConfigEntry)
-	return acl.PartitionExports{Data: exports.ToMap()}
+
+	// sidecarMappings will hold a list of all services registered as connect sidecars
+	// for each exported namespace/service combination
+	sidecarMappings := make(map[string]map[string]map[string]struct{})
+	for _, exportedService := range exports.Services {
+		if _, ok := sidecarMappings[exportedService.Namespace]; !ok {
+			sidecarMappings[exportedService.Namespace] = make(map[string]map[string]struct{})
+		}
+
+		entMeta := structs.NewEnterpriseMetaWithPartition(partition, exportedService.Namespace)
+		_, nodes, err := p.stateFunc().ConnectServiceNodes(nil, exportedService.Name, &entMeta)
+		if err != nil {
+			return acl.PartitionExports{}
+		}
+
+		for _, sn := range nodes {
+			if _, ok := sidecarMappings[exportedService.Namespace][exportedService.Name]; !ok {
+				sidecarMappings[exportedService.Namespace][exportedService.Name] = make(map[string]struct{})
+			}
+			if sn.ServiceName != exportedService.Name {
+				sidecarMappings[exportedService.Namespace][exportedService.Name][sn.ServiceName] = struct{}{}
+			}
+		}
+	}
+
+	// Copy the list of consumers to any service that is a connect destination for another service
+	consumers := exports.ToMap()
+	for namespace, services := range consumers {
+		for service, consumerList := range services {
+			if sidecars, ok := sidecarMappings[namespace][service]; ok {
+				for sidecar := range sidecars {
+					consumers[namespace][sidecar] = consumerList
+				}
+			}
+		}
+	}
+
+	return acl.PartitionExports{Data: consumers}
 }
 
 func serverPartitionInfo(s *Server) acl.ExportFetcher {

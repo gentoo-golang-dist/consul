@@ -1189,8 +1189,8 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 				Node:       "foo",
 				Address:    "127.0.0.1",
 				Service: &structs.NodeService{
-					ID:      "db-sidecar-proxy",
-					Service: "db-sidecar-proxy",
+					ID:      "db-sidecar-proxy-custom-name",
+					Service: "db-sidecar-proxy-custom-name",
 					Port:    21000,
 					Kind:    structs.ServiceKindConnectProxy,
 					Proxy: structs.ConnectProxyConfig{
@@ -1275,5 +1275,5 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 
 	// Partition export should allow reading both db and its proxy.
 	require.Len(t, resp.Nodes, 1)
-	require.Equal(t, "db-sidecar-proxy", resp.Nodes[0].Service.Service)
+	require.Equal(t, "db-sidecar-proxy-custom-name", resp.Nodes[0].Service.Service)
 }

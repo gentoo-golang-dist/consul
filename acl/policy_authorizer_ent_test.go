@@ -2191,8 +2191,9 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
 						"default": {
-							"foo": {"alpha"},
-							"bar": {"default"},
+							"foo":               {"alpha"},
+							"bar":               {"default"},
+							"bar-sidecar-proxy": {"default"},
 						},
 					},
 				}}
@@ -2228,8 +2229,9 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				c.ExportFetcher = &testPartitionInfo{exportedServices: map[string]map[string]map[string][]string{
 					"beta": {
 						"default": {
-							"foo": {"alpha"},
-							"bar": {"default"},
+							"foo":               {"alpha"},
+							"foo-sidecar-proxy": {"alpha"},
+							"bar":               {"default"},
 						},
 					},
 				}}
