@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package partition
@@ -10,11 +11,11 @@ import (
 
 	"github.com/armon/go-metrics"
 	"github.com/gogo/protobuf/types"
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"google.golang.org/grpc"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -208,7 +209,7 @@ func (s *Service) Delete(
 		return err
 	})
 	if handled || err != nil {
-		return nil, err
+		return &types.Empty{}, err
 	}
 
 	defer metrics.MeasureSince([]string{"admin-partition", "delete"}, time.Now())

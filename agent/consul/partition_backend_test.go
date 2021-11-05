@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -113,22 +114,39 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 
 	partitionClient := pbpartition.NewPartitionServiceClient(conn)
 
-	// Do the grpc Write call to server2
-	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
-			Name:        "foo",
-			Description: "test partition",
-		},
-	}
-	_, err = partitionClient.Write(ctx, &req)
-	require.NoError(t, err)
+	runStep(t, "forward a write", func(t *testing.T) {
+		// Do the grpc Write call to server2
+		req := pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name:        "foo",
+				Description: "test partition",
+			},
+		}
+		_, err := partitionClient.Write(ctx, &req)
+		require.NoError(t, err)
 
-	// Make sure the state store has been updated on the leader, indicating a forwarded request
-	store := server1.FSM().State()
-	_, partition, err := store.PartitionRead(nil, req.Partition.Name)
-	require.NoError(t, err)
-	require.Equal(t, partition.Name, req.Partition.Name)
-	require.Equal(t, partition.Description, req.Partition.Description)
+		// Make sure the state store has been updated on the leader, indicating a forwarded request
+		store := server1.FSM().State()
+		_, partition, err := store.PartitionRead(nil, req.Partition.Name)
+		require.NoError(t, err)
+		require.Equal(t, partition.Name, req.Partition.Name)
+		require.Equal(t, partition.Description, req.Partition.Description)
+	})
+
+	runStep(t, "forward a delete", func(t *testing.T) {
+		// Do the grpc Delete call to server2
+		req := pbpartition.PartitionDeleteRequest{
+			Name: "foo",
+		}
+		_, err := partitionClient.Delete(ctx, &req)
+		require.NoError(t, err)
+
+		// Make sure the state store has been updated on the leader, indicating a forwarded request
+		store := server1.FSM().State()
+		_, partition, err := store.PartitionRead(nil, req.Name)
+		require.NoError(t, err)
+		require.False(t, partition.IsActive())
+	})
 }
 
 func newServerDialer(serverAddr string) func(context.Context, string) (net.Conn, error) {
