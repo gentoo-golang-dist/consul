@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -17,29 +18,53 @@ import (
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
-func sessionIndexer() *memdb.CompoundIndex {
-	return &memdb.CompoundIndex{
-		Indexes: []memdb.Indexer{
-			&memdb.StringFieldIndex{
-				Field: "Namespace",
-			},
-			&memdb.UUIDFieldIndex{
-				Field: "ID",
-			},
-		},
+func sessionIndexer() indexerSingleWithPrefix {
+	return indexerSingleWithPrefix{
+		readIndex:   readIndex(indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace)),
+		writeIndex:  writeIndex(indexWithEnterpriseIndexable(indexFromSession)),
+		prefixIndex: prefixIndex(prefixIndexFromQuery),
 	}
 }
 
-func nodeSessionsIndexer() *memdb.CompoundMultiIndex {
-	return &memdb.CompoundMultiIndex{
-		Indexes: []memdb.Indexer{
-			&namespaceWildcardIndex{},
-			&memdb.StringFieldIndex{
-				Field:     "Node",
-				Lowercase: true,
-			},
-		},
+func nodeSessionsIndexer() indexerMulti {
+	return indexerMulti{
+		readIndex:       readIndex(indexWithEnterpriseIndexable(indexFromIDValueLowerCase)),
+		writeIndexMulti: writeIndexMulti(indexWithWildcardNamespace(indexFromNodeLowerCase)),
 	}
+}
+
+// indexFromIDValue creates an index key from any struct that implements singleValueID
+func indexFromIDValueLowerCase(raw interface{}) ([]byte, error) {
+	e, ok := raw.(singleValueID)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T, does not implement singleValueID", raw)
+	}
+
+	v := strings.ToLower(e.IDValue())
+	if v == "" {
+		return nil, errMissingValueForIndex
+	}
+
+	var b indexBuilder
+	b.String(v)
+	return b.Bytes(), nil
+}
+
+// indexFromIDValueLowerCase creates an index key from any struct that implements singleValueID
+func indexFromNodeLowerCase(raw interface{}) ([]byte, error) {
+	e, ok := raw.(*structs.Session)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T, does not implement *structs.Session", raw)
+	}
+
+	v := strings.ToLower(e.Node)
+	if v == "" {
+		return nil, errMissingValueForIndex
+	}
+	var b indexBuilder
+
+	b.String(v)
+	return b.Bytes(), nil
 }
 
 func nodeChecksIndexer() *memdb.CompoundIndex {
@@ -56,7 +81,7 @@ func nodeChecksIndexer() *memdb.CompoundIndex {
 }
 
 func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64) error {
-	if err := tx.Delete("sessions", session); err != nil {
+	if err := tx.Delete(tableSessions, session); err != nil {
 		return fmt.Errorf("failed deleting session: %s", err)
 	}
 
@@ -81,7 +106,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
 	}
 
-	if err := tx.Insert("sessions", session); err != nil {
+	if err := tx.Insert(tableSessions, session); err != nil {
 		return err
 	}
 
@@ -169,8 +194,10 @@ func allNodeSessionsTxn(tx ReadTxn, node string) (structs.Sessions, error) {
 
 func nodeSessionsTxn(tx ReadTxn,
 	ws memdb.WatchSet, node string, entMeta *structs.EnterpriseMeta) (structs.Sessions, error) {
-
-	sessions, err := tx.Get("sessions", "node", entMeta.NamespaceOrDefault(), node)
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	sessions, err := tx.Get(tableSessions, indexNode, Query{Value: node, EnterpriseMeta: *entMeta})
 	if err != nil {
 		return nil, fmt.Errorf("failed session lookup: %s", err)
 	}
@@ -344,4 +371,34 @@ func (index *CheckNamespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, e
 		return val[:n-1], nil
 	}
 	return val, nil
+}
+
+// SessionList returns a slice containing all of the active sessions.
+func (s *Store) SessionList(ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) (uint64, structs.Sessions, error) {
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+
+	// Get the table index.
+	idx := sessionMaxIndex(tx, entMeta)
+
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+
+	var result structs.Sessions
+	var sessions memdb.ResultIterator
+	var err error
+
+	sessions, err = tx.Get(tableSessions, indexID+"_prefix", Query{Value: "", EnterpriseMeta: *entMeta})
+
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed session lookup: %s", err)
+	}
+	ws.Add(sessions.WatchCh())
+	// Go over the sessions and create a slice of them.
+	for session := sessions.Next(); session != nil; session = sessions.Next() {
+		result = append(result, session.(*structs.Session))
+	}
+
+	return idx, result, nil
 }

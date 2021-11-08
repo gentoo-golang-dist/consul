@@ -1075,7 +1075,7 @@ func TestKVS_Apply_Partitioned(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	fooMeta := structs.EnterpriseMeta{Partition: "east"}
 
 	// Apply a key to a custom partition
 	arg := structs.KVSRequest{
@@ -1085,7 +1085,7 @@ func TestKVS_Apply_Partitioned(t *testing.T) {
 			Key:            "test",
 			Flags:          42,
 			Value:          []byte("foo-value"),
-			EnterpriseMeta: eastMeta,
+			EnterpriseMeta: fooMeta,
 		},
 	}
 
@@ -1104,7 +1104,7 @@ func TestKVS_Apply_Partitioned(t *testing.T) {
 
 	// Verify
 	state := s1.fsm.State()
-	_, d, err := state.KVSGet(nil, "test", &eastMeta)
+	_, d, err := state.KVSGet(nil, "test", &fooMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1184,9 +1184,9 @@ partition "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	fooMeta := structs.EnterpriseMeta{Partition: "east"}
 
-	// Try a write to default partition, where our token is valid
+	// Try a write to default ns, where our token is valid
 	arg := structs.KVSRequest{
 		Datacenter: "dc1",
 		Op:         api.KVSet,
@@ -1204,11 +1204,11 @@ partition "default" {
 		t.Fatalf("key write ")
 	}
 
-	// Get to key with east ap in request should fail
+	// Get to key with foo ns in request should fail
 	keyArg := structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "test",
-		EnterpriseMeta: eastMeta,
+		EnterpriseMeta: fooMeta,
 		QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 	}
 	var dirent structs.IndexedDirEntries
@@ -1225,7 +1225,7 @@ partition "default" {
 			Key:            "test",
 			Flags:          42,
 			Value:          []byte("test value"),
-			EnterpriseMeta: eastMeta,
+			EnterpriseMeta: fooMeta,
 		},
 		WriteRequest: structs.WriteRequest{Token: token.SecretID},
 	}
@@ -1234,13 +1234,13 @@ partition "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	// Try a delete for that key in a different ap
+	// Try a delete for that key in a different ns
 	arg = structs.KVSRequest{
 		Datacenter: "dc1",
 		Op:         api.KVDelete,
 		DirEnt: structs.DirEntry{
 			Key:            "test",
-			EnterpriseMeta: eastMeta,
+			EnterpriseMeta: fooMeta,
 		},
 		WriteRequest: structs.WriteRequest{Token: token.SecretID},
 	}
@@ -1249,7 +1249,7 @@ partition "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	// Key should still be present in default ap after failed delete in east
+	// Key should still be present in default ns after failed delete in foo
 	keyArg = structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "test",
@@ -1383,21 +1383,49 @@ func TestKVSEndpoint_List_Partitioned(t *testing.T) {
 		}
 	}
 
-	// List keys in a single namespace
+	// List keys across all namespaces
 	getR := structs.KeyRequest{
+		Datacenter:     "dc1",
+		Key:            "",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+	}
+	var defaultEntries structs.IndexedDirEntries
+	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &defaultEntries); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if len(defaultEntries.Entries) != 2 {
+		t.Fatalf("expected 2 entries, but got %d", len(defaultEntries.Entries))
+	}
+	for i := 0; i < len(defaultEntries.Entries); i++ {
+		got := defaultEntries.Entries[i]
+		want := entries[i]
+
+		if got.Key != want.Key {
+			t.Fatalf("expected Key %s, got %s", want.Key, got.Key)
+		}
+		if string(got.Value) != string(want.Value) {
+			t.Fatalf("expected Value %s, got %s", want.Value, got.Value)
+		}
+		if got.Partition != want.Partition {
+			t.Fatalf("expected Namespace %s, got %s", want.Namespace, got.Namespace)
+		}
+	}
+
+	// List keys in a single namespace
+	getR = structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "",
 		EnterpriseMeta: eastMeta,
 	}
-	var eastEntries structs.IndexedDirEntries
-	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &eastEntries); err != nil {
+	var fooEntries structs.IndexedDirEntries
+	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &fooEntries); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if len(eastEntries.Entries) != 3 {
-		t.Fatalf("expected 3 entries, but got %d", len(eastEntries.Entries))
+	if len(fooEntries.Entries) != 3 {
+		t.Fatalf("expected 3 entries, but got %d", len(fooEntries.Entries))
 	}
-	for i := 0; i < len(eastEntries.Entries); i++ {
-		got := eastEntries.Entries[i]
+	for i := 0; i < len(fooEntries.Entries); i++ {
+		got := fooEntries.Entries[i]
 		want := entries[i+2]
 
 		if got.Key != want.Key {
@@ -1407,11 +1435,11 @@ func TestKVSEndpoint_List_Partitioned(t *testing.T) {
 			t.Fatalf("expected Value %s, got %s", want.Value, got.Value)
 		}
 		if got.Partition != want.Partition {
-			t.Fatalf("expected Partition %s, got %s", want.Partition, got.Partition)
+			t.Fatalf("expected Namespace %s, got %s", want.Namespace, got.Namespace)
 		}
 	}
 
-	// List keys in a single partition by a prefix
+	// List keys in a single namespace by a prefix
 	getR = structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "another/",
@@ -1427,7 +1455,7 @@ func TestKVSEndpoint_List_Partitioned(t *testing.T) {
 
 	want := entries[2]
 	if pfxEntries.Entries[0].Partition != want.Partition {
-		t.Fatalf("expected Partition %s, got %s", want.Partition, pfxEntries.Entries[0].Partition)
+		t.Fatalf("expected Namespace %s, got %s", want.Namespace, pfxEntries.Entries[0].Namespace)
 	}
 	if pfxEntries.Entries[0].Key != want.Key {
 		t.Fatalf("expected Key %s, got %s", want.Key, pfxEntries.Entries[0].Key)
@@ -1497,8 +1525,30 @@ func TestKVSEndpoint_KeyList_Partitioned(t *testing.T) {
 		}
 	}
 
-	// List keys in a single namespace
+	// List keys across all namespaces
 	getR := structs.KeyListRequest{
+		Datacenter:     "dc1",
+		Prefix:         "",
+		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+	}
+	var defaultEntries structs.IndexedKeyList
+	if err := msgpackrpc.CallWithCodec(codec, "KVS.ListKeys", &getR, &defaultEntries); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if len(defaultEntries.Keys) != 2 {
+		t.Fatalf("expected 2 entries, but got %d", len(defaultEntries.Keys))
+	}
+	for i := 0; i < len(defaultEntries.Keys); i++ {
+		got := defaultEntries.Keys[i]
+		want := entries[i]
+
+		if got != want.Key {
+			t.Fatalf("expected Key %s, got %s", want.Key, got)
+		}
+	}
+
+	// List keys in a single namespace
+	getR = structs.KeyListRequest{
 		Datacenter:     "dc1",
 		Prefix:         "",
 		EnterpriseMeta: eastMeta,
@@ -1639,6 +1689,28 @@ partition "east" {
 		}
 		if e.Partition != "east" {
 			t.Fatalf("expected default ns, got %s", e.Namespace)
+		}
+	}
+
+	// Listing a prefix with a wildcard ns and bootstrap token should list keys across namespaces
+	getR = structs.KeyRequest{
+		Datacenter:     "dc1",
+		Key:            "abe",
+		EnterpriseMeta: *structs.WildcardEnterpriseMetaInDefaultPartition(),
+		QueryOptions:   structs.QueryOptions{Token: "root"},
+	}
+	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &dirent); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if dirent.Index == 0 {
+		t.Fatalf("expected index > 0")
+	}
+	if len(dirent.Entries) != 2 {
+		t.Fatalf("expected 3 entries, got: %d", len(dirent.Entries))
+	}
+	for _, e := range dirent.Entries {
+		if string(e.Value) != defaultEntries[e.Key] {
+			t.Fatalf("bad value: expected %s, got %s", defaultEntries[e.Key], e.Value)
 		}
 	}
 }

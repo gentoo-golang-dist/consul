@@ -4,6 +4,7 @@
 package state
 
 import (
+	"bytes"
 	"fmt"
 
 	"github.com/hashicorp/go-memdb"
@@ -14,13 +15,13 @@ import (
 
 func kvsIndexer() indexerSingleWithPrefix {
 	return indexerSingleWithPrefix{
-		readIndex:   readIndex(indexWithEnterpriseIndexable(indexFromKVEntry)),
-		writeIndex:  writeIndex(indexWithEnterpriseIndexable(indexFromKVEntry)),
-		prefixIndex: prefixIndex(prefixIndexForKVEntry),
+		readIndex:   readIndex(indexWithEnterpriseIndexable(indexFromIDValue)),
+		writeIndex:  writeIndex(indexWithEnterpriseIndexable(indexFromIDValue)),
+		prefixIndex: prefixIndex(prefixIndexForIDValue),
 	}
 }
 
-func prefixIndexForKVEntry(arg interface{}) ([]byte, error) {
+func prefixIndexForIDValue(arg interface{}) ([]byte, error) {
 
 	switch v := arg.(type) {
 	// DeletePrefix always uses a string, pass it along unmodified
@@ -29,8 +30,12 @@ func prefixIndexForKVEntry(arg interface{}) ([]byte, error) {
 	case singleValueID:
 		return indexWithEnterpriseIndexable(func(i interface{}) ([]byte, error) {
 			var b indexBuilder
-			b.Raw([]byte(v.IDValue()))
-			return b.Bytes(), nil
+			if v.IDValue() != "" {
+				// Omit null terminator, because we want to prefix match keys
+				b.String(v.IDValue())
+			}
+			prefix := bytes.Trim(b.Bytes(), "\x00")
+			return prefix, nil
 		})(arg)
 	}
 	return nil, fmt.Errorf("unexpected type %T for singleValueID prefix index", arg)
@@ -70,8 +75,11 @@ func kvsListEntriesTxn(
 	var lindex uint64
 
 	for _, meta := range metas {
+		var entries memdb.ResultIterator
+		var err error
+
 		q := Query{Value: prefix, EnterpriseMeta: meta}
-		entries, err := tx.Get(tableKVs, indexID+"_prefix", q)
+		entries, err = tx.Get(tableKVs, indexID+"_prefix", q)
 
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed kvs lookup: %s", err)
@@ -187,7 +195,7 @@ func prefixKey(entMeta *structs.EnterpriseMeta, prefix string) string {
 	b.String(entMeta.PartitionOrDefault())
 	b.String(entMeta.NamespaceOrDefault())
 	// Omit null terminator, because we want to prefix match keys
-	b.Raw([]byte(prefix))
+	(*bytes.Buffer)(&b).WriteString(prefix)
 	key := string(b.Bytes())
 	return key
 }

@@ -1024,7 +1024,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 		Session:        session1,
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 	})
-	if ok || err == nil || !strings.Contains(err.Error(), "invalid session") {
+	if ok || err == nil || !strings.Contains(err.Error(), "cannot query using wildcard namespace") {
 		t.Fatalf("didn't get the lock: %v %s", ok, err)
 	}
 

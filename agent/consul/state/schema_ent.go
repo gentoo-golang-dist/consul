@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -39,5 +40,6 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 		case tableConfigEntries:
 			addEnterpriseIndexTableConfigEntries(table)
 		}
+
 	}
 }

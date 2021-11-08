@@ -5,6 +5,7 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -34,6 +35,20 @@ func insertTestNamespace(t *testing.T, a *TestAgent, ns string) {
 		},
 	}
 	if err := a.RPC("Namespace.Write", req, &out); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+}
+
+func insertTestPartition(t *testing.T, a *TestAgent, ap string) {
+	t.Helper()
+
+	req := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name:        ap,
+			Description: ap,
+		},
+	}
+	if _, err := a.rpcClientPartitions.Write(context.Background(), &req); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 }
