@@ -99,6 +99,10 @@ func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 			"baz":     0,
 			"default": 2,
 		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
 	}, usage.PartitionNamespaceServices)
 	require.Equal(t, map[string]map[string]int{
 		"default": {
@@ -106,6 +110,10 @@ func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 			"bar":     1,
 			"baz":     0,
 			"default": 3,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
 		},
 	}, usage.PartitionNamespaceServiceInstances)
 }
@@ -186,12 +194,20 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 			"bar":     2,
 			"default": 2,
 		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
 	}, usage.PartitionNamespaceServices)
 	require.Equal(t, map[string]map[string]int{
 		"default": {
 			"foo":     1,
 			"bar":     3,
 			"default": 3,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
 		},
 	}, usage.PartitionNamespaceServiceInstances)
 
@@ -212,12 +228,20 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 			"bar":     2,
 			"default": 1,
 		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
 	}, usage.PartitionNamespaceServices)
 	require.Equal(t, map[string]map[string]int{
 		"default": {
 			"foo":     1,
 			"bar":     2,
 			"default": 2,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
 		},
 	}, usage.PartitionNamespaceServiceInstances)
 }
@@ -246,11 +270,19 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 			"bar":     1,
 			"default": 0,
 		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
 	}, usage.PartitionNamespaceServices)
 	require.Equal(t, map[string]map[string]int{
 		"default": {"foo": 1,
 			"bar":     2,
 			"default": 0,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
 		},
 	}, usage.PartitionNamespaceServiceInstances)
 
@@ -267,12 +299,20 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 			"bar":     1,
 			"default": 0,
 		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
 	}, usage.PartitionNamespaceServices)
 	require.Equal(t, map[string]map[string]int{
 		"default": {
 			"foo":     1,
 			"bar":     2,
 			"default": 0,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
 		},
 	}, usage.PartitionNamespaceServiceInstances)
 
@@ -289,12 +329,20 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 			"bar":     2,
 			"default": 0,
 		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
 	}, usage.PartitionNamespaceServices)
 	require.Equal(t, map[string]map[string]int{
 		"default": {
 			"foo":     1,
 			"bar":     2,
 			"default": 0,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
 		},
 	}, usage.PartitionNamespaceServiceInstances)
 }
@@ -422,7 +470,24 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 					"terminating-gateway": 0,
 				},
 			},
-		}, usage.PartitionNamespaceConnectServiceInstances)
+			"foo-part": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+		},
+			usage.PartitionNamespaceConnectServiceInstances)
 	})
 
 	t.Run("1 connect service in foo namespace", func(t *testing.T) {
@@ -448,6 +513,22 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 					"terminating-gateway": 0,
 				},
 				"bar": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+			"foo-part": {
+				"foo": {
 					"connect-native":      0,
 					"connect-proxy":       0,
 					"ingress-gateway":     0,
@@ -490,6 +571,22 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				"bar": {
 					"connect-native":      0,
 					"connect-proxy":       1,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
+			"foo-part": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       0,
 					"ingress-gateway":     0,
 					"mesh-gateway":        0,
 					"terminating-gateway": 0,
@@ -564,6 +661,22 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 					"terminating-gateway": 0,
 				},
 			},
+			"foo-part": {
+				"foo": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+				"default": {
+					"connect-native":      0,
+					"connect-proxy":       0,
+					"ingress-gateway":     0,
+					"mesh-gateway":        0,
+					"terminating-gateway": 0,
+				},
+			},
 		}, usage.PartitionNamespaceConnectServiceInstances)
 	})
 }
@@ -608,6 +721,32 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.PartitionExports:   0,
 				},
 				"bar": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+					structs.PartitionExports:   0,
+				},
+				"default": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+					structs.PartitionExports:   0,
+				},
+			},
+			"foo-part": {
+				"foo": {
 					structs.ServiceDefaults:    0,
 					structs.MeshConfig:         0,
 					structs.IngressGateway:     0,
@@ -743,6 +882,33 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.PartitionExports:   1,
+				},
+			},
+
+			"foo-part": {
+				"foo": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+					structs.PartitionExports:   0,
+				},
+				"default": {
+					structs.ServiceDefaults:    0,
+					structs.MeshConfig:         0,
+					structs.IngressGateway:     0,
+					structs.ServiceRouter:      0,
+					structs.ServiceSplitter:    0,
+					structs.ServiceResolver:    0,
+					structs.TerminatingGateway: 0,
+					structs.ServiceIntentions:  0,
+					structs.ProxyDefaults:      0,
+					structs.PartitionExports:   0,
 				},
 			},
 		}, usage.PartitionNamespaceConfigByKind)

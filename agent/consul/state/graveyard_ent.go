@@ -1,9 +1,13 @@
+//go:build consulent
 // +build consulent
 
 package state
 
 import (
 	"fmt"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
@@ -17,26 +21,64 @@ func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
 	// Update the indexes
 	// updateMax is used if restoring from a snapshot, since entries are not guaranteed to be restored in order
 	if updateMax {
-		if err := indexUpdateMaxTxn(tx, stone.Index, "tombstones"); err != nil {
-			return fmt.Errorf("failed updating tombstone index: %v", err)
+		if err := indexUpdateMaxTxn(tx, stone.Index, partitionedIndexEntryName(tableTombstones, stone.PartitionOrDefault())); err != nil {
+			return fmt.Errorf("failed updating partitioned tombstone index: %w", err)
 		}
-		if err := indexUpdateMaxTxn(tx, stone.Index, tombstoneNamespaceIndexName(stone.Namespace)); err != nil {
-			return fmt.Errorf("failed updating namespaced tombstone index: %v", err)
+		if err := indexUpdateMaxTxn(tx, stone.Index, partitionedAndNamespacedIndexEntryName(tableTombstones, &stone.EnterpriseMeta)); err != nil {
+			return fmt.Errorf("failed updating partitioned and namespaced tombstone index: %w", err)
 		}
 
 	} else {
-		if err := tx.Insert(tableIndex, &IndexEntry{"tombstones", stone.Index}); err != nil {
-			return fmt.Errorf("failed updating tombstone index: %s", err)
+		indexEntry := IndexEntry{partitionedIndexEntryName(tableTombstones, stone.PartitionOrDefault()), stone.Index}
+		if err := tx.Insert(tableIndex, &indexEntry); err != nil {
+			return fmt.Errorf("failed partitioned updating tombstone index: %s", err)
 		}
 
-		entry := IndexEntry{tombstoneNamespaceIndexName(stone.EnterpriseMeta.NamespaceOrDefault()), stone.Index}
-		if err := tx.Insert(tableIndex, &entry); err != nil {
-			return fmt.Errorf("failed updating tombstone index: %s", err)
+		indexEntry = IndexEntry{partitionedAndNamespacedIndexEntryName(tableTombstones, &stone.EnterpriseMeta), stone.Index}
+		if err := tx.Insert(tableIndex, &indexEntry); err != nil {
+			return fmt.Errorf("failed updating partitioned and namespaced tombstone index: %w", err)
 		}
 	}
 	return nil
 }
 
-func tombstoneNamespaceIndexName(ns string) string {
-	return fmt.Sprintf("tombstones.%s", ns)
+// GetMaxIndexTxn returns the highest index tombstone whose key matches the
+// given context, using a prefix match.
+func (g *Graveyard) GetMaxIndexTxn(tx ReadTxn, prefix string, entMeta *structs.EnterpriseMeta) (uint64, error) {
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	ns := entMeta.NamespaceOrDefault()
+	var metas []structs.EnterpriseMeta
+	if ns != pbnamespace.WildcardName {
+		metas = []structs.EnterpriseMeta{*entMeta}
+	} else {
+		var err error
+		_, nsRaw, err := namespaceListTxn(tx, nil, entMeta.PartitionOrDefault())
+		if err != nil {
+			return 0, fmt.Errorf("failed to lookup metas: %v", err)
+		}
+
+		for _, ns := range nsRaw {
+			e := entMeta
+			e.Namespace = ns.Name
+			metas = append(metas, *e)
+		}
+	}
+
+	var lindex uint64
+	for _, m := range metas {
+		q := Query{Value: prefix, EnterpriseMeta: m}
+		stones, err := tx.Get(tableTombstones, indexID+"_prefix", q)
+		if err != nil {
+			return 0, fmt.Errorf("failed querying tombstones: %s", err)
+		}
+		for stone := stones.Next(); stone != nil; stone = stones.Next() {
+			s := stone.(*Tombstone)
+			if s.Index > lindex {
+				lindex = s.Index
+			}
+		}
+	}
+	return lindex, nil
 }

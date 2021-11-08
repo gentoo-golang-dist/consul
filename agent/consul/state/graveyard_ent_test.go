@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -215,7 +216,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 	}()
 
 	// Verify the index was set correctly.
-	if idx := s.maxIndex("tombstones"); idx != 9 {
+	if idx := s.maxIndex(partitionedIndexEntryName(tableTombstones, "default")); idx != 9 {
 		t.Fatalf("bad index: %d, expected: 9", idx)
 	}
 
@@ -260,7 +261,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 		}()
 
 		// Verify that the restore works.
-		if idx := s.maxIndex("tombstones"); idx != 9 {
+		if idx := s.maxIndex(partitionedIndexEntryName(tableTombstones, "default")); idx != 9 {
 			t.Fatalf("bad index: %d, expected: 9", idx)
 		}
 

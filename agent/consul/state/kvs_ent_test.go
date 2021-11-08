@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -7,11 +8,80 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 )
+
+func testIndexerTableKVs() map[string]indexerTestCase {
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: Query{
+					Value:          "TheKey",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
+				},
+				expected: []byte("ap1\x00ns1\x00TheKey\x00"),
+			},
+			write: indexValue{
+				source: &structs.DirEntry{
+					Key:            "TheKey",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
+				},
+				expected: []byte("ap1\u0000ns1\x00TheKey\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   "indexString",
+					expected: []byte("indexString"),
+				},
+				{
+					source: Query{
+						Value:          "TheKey",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+					},
+					expected: []byte("default\u0000ns1\x00TheKey"),
+				},
+			},
+		},
+	}
+}
+
+func testIndexerTableTombstones() map[string]indexerTestCase {
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: Query{
+					Value:          "TheKey",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap2"},
+				},
+				expected: []byte("ap2\u0000ns1\x00TheKey\x00"),
+			},
+			write: indexValue{
+				source: &Tombstone{
+					Key:            "TheKey",
+					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
+				},
+				expected: []byte("ap1\u0000ns1\x00TheKey\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   "indexString",
+					expected: []byte("indexString"),
+				},
+				{
+					source: Query{
+						Value:          "TheKey",
+						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap3"},
+					},
+					expected: []byte("ap3\u0000ns1\x00TheKey"),
+				},
+			},
+		},
+	}
+}
 
 func TestStateStore_GC_Namespaced(t *testing.T) {
 	// Build up a fast GC.
@@ -493,7 +563,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 	// The entry was removed from the state store
 	tx := s.db.Txn(false)
 	defer tx.Abort()
-	e, err := firstWithTxn(tx, "kvs", "id", "foo", &fooMeta)
+	e, err := tx.First(tableKVs, indexID, Query{Value: "foo", EnterpriseMeta: fooMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -502,7 +572,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 	}
 
 	// Try fetching the other keys in same namespace to ensure they still exist
-	e, err = firstWithTxn(tx, "kvs", "id", "foo/bar", &fooMeta)
+	e, err = tx.First(tableKVs, indexID, Query{Value: "foo/bar", EnterpriseMeta: fooMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -511,7 +581,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 	}
 
 	// Try fetching same key in default namespace to ensure it still exists
-	e, err = firstWithTxn(tx, "kvs", "id", "foo", nil)
+	e, err = tx.First(tableKVs, indexID, Query{Value: "foo"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -630,7 +700,7 @@ func TestStateStore_KVSDeleteCAS_Namespaced(t *testing.T) {
 	if !ok || err != nil {
 		t.Fatalf("expected (true, nil), got: (%v, %#v)", ok, err)
 	}
-	if idx := s.maxIndex("kvs"); idx != 5 {
+	if idx := s.maxIndex(partitionedIndexEntryName(tableKVs, "default")); idx != 5 {
 		t.Fatalf("bad index: %d", idx)
 	}
 }
@@ -839,12 +909,22 @@ func TestStateStore_KVSDeleteTree_Namespaced(t *testing.T) {
 	testSetKey(t, s, 3, "foo/bar/zip", "zip", &fooMeta)
 	testSetKey(t, s, 4, "foo/zorp", "zorp", &fooMeta)
 
+	// Check that all the matching keys were deleted
+	{
+		tx := s.db.Txn(false)
+		defer tx.Abort()
+		// Index in different ns should be unaffected
+		if idx := kvsMaxIndex(tx, *structs.DefaultEnterpriseMetaInDefaultPartition()); idx != 2 {
+			t.Fatalf("bad index: %d", idx)
+		}
+	}
+
 	// Calling tree deletion which affects nothing does not
 	// modify the table index.
 	if err := s.KVSDeleteTree(9, "bar", &fooMeta); err != nil {
 		t.Fatalf("err: %s", err)
 	}
-	if idx := s.maxIndex("kvs"); idx != 4 {
+	if idx := s.maxIndex(partitionedIndexEntryName(tableKVs, "default")); idx != 4 {
 		t.Fatalf("bad index: %d", idx)
 	}
 
@@ -866,12 +946,12 @@ func TestStateStore_KVSDeleteTree_Namespaced(t *testing.T) {
 	}
 
 	// Index should be updated if modifications are made
-	if idx := kvsMaxIndex(tx, &fooMeta); idx != 5 {
+	if idx := kvsMaxIndex(tx, fooMeta); idx != 5 {
 		t.Fatalf("bad index: %d", idx)
 	}
 
 	// Index in different ns should be unaffected
-	if idx := kvsMaxIndex(tx, structs.DefaultEnterpriseMetaInDefaultPartition()); idx != 2 {
+	if idx := kvsMaxIndex(tx, *structs.DefaultEnterpriseMetaInDefaultPartition()); idx != 2 {
 		t.Fatalf("bad index: %d", idx)
 	}
 
@@ -1112,7 +1192,7 @@ func TestStateStore_KVS_Snapshot_Restore_Namespaced(t *testing.T) {
 		assert.Equal(t, entries, res)
 
 		// Check that the index was updated.
-		if idx := s.maxIndex("kvs"); idx != 7 {
+		if idx := s.maxIndex(partitionedIndexEntryName(tableKVs, "default")); idx != 7 {
 			t.Fatalf("bad index: %d", idx)
 		}
 	}()
@@ -1225,4 +1305,626 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 			t.Fatalf("unexpected extra tombstones")
 		}
 	}()
+}
+
+func TestStateStore_GC_Partitioned(t *testing.T) {
+	// Build up a fast GC.
+	ttl := 10 * time.Millisecond
+	gran := 5 * time.Millisecond
+	gc, err := NewTombstoneGC(ttl, gran)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "foo-part"}
+
+	// Enable it and attach it to the state store.
+	gc.SetEnabled(true)
+	s := NewStateStore(gc)
+	if err := s.writeTestEntMeta(); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+
+	// Create some KV pairs that are duplicated across two namespaces
+	// The index that comes back should never be the one for a key in a different namespace
+	testSetKey(t, s, 1, "foo/bar", "bar", &fooMeta)
+	testSetKey(t, s, 2, "foo/bar", "bar", nil)
+
+	testSetKey(t, s, 3, "foo/baz", "bar", &fooMeta)
+	testSetKey(t, s, 4, "foo/baz", "bar", nil)
+
+	testSetKey(t, s, 5, "foo/moo", "bar", &fooMeta)
+	testSetKey(t, s, 6, "foo/moo", "bar", nil)
+
+	// Delete a key and make sure the GC sees it.
+	if err := s.KVSDelete(7, "foo/bar", nil); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	select {
+	case idx := <-gc.ExpireCh():
+		if idx != 7 {
+			t.Fatalf("bad index: %d", idx)
+		}
+	case <-time.After(2 * ttl):
+		t.Fatalf("GC never fired")
+	}
+
+	// Check for the same behavior with a tree delete.
+	if err := s.KVSDeleteTree(7, "foo/baz", nil); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	select {
+	case idx := <-gc.ExpireCh():
+		if idx != 7 {
+			t.Fatalf("bad index: %d", idx)
+		}
+	case <-time.After(2 * ttl):
+		t.Fatalf("GC never fired")
+	}
+
+	// Check for the same behavior with a CAS delete.
+	if ok, err := s.KVSDeleteCAS(8, 6, "foo/moo", nil); !ok || err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	select {
+	case idx := <-gc.ExpireCh():
+		if idx != 8 {
+			t.Fatalf("bad index: %d", idx)
+		}
+	case <-time.After(2 * ttl):
+		t.Fatalf("GC never fired")
+	}
+}
+
+func TestStateStore_KVSSet_KVSGet_Partitioned(t *testing.T) {
+	s := testStateStore(t)
+	if err := s.writeTestEntMeta(); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "foo-part"}
+
+	// Get on an nonexistent key returns nil.
+	ws := memdb.NewWatchSet()
+	idx, result, err := s.KVSGet(ws, "foo", nil)
+	if result != nil || err != nil || idx != 0 {
+		t.Fatalf("expected (0, nil, nil), got : (%#v, %#v, %#v)", idx, result, err)
+	}
+
+	// Write a new K/V entry to the store.
+	entry := &structs.DirEntry{
+		Key:            "foo",
+		Value:          []byte("bar"),
+		EnterpriseMeta: fooMeta,
+	}
+	if err := s.KVSSet(1, entry); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("watch should have fired")
+	}
+
+	// Writing to a non-existent namespace returns an error
+	entry.Namespace = "dne"
+	err = s.KVSSet(1, entry)
+	if err == nil && !strings.Contains(err.Error(), "does not exist") {
+		t.Fatal("expected err inserting into ns that doesn't exist")
+	}
+
+	// Get on a nonexistent namespace returns nil
+	idx, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "dne"})
+	if result != nil || err != nil || idx != 0 {
+		t.Fatalf("expected (0, nil, nil), got : (%#v, %#v, %#v)", idx, result, err)
+	}
+
+	// Get to the wrong namespace returns nil
+	_, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMetaInDefaultPartition())
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if result != nil {
+		t.Fatalf("expected nil, got %+v", result)
+	}
+
+	// Retrieve the K/V entry again.
+	ws = memdb.NewWatchSet()
+	idx, result, err = s.KVSGet(ws, "foo", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if result == nil {
+		t.Fatalf("expected k/v pair, got nothing")
+	}
+	if idx != 1 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Check that the index was injected into the result.
+	if result.CreateIndex != 1 || result.ModifyIndex != 1 {
+		t.Fatalf("bad index: %d, %d", result.CreateIndex, result.ModifyIndex)
+	}
+
+	// Check that the value matches.
+	if v := string(result.Value); v != "bar" {
+		t.Fatalf("expected 'bar', got: '%s'", v)
+	}
+
+	// Updating the entry works and changes the index.
+	update := &structs.DirEntry{
+		Key:            "foo",
+		Value:          []byte("baz"),
+		EnterpriseMeta: fooMeta,
+	}
+	if err := s.KVSSet(2, update); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("watch should have fired")
+	}
+
+	// Fetch the kv pair and check.
+	ws = memdb.NewWatchSet()
+	idx, result, err = s.KVSGet(ws, "foo", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if result.CreateIndex != 1 || result.ModifyIndex != 2 {
+		t.Fatalf("bad index: %d, %d", result.CreateIndex, result.ModifyIndex)
+	}
+	if v := string(result.Value); v != "baz" {
+		t.Fatalf("expected 'baz', got '%s'", v)
+	}
+	if idx != 2 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	testRegisterNode(t, s, 3, "node1")
+	defaultSession := testUUID()
+	if err := s.SessionCreate(4, &structs.Session{
+		ID:             defaultSession,
+		Node:           "node1",
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+	}); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	update = &structs.DirEntry{
+		Key:            "foo",
+		Value:          []byte("locked"),
+		Session:        defaultSession,
+		EnterpriseMeta: fooMeta,
+	}
+	ok, err := s.KVSLock(6, update)
+	if ok || err == nil || !strings.Contains(err.Error(), "invalid session") {
+		t.Fatalf("didn't get the lock: %v %s", ok, err)
+	}
+	if watchFired(ws) {
+		t.Fatalf("watch should not have fired")
+	}
+
+	// Make a real session and then lock the key to set the session.
+	session := testUUID()
+	if err := s.SessionCreate(7, &structs.Session{ID: session, Node: "node1", EnterpriseMeta: fooMeta}); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	update = &structs.DirEntry{
+		Key:            "foo",
+		Value:          []byte("locked"),
+		Session:        session,
+		EnterpriseMeta: fooMeta,
+	}
+	ok, err = s.KVSLock(8, update)
+	if !ok || err != nil {
+		t.Fatalf("didn't get the lock: %v %s", ok, err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// Fetch the kv pair and check.
+	ws = memdb.NewWatchSet()
+	idx, result, err = s.KVSGet(ws, "foo", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if result.CreateIndex != 1 || result.ModifyIndex != 8 {
+		t.Fatalf("bad index: %d, %d", result.CreateIndex, result.ModifyIndex)
+	}
+	if v := string(result.Value); v != "locked" {
+		t.Fatalf("expected 'zoo', got '%s'", v)
+	}
+	if result.Session != session {
+		t.Fatalf("expected '%s', got '%s", session, result.Session)
+	}
+	if idx != 8 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Now make an update without the session and make sure it gets applied
+	// and doesn't take away the session (it is allowed to change the value).
+	update = &structs.DirEntry{
+		Key:            "foo",
+		Value:          []byte("stoleit"),
+		EnterpriseMeta: fooMeta,
+	}
+	if err := s.KVSSet(7, update); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// Fetch the kv pair and check.
+	ws = memdb.NewWatchSet()
+	idx, result, err = s.KVSGet(ws, "foo", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if result.CreateIndex != 1 || result.ModifyIndex != 7 {
+		t.Fatalf("bad index: %d, %d", result.CreateIndex, result.ModifyIndex)
+	}
+	if v := string(result.Value); v != "stoleit" {
+		t.Fatalf("expected 'zoo', got '%s'", v)
+	}
+	if result.Session != session {
+		t.Fatalf("expected session, got '%s", result.Session)
+	}
+	if idx != 7 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Setting a key same key in a different namespace should not fire the watch.
+	testSetKey(t, s, 8, "foo", "yup", structs.DefaultEnterpriseMetaInDefaultPartition())
+	if watchFired(ws) {
+		t.Fatalf("watch should not fire for key in different namespace")
+	}
+
+	// Key in default namespace should not have value/idx of key in foo namespace
+	idx, result, err = s.KVSGet(nil, "foo", structs.DefaultEnterpriseMetaInDefaultPartition())
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if result.CreateIndex != 8 || result.ModifyIndex != 8 {
+		t.Fatalf("bad index: %d, %d", result.CreateIndex, result.ModifyIndex)
+	}
+	if v := string(result.Value); v != "yup" {
+		t.Fatalf("expected 'yup', got '%s'", v)
+	}
+	if idx != 8 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Getting a key with wildcard namespace should yield an error
+	_, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	if result != nil {
+		t.Fatalf("should not be able to get a KV with wildcard namespace: %v", err)
+	}
+}
+
+func TestStateStore_KVSList_Partitioned(t *testing.T) {
+	s := testStateStore(t)
+	if err := s.writeTestEntMeta(); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Partition: "foo-part"}
+
+	// Listing an empty KVS returns nothing
+	ws := memdb.NewWatchSet()
+	idx, entries, err := s.KVSList(ws, "", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	if idx != 0 || entries != nil || err != nil {
+		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, entries, err)
+	}
+
+	// Create some KVS entries
+	testSetKey(t, s, 1, "foo/bar", "bar", nil)
+	testSetKey(t, s, 2, "foo/zip", "zip", &fooMeta)
+	testSetKey(t, s, 3, "foo/zip/zorp", "zorp", &fooMeta)
+	testSetKey(t, s, 4, "foo/bar/baz", "baz", nil)
+	testSetKey(t, s, 5, "foo/bar/baz", "notbaz", &fooMeta)
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// List keys across all namespaces
+	idx, entries, err = s.KVSList(nil, "", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 5 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("expected 5 kvs entries, got: %d", len(entries))
+	}
+
+	// List keys with a prefix across all namespaces
+	idx, entries, err = s.KVSList(nil, "foo/bar", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 5 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected 3 kvs entries, got: %d", len(entries))
+	}
+
+	// List keys in foo
+	idx, entries, err = s.KVSList(nil, "", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 5 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("expected 3 kvs entries, got: %d", len(entries))
+	}
+
+	// List keys in default
+	idx, entries, err = s.KVSList(nil, "", structs.DefaultEnterpriseMetaInDefaultPartition())
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 4 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("expected 2 kvs entries, got: %d", len(entries))
+	}
+
+	// Try listing with a provided prefix in foo
+	idx, entries, err = s.KVSList(nil, "foo/zip", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 3 {
+		t.Fatalf("bad index: %d", idx)
+	}
+	if n := len(entries); n != 2 {
+		t.Fatalf("expected 2 kvs entries, got: %d", n)
+	}
+	if entries[0].Key != "foo/zip" || entries[1].Key != "foo/zip/zorp" {
+		t.Fatalf("bad: %+v, %+v", entries[0], entries[1])
+	}
+
+	// Delete a key that's present in 2 namespaces and make sure the index comes from the right tombstone.
+	ws = memdb.NewWatchSet()
+	_, _, err = s.KVSList(ws, "foo/bar/baz", nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if err := s.KVSDelete(6, "foo/bar/baz", nil); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if !watchFired(ws) {
+		t.Fatalf("bad")
+	}
+
+	// This index should be the one for key creation
+	idx, _, err = s.KVSList(nil, "foo/bar/baz", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 5 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// This should be the index on the tombstone, since deletion was in default namespace
+	idx, _, err = s.KVSList(nil, "foo/bar/baz", structs.DefaultEnterpriseMetaInDefaultPartition())
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 6 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Set a different key to bump the index.
+	testSetKey(t, s, 7, "zip/zop", "baz", nil)
+
+	// Make sure we get the right index from the tombstone in the default namespace.
+	idx, _, err = s.KVSList(nil, "foo/bar/baz", nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 6 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Now reap the tombstones and make sure we get the latest index
+	// since there are no matching keys.
+	if err := s.ReapTombstones(8, 6); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	idx, _, err = s.KVSList(nil, "foo/bar/baz", nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 7 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// List all the keys to make sure that index is also correct.
+	idx, _, err = s.KVSList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 7 {
+		t.Fatalf("bad index: %d", idx)
+	}
+}
+
+func TestStateStore_KVSDelete_Partitioned(t *testing.T) {
+	s := testStateStore(t)
+	if err := s.writeTestEntMeta(); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Partition: "foo-part"}
+
+	// Create some KV pairs
+	testSetKey(t, s, 1, "foo/bar", "bar", &fooMeta)
+	testSetKey(t, s, 2, "foo", "foo", &fooMeta)
+	testSetKey(t, s, 3, "foo", "not foo", nil)
+
+	// Should not be able to delete with wildcard namespace
+	if err := s.KVSDelete(4, "foo", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	_, entries, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if len(entries) < 2 {
+		t.Fatalf("should not be able to delete with wildcard namespace")
+	}
+
+	// Call a delete on a specific key
+	if err := s.KVSDelete(4, "foo", &fooMeta); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	// The entry was removed from the state store
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+	e, err := tx.First(tableKVs, indexID, Query{Value: "foo", EnterpriseMeta: fooMeta})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if e != nil {
+		t.Fatalf("expected kvs entry to be deleted, got: %#v", e)
+	}
+
+	// Try fetching the other keys in same namespace to ensure they still exist
+	e, err = tx.First(tableKVs, indexID, Query{Value: "foo/bar", EnterpriseMeta: fooMeta})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if e == nil || string(e.(*structs.DirEntry).Value) != "bar" {
+		t.Fatalf("bad kvs entry: %#v", e)
+	}
+
+	// Try fetching same key in default namespace to ensure it still exists
+	e, err = tx.First(tableKVs, indexID, Query{Value: "foo"})
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if e == nil || string(e.(*structs.DirEntry).Value) != "not foo" {
+		t.Fatalf("bad kvs entry: %#v", e)
+	}
+
+	// Check that the tombstone was created and that prevents the index
+	// from sliding backwards.
+	idx, _, err := s.KVSList(nil, "foo", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 4 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Now reap the tombstone and watch the index revert to the remaining
+	// foo/bar key's index.
+	if err := s.ReapTombstones(5, 4); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	idx, _, err = s.KVSList(nil, "foo", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 1 {
+		t.Fatalf("bad index: %d", idx)
+	}
+}
+
+func TestStateStore_KVSDeleteCAS_Partitioned(t *testing.T) {
+	s := testStateStore(t)
+	if err := s.writeTestEntMeta(); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+
+	fooMeta := structs.EnterpriseMeta{Partition: "foo-part"}
+
+	// Create some KV keys
+	testSetKey(t, s, 1, "bar", "foo", nil)
+	testSetKey(t, s, 2, "bar", "bar", &fooMeta)
+	testSetKey(t, s, 3, "baz", "baz", nil)
+
+	// Do a CAS delete with an index lower than the entry
+	// but equal to the same entry in the default namespace
+	ok, err := s.KVSDeleteCAS(4, 1, "bar", &fooMeta)
+	if ok || err != nil {
+		t.Fatalf("expected (false, nil), got: (%v, %#v)", ok, err)
+	}
+
+	// Check that the index in foo ns is untouched and the entry
+	// has not been deleted.
+	idx, e, err := s.KVSGet(nil, "bar", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if e == nil {
+		t.Fatalf("expected a kvs entry, got nil")
+	}
+	if idx != 2 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Do another CAS delete, this time with the correct index
+	// which should cause the delete to take place.
+	ok, err = s.KVSDeleteCAS(4, 2, "bar", &fooMeta)
+	if !ok || err != nil {
+		t.Fatalf("expected (true, nil), got: (%v, %#v)", ok, err)
+	}
+
+	// Entry was deleted and index was updated
+	idx, e, err = s.KVSGet(nil, "bar", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if e != nil {
+		t.Fatalf("entry should be deleted")
+	}
+	if idx != 4 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Check that the index in default ns is untouched and the entry
+	// has not been deleted.
+	idx, e, err = s.KVSGet(nil, "bar", nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if e == nil {
+		t.Fatalf("expected a kvs entry, got nil")
+	}
+	if idx != 3 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// Add another key to bump the index.
+	testSetKey(t, s, 5, "some/other/key", "baz", &fooMeta)
+
+	// Now reap the tombstone and watch the index move up to the namespace
+	// index since there are no matching keys.
+	if err := s.ReapTombstones(6, 4); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	idx, _, err = s.KVSList(nil, "bar", &fooMeta)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if idx != 5 {
+		t.Fatalf("bad index: %d", idx)
+	}
+
+	// A delete on a nonexistent key should be idempotent and not return an
+	// error
+	ok, err = s.KVSDeleteCAS(6, 2, "bar", &fooMeta)
+	if !ok || err != nil {
+		t.Fatalf("expected (true, nil), got: (%v, %#v)", ok, err)
+	}
+	if idx := s.maxIndex(partitionedIndexEntryName(tableKVs, "foo-part")); idx != 5 {
+		t.Fatalf("bad index: %d", idx)
+	}
 }

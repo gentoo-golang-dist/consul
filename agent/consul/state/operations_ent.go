@@ -15,6 +15,7 @@ func (s *Store) DeleteLockDelayNamespace(ns string) {
 	s.lockDelay.DeleteNamespaceKey(ns)
 }
 
+// TODO: remove
 func firstWithTxn(tx ReadTxn,
 	table, index, idxVal string, entMeta *structs.EnterpriseMeta) (interface{}, error) {
 	return tx.First(table, index, entMeta.NamespaceOrDefault(), idxVal)
@@ -33,6 +34,8 @@ func getWithTxn(tx ReadTxn,
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
+	// TODO: this doesn't seem like it works correctly, unless the idxVal already has a namespace
+	// in the value. From what I can tell it does not.
 	if ns == pbnamespace.WildcardName {
 		return tx.Get(table, index, idxVal)
 	}
