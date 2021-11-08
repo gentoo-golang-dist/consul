@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package agent
@@ -5,12 +6,15 @@ package agent
 import (
 	"bytes"
 	"fmt"
-	"github.com/hashicorp/consul/testrpc"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/testrpc"
 
 	"github.com/hashicorp/consul/agent/structs"
 )
@@ -731,4 +735,494 @@ func makeTestEntSession(t *testing.T, srv *HTTPHandlers, ns string) string {
 	}
 	sessResp := obj.(sessionCreateResponse)
 	return sessResp.ID
+}
+
+func TestKVSEndpoint_PUT_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// Should not be able to put to partition that doesn't exist
+	buf := bytes.NewBuffer([]byte("test"))
+	req, _ := http.NewRequest("PUT", "/v1/kv/zip?partition=dne-team", buf)
+	resp := httptest.NewRecorder()
+	_, err := a.srv.KVSEndpoint(resp, req)
+	if err == nil || !strings.Contains(err.Error(), "invalid namespace") {
+		t.Fatalf("err: %v", err)
+	}
+}
+
+func TestKVSEndpoint_Wildcard_PUT_GET_DELETE_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "foo-team", nil)
+	require.NoError(t, err)
+
+	entries := map[string][]string{
+		"default":  {"baz", "foo/sub2"},
+		"foo-team": {"bar", "foo/sub1", "baz"},
+	}
+
+	// Should not be able to put to wildcard partition
+	buf := bytes.NewBuffer([]byte("test"))
+	req, _ := http.NewRequest("PUT", "/v1/kv/zip?partition=*", buf)
+	resp := httptest.NewRecorder()
+	_, err = a.srv.KVSEndpoint(resp, req)
+	if err == nil && !strings.Contains(err.Error(), "invalid namespace") {
+		t.Fatalf("err: %v", err)
+	}
+
+	for ap, keys := range entries {
+		for _, key := range keys {
+			buf := bytes.NewBuffer([]byte("test"))
+			req, _ := http.NewRequest("PUT", "/v1/kv/"+key+"?partition="+ap, buf)
+			resp := httptest.NewRecorder()
+			obj, err := a.srv.KVSEndpoint(resp, req)
+			if err != nil {
+				t.Fatalf("err: %v", err)
+			}
+
+			if res := obj.(bool); !res {
+				t.Fatalf("should work")
+			}
+		}
+	}
+
+	// Should not be able to delete entries with wildcard ap, so key should be present later
+	req, _ = http.NewRequest("DELETE", "/v1/kv/bar?partition=*", nil)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.KVSEndpoint(resp, req)
+	if err == nil {
+		t.Fatalf("should have failed")
+	}
+
+	// All keys should be present
+	for ap, keys := range entries {
+		for _, key := range keys {
+			req, _ := http.NewRequest("GET", "/v1/kv/"+key+"?partition="+ap, nil)
+			resp := httptest.NewRecorder()
+			obj, err := a.srv.KVSEndpoint(resp, req)
+			if err != nil {
+				t.Fatalf("err: %v", err)
+			}
+			assertIndex(t, resp)
+
+			res, ok := obj.(structs.DirEntries)
+			if !ok {
+				t.Fatalf("should work")
+			}
+			if len(res) != 1 {
+				t.Fatalf("bad length: %d", len(res))
+			}
+			if res[0].Key != key {
+				t.Fatalf("bad key: %s", res[0].Key)
+			}
+		}
+	}
+
+	// Should not be able to get single key with wildcard ap
+	req, _ = http.NewRequest("GET", "/v1/kv/bar?partition=*", nil)
+	resp = httptest.NewRecorder()
+	_, err = a.srv.KVSEndpoint(resp, req)
+	if err == nil {
+		t.Fatalf("should not work")
+	}
+
+	// Should be able to delete all keys
+	for ap, keys := range entries {
+		for _, key := range keys {
+			req, _ := http.NewRequest("DELETE", "/v1/kv/"+key+"?partition="+ap, nil)
+			resp := httptest.NewRecorder()
+			if _, err := a.srv.KVSEndpoint(resp, req); err != nil {
+				t.Fatalf("err: %v", err)
+			}
+		}
+	}
+}
+
+func TestKVSEndpoint_Recurse_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "foo-team", nil)
+	require.NoError(t, err)
+
+	keys := map[string]string{
+		"baz":      "default",
+		"bar":      "foo-team",
+		"foo":      "foo-team",
+		"foo/sub1": "foo-team",
+		"foo/sub2": "",
+	}
+
+	for key, ap := range keys {
+		buf := bytes.NewBuffer([]byte("test"))
+		req, _ := http.NewRequest("PUT", "/v1/kv/"+key+"?partition="+ap, buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	{
+		// Try to wildcard partition, should fail
+		req, _ := http.NewRequest("GET", "/v1/kv/?recurse&partition=*", nil)
+		resp := httptest.NewRecorder()
+		_, err := a.srv.KVSEndpoint(resp, req)
+		if err == nil {
+			t.Fatalf("should return an error, * partition is not permitted")
+		}
+	}
+
+	{
+		// Delete all keys in foo-team
+		req, _ := http.NewRequest("DELETE", "/v1/kv/?recurse&partition=foo-team", nil)
+		resp := httptest.NewRecorder()
+		if _, err := a.srv.KVSEndpoint(resp, req); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	{
+		// No keys should remain in foo-team
+		req, _ := http.NewRequest("GET", "/v1/kv/?recurse&partition=foo-team", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if obj != nil {
+			t.Fatalf("expected nil, got: %+v", obj)
+		}
+	}
+
+	{
+		// All keys in default partition should still be present
+		req, _ := http.NewRequest("GET", "/v1/kv/?recurse", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		res, ok := obj.(structs.DirEntries)
+		if !ok {
+			t.Fatalf("should work")
+		}
+		if len(res) != 2 {
+			t.Fatalf("expected 2 entries in default partition, got %d", len(res))
+		}
+		want := []string{"baz", "foo/sub2"}
+		for idx, entry := range res {
+			if entry.Key != want[idx] {
+				t.Fatalf("expected key %s, got %s", want[idx], entry.Key)
+			}
+		}
+	}
+}
+
+func TestKVSEndpoint_DELETE_CAS_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "foo-team", nil)
+	require.NoError(t, err)
+
+	{
+		buf := bytes.NewBuffer([]byte("foo val"))
+		req, _ := http.NewRequest("PUT", "/v1/kv/test&partition=foo-team", buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	{
+		buf := bytes.NewBuffer([]byte("def val"))
+		req, _ := http.NewRequest("PUT", "/v1/kv/test", buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	// Get the entry in the default partition
+	req, _ := http.NewRequest("GET", "/v1/kv/test", nil)
+	resp := httptest.NewRecorder()
+	obj, err := a.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	res, ok := obj.(structs.DirEntries)
+	if !ok {
+		t.Fatalf("got result of unexpected type %T", obj)
+	}
+	if len(res) != 1 {
+		t.Fatalf("only expected one item in default partition")
+	}
+	defaultEntry := res[0]
+
+	// Get the entry in the foo-team partition
+	req, _ = http.NewRequest("GET", "/v1/kv/test&partition=foo-team", nil)
+	resp = httptest.NewRecorder()
+	obj, err = a.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	res, ok = obj.(structs.DirEntries)
+	if !ok {
+		t.Fatalf("got result of unexpected type %T", obj)
+	}
+	if len(res) != 1 {
+		t.Fatalf("only expected one item in foo partition")
+	}
+	fooEntry := res[0]
+
+	// Create a CAS request, with index from key in different partition
+	{
+		buf := bytes.NewBuffer([]byte("zip"))
+		req, _ := http.NewRequest("DELETE", fmt.Sprintf("/v1/kv/test?cas=%d", fooEntry.ModifyIndex), buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if ok := obj.(bool); ok {
+			t.Fatalf("should have failed")
+		}
+	}
+
+	// Create a CAS request, good index
+	{
+		buf := bytes.NewBuffer([]byte("zip"))
+		req, _ := http.NewRequest("DELETE", fmt.Sprintf("/v1/kv/test?cas=%d", defaultEntry.ModifyIndex), buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	// Verify the delete
+	req, _ = http.NewRequest("GET", "/v1/kv/test", nil)
+	resp = httptest.NewRecorder()
+	obj, _ = a.srv.KVSEndpoint(resp, req)
+	if obj != nil {
+		t.Fatalf("should be destroyed")
+	}
+}
+
+func TestKVSEndpoint_CAS_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "foo-team", nil)
+	require.NoError(t, err)
+
+	{
+		buf := bytes.NewBuffer([]byte("foo val"))
+		req, _ := http.NewRequest("PUT", "/v1/kv/test?flags=50&partition=foo-team", buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	{
+		buf := bytes.NewBuffer([]byte("def val"))
+		req, _ := http.NewRequest("PUT", "/v1/kv/test?flags=51", buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	// Get the entry in the default partition
+	req, _ := http.NewRequest("GET", "/v1/kv/test", nil)
+	resp := httptest.NewRecorder()
+	obj, err := a.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	res, ok := obj.(structs.DirEntries)
+	if !ok {
+		t.Fatalf("got result of unexpected type %T", obj)
+	}
+	if len(res) != 1 {
+		t.Fatalf("only expected one item in default partition")
+	}
+	defaultEntry := res[0]
+
+	// Get the entry in the foo-team partition
+	req, _ = http.NewRequest("GET", "/v1/kv/test?partition=foo-team", nil)
+	resp = httptest.NewRecorder()
+	obj, err = a.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	res, ok = obj.(structs.DirEntries)
+	if !ok {
+		t.Fatalf("got result of unexpected type %T", obj)
+	}
+	if len(res) != 1 {
+		t.Fatalf("only expected one item in foo-team partition")
+	}
+	fooEntry := res[0]
+
+	// Create a CAS request, with bad index from key in different partition
+	{
+		buf := bytes.NewBuffer([]byte("zip"))
+		req, _ := http.NewRequest("PUT", fmt.Sprintf("/v1/kv/test?flags=42&partition=foo-team&cas=%d", defaultEntry.ModifyIndex), buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if ok := obj.(bool); ok {
+			t.Fatalf("should have failed")
+		}
+	}
+
+	// Create a CAS request, good index
+	{
+		buf := bytes.NewBuffer([]byte("zip"))
+		req, _ := http.NewRequest("PUT", fmt.Sprintf("/v1/kv/test?flags=42&cas=%d&partition=foo-team", fooEntry.ModifyIndex), buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	// Verify the update
+	req, _ = http.NewRequest("GET", "/v1/kv/test?partition=foo-team", nil)
+	resp = httptest.NewRecorder()
+	obj, _ = a.srv.KVSEndpoint(resp, req)
+	d := obj.(structs.DirEntries)[0]
+	if d.Flags != 42 {
+		t.Fatalf("bad flag: %d", d.Flags)
+	}
+	if string(d.Value) != "zip" {
+		t.Fatalf("bad value: %s", d.Value)
+	}
+}
+
+func TestKVSEndpoint_ListKeys_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "foo-team", nil)
+	require.NoError(t, err)
+
+	keys := map[string]string{
+		"baz":      "default",
+		"bar":      "foo-team",
+		"foo":      "foo-team",
+		"foo/sub1": "foo-team",
+		"foo/sub2": "",
+	}
+
+	for key, ap := range keys {
+		buf := bytes.NewBuffer([]byte("test"))
+		req, _ := http.NewRequest("PUT", "/v1/kv/"+key+"?partition="+ap, buf)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		if res := obj.(bool); !res {
+			t.Fatalf("should work")
+		}
+	}
+
+	{
+		// Get all the keys in foo-team partition
+		req, _ := http.NewRequest("GET", "/v1/kv/?keys&seperator=/&partition=foo-team", nil)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.KVSEndpoint(resp, req)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		assertIndex(t, resp)
+
+		got, ok := obj.([]string)
+		if !ok {
+			t.Fatalf("should work")
+		}
+
+		want := []string{"bar", "foo", "foo/"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("bad: %v", got)
+		}
+	}
 }
