@@ -294,7 +294,7 @@ jobs:
       - *add-private-ssh-key
       - attach_workspace:
           at: /go/bin
-      - run: sudo apt-get update && sudo apt-get install -y rsyslog
+      - run: sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y rsyslog
       - run: sudo service rsyslog start
       - run: *install-gotestsum
       - run: go mod download
@@ -527,7 +527,7 @@ jobs:
           keys:
             - consul-ent-modcache-v1-{{ checksum "go.mod" }}
       - *add-private-ssh-key
-      - run: sudo apt-get update && sudo apt-get install -y gcc-arm-linux-gnueabi gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu
+      - run: sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-arm-linux-gnueabi gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu
       - run:
           environment:
             GOARM: 5
