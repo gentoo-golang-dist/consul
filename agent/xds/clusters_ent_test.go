@@ -48,6 +48,10 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 			name:   "enterprise-proxy-cross-partition-mgw",
 			create: proxycfg.TestConfigSnapshot_Partitions,
 		},
+		{
+			name:   "enterprise-ingress-partitioned",
+			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
+		},
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]

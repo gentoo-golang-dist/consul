@@ -49,6 +49,10 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 				},
 			}),
 		},
+		{
+			name:   "enterprise-ingress-partitioned",
+			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
+		},
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
