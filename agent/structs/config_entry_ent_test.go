@@ -384,9 +384,9 @@ func TestConfigEntryQuery_CacheKey_NamespacedServices(t *testing.T) {
 	require.NotEqual(t, fooWebInfo.Key, barWebInfo.Key)
 }
 
-// TestDecodeConfigEntry_Namespaces is the 'structs' mirror image of
-// command/config/write/config_write_ent_test.go:TestParseConfigEntry_Namespaces
-func TestDecodeConfigEntry_Namespaces(t *testing.T) {
+// TestDecodeConfigEntry_Enterprise is the 'structs' mirror image of
+// command/config/write/config_write_ent_test.go:TestParseConfigEntry_Enterprise
+func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -402,76 +402,80 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 				kind = "ingress-gateway"
 				name = "ingress-web"
 				listeners = [
-					{
-						port = 8080
-						protocol = "http"
-						services = [
-							{
-								namespace = "frontend"
-								name = "web"
-							},
-							{
-								name = "db"
-							}
-						]
-					},
-					{
-						port = 9999
-						protocol = "tcp"
-						services = [
-							{
-								namespace = "ops"
-								name = "mysql"
-							}
-						]
-					},
-					{
-						port = 2234
-						protocol = "tcp"
-						services = [
-							{
-								name = "postgres"
-							}
-						]
-					}
+				  {
+					port     = 8080
+					protocol = "http"
+					services = [
+					  {
+						partition = "west"
+						namespace = "frontend"
+						name      = "web"
+					  },
+					  {
+						name = "db"
+					  }
+					]
+				  },
+				  {
+					port     = 9999
+					protocol = "tcp"
+					services = [
+					  {
+						partition = "central"
+						namespace = "ops"
+						name      = "mysql"
+					  }
+					]
+				  },
+				  {
+					port     = 2234
+					protocol = "tcp"
+					services = [
+					  {
+						name = "postgres"
+					  }
+					]
+				  }
 				]
 			`,
 			camel: `
 				Kind = "ingress-gateway"
 				Name = "ingress-web"
 				Listeners = [
-					{
-						Port = 8080
-						Protocol = "http"
-						Services = [
-							{
-								Namespace = "frontend"
-								Name = "web"
-							},
-							{
-								Name = "db"
-							}
-						]
-					},
-					{
-						Port = 9999
-						Protocol = "tcp"
-						Services = [
-							{
-								Namespace = "ops"
-								Name = "mysql"
-							}
-						]
-					},
-					{
-						Port = 2234
-						Protocol = "tcp"
-						Services = [
-							{
-								Name = "postgres"
-							}
-						]
-					}
+				  {
+					Port     = 8080
+					Protocol = "http"
+					Services = [
+					  {
+						Partition = "west"
+						Namespace = "frontend"
+						Name      = "web"
+					  },
+					  {
+						Name = "db"
+					  }
+					]
+				  },
+				  {
+					Port     = 9999
+					Protocol = "tcp"
+					Services = [
+					  {
+						Partition = "central"
+						Namespace = "ops"
+						Name      = "mysql"
+					  }
+					]
+				  },
+				  {
+					Port     = 2234
+					Protocol = "tcp"
+					Services = [
+					  {
+						Name = "postgres"
+					  }
+					]
+				  }
 				]
 			`,
 			expect: &IngressGatewayConfigEntry{
@@ -483,8 +487,11 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						Protocol: "http",
 						Services: []IngressService{
 							{
-								Name:           "web",
-								EnterpriseMeta: EnterpriseMeta{Namespace: "frontend"},
+								Name: "web",
+								EnterpriseMeta: EnterpriseMeta{
+									Namespace: "frontend",
+									Partition: "west",
+								},
 							},
 							{
 								Name: "db",
@@ -496,8 +503,11 @@ func TestDecodeConfigEntry_Namespaces(t *testing.T) {
 						Protocol: "tcp",
 						Services: []IngressService{
 							{
-								Name:           "mysql",
-								EnterpriseMeta: EnterpriseMeta{Namespace: "ops"},
+								Name: "mysql",
+								EnterpriseMeta: EnterpriseMeta{
+									Namespace: "ops",
+									Partition: "central",
+								},
 							},
 						},
 					},

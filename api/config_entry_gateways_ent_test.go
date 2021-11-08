@@ -8,13 +8,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
+func TestAPI_ConfigEntries_IngressGateway_Enterprise(t *testing.T) {
 	t.Parallel()
 	c, s := makeClient(t)
 	defer s.Stop()
 
+	ap := c.Partitions()
+	if _, _, err := ap.Create(nil, &AdminPartition{Name: "bespoke"}, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
 	ns := c.Namespaces()
-	if _, _, err := ns.Create(&Namespace{Name: "custom"}, nil); err != nil {
+	if _, _, err := ns.Create(&Namespace{Name: "custom"}, &WriteOptions{Partition: "bespoke"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -24,6 +29,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 		Kind:      IngressGateway,
 		Name:      "foo",
 		Namespace: "default",
+		Partition: "default",
 		Listeners: []IngressListener{
 			{
 				Port:     2222,
@@ -41,6 +47,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 		Kind:      IngressGateway,
 		Name:      "bar",
 		Namespace: "custom",
+		Partition: "bespoke",
 		Listeners: []IngressListener{
 			{
 				Port:     3333,
@@ -58,6 +65,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 					{
 						Name:      "api",
 						Namespace: "custom",
+						Partition: "bespoke",
 					},
 				},
 			},
@@ -76,14 +84,17 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 	require.NotNil(t, wm)
 	require.NotEqual(t, 0, wm.RequestTime)
 
-	// list them
-	entries, qm, err := config_entries.List(IngressGateway, &QueryOptions{Namespace: "*"})
-	require.NoError(t, err)
-	require.NotNil(t, qm)
-	require.NotEqual(t, 0, qm.RequestTime)
-	require.Len(t, entries, 2)
+	partitions := []string{"default", "bespoke"}
 
-	for _, entry := range entries {
+	for _, ap := range partitions {
+		// list them
+		entries, qm, err := config_entries.List(IngressGateway, &QueryOptions{Namespace: "*", Partition: ap})
+		require.NoError(t, err)
+		require.NotNil(t, qm)
+		require.NotEqual(t, 0, qm.RequestTime)
+		require.Len(t, entries, 1)
+
+		entry := entries[0]
 		switch entry.GetName() {
 		case "foo":
 			// this also verifies that the update value was persisted and
@@ -100,6 +111,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 						{
 							Name:      "web",
 							Namespace: defaultNamespace,
+							Partition: defaultPartition,
 						},
 					},
 				},
@@ -119,6 +131,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 						{
 							Name:      "web",
 							Namespace: ingress2.Namespace, // default to the config entry's
+							Partition: ingress2.Partition, // default to the config entry's
 						},
 					},
 				},
@@ -129,6 +142,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 						{
 							Name:      "api",
 							Namespace: "custom",
+							Partition: "bespoke",
 						},
 					},
 				},
@@ -136,6 +150,7 @@ func TestAPI_ConfigEntries_IngressGateway_Namespaces(t *testing.T) {
 			require.Equal(t, expected, readIngress.Listeners)
 		}
 	}
+
 }
 
 func TestAPI_ConfigEntries_TerminatingGateway_Namespaces(t *testing.T) {
