@@ -1041,7 +1041,9 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 		// Create segment clients
 		for _, name := range segmentNames {
 			n := segmentClients[name]
-			require.True(t, n > 0, "segment %s must have > 0 clients", name)
+			if n < 1 {
+				continue
+			}
 
 			for i := 0; i < n; i++ {
 				dir, a := testClientWithConfig(t, func(c *Config) {
@@ -1084,7 +1086,9 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 		// Create partition clients
 		for _, name := range partitionNames {
 			n := partitionClients[name]
-			require.True(t, n > 0, "partition %s must have > 0 clients", name)
+			if n < 1 {
+				continue
+			}
 
 			for i := 0; i < n; i++ {
 				dir, a := testClientWithConfig(t, func(c *Config) {

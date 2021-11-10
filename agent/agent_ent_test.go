@@ -4,30 +4,44 @@
 package agent
 
 import (
+	"bufio"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/golang/protobuf/jsonpb"
 	"github.com/hashicorp/go-licensing/v2"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/square/go-jose.v2/jwt"
 	"gotest.tools/v3/env"
 
 	"github.com/hashicorp/consul/agent/config"
+	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
 	"github.com/hashicorp/consul/ipaddr"
+	"github.com/hashicorp/consul/proto/pbautoconf"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -1252,4 +1266,618 @@ func TestAgent_loadServices_purgePersistedFromWrongPartition(t *testing.T) {
 	t.Run("service manager", func(t *testing.T) {
 		run(t, true)
 	})
+}
+
+func TestAutoConfig_Integration_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	// eventually this test should really live with integration tests
+	// the goal here is to have one test server and another test client
+	// spin up both agents and allow the server to authorize the auto config
+	// request and then see the client joined. Finally we force a CA roots
+	// update and wait to see that the agents TLS certificate gets updated.
+
+	cfgDir := testutil.TempDir(t, "auto-config")
+
+	// write some test TLS certificates out to the cfg dir
+	cert, key, cacert, err := testTLSCertificates("server.dc1.consul")
+	require.NoError(t, err)
+
+	certFile := filepath.Join(cfgDir, "cert.pem")
+	caFile := filepath.Join(cfgDir, "cacert.pem")
+	keyFile := filepath.Join(cfgDir, "key.pem")
+
+	require.NoError(t, ioutil.WriteFile(certFile, []byte(cert), 0600))
+	require.NoError(t, ioutil.WriteFile(caFile, []byte(cacert), 0600))
+	require.NoError(t, ioutil.WriteFile(keyFile, []byte(key), 0600))
+
+	// generate a gossip key
+	gossipKey := make([]byte, 32)
+	n, err := rand.Read(gossipKey)
+	require.NoError(t, err)
+	require.Equal(t, 32, n)
+	gossipKeyEncoded := base64.StdEncoding.EncodeToString(gossipKey)
+
+	// generate the JWT signing keys
+	pub, priv, err := oidcauthtest.GenerateKey()
+	require.NoError(t, err)
+
+	hclConfig := TestACLConfigWithParams(nil) + `
+		encrypt = "` + gossipKeyEncoded + `"
+		encrypt_verify_incoming = true
+		encrypt_verify_outgoing = true
+		verify_incoming = true
+		verify_outgoing = true
+		verify_server_hostname = true
+		ca_file = "` + caFile + `"
+		cert_file = "` + certFile + `"
+		key_file = "` + keyFile + `"
+		connect { enabled = true }
+		auto_config {
+			authorization {
+				enabled = true
+				static {
+					claim_mappings = {
+						consul_node_name = "node"
+						consul_partition = "partition"
+					}
+					claim_assertions = [
+						"value.node == \"${node}\"",
+						"value.partition == \"${partition}\"",
+					]
+					bound_issuer = "consul"
+					bound_audiences = [
+						"consul"
+					]
+					jwt_validation_pub_keys = ["` + strings.ReplaceAll(pub, "\n", "\\n") + `"]
+				}
+			}
+		}
+	`
+
+	srv := StartTestAgent(t, TestAgent{Name: "TestAgent-Server", HCL: hclConfig})
+	defer srv.Shutdown()
+
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// create partitions
+	for _, name := range []string{"ap1", "ap2"} {
+		_, err = upsertTestPartition(srv.rpcClientPartitions, TestDefaultMasterToken, name, nil)
+		require.NoError(t, err)
+	}
+
+	// need to wait until server spins up the partitioned serf instance
+	retry.Run(t, func(r *retry.R) {
+		parts, err := srv.ListSerfPartitions()
+		require.NoError(r, err)
+		require.Len(r, parts, 3)
+	})
+
+	runStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
+		// sign a JWT token
+		now := time.Now()
+		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
+			Subject:   "consul",
+			Issuer:    "consul",
+			Audience:  jwt.Audience{"consul"},
+			NotBefore: jwt.NewNumericDate(now.Add(-1 * time.Second)),
+			Expiry:    jwt.NewNumericDate(now.Add(5 * time.Minute)),
+		}, map[string]interface{}{
+			"consul_node_name": "test-client",
+			"consul_partition": "ap1",
+		})
+		require.NoError(t, err)
+
+		pr, pw := io.Pipe()
+		defer pw.Close()
+
+		detectedFailure := make(chan struct{})
+		go func() {
+			scan := bufio.NewScanner(pr)
+			found := false
+			for scan.Scan() {
+				line := scan.Text()
+				if !found && strings.Contains(line, `Permission denied: Failed JWT claim assertion`) {
+					close(detectedFailure)
+					found = true
+				}
+			}
+		}()
+
+		client := &TestAgent{Name: "test-client",
+			LogOutput: io.MultiWriter(pw, os.Stderr),
+			Overrides: `
+			connect {
+				test_ca_leaf_root_change_spread = "1ns"
+			}
+		`,
+			HCL: `
+			bootstrap = false
+			server = false
+			ca_file = "` + caFile + `"
+			verify_outgoing = true
+			verify_server_hostname = true
+			node_name = "test-client"
+			partition = "ap2"
+			ports {
+				server = ` + strconv.Itoa(srv.Config.RPCBindAddr.Port) + `
+			}
+			auto_config {
+				enabled = true
+				intro_token = "` + token + `"
+				server_addresses = ["` + srv.Config.RPCBindAddr.String() + `"]
+			}`,
+		}
+
+		errorCh := make(chan error, 1)
+		go func() {
+			defer client.Shutdown()
+			errorCh <- client.Start(t)
+		}()
+
+		select {
+		case <-time.After(100 * time.Millisecond):
+			t.Fatalf("the bad JWT still appears to have worked or is otherwise failing differently")
+		case err := <-errorCh:
+			if err == nil {
+				t.Fatalf("client start completed successfully with bad JWT")
+			} else {
+				t.Fatalf("client start completed in error with bad JWT: %v", err)
+			}
+		case <-detectedFailure:
+			// yay, it properly failed
+			//
+			// example long form error:
+			// [ERROR] agent.auto_config: AutoConfig.InitialConfiguration RPC failed: addr=127.0.0.1:29506 error="rpcinsecure error making call: Permission denied: Failed JWT claim assertion"
+		}
+	})
+
+	runStep(t, "good JWT", func(t *testing.T) {
+		// sign a JWT token
+		now := time.Now()
+		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
+			Subject:   "consul",
+			Issuer:    "consul",
+			Audience:  jwt.Audience{"consul"},
+			NotBefore: jwt.NewNumericDate(now.Add(-1 * time.Second)),
+			Expiry:    jwt.NewNumericDate(now.Add(5 * time.Minute)),
+		}, map[string]interface{}{
+			"consul_node_name": "test-client",
+			"consul_partition": "ap1",
+		})
+		require.NoError(t, err)
+
+		client := StartTestAgent(t, TestAgent{Name: "test-client",
+			Overrides: `
+			connect {
+				test_ca_leaf_root_change_spread = "1ns"
+			}
+		`,
+			HCL: `
+			bootstrap = false
+			server = false
+			ca_file = "` + caFile + `"
+			verify_outgoing = true
+			verify_server_hostname = true
+			node_name = "test-client"
+			partition = "ap1"
+			ports {
+				server = ` + strconv.Itoa(srv.Config.RPCBindAddr.Port) + `
+			}
+			auto_config {
+				enabled = true
+				intro_token = "` + token + `"
+				server_addresses = ["` + srv.Config.RPCBindAddr.String() + `"]
+			}`,
+		})
+
+		defer client.Shutdown()
+
+		retry.Run(t, func(r *retry.R) {
+			require.NotNil(r, client.Agent.tlsConfigurator.Cert())
+		})
+
+		// when this is successful we managed to get the gossip key and serf addresses to bind to
+		// and then connect. Additionally we would have to have certificates or else the
+		// verify_incoming config on the server would not let it work.
+		testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+		// spot check that we now have an ACL token
+		require.NotEmpty(t, client.tokens.AgentToken())
+
+		// grab the existing cert
+		cert1 := client.Agent.tlsConfigurator.Cert()
+		require.NotNil(t, cert1)
+
+		// force a roots rotation by updating the CA config
+		t.Logf("Forcing roots rotation on the server")
+		ca := connect.TestCA(t, nil)
+		req := &structs.CARequest{
+			Datacenter:   "dc1",
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			Config: &structs.CAConfiguration{
+				Provider: "consul",
+				Config: map[string]interface{}{
+					"LeafCertTTL":         "1h",
+					"PrivateKey":          ca.SigningKey,
+					"RootCert":            ca.RootCert,
+					"IntermediateCertTTL": "3h",
+				},
+			},
+		}
+		var reply interface{}
+		require.NoError(t, srv.RPC("ConnectCA.ConfigurationSet", &req, &reply))
+
+		// ensure that a new cert gets generated and pushed into the TLS configurator
+		retry.Run(t, func(r *retry.R) {
+			require.NotEqual(r, cert1, client.Agent.tlsConfigurator.Cert())
+
+			// check that the on disk certs match expectations
+			data, err := ioutil.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
+			require.NoError(r, err)
+			rdr := strings.NewReader(string(data))
+
+			var resp pbautoconf.AutoConfigResponse
+			pbUnmarshaler := &jsonpb.Unmarshaler{
+				AllowUnknownFields: false,
+			}
+			require.NoError(r, pbUnmarshaler.Unmarshal(rdr, &resp), "data: %s", data)
+
+			actual, err := tls.X509KeyPair([]byte(resp.Certificate.CertPEM), []byte(resp.Certificate.PrivateKeyPEM))
+			require.NoError(r, err)
+			require.Equal(r, client.Agent.tlsConfigurator.Cert(), &actual)
+		})
+	})
+}
+
+func TestAutoConfig_Integration_Segments(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	// eventually this test should really live with integration tests
+	// the goal here is to have one test server and another test client
+	// spin up both agents and allow the server to authorize the auto config
+	// request and then see the client joined. Finally we force a CA roots
+	// update and wait to see that the agents TLS certificate gets updated.
+
+	cfgDir := testutil.TempDir(t, "auto-config")
+
+	// write some test TLS certificates out to the cfg dir
+	cert, key, cacert, err := testTLSCertificates("server.dc1.consul")
+	require.NoError(t, err)
+
+	certFile := filepath.Join(cfgDir, "cert.pem")
+	caFile := filepath.Join(cfgDir, "cacert.pem")
+	keyFile := filepath.Join(cfgDir, "key.pem")
+
+	require.NoError(t, ioutil.WriteFile(certFile, []byte(cert), 0600))
+	require.NoError(t, ioutil.WriteFile(caFile, []byte(cacert), 0600))
+	require.NoError(t, ioutil.WriteFile(keyFile, []byte(key), 0600))
+
+	// generate a gossip key
+	gossipKey := make([]byte, 32)
+	n, err := rand.Read(gossipKey)
+	require.NoError(t, err)
+	require.Equal(t, 32, n)
+	gossipKeyEncoded := base64.StdEncoding.EncodeToString(gossipKey)
+
+	// generate the JWT signing keys
+	pub, priv, err := oidcauthtest.GenerateKey()
+	require.NoError(t, err)
+
+	segPorts := freeport.MustTake(2)
+	defer freeport.Return(segPorts)
+
+	hclConfig := TestACLConfigWithParams(nil) + `
+		encrypt = "` + gossipKeyEncoded + `"
+		encrypt_verify_incoming = true
+		encrypt_verify_outgoing = true
+		verify_incoming = true
+		verify_outgoing = true
+		verify_server_hostname = true
+		ca_file = "` + caFile + `"
+		cert_file = "` + certFile + `"
+		key_file = "` + keyFile + `"
+		connect { enabled = true }
+		auto_config {
+			authorization {
+				enabled = true
+				static {
+					claim_mappings = {
+						consul_node_name = "node"
+						consul_segment = "segment"
+					}
+					claim_assertions = [
+						"value.node == \"${node}\"",
+						"value.segment == \"${segment}\"",
+					]
+					bound_issuer = "consul"
+					bound_audiences = [
+						"consul"
+					]
+					jwt_validation_pub_keys = ["` + strings.ReplaceAll(pub, "\n", "\\n") + `"]
+				}
+			}
+		}
+	` + fmt.Sprintf(` segments = [
+			{ name = "alpha" port = %d },
+			{ name = "beta" port = %d },
+		] `, segPorts[0], segPorts[1])
+
+	srv := StartTestAgent(t, TestAgent{Name: "TestAgent-Server", HCL: hclConfig})
+	defer srv.Shutdown()
+
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	runStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
+		// sign a JWT token
+		now := time.Now()
+		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
+			Subject:   "consul",
+			Issuer:    "consul",
+			Audience:  jwt.Audience{"consul"},
+			NotBefore: jwt.NewNumericDate(now.Add(-1 * time.Second)),
+			Expiry:    jwt.NewNumericDate(now.Add(5 * time.Minute)),
+		}, map[string]interface{}{
+			"consul_node_name": "test-client",
+			"consul_segment":   "alpha",
+		})
+		require.NoError(t, err)
+
+		pr, pw := io.Pipe()
+		defer pw.Close()
+
+		detectedFailure := make(chan struct{})
+		go func() {
+			scan := bufio.NewScanner(pr)
+			found := false
+			for scan.Scan() {
+				line := scan.Text()
+				if !found && strings.Contains(line, `Permission denied: Failed JWT claim assertion`) {
+					close(detectedFailure)
+					found = true
+				}
+			}
+		}()
+
+		client := &TestAgent{Name: "test-client",
+			LogOutput: io.MultiWriter(pw, os.Stderr),
+			Overrides: `
+			connect {
+				test_ca_leaf_root_change_spread = "1ns"
+			}
+		`,
+			HCL: `
+			bootstrap = false
+			server = false
+			ca_file = "` + caFile + `"
+			verify_outgoing = true
+			verify_server_hostname = true
+			node_name = "test-client"
+			segment = "beta"
+			ports {
+				server = ` + strconv.Itoa(srv.Config.RPCBindAddr.Port) + `
+			}
+			auto_config {
+				enabled = true
+				intro_token = "` + token + `"
+				server_addresses = ["` + srv.Config.RPCBindAddr.String() + `"]
+			}`,
+		}
+
+		errorCh := make(chan error, 1)
+		go func() {
+			defer client.Shutdown()
+			errorCh <- client.Start(t)
+		}()
+
+		select {
+		case <-time.After(100 * time.Millisecond):
+			t.Fatalf("the bad JWT still appears to have worked or is otherwise failing differently")
+		case err := <-errorCh:
+			if err == nil {
+				t.Fatalf("client start completed successfully with bad JWT")
+			} else {
+				t.Fatalf("client start completed in error with bad JWT: %v", err)
+			}
+		case <-detectedFailure:
+			// yay, it properly failed
+			//
+			// example long form error:
+			// [ERROR] agent.auto_config: AutoConfig.InitialConfiguration RPC failed: addr=127.0.0.1:29506 error="rpcinsecure error making call: Permission denied: Failed JWT claim assertion"
+		}
+	})
+
+	runStep(t, "good JWT", func(t *testing.T) {
+		// sign a JWT token
+		now := time.Now()
+		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
+			Subject:   "consul",
+			Issuer:    "consul",
+			Audience:  jwt.Audience{"consul"},
+			NotBefore: jwt.NewNumericDate(now.Add(-1 * time.Second)),
+			Expiry:    jwt.NewNumericDate(now.Add(5 * time.Minute)),
+		}, map[string]interface{}{
+			"consul_node_name": "test-client",
+			"consul_segment":   "alpha",
+		})
+		require.NoError(t, err)
+
+		client := StartTestAgent(t, TestAgent{Name: "test-client",
+			Overrides: `
+			connect {
+				test_ca_leaf_root_change_spread = "1ns"
+			}
+		`,
+			HCL: `
+			bootstrap = false
+			server = false
+			ca_file = "` + caFile + `"
+			verify_outgoing = true
+			verify_server_hostname = true
+			node_name = "test-client"
+			segment = "alpha"
+			ports {
+				server = ` + strconv.Itoa(srv.Config.RPCBindAddr.Port) + `
+			}
+			auto_config {
+				enabled = true
+				intro_token = "` + token + `"
+				server_addresses = ["` + srv.Config.RPCBindAddr.String() + `"]
+			}`,
+		})
+
+		defer client.Shutdown()
+
+		retry.Run(t, func(r *retry.R) {
+			require.NotNil(r, client.Agent.tlsConfigurator.Cert())
+		})
+
+		// when this is successful we managed to get the gossip key and serf addresses to bind to
+		// and then connect. Additionally we would have to have certificates or else the
+		// verify_incoming config on the server would not let it work.
+		testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+		// spot check that we now have an ACL token
+		require.NotEmpty(t, client.tokens.AgentToken())
+
+		// grab the existing cert
+		cert1 := client.Agent.tlsConfigurator.Cert()
+		require.NotNil(t, cert1)
+
+		// force a roots rotation by updating the CA config
+		t.Logf("Forcing roots rotation on the server")
+		ca := connect.TestCA(t, nil)
+		req := &structs.CARequest{
+			Datacenter:   "dc1",
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			Config: &structs.CAConfiguration{
+				Provider: "consul",
+				Config: map[string]interface{}{
+					"LeafCertTTL":         "1h",
+					"PrivateKey":          ca.SigningKey,
+					"RootCert":            ca.RootCert,
+					"IntermediateCertTTL": "3h",
+				},
+			},
+		}
+		var reply interface{}
+		require.NoError(t, srv.RPC("ConnectCA.ConfigurationSet", &req, &reply))
+
+		// ensure that a new cert gets generated and pushed into the TLS configurator
+		retry.Run(t, func(r *retry.R) {
+			require.NotEqual(r, cert1, client.Agent.tlsConfigurator.Cert())
+
+			// check that the on disk certs match expectations
+			data, err := ioutil.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
+			require.NoError(r, err)
+			rdr := strings.NewReader(string(data))
+
+			var resp pbautoconf.AutoConfigResponse
+			pbUnmarshaler := &jsonpb.Unmarshaler{
+				AllowUnknownFields: false,
+			}
+			require.NoError(r, pbUnmarshaler.Unmarshal(rdr, &resp), "data: %s", data)
+
+			actual, err := tls.X509KeyPair([]byte(resp.Certificate.CertPEM), []byte(resp.Certificate.PrivateKeyPEM))
+			require.NoError(r, err)
+			require.Equal(r, client.Agent.tlsConfigurator.Cert(), &actual)
+		})
+	})
+}
+
+func TestAgent_AutoEncrypt_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	// eventually this test should really live with integration tests
+	// the goal here is to have one test server and another test client
+	// spin up both agents and allow the server to authorize the auto encrypt
+	// request and then see the client get a TLS certificate
+	cfgDir := testutil.TempDir(t, "auto-encrypt")
+
+	// write some test TLS certificates out to the cfg dir
+	cert, key, cacert, err := testTLSCertificates("server.dc1.consul")
+	require.NoError(t, err)
+
+	certFile := filepath.Join(cfgDir, "cert.pem")
+	caFile := filepath.Join(cfgDir, "cacert.pem")
+	keyFile := filepath.Join(cfgDir, "key.pem")
+
+	require.NoError(t, ioutil.WriteFile(certFile, []byte(cert), 0600))
+	require.NoError(t, ioutil.WriteFile(caFile, []byte(cacert), 0600))
+	require.NoError(t, ioutil.WriteFile(keyFile, []byte(key), 0600))
+
+	hclConfig := TestACLConfigWithParams(nil) + `
+		verify_incoming = true
+		verify_outgoing = true
+		verify_server_hostname = true
+		ca_file = "` + caFile + `"
+		cert_file = "` + certFile + `"
+		key_file = "` + keyFile + `"
+		connect { enabled = true }
+		auto_encrypt { allow_tls = true }
+	`
+
+	srv := StartTestAgent(t, TestAgent{Name: "test-server", HCL: hclConfig})
+	defer srv.Shutdown()
+
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// create partitions
+	for _, name := range []string{"ap1", "ap2"} {
+		_, err = upsertTestPartition(srv.rpcClientPartitions, TestDefaultMasterToken, name, nil)
+		require.NoError(t, err)
+	}
+
+	// need to wait until server spins up the partitioned serf instance
+	retry.Run(t, func(r *retry.R) {
+		parts, err := srv.ListSerfPartitions()
+		require.NoError(r, err)
+		require.Len(r, parts, 3)
+	})
+
+	client := StartTestAgent(t, TestAgent{Name: "test-client", HCL: TestACLConfigWithParams(nil) + `
+	   bootstrap = false
+		server = false
+		ca_file = "` + caFile + `"
+		verify_outgoing = true
+		verify_server_hostname = true
+		node_name = "test-client"
+		partition = "ap1"
+		auto_encrypt {
+			tls = true
+		}
+		ports {
+			server = ` + strconv.Itoa(srv.Config.RPCBindAddr.Port) + `
+		}
+		retry_join = ["` + srv.Config.SerfBindAddrLAN.String() + `"]`,
+		UseTLS: true,
+	})
+
+	defer client.Shutdown()
+
+	// when this is successful we managed to get a TLS certificate and are using it for
+	// encrypted RPC connections.
+	testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+
+	// now we need to validate that our certificate has the correct CN
+	aeCert := client.tlsConfigurator.Cert()
+	require.NotNil(t, aeCert)
+
+	id := connect.SpiffeIDAgent{
+		Host:       connect.TestClusterID + ".consul",
+		Datacenter: "dc1",
+		Agent:      "test-client",
+		Partition:  "ap1",
+	}
+	x509Cert, err := x509.ParseCertificate(aeCert.Certificate[0])
+	require.NoError(t, err)
+	require.Empty(t, x509Cert.Subject.CommonName)
+	require.Len(t, x509Cert.URIs, 1)
+	require.Equal(t, id.URI(), x509Cert.URIs[0])
 }
