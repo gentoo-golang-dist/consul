@@ -57,7 +57,8 @@ func TestConfig(t *testing.T) {
       "account_key": "my-account-key",
       "container_name": "my-container-name",
       "environment": "AZUREPUBLICCLOUD"
-    }
+    },
+    "license_path": "/path/to/license.hclic"
   }
 }`)
 	ok, human, err := DecodeConfig(buf)
@@ -92,6 +93,7 @@ func TestConfig(t *testing.T) {
 			LockKey:          "my-lock-key",
 			MaxFailures:      11,
 			LocalScratchPath: "/snapshot/tmp/dir",
+			LicensePath:      "/path/to/license.hclic",
 		},
 		Local: LocalLibrarianConfig{
 			Path: "my-path",

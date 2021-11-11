@@ -32,7 +32,6 @@ type Config struct {
 	S3            S3LibrarianConfig
 	AzureBlob     AzureBlobLibrarianConfig
 	GCS           GCSLibrarianConfig
-	LicensePath   string
 }
 
 func (c *Config) ClientConfig(logger hclog.Logger) *api.Config {
@@ -229,6 +228,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 		if err != nil {
 			return err
 		}
+
 		if ok {
 			MergeConfig(dst, src)
 		}
@@ -287,5 +287,5 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
 	src.AzureBlob.Environment.Merge(&dst.AzureBlob.Environment)
 	src.GCS.Bucket.Merge(&dst.GCS.Bucket)
-	src.LicensePath.Merge(&dst.LicensePath)
+	src.LicensePath.Merge(&dst.Agent.LicensePath)
 }
