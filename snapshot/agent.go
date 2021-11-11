@@ -189,11 +189,13 @@ func (a *Agent) Run(ctx context.Context) error {
 		return fmt.Errorf("error loading the license: %w", err)
 	}
 
-	localLicense := false
-	// if there was no license in the configuration and we are not using
-	// a build that has a builtin license then we must retrieve the license
-	// now
-	if lic == "" && !licensemanager.BuiltinLicense {
+	// If there wasn't a license path given in the config or via an environment
+	// variable, and this binary doesn't contain a built-in license, then we must
+	// retrieve one from the server (and start the licenseUpdater routine below to
+	// keep it fresh).
+	haveLocalLicense := lic != "" || licensemanager.BuiltinLicense
+
+	if !haveLocalLicense {
 		// retrieve license now
 		timeoutCtx, cancel := context.WithTimeout(selfShutdownCtx, 5*time.Minute)
 		defer cancel()
@@ -202,14 +204,6 @@ func (a *Agent) Run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-
-		// set localLicense to false so that we start the licenseUpdater
-		localLicense = false
-	} else if lic == "" {
-		// for either a license specified via config or a build with a builtin
-		// license we consider both of these local licenses and will not
-		// utilize the agent APIs for retrieving licenses
-		localLicense = true
 	}
 
 	// configure the license manager with the retrieved license and a
@@ -237,7 +231,7 @@ func (a *Agent) Run(ctx context.Context) error {
 
 	// run the license manager go routines
 	go a.licenseManager.Run(selfShutdownCtx)
-	if !localLicense {
+	if !haveLocalLicense {
 		a.logger.Debug("starting background license updating")
 		// run a go routine to update our license periodically
 		// if our initial license was retrieved from the agent
