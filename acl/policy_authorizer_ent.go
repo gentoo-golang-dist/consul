@@ -185,7 +185,6 @@ func (n *namespaceAuthorizer) getNamespaceAuthorizers(ns string) (exact *policyA
 		if authorizers.exact != nil && path == ns {
 			exact = authorizers.exact
 		}
-
 		if authorizers.prefix != nil {
 			prefix = authorizers.prefix
 		}
@@ -758,11 +757,21 @@ func (n *namespaceAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 func (n *namespaceAuthorizer) NamespaceRead(ns string, _ *AuthorizerContext) EnforcementDecision {
 	var decision = Default
 
-	// First look for an explicit policy = read
+	// First look for an explicit policy = read via a namespace resource block
 	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
 		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
-		if leaf.exact != nil && path == ns || leaf.prefix != nil {
-			decision = enforce(leaf.access, AccessRead)
+		if leaf.exact != nil && path == ns {
+			thisDecision := enforce(leaf.access, AccessRead)
+			if thisDecision != Default {
+				decision = thisDecision
+				return true
+			}
+		}
+		if leaf.prefix != nil {
+			thisDecision := enforce(leaf.access, AccessRead)
+			if thisDecision != Default {
+				decision = thisDecision
+			}
 		}
 		return false
 	})
@@ -790,9 +799,17 @@ func (n *namespaceAuthorizer) NamespaceWrite(ns string, _ *AuthorizerContext) En
 	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
 		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
 		if leaf.exact != nil && path == ns {
-			decision = enforce(leaf.access, AccessWrite)
-		} else if leaf.prefix != nil {
-			decision = enforce(leaf.access, AccessWrite)
+			thisDecision := enforce(leaf.access, AccessWrite)
+			if thisDecision != Default {
+				decision = thisDecision
+				return true
+			}
+		}
+		if leaf.prefix != nil {
+			thisDecision := enforce(leaf.access, AccessWrite)
+			if thisDecision != Default {
+				decision = thisDecision
+			}
 		}
 		return false
 	})
@@ -890,7 +907,7 @@ func (p *partitionAuthorizer) targetPartition(ctx *AuthorizerContext) string {
 }
 
 func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact *namespaceAuthorizer, prefix *namespaceAuthorizer) {
-	visitLeaf := func(path string, leaf interface{}) bool {
+	p.partitions.WalkPath(partition, func(path string, leaf interface{}) bool {
 		authorizers := leaf.(*partitionAuthorizerRadixLeaf)
 		if authorizers.exact != nil && path == partition {
 			exact = authorizers.exact
@@ -899,8 +916,7 @@ func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact *
 			prefix = authorizers.prefix
 		}
 		return false
-	}
-	p.partitions.WalkPath(partition, visitLeaf)
+	})
 	return exact, prefix
 }
 

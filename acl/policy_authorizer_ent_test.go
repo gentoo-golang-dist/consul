@@ -32,6 +32,42 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		checks     []aclCheck
 	}
 
+	run := func(t *testing.T, tcase aclTest) {
+		for _, check := range tcase.checks {
+			checkName := check.name
+			if check.prefix != "" {
+				checkName = fmt.Sprintf("%s.Prefix(%s)", checkName, check.prefix)
+			}
+			t.Run(checkName, func(t *testing.T) {
+				check := check
+
+				logger := testutil.Logger(t)
+				evaluator := sentinel.New(logger)
+				defer evaluator.Close()
+				entConf := &Config{
+					EnterpriseConfig: EnterpriseConfig{
+						DefaultNamespaceName: "default",
+						DefaultPartitionName: "default",
+						Sentinel:             evaluator,
+					},
+				}
+
+				if tcase.configFunc != nil {
+					tcase.configFunc(entConf)
+				}
+
+				// Ideally we would only create this once and execute all the checks on it.
+				// However then the sentinel evaluator wont be using the right testing.T and
+				// will emit logs at the parent level. This will take marginally more time
+				// but make debugging tests easier.
+				authz, err := NewPolicyAuthorizer([]*Policy{tcase.policy}, entConf)
+				require.NoError(t, err)
+
+				check.check(t, authz, check.prefix, check.entCtx)
+			})
+		}
+	}
+
 	cases := map[string]aclTest{
 		// This test ensures that if the policy doesn't define a rule then the policy authorizer will
 		// return no concrete enforcement decision. This allows deferring to some defaults in another
@@ -2382,41 +2418,8 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 		name := name
 		tcase := tcase
 		t.Run(name, func(t *testing.T) {
-			for _, check := range tcase.checks {
-				checkName := check.name
-				if check.prefix != "" {
-					checkName = fmt.Sprintf("%s.Prefix(%s)", checkName, check.prefix)
-				}
-				t.Run(checkName, func(t *testing.T) {
-					check := check
-
-					logger := testutil.Logger(t)
-					evaluator := sentinel.New(logger)
-					defer evaluator.Close()
-					entConf := &Config{
-						EnterpriseConfig: EnterpriseConfig{
-							DefaultNamespaceName: "default",
-							DefaultPartitionName: "default",
-							Sentinel:             evaluator,
-						},
-					}
-
-					if tcase.configFunc != nil {
-						tcase.configFunc(entConf)
-					}
-
-					// Ideally we would only create this once and execute all the checks on it.
-					// However then the sentinel evaluator wont be using the right testing.T and
-					// will emit logs at the parent level. This will take marginally more time
-					// but make debugging tests easier.
-					authz, err := NewPolicyAuthorizer([]*Policy{tcase.policy}, entConf)
-					require.NoError(t, err)
-
-					check.check(t, authz, check.prefix, check.entCtx)
-				})
-			}
+			run(t, tcase)
 		})
-
 	}
 }
 
@@ -2942,6 +2945,12 @@ func TestPartitionAuthorizer_NamespaceAccessPolicyLine(t *testing.T) {
 			policy = "write"
 		}
 	}
+
+	partition "all-ns-via-prefix" {
+		namespace_prefix "" {
+			policy = "write"
+		}
+	}
 `
 
 	policy, err := NewPolicyFromSource(rules, SyntaxCurrent, nil, nil)
@@ -3009,6 +3018,16 @@ func TestPartitionAuthorizer_NamespaceAccessPolicyLine(t *testing.T) {
 	t.Run("merge precedence", func(t *testing.T) {
 		ctx := &AuthorizerContext{Partition: "part-merge"}
 		require.Equal(t, Allow, authz.NamespaceWrite("one", ctx))
+	})
+
+	t.Run("default namespace via wildcard", func(t *testing.T) {
+		ctxBad := &AuthorizerContext{Partition: "anything-else"}
+		require.Equal(t, Deny, authz.NamespaceWrite("default", ctxBad))
+		require.Equal(t, Deny, authz.NamespaceRead("default", ctxBad))
+
+		ctxGood := &AuthorizerContext{Partition: "all-ns-via-prefix"}
+		require.Equal(t, Allow, authz.NamespaceWrite("default", ctxGood))
+		require.Equal(t, Allow, authz.NamespaceRead("default", ctxGood))
 	})
 }
 
