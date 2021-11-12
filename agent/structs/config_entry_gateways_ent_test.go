@@ -128,7 +128,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				},
 			},
 		},
-		"default partition can not have listeners in any other partition": {
+		"default partition can have listeners in any other partition": {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
@@ -152,7 +152,6 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `services[0]: config-entry in partition "default" can not reference services in partition "other"`,
 		},
 		"named partition can have listeners in that partition": {
 			entry: &IngressGatewayConfigEntry{
@@ -179,7 +178,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 				},
 			},
 		},
-		"named partition can not have listeners in any other partition": {
+		"named partition can have listeners targeting other partition": {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
@@ -203,7 +202,6 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			validateErr: `services[0]: config-entry in partition "other" can not reference services in partition "random"`,
 		},
 		// ===== NAMESPACES =====
 		"normalize: empty service and entry namespaces default to default namespace": {

@@ -95,9 +95,9 @@ func TestConfigWrite_Enterprise(t *testing.T) {
 	}
 }
 
-// TestParseConfigEntry_Namespaces is the 'api' mirror image of
-// agent/structs/config_entry_ent_test.go:TestDecodeConfigEntry_Namespaces
-func TestParseConfigEntry_Namespaces(t *testing.T) {
+// TestParseConfigEntry_Enterprise is the 'api' mirror image of
+// agent/structs/config_entry_ent_test.go:TestDecodeConfigEntry_Enterprise
+func TestParseConfigEntry_Enterprise(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name             string
@@ -118,6 +118,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 					protocol = "http"
 					services = [
 					  {
+						partition = "west"
 						namespace = "frontend"
 						name      = "web"
 					  },
@@ -131,6 +132,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 					protocol = "tcp"
 					services = [
 					  {
+						partition = "central"
 						namespace = "ops"
 						name      = "mysql"
 					  }
@@ -156,6 +158,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 					Protocol = "http"
 					Services = [
 					  {
+						Partition = "west"
 						Namespace = "frontend"
 						Name      = "web"
 					  },
@@ -169,6 +172,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 					Protocol = "tcp"
 					Services = [
 					  {
+						Partition = "central"
 						Namespace = "ops"
 						Name      = "mysql"
 					  }
@@ -195,6 +199,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 						"protocol": "http",
 						"services": [
 							{
+								"partition": "west",
 								"namespace": "frontend",
 								"name": "web"
 							},
@@ -208,6 +213,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 						"protocol": "tcp",
 						"services": [
 							{
+								"partition": "central",
 								"namespace": "ops",
 								"name": "mysql"
 							}
@@ -235,6 +241,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 						"Protocol": "http",
 						"Services": [
 							{
+								"Partition": "west",
 								"Namespace": "frontend",
 								"Name": "web"
 							},
@@ -248,6 +255,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 						"Protocol": "tcp",
 						"Services": [
 							{
+								"Partition": "central",
 								"Namespace": "ops",
 								"Name": "mysql"
 							}
@@ -276,6 +284,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 							{
 								Name:      "web",
 								Namespace: "frontend",
+								Partition: "west",
 							},
 							{
 								Name: "db",
@@ -289,6 +298,7 @@ func TestParseConfigEntry_Namespaces(t *testing.T) {
 							{
 								Name:      "mysql",
 								Namespace: "ops",
+								Partition: "central",
 							},
 						},
 					},

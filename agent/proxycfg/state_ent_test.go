@@ -87,7 +87,7 @@ func genVerifyResolvedConfigWatch_Enterprise(expectedService string, expectedNam
 	}
 }
 
-func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
+func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedDatacenter string, entMeta structs.EnterpriseMeta, connect bool) verifyWatchRequest {
 	return func(t testing.TB, cacheType string, request cache.Request) {
 		require.Equal(t, expectedCacheType, cacheType)
 
@@ -95,7 +95,7 @@ func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedServi
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.ServiceName)
-		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+		require.True(t, entMeta.Matches(&reqReal.EnterpriseMeta))
 		require.Equal(t, expectedFilter, reqReal.QueryOptions.Filter)
 		require.Equal(t, connect, reqReal.Connect)
 	}
@@ -127,8 +127,8 @@ func genVerifyConfigEntryWatch_Enterprise(expectedKind, expectedName, expectedNa
 	}
 }
 
-func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedNamespace, expectedDatacenter string, connect bool) verifyWatchRequest {
-	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedNamespace, expectedDatacenter, connect)
+func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedDatacenter string, entMeta structs.EnterpriseMeta, connect bool) verifyWatchRequest {
+	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedDatacenter, entMeta, connect)
 }
 
 // This test is mostly duplicate of TestState_WatchesAndUpdates but sets services in alternative namespaces
@@ -419,14 +419,18 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 		}
 
+		barMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "bar"}
+		westMeta := structs.EnterpriseMeta{Partition: "west", Namespace: "default"}
+		eastMeta := structs.EnterpriseMeta{Partition: "east", Namespace: "default"}
+
 		stage1 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
-				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "bar", "dc1", true),
-				"upstream-target:api-west.default.west.dc1:west/default/api-west":                            genVerifyServiceWatch_Enterprise("api-west", "", "default", "dc1", true),
-				"upstream-target:api-east.default.east.dc1:east/default/api-east":                            genVerifyServiceWatch_Enterprise("api-east", "", "default", "dc1", true),
-				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "bar", "dc2", true),
-				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "bar", "dc2", true),
-				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "bar", "dc2", true),
+				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "dc1", barMeta, true),
+				"upstream-target:api-west.default.west.dc1:west/default/api-west":                            genVerifyServiceWatch_Enterprise("api-west", "", "dc1", westMeta, true),
+				"upstream-target:api-east.default.east.dc1:east/default/api-east":                            genVerifyServiceWatch_Enterprise("api-east", "", "dc1", eastMeta, true),
+				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "dc2", barMeta, true),
+				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "dc2", barMeta, true),
+				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
 				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch_Enterprise("dc2", "default"),
 				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch_Enterprise("dc1", "default"),
 			},
@@ -722,6 +726,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 
 	fooMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
 	barMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "bar"}
+	bazMeta := structs.EnterpriseMeta{Partition: "ap2", Namespace: "baz"}
 
 	fooDB := structs.NewServiceName("db", &fooMeta)
 	barDB := structs.NewServiceName("db", &barMeta)
@@ -816,7 +821,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					requiredWatches: map[string]verifyWatchRequest{
 						rootsWatchID: genVerifyRootsWatch("dc1"),
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
-							"terminating-gateway", "", "bar", "dc1", false),
+							"terminating-gateway", "", "dc1", barMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
@@ -891,8 +896,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"external-service:ap1/foo/db": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", false),
-						"external-service:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", false),
+						"external-service:ap1/foo/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", fooMeta, false),
+						"external-service:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", barMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						{
@@ -1099,16 +1104,16 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				ID:             "ingress-gateway",
 				Service:        "ingress-gateway",
 				Address:        "10.0.1.1",
-				EnterpriseMeta: barMeta,
+				EnterpriseMeta: fooMeta,
 			},
 			sourceDC: "dc1",
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
 						rootsWatchID:         genVerifyRootsWatch("dc1"),
-						gatewayConfigWatchID: genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "bar", "dc1"),
+						gatewayConfigWatchID: genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "foo", "dc1"),
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
-							"ingress-gateway", "", "bar", "dc1", false),
+							"ingress-gateway", "", "dc1", fooMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
@@ -1118,8 +1123,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service:  structs.NewServiceName("db", &fooMeta),
-										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
+										Service:  structs.NewServiceName("db", &bazMeta),
+										Gateway:  structs.NewServiceName("ingress-gateway", &fooMeta),
 										Port:     8080,
 										Protocol: "tcp",
 									},
@@ -1140,18 +1145,19 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						upstreams := snap.IngressGateway.Upstreams[listenerKey]
 						require.Len(t, upstreams, 1)
 						require.Equal(t, upstreams[0].DestinationName, "db")
-						require.Equal(t, upstreams[0].DestinationNamespace, "foo")
+						require.Equal(t, upstreams[0].DestinationNamespace, bazMeta.Namespace)
+						require.Equal(t, upstreams[0].DestinationPartition, bazMeta.Partition)
 					},
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
 						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
-							"ingress-gateway", "bar", "dc1",
+							"ingress-gateway", "foo", "dc1",
 							[]string{
-								"*.ingress.foo.consul.",
-								"*.ingress.foo.dc1.consul.",
-								"*.ingress.foo.alt.consul.",
-								"*.ingress.foo.dc1.alt.consul.",
+								"*.ingress.baz.consul.",
+								"*.ingress.baz.dc1.consul.",
+								"*.ingress.baz.alt.consul.",
+								"*.ingress.baz.dc1.alt.consul.",
 							},
 						),
 					},
@@ -1161,7 +1167,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Result: &structs.IndexedGatewayServices{
 								Services: structs.GatewayServices{
 									{
-										Service:  structs.NewServiceName("db", &fooMeta),
+										Service:  structs.NewServiceName("db", &bazMeta),
 										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
 										Port:     8080,
 										Protocol: "tcp",
@@ -1192,23 +1198,23 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				{
 					requiredWatches: map[string]verifyWatchRequest{
 						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
-							"ingress-gateway", "bar", "dc1",
+							"ingress-gateway", "foo", "dc1",
 							[]string{
-								"*.ingress.foo.consul.",
-								"*.ingress.foo.dc1.consul.",
-								"*.ingress.foo.alt.consul.",
-								"*.ingress.foo.dc1.alt.consul.",
+								"*.ingress.baz.consul.",
+								"*.ingress.baz.dc1.consul.",
+								"*.ingress.baz.alt.consul.",
+								"*.ingress.baz.dc1.alt.consul.",
 								"*.ingress.bar.consul.",
 								"*.ingress.bar.dc1.consul.",
 								"*.ingress.bar.alt.consul.",
 								"*.ingress.bar.dc1.alt.consul.",
 							},
 						),
-						"discovery-chain:ap1/foo/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+						"discovery-chain:ap2/baz/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
-							EvaluateInNamespace:  "foo",
-							EvaluateInPartition:  "ap1",
+							EvaluateInNamespace:  "baz",
+							EvaluateInPartition:  "ap2",
 							Datacenter:           "dc1",
 						}),
 						"discovery-chain:ap1/bar/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
@@ -1221,34 +1227,34 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: "discovery-chain:foo",
+							CorrelationID: "discovery-chain:ap2/baz/db",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "foo", "default", "dc1", "trustdomain.consul", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "baz", "ap2", "dc1", "trustdomain.consul", nil),
 							},
 							Err: nil,
 						},
 						{
-							CorrelationID: "discovery-chain:bar",
+							CorrelationID: "discovery-chain:ap1/bar/db",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", "trustdomain.consul", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "ap1", "dc1", "trustdomain.consul", nil),
 							},
 							Err: nil,
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.IngressGateway.WatchedUpstreams, 2)
-						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "foo")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "bar")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "ap2/baz/db")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "ap1/bar/db")
 					},
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"upstream-target:db.foo.default.dc1:foo": genVerifyServiceWatch_Enterprise("db", "", "foo", "dc1", true),
-						"upstream-target:db.bar.default.dc1:bar": genVerifyServiceWatch_Enterprise("db", "", "bar", "dc1", true),
+						"upstream-target:db.baz.ap2.dc1:ap2/baz/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", bazMeta, true),
+						"upstream-target:db.bar.ap1.dc1:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", barMeta, true),
 					},
 					events: []cache.UpdateEvent{
 						{
-							CorrelationID: "upstream-target:db.foo.default.dc1:foo",
+							CorrelationID: "upstream-target:db.baz.ap2.dc1:ap2/baz/db",
 							Result: &structs.IndexedCheckServiceNodes{
 								Nodes: structs.CheckServiceNodes{
 									{
@@ -1259,7 +1265,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 										Service: &structs.NodeService{
 											ID:             "db",
 											Service:        "db",
-											EnterpriseMeta: fooMeta,
+											EnterpriseMeta: bazMeta,
 										},
 									},
 								},
@@ -1267,7 +1273,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Err: nil,
 						},
 						{
-							CorrelationID: "upstream-target:db.bar.dc1:bar",
+							CorrelationID: "upstream-target:db.bar.ap1.dc1:ap1/bar/db",
 							Result: &structs.IndexedCheckServiceNodes{
 								Nodes: structs.CheckServiceNodes{
 									{
@@ -1288,11 +1294,11 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.IngressGateway.WatchedUpstreamEndpoints, 2)
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "foo")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "bar")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"], "db.foo.default.dc1")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["bar"], "db.bar.dc1")
-						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["foo"]["db.foo.default.dc1"],
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "ap2/baz/db")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "ap1/bar/db")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap2/baz/db"], "db.baz.ap2.dc1")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap1/bar/db"], "db.bar.ap1.dc1")
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap2/baz/db"]["db.baz.ap2.dc1"],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{
@@ -1302,12 +1308,12 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 									Service: &structs.NodeService{
 										ID:             "db",
 										Service:        "db",
-										EnterpriseMeta: fooMeta,
+										EnterpriseMeta: bazMeta,
 									},
 								},
 							},
 						)
-						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["bar"]["db.bar.dc1"],
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap1/bar/db"]["db.bar.ap1.dc1"],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{
@@ -1332,7 +1338,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 								Services: structs.GatewayServices{
 									{
 										Service:  structs.NewServiceName("db", &barMeta),
-										Gateway:  structs.NewServiceName("ingress-gateway", &barMeta),
+										Gateway:  structs.NewServiceName("ingress-gateway", &fooMeta),
 										Port:     8080,
 										Protocol: "tcp",
 									},
@@ -1346,7 +1352,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						upstreams := snap.IngressGateway.Upstreams[listenerKey]
 						require.Len(t, upstreams, 1)
 						require.Equal(t, upstreams[0].DestinationName, "db")
-						require.Equal(t, upstreams[0].DestinationNamespace, "bar")
+						require.Equal(t, upstreams[0].DestinationNamespace, barMeta.Namespace)
+						require.Equal(t, upstreams[0].DestinationPartition, barMeta.Partition)
 					},
 				},
 			},

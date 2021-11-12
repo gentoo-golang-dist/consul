@@ -449,6 +449,58 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 	}
 }
 
+func TestConfigSnapshotIngress_Enterprise(t testing.T) *ConfigSnapshot {
+	roots, leaf := TestCerts_Enterprise(t)
+
+	dbMeta := structs.EnterpriseMeta{Partition: "ap2", Namespace: "ns3"}
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", dbMeta.Namespace, dbMeta.Partition, "dc1", connect.TestClusterID+".consul", nil)
+
+	return &ConfigSnapshot{
+		Kind:       structs.ServiceKindIngressGateway,
+		Service:    "ingress-gateway",
+		ProxyID:    structs.NewServiceID("ingress-gateway", nil),
+		Address:    "1.2.3.4",
+		Roots:      roots,
+		Datacenter: "dc1",
+		IngressGateway: configSnapshotIngressGateway{
+			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
+				Leaf: leaf,
+				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
+					"ap2/ns3/db": dbChain,
+				},
+				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
+					"ap2/ns3/db": {
+						"db.ns3.ap2.dc1": TestUpstreamNodes_Enterprise(t, dbMeta.Partition),
+					},
+				},
+			},
+			Upstreams: map[IngressListenerKey]structs.Upstreams{
+				{"http", 9191}: {
+					{
+						DestinationName:      "db",
+						LocalBindPort:        9191,
+						LocalBindAddress:     "2.3.4.5",
+						DestinationPartition: dbMeta.Partition,
+						DestinationNamespace: dbMeta.Namespace,
+					},
+				},
+			},
+			Listeners: map[IngressListenerKey]structs.IngressListener{
+				{"http", 9191}: {
+					Port:     9191,
+					Protocol: "http",
+					Services: []structs.IngressService{
+						{
+							Name:           "db",
+							EnterpriseMeta: dbMeta,
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
 func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 	roots, _ := TestCerts_Enterprise(t)
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
