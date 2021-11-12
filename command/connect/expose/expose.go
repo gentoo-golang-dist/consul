@@ -37,11 +37,11 @@ func (c *cmd) init() {
 	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
 	c.flags.StringVar(&c.ingressGateway, "ingress-gateway", "",
 		"(Required) The name of the ingress gateway service to use. Namespace and partition "+
-			"can optionally be specified as a prefix via the 'namespace/service' format.")
+			"can optionally be specified as a prefix via the 'partition/namespace/service' format.")
 
 	c.flags.StringVar(&c.service, "service", "",
 		"(Required) The name of destination service to expose. Namespace and partition "+
-			"can optionally be specified as a prefix via the 'namespace/service' format.")
+			"can optionally be specified as a prefix via the 'partition/namespace/service' format.")
 
 	c.flags.IntVar(&c.port, "port", 0,
 		"(Required) The listener port to use for the service on the Ingress gateway.")
