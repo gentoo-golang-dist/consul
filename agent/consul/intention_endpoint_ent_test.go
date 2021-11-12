@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -27,7 +28,7 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	insertTestNamespaces(t, srv)
+	insertTestNamespaces(t, srv, "")
 
 	fooWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
@@ -336,7 +337,7 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	insertTestNamespaces(t, srv)
+	insertTestNamespaces(t, srv, "")
 
 	// create some test policies.
 
@@ -661,7 +662,7 @@ func TestIntentionApply_Enterprise_deleteGood(t *testing.T) {
 	defer codec.Close()
 
 	waitForLeaderEstablishment(t, s1)
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Setup a basic record to create
 	ixn := structs.IntentionRequest{
@@ -709,7 +710,7 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
-	insertTestNamespaces(t, srv)
+	insertTestNamespaces(t, srv, "")
 
 	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `
 	namespace "foo" {
@@ -941,7 +942,7 @@ func TestIntentionMatch_Enterprise_acl(t *testing.T) {
 
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
-	insertTestNamespaces(t, srv)
+	insertTestNamespaces(t, srv, "")
 
 	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service "bar" { policy = "write" } }`)
 	require.NoError(t, err)
@@ -1038,7 +1039,7 @@ func TestIntentionMatch_Enterprise_good(t *testing.T) {
 	defer codec.Close()
 
 	waitForLeaderEstablishment(t, s1)
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create some records
 	{
@@ -1125,7 +1126,7 @@ func TestIntentionGet_Enterprise_acl(t *testing.T) {
 	defer codec.Close()
 
 	waitForLeaderEstablishment(t, s1)
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create an ACL with service write permissions. This will grant
 	// intentions read on either end of an intention.

@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -34,7 +35,7 @@ func TestSession_ApplyGet_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Just add a node
 	if err := s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
@@ -130,7 +131,7 @@ func TestSession_DeleteApply_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Just add a node
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"})
@@ -205,7 +206,7 @@ func TestSession_List_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "bar", Address: "127.0.0.1"})
 
@@ -306,7 +307,7 @@ func TestSession_Renew_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "bar", Address: "127.0.0.1"})
 
@@ -430,7 +431,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "bar", Address: "127.0.0.1"})
 
@@ -529,7 +530,7 @@ func TestSession_Apply_ACLDeny_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Session is "foo" because what we are actually entering is the node-name
 	var testDefaultNSRule = `
@@ -622,7 +623,7 @@ func TestSession_Get_List_NodeSessions_ACLFilter_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	var testFooNSRule = `
 namespace "foo" {
@@ -746,7 +747,7 @@ func TestSession_Renew_ACLDeny_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	var testFooNSRule = `
 namespace "foo" {

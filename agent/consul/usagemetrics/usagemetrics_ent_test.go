@@ -534,6 +534,15 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "namespace", Value: "bar"},
 					},
 				},
+				"consul.usage.test.consul.state.services;datacenter=dc1;partition=alpha;namespace=default": {
+					Name:  "consul.usage.test.consul.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
 				"consul.usage.test.consul.state.services;datacenter=dc1;partition=alpha;namespace=goo": {
 					Name:  "consul.usage.test.consul.state.services",
 					Value: 1,
@@ -541,6 +550,15 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "datacenter", Value: "dc1"},
 						{Name: "partition", Value: "alpha"},
 						{Name: "namespace", Value: "goo"},
+					},
+				},
+				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=alpha;namespace=default": {
+					Name:  "consul.usage.test.consul.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "default"},
 					},
 				},
 				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=alpha;namespace=goo": {

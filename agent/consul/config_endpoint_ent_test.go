@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -30,7 +31,7 @@ func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create a service config entry through an RPC.
 	updated := &structs.ServiceConfigEntry{
@@ -104,7 +105,7 @@ func TestConfigEntry_Apply_ACLDeny_Namespaced(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	codec := rpcClient(t, s1)
 	defer codec.Close()
@@ -191,7 +192,7 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create a namespaced service in the state store to look up.
 	entry := &structs.ServiceConfigEntry{
@@ -233,7 +234,7 @@ func TestConfigEntry_Get_ACLDeny_Namespaced(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	codec := rpcClient(t, s1)
 	defer codec.Close()
@@ -316,7 +317,7 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create some dummy services in the state store to look up.
 	state := s1.fsm.State()
@@ -417,7 +418,7 @@ func TestConfigEntry_List_ACLDeny_Namespaced(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	codec := rpcClient(t, s1)
 	defer codec.Close()
@@ -528,7 +529,7 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create some dummy services in the state store to look up.
 	state := s1.fsm.State()
@@ -620,7 +621,7 @@ func TestConfigEntry_ListAll_ACLDeny_Namespaced(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	codec := rpcClient(t, s1)
 	defer codec.Close()
@@ -726,7 +727,7 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create a dummy service in the state store to look up.
 	entry := &structs.ServiceConfigEntry{
@@ -777,7 +778,7 @@ func TestConfigEntry_Delete_ACLDeny_Namespaced(t *testing.T) {
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	codec := rpcClient(t, s1)
 	defer codec.Close()
@@ -898,7 +899,7 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create dummy proxy/service configs in the state store to look up.
 	state := s1.fsm.State()
@@ -976,7 +977,7 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create dummy proxy/service configs in the state store to look up.
 	state := s1.fsm.State()

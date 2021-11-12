@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package state
@@ -111,6 +112,7 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPart
 		return fmt.Errorf("invalid type %T", existingRaw)
 	}
 
+	createDefaultNamespace := false
 	if existing != nil {
 		// prevent modifications to a Partition marked for deletion
 		if !existing.IsActive() {
@@ -144,6 +146,7 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPart
 		}
 
 		partition.CreateIndex = idx
+		createDefaultNamespace = true
 	}
 
 	partition.ModifyIndex = idx
@@ -153,6 +156,18 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPart
 	}
 	if err := tx.Insert(tableIndex, &IndexEntry{tablePartition, idx}); err != nil {
 		return fmt.Errorf("failed updating index: %v", err)
+	}
+
+	if createDefaultNamespace && partition.Name != pbpartition.DefaultName {
+		// If this is creating a new partition, initialize it with the default
+		// namespace.
+		defaultNs := &pbnamespace.Namespace{
+			Name:      pbnamespace.DefaultName,
+			Partition: partition.Name,
+		}
+		if err := namespaceWriteTxn(tx, idx, defaultNs, false); err != nil {
+			return fmt.Errorf("failed to create default namespace: %w", err)
+		}
 	}
 
 	return nil

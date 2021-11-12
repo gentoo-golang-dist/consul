@@ -294,6 +294,11 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 
 		raftReq.Policies[0].SetHash(true)
 
+		// TODO(namespaces): what if we fail in between creating the namespace
+		// and injecting the management policy?
+		//
+		// see: https://github.com/hashicorp/consul-enterprise/issues/1315
+
 		_, err = n.srv.raftApplyMsgpack(structs.ACLPolicySetRequestType, &raftReq)
 		if err != nil {
 			// suppress errors regarding namespace-management ACL policy injection. If two requests to create

@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"net/rpc"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -282,17 +284,19 @@ func insertTestPartitionACLResources(t *testing.T, srv *Server) {
 	require.Nil(t, respRaw)
 }
 
-func insertTestNamespaces(t *testing.T, srv *Server) {
+func insertTestNamespaces(t *testing.T, srv *Server, partition string) {
 	t.Helper()
 
 	req := pbnamespace.NamespaceRaftWriteRequest{
 		Namespaces: []*pbnamespace.Namespace{
 			{
 				Name:        "default",
+				Partition:   partition,
 				Description: "This is the default namespace",
 			},
 			{
 				Name:        "foo",
+				Partition:   partition,
 				Description: "foo",
 				Meta: map[string]string{
 					"foo": "bar",
@@ -300,6 +304,7 @@ func insertTestNamespaces(t *testing.T, srv *Server) {
 			},
 			{
 				Name:        "bar",
+				Partition:   partition,
 				Description: "bar",
 				ACLs: &pbnamespace.NamespaceACLConfig{
 					PolicyDefaults: []pbacl.ACLLink{
@@ -442,7 +447,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	insertTestNamespaceACLResources(t, s1)
 
 	// inject some namespaces that we can read back
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	t.Run("NonBlocking", func(t *testing.T) {
 		var out pbnamespace.NamespaceResponse
@@ -810,6 +815,32 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	// inject common ACL stuff
 	insertTestNamespaceACLResources(t, s1)
 
+	// Stop the background routines to finalize partition and namespace deletes
+	// so we have some marked-as-deleted-but-not-yet-deleted stuff linger for a
+	// long time during the test.
+	<-s1.leaderRoutineManager.Stop(partitionDeletionRoutineName)
+	<-s1.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
+
+	runStep(t, "create and mark a partition as deleted", func(t *testing.T) {
+		partitionClient := testPartitionClient(t, s1)
+
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name: "deleted",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		})
+		require.NoError(t, err)
+
+		_, err = partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
+			Name:             "deleted",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		})
+		require.NoError(t, err)
+	})
+
 	t.Run("ACL Denied", func(t *testing.T) {
 		var out pbnamespace.Namespace
 		args := pbnamespace.NamespaceWriteRequest{
@@ -945,6 +976,23 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Contains(t, err.Error(), "Cannot set the DeletedAt attribute")
 	})
 
+	t.Run("Create in Deleted Partition", func(t *testing.T) {
+		var out pbnamespace.Namespace
+
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:      "create-deleted",
+				Partition: "deleted",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.Error(t, err)
+		testutil.RequireErrorContains(t, err, `cannot insert namespace into invalid partition: Partition "deleted" is currently being deleted`)
+	})
+
 	t.Run("No Such ACL Policy", func(t *testing.T) {
 		var out pbnamespace.Namespace
 		args := pbnamespace.NamespaceWriteRequest{
@@ -1017,6 +1065,44 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Nil(t, ns.DeletedAt)
 	})
 
+	t.Run("Try to update a marked-as-deleted namespace", func(t *testing.T) {
+		runStep(t, "create a namespace", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			args := pbnamespace.NamespaceWriteRequest{
+				Namespace: pbnamespace.Namespace{
+					Name: "deleted",
+				},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			require.NoError(t, err)
+		})
+		runStep(t, "mark the namespace as deleted", func(t *testing.T) {
+			var out struct{}
+			args := pbnamespace.NamespaceDeleteRequest{
+				Name:             "deleted",
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+			require.NoError(t, err)
+		})
+		runStep(t, "update that namespace", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			args := pbnamespace.NamespaceWriteRequest{
+				Namespace: pbnamespace.Namespace{
+					Name:        "deleted",
+					Description: "my update",
+				},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			testutil.RequireErrorContains(t, err, `Namespace "deleted" has been marked for deletion and cannot be recreated until the deletion has finished`)
+		})
+	})
+
 	t.Run("Create with policy defaults not authorized", func(t *testing.T) {
 		var out pbnamespace.Namespace
 		args := pbnamespace.NamespaceWriteRequest{
@@ -1070,7 +1156,63 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	insertTestNamespaceACLResources(t, s1)
 
 	// inject some namespaces that we can read back
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
+
+	// Stop the background routines to finalize partition and namespace deletes
+	// so we have some marked-as-deleted-but-not-yet-deleted stuff linger for a
+	// long time during the test.
+	<-s1.leaderRoutineManager.Stop(partitionDeletionRoutineName)
+	<-s1.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
+
+	runStep(t, "create one retained partition", func(t *testing.T) {
+		partitionClient := testPartitionClient(t, s1)
+
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name: "part1",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		})
+		require.NoError(t, err)
+
+		// Also insert some data before marking it for deletion.
+		insertTestNamespaces(t, s1, "part1")
+	})
+
+	runStep(t, "create and mark a partition as deleted", func(t *testing.T) {
+		partitionClient := testPartitionClient(t, s1)
+
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.AdminPartition{
+				Name: "deleted",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		})
+		require.NoError(t, err)
+
+		// Also insert some data before marking it for deletion.
+		insertTestNamespaces(t, s1, "deleted")
+
+		_, err = partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
+			Name:             "deleted",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		})
+		require.NoError(t, err)
+
+		// NOTE: this operation will cause all of the namespaces in this
+		// partition to be marked as deleted.
+		//
+		// Just for our own tracking purposes, verify that.
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "deleted"},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+		require.False(t, ns.IsActive())
+	})
 
 	t.Run("ACL Denied", func(t *testing.T) {
 		var out struct{}
@@ -1099,31 +1241,76 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete", func(t *testing.T) {
+		runStep(t, "the first time", func(t *testing.T) {
+			var out struct{}
+			args := pbnamespace.NamespaceDeleteRequest{
+				Name:             "foo",
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+			require.NoError(t, err)
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+			require.NoError(t, err)
+			require.False(t, ns.IsActive())
+		})
+		runStep(t, "again", func(t *testing.T) {
+			var out struct{}
+			args := pbnamespace.NamespaceDeleteRequest{
+				Name:             "foo",
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+			require.NoError(t, err)
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+			require.NoError(t, err)
+			require.False(t, ns.IsActive())
+		})
+	})
+
+	t.Run("Delete from deleted partition", func(t *testing.T) {
 		var out struct{}
 		args := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
+			Partition:        "deleted",
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
-
 		require.NoError(t, err)
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
-		require.NoError(t, err)
-		require.True(t, ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()))
+		// The reason this works is because the partition delete causes this to
+		// be marked as eligible for deletion.
 	})
 
 	t.Run("Default Namespace", func(t *testing.T) {
-		var out struct{}
-		args := pbnamespace.NamespaceDeleteRequest{
-			Name:             pbnamespace.DefaultName,
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
-		}
-		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+		t.Run("In Default Partition", func(t *testing.T) {
+			var out struct{}
+			args := pbnamespace.NamespaceDeleteRequest{
+				Name:             pbnamespace.DefaultName,
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "namespace is not allowed to be deleted")
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "namespace is not allowed to be deleted")
+		})
+		t.Run("In Non-Default Partition", func(t *testing.T) {
+			var out struct{}
+			args := pbnamespace.NamespaceDeleteRequest{
+				Name:             pbnamespace.DefaultName,
+				Partition:        "part1",
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "namespace is not allowed to be deleted")
+		})
 	})
 
 	t.Run("Reserved Namespaces", func(t *testing.T) {
@@ -1202,7 +1389,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 	insertTestNamespaceACLResources(t, s1)
 
 	// inject some namespaces that we can read back
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	t.Run("NonBlocking", func(t *testing.T) {
 		var out pbnamespace.NamespacesResponse

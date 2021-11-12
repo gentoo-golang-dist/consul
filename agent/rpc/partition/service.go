@@ -158,31 +158,27 @@ func (s *Service) Write(
 		return nil, err
 	}
 
+	if req.Partition.DeletedAt != nil && !req.Partition.DeletedAt.IsZero() {
+		return nil, fmt.Errorf("Cannot set the DeletedAt attribute on partition %q - use Partition.Delete", req.Partition.Name)
+	}
+
 	_, existing, err := s.Backend.Store().PartitionRead(nil, req.Partition.Name)
 	if err != nil {
 		return nil, err
 	}
 
+	if existing != nil {
+		// ensure we aren't writing to a deleted partition that is being cleaned up
+		if existing.DeletedAt != nil && !existing.DeletedAt.IsZero() {
+			return nil, fmt.Errorf("Partition %q has been marked for deletion and cannot be recreated until the deletion has finished.", req.Partition.Name)
+		}
+	}
+
 	// TODO: separate types for Raft operations?
-	writeReqCopy := req.WriteRequest
 	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
 	err = s.Backend.Apply().Write(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to apply AdminPartition write request: %v", err)
-	}
-
-	// If this is creating a new partition, initialize it with the default namespace
-	if existing == nil && req.Partition.Name != pbpartition.DefaultName {
-		nsReq := &pbnamespace.NamespaceWriteRequest{
-			Namespace: pbnamespace.Namespace{
-				Name:      pbnamespace.DefaultName,
-				Partition: req.Partition.Name,
-			},
-			WriteRequest: writeReqCopy,
-		}
-		if _, err := s.Backend.NamespaceWrite(nsReq); err != nil {
-			return nil, fmt.Errorf("failed to create default namespace: %w", err)
-		}
 	}
 
 	_, partition, err := s.Backend.Store().PartitionRead(nil, req.Partition.Name)

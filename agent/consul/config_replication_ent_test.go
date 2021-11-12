@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -144,7 +145,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	testrpc.WaitForLeader(t, s1.RPC, "dc2")
 
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Wait for namespaces to replicate so our config entries aren't dropped
 	// when the namespace replicator and config entry replicator race the wrong
@@ -338,7 +339,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	testrpc.WaitForLeader(t, s1.RPC, "dc2")
 
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Wait for namespaces to replicate so our config entries aren't dropped
 	// when the namespace replicator and config entry replicator race the wrong

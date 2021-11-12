@@ -54,7 +54,7 @@ func TestKVS_Apply_Namespaced(t *testing.T) {
 		t.Fatalf("apply should have failed if namespace doesn't exist")
 	}
 
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Apply should pass after namespace is inserted
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.Apply", &arg, &out); err != nil {
@@ -126,7 +126,7 @@ func TestKVS_Apply_ACLDeny_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	var testNSRule = `
 namespace "default" {
@@ -234,7 +234,7 @@ func TestKVS_Get_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 	entMeta := structs.EnterpriseMeta{
 		Namespace: "foo",
 	}
@@ -297,7 +297,7 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -439,7 +439,7 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -568,7 +568,7 @@ func TestKVSEndpoint_List_ACLDeny_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	var testNSRule = `
 namespace "default" {
@@ -719,7 +719,7 @@ func TestKVSEndpoint_ListKeys_ACLDeny_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	var testNSRule = `
 namespace "default" {
@@ -862,7 +862,7 @@ func TestKVS_Apply_LockDelay_Namespaced(t *testing.T) {
 	defer codec.Close()
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
-	insertTestNamespaces(t, s1)
+	insertTestNamespaces(t, s1, "")
 
 	// Create and invalidate a session with a lock.
 	state := s1.fsm.State()
