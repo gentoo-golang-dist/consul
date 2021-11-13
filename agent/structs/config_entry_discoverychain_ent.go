@@ -2,57 +2,57 @@
 
 package structs
 
-func mergeMeta(ns string, base *EnterpriseMeta) *EnterpriseMeta {
-	if ns == "" {
+func mergeMeta(ns string, partition string, base *EnterpriseMeta) *EnterpriseMeta {
+	if ns == "" && partition == "" {
 		return base
 	}
-
-	entMeta := NewEnterpriseMetaWithPartition(base.PartitionOrDefault(), ns)
+	entMeta := NewEnterpriseMetaWithPartition(partition, ns)
+	entMeta.Merge(base)
 	return &entMeta
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
-// fields in the ServiceRouteDestination (mainly the Namespace)
+// fields in the ServiceRouteDestination.
 func (dest *ServiceRouteDestination) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if dest == nil {
 		return base
 	}
 
-	return mergeMeta(dest.Namespace, base)
+	return mergeMeta(dest.Namespace, dest.Partition, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
-// fields in the ServiceSplit (mainly the Namespace)
+// fields in the ServiceSplit.
 func (split *ServiceSplit) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if split == nil {
 		return base
 	}
 
-	return mergeMeta(split.Namespace, base)
+	return mergeMeta(split.Namespace, split.Partition, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
-// fields in the ServiceResolverRedirect (mainly the Namespace)
+// fields in the ServiceResolverRedirect.
 func (redir *ServiceResolverRedirect) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if redir == nil {
 		return base
 	}
 
-	return mergeMeta(redir.Namespace, base)
+	return mergeMeta(redir.Namespace, redir.Partition, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
-// fields in the ServiceResolverFailover (mainly the Namespace)
+// fields in the ServiceResolverFailover.
 func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
 	if failover == nil {
 		return base
 	}
 
-	return mergeMeta(failover.Namespace, base)
+	return mergeMeta(failover.Namespace, failover.Partition, base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
-// fields in the DiscoveryChainRequest (mainly the Namespace)
+// fields in the DiscoveryChainRequest.
 func (req *DiscoveryChainRequest) GetEnterpriseMeta() *EnterpriseMeta {
 	if req == nil {
 		// we are purposefully not returning DefaultEnterpriseMetaInDefaultPartition() here because
