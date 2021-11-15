@@ -202,7 +202,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			if existing == nil {
 				return fmt.Errorf("ACL Policy ID %q does not exist", policy.ID)
 			}
-			if !existing.EnterpriseMeta.IsSame(validMeta) {
+			if !structs.EqualPartitions(existing.Partition, req.Namespace.Partition) {
 				return fmt.Errorf(
 					`Namespace "%s/%s" cannot reference ACL Policy ID %q in distinct partition/namespace: "%s/%s"`,
 					req.Namespace.Partition, req.Namespace.Name,
@@ -245,7 +245,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			if existing == nil {
 				return fmt.Errorf("ACL Role ID %q does not exist", role.ID)
 			}
-			if !existing.EnterpriseMeta.IsSame(validMeta) {
+			if !structs.EqualPartitions(existing.Partition, req.Namespace.Partition) {
 				return fmt.Errorf(
 					`Namespace "%s/%s" cannot reference ACL Role ID %q in distinct partition/namespace: "%s/%s"`,
 					req.Namespace.Partition, req.Namespace.Name,

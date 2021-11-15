@@ -596,15 +596,14 @@ func allowNamespaceDelete(ns *pbnamespace.Namespace) error {
 
 func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
 	if ns.ACLs != nil {
-		validMeta := structs.DefaultEnterpriseMetaInPartition(ns.Partition)
 		_, err := resolveACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx ReadTxn, policyID string) (string, error) {
-			policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, validMeta)
+			policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, nil)
 
 			if err != nil {
 				return "", err
 			}
 
-			if policy != nil {
+			if policy != nil && structs.EqualPartitions(ns.Partition, policy.PartitionOrDefault()) {
 				return policy.Name, nil
 			}
 
@@ -619,13 +618,13 @@ func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissin
 		}
 
 		_, err = resolveACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
-			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, validMeta)
+			role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, nil)
 
 			if err != nil {
 				return "", err
 			}
 
-			if role != nil {
+			if role != nil && structs.EqualPartitions(ns.Partition, role.PartitionOrDefault()) {
 				return role.Name, nil
 			}
 
@@ -648,16 +647,14 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 		return ns, nil
 	}
 
-	validMeta := structs.DefaultEnterpriseMetaInPartition(ns.Partition)
-
 	fixedPolicies, policiesModified, err := fixupACLLinks(tx, ns.ACLs.PolicyDefaults, func(tx ReadTxn, policyID string) (string, error) {
-		policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, validMeta)
+		policy, err := getPolicyWithTxn(tx, nil, policyID, aclPolicyGetByID, nil)
 
 		if err != nil {
 			return "", err
 		}
 
-		if policy != nil {
+		if policy != nil && structs.EqualPartitions(ns.Partition, policy.PartitionOrDefault()) {
 			return policy.Name, nil
 		}
 
@@ -668,13 +665,13 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 	}
 
 	fixedRoles, rolesModified, err := fixupACLLinks(tx, ns.ACLs.RoleDefaults, func(tx ReadTxn, roleID string) (string, error) {
-		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, validMeta)
+		role, err := getRoleWithTxn(tx, nil, roleID, aclRoleGetByID, nil)
 
 		if err != nil {
 			return "", err
 		}
 
-		if role != nil {
+		if role != nil && structs.EqualPartitions(ns.Partition, role.PartitionOrDefault()) {
 			return role.Name, nil
 		}
 

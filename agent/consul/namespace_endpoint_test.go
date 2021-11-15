@@ -959,14 +959,16 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		return r.ID
 	}
 
-	runStep(t, "create a partition with stuff", func(t *testing.T) {
+	runStep(t, "create partitions with stuff", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
-		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition:        pbpartition.AdminPartition{Name: "part1"},
-			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		})
-		require.NoError(t, err)
+		for _, name := range []string{"part1", "part2"} {
+			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+				Partition:        pbpartition.AdminPartition{Name: name},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			})
+			require.NoError(t, err)
+		}
 
 		createPartitionedPolicy(t, "part1", "default", "kv-read-all", `
 			namespace_prefix "" {
@@ -1133,6 +1135,103 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Equal(t, "default", policy.Partition)
 		require.Equal(t, "created"+suffix, policy.Namespace)
 		require.Equal(t, structs.ACLPolicyNamespaceManagement, policy.Rules)
+	})
+
+	t.Run("Create with cross-namespace same-partition default policy is allowed", func(t *testing.T) {
+		for _, partition := range []string{pbpartition.DefaultName, "part1"} {
+			t.Run("in the "+partition+" partition", func(t *testing.T) {
+				// create two namespaces
+				require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "cross-assign-ns-1", func(ns *pbnamespace.Namespace) {
+					ns.Partition = partition
+				}))
+				require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "cross-assign-ns-2", func(ns *pbnamespace.Namespace) {
+					ns.Partition = partition
+				}))
+
+				ns1PolicyID := createPartitionedPolicy(t, partition, "cross-assign-ns-1", "kv-read-all", `
+					key_prefix "" {
+						policy = "read"
+					} `)
+				ns2PolicyID := createPartitionedPolicy(t, partition, "cross-assign-ns-2", "kv-read-all", `
+					key_prefix "" {
+						policy = "read"
+					} `)
+
+				t.Logf("ns1 Policy ID: %s", ns1PolicyID)
+				t.Logf("ns2 Policy ID: %s", ns2PolicyID)
+
+				suffix := nextSuffix()
+
+				var out pbnamespace.Namespace
+				args := pbnamespace.NamespaceWriteRequest{
+					Namespace: pbnamespace.Namespace{
+						Name:        "CrEaTeD" + suffix,
+						Description: "created",
+						Partition:   partition,
+						ACLs: &pbnamespace.NamespaceACLConfig{
+							PolicyDefaults: []pbacl.ACLLink{
+								{ID: ns1PolicyID},
+								{ID: ns2PolicyID},
+							},
+						},
+					},
+					TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+					// Use the root token so we're not testing ACLs in this test.
+					WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
+				}
+				err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+				require.NoError(t, err)
+
+				// ensure this gets normalized to lowercase
+				require.Equal(t, "created"+suffix, out.Name)
+				require.Equal(t, partition, out.Partition)
+				require.NotEqual(t, uint64(0), out.CreateIndex)
+				require.NotEqual(t, uint64(0), out.ModifyIndex)
+				require.NotNil(t, out.ACLs)
+				require.Len(t, out.ACLs.PolicyDefaults, 2)
+				require.Len(t, out.ACLs.RoleDefaults, 0)
+
+				_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+					Value:          "created" + suffix,
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+				})
+				require.NoError(t, err)
+				require.NotNil(t, ns)
+				require.NotNil(t, ns.ACLs)
+				require.Len(t, ns.ACLs.PolicyDefaults, 2)
+				require.Len(t, ns.ACLs.RoleDefaults, 0)
+				// not bothering checking that the links as those are managed in the FSM and tested elsewhere
+				require.Nil(t, ns.DeletedAt)
+			})
+		}
+	})
+
+	t.Run("Create with cross-partition default policy is not allowed", func(t *testing.T) {
+		part1PolicyID := createPartitionedPolicy(t, "part1", "default", "kv-read-all-cross-partition", `
+					key_prefix "" {
+						policy = "read"
+					} `)
+
+		suffix := nextSuffix()
+
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD" + suffix,
+				Description: "created",
+				Partition:   "part2",
+				ACLs: &pbnamespace.NamespaceACLConfig{
+					PolicyDefaults: []pbacl.ACLLink{
+						{ID: part1PolicyID},
+					},
+				},
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			// Use the root token so we're not testing ACLs in this test.
+			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+		testutil.RequireErrorContains(t, err, `cannot reference ACL Policy ID "`+part1PolicyID+`" in distinct partition/namespace`)
 	})
 
 	t.Run("ACL ns read acl none", func(t *testing.T) {
