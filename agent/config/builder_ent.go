@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package config
@@ -92,6 +93,10 @@ func (b *builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 
 	if cfg.ServerMode && cfg.Partition != "" {
 		return fmt.Errorf("cannot set 'partition' config on a server")
+	}
+
+	if cfg.Partition != "" && cfg.SegmentName != "" {
+		return fmt.Errorf("cannot set 'partition' and 'segment' at the same time")
 	}
 
 	// Validate that AuditEnabled can only be true if ACLs are enabled
