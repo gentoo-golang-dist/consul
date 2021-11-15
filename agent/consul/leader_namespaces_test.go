@@ -217,6 +217,20 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 					// (created later) outlives the cleanup as expected.
 					return true
 				}
+			case "coordinates":
+				coord := item.(*structs.Coordinate)
+
+				if coord.Node == "test-node" && coord.PartitionOrDefault() == pbpartition.DefaultName {
+					// Since we don't delete the default partition, this node
+					// (created later) outlives the cleanup as expected.
+					return true
+				}
+			case "acl-policies":
+				policy := item.(*structs.ACLPolicy)
+
+				if policy.ID == structs.ACLPolicyGlobalManagementID {
+					return true
+				}
 			}
 			snap[table] = append(snap[table], item)
 			return true
@@ -235,6 +249,11 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		WriteRequest: pbcommon.WriteRequest{Token: TestDefaultMasterToken},
 	})
 	require.NoError(t, err)
+
+	// Wait
+	retry.Run(t, func(r *retry.R) {
+		require.Len(r, s1.gossipPartitions.ListSerfPartitions(), 2)
+	})
 
 	// create the namespace
 	require.NoError(t, upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil))
@@ -313,7 +332,6 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 	err = upsertTestNode(codec, TestDefaultMasterToken, "dc1", svcNode, "part1", nil)
 	require.NoError(t, err)
 
-	/* TODO(partitions): uncomment this when coordinates work properly in a future PR
 	// create coordinates for those nodes
 	err = upsertTestCoordinate(codec, TestDefaultMasterToken, "dc1", svcNode, "default")
 	require.NoError(t, err)
@@ -326,16 +344,15 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		store := s1.fsm.State()
 		{
 			_, rcoord, err := store.Coordinate(nil, svcNode, nil)
-			require.NoError(t, err)
-			require.NotEmpty(t, rcoord)
+			require.NoError(r, err)
+			require.NotEmpty(r, rcoord)
 		}
 		{
 			_, rcoord, err := store.Coordinate(nil, svcNode, &structs.EnterpriseMeta{Partition: "part1"})
-			require.NoError(t, err)
-			require.NotEmpty(t, rcoord)
+			require.NoError(r, err)
+			require.NotEmpty(r, rcoord)
 		}
 	})
-	*/
 
 	session, err := upsertTestSession(codec, TestDefaultMasterToken, "dc1", func(s *structs.Session) {
 		s.Node = svcNode
@@ -459,12 +476,10 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, rnode)
 
-		/* TODO(partitions): uncomment this when coordinates work properly in a future PR
 		// ensure the coordinate was not removed
 		_, rcoord, err := store.Coordinate(nil, svcNode, nil)
 		require.NoError(t, err)
 		require.NotEmpty(t, rcoord)
-		*/
 	})
 
 	t.Run("delete namespace via deleting partition", func(t *testing.T) {
@@ -551,12 +566,10 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, rnode)
 
-		/* TODO(partitions): uncomment this when coordinates work properly in a future PR
 		// ensure the coordinate was removed
 		_, rcoord, err := store.Coordinate(nil, svcNode, &partMeta)
 		require.NoError(t, err)
 		require.Empty(t, rcoord)
-		*/
 	})
 
 	t.Run("verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
@@ -566,9 +579,9 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 					t.Errorf("updated database doesn't have table %q", k)
 				}
 			}
-			for k := range updated {
+			for k, list := range updated {
 				if _, ok := base[k]; !ok {
-					t.Errorf("updated database shouldn't have table %q", k)
+					t.Errorf("updated database shouldn't have table %q: %v", k, list)
 				}
 			}
 

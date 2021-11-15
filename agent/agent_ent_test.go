@@ -931,6 +931,8 @@ func clearEnvLicense(t *testing.T) {
 	env.Patch(t, "CONSUL_LICENSE_PATH", "")
 }
 
+// This is a mirror of a similar test in agent/consul/server_ent_test.go
+//
 // TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs test that IPs might be
 // blocked with Serf.
 //
@@ -941,7 +943,7 @@ func clearEnvLicense(t *testing.T) {
 // To run it on Mac OS, please run this command first, otherwise the test will
 // be skipped: `sudo ifconfig lo0 alias 127.0.1.1 up`
 func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
-	// This test is just here to test segments
+	// This test is just here to test segments and partitions
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -957,7 +959,7 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	segPorts := freeport.MustTake(1)
 	defer freeport.Return(segPorts)
 
-	// 1 server and 2 segment clients
+	// 1 server, 2 partitioned clients, and 2 segment clients
 	s1 := StartTestAgent(t, TestAgent{Name: "server", HCL: fmt.Sprintf(`
 		node_name = "server"
 		bootstrap = true
@@ -970,8 +972,40 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 
 	var (
+		serverAddrLAN          = fmt.Sprintf("127.0.0.1:%d", s1.Config.SerfPortLAN)
 		serverAddrAlphaSegment = fmt.Sprintf("127.0.0.1:%d", segPorts[0])
 	)
+
+	// create partition
+	_, err := upsertTestPartition(s1.rpcClientPartitions, "", "foo", nil)
+	require.NoError(t, err)
+
+	// need to wait until server spins up the partitioned serf instance
+	retry.Run(t, func(r *retry.R) {
+		parts, err := s1.ListSerfPartitions()
+		require.NoError(r, err)
+		require.Len(r, parts, 2)
+	})
+
+	// create partition clients
+	foo1 := StartTestAgent(t, TestAgent{Name: "client-foo1", HCL: fmt.Sprintf(`
+		node_name = "client-foo1"
+		bind_addr = %[1]q
+		advertise_addr = %[1]q
+		client_addr = %[1]q
+		server = false
+		bootstrap = false
+		partition = "foo"
+	`, targetAddr)}) // can't join
+	defer foo1.Shutdown()
+	foo2 := StartTestAgent(t, TestAgent{Name: "client-foo1", HCL: `
+		node_name = "client-foo2"
+		server = false
+		bootstrap = false
+		partition = "foo"
+		serf_lan_allowed_cidrs = ["127.0.0.1/32"]
+	`})
+	defer foo2.Shutdown()
 
 	// create segment clients
 	alpha1 := StartTestAgent(t, TestAgent{Name: "client-alpha1", HCL: fmt.Sprintf(`
@@ -994,19 +1028,26 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	defer alpha2.Shutdown()
 
 	// just join the twos
-	_, err := alpha2.JoinLAN([]string{serverAddrAlphaSegment}, nil)
+	_, err = foo2.JoinLAN([]string{serverAddrLAN}, &structs.EnterpriseMeta{Partition: "foo"})
+	require.NoError(t, err)
+	_, err = alpha2.JoinLAN([]string{serverAddrAlphaSegment}, nil)
 	require.NoError(t, err)
 
 	var (
 		nodeServer1      = "default/" + s1.config.NodeName
+		nodeClientFoo1   = "foo/" + foo1.config.NodeName
+		nodeClientFoo2   = "foo/" + foo2.config.NodeName
 		nodeClientAlpha1 = "default/" + alpha1.config.NodeName
 		nodeClientAlpha2 = "default/" + alpha2.config.NodeName
 	)
 
+	serfMemberPartitionOrDefault := func(member serf.Member) string {
+		return structs.PartitionOrDefault(member.Tags["ap"])
+	}
 	serfMembersToStringSlice := func(members []serf.Member) []string {
 		var out []string
 		for _, m := range members {
-			part := "default"
+			part := serfMemberPartitionOrDefault(m)
 			out = append(out, part+"/"+m.Name)
 		}
 		return out
@@ -1016,7 +1057,25 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 		require.ElementsMatch(t, expect, serfMembersToStringSlice(got))
 	}
 
-	// Try to join the straggler
+	// Try to join the two stragglers
+	t.Run("partition join should be blocked", func(t *testing.T) {
+		// Joining should be fine
+		_, err := foo1.JoinLAN([]string{serverAddrLAN}, &structs.EnterpriseMeta{Partition: "foo"})
+		require.NoError(t, err)
+		// But membership is blocked if you go and take a peek on the server.
+		t.Run("membership from the server", func(t *testing.T) {
+			found, err := s1.LANMembers(consul.LANMemberFilter{Partition: "foo"})
+			require.NoError(t, err)
+			elemMatch(t, []string{nodeServer1, nodeClientFoo2}, found)
+		})
+		t.Run("membership from the good client", func(t *testing.T) {
+			elemMatch(t, []string{nodeServer1, nodeClientFoo2}, foo2.LANMembersInAgentPartition())
+		})
+		t.Run("membership from the bad client", func(t *testing.T) {
+			elemMatch(t, []string{nodeServer1, nodeClientFoo1, nodeClientFoo2}, foo1.LANMembersInAgentPartition())
+		})
+	})
+
 	t.Run("segment join should be blocked", func(t *testing.T) {
 		// Joining should be fine
 		_, err := alpha1.JoinLAN([]string{serverAddrAlphaSegment}, nil)

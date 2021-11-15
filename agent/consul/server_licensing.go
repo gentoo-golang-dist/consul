@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -39,20 +40,10 @@ func (s *Server) NotifyLicenseUpdate() {
 
 	// hash the license and send it along in the event so that the client can know
 
-	for name, segment := range s.LANSegments() {
-		if segment == nil {
-			// this WILL be the case when we are setting the initial license as we
-			// will not have initialized serf yet
-			continue
-		}
-		// serf event failure should not prevent the license manager from getting the new license
-		// it was applied to raft and just the user event failed. The other clients/servers should
-		// pick up the new license the next time they poll
-		if err := segment.UserEvent(licenseUpdateEvent, []byte(licenseID), false); err != nil {
-			s.logger.Warn("failed to broadcast new license event on segment",
-				"segment", name,
-				"error", err,
-			)
-		}
+	// serf event failure should not prevent the license manager from getting the new license
+	// it was applied to raft and just the user event failed. The other clients/servers should
+	// pick up the new license the next time they poll
+	if err := s.LANSendUserEvent(licenseUpdateEvent, []byte(licenseID), false); err != nil {
+		s.logger.Warn("failed to broadcast new license event", "error", err)
 	}
 }

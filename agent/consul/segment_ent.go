@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -6,11 +7,8 @@ import (
 	"fmt"
 	"net"
 	"strconv"
-	"time"
 
 	"github.com/armon/go-metrics/prometheus"
-
-	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
 
@@ -36,6 +34,17 @@ func (s *Server) LANSegmentAddr(name string) string {
 		s.config.SerfLANConfig.MemberlistConfig.BindPort)
 }
 
+// LANSegments returns a map of LAN segments by name.
+func (s *Server) LANSegments() map[string]*serf.Serf {
+	segments := make(map[string]*serf.Serf, len(s.segmentLAN)+1)
+	segments[""] = s.serfLAN
+	for name, segment := range s.segmentLAN {
+		segments[name] = segment
+	}
+
+	return segments
+}
+
 // setupSegmentRPC sets up the RPC listeners for any segments that require them.
 func (s *Server) setupSegmentRPC() (map[string]net.Listener, error) {
 	listeners := make(map[string]net.Listener)
@@ -57,7 +66,7 @@ func (s *Server) setupSegmentRPC() (map[string]net.Listener, error) {
 }
 
 // setupSegments makes a new Serf instance for each defined network segment.
-func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string]net.Listener) error {
+func (s *Server) setupSegments(config *Config, rpcListeners map[string]net.Listener) error {
 	for i, segment := range config.Segments {
 		snapshotPath := fmt.Sprintf(serfLANSegmentSnapshot, segment.Name)
 		listener := s.Listener
@@ -65,7 +74,15 @@ func (s *Server) setupSegments(config *Config, port int, rpcListeners map[string
 			listener = l
 		}
 
-		mgr, err := s.setupSerf(segment.SerfConfig, s.eventChLAN, snapshotPath, false, port, segment.Name, listener)
+		mgr, err := s.setupSerf(setupSerfOptions{
+			Config:       segment.SerfConfig,
+			EventCh:      s.eventChLAN,
+			SnapshotPath: snapshotPath,
+			Listener:     listener,
+			WAN:          false,
+			Segment:      segment.Name,
+			Partition:    "",
+		})
 		if err != nil {
 			return fmt.Errorf("failed to start LAN Serf segment %q: %v", segment.Name, err)
 		}
@@ -152,100 +169,4 @@ func (s *Server) floodSegments(config *Config) {
 	for _, segment := range config.Segments {
 		go s.Flood(s.getSegmentAddrFn(segment.Name), s.segmentLAN[segment.Name])
 	}
-}
-
-func serfMemberPartitionOrDefault(member serf.Member) string {
-	return structs.PartitionOrDefault(member.Tags["ap"])
-}
-
-func getSerfMemberEnterpriseMeta(member serf.Member) *structs.EnterpriseMeta {
-	return structs.NodeEnterpriseMetaInPartition(
-		serfMemberPartitionOrDefault(member),
-	)
-}
-
-// reconcile is used to reconcile the differences between Serf membership and
-// what is reflected in our strongly consistent store. Mainly we need to ensure
-// all live nodes are registered, all failed nodes are marked as such, and all
-// left nodes are de-registered.
-func (s *Server) reconcile() (err error) {
-	defer metrics.MeasureSince([]string{"consul", "leader", "reconcile"}, time.Now())
-	defer metrics.MeasureSince([]string{"leader", "reconcile"}, time.Now())
-
-	// This version reconciles across all the segments, unlike the OSS
-	// version. Note that lanPoolAllMembers *won't* return the
-	// servers multiple times (only for the default segment), so this should
-	// be robust to spurious server events in other segments.
-	//
-	// NOTE: this should cover all nodes in all partitions as well.
-	members, err := s.lanPoolAllMembers()
-	if err != nil {
-		return err
-	}
-
-	// TODO(partitions): feature check somehow?
-
-	// For multiple segments it's possible to have a member that has left
-	// one segment and is alive in another. We give priority to alive ones
-	// so that we don't flap for that case.
-	var (
-		// maps are <partition> -> <node> -> <here?>
-		knownMembers = make(map[string]map[string]struct{})
-		aliveMembers = make(map[string]map[string]struct{})
-	)
-	for _, member := range members {
-		partition := serfMemberPartitionOrDefault(member)
-
-		knownMembersInPart, ok := knownMembers[partition]
-		if !ok {
-			knownMembersInPart = make(map[string]struct{})
-			knownMembers[partition] = knownMembersInPart
-		}
-		aliveMembersInPart, ok := aliveMembers[partition]
-		if !ok {
-			aliveMembersInPart = make(map[string]struct{})
-			aliveMembers[partition] = aliveMembersInPart
-		}
-
-		knownMembersInPart[member.Name] = struct{}{}
-		if member.Status == serf.StatusAlive {
-			aliveMembersInPart[member.Name] = struct{}{}
-		}
-	}
-
-	// Now we can reconcile, skipping non-alive statuses if that member is
-	// alive in some segment.
-	for _, member := range members {
-		partition := serfMemberPartitionOrDefault(member)
-
-		_, knownAlive := aliveMembers[partition][member.Name]
-		if knownAlive && (member.Status != serf.StatusAlive) {
-			continue
-		}
-		if err := s.reconcileMember(member); err != nil {
-			return err
-		}
-	}
-
-	// Iterate over all known partitions and reconcile each one, even if we
-	// have no known members so that they get cleaned up properly.
-	state := s.fsm.State()
-	_, partitions, err := state.PartitionList(nil)
-	if err != nil {
-		return fmt.Errorf("error listing partitions during reconcile: %w", err)
-	}
-
-	for _, partition := range partitions {
-		if _, ok := knownMembers[partition.Name]; !ok {
-			knownMembers[partition.Name] = make(map[string]struct{})
-		}
-	}
-
-	// Reconcile any members that have been reaped while we were not the leader.
-	for partition, knownMembersInPart := range knownMembers {
-		if err := s.reconcileReaped(knownMembersInPart, structs.NodeEnterpriseMetaInPartition(partition)); err != nil {
-			return fmt.Errorf("error reconciling reaped members in partition=%q: %w", partition, err)
-		}
-	}
-	return nil
 }

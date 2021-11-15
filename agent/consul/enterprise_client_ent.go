@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 package consul
@@ -8,6 +9,7 @@ import (
 
 	"github.com/hashicorp/serf/serf"
 
+	"github.com/hashicorp/consul/agent/consul/muxserf"
 	"github.com/hashicorp/consul/agent/licensemanager"
 )
 
@@ -42,6 +44,10 @@ func (c *Client) initEnterprise(deps Deps) error {
 	c.licenseManager = deps.LicenseManager
 	c.licenseUpdateCh = deps.LicenseUpdateCh
 	return nil
+}
+
+func enterpriseModifyClientSerfConfigLAN(config *Config, serfConf *serf.Config) {
+	serfConf.MemberlistConfig.Label = muxserf.PartitionToGossipLabel(config.AgentPartition)
 }
 
 func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {

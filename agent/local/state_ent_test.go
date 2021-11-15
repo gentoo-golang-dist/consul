@@ -1,10 +1,14 @@
+//go:build consulent
 // +build consulent
 
 package local_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
+	"sort"
 	"testing"
 	"time"
 
@@ -57,6 +61,23 @@ func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token stri
 	if err := a.RPC("Namespace.Write", req, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
+}
+
+func insertTestPartition(t *testing.T, a *agent.TestAgent, partition string, token string) {
+	t.Helper()
+
+	req := pbpartition.PartitionWriteRequest{
+		Partition: pbpartition.AdminPartition{
+			Name:        partition,
+			Description: partition,
+		},
+	}
+	if token != "" {
+		req.Token = token
+	}
+
+	_, err := a.RPCClientPartitions().Write(context.Background(), &req)
+	require.NoError(t, err)
 }
 
 func upsertTestTokenWithPolicyRules(agent *agent.TestAgent, masterToken string, datacenter string, rules string) (structs.ACLToken, error) {
@@ -2024,10 +2045,14 @@ func TestAgent_AliasCheck_Namespaced(t *testing.T) {
 	}
 }
 
-func TestAgent_sendCoordinate_Namespaced(t *testing.T) {
+func TestAgent_sendCoordinate_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
 	t.Parallel()
 
-	a := agent.StartTestAgent(t, agent.TestAgent{Overrides: `
+	a1 := agent.StartTestAgent(t, agent.TestAgent{Overrides: `
 		sync_coordinate_interval_min = "1ms"
 		sync_coordinate_rate_target = 10.0
 		consul = {
@@ -2038,33 +2063,75 @@ func TestAgent_sendCoordinate_Namespaced(t *testing.T) {
 			}
 		}
 	`})
-	defer a.Shutdown()
-	testrpc.WaitForLeader(t, a.RPC, "dc1")
+	defer a1.Shutdown()
+	testrpc.WaitForLeader(t, a1.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	insertTestNamespace(t, a, fooMeta.Namespace, "")
+	part1Meta := structs.EnterpriseMeta{Partition: "part1"}
+	insertTestPartition(t, a1, part1Meta.Partition, "")
+
+	// need to wait until server spins up the partitioned serf instance
+	retry.Run(t, func(r *retry.R) {
+		parts, err := a1.ListSerfPartitions()
+		require.NoError(r, err)
+		require.Len(r, parts, 2)
+	})
+
+	a2 := agent.StartTestAgent(t, agent.TestAgent{Overrides: `
+		server = false
+		bootstrap = false
+		partition = "part1"
+		sync_coordinate_interval_min = "1ms"
+		sync_coordinate_rate_target = 10.0
+		consul = {
+			coordinate = {
+				update_period = "100ms"
+				update_batch_size = 10
+				update_max_batches = 1
+			}
+		}
+	`})
+	defer a2.Shutdown()
+
+	addr := fmt.Sprintf("127.0.0.1:%d", a1.Config.SerfPortLAN)
+	_, err := a2.JoinLAN([]string{addr}, &part1Meta)
+	require.NoError(t, err)
 
 	t.Logf("%d %d %s",
-		a.Config.ConsulCoordinateUpdateBatchSize,
-		a.Config.ConsulCoordinateUpdateMaxBatches,
-		a.Config.ConsulCoordinateUpdatePeriod.String())
+		a2.Config.ConsulCoordinateUpdateBatchSize,
+		a2.Config.ConsulCoordinateUpdateMaxBatches,
+		a2.Config.ConsulCoordinateUpdatePeriod.String())
+
+	getNodes := func(t require.TestingT, partition string) []string {
+		var reply structs.IndexedCoordinates
+		err := a2.RPC("Coordinate.ListNodes", &structs.DCSpecificRequest{
+			Datacenter: a2.Config.Datacenter,
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: partition,
+			},
+		}, &reply)
+		require.NoError(t, err)
+
+		var out []string
+		for _, coord := range reply.Coordinates {
+			out = append(out, fmt.Sprintf("%s/%s/%s", coord.PartitionOrDefault(), coord.Node, coord.Segment))
+		}
+		sort.Strings(out)
+		return out
+	}
 
 	// Make sure the coordinate is present.
-	req := structs.DCSpecificRequest{
-		Datacenter: a.Config.Datacenter,
-	}
-	var reply structs.IndexedCoordinates
 	retry.Run(t, func(r *retry.R) {
-		if err := a.RPC("Coordinate.ListNodes", &req, &reply); err != nil {
-			r.Fatalf("err: %s", err)
-		}
-		if len(reply.Coordinates) != 1 {
-			r.Fatalf("expected a coordinate: %v", reply)
-		}
-		coord := reply.Coordinates[0]
-		if coord.Node != a.Config.NodeName || coord.Coord == nil {
-			r.Fatalf("bad: %v", coord)
-		}
+		// check default partition
+		gotDefault := getNodes(r, "")
+		require.Equal(r, []string{
+			"default/" + a1.Config.NodeName + "/",
+		}, gotDefault)
+
+		// check non-default partition
+		gotPart1 := getNodes(r, "part1")
+		require.Equal(r, []string{
+			"part1/" + a2.Config.NodeName + "/",
+		}, gotPart1)
 	})
 }
 

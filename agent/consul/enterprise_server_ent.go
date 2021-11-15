@@ -14,16 +14,20 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
+	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/consul/area"
+	"github.com/hashicorp/consul/agent/consul/muxserf"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -39,9 +43,16 @@ var (
 )
 
 type EnterpriseServer struct {
+	// segmentLAN maps segment names to their Serf cluster
+	segmentLAN map[string]*serf.Serf
+
 	// gossipNetwork uses the RPC multiplexer to run virtual tagged gossip
 	// networks in support of areas on Consul Enterprise.
 	gossipNetwork *area.Network
+
+	// gossipPartitions multiplexes LAN gossip for various partitions over the
+	// same port.
+	gossipPartitions *muxserf.Transport
 
 	// Manages the Consul License
 	licenseManager *licensemanager.LicenseManager
@@ -90,6 +101,53 @@ func (s *Server) canMultiplex(dc, addr string) bool {
 	return m.Build.GreaterThanOrEqual(minNetworkAreaMultiplexedConnectionsVersion)
 }
 
+const serfLANPartitionSnapshot = "serf/local-partition-%s.snapshot"
+
+// setupSerfLAN is used to setup and initialize a Serf for the LAN
+func (s *Server) setupSerfLAN(config *Config) error {
+	configLAN := config.SerfLANConfig
+
+	memberlistLogger := s.logger.
+		NamedIntercept(logging.Memberlist).
+		NamedIntercept(logging.LAN)
+
+	// first create the primary listener
+	nt, err := memberlist.NewNetTransport(&memberlist.NetTransportConfig{
+		BindAddrs: []string{configLAN.MemberlistConfig.BindAddr},
+		BindPort:  configLAN.MemberlistConfig.BindPort,
+		Logger:    memberlistLogger.StandardLoggerIntercept(&hclog.StandardLoggerOptions{InferLevels: true}),
+	})
+	if err != nil {
+		return err
+	}
+
+	s.gossipPartitions = muxserf.NewTransport(nt, memberlistLogger)
+
+	// Ensure the default partition/segment is created.
+	configDefault := CloneSerfLANConfig(s.config.SerfLANConfig)
+	s.serfLAN, err = s.gossipPartitions.AddSerfPartition(configDefault, pbpartition.DefaultName, s.setupPartitionedSerf)
+	if err != nil {
+		return fmt.Errorf("failed to add default serf partition: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Server) shutdownSerfLAN() {
+	if s.gossipPartitions != nil {
+		err := s.gossipPartitions.Shutdown()
+		if err != nil {
+			s.logger.Error("failed to shutdown serf for partitions", "error", err)
+		}
+	}
+	for segment, cluster := range s.segmentLAN {
+		err := cluster.Shutdown()
+		if err != nil {
+			s.logger.Error("failed to shutdown serf for segment", "segment", segment, "error", err)
+		}
+	}
+}
+
 func (s *Server) initEnterprise(deps Deps) error {
 	if deps.LicenseManager == nil {
 		return fmt.Errorf("deps does not include an initialized license manager")
@@ -99,6 +157,7 @@ func (s *Server) initEnterprise(deps Deps) error {
 
 	logger := s.logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	pool := area.NewPoolChoser(s.config.Datacenter, s.config.RPCSrcAddr, s.tlsConfigurator, logger, s.canMultiplex)
+	s.segmentLAN = make(map[string]*serf.Serf, len(s.config.Segments))
 	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
 	s.partitionBackend = NewPartitionBackend(s, deps.GRPCConnPool)
 
@@ -119,6 +178,9 @@ func (s *Server) initEnterprise(deps Deps) error {
 func (s *Server) startEnterprise() error {
 	// Start gossip area syncing (enterprise only).
 	go s.syncGossip()
+
+	// Start gossip partition syncing (enterprise only)
+	go s.syncPartitionGossip(&lib.StopChannelContext{StopCh: s.shutdownCh})
 
 	// during a restart (not a reload) the license may be changed so we must
 	// send out the notification. We cannot rely on the license manager to trigger
@@ -172,6 +234,21 @@ func (s *Server) handleEnterpriseLeave() {
 	for name, segment := range s.segmentLAN {
 		if err := segment.Leave(); err != nil {
 			s.logger.Error("failed to leave segment", "segment", name, "error", err)
+		}
+	}
+
+	for _, name := range s.gossipPartitions.ListSerfPartitions() {
+		if structs.IsDefaultPartition(name) {
+			// Already handled by serfLAN.Leave()
+			continue
+		}
+		serf, ok := s.gossipPartitions.GetSerfPartition(name)
+		if !ok {
+			s.logger.Debug("failed to get serf partition", "partition", name)
+			continue
+		}
+		if err := serf.Leave(); err != nil {
+			s.logger.Error("failed to leave serf partition", "partition", name, "error", err)
 		}
 	}
 }
@@ -328,6 +405,7 @@ func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMe
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagAdminPartitions)
 
 	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
+		// TODO(partitions): should we use 'ap' or 'partition' here?
 		tags["ap"] = partition
 	}
 }
