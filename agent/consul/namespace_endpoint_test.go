@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/rpc"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -75,44 +76,52 @@ func upsertTestNamespace(codec rpc.ClientCodec, secret string, datacenter string
 func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 	t.Helper()
 
+	entMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
+
 	// inject some policies
 	policyReq := structs.ACLPolicyBatchSetRequest{
 		Policies: structs.ACLPolicies{
 			&structs.ACLPolicy{
-				ID:     testPolicyOperatorReadID,
-				Name:   "operator-read",
-				Rules:  `operator = "read"`,
-				Syntax: acl.SyntaxCurrent,
+				ID:             testPolicyOperatorReadID,
+				Name:           "operator-read",
+				Rules:          `operator = "read"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLPolicy{
-				ID:     testPolicyOperatorWriteID,
-				Name:   "operator-write",
-				Rules:  `operator = "write"`,
-				Syntax: acl.SyntaxCurrent,
+				ID:             testPolicyOperatorWriteID,
+				Name:           "operator-write",
+				Rules:          `operator = "write"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLPolicy{
-				ID:     testPolicyACLReadID,
-				Name:   "acl-read",
-				Rules:  `acl = "read"`,
-				Syntax: acl.SyntaxCurrent,
+				ID:             testPolicyACLReadID,
+				Name:           "acl-read",
+				Rules:          `acl = "read"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLPolicy{
-				ID:     testPolicyACLDenyID,
-				Name:   "acl-deny",
-				Rules:  `acl = "deny"`,
-				Syntax: acl.SyntaxCurrent,
+				ID:             testPolicyACLDenyID,
+				Name:           "acl-deny",
+				Rules:          `acl = "deny"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLPolicy{
-				ID:     testPolicyACLWriteID,
-				Name:   "acl-write",
-				Rules:  `acl = "write"`,
-				Syntax: acl.SyntaxCurrent,
+				ID:             testPolicyACLWriteID,
+				Name:           "acl-write",
+				Rules:          `acl = "write"`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLPolicy{
-				ID:     testPolicyNamespacedServiceReadID,
-				Name:   "foo-service-ro",
-				Rules:  `namespace "foo" { service_prefix "" { policy = "read" } }`,
-				Syntax: acl.SyntaxCurrent,
+				ID:             testPolicyNamespacedServiceReadID,
+				Name:           "foo-service-ro",
+				Rules:          `namespace "foo" { service_prefix "" { policy = "read" } }`,
+				Syntax:         acl.SyntaxCurrent,
+				EnterpriseMeta: entMeta,
 			},
 		},
 	}
@@ -136,6 +145,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyACLReadID,
 					},
 				},
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLRole{
 				ID:   testRoleWriteID,
@@ -148,6 +158,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyACLWriteID,
 					},
 				},
+				EnterpriseMeta: entMeta,
 			},
 		},
 	}
@@ -169,6 +180,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyOperatorReadID,
 					},
 				},
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLToken{
 				AccessorID:  "de924f93-cfec-404c-9a7e-c1c9b96b8cae",
@@ -179,6 +191,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 					// acl:write is necessary to create a namespace with policy defaults
 					{ID: testPolicyACLWriteID},
 				},
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLToken{
 				AccessorID:  "bd903c24-303b-46ea-9486-177bfe9a1b39",
@@ -189,6 +202,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyACLReadID,
 					},
 				},
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLToken{
 				AccessorID:  "bd903c24-303b-46ea-9486-177bfe9a1b39",
@@ -199,6 +213,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyACLDenyID,
 					},
 				},
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLToken{
 				AccessorID:  "9d553898-d69b-4c5a-9c9b-e1dc091512fe",
@@ -209,6 +224,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyNamespacedServiceReadID,
 					},
 				},
+				EnterpriseMeta: entMeta,
 			},
 			&structs.ACLToken{
 				AccessorID:  "9d553898-d69b-4c5a-9c9b-e1dc09151233",
@@ -217,6 +233,7 @@ func insertTestNamespaceACLResources(t *testing.T, srv *Server) {
 				Policies: []structs.ACLTokenPolicyLink{
 					{ID: testPolicyOperatorWriteID},
 				},
+				EnterpriseMeta: entMeta,
 			},
 		},
 	}
@@ -447,7 +464,31 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	insertTestNamespaceACLResources(t, s1)
 
 	// inject some namespaces that we can read back
-	insertTestNamespaces(t, s1, "")
+	insertTestNamespaces(t, s1, "default")
+
+	// Insert a token in part=part1, ns=bar
+	var tokenSecretPart1Bar string
+	{
+		partitionClient := testPartitionClient(t, s1)
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition:        pbpartition.AdminPartition{Name: "part1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		})
+		require.NoError(t, err)
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "bar", func(ns *pbnamespace.Namespace) {
+			ns.Partition = "part1"
+		}))
+
+		tokenPart1Bar, err := upsertTestToken(codec, testNamespaceRootToken, "dc1", func(token *structs.ACLToken) {
+			token.Partition = "part1"
+			token.Namespace = "bar"
+			token.ServiceIdentities = []*structs.ACLServiceIdentity{{ServiceName: "web"}}
+		})
+		require.NoError(t, err)
+		tokenSecretPart1Bar = tokenPart1Bar.SecretID
+	}
 
 	t.Run("NonBlocking", func(t *testing.T) {
 		var out pbnamespace.NamespaceResponse
@@ -459,6 +500,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 		}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
 
+		require.Equal(t, "default", out.Namespace.Partition)
 		require.Equal(t, "foo", out.Namespace.Name)
 		require.Equal(t, "foo", out.Namespace.Description)
 		require.Contains(t, out.Namespace.Meta, "foo")
@@ -489,6 +531,36 @@ func TestNamespaceRPC_Read(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, "default", out.Namespace.Name)
+		require.Equal(t, "default", out.Namespace.Partition)
+	})
+
+	t.Run("Allow Token Namespace in Partition", func(t *testing.T) {
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
+			Name:             "bar",
+			Partition:        "part1",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: tokenSecretPart1Bar},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+
+		require.NoError(t, err)
+		require.Equal(t, "bar", out.Namespace.Name)
+		require.Equal(t, "part1", out.Namespace.Partition)
+	})
+
+	t.Run("Allow Token Namespace in Partition and infer Partition from Token", func(t *testing.T) {
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
+			Name:             "bar",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: tokenSecretPart1Bar},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+
+		require.NoError(t, err)
+		require.Equal(t, "bar", out.Namespace.Name)
+		require.Equal(t, "part1", out.Namespace.Partition)
 	})
 
 	t.Run("Disallow Anonymous Token", func(t *testing.T) {
@@ -517,51 +589,77 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	})
 
 	t.Run("Blocking", func(t *testing.T) {
-
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
-		require.NoError(t, err)
-		require.NotNil(t, ns)
-
-		var out pbnamespace.NamespaceResponse
-		args := pbnamespace.NamespaceReadRequest{
-			Name:             "foo",
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-			QueryOptions: pbcommon.QueryOptions{
-				Token:         testTokenOperatorReadSecret,
-				MinQueryIndex: ns.ModifyIndex,
-				MaxQueryTime:  time.Second,
-			},
+		type partitionCase struct {
+			name string
 		}
-
-		// write some other data, if our blocking is correct the future Namespace.Read shouldn't return
-		// until the update to the "foo" namespace is done. If the blocking is incorrect it will return
-		// immediately with incorrect results.
-		_, err = s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
-			Namespaces: []*pbnamespace.Namespace{
-				{
-					Name: "baz",
-				},
+		for _, tc := range []struct {
+			partition      string
+			readNamespace  string
+			writeNamespace string
+		}{
+			{
+				partition:      "default",
+				readNamespace:  "foo",
+				writeNamespace: "baz",
 			},
-		})
-		require.NoError(t, err)
+			{
+				partition:      "part1",
+				readNamespace:  "bar",
+				writeNamespace: "baz",
+			},
+		} {
+			t.Run("in partition "+tc.partition, func(t *testing.T) {
+				_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+				require.NoError(t, err)
+				require.NotNil(t, ns)
 
-		time.AfterFunc(250*time.Millisecond, func() {
-			s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
-				Namespaces: []*pbnamespace.Namespace{
-					{
-						Name:        "foo",
-						Description: "Updated",
+				var out pbnamespace.NamespaceResponse
+				args := pbnamespace.NamespaceReadRequest{
+					Name:             tc.readNamespace,
+					Partition:        tc.partition,
+					TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+					QueryOptions: pbcommon.QueryOptions{
+						Token:         testTokenOperatorReadSecret,
+						MinQueryIndex: ns.ModifyIndex,
+						MaxQueryTime:  time.Second,
 					},
-				},
+				}
+
+				// write some other data, if our blocking is correct the future Namespace.Read shouldn't return
+				// until the update to the "foo" namespace is done. If the blocking is incorrect it will return
+				// immediately with incorrect results.
+				_, err = s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
+					Namespaces: []*pbnamespace.Namespace{
+						{
+							Name:      tc.writeNamespace,
+							Partition: tc.partition,
+						},
+					},
+				})
+				require.NoError(t, err)
+
+				time.AfterFunc(250*time.Millisecond, func() {
+					s1.raftApplyProtobuf(structs.NamespaceWriteRequestType, &pbnamespace.NamespaceRaftWriteRequest{
+						Namespaces: []*pbnamespace.Namespace{
+							{
+								Name:        tc.readNamespace,
+								Partition:   tc.partition,
+								Description: "Updated",
+							},
+						},
+					})
+				})
+				require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
+				require.NotNil(t, out)
+				require.Equal(t, "Updated", out.Namespace.Description, "Namespace.Read became unblocked too early")
 			})
-		})
-		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
-		require.Equal(t, "Updated", out.Namespace.Description, "Namespace.Read became unblocked too early")
+		}
 	})
 }
 
-// This test verifies that namespaces get linked to the correct policy and role IDs when linked by name.
-// To verify it we create two distinct partitions and inside of each we create ambiguously named namespaces, roles, and policies.
+// This test verifies that namespaces get linked to the correct policy and role
+// IDs when linked by name. To verify it we create two distinct partitions and
+// inside of each we create ambiguously named namespaces, roles, and policies.
 func TestNamespaceRPC_Partitions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -812,14 +910,80 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	// inject common ACL stuff
-	insertTestNamespaceACLResources(t, s1)
-
 	// Stop the background routines to finalize partition and namespace deletes
 	// so we have some marked-as-deleted-but-not-yet-deleted stuff linger for a
 	// long time during the test.
-	<-s1.leaderRoutineManager.Stop(partitionDeletionRoutineName)
 	<-s1.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
+	<-s1.leaderRoutineManager.Stop(partitionDeletionRoutineName)
+
+	// inject common ACL stuff
+	insertTestNamespaceACLResources(t, s1)
+
+	createPartitionedToken := func(t *testing.T, partition, namespace, rules string) string {
+		tok, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1", rules,
+			&structs.EnterpriseMeta{
+				Partition: partition,
+				Namespace: namespace,
+			})
+		require.NoError(t, err)
+		return tok.SecretID
+	}
+
+	createPartitionedPolicy := func(t *testing.T, partition, namespace, name, rules string) string {
+		p, err := upsertTestCustomizedPolicy(codec, testNamespaceRootToken, "dc1", func(policy *structs.ACLPolicy) {
+			policy.Name = name
+			policy.Rules = rules
+			policy.EnterpriseMeta = structs.EnterpriseMeta{
+				Partition: partition,
+				Namespace: namespace,
+			}
+		})
+		require.NoError(t, err)
+		return p.ID
+	}
+
+	createPartitionedRole := func(t *testing.T, partition, namespace, name string, policyIDs []string) string {
+		r, err := upsertTestCustomizedRole(codec, testNamespaceRootToken, "dc1", func(role *structs.ACLRole) {
+			role.Name = name
+			for _, id := range policyIDs {
+				role.Policies = append(role.Policies, structs.ACLRolePolicyLink{
+					ID: id,
+				})
+				role.EnterpriseMeta = structs.EnterpriseMeta{
+					Partition: partition,
+					Namespace: namespace,
+				}
+			}
+		})
+		require.NoError(t, err)
+		return r.ID
+	}
+
+	runStep(t, "create a partition with stuff", func(t *testing.T) {
+		partitionClient := testPartitionClient(t, s1)
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition:        pbpartition.AdminPartition{Name: "part1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		})
+		require.NoError(t, err)
+
+		createPartitionedPolicy(t, "part1", "default", "kv-read-all", `
+			namespace_prefix "" {
+				key_prefix "" {
+					policy = "read"
+				}
+			} `)
+
+		policyIDPart1ReadNode := createPartitionedPolicy(t, "part1", "default", "node-read-some", `
+			namespace "zzz" {
+				node_read "" {
+					policy = "read"
+				}
+			} `)
+
+		createPartitionedRole(t, "part1", "default", "node-read-some", []string{policyIDPart1ReadNode})
+	})
 
 	runStep(t, "create and mark a partition as deleted", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
@@ -840,6 +1004,12 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		})
 		require.NoError(t, err)
 	})
+
+	var lastID int
+	nextSuffix := func() string {
+		lastID++
+		return strconv.Itoa(lastID)
+	}
 
 	t.Run("ACL Denied", func(t *testing.T) {
 		var out pbnamespace.Namespace
@@ -906,6 +1076,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "is not a valid DNS hostname")
 	})
+
 	t.Run("Invalid Namespace Name With Spaces", func(t *testing.T) {
 		var out pbnamespace.Namespace
 		args := pbnamespace.NamespaceWriteRequest{
@@ -922,10 +1093,12 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Create", func(t *testing.T) {
+		suffix := nextSuffix()
+
 		var out pbnamespace.Namespace
 		args := pbnamespace.NamespaceWriteRequest{
 			Namespace: pbnamespace.Namespace{
-				Name:        "CrEaTeD",
+				Name:        "CrEaTeD" + suffix,
 				Description: "created",
 				ACLs: &pbnamespace.NamespaceACLConfig{
 					PolicyDefaults: []pbacl.ACLLink{{Name: "operator-read"}},
@@ -939,10 +1112,11 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 		require.NoError(t, err)
 		// ensure this gets normalized to lowercase
-		require.Equal(t, "created", out.Name)
+		require.Equal(t, "created"+suffix, out.Name)
+		require.Equal(t, "default", out.Partition)
 		require.NotEqual(t, uint64(0), out.CreateIndex)
 		require.NotEqual(t, uint64(0), out.ModifyIndex)
-		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "created"})
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "created" + suffix})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.NotNil(t, ns.ACLs)
@@ -951,11 +1125,276 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 		require.Nil(t, ns.DeletedAt)
 
-		_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{Namespace: "created"})
+		_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{
+			Namespace: "created" + suffix,
+		})
 		require.NoError(t, err)
 		require.NotNil(t, policy)
-		require.Equal(t, "created", policy.Namespace)
+		require.Equal(t, "default", policy.Partition)
+		require.Equal(t, "created"+suffix, policy.Namespace)
 		require.Equal(t, structs.ACLPolicyNamespaceManagement, policy.Rules)
+	})
+
+	t.Run("ACL ns read acl none", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "read"
+			}`)
+
+		suffix := nextSuffix()
+
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD" + suffix,
+				Partition:   "part1",
+				Description: "created",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		args2 := args
+		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{{Name: "kv-read-all"}},
+			RoleDefaults:   []pbacl.ACLLink{{Name: "node-read-some"}},
+		}
+
+		t.Run("Create in partition ACL denied", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Permission denied")
+		})
+
+		t.Run("Create in partition ACL denied with ACLs block", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Permission denied")
+		})
+	})
+
+	t.Run("ACL ns read acl write", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "read"
+				acl = "write"
+			}`)
+
+		suffix := nextSuffix()
+
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD" + suffix,
+				Partition:   "part1",
+				Description: "created",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		args2 := args
+		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{{Name: "kv-read-all"}},
+			RoleDefaults:   []pbacl.ACLLink{{Name: "node-read-some"}},
+		}
+
+		t.Run("Create in partition ACL denied", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Permission denied")
+		})
+
+		t.Run("Create in partition ACL denied with ACLs block", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Permission denied")
+		})
+	})
+
+	t.Run("ACL ns write acl none", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "write"
+			}`)
+
+		suffix := nextSuffix()
+
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD" + suffix,
+				Partition:   "part1",
+				Description: "created",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		args2 := args
+		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{{Name: "kv-read-all"}},
+			RoleDefaults:   []pbacl.ACLLink{{Name: "node-read-some"}},
+		}
+
+		t.Run("Create in partition ACL allowed", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			require.NoError(t, err)
+			// NOTE: only doing the extensive verification on the full-acl-grant testcase below
+		})
+
+		t.Run("Create in partition ACL denied with ACLs block", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Permission denied")
+		})
+	})
+
+	t.Run("ACL ns write acl read", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "write"
+				acl = "read"
+			}`)
+
+		suffix := nextSuffix()
+
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD" + suffix,
+				Partition:   "part1",
+				Description: "created",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		args2 := args
+		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{{Name: "kv-read-all"}},
+			RoleDefaults:   []pbacl.ACLLink{{Name: "node-read-some"}},
+		}
+
+		t.Run("Create in partition ACL allowed", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			require.NoError(t, err)
+			// NOTE: only doing the extensive verification on the full-acl-grant testcase below
+		})
+
+		t.Run("Create in partition ACL denied with ACLs block", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Permission denied")
+		})
+	})
+
+	t.Run("ACL ns write acl write", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "write"
+				acl = "write"
+			}`)
+
+		suffix1 := nextSuffix()
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        "CrEaTeD" + suffix1,
+				Partition:   "part1",
+				Description: "created",
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		suffix2 := nextSuffix()
+		args2 := args
+		args2.Namespace.Name = "CrEaTeD" + suffix2
+		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
+			PolicyDefaults: []pbacl.ACLLink{{Name: "kv-read-all"}},
+			RoleDefaults:   []pbacl.ACLLink{{Name: "node-read-some"}},
+		}
+		suffix3 := nextSuffix()
+		args3 := args
+		args3.Namespace.Name = "CrEaTeD" + suffix3
+		args3.Namespace.Partition = ""
+
+		t.Run("Create in partition ACL allowed", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			require.NoError(t, err)
+			// NOTE: only doing the extensive verification on the full-acl-grant testcase below
+		})
+
+		t.Run("Create in partition ACL allowed with ACLs block", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			require.NoError(t, err)
+
+			// NOTE: only doing the extensive verification on the full-acl-grant testcase here
+
+			// ensure this gets normalized to lowercase
+			require.Equal(t, "created"+suffix2, out.Name)
+			require.Equal(t, "part1", out.Partition)
+			require.NotEqual(t, uint64(0), out.CreateIndex)
+			require.NotEqual(t, uint64(0), out.ModifyIndex)
+
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+				Value:          "created" + suffix2,
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+			})
+			require.NoError(t, err)
+			require.NotNil(t, ns)
+			require.NotNil(t, ns.ACLs)
+			require.Equal(t, "part1", ns.Partition)
+			require.Len(t, ns.ACLs.PolicyDefaults, 1)
+			require.Len(t, ns.ACLs.RoleDefaults, 1)
+			// not bothering checking that the links as those are managed in the FSM and tested elsewhere
+			require.Nil(t, ns.DeletedAt)
+
+			_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{
+				Namespace: "created" + suffix2,
+				Partition: "part1",
+			})
+			require.NoError(t, err)
+			require.NotNil(t, policy)
+			require.Equal(t, "created"+suffix2, policy.Namespace)
+			require.Equal(t, "part1", policy.Partition)
+			require.Equal(t, structs.ACLPolicyNamespaceManagement, policy.Rules)
+		})
+
+		t.Run("Create in partition ACL allowed and infer Partition from Token", func(t *testing.T) {
+			var out pbnamespace.Namespace
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args3, &out)
+			require.NoError(t, err)
+
+			// NOTE: only doing the extensive verification on the full-acl-grant testcase here
+
+			// ensure this gets normalized to lowercase
+			require.Equal(t, "created"+suffix3, out.Name)
+			require.Equal(t, "part1", out.Partition)
+			require.NotEqual(t, uint64(0), out.CreateIndex)
+			require.NotEqual(t, uint64(0), out.ModifyIndex)
+
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+				Value:          "created" + suffix3,
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+			})
+			require.NoError(t, err)
+			require.NotNil(t, ns)
+			require.Nil(t, ns.ACLs)
+			// not bothering checking that the links as those are managed in the FSM and tested elsewhere
+			require.Nil(t, ns.DeletedAt)
+
+			_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{
+				Namespace: "created" + suffix3,
+				Partition: "part1",
+			})
+			require.NoError(t, err)
+			require.NotNil(t, policy)
+			require.Equal(t, "created"+suffix3, policy.Namespace)
+			require.Equal(t, "part1", policy.Partition)
+			require.Equal(t, structs.ACLPolicyNamespaceManagement, policy.Rules)
+		})
 	})
 
 	t.Run("Create Deleted", func(t *testing.T) {
@@ -1063,6 +1502,30 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		require.Len(t, ns.ACLs.RoleDefaults, 1)
 		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 		require.Nil(t, ns.DeletedAt)
+
+		t.Run("Mark as deleted and attempt to recreate", func(t *testing.T) {
+			{ // mark as deleted
+				var out struct{}
+				args := pbnamespace.NamespaceDeleteRequest{
+					Name:             "foo",
+					TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+					WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+				}
+				require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out))
+			}
+
+			// recreate
+			var out pbnamespace.Namespace
+			args := pbnamespace.NamespaceWriteRequest{
+				Namespace: pbnamespace.Namespace{
+					Name: "foo",
+				},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			testutil.RequireErrorContains(t, err, `Namespace "foo" has been marked for deletion and cannot be recreated until the deletion has finished`)
+		})
 	})
 
 	t.Run("Try to update a marked-as-deleted namespace", func(t *testing.T) {
@@ -1104,10 +1567,12 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Create with policy defaults not authorized", func(t *testing.T) {
+		suffix := nextSuffix()
+
 		var out pbnamespace.Namespace
 		args := pbnamespace.NamespaceWriteRequest{
 			Namespace: pbnamespace.Namespace{
-				Name:        "CrEaTeD",
+				Name:        "CrEaTeD" + suffix,
 				Description: "created",
 				ACLs: &pbnamespace.NamespaceACLConfig{
 					PolicyDefaults: []pbacl.ACLLink{{Name: "operator-read"}},
@@ -1152,17 +1617,27 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
+	// Stop the background routines to finalize partition and namespace deletes
+	// so we have some marked-as-deleted-but-not-yet-deleted stuff linger for a
+	// long time during the test.
+	<-s1.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
+	<-s1.leaderRoutineManager.Stop(partitionDeletionRoutineName)
+
 	// inject common ACL stuff
 	insertTestNamespaceACLResources(t, s1)
 
 	// inject some namespaces that we can read back
 	insertTestNamespaces(t, s1, "")
 
-	// Stop the background routines to finalize partition and namespace deletes
-	// so we have some marked-as-deleted-but-not-yet-deleted stuff linger for a
-	// long time during the test.
-	<-s1.leaderRoutineManager.Stop(partitionDeletionRoutineName)
-	<-s1.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
+	createPartitionedToken := func(t *testing.T, partition, namespace, rules string) string {
+		tok, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1", rules,
+			&structs.EnterpriseMeta{
+				Partition: partition,
+				Namespace: namespace,
+			})
+		require.NoError(t, err)
+		return tok.SecretID
+	}
 
 	runStep(t, "create one retained partition", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
@@ -1214,10 +1689,20 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		require.False(t, ns.IsActive())
 	})
 
+	var lastID int
+	nextSuffix := func() string {
+		lastID++
+		return strconv.Itoa(lastID)
+	}
+
 	t.Run("ACL Denied", func(t *testing.T) {
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, nil))
+
 		var out struct{}
 		args := pbnamespace.NamespaceDeleteRequest{
-			Name:             "foo",
+			Name:             "foo" + suffix,
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorReadSecret},
 		}
@@ -1227,10 +1712,39 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		require.Contains(t, err.Error(), "Permission denied")
 	})
 
-	t.Run("ACL Not Found", func(t *testing.T) {
+	t.Run("ACL Denied - delete with namespace:read", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "read"
+			}`)
+
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, func(ns *pbnamespace.Namespace) {
+			ns.Partition = "part1"
+		}))
+
 		var out struct{}
 		args := pbnamespace.NamespaceDeleteRequest{
-			Name:             "foo",
+			Name:             "foo" + suffix,
+			Partition:        "part1",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Permission denied")
+	})
+
+	t.Run("ACL Not Found", func(t *testing.T) {
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, nil))
+
+		var out struct{}
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             "foo" + suffix,
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     pbcommon.WriteRequest{Token: "aa7b1635-a151-4a25-ba3d-1ba75bbdd881"},
 		}
@@ -1241,40 +1755,111 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete", func(t *testing.T) {
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, nil))
+
 		runStep(t, "the first time", func(t *testing.T) {
 			var out struct{}
 			args := pbnamespace.NamespaceDeleteRequest{
-				Name:             "foo",
+				Name:             "foo" + suffix,
 				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 				WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 			}
 			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
 			require.NoError(t, err)
-			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo" + suffix})
 			require.NoError(t, err)
 			require.False(t, ns.IsActive())
 		})
 		runStep(t, "again", func(t *testing.T) {
 			var out struct{}
 			args := pbnamespace.NamespaceDeleteRequest{
-				Name:             "foo",
+				Name:             "foo" + suffix,
 				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 				WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
 			}
 			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 
 			require.NoError(t, err)
-			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+				Value: "foo" + suffix,
+			})
 			require.NoError(t, err)
 			require.False(t, ns.IsActive())
 		})
 	})
 
-	t.Run("Delete from deleted partition", func(t *testing.T) {
+	t.Run("Delete in Partition", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "default", "default", `
+			partition "part1" {
+				namespace_prefix "" {
+					policy = "write"
+				}
+			}`)
+
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, func(ns *pbnamespace.Namespace) {
+			ns.Partition = "part1"
+		}))
+
 		var out struct{}
 		args := pbnamespace.NamespaceDeleteRequest{
-			Name:             "foo",
+			Name:             "foo" + suffix,
+			Partition:        "part1",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.NoError(t, err)
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+			Value:          "foo" + suffix,
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+		})
+		require.NoError(t, err)
+		require.True(t, ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()))
+	})
+
+	t.Run("Delete in Partition and infer Partition from Token ", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "part1", "default", `
+			namespace_prefix "" {
+				policy = "write"
+			}`)
+
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, func(ns *pbnamespace.Namespace) {
+			ns.Partition = "part1"
+		}))
+
+		var out struct{}
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             "foo" + suffix,
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.NoError(t, err)
+		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
+			Value:          "foo" + suffix,
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+		})
+		require.NoError(t, err)
+		require.True(t, ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()))
+	})
+
+	t.Run("Delete from deleted partition", func(t *testing.T) {
+		suffix := nextSuffix()
+
+		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, nil))
+
+		var out struct{}
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             "foo" + suffix,
 			Partition:        "deleted",
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
@@ -1311,6 +1896,27 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "namespace is not allowed to be deleted")
 		})
+	})
+
+	t.Run("Cannot delete default namespace", func(t *testing.T) {
+		tokenSecret := createPartitionedToken(t, "default", "default", `
+			partition "part1" {
+				namespace_prefix "" {
+					policy = "write"
+				}
+			}`)
+
+		var out struct{}
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             pbnamespace.DefaultName,
+			Partition:        "part1",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: tokenSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "namespace is not allowed to be deleted")
 	})
 
 	t.Run("Reserved Namespaces", func(t *testing.T) {

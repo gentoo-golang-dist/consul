@@ -60,7 +60,6 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	}
 
 	// Default the partition based on the token's meta
-	// TODO(partitions): Test partition defaulting once tokens are partitioned
 	if identity != nil && req.Partition == "" {
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
@@ -128,7 +127,6 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	// Default the partition based on the token's meta
-	// TODO(partitions): Test partition defaulting once tokens are partitioned
 	if identity != nil && req.Namespace.Partition == "" {
 		req.Namespace.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
@@ -354,7 +352,6 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	// Default the partition based on the token's meta
-	// TODO(partitions): Test partition defaulting once tokens are partitioned
 	if identity != nil && req.Partition == "" {
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
