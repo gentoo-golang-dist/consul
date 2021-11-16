@@ -132,6 +132,16 @@ func TestLoad_IntegrationWithFlags_Enterprise(t *testing.T) {
 			hcl:         []string{`partition = "foo"`},
 			expectedErr: `cannot set 'partition' config on a server`,
 		},
+		{
+			desc: "segment name and partition name are mutually exclusive on agents",
+			args: []string{
+				`-data-dir=` + dataDir,
+				`-server=false`,
+			},
+			json:        []string{`{ "server": false, "segment": "a", "partition": "b"}`},
+			hcl:         []string{` server = false segment = "a" partition = "b"`},
+			expectedErr: `cannot set 'partition' and 'segment' at the same time`,
+		},
 	}
 
 	for _, tc := range tests {

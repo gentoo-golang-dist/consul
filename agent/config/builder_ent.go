@@ -95,6 +95,10 @@ func (b *builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 		return fmt.Errorf("cannot set 'partition' config on a server")
 	}
 
+	if cfg.Partition != "" && cfg.SegmentName != "" {
+		return fmt.Errorf("cannot set 'partition' and 'segment' at the same time")
+	}
+
 	// Validate that AuditEnabled can only be true if ACLs are enabled
 	if cfg.AuditEnabled && !cfg.ACLsEnabled {
 		return fmt.Errorf("audit.enabled cannot be true if ACLs are disabled")
