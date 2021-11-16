@@ -1,6 +1,5 @@
-// +build consulent
-// +build !consulpro
-// +build !consulprem
+//go:build consulent && !consulpro && !consulprem
+// +build consulent,!consulpro,!consulprem
 
 package licensemanager
 

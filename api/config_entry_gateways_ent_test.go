@@ -1,8 +1,10 @@
+//go:build consulent
 // +build consulent
 
 package api
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,7 +16,7 @@ func TestAPI_ConfigEntries_IngressGateway_Enterprise(t *testing.T) {
 	defer s.Stop()
 
 	ap := c.Partitions()
-	if _, _, err := ap.Create(nil, &AdminPartition{Name: "bespoke"}, nil); err != nil {
+	if _, _, err := ap.Create(context.TODO(), &AdminPartition{Name: "bespoke"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

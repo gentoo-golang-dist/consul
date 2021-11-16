@@ -1,4 +1,5 @@
-//+build consulent
+//go:build consulent
+// +build consulent
 
 // Package base62 provides utilities for working with base62 strings.
 // base62 strings will only contain characters: 0-9, a-z, A-Z

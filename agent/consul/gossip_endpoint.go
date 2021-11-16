@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 // The gossip endpoint is a special non-RPC endpoint that supports virtual

@@ -1,5 +1,5 @@
-// +build consulent
-// +build consuldev
+//go:build consulent && consuldev
+// +build consulent,consuldev
 
 package licensemanager
 

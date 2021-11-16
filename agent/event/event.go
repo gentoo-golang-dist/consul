@@ -1,3 +1,4 @@
+//go:build consulent
 // +build consulent
 
 // todo(kit): should we rename this so it doesn't clash with the serf event system?

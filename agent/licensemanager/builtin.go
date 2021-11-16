@@ -1,3 +1,4 @@
+//go:build consulent && (consulpro || consulprem)
 // +build consulent
 // +build consulpro consulprem
 
