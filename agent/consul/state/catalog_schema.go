@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"net"
 	"reflect"
 	"strings"
 
@@ -11,11 +12,13 @@ import (
 )
 
 const (
-	tableNodes           = "nodes"
-	tableServices        = "services"
-	tableChecks          = "checks"
-	tableGatewayServices = "gateway-services"
-	tableMeshTopology    = "mesh-topology"
+	tableNodes             = "nodes"
+	tableServices          = "services"
+	tableChecks            = "checks"
+	tableGatewayServices   = "gateway-services"
+	tableMeshTopology      = "mesh-topology"
+	tableServiceVirtualIPs = "service-virtual-ips"
+	tableVirtualIPIndex    = "virtual-ip-index"
 
 	indexID          = "id"
 	indexService     = "service"
@@ -597,4 +600,43 @@ func (q NodeCheckQuery) NamespaceOrDefault() string {
 // receiver for this method. Remove once that is fixed.
 func (q NodeCheckQuery) PartitionOrDefault() string {
 	return q.EnterpriseMeta.PartitionOrDefault()
+}
+
+type ServiceVirtualIP struct {
+	Service structs.ServiceName
+	IP      net.IP
+}
+
+func serviceVirtualIPTableSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: tableServiceVirtualIPs,
+		Indexes: map[string]*memdb.IndexSchema{
+			indexID: {
+				Name:         indexID,
+				AllowMissing: false,
+				Unique:       true,
+				Indexer: &ServiceNameIndex{
+					Field: "Service",
+				},
+			},
+		},
+	}
+}
+
+func virtualIPIndexTableSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: tableVirtualIPIndex,
+		Indexes: map[string]*memdb.IndexSchema{
+			// This table only stores one row, so this just ignores the ID field
+			// and always overwrites the same object.
+			"id": {
+				Name:         "id",
+				AllowMissing: true,
+				Unique:       true,
+				Indexer: &memdb.ConditionalIndex{
+					Conditional: func(obj interface{}) (bool, error) { return true, nil },
+				},
+			},
+		},
+	}
 }

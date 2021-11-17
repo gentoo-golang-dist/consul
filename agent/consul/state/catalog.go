@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"net"
 	"reflect"
 	"strings"
 
@@ -26,6 +27,8 @@ const (
 	// lookup.
 	minUUIDLookupLen = 2
 )
+
+var initialVirtualIP = net.IPv4(240, 0, 0, 0)
 
 func resizeNodeLookupKey(s string) string {
 	l := len(s)
@@ -713,6 +716,12 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 		}
 	}
 
+	// Update the virtual IP for the service
+	sn := structs.ServiceName{Name: svc.Service, EnterpriseMeta: svc.EnterpriseMeta}
+	if err := assignServiceVirtualIP(tx, sn); err != nil {
+		return fmt.Errorf("failed updating virtual IP: %s", err)
+	}
+
 	// Create the service node entry and populate the indexes. Note that
 	// conversion doesn't populate any of the node-specific information.
 	// That's always populated when we read from the state store.
@@ -749,6 +758,60 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 
 	// Insert the service and update the index
 	return catalogInsertService(tx, entry)
+}
+
+// assignServiceVirtualIP assigns a virtual IP to the target service and updates
+// the global virtual IP counter if necessary.
+func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) error {
+	serviceVIP, err := tx.First(tableServiceVirtualIPs, indexID, sn)
+	if err != nil {
+		return fmt.Errorf("failed service virtual IP lookup: %s", err)
+	}
+
+	// Service already has a virtual IP assigned, nothing to do.
+	if serviceVIP != nil {
+		return nil
+	}
+
+	latestVIP, err := tx.First(tableVirtualIPIndex, "id")
+	if err != nil {
+		return fmt.Errorf("failed virtual IP index lookup: %s", err)
+	}
+	latest, ok := latestVIP.(net.IP)
+	if !ok {
+		latest = initialVirtualIP
+	}
+
+	// Increment the current VIP index by 1.
+	vip := make(net.IP, len(latest))
+	copy(vip, latest)
+	for i := len(vip) - 1; i >= 0; i-- {
+		vip[i]++
+		if vip[i] != 0 {
+			break
+		}
+	}
+
+	// Roll back over to the initial index if we are about to overflow.
+	// todo: how to handle this?
+	if vip.Equal(net.IP{255, 255, 255, 255}) {
+		vip = initialVirtualIP
+	}
+
+	if err := tx.Insert(tableVirtualIPIndex, vip); err != nil {
+		return fmt.Errorf("failed updating virtual IP index")
+	}
+
+	assignedVIP := ServiceVirtualIP{
+		Service: sn,
+		IP:      vip,
+	}
+
+	if err := tx.Insert(tableServiceVirtualIPs, assignedVIP); err != nil {
+		return fmt.Errorf("failed inserting service virtual IP entry: %s", err)
+	}
+
+	return nil
 }
 
 // Services returns all services along with a list of associated tags.
@@ -2295,6 +2358,21 @@ func (s *Store) GatewayServices(ws memdb.WatchSet, gateway string, entMeta *stru
 	idx := maxIndexTxn(tx, tableGatewayServices)
 
 	return lib.MaxUint64(maxIdx, idx), results, nil
+}
+
+func (s *Store) VirtualIPForService(sn structs.ServiceName) (string, error) {
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+
+	vip, err := tx.First(tableServiceVirtualIPs, indexID, sn)
+	if err != nil {
+		return "", fmt.Errorf("failed service virtual IP lookup: %s", err)
+	}
+	if vip == nil {
+		return "", nil
+	}
+
+	return vip.(ServiceVirtualIP).IP.String(), nil
 }
 
 // parseCheckServiceNodes is used to parse through a given set of services,

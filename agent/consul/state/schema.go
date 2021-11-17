@@ -32,12 +32,14 @@ func newDBSchema() *memdb.DBSchema {
 		preparedQueriesTableSchema,
 		rolesTableSchema,
 		servicesTableSchema,
+		serviceVirtualIPTableSchema,
 		sessionChecksTableSchema,
 		sessionsTableSchema,
 		systemMetadataTableSchema,
 		tokensTableSchema,
 		tombstonesTableSchema,
 		usageTableSchema,
+		virtualIPIndexTableSchema,
 	)
 	withEnterpriseSchema(db)
 	return db

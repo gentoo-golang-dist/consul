@@ -1425,6 +1425,11 @@ func TestStateStore_EnsureService(t *testing.T) {
 		t.Fatalf("bad")
 	}
 
+	// Make sure there's a virtual IP for the redis service.
+	vip, err := s.VirtualIPForService(structs.ServiceName{Name: "redis"})
+	require.NoError(t, err)
+	require.Equal(t, "240.0.0.1", vip)
+
 	// Register a similar service against both nodes.
 	ns2 := *ns1
 	ns2.ID = "service2"
@@ -1433,6 +1438,11 @@ func TestStateStore_EnsureService(t *testing.T) {
 			t.Fatalf("err: %s", err)
 		}
 	}
+
+	// Ensure the virtual IP for redis hasn't changed.
+	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "redis"})
+	require.NoError(t, err)
+	require.Equal(t, "240.0.0.1", vip)
 
 	// Register a different service on the bad node.
 	ws = memdb.NewWatchSet()

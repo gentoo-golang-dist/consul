@@ -4,6 +4,7 @@
 package state
 
 import (
+	"net"
 	"testing"
 
 	"github.com/hashicorp/go-memdb"
@@ -507,6 +508,32 @@ func testIndexerTableServices() map[string]indexerTestCase {
 						},
 					},
 				},
+			},
+		},
+	}
+}
+
+func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
+	obj := ServiceVirtualIP{
+		Service: structs.ServiceName{
+			Name:           "foo",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		},
+		IP: net.ParseIP("127.0.0.1"),
+	}
+
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: structs.ServiceName{
+					Name:           "foo",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				},
+				expected: []byte("ap1/ns1/foo\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ap1/ns1/foo\x00"),
 			},
 		},
 	}
