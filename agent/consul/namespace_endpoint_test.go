@@ -481,13 +481,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 			ns.Partition = "part1"
 		}))
 
-		tokenPart1Bar, err := upsertTestToken(codec, testNamespaceRootToken, "dc1", func(token *structs.ACLToken) {
-			token.Partition = "part1"
-			token.Namespace = "bar"
-			token.ServiceIdentities = []*structs.ACLServiceIdentity{{ServiceName: "web"}}
-		})
-		require.NoError(t, err)
-		tokenSecretPart1Bar = tokenPart1Bar.SecretID
+		tokenSecretPart1Bar = createPartitionedToken(t, s1, "part1", "bar", `service "web" { policy = "write" }`)
 	}
 
 	t.Run("NonBlocking", func(t *testing.T) {
@@ -881,6 +875,584 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 	})
 }
 
+func TestNamespaceRPC_CRUD_Namespace_Authz(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// This test will use a shared server for all of the subtests
+	// It is important that the subtests are not parallelized
+	// in order for this function to remain for the lifetime of all
+	// subtests.
+
+	// Going to enable ACLs here as some tests will require them.
+	_, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
+	})
+
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	runStep(t, "create partitions with stuff", func(t *testing.T) {
+		partitionClient := testPartitionClient(t, s1)
+		for _, name := range []string{"part1", "part2"} {
+			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+				Partition:        pbpartition.AdminPartition{Name: name},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			})
+			require.NoError(t, err)
+		}
+	})
+
+	var lastID int
+	nextSuffix := func() string {
+		lastID++
+		return strconv.Itoa(lastID)
+	}
+
+	type testcase struct {
+		name           string
+		tokenPartition string
+		rules          string
+
+		canReadDefaultFoo bool
+		canReadDefaultBar bool
+		canReadPart1Foo   bool
+		canReadPart1Bar   bool
+		canReadPart2Foo   bool
+		canReadPart2Bar   bool
+
+		canWriteDefaultFoo bool
+		canWriteDefaultBar bool
+		canWritePart1Foo   bool
+		canWritePart1Bar   bool
+		canWritePart2Foo   bool
+		canWritePart2Bar   bool
+	}
+	cases := []testcase{
+		// ===== can read all of the things =====
+		{
+			name:              "token in default with partition:ALL:namespace:ALL:read",
+			rules:             `partition_prefix "" { namespace_prefix "" { policy = "read" } }`,
+			canReadDefaultFoo: true,
+			canReadDefaultBar: true,
+			canReadPart1Foo:   true,
+			canReadPart1Bar:   true,
+			canReadPart2Foo:   true,
+			canReadPart2Bar:   true,
+		},
+		// ===== can write all of the things =====
+		{
+			name:               "token in default with partition:ALL:namespace:ALL:write",
+			rules:              `partition_prefix "" { namespace_prefix "" { policy = "write" } }`,
+			canReadDefaultFoo:  true,
+			canReadDefaultBar:  true,
+			canReadPart1Foo:    true,
+			canReadPart1Bar:    true,
+			canReadPart2Foo:    true,
+			canReadPart2Bar:    true,
+			canWriteDefaultFoo: true,
+			canWriteDefaultBar: true,
+			canWritePart1Foo:   true,
+			canWritePart1Bar:   true,
+			canWritePart2Foo:   true,
+			canWritePart2Bar:   true,
+		},
+		// ===== tokens in part1 : read =====
+		{
+			name:              "token in part1 with namespace:ALL:read",
+			tokenPartition:    "part1",
+			rules:             `namespace_prefix "" { policy = "read" }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   true,
+			canReadPart1Bar:   true,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   false,
+		},
+		{
+			name:              "token in part1 with namespace:bar:read",
+			tokenPartition:    "part1",
+			rules:             `namespace_prefix "bar" { policy = "read" }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   true,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   false,
+		},
+		{
+			name:              "token in part1 with namespace:foo:read",
+			tokenPartition:    "part1",
+			rules:             `namespace_prefix "foo" { policy = "read" }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   true,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   false,
+		},
+		// ===== tokens in part1 : write =====
+		{
+			name:               "token in part1 with namespace:ALL:write",
+			tokenPartition:     "part1",
+			rules:              `namespace_prefix "" { policy = "write" }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    true,
+			canReadPart1Bar:    true,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   true,
+			canWritePart1Bar:   true,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   false,
+		},
+		{
+			name:               "token in part1 with namespace:bar:write",
+			tokenPartition:     "part1",
+			rules:              `namespace_prefix "bar" { policy = "write" }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    true,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   true,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   false,
+		},
+		{
+			name:               "token in part1 with namespace:foo:write",
+			tokenPartition:     "part1",
+			rules:              `namespace_prefix "foo" { policy = "write" }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    true,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   true,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   false,
+		},
+		// ===== tokens in part2 : read =====
+		{
+			name:              "token in part2 with namespace:ALL:read",
+			tokenPartition:    "part2",
+			rules:             `namespace_prefix "" { policy = "read" }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   true,
+			canReadPart2Bar:   true,
+		},
+		{
+			name:              "token in part2 with namespace:bar:read",
+			tokenPartition:    "part2",
+			rules:             `namespace_prefix "bar" { policy = "read" }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   true,
+		},
+		{
+			name:              "token in part2 with namespace:foo:read",
+			tokenPartition:    "part2",
+			rules:             `namespace_prefix "foo" { policy = "read" }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   true,
+			canReadPart2Bar:   false,
+		},
+		// ===== tokens in part2 : write =====
+		{
+			name:               "token in part2 with namespace:ALL:write",
+			tokenPartition:     "part2",
+			rules:              `namespace_prefix "" { policy = "write" }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    true,
+			canReadPart2Bar:    true,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   true,
+			canWritePart2Bar:   true,
+		},
+		{
+			name:               "token in part2 with namespace:bar:write",
+			tokenPartition:     "part2",
+			rules:              `namespace_prefix "bar" { policy = "write" }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    true,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   true,
+		},
+		{
+			name:               "token in part2 with namespace:foo:write",
+			tokenPartition:     "part2",
+			rules:              `namespace_prefix "foo" { policy = "write" }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    true,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   true,
+			canWritePart2Bar:   false,
+		},
+		// ===== tokens in default with part1 permissions : read =====
+		{
+			name:              "token in default with partition:part1:namespace:ALL:read",
+			rules:             `partition "part1" { namespace_prefix "" { policy = "read" } }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   true,
+			canReadPart1Bar:   true,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   false,
+		},
+		{
+			name:              "token in default with partition:part1:namespace:bar:read",
+			rules:             `partition "part1" { namespace_prefix "bar" { policy = "read" } }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   true,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   false,
+		},
+		{
+			name:              "token in default with partition:part1:namespace:foo:read",
+			rules:             `partition "part1" { namespace_prefix "foo" { policy = "read" } }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   true,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   false,
+		},
+		// ===== tokens in default with part1 permissions : write =====
+		{
+			name:               "token in default with partition:part1:namespace:ALL:write",
+			rules:              `partition "part1" { namespace_prefix "" { policy = "write" } }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    true,
+			canReadPart1Bar:    true,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   true,
+			canWritePart1Bar:   true,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   false,
+		},
+		{
+			name:               "token in default with partition:part1:namespace:bar:write",
+			rules:              `partition "part1" { namespace_prefix "bar" { policy = "write" } }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    true,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   true,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   false,
+		},
+		{
+			name:               "token in default with partition:part1:namespace:foo:write",
+			rules:              `partition "part1" { namespace_prefix "foo" { policy = "write" } }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    true,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   true,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   false,
+		},
+		// ===== tokens in default with part2 permissions : read =====
+		{
+			name:              "token in default with partition:part2:namespace:ALL:read",
+			rules:             `partition "part2" { namespace_prefix "" { policy = "read" } }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   true,
+			canReadPart2Bar:   true,
+		},
+		{
+			name:              "token in default with partition:part2:namespace:bar:read",
+			rules:             `partition "part2" { namespace_prefix "bar" { policy = "read" } }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   false,
+			canReadPart2Bar:   true,
+		},
+		{
+			name:              "token in default with partition:part2:namespace:foo:read",
+			rules:             `partition "part2" { namespace_prefix "foo" { policy = "read" } }`,
+			canReadDefaultFoo: false,
+			canReadDefaultBar: false,
+			canReadPart1Foo:   false,
+			canReadPart1Bar:   false,
+			canReadPart2Foo:   true,
+			canReadPart2Bar:   false,
+		},
+		// ===== tokens in default with part2 permissions : write =====
+		{
+			name:               "token in default with partition:part2:namespace:ALL:write",
+			rules:              `partition "part2" { namespace_prefix "" { policy = "write" } }`,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   true,
+			canWritePart2Bar:   true,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    true,
+			canReadPart2Bar:    true,
+		},
+		{
+			name:               "token in default with partition:part2:namespace:bar:write",
+			rules:              `partition "part2" { namespace_prefix "bar" { policy = "write" } }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    false,
+			canReadPart2Bar:    true,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   false,
+			canWritePart2Bar:   true,
+		},
+		{
+			name:               "token in default with partition:part2:namespace:foo:write",
+			rules:              `partition "part2" { namespace_prefix "foo" { policy = "write" } }`,
+			canReadDefaultFoo:  false,
+			canReadDefaultBar:  false,
+			canReadPart1Foo:    false,
+			canReadPart1Bar:    false,
+			canReadPart2Foo:    true,
+			canReadPart2Bar:    false,
+			canWriteDefaultFoo: false,
+			canWriteDefaultBar: false,
+			canWritePart1Foo:   false,
+			canWritePart1Bar:   false,
+			canWritePart2Foo:   true,
+			canWritePart2Bar:   false,
+		},
+	}
+	tryNamespaceRead := func(partition, namespace, token string) error {
+		{
+			var out pbnamespace.Namespace
+			args := pbnamespace.NamespaceWriteRequest{
+				Namespace: pbnamespace.Namespace{
+					Name:      namespace,
+					Partition: partition,
+				},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			if err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out); err != nil {
+				return fmt.Errorf("cannot create data to read: %w", err)
+			}
+		}
+		var out pbnamespace.NamespaceResponse
+		args := pbnamespace.NamespaceReadRequest{
+			Name:             namespace,
+			Partition:        partition,
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: token},
+		}
+		return msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out)
+	}
+	tryNamespaceList := func(partition, namespace, token string) error {
+		{
+			var out pbnamespace.Namespace
+			args := pbnamespace.NamespaceWriteRequest{
+				Namespace: pbnamespace.Namespace{
+					Name:      namespace,
+					Partition: partition,
+				},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			if err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out); err != nil {
+				return fmt.Errorf("cannot create data to list: %w", err)
+			}
+		}
+		var out pbnamespace.NamespacesResponse
+		args := pbnamespace.NamespaceListRequest{
+			Partition:        partition,
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			QueryOptions:     pbcommon.QueryOptions{Token: token},
+		}
+		if err := msgpackrpc.CallWithCodec(codec, "Namespace.List", &args, &out); err != nil {
+			return err
+		}
+
+		for _, ns := range out.Namespaces {
+			if ns.Name == namespace {
+				return nil
+			}
+		}
+		return acl.ErrPermissionDenied // fake it
+	}
+	tryNamespaceWrite := func(partition, namespace, token string) error {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: pbnamespace.Namespace{
+				Name:        namespace,
+				Partition:   partition,
+				Description: partition + "/" + namespace,
+			},
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: token},
+		}
+		return msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+	}
+	tryNamespaceDelete := func(partition, namespace, token string) error {
+		{
+			var out pbnamespace.Namespace
+			args := pbnamespace.NamespaceWriteRequest{
+				Namespace: pbnamespace.Namespace{
+					Name:      namespace,
+					Partition: partition,
+				},
+				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			}
+			if err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out); err != nil {
+				return fmt.Errorf("cannot create data to delete: %w", err)
+			}
+		}
+		var out struct{}
+		args := pbnamespace.NamespaceDeleteRequest{
+			Name:             namespace,
+			Partition:        partition,
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: token},
+		}
+		return msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
+	}
+	expectResult := func(t *testing.T, err error, expectOK bool) {
+		t.Helper()
+		if expectOK {
+			require.NoError(t, err)
+		} else {
+			testutil.RequireErrorContains(t, err, "Permission denied")
+		}
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokenSecret := createPartitionedToken(t, s1, tc.tokenPartition, "default", tc.rules)
+
+			t.Run("read", func(t *testing.T) {
+				expectResult(t, tryNamespaceRead("default", "foo", tokenSecret), tc.canReadDefaultFoo)
+				expectResult(t, tryNamespaceRead("default", "bar", tokenSecret), tc.canReadDefaultBar)
+
+				expectResult(t, tryNamespaceRead("part1", "foo", tokenSecret), tc.canReadPart1Foo)
+				expectResult(t, tryNamespaceRead("part1", "bar", tokenSecret), tc.canReadPart1Bar)
+
+				expectResult(t, tryNamespaceRead("part2", "foo", tokenSecret), tc.canReadPart2Foo)
+				expectResult(t, tryNamespaceRead("part2", "bar", tokenSecret), tc.canReadPart2Bar)
+			})
+
+			t.Run("write", func(t *testing.T) {
+				expectResult(t, tryNamespaceWrite("default", "foo"+nextSuffix(), tokenSecret), tc.canWriteDefaultFoo)
+				expectResult(t, tryNamespaceWrite("default", "bar"+nextSuffix(), tokenSecret), tc.canWriteDefaultBar)
+
+				expectResult(t, tryNamespaceWrite("part1", "foo"+nextSuffix(), tokenSecret), tc.canWritePart1Foo)
+				expectResult(t, tryNamespaceWrite("part1", "bar"+nextSuffix(), tokenSecret), tc.canWritePart1Bar)
+
+				expectResult(t, tryNamespaceWrite("part2", "foo"+nextSuffix(), tokenSecret), tc.canWritePart2Foo)
+				expectResult(t, tryNamespaceWrite("part2", "bar"+nextSuffix(), tokenSecret), tc.canWritePart2Bar)
+			})
+
+			t.Run("list", func(t *testing.T) {
+				expectResult(t, tryNamespaceList("default", "foo", tokenSecret), tc.canReadDefaultFoo)
+				expectResult(t, tryNamespaceList("default", "bar", tokenSecret), tc.canReadDefaultBar)
+
+				expectResult(t, tryNamespaceList("part1", "foo", tokenSecret), tc.canReadPart1Foo)
+				expectResult(t, tryNamespaceList("part1", "bar", tokenSecret), tc.canReadPart1Bar)
+
+				expectResult(t, tryNamespaceList("part2", "foo", tokenSecret), tc.canReadPart2Foo)
+				expectResult(t, tryNamespaceList("part2", "bar", tokenSecret), tc.canReadPart2Bar)
+			})
+
+			t.Run("delete", func(t *testing.T) {
+				expectResult(t, tryNamespaceDelete("default", "foo"+nextSuffix(), tokenSecret), tc.canWriteDefaultFoo)
+				expectResult(t, tryNamespaceDelete("default", "bar"+nextSuffix(), tokenSecret), tc.canWriteDefaultBar)
+
+				expectResult(t, tryNamespaceDelete("part1", "foo"+nextSuffix(), tokenSecret), tc.canWritePart1Foo)
+				expectResult(t, tryNamespaceDelete("part1", "bar"+nextSuffix(), tokenSecret), tc.canWritePart1Bar)
+
+				expectResult(t, tryNamespaceDelete("part2", "foo"+nextSuffix(), tokenSecret), tc.canWritePart2Foo)
+				expectResult(t, tryNamespaceDelete("part2", "bar"+nextSuffix(), tokenSecret), tc.canWritePart2Bar)
+			})
+		})
+	}
+}
+
 func TestNamespaceRPC_Write(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -918,16 +1490,6 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 	// inject common ACL stuff
 	insertTestNamespaceACLResources(t, s1)
-
-	createPartitionedToken := func(t *testing.T, partition, namespace, rules string) string {
-		tok, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1", rules,
-			&structs.EnterpriseMeta{
-				Partition: partition,
-				Namespace: namespace,
-			})
-		require.NoError(t, err)
-		return tok.SecretID
-	}
 
 	createPartitionedPolicy := func(t *testing.T, partition, namespace, name, rules string) string {
 		p, err := upsertTestCustomizedPolicy(codec, testNamespaceRootToken, "dc1", func(policy *structs.ACLPolicy) {
@@ -1235,7 +1797,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("ACL ns read acl none", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "read"
 			}`)
@@ -1273,7 +1835,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("ACL ns read acl write", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "read"
 				acl = "write"
@@ -1312,7 +1874,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("ACL ns write acl none", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "write"
 			}`)
@@ -1350,7 +1912,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("ACL ns write acl read", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "write"
 				acl = "read"
@@ -1389,7 +1951,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("ACL ns write acl write", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "write"
 				acl = "write"
@@ -1728,16 +2290,6 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	// inject some namespaces that we can read back
 	insertTestNamespaces(t, s1, "")
 
-	createPartitionedToken := func(t *testing.T, partition, namespace, rules string) string {
-		tok, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1", rules,
-			&structs.EnterpriseMeta{
-				Partition: partition,
-				Namespace: namespace,
-			})
-		require.NoError(t, err)
-		return tok.SecretID
-	}
-
 	runStep(t, "create one retained partition", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
@@ -1812,7 +2364,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("ACL Denied - delete with namespace:read", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "read"
 			}`)
@@ -1891,7 +2443,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete in Partition", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "default", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "default", "default", `
 			partition "part1" {
 				namespace_prefix "" {
 					policy = "write"
@@ -1923,7 +2475,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete in Partition and infer Partition from Token ", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "part1", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "part1", "default", `
 			namespace_prefix "" {
 				policy = "write"
 			}`)
@@ -1998,7 +2550,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Cannot delete default namespace", func(t *testing.T) {
-		tokenSecret := createPartitionedToken(t, "default", "default", `
+		tokenSecret := createPartitionedToken(t, s1, "default", "default", `
 			partition "part1" {
 				namespace_prefix "" {
 					policy = "write"
@@ -2206,4 +2758,17 @@ func TestNamespaceRPC_List(t *testing.T) {
 			}
 		}
 	})
+}
+
+func createPartitionedToken(t *testing.T, srv *Server, partition, namespace, rules string) string {
+	t.Helper()
+	codec := rpcClient(t, srv)
+	defer codec.Close()
+	tok, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1", rules,
+		&structs.EnterpriseMeta{
+			Partition: partition,
+			Namespace: namespace,
+		})
+	require.NoError(t, err)
+	return tok.SecretID
 }
