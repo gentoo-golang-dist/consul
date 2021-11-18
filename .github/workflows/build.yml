@@ -3,14 +3,14 @@ name: build
 on:
   push:
     # Sequence of patterns matched against refs/heads
-    branches: [ crt-release-migration-1.11.x ]
+    branches: [ main ]
 
 env:
   PKG_NAME: consul
 
 jobs:
   get-product-version:
-    runs-on: ubuntu-latest
+    runs-on: linux
     outputs:
       product-version: ${{ steps.get-product-version.outputs.product-version }}
       pre-version: ${{ steps.get-product-version.outputs.pre-version }}
@@ -41,7 +41,7 @@ jobs:
 
   generate-metadata-file:
     needs: get-product-version
-    runs-on: ubuntu-latest
+    runs-on: linux
     outputs:
       filepath: ${{ steps.generate-metadata-file.outputs.filepath }}
     steps:
@@ -61,7 +61,7 @@ jobs:
 
   build:
     needs: get-product-version
-    runs-on: ubuntu-latest
+    runs-on: linux
     strategy:
       matrix:
         include:
@@ -115,8 +115,11 @@ jobs:
         uses: actions/setup-node@v2
         with:
           node-version: '14'
-          cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -146,6 +149,7 @@ jobs:
           GOLDFLAGS: "${{needs.get-product-version.outputs.shared-ldflags}}"
         run: |
           mkdir dist out
+          [ "${{ matrix.goarch }}" == "arm" ] && export GOARM=5
           go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
           zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
@@ -193,7 +197,7 @@ jobs:
 
   build-darwin:
     needs: get-product-version
-    runs-on: macos-latest
+    runs-on: macos
     strategy:
       matrix:
         include:
@@ -223,8 +227,11 @@ jobs:
         uses: actions/setup-node@v2
         with:
           node-version: '14'
-          cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -266,7 +273,7 @@ jobs:
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: linux
     strategy:
       matrix:
         arch: ["arm", "arm64", "386", "amd64"]
