@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -1394,28 +1395,38 @@ func TestEnterprise_IntentionPutExact(t *testing.T) {
 	t.Parallel()
 
 	a := NewTestAgent(t, "")
-	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	// insert test namespaces
-	for _, ns := range []string{"foo", "bar"} {
-		_, err := upsertTestNamespace(a.RPC, "", "dc1", ns, nil)
+	// insert test partition
+	for _, ap := range []string{"ap1", "ap2"} {
+		_, err := upsertTestPartition(a.rpcClientPartitions, "", ap, nil)
 		require.NoError(t, err)
+
+		// insert test namespaces within each partition
+		for _, ns := range []string{"foo", "bar"} {
+			_, err := upsertTestNamespaceInPartition(a.RPC, "", "dc1", ns, ap, nil)
+			require.NoError(t, err)
+		}
 	}
 
 	t.Run("success", func(t *testing.T) {
 		ixn := structs.TestIntention(t)
 		ixn.SourceNS = "foo"
 		ixn.SourceName = "oof"
+		ixn.SourcePartition = "ap1"
 		ixn.DestinationNS = "bar"
 		ixn.DestinationName = "rab"
-		req, err := http.NewRequest("PUT", "/v1/connect/intentions?source=foo/oof&destination=bar/rab", jsonReader(ixn))
+		ixn.DestinationPartition = "ap2"
+		req, err := http.NewRequest("PUT", "/v1/connect/intentions/exact?source=ap1/foo/oof&destination=ap2/bar/rab", jsonReader(ixn))
 		require.NoError(t, err)
 
 		resp := httptest.NewRecorder()
-		obj, err := a.srv.IntentionExact(resp, req)
+		a.srv.h.ServeHTTP(resp, req)
+		require.Equal(t, http.StatusOK, resp.Code)
+		var got bool
+		err = json.NewDecoder(resp.Body).Decode(&got)
 		require.NoError(t, err)
-		require.True(t, obj.(bool))
+		require.True(t, got)
 
 		// Read the value
 		{
@@ -1430,10 +1441,76 @@ func TestEnterprise_IntentionPutExact(t *testing.T) {
 			actual := resp.Intentions[0]
 			require.Equal(t, "foo", actual.SourceNS)
 			require.Equal(t, "oof", actual.SourceName)
+			require.Equal(t, "ap1", actual.SourcePartition)
 			require.Equal(t, "bar", actual.DestinationNS)
 			require.Equal(t, "rab", actual.DestinationName)
+			require.Equal(t, "ap2", actual.DestinationPartition)
 			require.Empty(t, actual.ID) // new style
 		}
+	})
+}
+
+func TestEnterprise_IntentionGetExact(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// insert test partition
+	for _, ap := range []string{"ap1", "ap2"} {
+		_, err := upsertTestPartition(a.rpcClientPartitions, "", ap, nil)
+		require.NoError(t, err)
+
+		// insert test namespaces within each partition
+		for _, ns := range []string{"foo", "bar"} {
+			_, err := upsertTestNamespaceInPartition(a.RPC, "", "dc1", ns, ap, nil)
+			require.NoError(t, err)
+		}
+	}
+
+	ixn := structs.TestIntention(t)
+	ixn.SourceNS = "foo"
+	ixn.SourceName = "oof"
+	ixn.SourcePartition = "ap1"
+	ixn.DestinationNS = "bar"
+	ixn.DestinationName = "rab"
+	ixn.DestinationPartition = "ap2"
+
+	// Create an intention directly
+	{
+		req := structs.IntentionRequest{
+			Datacenter: "dc1",
+			Op:         structs.IntentionOpUpsert,
+			Intention:  ixn,
+		}
+		var ignored string
+		require.NoError(t, a.RPC("Intention.Apply", &req, &ignored))
+	}
+
+	t.Run("success", func(t *testing.T) {
+		// Get the intention
+		req, err := http.NewRequest("GET", "/v1/connect/intentions/exact?source=ap1/foo/oof&destination=ap2/bar/rab", nil)
+		require.NoError(t, err)
+
+		resp := httptest.NewRecorder()
+		a.srv.h.ServeHTTP(resp, req)
+		require.Equal(t, http.StatusOK, resp.Code)
+		var got structs.Intention
+		err = json.NewDecoder(resp.Body).Decode(&got)
+		require.NoError(t, err)
+
+		require.Equal(t, ixn.SourcePartition, got.SourcePartition)
+		require.Equal(t, ixn.SourceNS, got.SourceNS)
+		require.Equal(t, ixn.SourceName, got.SourceName)
+		require.Equal(t, ixn.DestinationPartition, got.DestinationPartition)
+		require.Equal(t, ixn.DestinationNS, got.DestinationNS)
+		require.Equal(t, ixn.DestinationName, got.DestinationName)
+		require.Empty(t, got.ID) // new style
 	})
 }
 
@@ -1448,17 +1525,25 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	// insert test namespaces
-	for _, ns := range []string{"foo", "bar"} {
-		_, err := upsertTestNamespace(a.RPC, "", "dc1", ns, nil)
+	// insert test partition
+	for _, ap := range []string{"ap1", "ap2"} {
+		_, err := upsertTestPartition(a.rpcClientPartitions, "", ap, nil)
 		require.NoError(t, err)
+
+		// insert test namespaces within each partition
+		for _, ns := range []string{"foo", "bar"} {
+			_, err := upsertTestNamespaceInPartition(a.RPC, "", "dc1", ns, ap, nil)
+			require.NoError(t, err)
+		}
 	}
 
 	ixn := structs.TestIntention(t)
 	ixn.SourceNS = "foo"
 	ixn.SourceName = "oof"
+	ixn.SourcePartition = "ap1"
 	ixn.DestinationNS = "bar"
 	ixn.DestinationName = "rab"
+	ixn.DestinationPartition = "ap2"
 
 	exact := ixn.ToExact()
 
@@ -1483,8 +1568,10 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 		require.NoError(t, a.RPC("Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
 		actual := resp.Intentions[0]
+		require.Equal(t, "ap1", actual.SourcePartition)
 		require.Equal(t, "foo", actual.SourceNS)
 		require.Equal(t, "oof", actual.SourceName)
+		require.Equal(t, "ap2", actual.DestinationPartition)
 		require.Equal(t, "bar", actual.DestinationNS)
 		require.Equal(t, "rab", actual.DestinationName)
 		require.Empty(t, actual.ID) // new style
@@ -1492,13 +1579,16 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		// Delete the intention
-		req, err := http.NewRequest("DELETE", "/v1/connect/intentions/exact?source=foo/oof&destination=bar/rab", nil)
+		req, err := http.NewRequest("DELETE", "/v1/connect/intentions/exact?source=ap1/foo/oof&destination=ap2/bar/rab", nil)
 		require.NoError(t, err)
 
 		resp := httptest.NewRecorder()
-		obj, err := a.srv.IntentionExact(resp, req)
+		a.srv.h.ServeHTTP(resp, req)
+		require.Equal(t, http.StatusOK, resp.Code)
+		var got bool
+		err = json.NewDecoder(resp.Body).Decode(&got)
 		require.NoError(t, err)
-		require.Equal(t, true, obj)
+		require.True(t, got)
 
 		// Verify the intention is gone
 		{
