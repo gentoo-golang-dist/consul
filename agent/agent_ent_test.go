@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io/ioutil"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -22,10 +24,13 @@ import (
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/ipaddr"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/types"
 )
 
 var (
@@ -1105,4 +1110,146 @@ func skipIfCannotBindToIP(t *testing.T, ip string) {
 	if err != nil {
 		t.Skipf("Cannot bind on %s, to run on Mac OS: `sudo ifconfig lo0 alias %s up`", ip, ip)
 	}
+}
+
+func TestAgent_loadServices_purgePersistedFromWrongPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	run := func(t *testing.T, serviceManagerEnabled bool) {
+		extraHCL := "enable_central_service_config = false"
+		if serviceManagerEnabled {
+			extraHCL = "enable_central_service_config = true"
+		}
+
+		srv := NewTestAgent(t, `
+			server = true
+			bootstrap = true
+		`+extraHCL)
+		defer srv.Shutdown()
+		testrpc.WaitForLeader(t, srv.RPC, "dc1")
+
+		// insert partitions
+		_, err := upsertTestPartition(srv.rpcClientPartitions, "", "foo", nil)
+		require.NoError(t, err)
+		_, err = upsertTestPartition(srv.rpcClientPartitions, "", "bar", nil)
+		require.NoError(t, err)
+
+		// need to wait until server spins up the partitioned serf instance
+		retry.Run(t, func(r *retry.R) {
+			parts, err := srv.ListSerfPartitions()
+			require.NoError(r, err)
+			require.Len(r, parts, 3)
+		})
+
+		a := StartTestAgent(t, TestAgent{HCL: `
+			server = false
+			bootstrap = false
+			partition = "foo"
+		` + extraHCL})
+		defer a.Shutdown()
+
+		_, err = a.JoinLAN([]string{
+			fmt.Sprintf("127.0.0.1:%d", srv.Config.SerfPortLAN),
+		}, &structs.EnterpriseMeta{Partition: "foo"})
+		require.NoError(t, err)
+
+		testrpc.WaitForLeader(t, a.RPC, "dc1")
+		testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+		entMeta := &structs.EnterpriseMeta{
+			Partition: "foo",
+			Namespace: pbnamespace.DefaultName,
+		}
+
+		{
+			args := &structs.ServiceDefinition{
+				ID:             "web",
+				Name:           "web",
+				Port:           8000,
+				EnterpriseMeta: *entMeta,
+				Connect: &structs.ServiceConnect{
+					SidecarService: &structs.ServiceDefinition{},
+				},
+				Checks: []*structs.CheckType{{
+					CheckID: types.CheckID("web-check"),
+					Name:    "web-check",
+					TTL:     15 * time.Second,
+					Status:  api.HealthPassing,
+				}},
+			}
+			req, err := http.NewRequest("PUT", "/v1/agent/service/register", jsonReader(args))
+			require.NoError(t, err)
+			resp := httptest.NewRecorder()
+			a.srv.h.ServeHTTP(resp, req)
+			require.Equal(t, http.StatusOK, resp.Code)
+		}
+
+		a.Shutdown()
+
+		var (
+			svcID                = structs.NewServiceID("web", entMeta)
+			proxySidecarID       = structs.NewServiceID("web-sidecar-proxy", entMeta)
+			checkID              = structs.NewCheckID("web-check", entMeta)
+			proxySidecarCheckID1 = structs.NewCheckID("service:web-sidecar-proxy:1", entMeta)
+			proxySidecarCheckID2 = structs.NewCheckID("service:web-sidecar-proxy:2", entMeta)
+
+			mainServiceFile          = filepath.Join(a.Config.DataDir, servicesDir, svcID.StringHashSHA256())
+			mainServiceConfigFile    = filepath.Join(a.Config.DataDir, serviceConfigDir, svcID.StringHashSHA256())
+			sidecarServiceFile       = filepath.Join(a.Config.DataDir, servicesDir, proxySidecarID.StringHashSHA256())
+			sidecarServiceConfigFile = filepath.Join(a.Config.DataDir, serviceConfigDir, proxySidecarID.StringHashSHA256())
+			mainCheckFile            = filepath.Join(a.config.DataDir, checksDir, checkID.StringHashSHA256())
+			sidecarCheckFile1        = filepath.Join(a.config.DataDir, checksDir, proxySidecarCheckID1.StringHashSHA256())
+			sidecarCheckFile2        = filepath.Join(a.config.DataDir, checksDir, proxySidecarCheckID2.StringHashSHA256())
+		)
+
+		// verify appropriate files exist or do not exist
+		require.FileExists(t, mainServiceFile)
+		require.NoFileExists(t, mainServiceConfigFile, "service manager doesn't touch this")
+		require.FileExists(t, sidecarServiceFile)
+		if serviceManagerEnabled {
+			require.FileExists(t, sidecarServiceConfigFile)
+		} else {
+			require.NoFileExists(t, sidecarServiceConfigFile)
+		}
+		require.FileExists(t, mainCheckFile)
+		require.FileExists(t, sidecarCheckFile1)
+		require.FileExists(t, sidecarCheckFile2)
+
+		// Should NOT load it back during later start
+		a2 := StartTestAgent(t, TestAgent{HCL: `
+			server = false
+			bootstrap = false
+			partition = "bar"
+		` + extraHCL, DataDir: a.DataDir})
+		defer a2.Shutdown()
+
+		_, err = a2.JoinLAN([]string{
+			fmt.Sprintf("127.0.0.1:%d", srv.Config.SerfPortLAN),
+		}, &structs.EnterpriseMeta{Partition: "bar"})
+		require.NoError(t, err)
+
+		testrpc.WaitForLeader(t, a2.RPC, "dc1")
+		testrpc.WaitForTestAgent(t, a2.RPC, "dc1")
+
+		all := a2.State.AllServices()
+		require.Len(t, all, 0)
+
+		// verify appropriate files exist or do not exist
+		require.NoFileExists(t, mainServiceFile)
+		require.NoFileExists(t, mainServiceConfigFile)
+		require.NoFileExists(t, sidecarServiceFile)
+		require.NoFileExists(t, sidecarServiceConfigFile)
+		require.NoFileExists(t, mainCheckFile)
+		require.NoFileExists(t, sidecarCheckFile1)
+		require.NoFileExists(t, sidecarCheckFile2)
+	}
+
+	t.Run("normal", func(t *testing.T) {
+		run(t, false)
+	})
+	t.Run("service manager", func(t *testing.T) {
+		run(t, true)
+	})
 }
