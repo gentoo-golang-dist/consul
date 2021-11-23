@@ -60,12 +60,6 @@ func testNamespacesExt() []string {
 	return []string{"default", "foo", "bar"}
 }
 
-type entACLEndpointServer struct {
-	srv   *Server
-	codec rpc.ClientCodec
-	dir   string
-}
-
 func upsertTestCustomizedNamespace(codec rpc.ClientCodec, secret, datacenter, name string, modify func(*pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
 	return upsertTestCustomizedNamespaceInPartition(codec, secret, datacenter, name, "", modify)
 }
@@ -136,10 +130,10 @@ func upsertTestNamespacedTokenWithPolicyRules(codec rpc.ClientCodec, secret, dat
 	return token, nil
 }
 
-func newEntACLEndpointServer(t *testing.T) *entACLEndpointServer {
+func newEntACLEndpointServer(t *testing.T) *entTestEndpointServer {
 	return newEntACLEndpointServerInPartition(t, pbpartition.DefaultName)
 }
-func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entACLEndpointServer {
+func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entTestEndpointServer {
 	dir, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
@@ -163,14 +157,14 @@ func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entACLE
 
 	require.NoError(t, err)
 
-	return &entACLEndpointServer{
+	return &entTestEndpointServer{
 		srv:   srv,
 		codec: codec,
 		dir:   dir,
 	}
 }
 
-func makePartitionMatrix(t *testing.T, s *entACLEndpointServer, partitions []string, nss []string) {
+func makePartitionMatrix(t *testing.T, s *entTestEndpointServer, partitions []string, nss []string) {
 	for _, partition := range partitions {
 		if partition != pbpartition.DefaultName {
 			req := pbpartition.PartitionWriteRequest{
@@ -189,7 +183,29 @@ func makePartitionMatrix(t *testing.T, s *entACLEndpointServer, partitions []str
 	}
 }
 
-func makeAccessTokenMatrix(t *testing.T, s *entACLEndpointServer, testPartitions []string, testNamespaces []string) (map[string]map[string]*structs.ACLToken, map[string]map[string]*structs.ACLToken) {
+func makeNestedHelper(name, value, body string) string {
+	switch value {
+	case "":
+		return body
+	case "*":
+		return fmt.Sprintf("%s_prefix \"\" { %s }", name, body)
+	default:
+		return fmt.Sprintf("%s \"%s\" { %s }", name, value, body)
+	}
+}
+
+func makeRuleHelper(partition string, namespace string, rule string) string {
+	namespacePart := makeNestedHelper("namespace", namespace, rule)
+	partitionPart := makeNestedHelper("partition", partition, namespacePart)
+	return partitionPart
+}
+
+func makeACLRule(partition, namespace, resource, permission string) string {
+	body := fmt.Sprintf("%s = \"%s\"", resource, permission)
+	return makeRuleHelper(partition, namespace, body)
+}
+
+func makeAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPartitions []string, testNamespaces []string) (map[string]map[string]*structs.ACLToken, map[string]map[string]*structs.ACLToken) {
 	writeTokenMap := map[string]map[string]*structs.ACLToken{}
 	readTokenMap := map[string]map[string]*structs.ACLToken{}
 	for _, ap := range testPartitions {
@@ -197,14 +213,14 @@ func makeAccessTokenMatrix(t *testing.T, s *entACLEndpointServer, testPartitions
 		readTokenMap[ap] = map[string]*structs.ACLToken{}
 		for _, ns := range testNamespaces {
 			var rules string
-			rules = fmt.Sprintf("partition \"%s\" {namespace \"%s\" { acl = \"write\" }}", ap, ns)
+			rules = makeACLRule(ap, ns, "acl", "write")
 			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
-			rules = fmt.Sprintf("partition \"%s\" {namespace \"%s\" { acl = \"read\" }}", ap, ns)
+			rules = makeACLRule(ap, ns, "acl", "read")
 			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
@@ -215,7 +231,7 @@ func makeAccessTokenMatrix(t *testing.T, s *entACLEndpointServer, testPartitions
 	return readTokenMap, writeTokenMap
 }
 
-func makeTokenMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entACLEndpointServer) map[string]map[string]*structs.ACLToken {
+func makeTokenMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entTestEndpointServer) map[string]map[string]*structs.ACLToken {
 	targetPolicyMap := map[string]map[string]*structs.ACLToken{}
 	for _, ap := range testPartitions {
 		targetPolicyMap[ap] = map[string]*structs.ACLToken{}
@@ -231,7 +247,7 @@ func makeTokenMatrix(t *testing.T, testPartitions []string, testNamespaces []str
 	return targetPolicyMap
 }
 
-func makePolicyMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entACLEndpointServer) map[string]map[string]*structs.ACLPolicy {
+func makePolicyMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entTestEndpointServer) map[string]map[string]*structs.ACLPolicy {
 	targetPolicyMap := map[string]map[string]*structs.ACLPolicy{}
 	for _, ap := range testPartitions {
 		targetPolicyMap[ap] = map[string]*structs.ACLPolicy{}
@@ -248,7 +264,7 @@ func makePolicyMatrix(t *testing.T, testPartitions []string, testNamespaces []st
 	return targetPolicyMap
 }
 
-func makeRoleMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entACLEndpointServer) map[string]map[string]*structs.ACLRole {
+func makeRoleMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entTestEndpointServer) map[string]map[string]*structs.ACLRole {
 	targetRoleMap := map[string]map[string]*structs.ACLRole{}
 	for _, ap := range testPartitions {
 		targetRoleMap[ap] = map[string]*structs.ACLRole{}
@@ -264,7 +280,7 @@ func makeRoleMatrix(t *testing.T, testPartitions []string, testNamespaces []stri
 	return targetRoleMap
 }
 
-func makeAuthMethodMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entACLEndpointServer) map[string]map[string]*structs.ACLAuthMethod {
+func makeAuthMethodMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entTestEndpointServer) map[string]map[string]*structs.ACLAuthMethod {
 	targetMap := map[string]map[string]*structs.ACLAuthMethod{}
 	for _, ap := range testPartitions {
 		targetMap[ap] = map[string]*structs.ACLAuthMethod{}
@@ -280,7 +296,7 @@ func makeAuthMethodMatrix(t *testing.T, testPartitions []string, testNamespaces 
 	return targetMap
 }
 
-func makeBindingRuleMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entACLEndpointServer) map[string]map[string]*structs.ACLBindingRule {
+func makeBindingRuleMatrix(t *testing.T, testPartitions []string, testNamespaces []string, s *entTestEndpointServer) map[string]map[string]*structs.ACLBindingRule {
 	targetMap := map[string]map[string]*structs.ACLBindingRule{}
 	for _, ap := range testPartitions {
 		targetMap[ap] = map[string]*structs.ACLBindingRule{}
@@ -1220,7 +1236,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 	require.NoError(t, err)
 
 	alphaDefaultACLWrite, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
-		`partition "alpha" {namespace "default" { acl = "write" }}`,
+		makeACLRule("alpha", "default", "acl", "write"),
 		&structs.EnterpriseMeta{Namespace: "default", Partition: "alpha"})
 	require.NoError(t, err)
 
@@ -1335,7 +1351,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 		// Make a token with privs only in default..
 		writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
-			`partition  "default" {namespace "default" { acl = "write" }}`,
+			makeACLRule("default", "default", "acl", "write"),
 			&structs.EnterpriseMeta{Namespace: "default", Partition: "default"})
 		require.NoError(t, err)
 
@@ -1351,13 +1367,13 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			func(policy *structs.ACLPolicy) {
 				policy.Namespace = "default"
 				policy.Partition = "default"
-				policy.Rules = `partition "alpha" { namespace "default" { acl = "write"}}`
+				policy.Rules = makeACLRule("alpha", "default", "acl", "write")
 			})
 		require.NoError(t, err)
 		_ = policy1
 
 		alphaWriteToken, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1",
-			`partition "alpha" { acl = "write" }`)
+			makeACLRule("alpha", "", "acl", "write"))
 		require.NoError(t, err)
 		policy2_Id := alphaWriteToken.Policies[0].ID
 
@@ -1408,7 +1424,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 		// Make a token with privs only in default..
 		defaultWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
-			`partition  "default" {namespace "default" { acl = "write" }}`,
+			makeACLRule("default", "default", "acl", "write"),
 			&structs.EnterpriseMeta{Namespace: "default", Partition: "default"})
 		require.NoError(t, err)
 
@@ -1421,7 +1437,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 		// assume someone has write access to partition alpha and we learn their policy id (or name even)
 		alphaWriteToken, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1",
-			`partition "alpha" { acl = "write" }`)
+			makeACLRule("alpha", "", "acl", "write"))
 		require.NoError(t, err)
 		stolenPolicyName := alphaWriteToken.Policies[0].Name
 
@@ -1476,7 +1492,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 		// Make a token with privs only in beta..
 		betaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
-			`partition  "beta" {namespace "default" { acl = "write" }}`,
+			makeACLRule("beta", "default", "acl", "write"),
 			&structs.EnterpriseMeta{Partition: "beta", Namespace: "default"})
 		require.NoError(t, err)
 
@@ -1490,7 +1506,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		// assume someone has write access to partition alpha and we learn their policy id (or name even)
 		alphaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 			"dc1",
-			`partition "alpha" { acl = "write" }`,
+			makeACLRule("alpha", "", "acl", "write"),
 			&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 		)
 		require.NoError(t, err)
@@ -1819,7 +1835,7 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 	require.NoError(t, err)
 
 	alphaToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
-		`partition "alpha" {namespace "default" { acl = "write" }}`,
+		makeACLRule("alpha", "default", "acl", "write"),
 		&structs.EnterpriseMeta{Namespace: "default", Partition: "alpha"})
 
 	require.NoError(t, err)
@@ -2663,7 +2679,7 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 
 	alphaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace_prefix "" { acl = "write" }}`,
+		makeACLRule("alpha", "*", "acl", "write"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
@@ -3562,14 +3578,14 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 
 	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace_prefix "" { acl = "read" }}`,
+		makeACLRule("alpha", "*", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
 
-	alphaReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace "foo" { acl = "read" }}`,
+		makeACLRule("alpha", "foo", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 
@@ -3606,7 +3622,7 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 	t.Run("acl-filtered partition", func(t *testing.T) {
 		req := structs.ACLRoleListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: alphaReadToken.SecretID},
+			QueryOptions:   structs.QueryOptions{Token: alphaFooReadToken.SecretID},
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "*"},
 		}
 
@@ -4449,14 +4465,14 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 
 	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace_prefix "" { acl = "read" }}`,
+		makeACLRule("alpha", "*", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
 
-	alphaReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace "foo" { acl = "read" }}`,
+		makeACLRule("alpha", "foo", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
@@ -4494,7 +4510,7 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 	t.Run("acl-filtered partition", func(t *testing.T) {
 		req := structs.ACLAuthMethodListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: alphaReadToken.SecretID},
+			QueryOptions:   structs.QueryOptions{Token: alphaFooReadToken.SecretID},
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "*"},
 		}
 
@@ -5286,14 +5302,14 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 
 	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace_prefix "" { acl = "read" }}`,
+		makeACLRule("alpha", "*", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
 
-	alphaReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
 		"dc1",
-		`partition "alpha" {namespace "foo" { acl = "read" }}`,
+		makeACLRule("alpha", "foo", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 
@@ -5330,7 +5346,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	t.Run("acl-filtered partition", func(t *testing.T) {
 		req := structs.ACLBindingRuleListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: alphaReadToken.SecretID},
+			QueryOptions:   structs.QueryOptions{Token: alphaFooReadToken.SecretID},
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "*"},
 		}
 

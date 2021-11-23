@@ -275,6 +275,12 @@ func testACLServerWithConfig(t *testing.T, cb func(*Config), initReplicationToke
 	return dir, srv, codec
 }
 
+type entTestEndpointServer struct {
+	srv   *Server
+	codec rpc.ClientCodec
+	dir   string
+}
+
 func newServer(t *testing.T, c *Config) (*Server, error) {
 	// chain server up notification
 	oldNotify := c.NotifyListen
