@@ -210,7 +210,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 
 	// Check mappings were inserted
 	{
-		check, err := tx.First("session_checks", "session", sess.ID)
+		check, err := tx.First(tableSessionChecks, indexSession, Query{sess.ID, prodMeta})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -243,7 +243,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	checks, err := tx.Get("session_checks", "session", sess2.ID)
+	checks, err := tx.Get(tableSessionChecks, indexSession, Query{sess2.ID, prodMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -766,7 +766,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		check, err := tx.First("session_checks", "session", session1)
+		check, err := tx.First(tableSessionChecks, indexSession, Query{session1, entMeta})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -1372,7 +1372,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 
 	// Manually make sure the session checks mapping is clear.
 	tx := s.db.Txn(false)
-	mapping, err := tx.First("session_checks", "session", session.ID)
+	mapping, err := tx.First(tableSessionChecks, indexSession, Query{session.ID, entMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1464,7 +1464,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 
 	// Manually make sure the session checks mapping is clear.
 	tx := s.db.Txn(false)
-	mapping, err := tx.First("session_checks", "session", session.ID)
+	mapping, err := tx.First(tableSessionChecks, indexSession, Query{session.ID, entMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}

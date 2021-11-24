@@ -29,55 +29,54 @@ func sessionIndexer() indexerSingleWithPrefix {
 func nodeSessionsIndexer() indexerMulti {
 	return indexerMulti{
 		readIndex:       readIndex(indexWithEnterpriseIndexable(indexFromIDValueLowerCase)),
-		writeIndexMulti: writeIndexMulti(indexWithWildcardNamespace(indexFromNodeLowerCase)),
+		writeIndexMulti: writeIndexMulti(indexWithWildcardNamespace(indexNodeFromSession)),
 	}
 }
 
-// indexFromIDValue creates an index key from any struct that implements singleValueID
-func indexFromIDValueLowerCase(raw interface{}) ([]byte, error) {
-	e, ok := raw.(singleValueID)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T, does not implement singleValueID", raw)
+func nodeChecksIndexer() indexerSingle {
+	return indexerSingle{
+		readIndex:  indexWithEnterpriseIndexable(indexFromMultiValueID),
+		writeIndex: indexFromNodeCheckIDWithEnterpriseMeta,
 	}
-
-	v := strings.ToLower(e.IDValue())
-	if v == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	var b indexBuilder
-	b.String(v)
-	return b.Bytes(), nil
 }
 
-// indexFromIDValueLowerCase creates an index key from any struct that implements singleValueID
-func indexFromNodeLowerCase(raw interface{}) ([]byte, error) {
-	e, ok := raw.(*structs.Session)
+func idCheckIndexer() indexerSingle {
+	return indexerSingle{
+		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromNodeCheckIDSession),
+		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeCheckIDSession),
+	}
+}
+
+func sessionCheckIndexer() indexerSingle {
+	return indexerSingle{
+		readIndex:  indexFromQuery,
+		writeIndex: indexSessionCheckFromSession,
+	}
+}
+
+// indexFromNodeCheckIDWithEnterpriseMeta creates an index key from a sessionCheck structure
+func indexFromNodeCheckIDWithEnterpriseMeta(raw interface{}) ([]byte, error) {
+	e, ok := raw.(*sessionCheck)
 	if !ok {
 		return nil, fmt.Errorf("unexpected type %T, does not implement *structs.Session", raw)
 	}
+	// this is a special use case, we need to use the checkID enterprise meta to build the index.
+	return indexWithEnterpriseIndexable(func(i interface{}) ([]byte, error) {
+		var b indexBuilder
+		v := strings.ToLower(e.Node)
+		if v == "" {
+			return nil, errMissingValueForIndex
+		}
+		b.String(v)
 
-	v := strings.ToLower(e.Node)
-	if v == "" {
-		return nil, errMissingValueForIndex
-	}
-	var b indexBuilder
+		v = strings.ToLower(string(e.CheckID.ID))
+		if v == "" {
+			return nil, errMissingValueForIndex
+		}
+		b.String(v)
 
-	b.String(v)
-	return b.Bytes(), nil
-}
-
-func nodeChecksIndexer() *memdb.CompoundIndex {
-	return &memdb.CompoundIndex{
-		Indexes: []memdb.Indexer{
-			&CheckNamespaceIndex{},
-			&memdb.StringFieldIndex{
-				Field:     "Node",
-				Lowercase: true,
-			},
-			&CheckIDIndex{},
-		},
-	}
+		return b.Bytes(), nil
+	})(e.CheckID)
 }
 
 func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64) error {
@@ -121,7 +120,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
 		}
-		if err := tx.Insert("session_checks", mapping); err != nil {
+		if err := tx.Insert(tableSessionChecks, mapping); err != nil {
 			return fmt.Errorf("failed inserting session check mapping: %s", err)
 		}
 	}
@@ -137,7 +136,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
 		}
-		if err := tx.Insert("session_checks", mapping); err != nil {
+		if err := tx.Insert(tableSessionChecks, mapping); err != nil {
 			return fmt.Errorf("failed inserting session check mapping: %s", err)
 		}
 	}
@@ -153,12 +152,12 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(check.ID),
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: ns},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: ns, Partition: session.Partition},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
 		}
-		if err := tx.Insert("session_checks", mapping); err != nil {
+		if err := tx.Insert(tableSessionChecks, mapping); err != nil {
 			return fmt.Errorf("failed inserting session check mapping: %s", err)
 		}
 	}
