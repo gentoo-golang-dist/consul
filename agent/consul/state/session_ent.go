@@ -85,12 +85,17 @@ func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64)
 	}
 
 	// Update the indexes
-	err := tx.Insert(tableIndex, &IndexEntry{"sessions", idx})
+	err := tx.Insert(tableIndex, &IndexEntry{tableSessions, idx})
 	if err != nil {
 		return fmt.Errorf("failed updating sessions index: %v", err)
 	}
 
-	err = tx.Insert(tableIndex, &IndexEntry{sessionNamespaceIndexName(session.Namespace), idx})
+	err = tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableSessions, session.PartitionOrDefault()), idx})
+	if err != nil {
+		return fmt.Errorf("failed updating sessions index: %v", err)
+	}
+
+	err = tx.Insert(tableIndex, &IndexEntry{partitionedAndNamespacedIndexEntryName(tableSessions, &session.EnterpriseMeta), idx})
 	if err != nil {
 		return fmt.Errorf("failed updating sessions index: %v", err)
 	}
@@ -165,18 +170,25 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 	// Update the indexes
 	// updateMax is used if restoring from a snapshot, since entries are not guaranteed to be restored in order
 	if updateMax {
-		if err := indexUpdateMaxTxn(tx, idx, "sessions"); err != nil {
+		if err := indexUpdateMaxTxn(tx, idx, tableSessions); err != nil {
 			return fmt.Errorf("failed updating sessions index: %v", err)
 		}
-		if err := indexUpdateMaxTxn(tx, idx, sessionNamespaceIndexName(session.Namespace)); err != nil {
+		if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableSessions, session.PartitionOrDefault())); err != nil {
+			return fmt.Errorf("failed updating sessions index: %v", err)
+		}
+		if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableSessions, &session.EnterpriseMeta)); err != nil {
 			return fmt.Errorf("failed updating namespaced sessions index: %v", err)
 		}
 	} else {
-		if err := tx.Insert(tableIndex, &IndexEntry{"sessions", idx}); err != nil {
+		if err := tx.Insert(tableIndex, &IndexEntry{tableSessions, idx}); err != nil {
 			return fmt.Errorf("failed updating sessions index: %v", err)
 		}
 
-		entry := IndexEntry{sessionNamespaceIndexName(session.Namespace), idx}
+		if err := tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableSessions, session.PartitionOrDefault()), idx}); err != nil {
+			return fmt.Errorf("failed updating sessions index: %v", err)
+		}
+
+		entry := IndexEntry{partitionedAndNamespacedIndexEntryName(tableSessions, &session.EnterpriseMeta), idx}
 		if err := tx.Insert(tableIndex, &entry); err != nil {
 			return fmt.Errorf("failed updating namespaced sessions index: %v", err)
 		}
@@ -207,19 +219,6 @@ func nodeSessionsTxn(tx ReadTxn,
 		result = append(result, session.(*structs.Session))
 	}
 	return result, nil
-}
-
-func sessionMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
-	ns := entMeta.NamespaceOrDefault()
-
-	if ns == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, "sessions")
-	}
-	return maxIndexTxn(tx, sessionNamespaceIndexName(ns))
-}
-
-func sessionNamespaceIndexName(ns string) string {
-	return fmt.Sprintf("sessions.%s", ns)
 }
 
 func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
@@ -378,7 +377,13 @@ func (s *Store) SessionList(ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) 
 	defer tx.Abort()
 
 	// Get the table index.
-	idx := sessionMaxIndex(tx, entMeta)
+	ns := entMeta.NamespaceOrDefault()
+	var idx uint64
+	if ns == pbnamespace.WildcardName {
+		idx = maxIndexTxn(tx, partitionedIndexEntryName(tableSessions, entMeta.PartitionOrDefault()))
+	} else {
+		idx = maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableSessions, entMeta))
+	}
 
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -400,4 +405,15 @@ func (s *Store) SessionList(ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) 
 	}
 
 	return idx, result, nil
+}
+
+func maxIndexTxnSessions(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) uint64 {
+	var idx uint64
+	ns := entMeta.NamespaceOrDefault()
+	if ns == pbnamespace.WildcardName {
+		idx = maxIndexTxn(tx, partitionedIndexEntryName(tableSessions, entMeta.PartitionOrDefault()))
+	} else {
+		idx = maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableSessions, entMeta))
+	}
+	return idx
 }
