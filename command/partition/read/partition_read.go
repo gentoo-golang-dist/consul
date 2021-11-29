@@ -82,16 +82,16 @@ func (c *cmd) Help() string {
 
 const (
 	help = `
-Usage: consul admin-partition read [options] <admin partition name>
+Usage: consul partition read [options] <admin partition name>
 
   Reads the admin partition specified by the given name and output it.
 
   Example:
 
-    $ consul admin-partition read partition1
+    $ consul partition read partition1
 
   JSON Output:
 
-    $ consul admin-partition read -format json partition1
+    $ consul partition read -format json partition1
 `
 )

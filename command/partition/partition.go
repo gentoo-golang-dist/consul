@@ -28,7 +28,7 @@ func (c *cmd) Help() string {
 
 const synopsis = "Interact with Consul Enterprise admin partitions"
 const help = `
-Usage: consul admin-partition <subcommand> [options] [args]
+Usage: consul partition <subcommand> [options] [args]
 
   This command has subcommands for interacting with Consul Enterprise
   admin partitions. Here are some simple examples. More detailed
@@ -36,27 +36,27 @@ Usage: consul admin-partition <subcommand> [options] [args]
 
   Create an admin partition
   
-    $ consul admin-partition create -name team1
+    $ consul partition create -name team1
   
   Create or Update an admin partition from its full definition:
 
-    $ consul admin-partition write part1
+    $ consul partition write part1
 
   Read an admin partition:
 
-    $ consul admin-partition read ns1
+    $ consul partition read ns1
 
   List all admin partitions:
 
-    $ consul admin-partition list
+    $ consul partition list
     
   Update an admin partition
     
-    $ consul admin-partition update -name team1 -description "first admin-partition"
+    $ consul partition update -name team1 -description "first partition"
 
   Delete an admin partition:
 
-    $ consul admin-partition delete ns1
+    $ consul partition delete ns1
 
   For more examples, ask for subcommand help or view the documentation.
 `

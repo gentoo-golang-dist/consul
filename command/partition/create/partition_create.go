@@ -103,13 +103,13 @@ func (c *cmd) Help() string {
 
 const (
 	help = `
-Usage: consul admin-partition create -name <admin partition name> [options]
+Usage: consul partition create -name <admin partition name> [options]
 
   Request an admin partition to be created. Construction of the admin partition
   definition is handled by this command from the CLI arguments.
 
   Example:
 
-    $ consul admin-partition create -name partition1 -description "first admin partition"
+    $ consul partition create -name partition1 -description "first admin partition"
 `
 )
