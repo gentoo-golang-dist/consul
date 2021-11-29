@@ -339,6 +339,23 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 		require.Equal(t, nsToken, resp.Token)
 	})
 
+	t.Run("wildcard-partition-token", func(t *testing.T) {
+		req := structs.ACLTokenGetRequest{
+			Datacenter:     "dc1",
+			TokenID:        nsToken.AccessorID,
+			TokenIDType:    structs.ACLTokenAccessor,
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "*", Namespace: "default"},
+		}
+
+		resp := structs.ACLTokenResponse{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Wildcards are not allowed")
+		require.Nil(t, resp.Token)
+	})
+
 	t.Run("infer-namespace", func(t *testing.T) {
 		req := structs.ACLTokenGetRequest{
 			Datacenter:   "dc1",

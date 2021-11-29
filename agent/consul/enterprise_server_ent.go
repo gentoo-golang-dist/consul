@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hashicorp/consul/acl"
 	"net"
 	"strings"
 	"sync"
@@ -349,6 +350,9 @@ func (s *Server) revokeEnterpriseLeadership() error {
 }
 
 func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
+	if entMeta.PartitionOrDefault() == pbpartition.WildcardName {
+		return acl.ErrPartitionWildCardDisallowed
+	}
 	if entMeta.NamespaceOrDefault() != pbnamespace.DefaultName && entMeta.NamespaceOrDefault() != pbnamespace.WildcardName {
 		if err := s.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true); err != nil && write {
 			return err
