@@ -91,7 +91,7 @@ func (s *Service) Read(
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "read"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "read"}, time.Now())
 
 	// all partition names are case-insensitive so coerce to lower case
 	partitionName := strings.ToLower(req.Name)
@@ -137,7 +137,7 @@ func (s *Service) Write(
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "write"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "write"}, time.Now())
 
 	if !s.Backend.InPrimaryDatacenter() {
 		return nil, errNotPrimaryDC
@@ -208,7 +208,7 @@ func (s *Service) Delete(
 		return &types.Empty{}, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "delete"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "delete"}, time.Now())
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
@@ -266,7 +266,7 @@ func (s *Service) List(
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "list"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "list"}, time.Now())
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
