@@ -183,12 +183,15 @@ func makePartitionMatrix(t *testing.T, s *entTestEndpointServer, partitions []st
 	}
 }
 
+// Make a nested rule segment. If the value contains an *, we make a
+// prefix rule instead, with the part before the * as the prefix.
 func makeNestedHelper(name, value, body string) string {
-	switch value {
-	case "":
+	switch {
+	case value == "":
 		return body
-	case "*":
-		return fmt.Sprintf("%s_prefix \"\" { %s }", name, body)
+	case strings.ContainsRune(value, '*'):
+		prefixValue := strings.Split(value, "*")
+		return fmt.Sprintf("%s_prefix \"%s\" { %s }", name, prefixValue[0], body)
 	default:
 		return fmt.Sprintf("%s \"%s\" { %s }", name, value, body)
 	}

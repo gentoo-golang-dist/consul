@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"fmt"
 	"os"
 	"testing"
 
@@ -16,6 +17,89 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 )
+
+func makeResourceName(prefix, ap, ns string) string {
+	return fmt.Sprintf("%s-%s-%s", prefix, ap, ns)
+}
+
+func makeServiceRuleHelper(partition string, namespace string, resource, resourceName, rule string) string {
+	resourcePart := makeNestedHelper(resource, resourceName, rule)
+	namespacePart := makeNestedHelper("namespace", namespace, resourcePart)
+	partitionPart := makeNestedHelper("partition", partition, namespacePart)
+	return partitionPart
+}
+
+func makeConfigAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPartitions []string, testNamespaces []string, resource, prefix string) (map[string]map[string]*structs.ACLToken, map[string]map[string]*structs.ACLToken) {
+	writeTokenMap := map[string]map[string]*structs.ACLToken{}
+	readTokenMap := map[string]map[string]*structs.ACLToken{}
+	for _, ap := range testPartitions {
+		writeTokenMap[ap] = map[string]*structs.ACLToken{}
+		readTokenMap[ap] = map[string]*structs.ACLToken{}
+		for _, ns := range testNamespaces {
+			var rules string
+			resourceName := makeResourceName(prefix, ap, ns)
+			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"write\"")
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+				rules,
+				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+			require.NoError(t, err)
+			writeTokenMap[ap][ns] = writeToken
+
+			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"read\"")
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+				rules,
+				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+			require.NoError(t, err)
+			readTokenMap[ap][ns] = readToken
+		}
+	}
+	return readTokenMap, writeTokenMap
+}
+
+func makeConfigPrefixAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPartitions []string, testNamespaces []string, resource, prefix string) (map[string]map[string]*structs.ACLToken, map[string]map[string]*structs.ACLToken) {
+	writeTokenMap := map[string]map[string]*structs.ACLToken{}
+	readTokenMap := map[string]map[string]*structs.ACLToken{}
+	for _, ap := range testPartitions {
+		writeTokenMap[ap] = map[string]*structs.ACLToken{}
+		readTokenMap[ap] = map[string]*structs.ACLToken{}
+		for _, ns := range testNamespaces {
+			var rules string
+			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"write\"")
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+				rules,
+				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+			require.NoError(t, err)
+			writeTokenMap[ap][ns] = writeToken
+
+			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"read\"")
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+				rules,
+				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+			require.NoError(t, err)
+			readTokenMap[ap][ns] = readToken
+		}
+	}
+	return readTokenMap, writeTokenMap
+}
+
+func makeServiceConfigEntry(t *testing.T, s *entTestEndpointServer, name string, partition string, namespace string) {
+	// Write to default and partition ns, where our token is valid
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           name,
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: namespace},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		out := false
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+}
 
 func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 	if testing.Short() {
@@ -87,6 +171,94 @@ func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 	require.Equal(t, "foo", serviceConf.Name)
 	require.Equal(t, "", serviceConf.Protocol)
 	require.Equal(t, structs.ServiceDefaults, serviceConf.Kind)
+}
+
+// This test, like the other _Partitioned tests in this file, use ServiceConfigEntry as a proxy for all the various
+// different resources under the theory that we test whether the *right* resource is applied to an object elsewhere, and the
+// rule evaluation logic is covered in unit tests and the ACL endpoints. What is remaining to do here is get coverage
+// on the partition specific changes that aren't covered by those. And that logic is pretty much uniformly making the same
+// CanRead, etc calls no matter what the actual object.
+// Otherwise the permutation space rapidly becomes untenably large.
+func TestConfigEntry_Apply_ACLDeny_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
+	_, writeTokenMap := makeConfigAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "write-test")
+
+	defaultMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
+	otherPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+
+	// Try to write to default ap/ns, where our token is valid
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "write-test-default-default",
+				EnterpriseMeta: *defaultMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		out := false
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Try a write to a different ap using default token
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: otherPartMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		out := false
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Try a write to the default ap using different token
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           "foo",
+				EnterpriseMeta: *defaultMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: writeTokenMap[otherPartMeta.Partition][otherPartMeta.Namespace].SecretID},
+		}
+		out := false
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Getting the original entry from the default namespace should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "write-test-default-default",
+			Datacenter:     "dc1",
+			EnterpriseMeta: *defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
 }
 
 func TestConfigEntry_Apply_ACLDeny_Namespaced(t *testing.T) {
@@ -216,6 +388,56 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 	require.True(ok)
 	require.Equal("foo", serviceConf.Name)
 	require.Equal(structs.ServiceDefaults, serviceConf.Kind)
+}
+
+func TestConfigEntry_Get_ACLDeny_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
+	readTokenMap, _ := makeConfigAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "GetACLDeny")
+
+	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	otherPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+
+	serviceName := makeResourceName("GetACLDeny", "default", "default")
+	makeServiceConfigEntry(t, s, serviceName, "default", "default")
+
+	// Getting that entry from the default namespace should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           serviceName,
+			Datacenter:     "dc1",
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Get with a partition different in request should fail
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "write-test-default-default",
+			Datacenter:     "dc1",
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap[otherPartMeta.Partition][otherPartMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v, %v", err, out.Entry)
+		}
+	}
 }
 
 func TestConfigEntry_Get_ACLDeny_Namespaced(t *testing.T) {
@@ -399,6 +621,60 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 		expected.Kind = structs.ServiceDefaults
 		expected.QueryMeta = out.QueryMeta
 		require.Equal(expected, out)
+	}
+}
+
+func TestConfigEntry_List_ACLDeny_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
+	readTokenMap, _ := makeConfigPrefixAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "*")
+
+	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	alphaPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+
+	makeServiceConfigEntry(t, s, "foo", "default", "default")
+	makeServiceConfigEntry(t, s, "bar", "default", "default")
+	makeServiceConfigEntry(t, s, "baz", "alpha", "default")
+
+	// Listing entries in the default partition should succeed.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
+		}
+		var out structs.IndexedConfigEntries
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.List", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+		require.Len(t, out.Entries, 2)
+		require.Equal(t, "bar", out.Entries[0].GetName())
+		require.Equal(t, "foo", out.Entries[1].GetName())
+
+	}
+
+	// List with alpha partition should return only one think
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           "foo",
+			Datacenter:     "dc1",
+			EnterpriseMeta: alphaPartMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap["alpha"]["default"].SecretID},
+		}
+		var out structs.IndexedConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.List", &args, &out))
+		require.Len(t, out.Entries, 1)
+		require.Equal(t, "baz", out.Entries[0].GetName())
 	}
 }
 
@@ -605,6 +881,67 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 	}
 }
 
+func TestConfigEntry_ListAll_ACLDeny_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	s := newEntACLEndpointServer(t)
+	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
+	readTokenMap, _ := makeConfigPrefixAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "*")
+
+	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	alphaPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+
+	makeServiceConfigEntry(t, s, "foo", "default", "default")
+	makeServiceConfigEntry(t, s, "bar", "default", "default")
+	makeServiceConfigEntry(t, s, "baz", "alpha", "default")
+
+	// Listing entries in the default partition should succeed.
+	{
+		args := structs.ConfigEntryListAllRequest{
+			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
+		}
+		var out structs.IndexedGenericConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.ListAll", &args, &out))
+		require.Len(t, out.Entries, 2)
+		require.Equal(t, "bar", out.Entries[0].GetName())
+		require.Equal(t, "foo", out.Entries[1].GetName())
+	}
+
+	// listings should be filtered by permissions
+	{
+		args := structs.ConfigEntryListAllRequest{
+			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap["alpha"]["default"].SecretID},
+		}
+		var out structs.IndexedGenericConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.ListAll", &args, &out))
+		require.Len(t, out.Entries, 0)
+	}
+
+	// Listing entries using the wildcard should only return foo/bar
+	{
+		args := structs.ConfigEntryListAllRequest{
+			Datacenter:     "dc1",
+			Kinds:          structs.AllConfigEntryKinds,
+			EnterpriseMeta: alphaPartMeta,
+			QueryOptions:   structs.QueryOptions{Token: readTokenMap["alpha"]["default"].SecretID},
+		}
+		var out structs.IndexedGenericConfigEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.ListAll", &args, &out))
+		require.Len(t, out.Entries, 1)
+		require.Equal(t, "baz", out.Entries[0].GetName())
+	}
+}
+
 func TestConfigEntry_ListAll_ACLDeny_Namespaced(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -762,6 +1099,93 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 	require.Nil(t, existing)
 }
 
+func TestConfigEntry_Delete_ACLDeny_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	s := newEntACLEndpointServer(t)
+	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
+	_, writeTokenMap := makeConfigAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "DeleteACLDeny")
+
+	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	defaultServiceName := makeResourceName("DeleteACLDeny", "default", "default")
+	makeServiceConfigEntry(t, s, defaultServiceName, "default", "default")
+
+	alphaPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+	alphaServiceName := makeResourceName("DeleteACLDeny", "alpha", "default")
+	makeServiceConfigEntry(t, s, alphaServiceName, "alpha", "default")
+
+	// A delete on the entry from another partition should fail.
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           defaultServiceName,
+				EnterpriseMeta: defaultMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: writeTokenMap[alphaPartMeta.Partition][alphaPartMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryDeleteResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Delete", &args, &out)
+		if !acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// The original entry should still be present.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           defaultServiceName,
+			Datacenter:     "dc1",
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+		require.NotNil(t, out.Entry)
+	}
+
+	// Delete the original entry.
+	{
+		args := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceConfigEntry{
+				Name:           defaultServiceName,
+				EnterpriseMeta: defaultMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryDeleteResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Delete", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// The original entry should be gone.
+	{
+		args := structs.ConfigEntryQuery{
+			Kind:           structs.ServiceDefaults,
+			Name:           defaultServiceName,
+			Datacenter:     "dc1",
+			EnterpriseMeta: defaultMeta,
+			QueryOptions:   structs.QueryOptions{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
+		}
+		var out structs.ConfigEntryResponse
+		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
+		if acl.IsErrPermissionDenied(err) {
+			t.Fatalf("err: %v", err)
+		}
+		require.Nil(t, out.Entry)
+	}
+}
+
 func TestConfigEntry_Delete_ACLDeny_Namespaced(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -882,6 +1306,79 @@ namespace "default" {
 		}
 		require.Nil(t, out.Entry)
 	}
+}
+
+func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	require := require.New(t)
+
+	s := newEntACLEndpointServer(t)
+	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
+	readTokenMap, _ := makeConfigPrefixAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "*")
+
+	// Create dummy proxy/service configs in the state store to look up.
+	state := s.srv.fsm.State()
+	require.NoError(state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+		Kind: structs.ProxyDefaults,
+		Name: structs.ProxyConfigGlobal,
+		Config: map[string]interface{}{
+			"foo": 1,
+		},
+	}))
+	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
+		Kind:     structs.ServiceDefaults,
+		Name:     "foo",
+		Protocol: "http",
+	}))
+	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "bar",
+		Protocol:       "http",
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha"},
+	}))
+	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "baz",
+		Protocol:       "grpc",
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha"},
+	}))
+
+	// Make a service request with one upstream in the namespace and one upstream outside it.
+	args := structs.ServiceConfigRequest{
+		Name:           "bar",
+		Datacenter:     s.srv.config.Datacenter,
+		Upstreams:      []string{"foo", "baz"},
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
+	}
+	var out structs.ServiceConfigResponse
+	require.NoError(msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
+
+	expected := structs.ServiceConfigResponse{
+		ProxyConfig: map[string]interface{}{
+			"foo": int64(1),
+		},
+		UpstreamConfigs: map[string]map[string]interface{}{
+			"foo": {
+				"protocol": "http",
+			},
+		},
+		// Don't know what this is deterministically
+		QueryMeta: out.QueryMeta,
+	}
+	require.Equal(expected, out)
+
+	// Check the generated proxy config against the one from proxy-defaults.
+	_, entry, err := s.srv.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
+	require.NoError(err)
+	require.NotNil(entry)
+	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
+	require.True(ok)
+	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
 }
 
 func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
