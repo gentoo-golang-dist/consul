@@ -798,6 +798,12 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 	}
 
+	if latestVIP != nil {
+		if err := tx.Delete(tableFreeVirtualIPs, latestVIP); err != nil {
+			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
+		}
+	}
+
 	// Increment the next virtual IP by 1 if there aren't any freed IPs to draw from.
 	newEntry := FreeVirtualIP{
 		IP:        latest.IP,
@@ -819,12 +825,6 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 
 		if err := tx.Insert(tableFreeVirtualIPs, newEntry); err != nil {
-			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
-		}
-	}
-
-	if latestVIP != nil {
-		if err := tx.Delete(tableFreeVirtualIPs, latestVIP); err != nil {
 			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
 		}
 	}

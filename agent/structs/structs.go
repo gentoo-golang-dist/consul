@@ -127,7 +127,7 @@ const (
 	ServiceMaintPrefix = "_service_maintenance:"
 
 	// The meta key prefix reserved for Consul's internal use
-	metaKeyReservedPrefix = "consul-"
+	MetaKeyReservedPrefix = "consul-"
 
 	// metaMaxKeyPairs is maximum number of metadata key pairs allowed to be registered
 	metaMaxKeyPairs = 64
@@ -850,9 +850,9 @@ func validateMetaPair(key, value string, allowConsulPrefix bool, allowedConsulKe
 	if len(key) > metaKeyMaxLength {
 		return fmt.Errorf("Key is too long (limit: %d characters)", metaKeyMaxLength)
 	}
-	if strings.HasPrefix(key, metaKeyReservedPrefix) {
+	if strings.HasPrefix(key, MetaKeyReservedPrefix) {
 		if _, ok := allowedConsulKeys[key]; !allowConsulPrefix && !ok {
-			return fmt.Errorf("Key prefix '%s' is reserved for internal use", metaKeyReservedPrefix)
+			return fmt.Errorf("Key prefix '%s' is reserved for internal use", MetaKeyReservedPrefix)
 		}
 	}
 	if len(value) > metaValueMaxLength {
