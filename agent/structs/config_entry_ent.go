@@ -48,3 +48,7 @@ func validateInnerEnterpriseMeta(inner, outer *EnterpriseMeta) error {
 
 	return nil
 }
+
+func requireEnterprise(_ string) error {
+	return nil
+}
