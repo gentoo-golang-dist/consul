@@ -710,16 +710,21 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 		return fmt.Errorf("failed updating gateway mapping: %s", err)
 	}
 	// Update upstream/downstream mappings if it's a connect service
-	if svc.Kind == structs.ServiceKindConnectProxy {
+	if svc.Kind == structs.ServiceKindConnectProxy || svc.Connect.Native {
 		if err = updateMeshTopology(tx, idx, node, svc, existing); err != nil {
 			return fmt.Errorf("failed updating upstream/downstream association")
 		}
-	}
 
-	// Update the virtual IP for the service
-	sn := structs.ServiceName{Name: svc.Service, EnterpriseMeta: svc.EnterpriseMeta}
-	if err := assignServiceVirtualIP(tx, sn); err != nil {
-		return fmt.Errorf("failed updating virtual IP: %s", err)
+		// Update the virtual IP for the service
+		sn := structs.ServiceName{Name: svc.Service, EnterpriseMeta: svc.EnterpriseMeta}
+		vip, err := assignServiceVirtualIP(tx, sn)
+		if err != nil {
+			return fmt.Errorf("failed updating virtual IP: %s", err)
+		}
+		if svc.TaggedAddresses == nil {
+			svc.TaggedAddresses = make(map[string]structs.ServiceAddress)
+		}
+		svc.TaggedAddresses[structs.TaggedAddressVirtualIP] = structs.ServiceAddress{Address: vip, Port: svc.Port}
 	}
 
 	// Create the service node entry and populate the indexes. Note that
@@ -762,56 +767,77 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 
 // assignServiceVirtualIP assigns a virtual IP to the target service and updates
 // the global virtual IP counter if necessary.
-func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) error {
+func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error) {
 	serviceVIP, err := tx.First(tableServiceVirtualIPs, indexID, sn)
 	if err != nil {
-		return fmt.Errorf("failed service virtual IP lookup: %s", err)
+		return "", fmt.Errorf("failed service virtual IP lookup: %s", err)
 	}
 
 	// Service already has a virtual IP assigned, nothing to do.
 	if serviceVIP != nil {
-		return nil
+		return serviceVIP.(ServiceVirtualIP).IP.String(), nil
 	}
 
-	latestVIP, err := tx.First(tableVirtualIPIndex, "id")
+	// Get the next available virtual IP, drawing from any freed from deleted services
+	// first and then falling back to the global counter if none are available.
+	latestVIP, err := tx.First(tableFreeVirtualIPs, indexCounterOnly, false)
 	if err != nil {
-		return fmt.Errorf("failed virtual IP index lookup: %s", err)
+		return "", fmt.Errorf("failed virtual IP index lookup: %s", err)
 	}
-	latest, ok := latestVIP.(net.IP)
+	if latestVIP == nil {
+		latestVIP, err = tx.First(tableFreeVirtualIPs, indexCounterOnly, true)
+		if err != nil {
+			return "", fmt.Errorf("failed virtual IP index lookup: %s", err)
+		}
+	}
+	latest, ok := latestVIP.(FreeVirtualIP)
 	if !ok {
-		latest = initialVirtualIP
-	}
-
-	// Increment the current VIP index by 1.
-	vip := make(net.IP, len(latest))
-	copy(vip, latest)
-	for i := len(vip) - 1; i >= 0; i-- {
-		vip[i]++
-		if vip[i] != 0 {
-			break
+		latest = FreeVirtualIP{
+			IP:        initialVirtualIP,
+			IsCounter: true,
 		}
 	}
 
-	// Roll back over to the initial index if we are about to overflow.
-	// todo: how to handle this?
-	if vip.Equal(net.IP{255, 255, 255, 255}) {
-		vip = initialVirtualIP
+	// Increment the next virtual IP by 1 if there aren't any freed IPs to draw from.
+	newEntry := FreeVirtualIP{
+		IP:        latest.IP,
+		IsCounter: latest.IsCounter,
+	}
+	if latest.IsCounter {
+		newEntry.IP = make(net.IP, len(latest.IP))
+		copy(newEntry.IP, latest.IP)
+		for i := len(newEntry.IP) - 1; i >= 0; i-- {
+			newEntry.IP[i]++
+			if newEntry.IP[i] != 0 {
+				break
+			}
+		}
+
+		// Out of virtual IPs, fail registration.
+		if newEntry.IP.Equal(net.IP{0, 0, 0, 0}) {
+			return "", fmt.Errorf("cannot allocate any more unique service virtual IPs")
+		}
+
+		if err := tx.Insert(tableFreeVirtualIPs, newEntry); err != nil {
+			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
+		}
 	}
 
-	if err := tx.Insert(tableVirtualIPIndex, vip); err != nil {
-		return fmt.Errorf("failed updating virtual IP index")
+	if latestVIP != nil {
+		if err := tx.Delete(tableFreeVirtualIPs, latestVIP); err != nil {
+			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
+		}
 	}
 
 	assignedVIP := ServiceVirtualIP{
 		Service: sn,
-		IP:      vip,
+		IP:      newEntry.IP,
 	}
-
 	if err := tx.Insert(tableServiceVirtualIPs, assignedVIP); err != nil {
-		return fmt.Errorf("failed inserting service virtual IP entry: %s", err)
+		return "", fmt.Errorf("failed inserting service virtual IP entry: %s", err)
 	}
 
-	return nil
+	return assignedVIP.IP.String(), nil
 }
 
 // Services returns all services along with a list of associated tags.
@@ -1578,9 +1604,38 @@ func (s *Store) deleteServiceTxn(tx WriteTxn, idx uint64, nodeName, serviceID st
 			if err := cleanupGatewayWildcards(tx, idx, svc); err != nil {
 				return fmt.Errorf("failed to clean up gateway-service associations for %q: %v", name.String(), err)
 			}
+			if err := freeServiceVirtualIP(tx, svc.ServiceName, entMeta); err != nil {
+				return fmt.Errorf("failed to clean up virtual IP for %q: %v", name.String(), err)
+			}
 		}
 	} else {
 		return fmt.Errorf("Could not find any service %s: %s", svc.ServiceName, err)
+	}
+
+	return nil
+}
+
+// freeServiceVirtualIP is used to free a virtual IP for a service after the last instance
+// is removed.
+func freeServiceVirtualIP(tx WriteTxn, svc string, entMeta *structs.EnterpriseMeta) error {
+	sn := structs.NewServiceName(svc, entMeta)
+	serviceVIP, err := tx.First(tableServiceVirtualIPs, indexID, sn)
+	if err != nil {
+		return fmt.Errorf("failed service virtual IP lookup: %s", err)
+	}
+	// Service has no virtual IP assigned, nothing to do.
+	if serviceVIP == nil {
+		return nil
+	}
+
+	// Delete the service virtual IP and add it to the freed IPs list.
+	if err := tx.Delete(tableServiceVirtualIPs, serviceVIP); err != nil {
+		return fmt.Errorf("failed updating freed virtual IP table: %v", err)
+	}
+
+	newEntry := FreeVirtualIP{IP: serviceVIP.(ServiceVirtualIP).IP}
+	if err := tx.Insert(tableFreeVirtualIPs, newEntry); err != nil {
+		return fmt.Errorf("failed updating freed virtual IP table: %v", err)
 	}
 
 	return nil

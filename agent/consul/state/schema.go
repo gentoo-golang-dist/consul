@@ -39,7 +39,7 @@ func newDBSchema() *memdb.DBSchema {
 		tokensTableSchema,
 		tombstonesTableSchema,
 		usageTableSchema,
-		virtualIPIndexTableSchema,
+		freeVirtualIPTableSchema,
 	)
 	withEnterpriseSchema(db)
 	return db

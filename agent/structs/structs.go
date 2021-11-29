@@ -148,6 +148,9 @@ const (
 	// MetaExternalSource is the metadata key used when a resource is managed by a source outside Consul like nomad/k8s
 	MetaExternalSource = "external-source"
 
+	// TaggedAddressVirtualIP is the key used to store the virtual IP of a tagged address.
+	TaggedAddressVirtualIP = "consul-virtual"
+
 	// MaxLockDelay provides a maximum LockDelay value for
 	// a session. Any value above this will not be respected.
 	MaxLockDelay = 60 * time.Second

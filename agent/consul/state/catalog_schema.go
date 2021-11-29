@@ -18,7 +18,7 @@ const (
 	tableGatewayServices   = "gateway-services"
 	tableMeshTopology      = "mesh-topology"
 	tableServiceVirtualIPs = "service-virtual-ips"
-	tableVirtualIPIndex    = "virtual-ip-index"
+	tableFreeVirtualIPs    = "free-virtual-ips"
 
 	indexID          = "id"
 	indexService     = "service"
@@ -33,6 +33,7 @@ const (
 	indexGateway     = "gateway"
 	indexUUID        = "uuid"
 	indexMeta        = "meta"
+	indexCounterOnly = "counter"
 )
 
 // nodesTableSchema returns a new table schema used for storing struct.Node.
@@ -623,18 +624,34 @@ func serviceVirtualIPTableSchema() *memdb.TableSchema {
 	}
 }
 
-func virtualIPIndexTableSchema() *memdb.TableSchema {
+type FreeVirtualIP struct {
+	IP        net.IP
+	IsCounter bool
+}
+
+func freeVirtualIPTableSchema() *memdb.TableSchema {
 	return &memdb.TableSchema{
-		Name: tableVirtualIPIndex,
+		Name: tableFreeVirtualIPs,
 		Indexes: map[string]*memdb.IndexSchema{
-			// This table only stores one row, so this just ignores the ID field
-			// and always overwrites the same object.
-			"id": {
-				Name:         "id",
-				AllowMissing: true,
+			indexID: {
+				Name:         indexID,
+				AllowMissing: false,
 				Unique:       true,
+				Indexer: &memdb.StringFieldIndex{
+					Field: "IP",
+				},
+			},
+			indexCounterOnly: {
+				Name:         indexCounterOnly,
+				AllowMissing: false,
+				Unique:       false,
 				Indexer: &memdb.ConditionalIndex{
-					Conditional: func(obj interface{}) (bool, error) { return true, nil },
+					Conditional: func(obj interface{}) (bool, error) {
+						if vip, ok := obj.(FreeVirtualIP); ok {
+							return vip.IsCounter, nil
+						}
+						return false, fmt.Errorf("object is not a virtual IP entry")
+					},
 				},
 			},
 		},

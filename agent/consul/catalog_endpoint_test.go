@@ -3925,6 +3925,9 @@ func TestCatalog_VirtualIPForService(t *testing.T) {
 		Address: "127.0.0.1",
 		Service: &structs.NodeService{
 			Service: "api",
+			Connect: structs.ServiceConnect{
+				Native: true,
+			},
 		},
 	}))
 
@@ -3934,5 +3937,5 @@ func TestCatalog_VirtualIPForService(t *testing.T) {
 	}
 	var out string
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.VirtualIPForService", &args, &out))
-	require.Equal(t, "240.0.0.2", out)
+	require.Equal(t, "240.0.0.1", out)
 }
