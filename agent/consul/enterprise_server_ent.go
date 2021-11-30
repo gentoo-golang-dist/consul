@@ -181,7 +181,7 @@ func (s *Server) startEnterprise() error {
 	go s.syncGossip()
 
 	// Start gossip partition syncing (enterprise only)
-	go s.syncPartitionGossip(&lib.StopChannelContext{StopCh: s.shutdownCh})
+	go s.syncLoopGossipPartitions(&lib.StopChannelContext{StopCh: s.shutdownCh})
 
 	// during a restart (not a reload) the license may be changed so we must
 	// send out the notification. We cannot rely on the license manager to trigger

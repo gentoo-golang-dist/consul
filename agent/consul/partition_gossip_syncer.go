@@ -14,15 +14,16 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/serf/serf"
 
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
-// syncPartitionGossip is a long-running goroutine that is responsible for watching
+// syncLoopGossipPartitions is a long-running goroutine that is responsible for watching
 // changes to the partitions in the state store and applying them to this server's
 // gossip multiplexed transport.
-func (s *Server) syncPartitionGossip(ctx context.Context) {
+func (s *Server) syncLoopGossipPartitions(ctx context.Context) {
 	retryLoopBackoff(ctx, func() error {
 		return s.syncGossipPartitionsAndBlock(ctx)
 	}, func(err error) {
@@ -39,6 +40,22 @@ func (s *Server) syncGossipPartitionsAndBlock(ctx context.Context) (xe error) {
 	ws.Add(state.AbandonCh())
 	ws.Add(s.shutdownCh)
 
+	err := s.syncGossipPartitions(ws, state)
+	if err != nil {
+		return err
+	}
+
+	// Block for any changes to the state store.
+	ws.WatchCtx(ctx)
+	return nil
+}
+
+// syncGossipPartitionsAndBlock syncs the current state store partitions with
+// the gossip network.
+// WARNING: This function is intended to be directly called in tests only and
+// must be concurrency safe. In production, syncLoopGossipPartitions will be
+// the sole caller of this function.
+func (s *Server) syncGossipPartitions(ws memdb.WatchSet, state *state.Store) (xe error) {
 	// NOTE: we don't have to use ListKnownPartitionsWithDefault here because
 	// the default gossip partition is pre-created and doesn't rely upon the
 	// syncer, so it's ok if this function returns nothing.
@@ -106,9 +123,6 @@ func (s *Server) syncGossipPartitionsAndBlock(ctx context.Context) (xe error) {
 
 		s.logger.Debug("Added serf partition to gossip network", "partition", name)
 	}
-
-	// Block for any changes to the state store.
-	ws.WatchCtx(ctx)
 	return nil
 }
 
