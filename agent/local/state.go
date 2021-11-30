@@ -1086,16 +1086,14 @@ func (l *State) updateSyncState() error {
 		// Merge any tagged addresses with the consul- prefix (set by the server)
 		// back into the local state.
 		if !reflect.DeepEqual(ls.Service.TaggedAddresses, rs.TaggedAddresses) {
-			newAddrs := make(map[string]structs.ServiceAddress)
-			for k, v := range ls.Service.TaggedAddresses {
-				newAddrs[k] = v
+			if ls.Service.TaggedAddresses == nil {
+				ls.Service.TaggedAddresses = make(map[string]structs.ServiceAddress)
 			}
 			for k, v := range rs.TaggedAddresses {
 				if strings.HasPrefix(k, structs.MetaKeyReservedPrefix) {
-					newAddrs[k] = v
+					ls.Service.TaggedAddresses[k] = v
 				}
 			}
-			ls.Service.TaggedAddresses = newAddrs
 		}
 		ls.InSync = ls.Service.IsSame(rs)
 	}

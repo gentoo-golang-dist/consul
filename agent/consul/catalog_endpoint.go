@@ -905,7 +905,6 @@ func (c *Catalog) VirtualIPForService(args *structs.ServiceSpecificRequest, repl
 		return acl.ErrPermissionDenied
 	}
 
-	// todo: Do we need blocking query support here?
 	state := c.srv.fsm.State()
 	*reply, err = state.VirtualIPForService(structs.NewServiceName(args.ServiceName, &args.EnterpriseMeta))
 	return err

@@ -375,6 +375,8 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 
 	// All the services should match
 	vips := make(map[string]struct{})
+	srv1.TaggedAddresses = nil
+	srv2.TaggedAddresses = nil
 	for id, serv := range services.NodeServices.Services {
 		serv.CreateIndex, serv.ModifyIndex = 0, 0
 		if serv.TaggedAddresses != nil {
@@ -382,17 +384,15 @@ func TestAgentAntiEntropy_Services_ConnectProxy(t *testing.T) {
 			assert.NotEmpty(serviceVIP)
 			vips[serviceVIP] = struct{}{}
 		}
+		serv.TaggedAddresses = nil
 		switch id {
 		case "mysql-proxy":
 			assert.Equal(srv1, serv)
 		case "redis-proxy":
-			srv2.TaggedAddresses = serv.TaggedAddresses
 			assert.Equal(srv2, serv)
 		case "web-proxy":
-			srv3.TaggedAddresses = serv.TaggedAddresses
 			assert.Equal(srv3, serv)
 		case "cache-proxy":
-			srv5.TaggedAddresses = serv.TaggedAddresses
 			assert.Equal(srv5, serv)
 		case structs.ConsulServiceID:
 			// ignore

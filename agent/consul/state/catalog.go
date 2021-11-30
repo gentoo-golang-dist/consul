@@ -75,11 +75,37 @@ func (s *Snapshot) Checks(node string, entMeta *structs.EnterpriseMeta) (memdb.R
 	})
 }
 
+// ServiceVirtualIPs is used to pull the service virtual IP mappings for use during snapshots.
+func (s *Snapshot) ServiceVirtualIPs() (memdb.ResultIterator, error) {
+	iter, err := s.tx.Get(tableServiceVirtualIPs, indexID)
+	if err != nil {
+		return nil, err
+	}
+	return iter, nil
+}
+
+// FreeVirtualIPs is used to pull the freed virtual IPs for use during snapshots.
+func (s *Snapshot) FreeVirtualIPs() (memdb.ResultIterator, error) {
+	iter, err := s.tx.Get(tableFreeVirtualIPs, indexID)
+	if err != nil {
+		return nil, err
+	}
+	return iter, nil
+}
+
 // Registration is used to make sure a node, service, and check registration is
 // performed within a single transaction to avoid race conditions on state
 // updates.
 func (s *Restore) Registration(idx uint64, req *structs.RegisterRequest) error {
 	return s.store.ensureRegistrationTxn(s.tx, idx, true, req, true)
+}
+
+func (s *Restore) ServiceVirtualIP(req ServiceVirtualIP) error {
+	return s.tx.Insert(tableServiceVirtualIPs, req)
+}
+
+func (s *Restore) FreeVirtualIP(req FreeVirtualIP) error {
+	return s.tx.Insert(tableFreeVirtualIPs, req)
 }
 
 // EnsureRegistration is used to make sure a node, service, and check
@@ -790,6 +816,12 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 			return "", fmt.Errorf("failed virtual IP index lookup: %s", err)
 		}
 	}
+	if latestVIP != nil {
+		if err := tx.Delete(tableFreeVirtualIPs, latestVIP); err != nil {
+			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
+		}
+	}
+
 	latest, ok := latestVIP.(FreeVirtualIP)
 	if !ok {
 		latest = FreeVirtualIP{
@@ -798,13 +830,8 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 	}
 
-	if latestVIP != nil {
-		if err := tx.Delete(tableFreeVirtualIPs, latestVIP); err != nil {
-			return "", fmt.Errorf("failed updating freed virtual IP table: %v", err)
-		}
-	}
-
-	// Increment the next virtual IP by 1 if there aren't any freed IPs to draw from.
+	// Store the next virtual IP from the counter if there aren't any freed IPs to draw from.
+	// Then increment to store the next free virtual IP.
 	newEntry := FreeVirtualIP{
 		IP:        latest.IP,
 		IsCounter: latest.IsCounter,
