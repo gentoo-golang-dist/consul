@@ -11,6 +11,7 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testrpc"
@@ -21,9 +22,7 @@ import (
 //
 // The tests in this file are not meant to be exhaustive of all the possible Txn use cases.
 // Instead they are meant to test enough to ensure that the namespace/ent meta for each
-// type is respected and produces the desired behavior. Also of not is that there are not
-// tests specifically for ACL enforcement. Instead there are tests specifically for the
-// various functions that are used to perform the authorization.
+// type is respected and produces the desired behavior.
 
 func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 	if testing.Short() {
@@ -99,7 +98,7 @@ func TestTxn_Enterprise_CheckNotExists(t *testing.T) {
 	}
 }
 
-func TestTxn_Enterprise_Apply(t *testing.T) {
+func TestTxn_Apply_Enterprise(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -312,4 +311,293 @@ func TestTxn_Enterprise_Apply(t *testing.T) {
 		},
 	}
 	require.Equal(t, expected, out)
+}
+
+func TestTxn_Apply_Enterprise_ACL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert east and west partitions
+	insertTestPartitions(t, srv)
+	// insert foo and bar namespaces in each partition
+	insertTestNamespaces(t, srv, "")
+	insertTestNamespaces(t, srv, "east")
+	insertTestNamespaces(t, srv, "west")
+
+	// Register some nodes.
+	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", "default", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node-east", "east", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node-west", "west", nil))
+
+	// END SETUP
+
+	makeToken := func(t *testing.T, rules string) string {
+		t.Helper()
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", rules)
+		require.NoError(t, err)
+		return token.SecretID
+	}
+
+	type testcase struct {
+		name  string
+		token string
+		txnOp *structs.TxnOp
+		deny  bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		req := structs.TxnRequest{
+			Datacenter: "dc1",
+			Ops: structs.TxnOps{
+				tc.txnOp,
+			},
+		}
+		req.Token = tc.token
+
+		var out structs.TxnResponse
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Txn.Apply", &req, &out))
+		if tc.deny {
+			require.Len(t, out.Errors, 1, "expected 1 error")
+			require.Contains(t, out.Errors[0].Error(), acl.ErrPermissionDenied.Error())
+		} else {
+			require.Len(t, out.Errors, 0, "expected 0 errors")
+		}
+	}
+	tcs := []testcase{
+		{
+			name:  "NodeSet with no token fails",
+			token: "",
+			txnOp: &structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:        types.NodeID(testNodeID),
+						Node:      "east1",
+						Address:   "127.0.0.1",
+						Partition: "east",
+					},
+				},
+			},
+			deny: true,
+		},
+		{
+			name: "NodeSet with default partition write token denied",
+			token: makeToken(t, `
+				node_prefix "" {
+					policy = "write"
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:        types.NodeID(testNodeID),
+						Node:      "foo",
+						Address:   "127.0.0.1",
+						Partition: "east",
+					},
+				},
+			},
+			deny: true,
+		},
+		{
+			name: "NodeSet with east partition read token denied",
+			token: makeToken(t, `
+				partition "east" {
+					node_prefix "" {
+						policy = "read"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:        types.NodeID(testNodeID),
+						Node:      "foo",
+						Address:   "127.0.0.1",
+						Partition: "east",
+					},
+				},
+			},
+			deny: true,
+		},
+		{
+			name: "NodeSet with east partition write token succeeds",
+			token: makeToken(t, `
+				partition "east" {
+					node_prefix "" {
+						policy = "write"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:        types.NodeID(testNodeID),
+						Node:      "foo",
+						Address:   "127.0.0.1",
+						Partition: "east",
+					},
+				},
+			},
+			deny: false,
+		},
+		{
+			name: "NodeSet with west partition token denied",
+			token: makeToken(t, `
+				partition "west" {
+					node_prefix "" {
+						policy = "write"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:        types.NodeID(testNodeID),
+						Node:      "foo",
+						Address:   "127.0.0.1",
+						Partition: "east",
+					},
+				},
+			},
+			deny: true,
+		},
+		{
+			name: "NodeSet with partition_prefix can write",
+			token: makeToken(t, `
+				partition_prefix "" {
+					node_prefix "" {
+						policy = "write"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:        types.NodeID(testNodeID),
+						Node:      "foo",
+						Address:   "127.0.0.1",
+						Partition: "east",
+					},
+				},
+			},
+			deny: false,
+		},
+		{
+			name:  "CheckSet with no token fails",
+			token: "",
+			txnOp: &structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb: api.CheckSet,
+					Check: structs.HealthCheck{
+						Node:        "foo",
+						ServiceID:   "svc-foo",
+						ServiceName: "svc-foo",
+						CheckID:     types.CheckID("check-foo"),
+						Name:        "test",
+						Status:      "passing",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "east",
+						},
+					},
+				},
+			},
+			deny: true,
+		},
+		{
+			name: "CheckSet with east partition write token succeeds",
+			token: makeToken(t, `
+				partition "east" {
+					node_prefix "" {
+						policy = "write"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb: api.CheckSet,
+					Check: structs.HealthCheck{
+						Node:      "node-east",
+						ServiceID: "", // leave blank for node-level check
+						CheckID:   types.CheckID("check-foo"),
+						Name:      "test",
+						Status:    "passing",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "east",
+						},
+					},
+				},
+			},
+			deny: false,
+		},
+		{
+			name: "CheckSet cannot write to service with node policy",
+			token: makeToken(t, `
+				partition "east" {
+					node_prefix "" {
+						policy = "write"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb: api.CheckSet,
+					Check: structs.HealthCheck{
+						Node:      "node-east",
+						ServiceID: "svc-1", // service-level check
+						CheckID:   types.CheckID("check-foo"),
+						Name:      "test",
+						Status:    "passing",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "east",
+						},
+					},
+				},
+			},
+			deny: true,
+		},
+		{
+			name: "CheckSet cannot write to node with service policy",
+			token: makeToken(t, `
+				partition "east" {
+					service_prefix "" {
+						policy = "write"
+					}
+				}
+				`),
+			txnOp: &structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb: api.CheckSet,
+					Check: structs.HealthCheck{
+						Node:      "node-east",
+						ServiceID: "", // leave blank for node-level check
+						CheckID:   types.CheckID("check-foo"),
+						Name:      "test",
+						Status:    "passing",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "east",
+						},
+					},
+				},
+			},
+			deny: true,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
