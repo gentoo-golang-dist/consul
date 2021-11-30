@@ -94,10 +94,7 @@ func makeServiceConfigEntry(t *testing.T, s *entTestEndpointServer, name string,
 			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
 		}
 		out := false
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out))
 	}
 }
 
@@ -204,10 +201,7 @@ func TestConfigEntry_Apply_ACLDeny_Partitioned(t *testing.T) {
 			WriteRequest: structs.WriteRequest{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
 		}
 		out := false
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out))
 	}
 
 	// Try a write to a different ap using default token
@@ -254,10 +248,7 @@ func TestConfigEntry_Apply_ACLDeny_Partitioned(t *testing.T) {
 			QueryOptions:   structs.QueryOptions{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out))
 	}
 }
 
@@ -308,10 +299,7 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 
 	// Try a write in a different ns
@@ -341,10 +329,7 @@ namespace "default" {
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
 	}
 }
 
@@ -417,10 +402,8 @@ func TestConfigEntry_Get_ACLDeny_Partitioned(t *testing.T) {
 			QueryOptions:   structs.QueryOptions{Token: readTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out))
+
 	}
 
 	// Get with a partition different in request should fail
@@ -500,10 +483,8 @@ namespace "default" {
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
+
 	}
 
 	// Get with foo ns in request should fail
@@ -652,10 +633,7 @@ func TestConfigEntry_List_ACLDeny_Partitioned(t *testing.T) {
 			QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
 		}
 		var out structs.IndexedConfigEntries
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.List", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.List", &args, &out))
 		require.Len(t, out.Entries, 2)
 		require.Equal(t, "bar", out.Entries[0].GetName())
 		require.Equal(t, "foo", out.Entries[1].GetName())
@@ -765,10 +743,7 @@ namespace "default" {
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.IndexedConfigEntries
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
 		require.Len(t, out.Entries, 2)
 		require.Equal(t, "bar", out.Entries[0].GetName())
 		require.Equal(t, "foo", out.Entries[1].GetName())
@@ -1144,10 +1119,7 @@ func TestConfigEntry_Delete_ACLDeny_Partitioned(t *testing.T) {
 			QueryOptions:   structs.QueryOptions{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out))
 		require.NotNil(t, out.Entry)
 	}
 
@@ -1162,10 +1134,7 @@ func TestConfigEntry_Delete_ACLDeny_Partitioned(t *testing.T) {
 			WriteRequest: structs.WriteRequest{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
 		}
 		var out structs.ConfigEntryDeleteResponse
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Delete", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Delete", &args, &out))
 	}
 
 	// The original entry should be gone.
@@ -1178,10 +1147,7 @@ func TestConfigEntry_Delete_ACLDeny_Partitioned(t *testing.T) {
 			QueryOptions:   structs.QueryOptions{Token: writeTokenMap[defaultMeta.Partition][defaultMeta.Namespace].SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err := msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Get", &args, &out))
 		require.Nil(t, out.Entry)
 	}
 }
@@ -1233,10 +1199,7 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		out := false
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &args, &out))
 	}
 
 	// A delete on the entry in another ns should fail.
@@ -1266,10 +1229,7 @@ namespace "default" {
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
 		require.NotNil(t, out.Entry)
 	}
 
@@ -1284,10 +1244,7 @@ namespace "default" {
 			WriteRequest: structs.WriteRequest{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryDeleteResponse
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &args, &out))
 	}
 
 	// The original entry should be gone.
@@ -1300,10 +1257,7 @@ namespace "default" {
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var out structs.ConfigEntryResponse
-		err = msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out)
-		if acl.IsErrPermissionDenied(err) {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
 		require.Nil(t, out.Entry)
 	}
 }
