@@ -1,5 +1,7 @@
 package structs
 
+import "github.com/hashicorp/go-version"
+
 // SystemMetadataOp is the operation for a request related to system metadata.
 type SystemMetadataOp string
 
@@ -28,7 +30,10 @@ const (
 	SystemMetadataIntentionFormatKey         = "intention-format"
 	SystemMetadataIntentionFormatConfigValue = "config-entry"
 	SystemMetadataIntentionFormatLegacyValue = "legacy"
+	SystemMetadataServerVersionKey           = "server-version"
 )
+
+var ServerVersionVirtualIPs = version.Must(version.NewVersion("1.11.0"))
 
 type SystemMetadataEntry struct {
 	Key   string

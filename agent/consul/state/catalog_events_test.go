@@ -73,6 +73,11 @@ func TestServiceHealthSnapshot(t *testing.T) {
 func TestServiceHealthSnapshot_ConnectTopic(t *testing.T) {
 	store := NewStateStore(nil)
 
+	require.NoError(t, store.SystemMetadataSet(0, &structs.SystemMetadataEntry{
+		Key:   structs.SystemMetadataServerVersionKey,
+		Value: "1.11.0",
+	}))
+
 	counter := newIndexCounter()
 	err := store.EnsureRegistration(counter.Next(), testServiceRegistration(t, "db"))
 	require.NoError(t, err)
@@ -1574,6 +1579,10 @@ func TestServiceHealthEventsFromChanges(t *testing.T) {
 
 func (tc eventsTestCase) run(t *testing.T) {
 	s := NewStateStore(nil)
+	require.NoError(t, s.SystemMetadataSet(0, &structs.SystemMetadataEntry{
+		Key:   structs.SystemMetadataServerVersionKey,
+		Value: "1.11.0",
+	}))
 
 	setupIndex := uint64(10)
 	mutateIndex := uint64(100)

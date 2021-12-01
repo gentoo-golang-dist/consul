@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-version"
 	"github.com/mitchellh/copystructure"
 
 	"github.com/hashicorp/consul/acl"
@@ -742,16 +743,23 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 			return fmt.Errorf("failed updating upstream/downstream association")
 		}
 
-		// Update the virtual IP for the service
-		sn := structs.ServiceName{Name: svc.Service, EnterpriseMeta: svc.EnterpriseMeta}
-		vip, err := assignServiceVirtualIP(tx, sn)
+		supported, err := virtualIPsSupported(tx, nil)
 		if err != nil {
-			return fmt.Errorf("failed updating virtual IP: %s", err)
+			return err
 		}
-		if svc.TaggedAddresses == nil {
-			svc.TaggedAddresses = make(map[string]structs.ServiceAddress)
+
+		// Update the virtual IP for the service
+		if supported {
+			sn := structs.ServiceName{Name: svc.Service, EnterpriseMeta: svc.EnterpriseMeta}
+			vip, err := assignServiceVirtualIP(tx, sn)
+			if err != nil {
+				return fmt.Errorf("failed updating virtual IP: %s", err)
+			}
+			if svc.TaggedAddresses == nil {
+				svc.TaggedAddresses = make(map[string]structs.ServiceAddress)
+			}
+			svc.TaggedAddresses[structs.TaggedAddressVirtualIP] = structs.ServiceAddress{Address: vip, Port: svc.Port}
 		}
-		svc.TaggedAddresses[structs.TaggedAddressVirtualIP] = structs.ServiceAddress{Address: vip, Port: svc.Port}
 	}
 
 	// Create the service node entry and populate the indexes. Note that
@@ -881,6 +889,23 @@ func addIPOffset(a, b net.IP) net.IP {
 		raw = raw<<8 + uint64(a4[i]) + uint64(b4[i])
 	}
 	return net.IPv4(byte(raw>>24), byte(raw>>16), byte(raw>>8), byte(raw))
+}
+
+func virtualIPsSupported(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
+	_, entry, err := systemMetadataGetTxn(tx, ws, structs.SystemMetadataServerVersionKey)
+	if err != nil {
+		return false, fmt.Errorf("failed system metadata lookup: %s", err)
+	}
+	if entry == nil {
+		return false, nil
+	}
+
+	version, err := version.NewVersion(entry.Value)
+	if err != nil {
+		return false, err
+	}
+
+	return version.GreaterThanOrEqual(structs.ServerVersionVirtualIPs), nil
 }
 
 // Services returns all services along with a list of associated tags.
@@ -1661,6 +1686,14 @@ func (s *Store) deleteServiceTxn(tx WriteTxn, idx uint64, nodeName, serviceID st
 // freeServiceVirtualIP is used to free a virtual IP for a service after the last instance
 // is removed.
 func freeServiceVirtualIP(tx WriteTxn, svc string, entMeta *structs.EnterpriseMeta) error {
+	supported, err := virtualIPsSupported(tx, nil)
+	if err != nil {
+		return err
+	}
+	if !supported {
+		return nil
+	}
+
 	sn := structs.NewServiceName(svc, entMeta)
 	serviceVIP, err := tx.First(tableServiceVirtualIPs, indexID, sn)
 	if err != nil {

@@ -315,6 +315,10 @@ func (s *Server) establishLeadership(ctx context.Context) error {
 		return err
 	}
 
+	if err := s.updateMinServerVersion(); err != nil {
+		return err
+	}
+
 	s.setConsistentReadReady()
 
 	s.logger.Debug("successfully established leadership", "duration", time.Since(start))
@@ -881,6 +885,32 @@ func (s *Server) bootstrapConfigEntries(entries []structs.ConfigEntry) error {
 	return nil
 }
 
+func (s *Server) updateMinServerVersion() error {
+	members, err := s.LANMembers(LANMemberFilter{})
+	if err != nil {
+		return err
+	}
+
+	var minVersion *version.Version
+	for _, member := range members {
+		ok, srv := metadata.IsConsulServer(member)
+		if !ok {
+			continue
+		}
+
+		if srv.Status == serf.StatusAlive || srv.Status == serf.StatusFailed {
+			if minVersion == nil || srv.Build.LessThan(minVersion) {
+				minVersion = &srv.Build
+			}
+		}
+	}
+	if minVersion == nil {
+		return nil
+	}
+
+	return s.setSystemMetadataKey(structs.SystemMetadataServerVersionKey, minVersion.String())
+}
+
 // reconcileReaped is used to reconcile nodes that have failed and been reaped
 // from Serf but remain in the catalog. This is done by looking for unknown nodes with serfHealth checks registered.
 // We generate a "reap" event to cause the node to be cleaned up.
@@ -996,6 +1026,11 @@ func (s *Server) reconcileMember(member serf.Member) error {
 			return nil
 		}
 	}
+
+	if err := s.updateMinServerVersion(); err != nil {
+		return err
+	}
+
 	return nil
 }
 

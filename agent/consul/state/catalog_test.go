@@ -1551,6 +1551,10 @@ func TestStateStore_EnsureService_connectProxy(t *testing.T) {
 func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	assert := assert.New(t)
 	s := testStateStore(t)
+	require.NoError(t, s.SystemMetadataSet(0, &structs.SystemMetadataEntry{
+		Key:   structs.SystemMetadataServerVersionKey,
+		Value: "1.11.0",
+	}))
 
 	// Create the service registration.
 	entMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
