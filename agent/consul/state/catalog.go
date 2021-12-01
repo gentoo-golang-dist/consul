@@ -28,7 +28,7 @@ const (
 	minUUIDLookupLen = 2
 )
 
-var initialVirtualIP = net.IPv4(240, 0, 0, 0)
+var startingVirtualIP = net.IPv4(240, 0, 0, 0)
 
 func resizeNodeLookupKey(s string) string {
 	l := len(s)
@@ -735,6 +735,7 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 	if err = checkGatewayWildcardsAndUpdate(tx, idx, svc); err != nil {
 		return fmt.Errorf("failed updating gateway mapping: %s", err)
 	}
+
 	// Update upstream/downstream mappings if it's a connect service
 	if svc.Kind == structs.ServiceKindConnectProxy || svc.Connect.Native {
 		if err = updateMeshTopology(tx, idx, node, svc, existing); err != nil {
@@ -801,7 +802,8 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 
 	// Service already has a virtual IP assigned, nothing to do.
 	if serviceVIP != nil {
-		return serviceVIP.(ServiceVirtualIP).IP.String(), nil
+		sVIP := serviceVIP.(ServiceVirtualIP).IP
+		return addIPOffset(startingVirtualIP, sVIP).String(), nil
 	}
 
 	// Get the next available virtual IP, drawing from any freed from deleted services
@@ -825,7 +827,7 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 	latest, ok := latestVIP.(FreeVirtualIP)
 	if !ok {
 		latest = FreeVirtualIP{
-			IP:        initialVirtualIP,
+			IP:        net.IPv4zero,
 			IsCounter: true,
 		}
 	}
@@ -847,7 +849,7 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 
 		// Out of virtual IPs, fail registration.
-		if newEntry.IP.Equal(net.IP{0, 0, 0, 0}) {
+		if newEntry.IP.Equal(net.IP{16, 0, 0, 0}) {
 			return "", fmt.Errorf("cannot allocate any more unique service virtual IPs")
 		}
 
@@ -864,7 +866,21 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		return "", fmt.Errorf("failed inserting service virtual IP entry: %s", err)
 	}
 
-	return assignedVIP.IP.String(), nil
+	return addIPOffset(startingVirtualIP, assignedVIP.IP).String(), nil
+}
+
+func addIPOffset(a, b net.IP) net.IP {
+	a4 := a.To4()
+	b4 := b.To4()
+	if a4 == nil || b4 == nil {
+		return a
+	}
+
+	var raw uint64
+	for i := 0; i < 4; i++ {
+		raw = raw<<8 + uint64(a4[i]) + uint64(b4[i])
+	}
+	return net.IPv4(byte(raw>>24), byte(raw>>16), byte(raw>>8), byte(raw))
 }
 
 // Services returns all services along with a list of associated tags.
@@ -2454,7 +2470,7 @@ func (s *Store) VirtualIPForService(sn structs.ServiceName) (string, error) {
 		return "", nil
 	}
 
-	return vip.(ServiceVirtualIP).IP.String(), nil
+	return addIPOffset(startingVirtualIP, vip.(ServiceVirtualIP).IP).String(), nil
 }
 
 // parseCheckServiceNodes is used to parse through a given set of services,
