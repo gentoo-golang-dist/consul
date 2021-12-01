@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -1768,39 +1767,6 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		require.NoError(t, err)
 		requireIntention(t, id, "foo", "alpha", "foo", "beta")
 	})
-}
-
-func splitTarget(s string) (string, string) {
-	parts := strings.SplitN(s, "/", 2)
-	if len(parts) == 2 {
-		return parts[0], parts[1]
-	} else {
-		return "", s
-	}
-}
-
-func createTestIntentions(t *testing.T, a *TestAgent, rest ...string) {
-	require.True(t, len(rest)%3 == 0)
-	for i := 0; i < len(rest); i += 3 {
-		action, source, dest := rest[i], rest[i+1], rest[i+2]
-		sourceNS, source := splitTarget(source)
-		destNS, dest := splitTarget(dest)
-
-		req := structs.IntentionRequest{
-			Datacenter: "dc1",
-			Op:         structs.IntentionOpCreate,
-			Intention:  structs.TestIntention(t),
-		}
-		req.Token = TestDefaultMasterToken
-		req.Intention.SourceNS = sourceNS
-		req.Intention.SourceName = source
-		req.Intention.DestinationNS = destNS
-		req.Intention.DestinationName = dest
-		req.Intention.Action = structs.IntentionAction(action)
-
-		var reply string
-		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
-	}
 }
 
 func resetIntentions(t *testing.T, a *TestAgent) {
