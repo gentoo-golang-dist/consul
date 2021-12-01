@@ -4,6 +4,7 @@
 package acl
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -1129,6 +1130,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		PolicyNamespace string
 		PolicyPartition string
 		Expected        *Policy
+		SkipExpected    bool
 		Err             string
 	}
 
@@ -1434,16 +1436,97 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			PolicyPartition: "foo",
 			Err:             "Invalid policy rules: partitioned policy cannot define rules for other partitions",
 		},
-		"Namespace-Prefix-in-Implicit-Namespace-in-Partition": {
+		"Namespace-Prefix-in-Implicit-Namespace-in-same-Partition": {
 			Rules:           `partition "foo" { namespace_prefix "bar" { acl = "write" } }`,
+			PolicyPartition: "foo",
 			PolicyNamespace: "baz",
 			Err:             "Invalid policy rules: namespaced policy cannot use namespace_prefix rules",
 		},
-		"Other-Namespace-in-Implicit-Namespace-in-Partition": {
+		"Other-Namespace-in-Implicit-Namespace-in-same-Partition": {
 			Rules:           `partition "foo" { namespace "bar" { acl = "write"} }`,
+			PolicyPartition: "foo",
 			PolicyNamespace: "baz",
 			Err:             "Invalid policy rules: namespaced policy cannot define rules for other namespaces",
 		},
+		"Namespace-Prefix-in-Implicit-Namespace-in-different-Partition": {
+			Rules:           `partition "foo" { namespace_prefix "bar" { acl = "write" } }`,
+			PolicyNamespace: "baz",
+			Err:             "Invalid policy rules: partitioned policy cannot define rules for other partitions",
+		},
+		"Other-Namespace-in-Implicit-Namespace-in-different-Partition": {
+			Rules:           `partition "foo" { namespace "bar" { acl = "write"} }`,
+			PolicyNamespace: "baz",
+			Err:             "Invalid policy rules: partitioned policy cannot define rules for other partitions",
+		},
+	}
+
+	// Now create a big set of cross-partition and cross-namespace policy and
+	// rules and validate we correctly fail or pass these constructions.
+	var (
+		testPartitions = []string{"default", "alpha", "beta"}
+		testNamespaces = []string{"default", "foo", "bar"}
+		rulePartitions = append([]string{"*", ""}, testPartitions...)
+		ruleNamespaces = append([]string{"*", ""}, testNamespaces...)
+	)
+	for _, policyAP := range testPartitions {
+		for _, policyNS := range testNamespaces {
+			policyIdent := fmt.Sprintf("(%s/%s)", policyAP, policyNS)
+			for _, rulesAP := range rulePartitions {
+				for _, rulesNS := range ruleNamespaces {
+					rulesIdent := fmt.Sprintf("(%s/%s)", rulesAP, rulesNS)
+					testName := "validate generated policy " + policyIdent + " with acl=write in " + rulesIdent
+
+					rules := `acl = "write"`
+					if rulesNS == "*" {
+						rules = fmt.Sprintf(`namespace_prefix "" { %s }`, rules)
+					} else if rulesNS != "" {
+						rules = fmt.Sprintf(`namespace %q { %s }`, rulesNS, rules)
+					}
+					if rulesAP == "*" {
+						rules = fmt.Sprintf(`partition_prefix "" { %s }`, rules)
+					} else if rulesAP != "" {
+						rules = fmt.Sprintf(`partition %q { %s }`, rulesAP, rules)
+					}
+
+					orDefault := func(base, def string) string {
+						if base == "" {
+							return def
+						}
+						return base
+					}
+
+					effRulesAP := orDefault(rulesAP, policyAP)
+					effRulesNS := orDefault(rulesNS, policyNS)
+
+					expectErr := ""
+					switch {
+					case policyAP == "default" && policyNS == "default":
+
+					case (policyAP != "default" || policyNS != "default") && rulesAP == "*":
+						expectErr = `Invalid policy rules: partitioned policy cannot use partition_prefix rules`
+
+					case effRulesAP != policyAP:
+						expectErr = `Invalid policy rules: partitioned policy cannot define rules for other partitions`
+
+					case policyNS != "default" && rulesNS == "*":
+						expectErr = `Invalid policy rules: namespaced policy cannot use namespace_prefix rules`
+
+					case policyNS == "default":
+
+					case effRulesNS != policyNS:
+						expectErr = `Invalid policy rules: namespaced policy cannot define rules for other namespaces`
+					}
+
+					cases[testName] = policyTest{
+						Rules:           rules,
+						PolicyPartition: policyAP,
+						PolicyNamespace: policyNS,
+						SkipExpected:    true,
+						Err:             expectErr,
+					}
+				}
+			}
+		}
 	}
 
 	for name, tc := range cases {
@@ -1476,7 +1559,9 @@ func TestPolicySourceParseEnt(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				require.NotNil(t, actual)
-				require.Equal(t, tc.Expected, actual)
+				if !tc.SkipExpected {
+					require.Equal(t, tc.Expected, actual)
+				}
 			}
 		})
 	}
@@ -1524,7 +1609,7 @@ func TestEnterprise_DecodeRules(t *testing.T) {
 		namespace string
 		rules     string
 		expect    *Policy
-		// expectErr string
+		expectErr string
 	}
 	conf := &Config{
 		WildcardName: "*",
@@ -1542,11 +1627,59 @@ func TestEnterprise_DecodeRules(t *testing.T) {
 		}
 
 		got, err := decodeRules(tc.rules, conf, meta)
-		require.NoError(t, err)
-		require.Equal(t, tc.expect, got)
+		if tc.expectErr == "" {
+			require.NoError(t, err)
+			require.Equal(t, tc.expect, got)
+		} else {
+			testutil.RequireErrorContains(t, err, tc.expectErr)
+		}
 	}
 
 	cases := map[string]testcase{
+		"ap-default-ns-foo-with-ap-alpha-ns-default-rule": {
+			partition: "default",
+			namespace: "foo",
+			rules: `
+				partition "alpha" {
+					namespace "default" {
+						acl = "write"
+					}
+				} `,
+			expectErr: `Invalid policy rules: partitioned policy cannot define rules for other partitions`,
+		},
+		"ap-default-ns-foo-with-ap-alpha-ns-foo-rule": {
+			partition: "default",
+			namespace: "foo",
+			rules: `
+				partition "alpha" {
+					namespace "foo" {
+						acl = "write"
+					}
+				} `,
+			expectErr: `Invalid policy rules: partitioned policy cannot define rules for other partitions`,
+		},
+		"ap-alpha-ns-default-with-ap-default-ns-default-rule": {
+			partition: "alpha",
+			namespace: "default",
+			rules: `
+				partition "default" {
+					namespace "default" {
+						acl = "write"
+					}
+				} `,
+			expectErr: `Invalid policy rules: partitioned policy cannot define rules for other partitions`,
+		},
+		"ap-alpha-ns-foo-with-ap-default-ns-foo-rule": {
+			partition: "alpha",
+			namespace: "foo",
+			rules: `
+				partition "default" {
+					namespace "foo" {
+						acl = "write"
+					}
+				} `,
+			expectErr: `Invalid policy rules: partitioned policy cannot define rules for other partitions`,
+		},
 		"node-identity-synthetic-policy-ap-default-ns-default": {
 			partition: "default",
 			namespace: "default",
