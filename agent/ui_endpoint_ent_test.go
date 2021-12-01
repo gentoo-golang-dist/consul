@@ -306,7 +306,7 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 		}
 		http.Error(w, "not found on backend", http.StatusNotFound)
 	}))
-	defer backend.Close()
+	t.Cleanup(func() { backend.Close() })
 
 	backendURL := backend.URL + "/some/prefix"
 
@@ -323,7 +323,6 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 			}
 		}
 	`, backendURL))
-	defer a.Shutdown()
 
 	h := a.srv.handler(true)
 
@@ -333,12 +332,18 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 
 	// create some ACL things
 	for name, rules := range map[string]string{
-		"one-service":      `service "foo" { policy = "read" }`,
-		"all-services-oss": `service_prefix "" { policy = "read" }`, // insufficient in ENT
-		"all-services-ent": `namespace_prefix "" { service_prefix "" { policy = "read" } }`,
-		"one-node":         `node "bar" { policy = "read" }`,
-		"all-nodes-oss":    `node_prefix "" { policy = "read" }`, // insufficient in ENT
-		"all-nodes-ent":    `namespace_prefix "" { node_prefix "" { policy = "read" } }`,
+		"one-service":               `service "foo" { policy = "read" }`,
+		"all-services-oss":          `service_prefix "" { policy = "read" }`, // insufficient in ENT
+		"all-services-ent":          `namespace_prefix "" { service_prefix "" { policy = "read" } }`,
+		"all-services-partition":    `partition_prefix "" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`,
+		"all-services-defaultap":    `partition "default" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`,
+		"all-services-nondefaultap": `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`,
+		"one-node":                  `node "bar" { policy = "read" }`,
+		"all-nodes-oss":             `node_prefix "" { policy = "read" }`, // insufficient in ENT
+		"all-nodes-ent":             `namespace_prefix "" { node_prefix "" { policy = "read" } }`,
+		"all-nodes-partition":       `partition_prefix "" { namespace_prefix "" { node_prefix "" { policy = "read" } } }`,
+		"all-nodes-defaultap":       `partition "default" { namespace_prefix "" { node_prefix "" { policy = "read" } } }`,
+		"all-nodes-nondefaultap":    `partition "east" { namespace_prefix "" { node_prefix "" { policy = "read" } } }`,
 	} {
 		req := structs.ACLPolicySetRequest{
 			Policy: structs.ACLPolicy{
@@ -398,6 +403,14 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 		{name: "one service all nodes ENT", policies: []string{"one-service", "all-nodes-ent"}, expect: http.StatusForbidden},
 		{name: "all services OSS all nodes ENT", policies: []string{"all-services-oss", "all-nodes-ent"}, expect: http.StatusForbidden},
 		{name: "all services ENT all nodes ENT", policies: []string{"all-services-ent", "all-nodes-ent"}, expect: http.StatusOK},
+		// partitions cases
+		{name: "all services and all nodes with partition prefix", policies: []string{"all-services-partition", "all-nodes-partition"}, expect: http.StatusOK},
+		{name: "all services with partition prefix all nodes with nondefault partition", policies: []string{"all-services-partition", "all-nodes-nondefaultap"}, expect: http.StatusForbidden},
+		{name: "all services with nondefault partition all nodes with partition prefix", policies: []string{"all-services-nondefaultap", "all-nodes-partition"}, expect: http.StatusForbidden},
+		// TODO: should not pass replace http.StatusOK -> http.StatusForbidden
+		{name: "all services with default partition all nodes with partition prefix", policies: []string{"all-services-defaultap", "all-nodes-partition"}, expect: http.StatusOK},
+		{name: "all services with partition prefix all nodes with default partition", policies: []string{"all-services-partition", "all-nodes-defaultap"}, expect: http.StatusOK},
+		{name: "all services and all nodes with default partition", policies: []string{"all-services-defaultap", "all-nodes-defaultap"}, expect: http.StatusOK},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
@@ -407,10 +420,10 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 
 			t.Run("via query param should not work", func(t *testing.T) {
 				req := httptest.NewRequest("GET", endpointPath+"/ok?token="+tc.token, nil)
-				rec := httptest.NewRecorder()
+				resp := httptest.NewRecorder()
 				backendCalled.Store(false)
-				h.ServeHTTP(rec, req)
-				require.Equal(t, http.StatusForbidden, rec.Code)
+				h.ServeHTTP(resp, req)
+				require.Equal(t, http.StatusForbidden, resp.Code)
 
 				require.False(t, backendCalled.Load().(bool))
 			})
@@ -424,10 +437,10 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 				t.Run("via header "+headerName, func(t *testing.T) {
 					req := httptest.NewRequest("GET", endpointPath+"/ok", nil)
 					req.Header.Set(headerName, headerVal)
-					rec := httptest.NewRecorder()
+					resp := httptest.NewRecorder()
 					backendCalled.Store(false)
-					h.ServeHTTP(rec, req)
-					require.Equal(t, tc.expect, rec.Code)
+					h.ServeHTTP(resp, req)
+					require.Equal(t, tc.expect, resp.Code)
 
 					headersSent, _ := lastHeadersSent.Load().(http.Header)
 					if tc.expect == http.StatusOK {
