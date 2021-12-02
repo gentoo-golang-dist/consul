@@ -43,6 +43,8 @@ func (s *Server) JoinLAN(addrs []string, entMeta *structs.EnterpriseMeta) (int, 
 }
 
 // removeFailedNode is used to remove a failed node from the cluster
+//
+// if node is empty, just remove wanNode from the WAN
 func (s *Server) removeFailedNode(
 	removeFn func(*serf.Serf, string) error,
 	node, wanNode string,
@@ -63,21 +65,25 @@ func (s *Server) removeFailedNode(
 		foundAny bool
 	)
 
-	if serfLAN, ok := s.gossipPartitions.GetSerfPartition(partition); ok {
-		if found, err := maybeRemove(serfLAN, node); err != nil {
-			merr = multierror.Append(merr, fmt.Errorf("could not remove failed node from LAN partition %q: %w", partition, err))
-		} else if found {
-			foundAny = true
+	if node != "" {
+		if serfLAN, ok := s.gossipPartitions.GetSerfPartition(partition); ok {
+			if found, err := maybeRemove(serfLAN, node); err != nil {
+				merr = multierror.Append(merr, fmt.Errorf("could not remove failed node from LAN partition %q: %w", partition, err))
+			} else if found {
+				foundAny = true
+			}
 		}
 	}
 
 	if isDefaultPartition {
-		// Segments only exist in the default partition.
-		for segmentName, segment := range s.segmentLAN {
-			if found, err := maybeRemove(segment, node); err != nil {
-				merr = multierror.Append(merr, fmt.Errorf("could not remove failed node from LAN segment %q: %w", segmentName, err))
-			} else if found {
-				foundAny = true
+		if node != "" {
+			// Segments only exist in the default partition.
+			for segmentName, segment := range s.segmentLAN {
+				if found, err := maybeRemove(segment, node); err != nil {
+					merr = multierror.Append(merr, fmt.Errorf("could not remove failed node from LAN segment %q: %w", segmentName, err))
+				} else if found {
+					foundAny = true
+				}
 			}
 		}
 
