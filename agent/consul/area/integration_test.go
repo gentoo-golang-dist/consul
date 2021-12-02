@@ -7,9 +7,9 @@ import (
 	"net"
 	"testing"
 
-	"github.com/hashicorp/consul/ipaddr"
+	"github.com/stretchr/testify/require"
+
 	libserf "github.com/hashicorp/consul/lib/serf"
-	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
@@ -36,19 +36,13 @@ func NewMockServer(network *Network) *MockServer {
 	}
 }
 
-func (s *MockServer) Start() error {
-	ports := freeport.MustTake(1)
-	returnPorts := func() {
-		freeport.Return(ports)
-	}
-
-	listenAddr := ipaddr.FormatAddressPort("127.0.0.1", ports[0])
-
-	ln, err := net.Listen("tcp", listenAddr)
-	if err != nil {
-		returnPorts()
-		return err
-	}
+func (s *MockServer) Start(t *testing.T) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		ln.Close()
+	})
 
 	go func() {
 		for {
@@ -71,19 +65,6 @@ func (s *MockServer) Start() error {
 	}()
 
 	s.ln = ln
-	s.returnFn = returnPorts
-	return nil
-}
-
-func (s *MockServer) Close() error {
-	err := s.ln.Close()
-
-	if s.returnFn != nil {
-		s.returnFn()
-		s.returnFn = nil
-	}
-
-	return err
 }
 
 func (s *MockServer) Addr() net.Addr {
@@ -99,10 +80,7 @@ func TestArea_Integration(t *testing.T) {
 	local := NewNetwork("dc1", &pool)
 
 	ls := NewMockServer(local)
-	if err := ls.Start(); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	defer ls.Close()
+	ls.Start(t)
 
 	config := libserf.DefaultConfig()
 	config.NodeName = "local"
@@ -119,10 +97,7 @@ func TestArea_Integration(t *testing.T) {
 	}
 
 	rs := NewMockServer(remote)
-	if err := rs.Start(); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	defer rs.Close()
+	rs.Start(t)
 
 	config = libserf.DefaultConfig()
 	config.NodeName = "remote"

@@ -5829,7 +5829,7 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 	acl := ACL{srv: s1}
 
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	pubKey, _ := oidcServer.SigningKeys()
 
 	type mConfig = map[string]interface{}
@@ -6489,7 +6489,7 @@ func setupOIDC(t *testing.T, codec rpc.ClientCodec, masterToken string, datacent
 
 func setupOIDCInPartition(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: partition}

@@ -17,8 +17,7 @@ import (
 func TestSegment_Members(t *testing.T) {
 	t.Parallel()
 
-	ports := freeport.MustTake(2)
-	defer freeport.Return(ports)
+	ports := freeport.GetN(t, 2)
 
 	hclConfig := `
 	bind_addr = "127.0.0.1"

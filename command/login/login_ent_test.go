@@ -18,6 +18,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-cleanhttp"
+	"github.com/hashicorp/go-uuid"
+	"github.com/mitchellh/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
@@ -25,11 +31,6 @@ import (
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-cleanhttp"
-	"github.com/hashicorp/go-uuid"
-	"github.com/mitchellh/cli"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestLoginCommand_Enterprise_oidc(t *testing.T) {
@@ -95,7 +96,7 @@ func TestLoginCommand_Enterprise_oidc(t *testing.T) {
 			tokenSinkFile := filepath.Join(testDir, "test-"+id+".token")
 
 			// spin up a fake oidc server
-			oidcServer := startSSOTestServer(t)
+			oidcServer := oidcauthtest.Start(t)
 			oidcServer.SetClientCreds("abc", "def")
 
 			if tc.init != nil {
@@ -115,10 +116,7 @@ func TestLoginCommand_Enterprise_oidc(t *testing.T) {
 			}
 
 			// grab a port for the CLI to use
-			ports := freeport.MustTake(1)
-			defer freeport.Return(ports)
-
-			listenAddr := ipaddr.FormatAddressPort("localhost", ports[0])
+			listenAddr := ipaddr.FormatAddressPort("localhost", freeport.GetOne(t))
 
 			method := &api.ACLAuthMethod{
 				Namespace:   "foo",

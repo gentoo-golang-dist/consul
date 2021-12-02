@@ -951,8 +951,7 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 	var segPorts []int
 	if numSegPorts := allServers * len(segmentClients); numSegPorts > 0 {
 		// Each server gets one of each segment.
-		segPorts = freeport.MustTake(numSegPorts)
-		t.Cleanup(func() { freeport.Return(segPorts) })
+		segPorts = freeport.GetN(t, numSegPorts)
 	}
 
 	topology := &testLANTopology{

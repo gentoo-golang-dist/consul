@@ -11,14 +11,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/square/go-jose.v2/jwt"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"gopkg.in/square/go-jose.v2/jwt"
 )
 
 // These tests do not run with consulpro tag because the builtin license for
@@ -37,7 +38,7 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	pubKey, _ := oidcServer.SigningKeys()
 
 	type mConfig = map[string]interface{}
@@ -194,7 +195,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
@@ -293,7 +294,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
@@ -575,7 +576,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURLInPartition(t *testing.T) {
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
@@ -685,7 +686,7 @@ func TestACLEndpoint_Enterprise_OIDCCallbackInPartition(t *testing.T) {
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: partition}
@@ -800,7 +801,7 @@ func TestACLEndpoint_Enterprise_OIDCCallbackInPartition(t *testing.T) {
 
 func setupOIDCInPartition(t *testing.T, rpc rpcFn, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
 	// spin up a fake oidc server
-	oidcServer := startSSOTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	method, err := upsertTestCustomizedAuthMethod(rpc, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {

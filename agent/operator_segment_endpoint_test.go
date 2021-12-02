@@ -9,8 +9,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/sdk/freeport"
 )
 
 func TestOperator_SegmentList(t *testing.T) {
@@ -43,8 +44,7 @@ func TestOperator_SegmentList(t *testing.T) {
 		require.Equal(t, []string{""}, r)
 	})
 
-	ports := freeport.MustTake(2)
-	defer freeport.Return(ports)
+	ports := freeport.GetN(t, 2)
 
 	hclConfig := `
 			bind_addr = "127.0.0.1"

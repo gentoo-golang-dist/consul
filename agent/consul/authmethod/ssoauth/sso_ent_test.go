@@ -10,14 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/consul/authmethod"
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
-	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/square/go-jose.v2/jwt"
+
+	"github.com/hashicorp/consul/agent/consul/authmethod"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 // NOTES:
@@ -43,7 +44,7 @@ func TestOIDC_NewValidator_Enterprise(t *testing.T) {
 		return method
 	}
 
-	oidcServer := startTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	// Note that we won't test ALL of the available config variations here.
@@ -78,7 +79,7 @@ func TestOIDC_NewValidator_Enterprise(t *testing.T) {
 func setupOIDC(t *testing.T) (*Validator, *oidcauthtest.Server) {
 	t.Helper()
 
-	oidcServer := startTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
 	config := map[string]interface{}{
@@ -387,7 +388,7 @@ func TestOIDC_OIDCCallback_Enterprise(t *testing.T) {
 func TestOIDC_ValidateLogin_Fails_Enterprise(t *testing.T) {
 	type mConfig = map[string]interface{}
 
-	oidcServer := startTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 	_, privKey := oidcServer.SigningKeys()
 
@@ -479,7 +480,7 @@ func TestJWT_OIDC_Functions_Fail_Enterprise(t *testing.T) {
 		return v
 	}
 
-	oidcServer := startTestServer(t)
+	oidcServer := oidcauthtest.Start(t)
 	pubKey, _ := oidcServer.SigningKeys()
 
 	cases := map[string]struct {

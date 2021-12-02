@@ -975,8 +975,7 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	// Deliberately not choosing t.Parallel() here because this test uses so
 	// many ports.
 
-	segPorts := freeport.MustTake(1)
-	defer freeport.Return(segPorts)
+	segPort := freeport.GetOne(t)
 
 	// 1 server, 2 partitioned clients, and 2 segment clients
 	s1 := StartTestAgent(t, TestAgent{Name: "server", HCL: fmt.Sprintf(`
@@ -986,13 +985,13 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 		server = true
 		serf_lan_allowed_cidrs = ["127.0.0.1/32"]
 		segments = [{ name = "alpha" port = %d }]
-	`, segPorts[0])})
+	`, segPort)})
 	defer s1.Shutdown()
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 
 	var (
 		serverAddrLAN          = fmt.Sprintf("127.0.0.1:%d", s1.Config.SerfPortLAN)
-		serverAddrAlphaSegment = fmt.Sprintf("127.0.0.1:%d", segPorts[0])
+		serverAddrAlphaSegment = fmt.Sprintf("127.0.0.1:%d", segPort)
 	)
 
 	// create partition
@@ -1115,10 +1114,7 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 }
 
 func skipIfCannotBindToIP(t *testing.T, ip string) {
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
-	addr := ipaddr.FormatAddressPort(ip, ports[0])
+	addr := ipaddr.FormatAddressPort(ip, 0)
 	l, err := net.Listen("tcp", addr)
 	l.Close()
 	if err != nil {
@@ -1568,8 +1564,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 	pub, priv, err := oidcauthtest.GenerateKey()
 	require.NoError(t, err)
 
-	segPorts := freeport.MustTake(2)
-	defer freeport.Return(segPorts)
+	segPorts := freeport.GetN(t, 2)
 
 	hclConfig := TestACLConfigWithParams(nil) + `
 		encrypt = "` + gossipKeyEncoded + `"
