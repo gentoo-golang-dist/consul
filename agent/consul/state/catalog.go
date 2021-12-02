@@ -28,7 +28,13 @@ const (
 	minUUIDLookupLen = 2
 )
 
-var startingVirtualIP = net.IPv4(240, 0, 0, 0)
+var (
+	// startingVirtualIP is the start of the virtual IP range we assign to services.
+	// The effective CIDR range is startingVirtualIP to (startingVirtualIP + virtualIPRangeSize).
+	startingVirtualIP = net.IP{240, 0, 0, 0}
+
+	virtualIPRangeSize = net.IP{16, 0, 0, 0}
+)
 
 func resizeNodeLookupKey(s string) string {
 	l := len(s)
@@ -815,7 +821,12 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 	// Service already has a virtual IP assigned, nothing to do.
 	if serviceVIP != nil {
 		sVIP := serviceVIP.(ServiceVirtualIP).IP
-		return addIPOffset(startingVirtualIP, sVIP).String(), nil
+		result, err := addIPOffset(startingVirtualIP, sVIP)
+		if err != nil {
+			return "", err
+		}
+
+		return result.String(), nil
 	}
 
 	// Get the next available virtual IP, drawing from any freed from deleted services
@@ -836,12 +847,14 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 	}
 
-	latest, ok := latestVIP.(FreeVirtualIP)
-	if !ok {
+	var latest FreeVirtualIP
+	if latestVIP == nil {
 		latest = FreeVirtualIP{
 			IP:        net.IPv4zero,
 			IsCounter: true,
 		}
+	} else {
+		latest = latestVIP.(FreeVirtualIP)
 	}
 
 	// Store the next virtual IP from the counter if there aren't any freed IPs to draw from.
@@ -861,7 +874,7 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 
 		// Out of virtual IPs, fail registration.
-		if newEntry.IP.Equal(net.IP{16, 0, 0, 0}) {
+		if newEntry.IP.Equal(virtualIPRangeSize) {
 			return "", fmt.Errorf("cannot allocate any more unique service virtual IPs")
 		}
 
@@ -878,21 +891,25 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		return "", fmt.Errorf("failed inserting service virtual IP entry: %s", err)
 	}
 
-	return addIPOffset(startingVirtualIP, assignedVIP.IP).String(), nil
+	result, err := addIPOffset(startingVirtualIP, assignedVIP.IP)
+	if err != nil {
+		return "", err
+	}
+	return result.String(), nil
 }
 
-func addIPOffset(a, b net.IP) net.IP {
+func addIPOffset(a, b net.IP) (net.IP, error) {
 	a4 := a.To4()
 	b4 := b.To4()
 	if a4 == nil || b4 == nil {
-		return a
+		return nil, errors.New("ip is not ipv4")
 	}
 
 	var raw uint64
 	for i := 0; i < 4; i++ {
 		raw = raw<<8 + uint64(a4[i]) + uint64(b4[i])
 	}
-	return net.IPv4(byte(raw>>24), byte(raw>>16), byte(raw>>8), byte(raw))
+	return net.IPv4(byte(raw>>24), byte(raw>>16), byte(raw>>8), byte(raw)), nil
 }
 
 func virtualIPsSupported(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
@@ -2502,7 +2519,11 @@ func (s *Store) VirtualIPForService(sn structs.ServiceName) (string, error) {
 		return "", nil
 	}
 
-	return addIPOffset(startingVirtualIP, vip.(ServiceVirtualIP).IP).String(), nil
+	result, err := addIPOffset(startingVirtualIP, vip.(ServiceVirtualIP).IP)
+	if err != nil {
+		return "", err
+	}
+	return result.String(), nil
 }
 
 // parseCheckServiceNodes is used to parse through a given set of services,

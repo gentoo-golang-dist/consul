@@ -893,18 +893,18 @@ func (s *Server) bootstrapConfigEntries(entries []structs.ConfigEntry) error {
 }
 
 func (s *Server) setVirtualIPFlag() error {
-	if ok, _ := ServersInDCMeetMinimumVersion(s, s.config.Datacenter, minVirtualIPVersion); !ok {
-		s.logger.Warn(fmt.Sprintf("can't allocate Virtual IPs until all servers >= %s",
-			minVirtualIPVersion.String()))
-		return nil
-	}
-
 	// Return early if the flag is already set.
 	val, err := s.getSystemMetadata(structs.SystemMetadataVirtualIPsEnabled)
 	if err != nil {
 		return err
 	}
 	if val != "" {
+		return nil
+	}
+
+	if ok, _ := ServersInDCMeetMinimumVersion(s, s.config.Datacenter, minVirtualIPVersion); !ok {
+		s.logger.Warn(fmt.Sprintf("can't allocate Virtual IPs until all servers >= %s",
+			minVirtualIPVersion.String()))
 		return nil
 	}
 

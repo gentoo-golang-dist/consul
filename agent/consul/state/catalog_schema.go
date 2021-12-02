@@ -603,9 +603,18 @@ func (q NodeCheckQuery) PartitionOrDefault() string {
 	return q.EnterpriseMeta.PartitionOrDefault()
 }
 
+// ServiceVirtualIP is used to store a virtual IP associated with a service.
+// It is also used to store assigned virtual IPs when a snapshot is created.
 type ServiceVirtualIP struct {
 	Service structs.ServiceName
 	IP      net.IP
+}
+
+// FreeVirtualIP is used to store a virtual IP freed up by a service deregistration.
+// It is also used to store free virtual IPs when a snapshot is created.
+type FreeVirtualIP struct {
+	IP        net.IP
+	IsCounter bool
 }
 
 func serviceVirtualIPTableSchema() *memdb.TableSchema {
@@ -622,11 +631,6 @@ func serviceVirtualIPTableSchema() *memdb.TableSchema {
 			},
 		},
 	}
-}
-
-type FreeVirtualIP struct {
-	IP        net.IP
-	IsCounter bool
 }
 
 func freeVirtualIPTableSchema() *memdb.TableSchema {
