@@ -1552,23 +1552,22 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	assert := assert.New(t)
 	s := testStateStore(t)
 	require.NoError(t, s.SystemMetadataSet(0, &structs.SystemMetadataEntry{
-		Key:   structs.SystemMetadataServerVersionKey,
-		Value: "1.11.0",
+		Key:   structs.SystemMetadataVirtualIPsEnabled,
+		Value: "true",
 	}))
 
 	// Create the service registration.
 	entMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
 	ns1 := &structs.NodeService{
-		Kind:    structs.ServiceKindConnectProxy,
-		ID:      "connect-proxy",
-		Service: "connect-proxy",
+		ID:      "foo",
+		Service: "foo",
 		Address: "1.1.1.1",
 		Port:    1111,
 		Weights: &structs.Weights{
 			Passing: 1,
 			Warning: 1,
 		},
-		Proxy:          structs.ConnectProxyConfig{DestinationServiceName: "foo"},
+		Connect:        structs.ServiceConnect{Native: true},
 		EnterpriseMeta: *entMeta,
 	}
 
@@ -1576,8 +1575,8 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	testRegisterNode(t, s, 0, "node1")
 	require.NoError(t, s.EnsureService(10, "node1", ns1))
 
-	// Make sure there's a virtual IP for the connect-proxy service.
-	vip, err := s.VirtualIPForService(structs.ServiceName{Name: "connect-proxy"})
+	// Make sure there's a virtual IP for the foo service.
+	vip, err := s.VirtualIPForService(structs.ServiceName{Name: "foo"})
 	require.NoError(t, err)
 	assert.Equal("240.0.0.1", vip)
 
@@ -1587,7 +1586,7 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	assert.NotNil(out)
 	assert.Len(out.Services, 1)
 
-	taggedAddress := out.Services["connect-proxy"].TaggedAddresses[structs.TaggedAddressVirtualIP]
+	taggedAddress := out.Services["foo"].TaggedAddresses[structs.TaggedAddressVirtualIP]
 	assert.Equal(vip, taggedAddress.Address)
 	assert.Equal(ns1.Port, taggedAddress.Port)
 
@@ -1607,8 +1606,8 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	}
 	require.NoError(t, s.EnsureService(11, "node1", ns2))
 
-	// Make sure the virtual IP has been incremented for the redis-proxy service.
-	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "redis-proxy"})
+	// Make sure the virtual IP has been incremented for the redis service.
+	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "redis"})
 	require.NoError(t, err)
 	assert.Equal("240.0.0.2", vip)
 
@@ -1623,7 +1622,7 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	assert.Equal(ns2.Port, taggedAddress.Port)
 
 	// Delete the first service and make sure it no longer has a virtual IP assigned.
-	require.NoError(t, s.DeleteService(12, "node1", "connect-proxy", entMeta))
+	require.NoError(t, s.DeleteService(12, "node1", "foo", entMeta))
 	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "connect-proxy"})
 	require.NoError(t, err)
 	assert.Equal("", vip)
@@ -1644,8 +1643,8 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	}
 	require.NoError(t, s.EnsureService(13, "node1", ns3))
 
-	// Make sure the virtual IP is unchanged for the redis-proxy service.
-	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "redis-proxy"})
+	// Make sure the virtual IP is unchanged for the redis service.
+	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "redis"})
 	require.NoError(t, err)
 	assert.Equal("240.0.0.2", vip)
 
@@ -1672,8 +1671,8 @@ func TestStateStore_EnsureService_virtualIps(t *testing.T) {
 	}
 	require.NoError(t, s.EnsureService(14, "node1", ns4))
 
-	// Make sure the virtual IP has allocated from the previously freed connect-proxy.
-	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "web-proxy"})
+	// Make sure the virtual IP has allocated from the previously freed service.
+	vip, err = s.VirtualIPForService(structs.ServiceName{Name: "web"})
 	require.NoError(t, err)
 	assert.Equal("240.0.0.1", vip)
 

@@ -437,8 +437,8 @@ func TestFSM_SnapshotRestore_OSS(t *testing.T) {
 
 	// Connect-native services for virtual IP generation
 	systemMetadataEntry = &structs.SystemMetadataEntry{
-		Key:   structs.SystemMetadataServerVersionKey,
-		Value: structs.ServerVersionVirtualIPs.String(),
+		Key:   structs.SystemMetadataVirtualIPsEnabled,
+		Value: "true",
 	}
 	require.NoError(t, fsm.state.SystemMetadataSet(28, systemMetadataEntry))
 

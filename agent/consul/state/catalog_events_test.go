@@ -74,8 +74,8 @@ func TestServiceHealthSnapshot_ConnectTopic(t *testing.T) {
 	store := NewStateStore(nil)
 
 	require.NoError(t, store.SystemMetadataSet(0, &structs.SystemMetadataEntry{
-		Key:   structs.SystemMetadataServerVersionKey,
-		Value: "1.11.0",
+		Key:   structs.SystemMetadataVirtualIPsEnabled,
+		Value: "true",
 	}))
 
 	counter := newIndexCounter()
@@ -1580,8 +1580,8 @@ func TestServiceHealthEventsFromChanges(t *testing.T) {
 func (tc eventsTestCase) run(t *testing.T) {
 	s := NewStateStore(nil)
 	require.NoError(t, s.SystemMetadataSet(0, &structs.SystemMetadataEntry{
-		Key:   structs.SystemMetadataServerVersionKey,
-		Value: "1.11.0",
+		Key:   structs.SystemMetadataVirtualIPsEnabled,
+		Value: "true",
 	}))
 
 	setupIndex := uint64(10)
@@ -2094,6 +2094,10 @@ func evRenameService(e *stream.Event) error {
 
 	// We don't need to update our own details, only the name of the destination
 	csn.Service.Proxy.DestinationServiceName += "_changed"
+
+	taggedAddr := csn.Service.TaggedAddresses[structs.TaggedAddressVirtualIP]
+	taggedAddr.Address = "240.0.0.2"
+	csn.Service.TaggedAddresses[structs.TaggedAddressVirtualIP] = taggedAddr
 
 	if e.Topic == topicServiceHealthConnect {
 		payload := e.Payload.(EventPayloadCheckServiceNode)

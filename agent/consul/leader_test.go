@@ -2154,12 +2154,11 @@ func TestLeader_EnableVirtualIPs(t *testing.T) {
 	joinLAN(t, s3, s1)
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	// Should have 1.10.0 stored.
+	// Should have nothing stored.
 	state := s1.fsm.State()
-	_, entry, err := state.SystemMetadataGet(nil, structs.SystemMetadataServerVersionKey)
+	_, entry, err := state.SystemMetadataGet(nil, structs.SystemMetadataVirtualIPsEnabled)
 	require.NoError(t, err)
-	require.NotNil(t, entry)
-	require.Equal(t, "1.10.0", entry.Value)
+	require.Nil(t, entry)
 
 	// Register a connect-native service and make sure we don't have a virtual IP yet.
 	err = state.EnsureRegistration(10, &structs.RegisterRequest{
@@ -2181,10 +2180,10 @@ func TestLeader_EnableVirtualIPs(t *testing.T) {
 	// Leave s3 and wait for the version to get updated.
 	require.NoError(t, s3.Leave())
 	retry.Run(t, func(r *retry.R) {
-		_, entry, err := state.SystemMetadataGet(nil, structs.SystemMetadataServerVersionKey)
+		_, entry, err := state.SystemMetadataGet(nil, structs.SystemMetadataVirtualIPsEnabled)
 		require.NoError(r, err)
 		require.NotNil(r, entry)
-		require.Equal(r, "1.11.0", entry.Value)
+		require.Equal(r, "true", entry.Value)
 	})
 
 	// Update the connect-native service - now there should be a virtual IP assigned.

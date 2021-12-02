@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	memdb "github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/go-version"
 	"github.com/mitchellh/copystructure"
 
 	"github.com/hashicorp/consul/acl"
@@ -750,7 +749,12 @@ func ensureServiceTxn(tx WriteTxn, idx uint64, node string, preserveIndexes bool
 
 		// Update the virtual IP for the service
 		if supported {
-			sn := structs.ServiceName{Name: svc.Service, EnterpriseMeta: svc.EnterpriseMeta}
+			service := svc.Service
+			if svc.Kind == structs.ServiceKindConnectProxy {
+				service = svc.Proxy.DestinationServiceName
+			}
+
+			sn := structs.ServiceName{Name: service, EnterpriseMeta: svc.EnterpriseMeta}
 			vip, err := assignServiceVirtualIP(tx, sn)
 			if err != nil {
 				return fmt.Errorf("failed updating virtual IP: %s", err)
@@ -892,7 +896,7 @@ func addIPOffset(a, b net.IP) net.IP {
 }
 
 func virtualIPsSupported(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
-	_, entry, err := systemMetadataGetTxn(tx, ws, structs.SystemMetadataServerVersionKey)
+	_, entry, err := systemMetadataGetTxn(tx, ws, structs.SystemMetadataVirtualIPsEnabled)
 	if err != nil {
 		return false, fmt.Errorf("failed system metadata lookup: %s", err)
 	}
@@ -900,12 +904,7 @@ func virtualIPsSupported(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
 		return false, nil
 	}
 
-	version, err := version.NewVersion(entry.Value)
-	if err != nil {
-		return false, err
-	}
-
-	return version.GreaterThanOrEqual(structs.ServerVersionVirtualIPs), nil
+	return entry.Value != "", nil
 }
 
 // Services returns all services along with a list of associated tags.
