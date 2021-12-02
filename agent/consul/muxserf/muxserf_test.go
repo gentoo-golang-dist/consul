@@ -185,11 +185,7 @@ func testSerfConfig(
 		DefaultSegment    = ""
 	)
 
-	ports := freeport.MustTake(1)
-	t.Cleanup(func() {
-		freeport.Return(ports)
-	})
-	bindPort := ports[0]
+	bindPort := freeport.GetOne(t)
 
 	dir := testutil.TempDir(t, "consul")
 	t.Cleanup(func() {

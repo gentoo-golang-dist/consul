@@ -48,10 +48,7 @@ func TestSegment_JoinSegment_Flood(t *testing.T) {
 
 	// Set up two servers with segments.
 	configFn := func(t *testing.T) func(c *Config) {
-		segPorts := freeport.MustTake(3)
-		t.Cleanup(func() {
-			freeport.Return(segPorts)
-		})
+		segPorts := freeport.GetN(t, 3)
 		return func(c *Config) {
 			c.Segments = []NetworkSegment{
 				makeSegment("alpha", segPorts[0]),
@@ -96,8 +93,7 @@ func TestSegment_Server_Leave(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	segPorts := freeport.MustTake(3)
-	defer freeport.Return(segPorts)
+	segPorts := freeport.GetN(t, 3)
 
 	configFn := func(port int) func(c *Config) {
 		return func(c *Config) {

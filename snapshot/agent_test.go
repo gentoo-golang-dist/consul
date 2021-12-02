@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"net/http"
+	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
 	"path/filepath"
@@ -17,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/licensemanager"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/env"
+
+	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
 const (
@@ -127,7 +128,7 @@ func TestAgent_TruncatedStream(t *testing.T) {
 	// Run a fake webserver to pretend to be the snapshot API.
 	consulURL, _ := url.Parse("http://" + s.HTTPAddr)
 	proxy := httputil.NewSingleHostReverseProxy(consulURL)
-	fakeAddr := lib.StartTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path != "/v1/snapshot" {
 			proxy.ServeHTTP(w, req) // pass through remainder so the agent still functions
 			return
@@ -146,17 +147,18 @@ func TestAgent_TruncatedStream(t *testing.T) {
 		data := raw.([]byte)
 		_, _ = w.Write(data)
 	}))
+	t.Cleanup(srv.Close)
 
 	// Wait until the server is actually listening.
 	retry.Run(t, func(r *retry.R) {
-		resp, err := http.Get("http://" + fakeAddr + "/not-real")
+		resp, err := srv.Client().Get(srv.URL + "/not-real")
 		require.NoError(r, err)
 		require.Equal(r, http.StatusNotFound, resp.StatusCode)
 	})
 
 	// Redirect the client
 	clientConfig = api.DefaultConfig()
-	clientConfig.Address = fakeAddr
+	clientConfig.Address = srv.Listener.Addr().String()
 	clientConfig.HttpClient = s.HTTPClient
 	client, err = api.NewClient(clientConfig)
 	require.NoError(t, err)

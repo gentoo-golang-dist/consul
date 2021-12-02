@@ -23,16 +23,13 @@ const (
 )
 
 func TestDial_NoTLS(t *testing.T) {
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
 	dc := "dc1"
 	t1, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
 	require.NoError(t, err)
 
 	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
 
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	defer l.Close()
 
@@ -54,9 +51,6 @@ func TestDial_NoTLS(t *testing.T) {
 }
 
 func TestDial_WithTLS(t *testing.T) {
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
 	dc := "dc1"
 	t1, err := tlsutil.NewConfigurator(tlsutil.Config{AutoTLS: true}, nil)
 	require.NoError(t, err)
@@ -64,7 +58,7 @@ func TestDial_WithTLS(t *testing.T) {
 
 	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
 
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	defer l.Close()
 
@@ -88,15 +82,12 @@ func TestDial_WithTLS(t *testing.T) {
 
 func TestPoolChoser_GetConnection_NoMultiplex(t *testing.T) {
 	dc := "dc1"
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
-	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
-
 	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
 	require.NoError(t, err)
 
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
+
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	defer l.Close()
 
@@ -125,15 +116,12 @@ func TestPoolChoser_GetConnection_NoMultiplex(t *testing.T) {
 
 func TestPoolChoser_GetConnectionForPing_NoMultiplex(t *testing.T) {
 	dc := "dc1"
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
 	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
 
 	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
 	require.NoError(t, err)
 
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	defer l.Close()
 
@@ -167,15 +155,12 @@ func TestPoolChoser_GetConnectionForPing_NoMultiplex(t *testing.T) {
 
 func TestPoolChoser_GetConnection_WithMultiplex(t *testing.T) {
 	dc := "dc1"
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
 	src := &net.TCPAddr{IP: net.ParseIP("127.0.0.1")}
 
 	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
 	require.NoError(t, err)
 
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	defer l.Close()
 
@@ -214,13 +199,11 @@ func TestPoolChoser_GetConnection_WithMultiplex(t *testing.T) {
 
 func TestPoolChoser_GetConnection_WithSlowEndpoint(t *testing.T) {
 	dc := "dc1"
-	ports := freeport.MustTake(2)
-	defer freeport.Return(ports)
 
 	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
 	require.NoError(t, err)
 
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	defer l.Close()
 	canMultiplex := func(_, _ string) bool {
@@ -234,7 +217,7 @@ func TestPoolChoser_GetConnection_WithSlowEndpoint(t *testing.T) {
 		// There is a chance this address can be used in a private network which will lead
 		// to this test failing, but there is no assigned black hole address for IPv4
 		const blackholeAddress = "10.255.255.1"
-		_, err := p.GetConnection(dc, fmt.Sprintf("%s:%d", blackholeAddress, ports[1]))
+		_, err := p.GetConnection(dc, fmt.Sprintf("%s:%d", blackholeAddress, freeport.GetOne(t)))
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "i/o timeout")
 		close(connTimeoutCh)

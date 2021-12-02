@@ -28,13 +28,10 @@ func TestCoordinate_Nodes_Enterprise(t *testing.T) {
 
 	t.Parallel()
 
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
 	// Register a server aware of one segment and one partition.
 	a := NewTestAgent(t, `
 			segments = [{ name = "alpha"
-	                      port = `+fmt.Sprintf("%d", ports[0])+` }]
+	                      port = `+fmt.Sprintf("%d", freeport.GetOne(t))+` }]
     `)
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -201,12 +198,9 @@ func TestCoordinate_Node_Enterprise(t *testing.T) {
 
 	t.Parallel()
 
-	ports := freeport.MustTake(1)
-	defer freeport.Return(ports)
-
 	a := NewTestAgent(t, `
 			segments = [{ name = "alpha"
-	                      port = `+fmt.Sprintf("%d", ports[0])+` }]
+	                      port = `+fmt.Sprintf("%d", freeport.GetOne(t))+` }]
     `)
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")

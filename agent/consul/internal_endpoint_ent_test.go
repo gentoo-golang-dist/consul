@@ -625,17 +625,12 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly(t *testing.T) {
 }
 
 func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte) (*Server, rpc.ClientCodec) {
-	segPorts := freeport.MustTake(1)
-	t.Cleanup(func() {
-		freeport.Return(segPorts)
-	})
-
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.Build = "1.7.3" // Ensure we can use Operator.SegmentAddr capability
 		c.SerfLANConfig.MemberlistConfig.SecretKey = secretKeyBytes
 		c.SerfWANConfig.MemberlistConfig.SecretKey = secretKeyBytes
 
-		seg := makeSegment("alpha", segPorts[0])
+		seg := makeSegment("alpha", freeport.GetOne(t))
 		seg.SerfConfig.MemberlistConfig.SecretKey = secretKeyBytes
 		c.Segments = []NetworkSegment{seg}
 	})
