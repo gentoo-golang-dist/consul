@@ -539,6 +539,45 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 	}
 }
 
+func testIndexerTableKindServiceNames() map[string]indexerTestCase {
+	obj := &KindServiceName{
+		Service: structs.ServiceName{
+			Name:           "web",
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		},
+		Kind: structs.ServiceKindTypical,
+	}
+
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source: &KindServiceName{
+					Service: structs.ServiceName{
+						Name:           "web",
+						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					},
+					Kind: structs.ServiceKindTypical,
+				},
+				expected: []byte("ap1\x00ns1\x00\x00web\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("ap1\x00ns1\x00\x00web\x00"),
+			},
+		},
+		indexKindOnly: {
+			read: indexValue{
+				source:   structs.ServiceKindTypical,
+				expected: []byte("\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("\x00"),
+			},
+		},
+	}
+}
+
 func TestStateStore_Enterprise_GetNode(t *testing.T) {
 	maybeSkipEntTest(t)
 
@@ -1393,6 +1432,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 
 			"partition.default:namespace.foo:service.redis": 9,
 
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
+
 			"partition.default:service_kind.typical":               9,
 			"partition.default:namespace.foo:service_kind.typical": 9,
 		},
@@ -1448,6 +1490,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 
 			"partition.gamma:service_kind.typical":               9,
 			"partition.gamma:namespace.foo:service_kind.typical": 9,
+
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -1688,6 +1733,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"partition.default:services": 9,
 			"partition.default:namespace.foo:services": 9,
 
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
+
 			"partition.default:namespace.foo:service.web": 10,
 
 			"partition.default:service_kind.typical":               10,
@@ -1734,6 +1782,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"services":                   9,
 			"partition.default:services": 9,
 			"partition.default:namespace.foo:services": 9,
+
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
 
 			"partition.default:namespace.foo:service.web": 10,
 
@@ -1808,6 +1859,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"partition.gamma:services":               9,
 			"partition.gamma:namespace.foo:services": 9,
 
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
+
 			"partition.gamma:namespace.foo:service.web": 10,
 
 			"partition.gamma:service_kind.typical":               10,
@@ -1856,6 +1910,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"services":                               9,
 			"partition.gamma:services":               9,
 			"partition.gamma:namespace.foo:services": 9,
+
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
 
 			"partition.gamma:namespace.foo:service.web": 10,
 
@@ -1918,6 +1975,9 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"partition.default:services": 9,
 			"partition.default:namespace.foo:services": 9,
 
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
+
 			"partition.default:namespace.foo:service.redis": 9,
 
 			"partition.default:service_kind.typical":               9,
@@ -1945,6 +2005,9 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"services":                   20,
 			"partition.default:services": 20,
 			"partition.default:namespace.foo:services": 20,
+
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 20,
 
 			"partition.default:service_kind.typical":               20,
 			"partition.default:namespace.foo:service_kind.typical": 20,
@@ -2009,6 +2072,9 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 			"partition.gamma:service_kind.typical":               9,
 			"partition.gamma:namespace.foo:service_kind.typical": 9,
+
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 9,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2036,6 +2102,9 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 			"partition.gamma:service_kind.typical":               20,
 			"partition.gamma:namespace.foo:service_kind.typical": 20,
+
+			// Spans across partitions/namespaces
+			"kind_service_names.typical": 20,
 
 			"checks":                               20,
 			"partition.gamma:checks":               20,
@@ -2340,6 +2409,9 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 		partitionPrefix + "services": 9,
 		partitionPrefix + "namespace.foo:services": 9,
 
+		// Spans across partitions/namespaces
+		"kind_service_names.typical": 9,
+
 		partitionPrefix + "namespace.foo:service.redis": 9,
 
 		partitionPrefix + "service_kind.typical":               9,
@@ -2402,6 +2474,9 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 		partitionPrefix + "services": 20,
 		partitionPrefix + "namespace.foo:services": 20,
 		partitionPrefix + "namespace.bar:services": 10,
+
+		// Spans across partitions/namespaces
+		"kind_service_names.typical": 20,
 
 		partitionPrefix + "service_kind.typical":               20,
 		partitionPrefix + "namespace.foo:service_kind.typical": 20,
@@ -2515,6 +2590,9 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 		partitionPrefix + "service_kind.typical":               9,
 		partitionPrefix + "namespace.foo:service_kind.typical": 9,
 
+		// Spans across partitions/namespaces
+		"kind_service_names.typical": 9,
+
 		"checks":                                 9,
 		partitionPrefix + "checks":               9,
 		partitionPrefix + "namespace.foo:checks": 9,
@@ -2583,6 +2661,9 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 		partitionPrefix + "service_kind.typical":               20,
 		partitionPrefix + "namespace.foo:service_kind.typical": 20,
 		partitionPrefix + "namespace.bar:service_kind.typical": 10,
+
+		// Spans across partitions/namespaces
+		"kind_service_names.typical": 10,
 
 		"checks":                                 20,
 		partitionPrefix + "checks":               20,
