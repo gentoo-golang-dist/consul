@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/armon/go-metrics"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/yamux"
@@ -172,6 +174,7 @@ type YamuxPool struct {
 	dc                  string
 	logger              *log.Logger
 	sessions            map[string]*yamux.Session
+	sessionsGroup       singleflight.Group
 	srcAddr             *net.TCPAddr
 	tlsConfigurator     *tlsutil.Configurator
 	outgoingConnections int32
@@ -182,6 +185,7 @@ func NewYamuxPool(dc string, srcAddr *net.TCPAddr, tlsConfigurator *tlsutil.Conf
 		dc:              dc,
 		logger:          logger,
 		sessions:        map[string]*yamux.Session{},
+		sessionsGroup:   singleflight.Group{},
 		srcAddr:         srcAddr,
 		tlsConfigurator: tlsConfigurator,
 	}
@@ -225,24 +229,32 @@ func (p *YamuxPool) key(dc, addr string) string {
 }
 
 func (p *YamuxPool) getSession(dc, addr string) (*yamux.Session, error) {
-	p.mux.Lock()
-	defer p.mux.Unlock()
 	k := p.key(dc, addr)
+	// read lock to try to get the session
+	p.mux.RLock()
 	session, ok := p.sessions[k]
+	p.mux.RUnlock()
 	if !ok || session.IsClosed() {
-		var err error
-		session, err = p.newSession(dc, addr)
+		// the session group will ensure that only one session is created by target host
+		// while not locking the whole pool for other hosts
+		newSession, err, _ := p.sessionsGroup.Do(k, func() (interface{}, error) {
+			s, err := p.newSession(dc, addr)
+			return s, err
+		})
 		if err != nil {
 			return nil, err
 		}
+		// it's important to lock after creating the new session
+		// to avoid locking the entire pool while trying to connect to a remote location,
+		// which could potentially take a long time
+		p.mux.Lock()
+		session = newSession.(*yamux.Session)
 		p.sessions[k] = session
+		p.mux.Unlock()
 	}
 	return session, nil
 }
 
-// TODO: Don't lock the whole pool while a single connection is being setup.
-// The connection should be setup outside of the lock, because during setup it
-// is written to it which could potentially take a long time.
 func (p *YamuxPool) GetConnection(dc, addr string) (net.Conn, error) {
 	session, err := p.getSession(dc, addr)
 	if err != nil {

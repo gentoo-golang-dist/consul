@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/yamux"
 	"github.com/stretchr/testify/require"
@@ -209,4 +210,76 @@ func TestPoolChoser_GetConnection_WithMultiplex(t *testing.T) {
 
 	_, err = sub.Read(buf)
 	require.Error(t, err)
+}
+
+func TestPoolChoser_GetConnection_WithSlowEndpoint(t *testing.T) {
+	dc := "dc1"
+	ports := freeport.MustTake(2)
+	defer freeport.Return(ports)
+
+	tlsConfigurator, err := tlsutil.NewConfigurator(tlsutil.Config{}, nil)
+	require.NoError(t, err)
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", ports[0]))
+	require.NoError(t, err)
+	defer l.Close()
+	canMultiplex := func(_, _ string) bool {
+		return true
+	}
+	p := NewPoolChoser("dc2", &net.TCPAddr{IP: net.ParseIP("0.0.0.0")}, tlsConfigurator, testutil.Logger(t).StandardLogger(nil), canMultiplex)
+	connTimeoutCh := make(chan struct{})
+	go func() {
+		// We need to send a request to a blackhole address ( which don't answer to TCP SYN)
+		// to get tcp timeout behaviour, this address is part of a non routable IPv4 block
+		// There is a chance this address can be used in a private network which will lead
+		// to this test failing, but there is no assigned black hole address for IPv4
+		const blackholeAddress = "10.255.255.1"
+		_, err := p.GetConnection(dc, fmt.Sprintf("%s:%d", blackholeAddress, ports[1]))
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "i/o timeout")
+		close(connTimeoutCh)
+		// should hang for a while
+	}()
+	time.Sleep(100 * time.Millisecond)
+	ch := make(chan struct{})
+	go func() {
+		conn, err := p.GetConnection(dc, l.Addr().String())
+		require.NoError(t, err)
+		_, err = conn.Write([]byte{MAGIC})
+		require.NoError(t, err)
+		conn.Close()
+		close(ch)
+	}()
+
+	timeout := time.After(10 * time.Millisecond)
+	select {
+	case <-timeout:
+		t.Fatal("timed out")
+	case <-connTimeoutCh:
+		t.Fatal("should not timeout, too soon")
+	case <-ch:
+	}
+	conn, err := l.Accept()
+	require.NoError(t, err)
+	defer conn.Close()
+
+	buf := make([]byte, 1)
+	_, err = conn.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{byte(pool.RPCMultiplexV2)}, buf)
+
+	server, err := yamux.Server(conn, nil)
+	require.NoError(t, err)
+	sub, err := server.Accept()
+	require.NoError(t, err)
+	defer sub.Close()
+	_, err = sub.Read(buf)
+	require.NoError(t, err)
+	require.Equal(t, []byte{MAGIC}, buf)
+
+	_, err = sub.Read(buf)
+	require.Error(t, err)
+
+	// wait for the other connection to timeout
+	<-connTimeoutCh
 }
