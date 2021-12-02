@@ -20,6 +20,20 @@ func getEnterpriseDNSConfig(conf *config.RuntimeConfig) enterpriseDNSConfig {
 
 func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsConfig, datacenter *string, entMeta *structs.EnterpriseMeta) bool {
 	switch len(labels) {
+	case 6:
+		for i := 0; i < 6; i += 2 {
+			switch labels[i+1] {
+			case "ns":
+				entMeta.Namespace = labels[i]
+			case "ap":
+				entMeta.Partition = labels[i]
+			case "dc":
+				*datacenter = labels[i]
+			default:
+				return false
+			}
+		}
+		return true
 	case 2:
 		*datacenter = labels[1]
 		entMeta.Namespace = labels[0]
