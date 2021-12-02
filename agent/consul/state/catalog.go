@@ -30,10 +30,10 @@ const (
 
 var (
 	// startingVirtualIP is the start of the virtual IP range we assign to services.
-	// The effective CIDR range is startingVirtualIP to (startingVirtualIP + virtualIPRangeSize).
+	// The effective CIDR range is startingVirtualIP to (startingVirtualIP + virtualIPMaxOffset).
 	startingVirtualIP = net.IP{240, 0, 0, 0}
 
-	virtualIPRangeSize = net.IP{16, 0, 0, 0}
+	virtualIPMaxOffset = net.IP{15, 255, 255, 254}
 )
 
 func resizeNodeLookupKey(s string) string {
@@ -874,7 +874,7 @@ func assignServiceVirtualIP(tx WriteTxn, sn structs.ServiceName) (string, error)
 		}
 
 		// Out of virtual IPs, fail registration.
-		if newEntry.IP.Equal(virtualIPRangeSize) {
+		if newEntry.IP.Equal(virtualIPMaxOffset) {
 			return "", fmt.Errorf("cannot allocate any more unique service virtual IPs")
 		}
 
