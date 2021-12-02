@@ -4,12 +4,14 @@
 package state
 
 import (
+	"sort"
 	"testing"
 	"time"
 
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -816,6 +818,377 @@ func TestStore_Enterprise_IntentionMatchOne_table(t *testing.T) {
 			testBothIntentionFormats(t, func(t *testing.T, s *Store, legacy bool) {
 				testRunner(t, s, legacy, tc, structs.IntentionMatchSource)
 			})
+		})
+	}
+}
+
+func TestStore_IntentionTopology_Enterprise(t *testing.T) {
+	defaultNode := structs.Node{
+		Node:    "foo",
+		Address: "127.0.0.1",
+	}
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
+
+	remote := structs.Node{
+		Node:      "bar",
+		Address:   "127.0.0.2",
+		Partition: "with-namespaces",
+	}
+	remoteMeta := structs.NewEnterpriseMetaWithPartition("with-namespaces", "namespace-1")
+
+	// Setup services:
+	// - consul
+	// - api
+	// - mysql in "with-namespaces" partition, "namespace-1" ns
+	// - web
+	// - terminating-gateway
+	// - ingress-gateway
+	// - mesh-gateway
+	services := []structs.NodeService{
+		{
+			ID:             structs.ConsulServiceID,
+			Service:        structs.ConsulServiceName,
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			ID:             "api-1",
+			Service:        "api",
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			ID:             "mysql-1",
+			Service:        "mysql",
+			EnterpriseMeta: remoteMeta,
+		},
+		{
+			ID:             "web-1",
+			Service:        "web",
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			Kind:           structs.ServiceKindConnectProxy,
+			ID:             "web-proxy-1",
+			Service:        "web-proxy",
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			Kind:           structs.ServiceKindTerminatingGateway,
+			ID:             "terminating-gateway-1",
+			Service:        "terminating-gateway",
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			Kind:           structs.ServiceKindIngressGateway,
+			ID:             "ingress-gateway-1",
+			Service:        "ingress-gateway",
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			Kind:           structs.ServiceKindMeshGateway,
+			ID:             "mesh-gateway-1",
+			Service:        "mesh-gateway",
+			EnterpriseMeta: defaultMeta,
+		},
+	}
+
+	type expect struct {
+		idx      uint64
+		services structs.ServiceList
+	}
+	type testCase struct {
+		name            string
+		defaultDecision acl.EnforcementDecision
+		intentions      []structs.ServiceIntentionsConfigEntry
+		target          structs.ServiceName
+		downstreams     bool
+		expect          expect
+	}
+
+	run := func(t *testing.T, tc testCase, s *Store) {
+		var idx uint64 = 1
+		require.NoError(t, s.EnsureNode(idx, &defaultNode))
+		idx++
+
+		require.NoError(t, s.EnsureNode(idx, &remote))
+		idx++
+
+		for _, svc := range services {
+			node := "foo"
+			if svc.EnterpriseMeta.Partition == "with-namespaces" {
+				node = "bar"
+			}
+			require.NoError(t, s.EnsureService(idx, node, &svc))
+			idx++
+		}
+		for _, ixn := range tc.intentions {
+			require.NoError(t, s.EnsureConfigEntry(idx, &ixn))
+			idx++
+		}
+
+		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision)
+		require.NoError(t, err)
+		require.Equal(t, tc.expect.idx, idx)
+
+		// ServiceList is from a map, so it is not deterministically sorted
+		sort.Slice(got, func(i, j int) bool {
+			return got[i].String() < got[j].String()
+		})
+		require.Equal(t, tc.expect.services, got)
+	}
+
+	tests := []testCase{
+		{
+			name:            "(upstream) cross-partition allowed by Allow defaultDecision",
+			defaultDecision: acl.Allow,
+			target:          structs.NewServiceName("web", &defaultMeta),
+			downstreams:     false,
+			expect: expect{
+				idx: 6,
+				services: structs.ServiceList{
+					{
+						Name:           "api",
+						EnterpriseMeta: defaultMeta,
+					},
+					{
+						Name:           "mysql",
+						EnterpriseMeta: remoteMeta,
+					},
+				},
+			},
+		},
+		{
+			name:            "(upstream) cross-partition allowed by intention",
+			defaultDecision: acl.Deny,
+			intentions: []structs.ServiceIntentionsConfigEntry{
+				{
+					Kind:           structs.ServiceIntentions,
+					Name:           "mysql",
+					EnterpriseMeta: remoteMeta,
+					Sources: []*structs.SourceIntention{
+						{
+							Name:           "web",
+							Action:         structs.IntentionActionAllow,
+							EnterpriseMeta: defaultMeta,
+						},
+					},
+				},
+			},
+			target:      structs.NewServiceName("web", &defaultMeta),
+			downstreams: false,
+			expect: expect{
+				idx: 11,
+				services: structs.ServiceList{
+					{
+						Name:           "mysql",
+						EnterpriseMeta: remoteMeta,
+					},
+				},
+			},
+		},
+		{
+			name:            "(downstream) cross-partition allowed by Allow defaultDecision",
+			defaultDecision: acl.Allow,
+			target:          structs.NewServiceName("mysql", &remoteMeta),
+			downstreams:     true,
+			expect: expect{
+				idx: 9,
+				services: structs.ServiceList{
+					{
+						Name:           "api",
+						EnterpriseMeta: defaultMeta,
+					},
+					{
+						Name:           "ingress-gateway",
+						EnterpriseMeta: defaultMeta,
+					},
+					{
+						Name:           "web",
+						EnterpriseMeta: defaultMeta,
+					},
+				},
+			},
+		},
+		{
+			name:            "(downstream) cross-partition allowed by intention",
+			defaultDecision: acl.Deny,
+			intentions: []structs.ServiceIntentionsConfigEntry{
+				{
+					Kind:           structs.ServiceIntentions,
+					Name:           "mysql",
+					EnterpriseMeta: remoteMeta,
+					Sources: []*structs.SourceIntention{
+						{
+							Name:           "web",
+							Action:         structs.IntentionActionAllow,
+							EnterpriseMeta: defaultMeta,
+						},
+					},
+				},
+			},
+			target:      structs.NewServiceName("mysql", &remoteMeta),
+			downstreams: true,
+			expect: expect{
+				idx: 11,
+				services: structs.ServiceList{
+					{
+						Name:           "web",
+						EnterpriseMeta: defaultMeta,
+					},
+				},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testConfigStateStore(t)
+			insertTestPartitions(t, s)
+
+			run(t, tc, s)
+		})
+	}
+}
+
+func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
+	defaultNode := structs.Node{
+		Node:    "foo",
+		Address: "127.0.0.1",
+	}
+	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
+
+	remote := structs.Node{
+		Node:      "bar",
+		Address:   "127.0.0.2",
+		Partition: "with-namespaces",
+	}
+	remoteMeta := structs.NewEnterpriseMetaWithPartition("with-namespaces", "namespace-1")
+
+	// Setup services:
+	// - mysql in "with-namespaces" partition, "namespace-1" ns
+	// - web in default partition and namespace
+	services := []structs.NodeService{
+		{
+			ID:             "mysql-1",
+			Service:        "mysql",
+			EnterpriseMeta: remoteMeta,
+		},
+		{
+			ID:             "web-1",
+			Service:        "web",
+			EnterpriseMeta: defaultMeta,
+		},
+		{
+			Kind:           structs.ServiceKindConnectProxy,
+			ID:             "web-proxy-1",
+			Service:        "web-proxy",
+			EnterpriseMeta: defaultMeta,
+		},
+	}
+
+	type expect struct {
+		idx      uint64
+		services structs.ServiceList
+	}
+	type testCase struct {
+		name            string
+		defaultDecision acl.EnforcementDecision
+		intentions      []structs.Intention
+		target          structs.ServiceName
+		downstreams     bool
+		expect          expect
+	}
+
+	run := func(t *testing.T, tc testCase, s *Store) {
+		var idx uint64 = 1
+		require.NoError(t, s.EnsureNode(idx, &defaultNode))
+		idx++
+
+		require.NoError(t, s.EnsureNode(idx, &remote))
+		idx++
+
+		for _, svc := range services {
+			node := "foo"
+			if svc.EnterpriseMeta.Partition == "with-namespaces" {
+				node = "bar"
+			}
+			require.NoError(t, s.EnsureService(idx, node, &svc))
+			idx++
+		}
+		for _, ixn := range tc.intentions {
+			require.NoError(t, s.LegacyIntentionSet(idx, &ixn))
+			idx++
+		}
+
+		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision)
+		require.NoError(t, err)
+		require.Equal(t, tc.expect.idx, idx)
+
+		// ServiceList is from a map, so it is not deterministically sorted
+		sort.Slice(got, func(i, j int) bool {
+			return got[i].String() < got[j].String()
+		})
+		require.Equal(t, tc.expect.services, got)
+	}
+
+	tests := []testCase{
+		{
+			name:            "(upstream) cross-partition allowed by intention",
+			defaultDecision: acl.Deny,
+			intentions: []structs.Intention{
+				{
+					SourceName:           "web",
+					SourcePartition:      "default",
+					SourceNS:             "default",
+					DestinationName:      "mysql",
+					DestinationNS:        "namespace-1",
+					DestinationPartition: "with-namespaces",
+					ID:                   testUUID(),
+					Action:               structs.IntentionActionAllow,
+				},
+			},
+			target:      structs.NewServiceName("web", &defaultMeta),
+			downstreams: false,
+			expect: expect{
+				idx: 6,
+				services: structs.ServiceList{
+					{
+						Name:           "mysql",
+						EnterpriseMeta: remoteMeta,
+					},
+				},
+			},
+		},
+		{
+			name:            "(downstream) cross-partition allowed by intention",
+			defaultDecision: acl.Deny,
+			intentions: []structs.Intention{
+				{
+					SourceName:           "web",
+					SourcePartition:      "default",
+					SourceNS:             "default",
+					DestinationName:      "mysql",
+					DestinationNS:        "namespace-1",
+					DestinationPartition: "with-namespaces",
+					ID:                   testUUID(),
+					Action:               structs.IntentionActionAllow,
+				},
+			},
+			target:      structs.NewServiceName("mysql", &remoteMeta),
+			downstreams: true,
+			expect: expect{
+				idx: 6,
+				services: structs.ServiceList{
+					{
+						Name:           "web",
+						EnterpriseMeta: defaultMeta,
+					},
+				},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testPartitionStore(t)
+			run(t, tc, s)
 		})
 	}
 }
