@@ -453,9 +453,18 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	// We should have 5 services (consul included)
 	assert.Len(services.NodeServices.Services, 5)
 
-	// All the services should match
+	// All the services should match and have unique virtual IPs
+	vips := make(map[string]struct{})
+	srv1.TaggedAddresses = nil
+	srv2.TaggedAddresses = nil
 	for _, serv := range services.NodeServices.Services {
 		serv.CreateIndex, serv.ModifyIndex = 0, 0
+		if serv.TaggedAddresses != nil {
+			serviceVIP := serv.TaggedAddresses[structs.TaggedAddressVirtualIP].Address
+			assert.NotEmpty(serviceVIP)
+			vips[serviceVIP] = struct{}{}
+		}
+		serv.TaggedAddresses = nil
 		switch serv.ID {
 		case "mysql-proxy":
 			assert.Equal(srv1, serv)
@@ -464,6 +473,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		case "web-proxy":
 			assert.Equal(srv3, serv)
 		case "cache-proxy":
+			srv5.TaggedAddresses = serv.TaggedAddresses
 			assert.Equal(srv5, serv)
 		case structs.ConsulServiceID:
 			// ignore
@@ -472,6 +482,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		}
 	}
 
+	assert.Len(vips, 4)
 	assert.Nil(servicesInSync(a.State, 4, &fooMeta))
 
 	// Remove one of the services

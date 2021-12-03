@@ -19,6 +19,9 @@ func addEnterpriseIndexTableGatewayServices(table *memdb.TableSchema) {
 func addEnterpriseIndexTableMeshTopology(table *memdb.TableSchema) {
 }
 
+func addEnterpriseIndexTableServiceVirtualIPs(table *memdb.TableSchema) {
+}
+
 func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
