@@ -111,6 +111,11 @@ func (q *QueryMeta) GetBackend() structs.QueryBackend {
 	return structs.QueryBackend(0)
 }
 
+// SetResultsFilteredByACLs is needed to implement the structs.QueryMetaCompat interface
+func (q *QueryMeta) SetResultsFilteredByACLs(v bool) {
+	q.ResultsFilteredByACLs = v
+}
+
 // WriteRequest only applies to writes, always false
 //
 // IsRead implements structs.RPCInfo
