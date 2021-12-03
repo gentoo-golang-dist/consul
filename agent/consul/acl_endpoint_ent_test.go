@@ -1655,6 +1655,47 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.NotEmpty(t, resp.SecretID)
 		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
 	})
+
+	t.Run("enforce Datacenter on service identity", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{
+						ServiceName: "foo",
+						Datacenters: []string{"dc2"},
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), " is in a non-default partition, which is only supported in the primary datacenter")
+	})
+	t.Run("enforce Datacenter on node identity", func(t *testing.T) {
+		req := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				NodeIdentities: []*structs.ACLNodeIdentity{
+					{
+						NodeName:   "foo",
+						Datacenter: "dc2",
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		resp := structs.ACLToken{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), " is in a non-default partition, which is only supported in the primary datacenter")
+	})
 }
 
 func TestACLEndpoint_Enterprise_TokenDelete_ACLCover(t *testing.T) {
@@ -2429,6 +2470,26 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 		require.NotEmpty(t, resp.ID)
 		require.Equal(t, "foo", resp.Namespace)
 	})
+
+	t.Run("enforce Datacenter", func(t *testing.T) {
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				Name:           "not-default-dc",
+				Rules:          `acl = "write"`,
+				Datacenters:    []string{"dc2"},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "only primary datacenter can have non-default partition")
+	})
+
 }
 
 func TestACLEndpoint_Enterprise_PolicyDelete_ACLCover(t *testing.T) {
@@ -3331,6 +3392,49 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, fooRole.ID)
 		require.Equal(t, "foo", fooRole.Namespace)
+	})
+
+	t.Run("enforce Datacenter on service identity", func(t *testing.T) {
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name: "dc_test",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{
+						ServiceName: "foo",
+						Datacenters: []string{"dc2"},
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		resp := structs.ACLRole{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), " is in a non-default partition, which is only supported in the primary datacenter")
+	})
+	t.Run("enforce Datacenter on node identity", func(t *testing.T) {
+		req := structs.ACLRoleSetRequest{
+			Datacenter: "dc1",
+			Role: structs.ACLRole{
+				Name: "dc_test",
+				NodeIdentities: []*structs.ACLNodeIdentity{
+					{
+						NodeName:   "foo",
+						Datacenter: "dc2",
+					},
+				},
+				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		resp := structs.ACLRole{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), " is in a non-default partition, which is only supported in the primary datacenter")
 	})
 }
 

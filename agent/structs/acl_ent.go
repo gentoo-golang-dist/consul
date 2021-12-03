@@ -317,3 +317,17 @@ func (id *MSPTokenIdentity) EnterpriseMetadata() *EnterpriseMeta {
 	// TODO(partitions): determine if this should change
 	return DefaultEnterpriseMetaInDefaultPartition()
 }
+
+func PartitionIsAllowedInDatacenter(meta EnterpriseMeta, datacenters []string, primaryDatacenter string) bool {
+	if meta.Partition == acl.DefaultPartitionName {
+		return true
+	}
+	switch len(datacenters) {
+	case 0:
+		return true
+	case 1:
+		return datacenters[0] == primaryDatacenter || datacenters[0] == ""
+	default:
+		return false
+	}
+}

@@ -245,7 +245,7 @@ func prepTokenPoliciesInPartition(t *testing.T, acl *ACL, partition string) (pol
 		Name:        "one",
 		Description: "one description",
 		Rules:       `acl = "read"`,
-		Datacenters: []string{"dc1", "dc2"},
+		Datacenters: []string{"dc1"},
 	}, wqPart)
 
 	require.NoError(t, err)
@@ -256,7 +256,7 @@ func prepTokenPoliciesInPartition(t *testing.T, acl *ACL, partition string) (pol
 		Name:        "two",
 		Description: "two description",
 		Rules:       `node_prefix "" { policy = "read" }`,
-		Datacenters: []string{"dc1", "dc2"},
+		Datacenters: []string{"dc1"},
 	}, wqPart)
 
 	require.NoError(t, err)

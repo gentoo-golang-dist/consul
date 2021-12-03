@@ -21,6 +21,53 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
+func (a *ACL) tokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
+	state := a.srv.fsm.State()
+
+	for _, svcid := range token.ServiceIdentities {
+		// partitions can be only in primary datacenter.
+		if !structs.PartitionIsAllowedInDatacenter(token.EnterpriseMeta, svcid.Datacenters, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Service identity %q is in a non-default partition, which is only supported in the primary datacenter", svcid.ServiceName)
+		}
+	}
+	for _, nodeid := range token.NodeIdentities {
+		if !structs.PartitionIsAllowedInDatacenter(token.EnterpriseMeta, []string{nodeid.Datacenter}, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Node identity %q is in a non-default partition, which is only supported in the primary datacenter", nodeid.NodeName)
+		}
+	}
+
+	return state.ACLTokenUpsertValidateEnterprise(token, existing)
+}
+
+func (a *ACL) policyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
+	state := a.srv.fsm.State()
+
+	// enforce partitions only in primary datacenter.
+	if !structs.PartitionIsAllowedInDatacenter(policy.EnterpriseMeta, policy.Datacenters, a.srv.config.PrimaryDatacenter) {
+		return fmt.Errorf("Invalid Policy: only primary datacenter can have non-default partition")
+	}
+
+	return state.ACLPolicyUpsertValidateEnterprise(policy, existing)
+}
+
+func (a *ACL) roleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
+	state := a.srv.fsm.State()
+
+	for _, svcid := range role.ServiceIdentities {
+		// partitions can be only in primary datacenter.
+		if !structs.PartitionIsAllowedInDatacenter(role.EnterpriseMeta, svcid.Datacenters, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Service identity %q is in a non-default partition, which is only supported in the primary datacenter", svcid.ServiceName)
+		}
+	}
+	for _, nodeid := range role.NodeIdentities {
+		if !structs.PartitionIsAllowedInDatacenter(role.EnterpriseMeta, []string{nodeid.Datacenter}, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Node identity %q is in a non-default partition, which is only supported in the primary datacenter", nodeid.NodeName)
+		}
+	}
+
+	return state.ACLRoleUpsertValidateEnterprise(role, existing)
+}
+
 // OIDCAuthURL requests an authorization URL to start an OIDC login flow.
 func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.ACLOIDCAuthURLResponse) error {
 	// Strict enforcement for write requests - if not licensed then the request will be denied
