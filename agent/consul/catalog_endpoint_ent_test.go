@@ -14,7 +14,6 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 )
@@ -112,11 +111,12 @@ func upsertTestCheck(codec rpc.ClientCodec, secret, datacenter, name, node, node
 
 // catalogDeregister is a helper function to setup a request to the Catalog.Deregister endpoint and perform the
 // RPC. With the defaults it will deregister a node.
-func catalogDeregister(codec rpc.ClientCodec, secret, datacenter, node string, modify func(*structs.DeregisterRequest)) error {
+func catalogDeregister(codec rpc.ClientCodec, secret, datacenter, node, partition string, modify func(*structs.DeregisterRequest)) error {
 	req := structs.DeregisterRequest{
-		Datacenter:   datacenter,
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Token: secret},
+		Datacenter:     datacenter,
+		Node:           node,
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
@@ -128,13 +128,13 @@ func catalogDeregister(codec rpc.ClientCodec, secret, datacenter, node string, m
 }
 
 // deleteTestNode is a helper to issue an RPC to Catalog.Deregister to deregister a node
-func deleteTestNode(codec rpc.ClientCodec, secret, datacenter, node string, modify func(*structs.DeregisterRequest)) error {
-	return catalogDeregister(codec, secret, datacenter, node, modify)
+func deleteTestNode(codec rpc.ClientCodec, secret, datacenter, node, partition string, modify func(*structs.DeregisterRequest)) error {
+	return catalogDeregister(codec, secret, datacenter, node, partition, modify)
 }
 
 // deleteTestService is a helper to issue an RPC to Catalog.Deregister to deregister a service
-func deleteTestService(codec rpc.ClientCodec, secret, datacenter, svc, node string, modify func(*structs.DeregisterRequest)) error {
-	return catalogDeregister(codec, secret, datacenter, node, func(req *structs.DeregisterRequest) {
+func deleteTestService(codec rpc.ClientCodec, secret, datacenter, svc, node, partition string, modify func(*structs.DeregisterRequest)) error {
+	return catalogDeregister(codec, secret, datacenter, node, partition, func(req *structs.DeregisterRequest) {
 		req.ServiceID = svc
 		if modify != nil {
 			modify(req)
@@ -143,8 +143,8 @@ func deleteTestService(codec rpc.ClientCodec, secret, datacenter, svc, node stri
 }
 
 // deleteTestCheck is a helper to issue an RPC to Catalog.Deregister to deregister a check
-func deleteTestCheck(codec rpc.ClientCodec, secret, datacenter string, check types.CheckID, node string, modify func(*structs.DeregisterRequest)) error {
-	return catalogDeregister(codec, secret, datacenter, node, func(req *structs.DeregisterRequest) {
+func deleteTestCheck(codec rpc.ClientCodec, secret, datacenter string, check types.CheckID, node, partition string, modify func(*structs.DeregisterRequest)) error {
+	return catalogDeregister(codec, secret, datacenter, node, partition, func(req *structs.DeregisterRequest) {
 		req.CheckID = check
 		if modify != nil {
 			modify(req)
@@ -250,8 +250,9 @@ func catalogNodeServiceList(codec rpc.ClientCodec, secret, datacenter, node stri
 	return &out, nil
 }
 
-// setupEnterpriseCatalogData is used to prime a test agent with some basice namespaces and
-// catalog data that can be used for other testing. The following resources will be created:
+// setupEnterpriseCatalogData is used to prime a test agent with some basic namespaces and
+// catalog data that can be used for other testing. The following resources will be created
+// inside the given partition (partition must exist).
 //
 // Namespace "foo"
 // Namespace "bar"
@@ -264,8 +265,12 @@ func catalogNodeServiceList(codec rpc.ClientCodec, secret, datacenter, node stri
 // Check bar/web-chk for service bar/web
 // Check foo/api-chk for service foo/api
 // Check foo/api-proxy-chk for service foo/api-sidecar-proxy
-func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc string) {
+func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc, partition string) {
 	t.Helper()
+
+	if partition == "" {
+		partition = "default"
+	}
 
 	assignFooNSToService := func(svc *structs.NodeService) {
 		svc.EnterpriseMeta.Namespace = "foo"
@@ -280,47 +285,45 @@ func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc 
 		chk.EnterpriseMeta.Namespace = "bar"
 	}
 
-	// TODO(partitions): add partitions and namespaced partitions here to get wider coverage
-
 	// insert the test namespace
-	err := upsertTestNamespace(codec, secret, dc, "foo", nil)
+	_, err := upsertTestCustomizedNamespaceInPartition(codec, secret, dc, "foo", partition, nil)
 	require.NoError(t, err)
 
-	err = upsertTestNamespace(codec, secret, dc, "bar", nil)
+	_, err = upsertTestCustomizedNamespaceInPartition(codec, secret, dc, "bar", partition, nil)
 	require.NoError(t, err)
 
-	require.NoError(t, upsertTestNode(codec, secret, dc, "test-node", "default", nil))
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "test-node-chk", "test-node", "default", nil))
+	require.NoError(t, upsertTestNode(codec, secret, dc, "test-node", partition, nil))
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "test-node-chk", "test-node", partition, nil))
 
-	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", "default", assignFooNSToService))
-	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", "default", assignBarNSToService))
-	require.NoError(t, upsertTestService(codec, secret, dc, "api", "test-node", "default", assignFooNSToService))
-	require.NoError(t, upsertTestService(codec, secret, dc, "api-sidecar-proxy", "test-node", "default", func(svc *structs.NodeService) {
+	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", partition, assignFooNSToService))
+	require.NoError(t, upsertTestService(codec, secret, dc, "web", "test-node", partition, assignBarNSToService))
+	require.NoError(t, upsertTestService(codec, secret, dc, "api", "test-node", partition, assignFooNSToService))
+	require.NoError(t, upsertTestService(codec, secret, dc, "api-sidecar-proxy", "test-node", partition, func(svc *structs.NodeService) {
 		assignFooNSToService(svc)
 		svc.Kind = structs.ServiceKindConnectProxy
 		svc.Proxy.DestinationServiceName = "api"
 		svc.Proxy.DestinationServiceID = "api"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", "default", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", partition, func(hc *structs.HealthCheck) {
 		assignFooNSToCheck(hc)
 		hc.ServiceName = "web"
 		hc.ServiceID = "web"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", "default", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "web-chk", "test-node", partition, func(hc *structs.HealthCheck) {
 		assignBarNSToCheck(hc)
 		hc.ServiceName = "web"
 		hc.ServiceID = "web"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-chk", "test-node", "default", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-chk", "test-node", partition, func(hc *structs.HealthCheck) {
 		assignFooNSToCheck(hc)
 		hc.ServiceName = "api"
 		hc.ServiceID = "api"
 	}))
 
-	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-proxy-chk", "test-node", "default", func(hc *structs.HealthCheck) {
+	require.NoError(t, upsertTestCheck(codec, secret, dc, "api-proxy-chk", "test-node", partition, func(hc *structs.HealthCheck) {
 		assignFooNSToCheck(hc)
 		hc.ServiceName = "api-sidecar-proxy"
 		hc.ServiceID = "api-sidecar-proxy"
@@ -496,7 +499,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 	})
 }
 
-func TestCatalog_Enterprise_ACLs(t *testing.T) {
+func TestCatalog_Register_Enterprise_ACLs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -504,281 +507,1230 @@ func TestCatalog_Enterprise_ACLs(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
+	// START SETUP
+
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
 
-	// TODO(partitions): assert stuff about partitions after they're added to setupEnterpriseCatalogData
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
 
-	// create a bunch of tokens needed by the various test cases
-	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
-		token.Policies = []structs.ACLTokenPolicyLink{
-			{Name: "namespace-management"},
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		t.Helper()
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
 		}
-	})
-	require.NoError(t, err)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		require.NoError(t, err)
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
 
-	barToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "bar"
-		token.Policies = []structs.ACLTokenPolicyLink{
-			{Name: "namespace-management"},
+	// END SETUP
+
+	// Node-level ACLs
+	{
+		type testcase struct {
+			name          string
+			nodePartition string
+			token         string
+			deny          bool
 		}
-	})
-	require.NoError(t, err)
+		run := func(t *testing.T, tc testcase) {
+			partition := "default"
+			if tc.nodePartition != "" {
+				partition = tc.nodePartition
+			}
 
-	// this policy grants service:write on foo/api-sidecar-proxy but explicitly does not grant any read or write on foo/api
-	// therefore usage of this policy SHOULD NOT be sufficient list the connect nodes for a service even though it grants
-	// service:write on the proxy service itself.
-	limitedPolicy, err := upsertTestCustomizedPolicy(codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
-		policy.Namespace = "foo"
-		policy.Rules = `service "api-sidecar-proxy" { policy = "read" }`
-	})
-	require.NoError(t, err)
-	limitedToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
-		token.Namespace = "foo"
-		token.Policies = []structs.ACLTokenPolicyLink{
-			{ID: limitedPolicy.ID},
+			// Try inserting a node
+			{
+				nodeID, err := lib.GenerateUUID(nil)
+				require.NoError(t, err)
+
+				req := structs.RegisterRequest{
+					Datacenter:     "dc1",
+					ID:             types.NodeID(nodeID),
+					Node:           "test-node",
+					Address:        "127.0.0.1",
+					EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(partition),
+					WriteRequest:   structs.WriteRequest{Token: tc.token},
+				}
+
+				var out struct{}
+				err = msgpackrpc.CallWithCodec(codec, "Catalog.Register", &req, &out)
+
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
+
+			// Try inserting a node-level check
+			{
+				req := structs.RegisterRequest{
+					Datacenter:     "dc1",
+					Node:           "test-node",
+					SkipNodeUpdate: true,
+					Check: &structs.HealthCheck{
+						Node:    "test-node",
+						CheckID: types.CheckID("test-chk"),
+						Name:    "test-chk",
+						Status:  "passing",
+						Type:    "ttl",
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{
+						// can only define node checks in default partition
+						Namespace: "default",
+						Partition: partition,
+					},
+					WriteRequest: structs.WriteRequest{Token: tc.token},
+				}
+
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Register", &req, &out)
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
 		}
-	})
-	require.NoError(t, err)
+		tcs := []testcase{
+			{
+				name:          "default partition node with namespaced token denied",
+				nodePartition: "default",
+				// namespaced token with the namespace-management policy should not be
+				// able to register a node.
+				token: makeToken(t, `namespace "foo" { `+structs.ACLPolicyNamespaceManagement+` }`),
+				deny:  true,
+			},
+			{
+				name:          "wrong partition token",
+				nodePartition: "default",
+				token:         makeToken(t, `partition "east" { node_prefix "" { policy = "write" } }`),
+				deny:          true,
+			},
+			{
+				name:          "correct partition token",
+				nodePartition: "east",
+				token:         makeToken(t, `partition "east" { node_prefix "" { policy = "write" } }`),
+				deny:          false,
+			},
+			{
+				name:          "partition_prefix works",
+				nodePartition: "east",
+				token:         makeToken(t, `partition_prefix "" { node_prefix "" { policy = "write" } }`),
+				deny:          false,
+			},
+		}
+		for _, tc := range tcs {
+			t.Run("node: "+tc.name, func(t *testing.T) {
+				run(t, tc)
+			})
+		}
+	}
 
-	// -------------------------------------------------------------------------------
-	// Catalog.Register ACL Checks
-	// -------------------------------------------------------------------------------
-	t.Run("register-node-denied", func(t *testing.T) {
-		// namespaced token with the namespace-management policy should not be able to register a node
-		requirePermissionDeniedError(t, upsertTestNode(codec, fooToken.SecretID, "dc1", "denied-node", "default", nil))
-	})
+	// Service-level ACLs
+	{
+		type testcase struct {
+			name          string
+			svcNamespace  string
+			nodePartition string
+			token         string
+			deny          bool
+		}
+		run := func(t *testing.T, tc testcase) {
+			partition := "default"
+			if tc.nodePartition != "" {
+				partition = tc.nodePartition
+			}
 
-	t.Run("register-node-check-denied", func(t *testing.T) {
-		requirePermissionDeniedError(t, upsertTestCheck(codec, fooToken.SecretID, "dc1", "denied-chk", "test-node", "default", func(req *structs.HealthCheck) {
-			// without this we get a different error for attempting to define a node-level check outside the default namespace due to namespace
-			// inference by the token.
-			req.EnterpriseMeta.Namespace = "default"
-		}))
-	})
+			// Try inserting a service
+			{
+				req := structs.RegisterRequest{
+					Datacenter:     "dc1",
+					Node:           "test-node",
+					SkipNodeUpdate: true,
+					Service: &structs.NodeService{
+						Service: "test-svc",
+						Port:    8080,
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Namespace: tc.svcNamespace,
+						Partition: partition,
+					},
+					WriteRequest: structs.WriteRequest{Token: tc.token},
+				}
 
-	t.Run("register-service-denied", func(t *testing.T) {
-		requirePermissionDeniedError(t, upsertTestService(codec, fooToken.SecretID, "dc1", "denied-svc", "test-node", "default", func(req *structs.NodeService) {
-			req.EnterpriseMeta.Namespace = "bar"
-		}))
-	})
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Register", &req, &out)
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
 
-	t.Run("register-service-allowed", func(t *testing.T) {
-		require.NoError(t, upsertTestService(codec, fooToken.SecretID, "dc1", "allowed-svc", "test-node", "default", func(req *structs.NodeService) {
-			req.EnterpriseMeta.Namespace = "foo"
-		}))
-	})
+			// Try inserting a service-level check
+			{
+				req := structs.RegisterRequest{
+					Datacenter:     "dc1",
+					Node:           "test-node",
+					SkipNodeUpdate: true,
+					Check: &structs.HealthCheck{
+						Node:        "test-node",
+						CheckID:     types.CheckID("test-chk"),
+						Name:        "test-chk",
+						Status:      "passing",
+						Type:        "ttl",
+						ServiceID:   "web",
+						ServiceName: "web",
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: partition,
+						Namespace: tc.svcNamespace,
+					},
+					WriteRequest: structs.WriteRequest{Token: tc.token},
+				}
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Register", &req, &out)
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
+		}
+		tcs := []testcase{
+			{
+				name:          "wrong namespace token",
+				nodePartition: "default",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `namespace "foo" { `+structs.ACLPolicyNamespaceManagement+` }`),
+				deny:          true,
+			},
+			{
+				name:          "correct namespace token",
+				nodePartition: "default",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `namespace "bar" { `+structs.ACLPolicyNamespaceManagement+` }`),
+				deny:          false,
+			},
+			{
+				name:          "wrong partition token",
+				nodePartition: "default",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "write" } } }`),
+				deny:          true,
+			},
+			{
+				name:          "correct partition and namespace",
+				nodePartition: "east",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "write" } } }`),
+				deny:          false,
+			},
+			{
+				name:          "correct namespace but wrong partition",
+				nodePartition: "east",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `namespace "bar" { service_prefix "" { policy = "write" } }`),
+				deny:          true,
+			},
+		}
+		for _, tc := range tcs {
+			t.Run("service: "+tc.name, func(t *testing.T) {
+				run(t, tc)
+			})
+		}
+	}
+}
 
-	t.Run("register-check-denied-ns", func(t *testing.T) {
-		requirePermissionDeniedError(t, upsertTestCheck(codec, barToken.SecretID, "dc1", "denied-chk", "test-node", "default", func(req *structs.HealthCheck) {
-			req.EnterpriseMeta.Namespace = "foo"
-			req.ServiceName = "web"
-			req.ServiceID = "web"
-		}))
-	})
+func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 
-	t.Run("register-check-allowed-ns", func(t *testing.T) {
-		require.NoError(t, upsertTestCheck(codec, barToken.SecretID, "dc1", "denied-chk", "test-node", "default", func(req *structs.HealthCheck) {
-			req.EnterpriseMeta.Namespace = "bar"
-			req.ServiceName = "web"
-			req.ServiceID = "web"
-		}))
-	})
+	maybeSkipEntTest(t)
+	t.Parallel()
 
-	// -------------------------------------------------------------------------------
-	// Catalog.ListServices ACL Checks
-	// -------------------------------------------------------------------------------
+	// START SETUP
 
-	t.Run("list-services-denied", func(t *testing.T) {
-		indexedServices, err := catalogListServices(codec, barToken.SecretID, "dc1", func(req *structs.DCSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
-		})
-		// this RPC endpoint doesn't pre-check ACLs but instead just filters the result set.
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
+
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
+		}
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
 		require.NoError(t, err)
-		// even when the internal map is empty the outer object should be non-nil
-		require.NotNil(t, indexedServices)
-		// either a nil map or an empty one.
-		require.Empty(t, indexedServices.Services)
-	})
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
 
-	t.Run("list-services-allowed", func(t *testing.T) {
-		indexedServices, err := catalogListServices(codec, barToken.SecretID, "dc1", func(req *structs.DCSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+	// END SETUP
+
+	type testcase struct {
+		name         string
+		reqPartition string
+		reqNamespace string
+		token        string
+		expectEmpty  bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		req := structs.DCSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: tc.token},
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: tc.reqPartition,
+				Namespace: tc.reqNamespace,
+			},
+		}
+
+		var indexedServices structs.IndexedServices
+		err := msgpackrpc.CallWithCodec(codec, "Catalog.ListServices", &req, &indexedServices)
+
+		if tc.expectEmpty {
+			// this RPC endpoint doesn't pre-check ACLs but instead just filters the result set.
+			require.NoError(t, err)
+			// even when the internal map is empty the outer object should be non-nil
+			require.NotNil(t, indexedServices)
+			// either a nil map or an empty one.
+			require.Empty(t, indexedServices.Services)
+		} else {
+			require.NoError(t, err)
+			require.NotNil(t, indexedServices)
+			require.Len(t, indexedServices.Services, 1)
+			require.Contains(t, indexedServices.Services, "web")
+			if tc.reqPartition != "" {
+				require.Equal(t, tc.reqPartition, indexedServices.EnterpriseMeta.Partition)
+			}
+			if tc.reqNamespace != "" {
+				require.Equal(t, tc.reqNamespace, indexedServices.EnterpriseMeta.Namespace)
+			}
+		}
+	}
+	tcs := []testcase{
+		{
+			name:         "wrong namespace token",
+			reqNamespace: "foo",
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			expectEmpty:  true,
+		},
+		{
+			name:         "correct namespace token",
+			reqNamespace: "bar",
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			expectEmpty:  false,
+		},
+		{
+			name:         "wrong partition token",
+			reqNamespace: "bar",
+			reqPartition: "default",
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			expectEmpty:  true,
+		},
+		{
+			name:         "correct partition token",
+			reqNamespace: "bar",
+			reqPartition: "east",
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			expectEmpty:  false,
+		},
+		{
+			name:         "namespace_prefix token returns only requested namespace",
+			reqNamespace: "bar",
+			reqPartition: "east",
+			// we want to assert only 1 service is returned according to the request's namespace
+			// not the token's privilege
+			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`),
+			expectEmpty: false,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
+	}
+}
+
+// This test will look very similar to TestCatalog_ListServices_Enterprise_ACLs
+// but the assertion is slightly different based on the different response.
+func TestCatalog_ServiceList_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
+
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
+		}
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
 		require.NoError(t, err)
-		require.NotNil(t, indexedServices)
-		require.Len(t, indexedServices.Services, 1)
-		require.Contains(t, indexedServices.Services, "web")
-		require.Equal(t, "bar", indexedServices.EnterpriseMeta.Namespace)
-	})
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
 
-	// -------------------------------------------------------------------------------
-	// Catalog.ServiceList ACL Checks
-	// -------------------------------------------------------------------------------
+	// END SETUP
 
-	t.Run("service-list-denied", func(t *testing.T) {
-		indexedServices, err := catalogServiceList(codec, barToken.SecretID, "dc1", func(req *structs.DCSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
+	type testcase struct {
+		name         string
+		reqPartition string
+		reqNamespace string
+		token        string
+		expectEmpty  bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		req := structs.DCSpecificRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: tc.token},
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: tc.reqPartition,
+				Namespace: tc.reqNamespace,
+			},
+		}
+
+		var indexedServices structs.IndexedServiceList
+		err := msgpackrpc.CallWithCodec(codec, "Catalog.ServiceList", &req, &indexedServices)
+
+		if tc.expectEmpty {
+			// this RPC endpoint doesn't pre-check ACLs but instead just filters the result set.
+			require.NoError(t, err)
+			// even when the internal map is empty the outer object should be non-nil
+			require.NotNil(t, indexedServices)
+			// either a nil map or an empty one.
+			require.Empty(t, indexedServices.Services)
+		} else {
+			require.NoError(t, err)
+			require.NotNil(t, indexedServices)
+			require.Len(t, indexedServices.Services, 1)
+			svc := indexedServices.Services[0]
+			require.Equal(t, "web", svc.Name)
+			if tc.reqPartition != "" {
+				require.Equal(t, tc.reqPartition, svc.EnterpriseMeta.Partition)
+			}
+			if tc.reqNamespace != "" {
+				require.Equal(t, tc.reqNamespace, svc.EnterpriseMeta.Namespace)
+			}
+		}
+	}
+	tcs := []testcase{
+		{
+			name:         "wrong namespace token",
+			reqNamespace: "foo",
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			expectEmpty:  true,
+		},
+		{
+			name:         "correct namespace token",
+			reqNamespace: "bar",
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			expectEmpty:  false,
+		},
+		{
+			name:         "wrong partition token",
+			reqNamespace: "bar",
+			reqPartition: "default",
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			expectEmpty:  true,
+		},
+		{
+			name:         "correct partition token",
+			reqNamespace: "bar",
+			reqPartition: "east",
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			expectEmpty:  false,
+		},
+		{
+			name:         "namespace_prefix token returns only requested namespace",
+			reqNamespace: "bar",
+			reqPartition: "east",
+			// we want to assert only 1 service is returned according to the request's namespace
+			// not the token's privilege
+			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`),
+			expectEmpty: false,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
-		// this RPC endpoint doesn't pre-check ACLs but instead just filters the result set.
-		require.NoError(t, err)
-		// even when the internal map is empty the outer object should be non-nil
-		require.NotNil(t, indexedServices)
-		// either a nil map or an empty one.
-		require.Empty(t, indexedServices.Services)
-	})
+	}
+}
 
-	t.Run("service-list-allowed", func(t *testing.T) {
-		indexedServices, err := catalogServiceList(codec, barToken.SecretID, "dc1", func(req *structs.DCSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+func TestCatalog_ServiceNodes_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
+
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
+		}
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		require.NoError(t, err)
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
+
+	// END SETUP
+
+	type testcase struct {
+		name         string
+		reqPartition string
+		reqNamespace string
+		connect      bool // is Connect service or not
+		token        string
+		expectEmpty  bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		req := structs.ServiceSpecificRequest{
+			Datacenter:   "dc1",
+			ServiceName:  "api",
+			QueryOptions: structs.QueryOptions{Token: tc.token},
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: tc.reqPartition,
+				Namespace: tc.reqNamespace,
+			},
+			Connect: tc.connect,
+		}
+
+		var serviceNodes structs.IndexedServiceNodes
+		err := msgpackrpc.CallWithCodec(codec, "Catalog.ServiceNodes", &req, &serviceNodes)
+
+		if tc.expectEmpty {
+			// this RPC endpoint doesn't pre-check ACLs (in general) but instead filters the result set
+			require.NoError(t, err)
+			// even when the internal list of nodes is empty the outer indexing information should be not nil)
+			require.NotNil(t, serviceNodes)
+			// the internal list of services nodes should be empty
+			require.Empty(t, serviceNodes.ServiceNodes)
+		} else {
+			require.NoError(t, err)
+			require.NotNil(t, serviceNodes)
+			require.Len(t, serviceNodes.ServiceNodes, 1)
+			expectedName := "api"
+			if tc.connect {
+				expectedName = "api-sidecar-proxy"
+			}
+			expected := structs.NewServiceID(expectedName, &structs.EnterpriseMeta{
+				Namespace: tc.reqNamespace,
+				Partition: tc.reqPartition,
+			})
+			require.Equal(t, expected, serviceNodes.ServiceNodes[0].CompoundServiceID())
+		}
+	}
+	tcs := []testcase{
+		{
+			name:         "wrong namespace token",
+			reqNamespace: "foo",
+			token: makeToken(t, `
+				namespace "bar" { 
+					service_prefix "" { policy = "read" }
+					node_prefix "" { policy = "read" }
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct namespace token",
+			reqNamespace: "foo",
+			token: makeToken(t, `
+				namespace "foo" { 
+					service_prefix "" { policy = "read" }
+					node_prefix "" { policy = "read" }
+				}`),
+			expectEmpty: false,
+		},
+		{
+			name:         "wrong partition token",
+			reqNamespace: "foo",
+			reqPartition: "default",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct partition token",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: false,
+		},
+		{
+			name:         "correct partition token but missing node policy",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						service_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct partition token but missing service policy",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "access to proxy but not Connect service",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			connect:      true,
+			// This policy grants service:write on east/foo/api-sidecar-proxy but not east/foo/api itself.
+			// Usage of this policy SHOULD NOT be sufficient to list the connect nodes for a service.
+			token: makeToken(t, `
+				partition "east" { 
+					namespace "foo" {
+						service "api-sidecar-proxy" { 
+							policy = "read" 
+						}
+						node_prefix "" {
+							policy = "read"
+						}
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "access to Connect service",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			connect:      true,
+			token: makeToken(t, `
+				partition "east" { 
+					namespace "foo" {
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: false,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
+	}
+}
+
+func TestCatalog_NodeServices_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
+
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
+		}
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
 		require.NoError(t, err)
-		require.NotNil(t, indexedServices)
-		require.Len(t, indexedServices.Services, 1)
-		require.Equal(t, structs.ServiceName{Name: "web", EnterpriseMeta: structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "bar"}}, indexedServices.Services[0])
-	})
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
 
-	// -------------------------------------------------------------------------------
-	// Catalog.ServiceNodes ACL Checks
-	// -------------------------------------------------------------------------------
+	// END SETUP
 
-	t.Run("service-nodes-denied", func(t *testing.T) {
-		serviceNodes, err := catalogServiceNodes(codec, barToken.SecretID, "dc1", "web", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
+	type testcase struct {
+		name         string
+		reqPartition string
+		reqNamespace string
+		token        string
+		expectEmpty  bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		req := structs.NodeSpecificRequest{
+			Datacenter:   "dc1",
+			Node:         "test-node",
+			QueryOptions: structs.QueryOptions{Token: tc.token},
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: tc.reqPartition,
+				Namespace: tc.reqNamespace,
+			},
+		}
+
+		var nodeServices structs.IndexedNodeServices
+		err := msgpackrpc.CallWithCodec(codec, "Catalog.NodeServices", &req, &nodeServices)
+
+		if tc.expectEmpty {
+			// this RPC endpoint doesn't pre-check ACLs but instead filters the result set
+			require.NoError(t, err)
+
+			// make sure the outer struct and the node are all non-nil pointers
+			require.NotNil(t, nodeServices)
+
+			// TODO: Confirm below assertions are not required
+			// If we do not have node read access (by policy or partition) the pointers below will be nil
+			if nodeServices.NodeServices != nil {
+				require.NotNil(t, nodeServices.NodeServices)
+				require.NotNil(t, nodeServices.NodeServices.Node)
+				// the internal list of node services should be empty
+				require.Empty(t, nodeServices.NodeServices.Services)
+			}
+		} else {
+			require.NoError(t, err)
+			require.NotNil(t, nodeServices)
+			require.NotNil(t, nodeServices.NodeServices)
+			require.NotNil(t, nodeServices.NodeServices.Node)
+			require.Contains(t, nodeServices.NodeServices.Services, "web")
+			svc := nodeServices.NodeServices.Services["web"]
+			if tc.reqPartition != "" {
+				require.Equal(t, tc.reqPartition, svc.Partition)
+			}
+			if tc.reqNamespace != "" {
+				require.Equal(t, tc.reqNamespace, svc.Namespace)
+			}
+		}
+	}
+	tcs := []testcase{
+		{
+			name:         "wrong namespace token",
+			reqNamespace: "foo",
+			token: makeToken(t, `
+				namespace "bar" { 
+					service_prefix "" { policy = "read" }
+					node_prefix "" { policy = "read" }
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct namespace token",
+			reqNamespace: "foo",
+			token: makeToken(t, `
+				namespace "foo" { 
+					service_prefix "" { policy = "read" }
+					node_prefix "" { policy = "read" }
+				}`),
+			expectEmpty: false,
+		},
+		{
+			name:         "wrong partition token",
+			reqNamespace: "foo",
+			reqPartition: "default",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct partition token",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: false,
+		},
+		{
+			name:         "correct partition token but missing node policy",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						service_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct partition token but missing service policy",
+			reqNamespace: "foo",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "foo" { 
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
-		// this RPC endpoint doesn't pre-check ACLs (in general) but instead filters the result set
-		require.NoError(t, err)
-		// even when the internal list of nodes is empty the outer indexing information should be not nil)
-		require.NotNil(t, serviceNodes)
-		// the internal list of services nodes should be empty
-		require.Empty(t, serviceNodes.ServiceNodes)
-	})
+	}
+}
 
-	t.Run("service-nodes-allowed", func(t *testing.T) {
-		serviceNodes, err := catalogServiceNodes(codec, barToken.SecretID, "dc1", "web", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+func TestCatalog_NodeServiceList_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
+
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
+		}
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		require.NoError(t, err)
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
+
+	// END SETUP
+
+	type testcase struct {
+		name         string
+		reqPartition string
+		token        string
+		expectEmpty  bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		req := structs.NodeSpecificRequest{
+			Datacenter:   "dc1",
+			Node:         "test-node",
+			QueryOptions: structs.QueryOptions{Token: tc.token},
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: tc.reqPartition,
+				Namespace: "bar", // namespace bar has service "web" only
+			},
+		}
+
+		var nodeServices structs.IndexedNodeServiceList
+		err := msgpackrpc.CallWithCodec(codec, "Catalog.NodeServiceList", &req, &nodeServices)
+
+		if tc.expectEmpty {
+			// this RPC endpoint doesn't pre-check ACLs but instead filters the result set
+			require.NoError(t, err)
+
+			// make sure the outer struct and the node are all non-nil pointers
+			require.NotNil(t, nodeServices)
+			require.NotNil(t, nodeServices.NodeServices)
+			// TODO: Confirm this assertion is not necessary since some tokens may not
+			// be able to see the Node.
+			// require.NotNil(t, nodeServices.NodeServices.Node)
+			// the internal list of node services should be empty
+			require.Empty(t, nodeServices.NodeServices.Services)
+		} else {
+			require.NoError(t, err)
+			require.NotNil(t, nodeServices)
+			require.NotNil(t, nodeServices.NodeServices)
+			require.NotNil(t, nodeServices.NodeServices.Node)
+			require.Len(t, nodeServices.NodeServices.Services, 1)
+			svc := nodeServices.NodeServices.Services[0]
+			if tc.reqPartition != "" {
+				require.Equal(t, tc.reqPartition, svc.Partition)
+			}
+			require.Equal(t, "bar", svc.Namespace)
+		}
+	}
+	tcs := []testcase{
+		{
+			name: "wrong namespace token",
+			token: makeToken(t, `
+				namespace "foo" { 
+					service_prefix "" { policy = "read" }
+					node_prefix "" { policy = "read" }
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name: "correct namespace token",
+			token: makeToken(t, `
+				namespace "bar" { 
+					service_prefix "" { policy = "read" }
+					node_prefix "" { policy = "read" }
+				}`),
+			expectEmpty: false,
+		},
+		{
+			name:         "wrong partition token",
+			reqPartition: "default",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "bar" { 
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct partition token",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "bar" { 
+						service_prefix "" { policy = "read" }
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: false,
+		},
+		{
+			name:         "correct partition token but missing node policy",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "bar" { 
+						service_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+		{
+			name:         "correct partition token but missing service policy",
+			reqPartition: "east",
+			token: makeToken(t, `
+				partition "east" {
+					namespace "bar" { 
+						node_prefix "" { policy = "read" }
+					}
+				}`),
+			expectEmpty: true,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
+	}
+}
+
+func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv, codec := testACLServerWithConfig(t, nil, false)
+	waitForLeaderEstablishment(t, srv)
+
+	// insert partitions east and west
+	insertTestPartitions(t, srv)
+
+	// setup data inside every partition
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+
+	tokenCache := map[string]string{}
+	makeToken := func(t *testing.T, policy string) string {
+		t.Helper()
+		if cached, ok := tokenCache[policy]; ok {
+			return cached
+		}
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
 		require.NoError(t, err)
-		require.NotNil(t, serviceNodes)
-		require.Len(t, serviceNodes.ServiceNodes, 1)
-		expected := structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"})
-		require.Equal(t, expected, serviceNodes.ServiceNodes[0].CompoundServiceID())
-	})
+		tokenCache[policy] = token.SecretID
+		return token.SecretID
+	}
 
-	t.Run("connect-service-nodes-denied", func(t *testing.T) {
-		// when listing Connect capable service nodes we do pre-check for service:read on the destination service prior to filtering
-		// the final service node list. This test ensures that even when we would have permissions on the proxy service, if we don't
-		// have permissions on the main service, then we still get an empty response.
-		serviceNodes, err := catalogServiceNodes(codec, limitedToken.SecretID, "dc1", "api", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
-			req.Connect = true
-		})
-		// this RPC endpoint doesn't pre-check ACLs (in general) but instead filters the result set
-		require.NoError(t, err)
-		// even when the internal list of nodes is empty the outer indexing information should be not nil)
-		require.NotNil(t, serviceNodes)
-		// the internal list of services nodes should be empty
-		require.Empty(t, serviceNodes.ServiceNodes)
-	})
+	// END SETUP
 
-	t.Run("connect-service-nodes-allowed", func(t *testing.T) {
-		serviceNodes, err := catalogServiceNodes(codec, fooToken.SecretID, "dc1", "api", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
-			req.Connect = true
-		})
-		require.NoError(t, err)
-		require.NotNil(t, serviceNodes)
-		require.Len(t, serviceNodes.ServiceNodes, 1)
-		expected := structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"})
-		require.Equal(t, expected, serviceNodes.ServiceNodes[0].CompoundServiceID())
-	})
+	// Service-level ACLs
+	// These are run first before Nodes are deregistered
+	{
+		type testcase struct {
+			name          string
+			svcNamespace  string
+			nodePartition string
+			token         string
+			deny          bool
+		}
+		run := func(t *testing.T, tc testcase) {
+			partition := "default"
+			if tc.nodePartition != "" {
+				partition = tc.nodePartition
+			}
 
-	// -------------------------------------------------------------------------------
-	// Catalog.NodeServices ACL Checks
-	// -------------------------------------------------------------------------------
+			t.Cleanup(func() {
+				if tc.deny {
+					return
+				}
+				require.NoError(t, upsertTestService(codec, TestDefaultMasterToken, "dc1", "web", "test-node", partition, func(ns *structs.NodeService) {
+					ns.Namespace = tc.svcNamespace
+				}))
+				require.NoError(t, upsertTestCheck(codec, TestDefaultMasterToken, "dc1", "web-chk", "test-node", partition, func(hc *structs.HealthCheck) {
+					hc.Namespace = tc.svcNamespace
+					hc.ServiceName = "web"
+					hc.ServiceID = "web"
+				}))
+			})
 
-	t.Run("node-services-denied", func(t *testing.T) {
-		nodeServices, err := catalogNodeServices(codec, barToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
-		})
-		// this RPC endpoint doesn't pre-check ACLsbut instead filters the result set
-		require.NoError(t, err)
-		// make sure the outer struct and the node are all non-nil pointers
-		require.NotNil(t, nodeServices)
-		require.NotNil(t, nodeServices.NodeServices)
-		require.NotNil(t, nodeServices.NodeServices.Node)
-		// the internal list of node services should be empty
-		require.Empty(t, nodeServices.NodeServices.Services)
-	})
+			// Try deleting a service-level check first, since deleting a service also deletes checks
+			{
+				req := structs.DeregisterRequest{
+					CheckID:    "web-chk",
+					Datacenter: "dc1",
+					Node:       "test-node",
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: partition,
+						Namespace: tc.svcNamespace,
+					},
+					WriteRequest: structs.WriteRequest{Token: tc.token},
+				}
 
-	t.Run("node-services-allowed", func(t *testing.T) {
-		nodeServices, err := catalogNodeServices(codec, barToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
-		})
-		// this RPC endpoint doesn't pre-check ACLsbut instead filters the result set
-		require.NoError(t, err)
-		// make sure the outer struct and the node are all non-nil pointers
-		require.NotNil(t, nodeServices)
-		require.NotNil(t, nodeServices.NodeServices)
-		require.NotNil(t, nodeServices.NodeServices.Node)
-		// the internal list of node services should be empty
-		require.Len(t, nodeServices.NodeServices.Services, 1)
-		require.Contains(t, nodeServices.NodeServices.Services, "web")
-		svc := nodeServices.NodeServices.Services["web"]
-		require.Equal(t, "bar", svc.EnterpriseMeta.Namespace)
-	})
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &req, &out)
 
-	// -------------------------------------------------------------------------------
-	// Catalog.NodeServiceList ACL Checks
-	// -------------------------------------------------------------------------------
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
 
-	t.Run("node-service-list-denied", func(t *testing.T) {
-		nodeServices, err := catalogNodeServiceList(codec, barToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
-		})
-		// this RPC endpoint doesn't pre-check ACLsbut instead filters the result set
-		require.NoError(t, err)
-		// make sure the outer struct and the node are all non-nil pointers
-		require.NotNil(t, nodeServices)
-		require.NotNil(t, nodeServices.NodeServices)
-		require.NotNil(t, nodeServices.NodeServices.Node)
-		// the internal list of node services should be empty
-		require.Empty(t, nodeServices.NodeServices.Services)
-	})
+			// Try deleting a service
+			{
+				req := structs.DeregisterRequest{
+					ServiceID:  "web",
+					Datacenter: "dc1",
+					Node:       "test-node",
+					EnterpriseMeta: structs.EnterpriseMeta{
+						Partition: partition,
+						Namespace: tc.svcNamespace,
+					},
+					WriteRequest: structs.WriteRequest{Token: tc.token},
+				}
 
-	t.Run("node-service-list-allowed", func(t *testing.T) {
-		nodeServices, err := catalogNodeServiceList(codec, barToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
-		})
-		// this RPC endpoint doesn't pre-check ACLsbut instead filters the result set
-		require.NoError(t, err)
-		// make sure the outer struct and the node are all non-nil pointers
-		require.NotNil(t, nodeServices)
-		require.NotNil(t, nodeServices.NodeServices)
-		require.NotNil(t, nodeServices.NodeServices.Node)
-		// the internal list of node services should be empty
-		require.Len(t, nodeServices.NodeServices.Services, 1)
-		svc := nodeServices.NodeServices.Services[0]
-		require.Equal(t, "web", svc.Service)
-		require.Equal(t, "bar", svc.EnterpriseMeta.Namespace)
-	})
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &req, &out)
 
-	// -------------------------------------------------------------------------------
-	// Catalog.Deregister ACL Checks
-	// -------------------------------------------------------------------------------
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
+		}
+		tcs := []testcase{
+			{
+				name:          "wrong namespace token",
+				nodePartition: "default",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `namespace "foo" { `+structs.ACLPolicyNamespaceManagement+` }`),
+				deny:          true,
+			},
+			{
+				name:          "correct namespace token",
+				nodePartition: "default",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `namespace "bar" { `+structs.ACLPolicyNamespaceManagement+` }`),
+				deny:          false,
+			},
+			{
+				name:          "wrong partition token",
+				nodePartition: "default",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "write" } } }`),
+				deny:          true,
+			},
+			{
+				name:          "correct partition and namespace",
+				nodePartition: "east",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "write" } } }`),
+				deny:          false,
+			},
+			{
+				name:          "correct namespace but wrong partition",
+				nodePartition: "east",
+				svcNamespace:  "bar",
+				token:         makeToken(t, `namespace "bar" { service_prefix "" { policy = "write" } }`),
+				deny:          true,
+			},
+		}
+		for _, tc := range tcs {
+			t.Run("service: "+tc.name, func(t *testing.T) {
+				run(t, tc)
+			})
+		}
+	}
 
-	t.Run("deregister-check-denied-ns", func(t *testing.T) {
-		requirePermissionDeniedError(t, deleteTestCheck(codec, barToken.SecretID, "dc1", "web-chk", "test-node", func(req *structs.DeregisterRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
-		}))
-	})
+	// Node-level ACLs
+	{
+		type testcase struct {
+			name          string
+			nodePartition string
+			token         string
+			deny          bool
+		}
+		run := func(t *testing.T, tc testcase) {
+			partition := "default"
+			if tc.nodePartition != "" {
+				partition = tc.nodePartition
+			}
 
-	t.Run("deregister-check-allowed-ns", func(t *testing.T) {
-		require.NoError(t, deleteTestCheck(codec, barToken.SecretID, "dc1", "web-chk", "test-node", func(req *structs.DeregisterRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
-		}))
-	})
+			// Try deleting a node
+			{
+				req := structs.DeregisterRequest{
+					Datacenter:     "dc1",
+					Node:           "test-node",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+					WriteRequest:   structs.WriteRequest{Token: tc.token},
+				}
+
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &req, &out)
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
+
+			// Try deleting a node-level check
+			{
+				req := structs.DeregisterRequest{
+					CheckID:        "test-node-chk",
+					Datacenter:     "dc1",
+					Node:           "test-node",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+					WriteRequest:   structs.WriteRequest{Token: tc.token},
+				}
+
+				var out struct{}
+				err := msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &req, &out)
+				if tc.deny {
+					requirePermissionDeniedError(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+			}
+		}
+		tcs := []testcase{
+			{
+				name:          "default partition node with namespaced token denied",
+				nodePartition: "default",
+				// namespaced token with the namespace-management policy should not be
+				// able to register a node.
+				token: makeToken(t, `namespace "foo" { `+structs.ACLPolicyNamespaceManagement+` }`),
+				deny:  true,
+			},
+			{
+				name:          "wrong partition token",
+				nodePartition: "default",
+				token:         makeToken(t, `partition "east" { node_prefix "" { policy = "write" } }`),
+				deny:          true,
+			},
+			{
+				name:          "correct partition token",
+				nodePartition: "east",
+				token:         makeToken(t, `partition "east" { node_prefix "" { policy = "write" } }`),
+				deny:          false,
+			},
+			{
+				name:          "partition_prefix works",
+				nodePartition: "east",
+				token:         makeToken(t, `partition_prefix "" { node_prefix "" { policy = "write" } }`),
+				deny:          false,
+			},
+		}
+		for _, tc := range tcs {
+			t.Run("node: "+tc.name, func(t *testing.T) {
+				run(t, tc)
+			})
+		}
+	}
 }

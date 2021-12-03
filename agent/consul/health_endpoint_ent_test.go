@@ -241,7 +241,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
 
 	// create a bunch of tokens needed by the various test cases
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {

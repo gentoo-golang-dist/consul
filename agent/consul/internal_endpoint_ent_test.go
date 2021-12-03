@@ -33,7 +33,7 @@ func TestInternal_InferNamespace(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
 
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
@@ -317,7 +317,7 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1")
+	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
 
 	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
