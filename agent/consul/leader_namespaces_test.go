@@ -245,7 +245,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 	// Create a partition that we will eventually delete.
 	partitionClient := testPartitionClient(t, s1)
 	_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-		Partition:    pbpartition.AdminPartition{Name: "part1"},
+		Partition:    pbpartition.Partition{Name: "part1"},
 		WriteRequest: pbcommon.WriteRequest{Token: TestDefaultMasterToken},
 	})
 	require.NoError(t, err)

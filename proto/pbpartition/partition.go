@@ -10,19 +10,19 @@ const (
 	WildcardName string = "*"
 )
 
-func (msg *AdminPartition) IsActive() bool {
+func (msg *Partition) IsActive() bool {
 	if msg == nil {
 		return false
 	}
 	return msg.DeletedAt == nil || msg.DeletedAt.IsZero()
 }
 
-func (msg *AdminPartition) ToAPI() *api.AdminPartition {
+func (msg *Partition) ToAPI() *api.Partition {
 	if msg == nil {
 		return nil
 	}
 
-	return &api.AdminPartition{
+	return &api.Partition{
 		Name:        msg.Name,
 		Description: msg.Description,
 		DeletedAt:   msg.DeletedAt,
@@ -31,12 +31,10 @@ func (msg *AdminPartition) ToAPI() *api.AdminPartition {
 	}
 }
 
-func (msg *PartitionListResponse) ToAPI() api.AdminPartitions {
-	partitions := api.AdminPartitions{
-		Partitions: make([]*api.AdminPartition, len(msg.Partitions)),
-	}
+func (msg *PartitionListResponse) ToAPI() []*api.Partition {
+	partitions := make([]*api.Partition, len(msg.Partitions))
 	for i, p := range msg.Partitions {
-		partitions.Partitions[i] = p.ToAPI()
+		partitions[i] = p.ToAPI()
 	}
 	return partitions
 }

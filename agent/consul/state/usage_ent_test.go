@@ -20,9 +20,9 @@ import (
 func TestStateStore_Usage_NodeUsage_Enterprise(t *testing.T) {
 	s := testStateStore(t)
 
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}))
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "foo"}))
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: pbpartition.DefaultName}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "foo"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
 
 	// No nodes have been registered, and thus no usage entry exists
 	idx, usage, err := s.NodeUsage()
@@ -125,7 +125,7 @@ func TestStateStore_Usage_Restore_Enterprise(t *testing.T) {
 	s := testStateStore(t)
 
 	restore := s.Restore()
-	restore.Partition(&pbpartition.AdminPartition{Name: pbpartition.DefaultName})
+	restore.Partition(&pbpartition.Partition{Name: pbpartition.DefaultName})
 	restore.Registration(9, &structs.RegisterRequest{
 		Node: "test-node",
 		Service: &structs.NodeService{
@@ -395,7 +395,7 @@ func TestStateStore_Usage_KV_Enterprise(t *testing.T) {
 	require.NoError(t, s.writeTestEntMeta())
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
-	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "p1"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "p1"}))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "p1"}, true))
 
 	// we're only expecting namespace counts: default=5, foo=4, bar=0

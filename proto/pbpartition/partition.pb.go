@@ -35,7 +35,7 @@ var _ = time.Kitchen
 const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 // Partition is the definition of a Partition
-type AdminPartition struct {
+type Partition struct {
 	// Name is the name of the Partition. It must be unique and
 	// must be a DNS hostname. There are also other reserved names
 	// that may not be used.
@@ -52,18 +52,18 @@ type AdminPartition struct {
 	ModifyIndex uint64 `protobuf:"varint,5,opt,name=ModifyIndex,proto3" json:"ModifyIndex,omitempty" bexpr:"-"`
 }
 
-func (m *AdminPartition) Reset()         { *m = AdminPartition{} }
-func (m *AdminPartition) String() string { return proto.CompactTextString(m) }
-func (*AdminPartition) ProtoMessage()    {}
-func (*AdminPartition) Descriptor() ([]byte, []int) {
+func (m *Partition) Reset()         { *m = Partition{} }
+func (m *Partition) String() string { return proto.CompactTextString(m) }
+func (*Partition) ProtoMessage()    {}
+func (*Partition) Descriptor() ([]byte, []int) {
 	return fileDescriptor_26c5d10291b05918, []int{0}
 }
-func (m *AdminPartition) XXX_Unmarshal(b []byte) error {
+func (m *Partition) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
 }
-func (m *AdminPartition) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+func (m *Partition) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
 	if deterministic {
-		return xxx_messageInfo_AdminPartition.Marshal(b, m, deterministic)
+		return xxx_messageInfo_Partition.Marshal(b, m, deterministic)
 	} else {
 		b = b[:cap(b)]
 		n, err := m.MarshalToSizedBuffer(b)
@@ -73,23 +73,23 @@ func (m *AdminPartition) XXX_Marshal(b []byte, deterministic bool) ([]byte, erro
 		return b[:n], nil
 	}
 }
-func (m *AdminPartition) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_AdminPartition.Merge(m, src)
+func (m *Partition) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Partition.Merge(m, src)
 }
-func (m *AdminPartition) XXX_Size() int {
+func (m *Partition) XXX_Size() int {
 	return m.Size()
 }
-func (m *AdminPartition) XXX_DiscardUnknown() {
-	xxx_messageInfo_AdminPartition.DiscardUnknown(m)
+func (m *Partition) XXX_DiscardUnknown() {
+	xxx_messageInfo_Partition.DiscardUnknown(m)
 }
 
-var xxx_messageInfo_AdminPartition proto.InternalMessageInfo
+var xxx_messageInfo_Partition proto.InternalMessageInfo
 
 // PartitionWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Partition.
 type PartitionWriteRequest struct {
 	// Partition definition
-	Partition AdminPartition `protobuf:"bytes,1,opt,name=Partition,proto3" json:"Partition"`
+	Partition Partition `protobuf:"bytes,1,opt,name=Partition,proto3" json:"Partition"`
 	// WriteRequest is a container for fields used to perform write operations.
 	pbcommon.WriteRequest `protobuf:"bytes,2,opt,name=WriteRequest,proto3,embedded=WriteRequest" json:"WriteRequest"`
 	// TargetDatacenter represents the datacenter where the RPC should be performed.
@@ -262,7 +262,7 @@ var xxx_messageInfo_PartitionListRequest proto.InternalMessageInfo
 // PartitionResponse is the type to return from the Read RPC.
 type PartitionResponse struct {
 	// Partition is the definition of the Partition.
-	Partition *AdminPartition `protobuf:"bytes,1,opt,name=Partition,proto3" json:"Partition,omitempty"`
+	Partition *Partition `protobuf:"bytes,1,opt,name=Partition,proto3" json:"Partition,omitempty"`
 	// QueryMeta is a container for information about how the query
 	// was serviced including the a Raft index, staleness etc.
 	pbcommon.QueryMeta `protobuf:"bytes,2,opt,name=QueryMeta,proto3,embedded=QueryMeta" json:"QueryMeta"`
@@ -304,7 +304,7 @@ var xxx_messageInfo_PartitionResponse proto.InternalMessageInfo
 // PartitionListResponse is the response to a PartitionListRequest.
 type PartitionListResponse struct {
 	// Partitions is a list of Partition definitions.
-	Partitions []*AdminPartition `protobuf:"bytes,1,rep,name=Partitions,proto3" json:"Partitions,omitempty"`
+	Partitions []*Partition `protobuf:"bytes,1,rep,name=Partitions,proto3" json:"Partitions,omitempty"`
 	// QueryMeta is a container for information about how the query
 	// was serviced including the a Raft index, staleness etc.
 	pbcommon.QueryMeta `protobuf:"bytes,2,opt,name=QueryMeta,proto3,embedded=QueryMeta" json:"QueryMeta"`
@@ -344,7 +344,7 @@ func (m *PartitionListResponse) XXX_DiscardUnknown() {
 var xxx_messageInfo_PartitionListResponse proto.InternalMessageInfo
 
 func init() {
-	proto.RegisterType((*AdminPartition)(nil), "partition.AdminPartition")
+	proto.RegisterType((*Partition)(nil), "partition.Partition")
 	proto.RegisterType((*PartitionWriteRequest)(nil), "partition.PartitionWriteRequest")
 	proto.RegisterType((*PartitionReadRequest)(nil), "partition.PartitionReadRequest")
 	proto.RegisterType((*PartitionDeleteRequest)(nil), "partition.PartitionDeleteRequest")
@@ -412,7 +412,7 @@ const _ = grpc.SupportPackageIsVersion4
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type PartitionServiceClient interface {
 	Read(ctx context.Context, in *PartitionReadRequest, opts ...grpc.CallOption) (*PartitionResponse, error)
-	Write(ctx context.Context, in *PartitionWriteRequest, opts ...grpc.CallOption) (*AdminPartition, error)
+	Write(ctx context.Context, in *PartitionWriteRequest, opts ...grpc.CallOption) (*Partition, error)
 	Delete(ctx context.Context, in *PartitionDeleteRequest, opts ...grpc.CallOption) (*types.Empty, error)
 	List(ctx context.Context, in *PartitionListRequest, opts ...grpc.CallOption) (*PartitionListResponse, error)
 }
@@ -434,8 +434,8 @@ func (c *partitionServiceClient) Read(ctx context.Context, in *PartitionReadRequ
 	return out, nil
 }
 
-func (c *partitionServiceClient) Write(ctx context.Context, in *PartitionWriteRequest, opts ...grpc.CallOption) (*AdminPartition, error) {
-	out := new(AdminPartition)
+func (c *partitionServiceClient) Write(ctx context.Context, in *PartitionWriteRequest, opts ...grpc.CallOption) (*Partition, error) {
+	out := new(Partition)
 	err := c.cc.Invoke(ctx, "/partition.PartitionService/Write", in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -464,7 +464,7 @@ func (c *partitionServiceClient) List(ctx context.Context, in *PartitionListRequ
 // PartitionServiceServer is the server API for PartitionService service.
 type PartitionServiceServer interface {
 	Read(context.Context, *PartitionReadRequest) (*PartitionResponse, error)
-	Write(context.Context, *PartitionWriteRequest) (*AdminPartition, error)
+	Write(context.Context, *PartitionWriteRequest) (*Partition, error)
 	Delete(context.Context, *PartitionDeleteRequest) (*types.Empty, error)
 	List(context.Context, *PartitionListRequest) (*PartitionListResponse, error)
 }
@@ -476,7 +476,7 @@ type UnimplementedPartitionServiceServer struct {
 func (*UnimplementedPartitionServiceServer) Read(ctx context.Context, req *PartitionReadRequest) (*PartitionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Read not implemented")
 }
-func (*UnimplementedPartitionServiceServer) Write(ctx context.Context, req *PartitionWriteRequest) (*AdminPartition, error) {
+func (*UnimplementedPartitionServiceServer) Write(ctx context.Context, req *PartitionWriteRequest) (*Partition, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Write not implemented")
 }
 func (*UnimplementedPartitionServiceServer) Delete(ctx context.Context, req *PartitionDeleteRequest) (*types.Empty, error) {
@@ -587,7 +587,7 @@ var _PartitionService_serviceDesc = grpc.ServiceDesc{
 	Metadata: "proto/pbpartition/partition.proto",
 }
 
-func (m *AdminPartition) Marshal() (dAtA []byte, err error) {
+func (m *Partition) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
 	n, err := m.MarshalToSizedBuffer(dAtA[:size])
@@ -597,12 +597,12 @@ func (m *AdminPartition) Marshal() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *AdminPartition) MarshalTo(dAtA []byte) (int, error) {
+func (m *Partition) MarshalTo(dAtA []byte) (int, error) {
 	size := m.Size()
 	return m.MarshalToSizedBuffer(dAtA[:size])
 }
 
-func (m *AdminPartition) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+func (m *Partition) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	_ = i
 	var l int
@@ -943,7 +943,7 @@ func encodeVarintPartition(dAtA []byte, offset int, v uint64) int {
 	dAtA[offset] = uint8(v)
 	return base
 }
-func (m *AdminPartition) Size() (n int) {
+func (m *Partition) Size() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1070,7 +1070,7 @@ func sovPartition(x uint64) (n int) {
 func sozPartition(x uint64) (n int) {
 	return sovPartition(uint64((x << 1) ^ uint64((int64(x) >> 63))))
 }
-func (m *AdminPartition) Unmarshal(dAtA []byte) error {
+func (m *Partition) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -1093,10 +1093,10 @@ func (m *AdminPartition) Unmarshal(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: AdminPartition: wiretype end group for non-group")
+			return fmt.Errorf("proto: Partition: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: AdminPartition: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: Partition: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
@@ -1878,7 +1878,7 @@ func (m *PartitionResponse) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if m.Partition == nil {
-				m.Partition = &AdminPartition{}
+				m.Partition = &Partition{}
 			}
 			if err := m.Partition.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
@@ -1996,7 +1996,7 @@ func (m *PartitionListResponse) Unmarshal(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Partitions = append(m.Partitions, &AdminPartition{})
+			m.Partitions = append(m.Partitions, &Partition{})
 			if err := m.Partitions[len(m.Partitions)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}

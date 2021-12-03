@@ -139,7 +139,7 @@ func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entTest
 
 	if partition != pbpartition.DefaultName {
 		req := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{Name: partition},
+			Partition: pbpartition.Partition{Name: partition},
 		}
 		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
 		require.NoError(t, err)
@@ -6214,7 +6214,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	waitForLeaderEstablishment(t, s1)
 
-	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "team-foo"})
+	s1.fsm.State().PartitionWrite(1, &pbpartition.Partition{Name: "team-foo"})
 	_, err := upsertTestCustomizedNamespaceInPartition(codec, "root", "dc1", "foo", "team-foo", nil)
 	require.NoError(t, err)
 
@@ -6462,7 +6462,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 	waitForLeaderEstablishment(t, s1)
-	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "team-foo"})
+	s1.fsm.State().PartitionWrite(1, &pbpartition.Partition{Name: "team-foo"})
 	_, err := upsertTestCustomizedNamespaceInPartition(codec, "root", "dc1", "foo", "team-foo", nil)
 	require.NoError(t, err)
 

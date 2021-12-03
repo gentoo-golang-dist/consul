@@ -302,7 +302,7 @@ func testEntACLStateStore(t *testing.T) *Store {
 	setupAnonymous(t, s)
 
 	// Insert the default Partition
-	if err := s.PartitionWrite(100, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}); err != nil {
+	if err := s.PartitionWrite(100, &pbpartition.Partition{Name: pbpartition.DefaultName}); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 
@@ -2191,11 +2191,11 @@ func testEntACLStateStorePartition(t *testing.T) *Store {
 	setupAnonymous(t, s)
 
 	// Insert the default Partition
-	if err := s.PartitionWrite(100, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}); err != nil {
+	if err := s.PartitionWrite(100, &pbpartition.Partition{Name: pbpartition.DefaultName}); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 
-	if err := s.PartitionWrite(101, &pbpartition.AdminPartition{Name: "team-foo"}); err != nil {
+	if err := s.PartitionWrite(101, &pbpartition.Partition{Name: "team-foo"}); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	err := s.NamespaceWrite(124, &pbnamespace.Namespace{Name: "foo"}, true)

@@ -161,9 +161,9 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 	return &out, nil
 }
 
-func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, name string, modify func(ns *pbpartition.AdminPartition)) (*pbpartition.AdminPartition, error) {
+func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, name string, modify func(ns *pbpartition.Partition)) (*pbpartition.Partition, error) {
 	arg := pbpartition.PartitionWriteRequest{
-		Partition:    pbpartition.AdminPartition{Name: name},
+		Partition:    pbpartition.Partition{Name: name},
 		WriteRequest: pbcommon.WriteRequest{Token: secret},
 	}
 
@@ -171,7 +171,7 @@ func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, n
 		modify(&arg.Partition)
 	}
 
-	var out *pbpartition.AdminPartition
+	var out *pbpartition.Partition
 	out, err := rpcClient.Write(context.TODO(), &arg)
 
 	if err != nil {

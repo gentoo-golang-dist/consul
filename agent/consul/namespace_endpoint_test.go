@@ -352,14 +352,14 @@ func insertTestPartitions(t *testing.T, srv *Server) {
 
 	apReqs := []pbpartition.PartitionWriteRequest{
 		{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name:        "east",
 				Description: "east ap",
 			},
 			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		},
 		{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name:        "west",
 				Description: "west ap",
 			},
@@ -471,7 +471,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	{
 		partitionClient := testPartitionClient(t, s1)
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition:        pbpartition.AdminPartition{Name: "part1"},
+			Partition:        pbpartition.Partition{Name: "part1"},
 			WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 		})
@@ -906,7 +906,7 @@ func TestNamespaceRPC_CRUD_Namespace_Authz(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 		for _, name := range []string{"part1", "part2"} {
 			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-				Partition:        pbpartition.AdminPartition{Name: name},
+				Partition:        pbpartition.Partition{Name: name},
 				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
 				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			})
@@ -1525,7 +1525,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 		for _, name := range []string{"part1", "part2"} {
 			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-				Partition:        pbpartition.AdminPartition{Name: name},
+				Partition:        pbpartition.Partition{Name: name},
 				WriteRequest:     pbcommon.WriteRequest{Token: testNamespaceRootToken},
 				TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			})
@@ -1553,7 +1553,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name: "deleted",
 			},
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
@@ -2294,7 +2294,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name: "part1",
 			},
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
@@ -2310,7 +2310,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name: "deleted",
 			},
 			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},

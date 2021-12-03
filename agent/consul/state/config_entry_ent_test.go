@@ -24,7 +24,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{Name: "ns1"}, false)
 	require.NoError(t, err)
 
-	err = s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "ap1"})
+	err = s.PartitionWrite(1, &pbpartition.Partition{Name: "ap1"})
 	require.NoError(t, err)
 	err = s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "ns1", Partition: "ap1"}, false)
 	require.NoError(t, err)
@@ -287,7 +287,7 @@ func TestStore_ConfigEntryCreateGetDelete_NamespacesAndPartitions(t *testing.T) 
 	err := s.NamespaceWrite(c.Next(), &pbnamespace.Namespace{Name: "product"}, false)
 	require.NoError(t, err)
 
-	err = s.PartitionWrite(c.Next(), &pbpartition.AdminPartition{Name: "ap1"})
+	err = s.PartitionWrite(c.Next(), &pbpartition.Partition{Name: "ap1"})
 	require.NoError(t, err)
 
 	ns2 := &pbnamespace.Namespace{Name: "product", Partition: "ap1"}
@@ -354,7 +354,7 @@ func TestStore_ConfigEntry_ProxyDefaults_CreateGetDelete(t *testing.T) {
 	err := s.NamespaceWrite(c.Next(), &pbnamespace.Namespace{Name: "product"}, false)
 	require.NoError(t, err)
 
-	err = s.PartitionWrite(c.Next(), &pbpartition.AdminPartition{Name: "ap1"})
+	err = s.PartitionWrite(c.Next(), &pbpartition.Partition{Name: "ap1"})
 	require.NoError(t, err)
 
 	ns2 := &pbnamespace.Namespace{Name: "product", Partition: "ap1"}
@@ -523,7 +523,7 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	require.NoError(t, err)
 	err = s.NamespaceWrite(c.Next(), &pbnamespace.Namespace{Name: "teamB"}, false)
 	require.NoError(t, err)
-	err = s.PartitionWrite(c.Next(), &pbpartition.AdminPartition{Name: "ap1"})
+	err = s.PartitionWrite(c.Next(), &pbpartition.Partition{Name: "ap1"})
 	require.NoError(t, err)
 
 	entry1 := &structs.ServiceConfigEntry{
@@ -674,7 +674,7 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 	require.NoError(t, err)
 	err = s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "teamB"}, false)
 	require.NoError(t, err)
-	err = s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "ap1"})
+	err = s.PartitionWrite(2, &pbpartition.Partition{Name: "ap1"})
 	require.NoError(t, err)
 
 	// Create some config entries.
@@ -1332,7 +1332,7 @@ func TestStore_EnsureConfigEntry_ValidateGatewayNamesCannotBeShared_Enterprise(t
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: fooMeta.Namespace}, true))
-	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "ap1"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "ap1"}))
 
 	ingress := &structs.IngressGatewayConfigEntry{
 		Kind:           structs.IngressGateway,
@@ -1432,7 +1432,7 @@ func TestStore_ExportingPartitions(t *testing.T) {
 	// - ap1 partition exporting to default and ap2 partitions
 	// - ap2 partition exporting to ap1 partition
 	{
-		err := s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "ap1"})
+		err := s.PartitionWrite(1, &pbpartition.Partition{Name: "ap1"})
 		require.NoError(t, err)
 
 		entry := &structs.PartitionExportsConfigEntry{
@@ -1463,7 +1463,7 @@ func TestStore_ExportingPartitions(t *testing.T) {
 		err = s.EnsureConfigEntry(2, entry)
 		require.NoError(t, err)
 
-		err = s.PartitionWrite(3, &pbpartition.AdminPartition{Name: "ap2"})
+		err = s.PartitionWrite(3, &pbpartition.Partition{Name: "ap2"})
 		require.NoError(t, err)
 
 		entry = &structs.PartitionExportsConfigEntry{

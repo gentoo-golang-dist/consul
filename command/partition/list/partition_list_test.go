@@ -14,26 +14,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminPartitionList_noTabs(t *testing.T) {
+func TestPartitionList_noTabs(t *testing.T) {
 	t.Parallel()
 
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
-func TestAdminPartitionList(t *testing.T) {
+func TestPartitionList(t *testing.T) {
 	t.Parallel()
 
 	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
-	_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{
+	_, _, err := client.Partitions().Create(context.Background(), &api.Partition{
 		Name: "foo",
 	}, nil)
 
 	require.NoError(t, err)
 
-	_, _, err = client.Partitions().Create(context.Background(), &api.AdminPartition{
+	_, _, err = client.Partitions().Create(context.Background(), &api.Partition{
 		Name:        "bar",
 		Description: "test",
 	}, nil)
@@ -52,8 +52,8 @@ func TestAdminPartitionList(t *testing.T) {
 	require.Empty(t, ui.ErrorWriter.String())
 	require.Equal(t, 0, code)
 
-	var partitions api.AdminPartitions
+	var partitions []*api.Partition
 	bytes := ui.OutputWriter.Bytes()
-	require.NoError(t, json.Unmarshal(bytes, &partitions.Partitions))
-	require.Len(t, partitions.Partitions, 3)
+	require.NoError(t, json.Unmarshal(bytes, &partitions))
+	require.Len(t, partitions, 3)
 }

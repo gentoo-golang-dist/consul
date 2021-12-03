@@ -19,7 +19,7 @@ func TestAPI_Partitions(t *testing.T) {
 
 	ctx := context.Background()
 	for _, pName := range []string{"test1", "test2"} {
-		p := AdminPartition{
+		p := Partition{
 			Name: pName,
 		}
 		_, _, err := partitions.Create(ctx, &p, nil)
@@ -27,7 +27,7 @@ func TestAPI_Partitions(t *testing.T) {
 	}
 
 	t.Run("Create Nameless", func(t *testing.T) {
-		p := AdminPartition{
+		p := Partition{
 			Description: "foo",
 		}
 
@@ -37,7 +37,7 @@ func TestAPI_Partitions(t *testing.T) {
 	})
 
 	t.Run("Create", func(t *testing.T) {
-		p, _, err := partitions.Create(ctx, &AdminPartition{
+		p, _, err := partitions.Create(ctx, &Partition{
 			Name:        "foo",
 			Description: "This is a test partition",
 		}, nil)
@@ -49,7 +49,7 @@ func TestAPI_Partitions(t *testing.T) {
 	})
 
 	t.Run("Update Nameless", func(t *testing.T) {
-		p := AdminPartition{
+		p := Partition{
 			Description: "foo",
 		}
 
@@ -59,7 +59,7 @@ func TestAPI_Partitions(t *testing.T) {
 	})
 
 	t.Run("Update", func(t *testing.T) {
-		ns, _, err := partitions.Update(ctx, &AdminPartition{
+		ns, _, err := partitions.Update(ctx, &Partition{
 			Name:        "foo",
 			Description: "updated description",
 		}, nil)
@@ -73,10 +73,10 @@ func TestAPI_Partitions(t *testing.T) {
 		partitionList, _, err := partitions.List(ctx, nil)
 
 		require.NoError(t, err)
-		require.Len(t, partitionList.Partitions, 4)
+		require.Len(t, partitionList, 4)
 
 		found := make(map[string]struct{})
-		for _, ns := range partitionList.Partitions {
+		for _, ns := range partitionList {
 			found[ns.Name] = struct{}{}
 		}
 

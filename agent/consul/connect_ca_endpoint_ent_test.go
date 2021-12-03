@@ -38,7 +38,7 @@ func TestConnectCASign_AgentPartition(t *testing.T) {
 	{
 		// Create an "East" partition
 		req := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name: "east",
 			},
 			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},

@@ -71,7 +71,7 @@ func TestHTTP_Partition_Create(t *testing.T) {
 	})
 
 	t.Run("Create", func(t *testing.T) {
-		ns := &pbpartition.AdminPartition{
+		ns := &pbpartition.Partition{
 			Name:        "foo",
 			Description: "newly created partition",
 		}
@@ -85,7 +85,7 @@ func TestHTTP_Partition_Create(t *testing.T) {
 		partitionRaw, err := a.srv.PartitionCreate(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, partitionRaw)
-		partition, ok := partitionRaw.(*api.AdminPartition)
+		partition, ok := partitionRaw.(*api.Partition)
 		require.True(t, ok)
 		require.NotNil(t, partition)
 		require.Equal(t, "foo", partition.Name)
@@ -159,7 +159,7 @@ func TestHTTP_Partition_Update(t *testing.T) {
 	})
 
 	t.Run("Update", func(t *testing.T) {
-		partition := &pbpartition.AdminPartition{
+		partition := &pbpartition.Partition{
 			Description: "foo",
 		}
 
@@ -172,7 +172,7 @@ func TestHTTP_Partition_Update(t *testing.T) {
 		partitionRaw, err := a.srv.PartitionCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, partitionRaw)
-		partitionResp, ok := partitionRaw.(*api.AdminPartition)
+		partitionResp, ok := partitionRaw.(*api.Partition)
 		require.True(t, ok)
 		require.NotNil(t, partitionResp)
 		require.Equal(t, "foo", partitionResp.Name)
@@ -194,7 +194,7 @@ func TestHTTP_Partition_Read(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name: "foo",
 		},
 	}
@@ -230,7 +230,7 @@ func TestHTTP_Partition_Read(t *testing.T) {
 		partitionRaw, err := a.srv.PartitionCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, partitionRaw)
-		partition, ok := partitionRaw.(*api.AdminPartition)
+		partition, ok := partitionRaw.(*api.Partition)
 		require.True(t, ok)
 		require.Equal(t, "foo", partition.Name)
 		require.NotEqual(t, uint64(0), partition.CreateIndex)
@@ -250,7 +250,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name: "foo",
 		},
 	}
@@ -258,7 +258,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 	require.NoError(t, err)
 
 	writeReq = pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name: "bar",
 		},
 	}
@@ -271,9 +271,9 @@ func TestHTTP_Partition_List(t *testing.T) {
 	raw, err := a.srv.PartitionList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
-	partitions, ok := raw.(api.AdminPartitions)
+	partitions, ok := raw.([]*api.Partition)
 	require.True(t, ok)
-	require.Len(t, partitions.Partitions, 3)
+	require.Len(t, partitions, 3)
 
 	partitionTracker := map[string]bool{
 		"foo":     false,
@@ -281,7 +281,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 		"default": false,
 	}
 
-	for _, partition := range partitions.Partitions {
+	for _, partition := range partitions {
 		alreadyFound, ok := partitionTracker[partition.Name]
 		require.True(t, ok, "Partition %q not expected in listing", partition.Name)
 		require.False(t, alreadyFound, "Partition %q is duplicated in listing", partition.Name)
@@ -305,7 +305,7 @@ func TestHTTP_Partition_Delete(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name: "foo",
 		},
 	}

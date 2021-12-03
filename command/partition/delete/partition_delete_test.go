@@ -13,20 +13,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminPartitionDelete_noTabs(t *testing.T) {
+func TestPartitionDelete_noTabs(t *testing.T) {
 	t.Parallel()
 
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
-func TestAdminPartitionDelete(t *testing.T) {
+func TestPartitionDelete(t *testing.T) {
 	t.Parallel()
 
 	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
-	_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{
+	_, _, err := client.Partitions().Create(context.Background(), &api.Partition{
 		Name: "foo",
 	}, nil)
 

@@ -17,7 +17,7 @@ func TestAPI_ConfigEntries_ServiceIntentions_Enterprise(t *testing.T) {
 
 	ns := c.Namespaces()
 	part := c.Partitions()
-	if _, _, err := part.Create(context.TODO(), &AdminPartition{Name: "part1"}, nil); err != nil {
+	if _, _, err := part.Create(context.TODO(), &Partition{Name: "part1"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if _, _, err := ns.Create(&Namespace{Name: "ns1"}, &WriteOptions{Partition: "part1"}); err != nil {

@@ -1073,7 +1073,7 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 			partitionClient := testPartitionClient(t, srv0)
 			for _, name := range partitionNames {
 				_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-					Partition: pbpartition.AdminPartition{Name: name},
+					Partition: pbpartition.Partition{Name: name},
 					WriteRequest: pbcommon.WriteRequest{
 						Token: token,
 					},

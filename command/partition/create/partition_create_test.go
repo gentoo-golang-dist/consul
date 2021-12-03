@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminPartitionCreate_noTabs(t *testing.T) {
+func TestPartitionCreate_noTabs(t *testing.T) {
 	t.Parallel()
 
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")

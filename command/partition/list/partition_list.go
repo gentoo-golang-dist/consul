@@ -54,7 +54,7 @@ func (c *cmd) Run(args []string) int {
 
 	switch c.format {
 	case "json":
-		return partition.PrintJSON(partitions.Partitions, c.UI)
+		return partition.PrintJSON(partitions, c.UI)
 	default:
 		partition.PrintAll(partitions, c.UI, c.showMeta)
 	}

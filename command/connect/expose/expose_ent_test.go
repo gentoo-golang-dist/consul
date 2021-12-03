@@ -27,10 +27,10 @@ func TestConnectExpose_Enterprise(t *testing.T) {
 
 	{
 		ap := client.Partitions()
-		if _, _, err := ap.Create(context.Background(), &api.AdminPartition{Name: "edge"}, nil); err != nil {
+		if _, _, err := ap.Create(context.Background(), &api.Partition{Name: "edge"}, nil); err != nil {
 			require.NoError(t, err)
 		}
-		if _, _, err := ap.Create(context.Background(), &api.AdminPartition{Name: "frontend"}, nil); err != nil {
+		if _, _, err := ap.Create(context.Background(), &api.Partition{Name: "frontend"}, nil); err != nil {
 			require.NoError(t, err)
 		}
 

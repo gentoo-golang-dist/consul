@@ -28,7 +28,7 @@ func TestJoinCommandJoin_LAN_Partitions(t *testing.T) {
 
 	// Create two partitions
 	for _, name := range []string{"foo", "bar"} {
-		_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{Name: name}, nil)
+		_, _, err := client.Partitions().Create(context.Background(), &api.Partition{Name: name}, nil)
 		require.NoError(t, err)
 	}
 

@@ -47,7 +47,7 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 
 	// PartitionWriteRequest should fail when in dc2
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name:        "foo",
 			Description: "test partition",
 		},
@@ -58,7 +58,7 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 
 	// PartitionWriteRequest should succeed when forwarded to dc1
 	req = pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name:        "foo",
 			Description: "test partition",
 		},
@@ -117,7 +117,7 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 	runStep(t, "forward a write", func(t *testing.T) {
 		// Do the grpc Write call to server2
 		req := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name:        "foo",
 				Description: "test partition",
 			},

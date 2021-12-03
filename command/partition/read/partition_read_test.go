@@ -14,20 +14,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminPartitionRead_noTabs(t *testing.T) {
+func TestPartitionRead_noTabs(t *testing.T) {
 	t.Parallel()
 
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
-func TestAdminPartitionRead(t *testing.T) {
+func TestPartitionRead(t *testing.T) {
 	t.Parallel()
 
 	a := agent.NewTestAgent(t, ``)
 	defer a.Shutdown()
 	client := a.Client()
 
-	_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{
+	_, _, err := client.Partitions().Create(context.Background(), &api.Partition{
 		Name: "foo",
 	}, nil)
 
@@ -46,7 +46,7 @@ func TestAdminPartitionRead(t *testing.T) {
 	require.Empty(t, ui.ErrorWriter.String())
 	require.Equal(t, 0, code)
 
-	var ns api.AdminPartition
+	var ns api.Partition
 	require.NoError(t, json.Unmarshal(ui.OutputWriter.Bytes(), &ns))
 	require.Equal(t, "foo", ns.Name)
 

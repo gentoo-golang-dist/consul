@@ -448,13 +448,13 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 	t.Run("create-within-partitions", func(t *testing.T) {
 		s := testStateStore(t)
 
-		err := s.PartitionWrite(40, &pbpartition.AdminPartition{
+		err := s.PartitionWrite(40, &pbpartition.Partition{
 			Name:        "first",
 			Description: "created",
 		})
 		require.NoError(t, err)
 
-		err = s.PartitionWrite(41, &pbpartition.AdminPartition{
+		err = s.PartitionWrite(41, &pbpartition.Partition{
 			Name:        "second",
 			Description: "created",
 		})

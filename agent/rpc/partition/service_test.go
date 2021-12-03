@@ -62,7 +62,7 @@ func TestService_IntegrationWithBackend_Write(t *testing.T) {
 	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
 
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name:        "foo",
 			Description: "updated",
 		},
@@ -85,7 +85,7 @@ func TestService_IntegrationWithBackend_Write_NonPrimary(t *testing.T) {
 	client2 := pbpartition.NewPartitionServiceClient(s2.ClientConn(t))
 
 	req2 := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name:        "foo",
 			Description: "updated",
 		},
@@ -176,7 +176,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 
 	t.Run("write-deny", func(t *testing.T) {
 		req := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name:        "foo",
 				Description: "updated-acl",
 			},
@@ -186,7 +186,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	})
 	t.Run("write-allow", func(t *testing.T) {
 		req := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name:        "foo",
 				Description: "updated-acl",
 			},
@@ -210,7 +210,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	t.Run("delete-allow", func(t *testing.T) {
 		// Create a partition to delete.
 		err := s.Backend.Apply().Write(&pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{
+			Partition: pbpartition.Partition{
 				Name:        "to-delete",
 				Description: "something",
 			},
@@ -398,15 +398,15 @@ func (s testServer) ClientConn(t *testing.T) *gogrpc.ClientConn {
 }
 
 func createTestPartitions(t *testing.T, store *state.Store) {
-	require.NoError(t, store.PartitionWrite(10, &pbpartition.AdminPartition{
+	require.NoError(t, store.PartitionWrite(10, &pbpartition.Partition{
 		Name:        "foo",
 		Description: "asdf",
 	}))
-	require.NoError(t, store.PartitionWrite(11, &pbpartition.AdminPartition{
+	require.NoError(t, store.PartitionWrite(11, &pbpartition.Partition{
 		Name:        "bar",
 		Description: "qwer",
 	}))
-	require.NoError(t, store.PartitionWrite(12, &pbpartition.AdminPartition{
+	require.NoError(t, store.PartitionWrite(12, &pbpartition.Partition{
 		Name:        "baz",
 		Description: "zxcv",
 	}))

@@ -43,7 +43,7 @@ func insertTestPartition(t *testing.T, a *TestAgent, ap string) {
 	t.Helper()
 
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name:        ap,
 			Description: ap,
 		},

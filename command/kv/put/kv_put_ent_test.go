@@ -184,7 +184,7 @@ func TestKVPutCommand_Partitioned(t *testing.T) {
 
 	ap := client.Partitions()
 
-	partition := api.AdminPartition{Name: "foo-part"}
+	partition := api.Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -230,7 +230,7 @@ func TestKVPutCommand_CAS_Partitioned(t *testing.T) {
 
 	ap := client.Partitions()
 
-	partition := api.AdminPartition{Name: "foo-part"}
+	partition := api.Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}

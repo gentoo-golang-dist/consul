@@ -95,14 +95,14 @@ func (c *cmd) Run(args []string) int {
 	return 0
 }
 
-func decodePartition(data string) (*api.AdminPartition, error) {
+func decodePartition(data string) (*api.Partition, error) {
 	var raw map[string]interface{}
 	err := hcl.Decode(&raw, data)
 	if err != nil {
 		return nil, err
 	}
 
-	var p api.AdminPartition
+	var p api.Partition
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		DecodeHook: mapstructure.ComposeDecodeHookFunc(
 			decode.HookWeakDecodeFromSlice,

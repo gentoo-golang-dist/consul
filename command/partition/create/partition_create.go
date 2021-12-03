@@ -66,7 +66,7 @@ func (c *cmd) Run(args []string) int {
 	}
 
 	// create the basic admin partition
-	adminPartition := api.AdminPartition{
+	adminPartition := api.Partition{
 		Name:        c.name,
 		Description: c.description,
 	}

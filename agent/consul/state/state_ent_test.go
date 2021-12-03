@@ -12,12 +12,12 @@ import (
 
 func (s *Store) writeTestEntMeta() error {
 	// Insert the default Partition
-	err := s.PartitionWrite(0, &pbpartition.AdminPartition{Name: pbpartition.DefaultName})
+	err := s.PartitionWrite(0, &pbpartition.Partition{Name: pbpartition.DefaultName})
 	if err != nil {
 		return fmt.Errorf("failed to write 'default' partition")
 	}
 
-	err = s.PartitionWrite(0, &pbpartition.AdminPartition{Name: "foo-part"})
+	err = s.PartitionWrite(0, &pbpartition.Partition{Name: "foo-part"})
 	if err != nil {
 		return fmt.Errorf("failed to write 'default' partition")
 	}
