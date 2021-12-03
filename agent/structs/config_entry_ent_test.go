@@ -768,9 +768,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name: "partition-exports: wildcard namespace",
+			name: "exported-services: wildcard namespace",
 			snake: `
-				kind = "partition-exports"
+				kind = "exported-services"
 				name = "foo"
 				partition = "foo"
 				services = [
@@ -786,7 +786,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 				]
 			`,
 			camel: `
-				Kind = "partition-exports"
+				Kind = "exported-services"
 				Name = "foo"
 				Partition = "foo"
 				Services = [
@@ -801,7 +801,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 					}
 				]
 			`,
-			expect: &PartitionExportsConfigEntry{
+			expect: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{

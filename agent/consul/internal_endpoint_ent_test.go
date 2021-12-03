@@ -238,7 +238,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 			require.NoError(t, err)
 			require.Nil(t, respRaw)
 
-			entries := []*structs.PartitionExportsConfigEntry{
+			entries := []*structs.ExportedServicesConfigEntry{
 				{
 					Name: "ap2",
 					Services: []structs.ExportedService{

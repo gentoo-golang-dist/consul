@@ -1659,7 +1659,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 
 		cfgReq := structs.ConfigEntryRequest{
 			Datacenter: "dc1",
-			Entry: &structs.PartitionExportsConfigEntry{
+			Entry: &structs.ExportedServicesConfigEntry{
 				Name: "default",
 				Services: []structs.ExportedService{
 					{

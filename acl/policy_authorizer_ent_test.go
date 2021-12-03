@@ -3142,6 +3142,6 @@ type testPartitionInfo struct {
 	exportedServices map[string]map[string]map[string][]string
 }
 
-func (p *testPartitionInfo) ExportsForPartition(partition string) PartitionExports {
-	return PartitionExports{Data: p.exportedServices[partition]}
+func (p *testPartitionInfo) ExportsForPartition(partition string) ExportedServices {
+	return ExportedServices{Data: p.exportedServices[partition]}
 }

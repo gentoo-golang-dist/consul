@@ -71,13 +71,13 @@ type partitionInfo struct {
 // ExportsForPartition looks up the config entry for the target partition and returns the list of
 // consuming partitions for the target service. If anyService is true, then all consuming partitions
 // are returned.
-func (p *partitionInfo) ExportsForPartition(partition string) acl.PartitionExports {
+func (p *partitionInfo) ExportsForPartition(partition string) acl.ExportedServices {
 	entMeta := structs.DefaultEnterpriseMetaInPartition(partition)
-	_, conf, err := p.stateFunc().ConfigEntry(nil, structs.PartitionExports, partition, entMeta)
+	_, conf, err := p.stateFunc().ConfigEntry(nil, structs.ExportedServices, partition, entMeta)
 	if err != nil || conf == nil {
-		return acl.PartitionExports{}
+		return acl.ExportedServices{}
 	}
-	exports := conf.(*structs.PartitionExportsConfigEntry)
+	exports := conf.(*structs.ExportedServicesConfigEntry)
 
 	// sidecarMappings will hold a list of all services registered as connect sidecars
 	// for each exported namespace/service combination
@@ -90,7 +90,7 @@ func (p *partitionInfo) ExportsForPartition(partition string) acl.PartitionExpor
 		entMeta := structs.NewEnterpriseMetaWithPartition(partition, exportedService.Namespace)
 		_, nodes, err := p.stateFunc().ConnectServiceNodes(nil, exportedService.Name, &entMeta)
 		if err != nil {
-			return acl.PartitionExports{}
+			return acl.ExportedServices{}
 		}
 
 		for _, sn := range nodes {
@@ -115,7 +115,7 @@ func (p *partitionInfo) ExportsForPartition(partition string) acl.PartitionExpor
 		}
 	}
 
-	return acl.PartitionExports{Data: consumers}
+	return acl.ExportedServices{Data: consumers}
 }
 
 func serverPartitionInfo(s *Server) acl.ExportFetcher {

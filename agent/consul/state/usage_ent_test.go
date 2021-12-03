@@ -704,7 +704,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			structs.TerminatingGateway: 0,
 			structs.ServiceIntentions:  0,
 			structs.ProxyDefaults:      0,
-			structs.PartitionExports:   0,
+			structs.ExportedServices:   0,
 		}, usage.ConfigByKind)
 		require.Equal(t, map[string]map[string]map[string]int{
 			"default": {
@@ -718,7 +718,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 				"bar": {
 					structs.ServiceDefaults:    0,
@@ -730,7 +730,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 				"default": {
 					structs.ServiceDefaults:    0,
@@ -742,7 +742,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 			},
 			"foo-part": {
@@ -756,7 +756,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 				"default": {
 					structs.ServiceDefaults:    0,
@@ -768,7 +768,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 			},
 		}, usage.PartitionNamespaceConfigByKind)
@@ -826,7 +826,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			Kind: structs.ProxyDefaults,
 			Name: "default-fewfewfsboo",
 		}))
-		require.NoError(t, s.EnsureConfigEntry(12, &structs.PartitionExportsConfigEntry{
+		require.NoError(t, s.EnsureConfigEntry(12, &structs.ExportedServicesConfigEntry{
 			Name: "default",
 		}))
 
@@ -843,7 +843,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			structs.TerminatingGateway: 4,
 			structs.ProxyDefaults:      2,
 			structs.ServiceIntentions:  0,
-			structs.PartitionExports:   1,
+			structs.ExportedServices:   1,
 		}, usage.ConfigByKind)
 		require.Equal(t, map[string]map[string]map[string]int{
 			"default": {
@@ -857,7 +857,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.ServiceResolver:    0,
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 				"bar": {
 					structs.ServiceDefaults:    0,
@@ -869,7 +869,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.ServiceResolver:    0,
 					structs.TerminatingGateway: 4,
 					structs.ServiceIntentions:  0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 				"default": {
 					structs.ServiceDefaults:    0,
@@ -881,7 +881,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.ServiceResolver:    0,
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
-					structs.PartitionExports:   1,
+					structs.ExportedServices:   1,
 				},
 			},
 
@@ -896,7 +896,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 				"default": {
 					structs.ServiceDefaults:    0,
@@ -908,7 +908,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 					structs.TerminatingGateway: 0,
 					structs.ServiceIntentions:  0,
 					structs.ProxyDefaults:      0,
-					structs.PartitionExports:   0,
+					structs.ExportedServices:   0,
 				},
 			},
 		}, usage.PartitionNamespaceConfigByKind)

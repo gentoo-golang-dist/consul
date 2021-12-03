@@ -9,10 +9,10 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
-func TestPartitionExportsConfigEntry(t *testing.T) {
+func TestExportedServicesConfigEntry(t *testing.T) {
 	cases := map[string]configEntryTestcase{
 		"normalize: empty namespace and partition": {
-			entry: &PartitionExportsConfigEntry{
+			entry: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{
@@ -25,7 +25,7 @@ func TestPartitionExportsConfigEntry(t *testing.T) {
 					},
 				},
 			},
-			expected: &PartitionExportsConfigEntry{
+			expected: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{
@@ -42,7 +42,7 @@ func TestPartitionExportsConfigEntry(t *testing.T) {
 			},
 		},
 		"normalize: overwrite mismatching partition": {
-			entry: &PartitionExportsConfigEntry{
+			entry: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{
@@ -56,7 +56,7 @@ func TestPartitionExportsConfigEntry(t *testing.T) {
 				},
 				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("not-foo"),
 			},
-			expected: &PartitionExportsConfigEntry{
+			expected: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{
@@ -73,7 +73,7 @@ func TestPartitionExportsConfigEntry(t *testing.T) {
 			},
 		},
 		"validate: empty service name": {
-			entry: &PartitionExportsConfigEntry{
+			entry: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{
@@ -84,7 +84,7 @@ func TestPartitionExportsConfigEntry(t *testing.T) {
 			validateErr: `service name cannot be empty`,
 		},
 		"validate: empty consumer list": {
-			entry: &PartitionExportsConfigEntry{
+			entry: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{
@@ -95,13 +95,13 @@ func TestPartitionExportsConfigEntry(t *testing.T) {
 			validateErr: `must have at least one consumer`,
 		},
 		"validate: no wildcard for partition": {
-			entry: &PartitionExportsConfigEntry{
+			entry: &ExportedServicesConfigEntry{
 				Name: "*",
 			},
 			validateErr: `Name must be the name of a partition, and not a wildcard`,
 		},
 		"validate: no wildcard in consumer partition": {
-			entry: &PartitionExportsConfigEntry{
+			entry: &ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []ExportedService{
 					{

@@ -733,9 +733,9 @@ func TestParseConfigEntry_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name: "partition-exports: double wildcard destination",
+			name: "exported-services: double wildcard destination",
 			snake: `
-				kind = "partition-exports"
+				kind = "exported-services"
 				name = "foo"
 				services = [
 					{
@@ -750,7 +750,7 @@ func TestParseConfigEntry_Enterprise(t *testing.T) {
 				]
 			`,
 			camel: `
-				Kind = "partition-exports"
+				Kind = "exported-services"
 				Name = "foo"
 				Services = [
 					{
@@ -766,7 +766,7 @@ func TestParseConfigEntry_Enterprise(t *testing.T) {
 			`,
 			snakeJSON: `
 			{
-				"kind": "partition-exports",
+				"kind": "exported-services",
 				"name": "foo",
 				"services": [
 					{
@@ -783,7 +783,7 @@ func TestParseConfigEntry_Enterprise(t *testing.T) {
 			`,
 			camelJSON: `
 			{
-				"Kind": "partition-exports",
+				"Kind": "exported-services",
 				"Name": "foo",
 				"Services": [
 					{
@@ -798,7 +798,7 @@ func TestParseConfigEntry_Enterprise(t *testing.T) {
 				]
 			}
 			`,
-			expect: &api.PartitionExportsConfigEntry{
+			expect: &api.ExportedServicesConfigEntry{
 				Name: "foo",
 				Services: []api.ExportedService{
 					{

@@ -20,7 +20,7 @@ import (
 )
 
 // Exporting partitions returns the list of partition names that define the given partition as
-// a consumer via partition-exports.
+// a consumer via exported-services.
 func (m *Internal) ExportingPartitions(args *structs.ServiceSpecificRequest, reply *structs.IndexedPartitionNames) error {
 	if done, err := m.srv.ForwardRPC("Internal.ExportingPartitions", args, reply); done {
 		return err
