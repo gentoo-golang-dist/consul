@@ -2814,7 +2814,6 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Partitioned(t *testing.T) {
 	}
 
 	entMeta := structs.EnterpriseMeta{Partition: "product"}
-
 	svc := &structs.NodeService{
 		ID:             "api",
 		Service:        "api",

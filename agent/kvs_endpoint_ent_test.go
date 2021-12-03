@@ -11,6 +11,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/testrpc"
 
@@ -629,7 +632,7 @@ func TestKVSEndpoint_AcquireRelease_Namespaced(t *testing.T) {
 	}
 
 	// Should not be able to acquire lock if PUT is in default ns and session in foo ns
-	id := makeTestEntSession(t, a.srv, "foo")
+	id := makeTestEntSession(t, a.srv, "foo", "default")
 	req, _ = http.NewRequest("PUT", "/v1/kv/test?acquire="+id, bytes.NewReader(nil))
 	resp = httptest.NewRecorder()
 	_, err = a.srv.KVSEndpoint(resp, req)
@@ -723,8 +726,8 @@ func TestKVSEndpoint_DELETE_ConflictingFlags_Namespaced(t *testing.T) {
 	}
 }
 
-func makeTestEntSession(t *testing.T, srv *HTTPHandlers, ns string) string {
-	url := fmt.Sprintf("/v1/session/create?ns=%s", ns)
+func makeTestEntSession(t *testing.T, srv *HTTPHandlers, ns string, ap string) string {
+	url := fmt.Sprintf("/v1/session/create?ns=%s&partition=%s", ns, ap)
 	req, _ := http.NewRequest("PUT", url, nil)
 	resp := httptest.NewRecorder()
 	obj, err := srv.SessionCreate(resp, req)
@@ -756,7 +759,7 @@ func TestKVSEndpoint_PUT_Partitioned(t *testing.T) {
 	}
 }
 
-func TestKVSEndpoint_Wildcard_PUT_GET_DELETE_Partitioned(t *testing.T) {
+func TestKVSEndpoint_PUT_GET_DELETE_Partitioned(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -1218,4 +1221,119 @@ func TestKVSEndpoint_ListKeys_Partitioned(t *testing.T) {
 			t.Fatalf("bad: %v", got)
 		}
 	}
+}
+
+func TestKVSEndpoint_AcquireRelease_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	srv := NewTestAgent(t, "")
+	defer srv.Shutdown()
+
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1")
+
+	insertTestPartition(t, srv, "foo-part")
+
+	// Create srv key in default ns
+	buf := bytes.NewBuffer([]byte("foo val"))
+	req, _ := http.NewRequest("PUT", "/v1/kv/test", buf)
+	resp := httptest.NewRecorder()
+	obj, err := srv.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if res := obj.(bool); !res {
+		t.Fatalf("should work")
+	}
+
+	clientAgent, err := makeClient(t, srv, "foo-part")
+	require.NoError(t, err)
+
+	// Should not be able to acquire lock if PUT is to default partition and the session in foo-part partition
+	id := makeTestEntSession(t, clientAgent.srv, "default", "foo-part")
+	req, _ = http.NewRequest("PUT", "/v1/kv/test?acquire="+id, bytes.NewReader(nil))
+	resp = httptest.NewRecorder()
+	_, err = clientAgent.srv.KVSEndpoint(resp, req)
+	if err == nil {
+		t.Fatalf("should not work")
+	}
+
+	// Should acquire lock if session and key are in same partition
+	req, _ = http.NewRequest("PUT", "/v1/kv/test?acquire="+id+"&partition=foo-part", bytes.NewReader(nil))
+	resp = httptest.NewRecorder()
+	obj, err = clientAgent.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if ok := obj.(bool); !ok {
+		t.Fatalf("should work")
+	}
+
+	// Verify key in foo partition has the lock
+	req, _ = http.NewRequest("GET", "/v1/kv/test?partition=foo-part", nil)
+	resp = httptest.NewRecorder()
+	obj, err = clientAgent.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	d := obj.(structs.DirEntries)[0]
+
+	// Check the flags
+	if d.Session != id {
+		t.Fatalf("bad session: %v", d.Session)
+	}
+
+	// Verify key in default partition does not have the lock
+	req, _ = http.NewRequest("GET", "/v1/kv/test", nil)
+	resp = httptest.NewRecorder()
+	obj, err = clientAgent.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	d = obj.(structs.DirEntries)[0]
+	if d.Session != "" {
+		t.Fatalf("bad session: %v", d.Session)
+	}
+
+	// Release the lock
+	req, _ = http.NewRequest("PUT", "/v1/kv/test?partition=foo-part&release="+id, bytes.NewReader(nil))
+	resp = httptest.NewRecorder()
+	obj, err = clientAgent.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if res := obj.(bool); !res {
+		t.Fatalf("should work")
+	}
+
+	// Verify we do not have the lock
+	req, _ = http.NewRequest("GET", "/v1/kv/test?partition=foo-part", nil)
+	resp = httptest.NewRecorder()
+	obj, err = clientAgent.srv.KVSEndpoint(resp, req)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	d = obj.(structs.DirEntries)[0]
+
+	// Check the flags
+	if d.Session != "" {
+		t.Fatalf("bad session: %v", d.Session)
+	}
+}
+
+func makeClient(t *testing.T, srv *TestAgent, partition string) (*TestAgent, error) {
+	a := NewTestAgent(t, fmt.Sprintf(`
+			server = false
+			bootstrap = false
+			partition = "%s"`, partition))
+	part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
+	time.Sleep(1 * time.Second)
+	_, err := srv.JoinLAN([]string{part1AgentLAN}, structs.DefaultEnterpriseMetaInPartition(partition))
+	if err != nil {
+		return nil, err
+	}
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+	return a, nil
 }

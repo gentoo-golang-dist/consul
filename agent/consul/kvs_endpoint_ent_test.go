@@ -1714,3 +1714,193 @@ partition "east" {
 		}
 	}
 }
+
+func TestKVS_Apply_LockDelay_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
+	insertTestPartitions(t, s1)
+
+	// Create and invalidate a session with a lock.
+	state := s1.fsm.State()
+	if err := state.EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "west"}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	session := &structs.Session{
+		ID:             generateUUID(),
+		Node:           "foo",
+		LockDelay:      50 * time.Millisecond,
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("west"),
+	}
+	if err := state.SessionCreate(2, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	id := session.ID
+	d := &structs.DirEntry{
+		Key:            "test",
+		Session:        id,
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("west"),
+	}
+	if ok, err := state.KVSLock(3, d); err != nil || !ok {
+		t.Fatalf("err: %v", err)
+	}
+
+	if err := state.SessionDestroy(4, id, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Make a new session that is valid.
+	if err := state.SessionCreate(5, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	validID := session.ID
+
+	// Create session and key with same ID/key in different ns
+	westMeta := structs.EnterpriseMeta{Partition: "west"}
+	session.EnterpriseMeta = westMeta
+	d.EnterpriseMeta = westMeta
+
+	if err := state.SessionCreate(6, session); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if ok, err := state.KVSLock(7, d); err != nil || !ok {
+		t.Fatalf("err: %v", err)
+	}
+
+	arg := structs.KVSRequest{
+		Datacenter: "dc1",
+		Op:         api.KVLock,
+		DirEnt: structs.DirEntry{
+			Key:            "test",
+			Session:        validID,
+			EnterpriseMeta: westMeta,
+		},
+	}
+	var out bool
+	if err := msgpackrpc.CallWithCodec(codec, "KVS.Apply", &arg, &out); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	if out != true {
+		t.Fatalf("should acquire")
+	}
+}
+
+func TestKVS_Enterprise_InferPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+
+	dir, srv := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLMasterToken = masterToken
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+	})
+
+	defer os.RemoveAll(dir)
+	defer srv.Shutdown()
+
+	codec := rpcClient(t, srv)
+
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+	waitForLeaderEstablishment(t, srv)
+
+	insertTestPartitions(t, srv)
+	var testAPRule = `
+partition "east" {
+	namespace "default" {
+		key "infer" {
+			policy = "write"
+		}
+	}
+}
+`
+
+	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	eastToken, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, masterToken, "dc1", testAPRule, &eastMeta)
+	require.NoError(t, err)
+
+	t.Run("Apply", func(t *testing.T) {
+		request := structs.KVSRequest{
+			Datacenter: "dc1",
+			Op:         api.KVSet,
+			DirEnt: structs.DirEntry{
+				Key:   "infer",
+				Value: []byte("bar"),
+			},
+			WriteRequest: structs.WriteRequest{Token: eastToken.SecretID},
+		}
+
+		var out bool
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.Apply", &request, &out))
+
+		_, entry, err := srv.fsm.State().KVSGet(nil, "infer", &eastMeta)
+		require.NoError(t, err)
+		require.NotNil(t, entry)
+		require.Equal(t, []byte("bar"), entry.Value)
+		require.Equal(t, "east", entry.Partition)
+		require.Equal(t, "default", entry.Namespace)
+	})
+
+	t.Run("Get", func(t *testing.T) {
+		request := structs.KeyRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: eastToken.SecretID},
+			Key:          "infer",
+		}
+
+		var out structs.IndexedDirEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.Get", &request, &out))
+		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
+		require.Equal(t, "infer", out.Entries[0].Key)
+		require.Equal(t, []byte("bar"), out.Entries[0].Value)
+		require.Equal(t, "east", out.Entries[0].EnterpriseMeta.Partition)
+		require.Equal(t, "default", out.Entries[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("List", func(t *testing.T) {
+		request := structs.KeyRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: eastToken.SecretID},
+		}
+
+		var out structs.IndexedDirEntries
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.List", &request, &out))
+		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
+		require.Equal(t, "infer", out.Entries[0].Key)
+		require.Equal(t, []byte("bar"), out.Entries[0].Value)
+		require.Equal(t, "east", out.Entries[0].EnterpriseMeta.Partition)
+		require.Equal(t, "default", out.Entries[0].EnterpriseMeta.Namespace)
+	})
+
+	t.Run("ListKeys", func(t *testing.T) {
+		request := structs.KeyListRequest{
+			Datacenter:   "dc1",
+			QueryOptions: structs.QueryOptions{Token: eastToken.SecretID},
+		}
+
+		var out structs.IndexedKeyList
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "KVS.ListKeys", &request, &out))
+		require.Len(t, out.Keys, 1)
+		require.Equal(t, "infer", out.Keys[0])
+	})
+
+}
