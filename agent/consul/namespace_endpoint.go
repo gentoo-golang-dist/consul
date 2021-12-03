@@ -459,6 +459,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 					filtered = append(filtered, ns)
 				}
 			}
+			reply.QueryMeta.ResultsFilteredByACLs = len(filtered) != len(namespaces)
 			reply.Namespaces = filtered
 			return nil
 		})

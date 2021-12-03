@@ -2686,6 +2686,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 		// this token shouldn't have permissions on anything - however a token always has
 		// implicit permissions to read/list its own namespace.
 		require.Len(t, out.Namespaces, 1)
+		require.True(t, out.QueryMeta.ResultsFilteredByACLs, "ResultsFilteredByACLs should be true")
 
 		out.Reset()
 		args = pbnamespace.NamespaceListRequest{
@@ -2710,6 +2711,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 		// this token shouldn't have permissions on anything - however a token always has
 		// implicit permissions to read/list its own namespace.
 		require.Len(t, out.Namespaces, 0)
+		require.False(t, out.QueryMeta.ResultsFilteredByACLs, "ResultsFilteredByACLs shouldn't be set for unauthenticated clients")
 	})
 
 	t.Run("ACL Not Found", func(t *testing.T) {
