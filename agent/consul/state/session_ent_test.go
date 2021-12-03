@@ -2136,19 +2136,89 @@ func TestStateStore_SessionList_AllPartitions(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	var sessionMap []*structs.Session
-	for _, session := range sessionList {
-		sessionMap = append(sessionMap, session)
-	}
-
 	var sessionExpected []*structs.Session
 	for _, session := range sessions {
 		if session.Partition == "teama" {
 			sessionExpected = append(sessionExpected, session)
 		}
 	}
-	require.Len(t, sessionExpected, len(sessionMap))
-	assert.ElementsMatch(t, sessionExpected, sessionMap)
+	require.Len(t, sessionExpected, len(sessionList))
+	assert.ElementsMatch(t, sessionExpected, sessionList)
+}
+
+func TestStateStore_SessionListAll_Partitioned(t *testing.T) {
+	s := testStateStore(t)
+	if err := s.writeTestEntMeta(); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+
+	// Create custom partitions before associating new sessions
+	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+		Name: "teamA",
+	})
+	require.NoError(t, err)
+
+	// Create custom partitions before associating new sessions
+	err = s.PartitionWrite(3, &pbpartition.AdminPartition{
+		Name: "teamB",
+	})
+	require.NoError(t, err)
+
+	// Register some nodes
+	testRegisterNodeWithPartition(t, s, 1, "node1", "teamA")
+	testRegisterNodeWithPartition(t, s, 2, "node2", "teamB")
+	testRegisterNodeWithPartition(t, s, 3, "node2", "teamA")
+	testRegisterNodeWithPartition(t, s, 4, "node2", "")
+
+	// Create some sessions in the state store
+	sessions := structs.Sessions{
+		&structs.Session{
+			ID:             testUUID(),
+			Node:           "node1",
+			Behavior:       structs.SessionKeysDelete,
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamA"},
+		},
+		&structs.Session{
+			ID:             testUUID(),
+			Node:           "node2",
+			Behavior:       structs.SessionKeysDelete,
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamB"},
+		},
+		&structs.Session{
+			ID:             testUUID(),
+			Node:           "node2",
+			Behavior:       structs.SessionKeysRelease,
+			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamA"},
+		},
+		&structs.Session{
+			ID:       testUUID(),
+			Node:     "node2",
+			Behavior: structs.SessionKeysRelease,
+		},
+	}
+	for i, session := range sessions {
+		if err := s.SessionCreate(uint64(4+i), session); err != nil {
+			t.Fatalf("err: %s", err)
+		}
+	}
+
+	ws := memdb.NewWatchSet()
+	_, sessionList, err := s.SessionListAll(ws)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	err = s.PartitionWrite(3, &pbpartition.AdminPartition{
+		Name: "teamC",
+	})
+	require.NoError(t, err)
+
+	if !watchFired(ws) {
+		t.Fatalf("watch should have fired")
+	}
+
+	require.Len(t, sessions, len(sessionList))
+	assert.ElementsMatch(t, sessions, sessionList)
 }
 
 func TestStateStore_NodeSessions_SinglePartition(t *testing.T) {
@@ -2930,7 +3000,6 @@ func TestStateStore_Session_Invalidate_DeleteService_Partitioned(t *testing.T) {
 	if err := s.EnsureCheck(5, check); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-
 	session := &structs.Session{
 		ID:   testUUID(),
 		Node: "foo",

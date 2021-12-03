@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/hashicorp/consul/proto/pbpartition"
+
 	"github.com/hashicorp/consul/types"
 
 	"github.com/hashicorp/go-memdb"
@@ -400,6 +402,44 @@ func (s *Store) SessionList(ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) 
 	// Go over the sessions and create a slice of them.
 	for session := sessions.Next(); session != nil; session = sessions.Next() {
 		result = append(result, session.(*structs.Session))
+	}
+
+	return idx, result, nil
+}
+
+// SessionList returns a slice containing all of the active sessions.
+func (s *Store) SessionListAll(ws memdb.WatchSet) (uint64, structs.Sessions, error) {
+	tx := s.db.Txn(false)
+	defer tx.Abort()
+
+	// Get the table index.
+
+	iter, err := tx.Get(tablePartition, indexID)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
+	}
+
+	// add partition to the watchSet
+	ws.Add(iter.WatchCh())
+
+	var idx uint64
+
+	idx = maxIndexTxn(tx, tableSessions)
+	var result structs.Sessions
+	for entry := iter.Next(); entry != nil; entry = iter.Next() {
+		partition, _ := entry.(*pbpartition.AdminPartition)
+		var sessions memdb.ResultIterator
+
+		sessions, err = tx.Get(tableSessions, indexID+"_prefix", Query{Value: "", EnterpriseMeta: *structs.WildcardEnterpriseMetaInPartition(partition.Name)})
+
+		if err != nil {
+			return 0, nil, fmt.Errorf("failed session lookup: %s", err)
+		}
+		ws.Add(sessions.WatchCh())
+		// Go over the sessions and create a slice of them.
+		for session := sessions.Next(); session != nil; session = sessions.Next() {
+			result = append(result, session.(*structs.Session))
+		}
 	}
 
 	return idx, result, nil
