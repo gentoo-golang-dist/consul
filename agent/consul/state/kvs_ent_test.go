@@ -1478,12 +1478,12 @@ func TestStateStore_KVSSet_KVSGet_Partitioned(t *testing.T) {
 		t.Fatalf("bad index: %d", idx)
 	}
 
-	testRegisterNode(t, s, 3, "node1")
+	testRegisterNodeWithPartition(t, s, 3, "node1", fooMeta.Partition)
 	defaultSession := testUUID()
 	if err := s.SessionCreate(4, &structs.Session{
 		ID:             defaultSession,
 		Node:           "node1",
-		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(fooMeta.PartitionOrDefault()),
 	}); err != nil {
 		t.Fatalf("err: %s", err)
 	}

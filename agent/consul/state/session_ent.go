@@ -15,7 +15,6 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 func sessionIndexer() indexerSingleWithPrefix {
@@ -35,8 +34,8 @@ func nodeSessionsIndexer() indexerMulti {
 
 func nodeChecksIndexer() indexerSingle {
 	return indexerSingle{
-		readIndex:  indexWithEnterpriseIndexable(indexFromMultiValueID),
-		writeIndex: indexFromNodeCheckIDWithEnterpriseMeta,
+		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromMultiValueID),
+		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeCheckID),
 	}
 }
 
@@ -54,29 +53,27 @@ func sessionCheckIndexer() indexerSingle {
 	}
 }
 
-// indexFromNodeCheckIDWithEnterpriseMeta creates an index key from a sessionCheck structure
-func indexFromNodeCheckIDWithEnterpriseMeta(raw interface{}) ([]byte, error) {
+// indexFromNodeCheckID creates an index key from a sessionCheck structure
+func indexFromNodeCheckID(raw interface{}) ([]byte, error) {
 	e, ok := raw.(*sessionCheck)
 	if !ok {
 		return nil, fmt.Errorf("unexpected type %T, does not implement *structs.Session", raw)
 	}
 	// this is a special use case, we need to use the checkID enterprise meta to build the index.
-	return indexWithEnterpriseIndexable(func(i interface{}) ([]byte, error) {
-		var b indexBuilder
-		v := strings.ToLower(e.Node)
-		if v == "" {
-			return nil, errMissingValueForIndex
-		}
-		b.String(v)
 
-		v = strings.ToLower(string(e.CheckID.ID))
-		if v == "" {
-			return nil, errMissingValueForIndex
-		}
-		b.String(v)
+	var b indexBuilder
+	v := strings.ToLower(e.Node)
+	if v == "" {
+		return nil, errMissingValueForIndex
+	}
+	b.String(v)
 
-		return b.Bytes(), nil
-	})(e.CheckID)
+	v = strings.ToLower(string(e.CheckID.ID))
+	if v == "" {
+		return nil, errMissingValueForIndex
+	}
+	b.String(v)
+	return b.Bytes(), nil
 }
 
 func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64) error {
@@ -120,7 +117,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             id,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: pbpartition.DefaultName},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: session.Partition},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -136,7 +133,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(id),
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: pbpartition.DefaultName},
+				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: session.Partition},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -199,8 +196,8 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 
 // This wrapper is so that from catalog.go we can fetch all sessions in a node across all namespaces
 // without referencing the ent-only pbnamespace.WildcardName
-func allNodeSessionsTxn(tx ReadTxn, node string) (structs.Sessions, error) {
-	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName})
+func allNodeSessionsTxn(tx ReadTxn, node string, partition string) (structs.Sessions, error) {
+	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Partition: partition, Namespace: pbnamespace.WildcardName})
 }
 
 func nodeSessionsTxn(tx ReadTxn,
@@ -232,7 +229,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 
 		if check == nil {
 			// fallback to looking for a node check
-			raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(), Node: session.Node, CheckID: string(checkID)})
+			raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(session.Partition), Node: session.Node, CheckID: string(checkID)})
 			if err != nil {
 				return fmt.Errorf("failed check lookup: %s", err)
 			}
@@ -261,7 +258,8 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 		if ns == "" {
 			ns = session.Namespace
 		}
-		entMeta := structs.EnterpriseMeta{Namespace: ns}
+
+		entMeta := structs.EnterpriseMeta{Partition: session.Partition, Namespace: ns}
 
 		check, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: entMeta, Node: session.Node, CheckID: serviceCheck.ID})
 		if err != nil {
@@ -280,7 +278,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 
 	// Go over the node checks and ensure they exist.
 	for _, checkID := range session.NodeChecks {
-		raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(), Node: session.Node, CheckID: checkID})
+		raw, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(session.Partition), Node: session.Node, CheckID: checkID})
 		if err != nil {
 			return fmt.Errorf("failed check lookup: %s", err)
 		}
