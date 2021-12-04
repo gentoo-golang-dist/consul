@@ -488,7 +488,7 @@ func TestReplication_DisallowedConfigEntries(t *testing.T) {
 		{
 			Datacenter: "dc1",
 			Op:         structs.ConfigEntryUpsert,
-			Entry: &structs.PartitionExportsConfigEntry{
+			Entry: &structs.ExportedServicesConfigEntry{
 				Name: "default",
 				Services: []structs.ExportedService{
 					{
