@@ -22,6 +22,32 @@ func addEnterpriseIndexTableMeshTopology(table *memdb.TableSchema) {
 func addEnterpriseIndexTableServiceVirtualIPs(table *memdb.TableSchema) {
 }
 
+func addEnterpriseIndexTableKindServiceNames(table *memdb.TableSchema) {
+}
+
+func indexFromKindServiceName(arg interface{}) ([]byte, error) {
+	var b indexBuilder
+
+	switch n := arg.(type) {
+	case KindServiceNameQuery:
+		b.String(n.PartitionOrDefault())
+		b.String(n.NamespaceOrDefault())
+		b.String(strings.ToLower(string(n.Kind)))
+		b.String(strings.ToLower(n.Name))
+		return b.Bytes(), nil
+
+	case *KindServiceName:
+		b.String(n.Service.PartitionOrDefault())
+		b.String(n.Service.NamespaceOrDefault())
+		b.String(strings.ToLower(string(n.Kind)))
+		b.String(strings.ToLower(n.Service.Name))
+		return b.Bytes(), nil
+
+	default:
+		return nil, fmt.Errorf("type must be KindServiceNameQuery or *KindServiceName: %T", arg)
+	}
+}
+
 func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
@@ -167,14 +193,7 @@ func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
 }
 
 func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) string {
-	base := ""
-	switch kind {
-	case structs.ServiceKindTypical:
-		// needs a special case here
-		base = "service_kind.typical"
-	default:
-		base = "service_kind." + string(kind)
-	}
+	base := "service_kind." + kind.Normalized()
 
 	if ns := entMeta.NamespaceOrDefault(); ns == pbnamespace.WildcardName {
 		return partitionedIndexEntryName(base, entMeta.PartitionOrDefault())

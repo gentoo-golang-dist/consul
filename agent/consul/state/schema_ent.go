@@ -27,6 +27,8 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 			addEnterpriseIndexTableMeshTopology(table)
 		case tableServiceVirtualIPs:
 			addEnterpriseIndexTableServiceVirtualIPs(table)
+		case tableKindServiceNames:
+			addEnterpriseIndexTableKindServiceNames(table)
 		case tableCoordinates:
 			addEnterpriseIndexTableCoordinates(table)
 		case tableACLTokens:
