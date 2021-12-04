@@ -1715,7 +1715,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 	resp := structs.IndexedCheckServiceNodes{}
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &args, &resp))
 
-	// Partition export should allow reading default/default/db with service identity frontend/default/api.
+	// Exporting services should allow reading default/default/db with service identity frontend/default/api.
 	// This requires authorizing both ServiceRead and NodeRead.
 	require.Len(t, resp.Nodes, 1)
 	require.Equal(t, "db", resp.Nodes[0].Service.Service)
@@ -1725,7 +1725,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 	resp = structs.IndexedCheckServiceNodes{}
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &args, &resp))
 
-	// Partition export should allow reading both db and its proxy.
+	// Exporting services should allow reading both db and its proxy.
 	require.Len(t, resp.Nodes, 1)
 	require.Equal(t, "db-sidecar-proxy-custom-name", resp.Nodes[0].Service.Service)
 }
