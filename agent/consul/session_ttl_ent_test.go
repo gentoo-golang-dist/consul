@@ -28,12 +28,12 @@ func TestInitializeSessionTimersInPartitions(t *testing.T) {
 
 	state := s1.fsm.State()
 	// Create custom partitions before associating new sessions
-	err := state.PartitionWrite(1, &pbpartition.AdminPartition{
+	err := state.PartitionWrite(1, &pbpartition.Partition{
 		Name: "teamA",
 	})
 	require.NoError(t, err)
 
-	err = state.PartitionWrite(1, &pbpartition.AdminPartition{
+	err = state.PartitionWrite(1, &pbpartition.Partition{
 		Name: "teamB",
 	})
 	require.NoError(t, err)

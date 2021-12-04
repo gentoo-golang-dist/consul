@@ -329,7 +329,7 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 		Name: "foo",
 	}, true))
 
-	req.NoError(fsm.state.PartitionWrite(30, &pbpartition.AdminPartition{
+	req.NoError(fsm.state.PartitionWrite(30, &pbpartition.Partition{
 		Name: "bar",
 	}))
 

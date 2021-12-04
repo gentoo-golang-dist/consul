@@ -25,7 +25,7 @@ func newStateStore() (*state.Store, error) {
 
 	// Register the default partition, since this happens in the leader
 	// establisment goroutine of the server.
-	if err := s.PartitionWrite(0, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}); err != nil {
+	if err := s.PartitionWrite(0, &pbpartition.Partition{Name: pbpartition.DefaultName}); err != nil {
 		return nil, err
 	}
 
@@ -95,9 +95,9 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 			modfiyStateStore: func(t *testing.T, s *state.Store) {
 				// register two partitions
 				next := uint64(1)
-				require.NoError(t, s.PartitionWrite(next, &pbpartition.AdminPartition{Name: "alpha"}))
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "alpha"}))
 				next++
-				require.NoError(t, s.PartitionWrite(next, &pbpartition.AdminPartition{Name: "beta"}))
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "beta"}))
 				next++
 				require.NoError(t, s.EnsureNode(next, &structs.Node{Node: "foo", Address: "127.0.0.1"}))
 				next++
@@ -210,9 +210,9 @@ func TestUsageReporter_emitMemberUsage_Enterprise(t *testing.T) {
 			modfiyStateStore: func(t *testing.T, s *state.Store) {
 				// register two partitions
 				next := uint64(1)
-				require.NoError(t, s.PartitionWrite(next, &pbpartition.AdminPartition{Name: "alpha"}))
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "alpha"}))
 				next++
-				require.NoError(t, s.PartitionWrite(next, &pbpartition.AdminPartition{Name: "beta"}))
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "beta"}))
 				next++
 				require.NoError(t, s.EnsureNode(next, &structs.Node{Node: "foo", Address: "127.0.0.1"}))
 				next++
@@ -374,7 +374,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 		"nodes-and-services-namespaces": {
 			modfiyStateStore: func(t *testing.T, s *state.Store) {
 				next := uint64(1)
-				require.NoError(t, s.PartitionWrite(next, &pbpartition.AdminPartition{Name: "alpha"}))
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "alpha"}))
 				next++
 				require.NoError(t, s.EnsureNode(next, &structs.Node{Node: "bar", Address: "127.0.0.2"}))
 				next++
@@ -791,7 +791,7 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 		},
 		"connect-usage-partition-namespaces": {
 			modfiyStateStore: func(t *testing.T, s *state.Store) {
-				require.NoError(t, s.PartitionWrite(4, &pbpartition.AdminPartition{Name: "connect-alpha"}))
+				require.NoError(t, s.PartitionWrite(4, &pbpartition.Partition{Name: "connect-alpha"}))
 				require.NoError(t, s.NamespaceWrite(5, &pbnamespace.Namespace{Name: "default", Partition: "connect-alpha"}, true))
 				require.NoError(t, s.EnsureNode(6, &structs.Node{Node: "bar", Address: "127.0.0.2"}))
 				require.NoError(t, s.EnsureService(7, "bar", structs.TestNodeServiceProxyInPartition(t, "")))
@@ -917,7 +917,7 @@ func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
 		},
 		"config-entry-partition-namespaces": {
 			modfiyStateStore: func(t *testing.T, s *state.Store) {
-				require.NoError(t, s.PartitionWrite(4, &pbpartition.AdminPartition{Name: "config-alpha"}))
+				require.NoError(t, s.PartitionWrite(4, &pbpartition.Partition{Name: "config-alpha"}))
 				require.NoError(t, s.NamespaceWrite(5, &pbnamespace.Namespace{Name: "default", Partition: "config-alpha"}, true))
 				require.NoError(t, s.EnsureNode(6, &structs.Node{Node: "bar", Address: "127.0.0.2"}))
 				require.NoError(t, s.EnsureService(7, "bar", structs.TestNodeServiceProxyInPartition(t, "")))

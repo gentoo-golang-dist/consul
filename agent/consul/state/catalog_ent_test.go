@@ -545,7 +545,7 @@ func TestStateStore_Enterprise_GetNode(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 
 	// initially does not exist in any partition
 	for _, partition := range []string{pbpartition.DefaultName, "gamma"} {
@@ -589,7 +589,7 @@ func TestStateStore_Enterprise_Nodes(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 
 	// initially does not exist in any partition
 	for _, partition := range []string{pbpartition.DefaultName, "gamma"} {
@@ -625,8 +625,8 @@ func TestStateStore_Enterprise_ensureNoNodeWithSimilarNameTxn(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
-	require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "beta"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "beta"}))
 
 	gammaEntMeta := structs.NodeEnterpriseMetaInPartition("gamma")
 
@@ -750,7 +750,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -758,7 +758,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"node-check-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
 			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -766,7 +766,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-check-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
 			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -774,7 +774,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-checks-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
 			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -784,8 +784,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		// ================== MIXED PARTITIONS ===================
 		"node-and-service-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -793,8 +793,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"node-and-node-check-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
 			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -802,8 +802,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"node-and-service-check-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
 			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -811,8 +811,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"node-and-service-checks-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
 			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
@@ -820,8 +820,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-and-node-check-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta:   &structs.EnterpriseMeta{Partition: "foo"},
@@ -830,8 +830,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-and-service-check-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta:      &structs.EnterpriseMeta{Partition: "foo"},
@@ -840,8 +840,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-and-service-checks-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta:       &structs.EnterpriseMeta{Partition: "foo"},
@@ -850,8 +850,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-checks-mixed-partitions": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta:       &structs.EnterpriseMeta{Partition: "foo"},
@@ -894,7 +894,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		// NOTE: not relevant for node, since it always wins
 		"service-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
 			serviceMeta:       &structs.EnterpriseMeta{},
@@ -904,7 +904,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"node-check-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:         &structs.EnterpriseMeta{Partition: "foo"},
 			nodeCheckMeta:       &structs.EnterpriseMeta{},
@@ -914,7 +914,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-check-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:            &structs.EnterpriseMeta{Partition: "foo"},
 			serviceCheckMeta:       &structs.EnterpriseMeta{},
@@ -924,7 +924,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-checks-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
 			requestMeta:             &structs.EnterpriseMeta{Partition: "foo"},
 			serviceChecksMeta:       &structs.EnterpriseMeta{},
@@ -947,7 +947,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-ns-precedence-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
@@ -968,7 +968,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-check-ns-precedence-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
 			requestMeta:            &structs.EnterpriseMeta{Namespace: "default", Partition: "some"},
@@ -989,7 +989,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-checks-ns-precedence-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
 			requestMeta:             &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
@@ -1013,7 +1013,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-ns-defaulted-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
 			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
@@ -1034,7 +1034,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-check-ns-defaulted-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
 			requestMeta:            &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
@@ -1055,7 +1055,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"service-checks-ns-defaulted-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
 			requestMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
@@ -1077,7 +1077,7 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 		},
 		"multi-ns-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
-				require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "some"}))
+				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "some"}, true))
 			},
@@ -1308,7 +1308,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 
 		nodeID := makeRandomNodeID(t)
@@ -1404,7 +1404,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 
 		nodeID := makeRandomNodeID(t)
@@ -1514,8 +1514,8 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "foo"}))
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "bar"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "some", Partition: "foo"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "some", Partition: "bar"}, true))
 
@@ -1752,7 +1752,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
 
@@ -1965,7 +1965,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 
 		nodeID := makeRandomNodeID(t)
@@ -2143,7 +2143,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		t.Parallel()
 
 		s := testStateStore(t)
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
 
@@ -2284,7 +2284,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 
 	var nodeEntMeta structs.EnterpriseMeta
 	if partition == "gamma" {
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
 		nodeEntMeta = structs.EnterpriseMeta{Partition: "gamma"}
@@ -2454,7 +2454,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 
 	var nodeEntMeta structs.EnterpriseMeta
 	if partition == "gamma" {
-		require.NoError(t, s.PartitionWrite(2, &pbpartition.AdminPartition{Name: "gamma"}))
+		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
 		nodeEntMeta = structs.EnterpriseMeta{Partition: "gamma"}
@@ -3721,8 +3721,8 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.PartitionWrite(0, &pbpartition.AdminPartition{Name: "foo"}))
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+	require.NoError(t, s.PartitionWrite(0, &pbpartition.Partition{Name: "foo"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo", Partition: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "bar"}, true))
 
@@ -3960,8 +3960,8 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 	t.Parallel()
 
 	s := testStateStore(t)
-	require.NoError(t, s.PartitionWrite(0, &pbpartition.AdminPartition{Name: "foo"}))
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+	require.NoError(t, s.PartitionWrite(0, &pbpartition.Partition{Name: "foo"}))
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(3, &pbnamespace.Namespace{Name: "bar", Partition: "bar"}, true))
 

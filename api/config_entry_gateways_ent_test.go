@@ -16,7 +16,7 @@ func TestAPI_ConfigEntries_IngressGateway_Enterprise(t *testing.T) {
 	defer s.Stop()
 
 	ap := c.Partitions()
-	if _, _, err := ap.Create(context.TODO(), &AdminPartition{Name: "bespoke"}, nil); err != nil {
+	if _, _, err := ap.Create(context.TODO(), &Partition{Name: "bespoke"}, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 

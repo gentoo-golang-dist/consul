@@ -66,16 +66,16 @@ func (c *cmd) Run(args []string) int {
 	}
 
 	// create the basic admin partition
-	adminPartition := api.AdminPartition{
+	part := api.Partition{
 		Name:        c.name,
 		Description: c.description,
 	}
 
 	p := client.Partitions()
 
-	partitionOut, _, err := p.Create(context.Background(), &adminPartition, nil)
+	partitionOut, _, err := p.Create(context.Background(), &part, nil)
 	if err != nil {
-		c.UI.Error(fmt.Sprintf("Error creating admin partition %q : %v", adminPartition.Name, err))
+		c.UI.Error(fmt.Sprintf("Error creating admin partition %q : %v", part.Name, err))
 		return 1
 	}
 
@@ -87,7 +87,7 @@ func (c *cmd) Run(args []string) int {
 			partition.Print(partitionOut, c.UI, c.showMeta)
 		}
 	} else {
-		c.UI.Warn(fmt.Sprintf("No admin partition returned by the create request for admin partition %q", adminPartition.Name))
+		c.UI.Warn(fmt.Sprintf("No admin partition returned by the create request for admin partition %q", part.Name))
 	}
 
 	return 0
@@ -103,13 +103,13 @@ func (c *cmd) Help() string {
 
 const (
 	help = `
-Usage: consul admin-partition create -name <admin partition name> [options]
+Usage: consul partition create -name <admin partition name> [options]
 
   Request an admin partition to be created. Construction of the admin partition
   definition is handled by this command from the CLI arguments.
 
   Example:
 
-    $ consul admin-partition create -name partition1 -description "first admin partition"
+    $ consul partition create -name partition1 -description "first admin partition"
 `
 )

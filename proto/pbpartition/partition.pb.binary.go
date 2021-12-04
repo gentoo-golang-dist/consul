@@ -10,12 +10,12 @@ import (
 )
 
 // MarshalBinary implements encoding.BinaryMarshaler
-func (msg *AdminPartition) MarshalBinary() ([]byte, error) {
+func (msg *Partition) MarshalBinary() ([]byte, error) {
 	return proto.Marshal(msg)
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler
-func (msg *AdminPartition) UnmarshalBinary(b []byte) error {
+func (msg *Partition) UnmarshalBinary(b []byte) error {
 	return proto.Unmarshal(b, msg)
 }
 

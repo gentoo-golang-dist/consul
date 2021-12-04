@@ -1112,7 +1112,7 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 		defer aclConfig.Close()
 		aclConfig.LocalPartition = "foo"
 
-		require.NoError(t, store.PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"}))
+		require.NoError(t, store.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
 		conf := structs.PartitionExportsConfigEntry{
 			Name: "bar",
 			Services: []structs.ExportedService{

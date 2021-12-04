@@ -1688,7 +1688,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &cfgReq, &cfgResp))
 
 		apReq := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.AdminPartition{Name: "frontend"},
+			Partition: pbpartition.Partition{Name: "frontend"},
 		}
 		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &apReq)
 		require.NoError(t, err)

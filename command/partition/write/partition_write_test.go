@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminPartitionWrite_noTabs(t *testing.T) {
+func TestPartitionWrite_noTabs(t *testing.T) {
 	t.Parallel()
 
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
-func TestAdminPartitionWrite(t *testing.T) {
+func TestPartitionWrite(t *testing.T) {
 	t.Parallel()
 
 	a := agent.NewTestAgent(t, ``)

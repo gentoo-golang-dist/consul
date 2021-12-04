@@ -1807,7 +1807,7 @@ func TestStateStore_SessionCreateGet_Partitioned(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -1854,7 +1854,7 @@ func TestStateStore_SessionCreateGet_Full_Partitioned(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -1999,7 +1999,7 @@ func TestStateStore_SessionList_SinglePartition(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2082,13 +2082,13 @@ func TestStateStore_SessionList_AllPartitions(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "teamA",
 	})
 	require.NoError(t, err)
 
 	// Create custom partitions before associating new sessions
-	err = s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err = s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "teamB",
 	})
 	require.NoError(t, err)
@@ -2153,13 +2153,13 @@ func TestStateStore_SessionListAll_Partitioned(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "teamA",
 	})
 	require.NoError(t, err)
 
 	// Create custom partitions before associating new sessions
-	err = s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err = s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "teamB",
 	})
 	require.NoError(t, err)
@@ -2208,7 +2208,7 @@ func TestStateStore_SessionListAll_Partitioned(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	err = s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err = s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "teamC",
 	})
 	require.NoError(t, err)
@@ -2229,7 +2229,7 @@ func TestStateStore_NodeSessions_SinglePartition(t *testing.T) {
 
 	// Create custom partitions before associating new sessions
 	entMeta := structs.EnterpriseMeta{Partition: "ops"}
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: entMeta.Partition,
 	})
 	require.NoError(t, err)
@@ -2307,7 +2307,7 @@ func TestStateStore_NodeSessions_AllNamespaces_Partitioned(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "team-part",
 	})
 	require.NoError(t, err)
@@ -2395,7 +2395,7 @@ func TestStateStore_SessionDestroy_Partitioned(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2442,7 +2442,7 @@ func TestStateStore_Session_Snapshot_Restore_Partitioned(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(idx, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(idx, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2612,7 +2612,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Partitioned(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2661,7 +2661,7 @@ func TestStateStore_SessionChecks_Partitioned(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2732,7 +2732,7 @@ func TestStateStore_Session_Invalidate_Critical_NodeCheck_Partitioned(t *testing
 	s := testStateStore(t)
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(2, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(2, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2793,7 +2793,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Partitioned(t *test
 	s := testStateStore(t)
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(2, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(2, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2873,7 +2873,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Partitioned(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(2, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(2, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -2966,7 +2966,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Partitioned(t *testing.T) {
 	s := testStateStore(t)
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(2, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(2, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -3059,7 +3059,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Partitioned(t *testin
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -3153,7 +3153,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Partitioned(t *testin
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)
@@ -3242,7 +3242,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Partitioned(t *testi
 	}
 
 	// Create custom partitions before associating new sessions
-	err := s.PartitionWrite(3, &pbpartition.AdminPartition{
+	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: "product",
 	})
 	require.NoError(t, err)

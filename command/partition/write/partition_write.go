@@ -95,14 +95,14 @@ func (c *cmd) Run(args []string) int {
 	return 0
 }
 
-func decodePartition(data string) (*api.AdminPartition, error) {
+func decodePartition(data string) (*api.Partition, error) {
 	var raw map[string]interface{}
 	err := hcl.Decode(&raw, data)
 	if err != nil {
 		return nil, err
 	}
 
-	var p api.AdminPartition
+	var p api.Partition
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		DecodeHook: mapstructure.ComposeDecodeHookFunc(
 			decode.HookWeakDecodeFromSlice,
@@ -127,7 +127,7 @@ func (c *cmd) Help() string {
 
 const (
 	help = `
-Usage: consul admin-partition write [options] <admin partition definition>
+Usage: consul partition write [options] <admin partition definition>
 
   Request an admin partition to be created or updated. The admin partition definition
   argument is either a file path or '-' to indicate that the admin partition
@@ -136,10 +136,10 @@ Usage: consul admin-partition write [options] <admin partition definition>
 
   Example (from file):
 
-    $ consul admin-partition write my-partition.hcl
+    $ consul partition write my-partition.hcl
 
   Example (from stdin):
 
-    $ consul admin-partition write -
+    $ consul partition write -
 `
 )

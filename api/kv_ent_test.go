@@ -552,12 +552,12 @@ func TestAPI_ClientPutGetDelete_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
-	partition = AdminPartition{Name: "dne-part"}
+	partition = Partition{Name: "dne-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -642,7 +642,7 @@ func TestAPI_ClientList_DeleteRecurse_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -717,7 +717,7 @@ func TestAPI_ClientDeleteCAS_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -793,7 +793,7 @@ func TestAPI_ClientCAS_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -869,7 +869,7 @@ func TestAPI_ClientWatchGet_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -949,7 +949,7 @@ func TestAPI_ClientWatchList_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1030,7 +1030,7 @@ func TestAPI_ClientAcquireRelease_Partitioned(t *testing.T) {
 
 	ap := c.Partitions()
 
-	partition := AdminPartition{Name: "foo-part"}
+	partition := Partition{Name: "foo-part"}
 	if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}

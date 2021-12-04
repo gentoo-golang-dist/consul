@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminPartitionUpdate_noTabs(t *testing.T) {
+func TestPartitionUpdate_noTabs(t *testing.T) {
 	t.Parallel()
 
 	require.NotContains(t, New(cli.NewMockUi()).Help(), "\t")
 }
 
-func TestAdminPartitionUpdateWithACL(t *testing.T) {
+func TestPartitionUpdateWithACL(t *testing.T) {
 	t.Parallel()
 	a := agent.NewTestAgent(t, agent.TestACLConfigWithParams(nil))
 	defer a.Shutdown()
@@ -35,7 +35,7 @@ func TestAdminPartitionUpdateWithACL(t *testing.T) {
 	}
 
 	// create a few things via the API
-	_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{Name: "foo"}, wopts)
+	_, _, err := client.Partitions().Create(context.Background(), &api.Partition{Name: "foo"}, wopts)
 	require.NoError(t, err)
 
 	args := []string{
@@ -56,7 +56,7 @@ func TestAdminPartitionUpdateWithACL(t *testing.T) {
 	require.Equal(t, "foo", p.Description)
 }
 
-func TestAdminPartitionUpdate(t *testing.T) {
+func TestPartitionUpdate(t *testing.T) {
 	t.Parallel()
 
 	a := agent.NewTestAgent(t, ``)
@@ -70,7 +70,7 @@ func TestAdminPartitionUpdate(t *testing.T) {
 	}
 
 	// create a few things via the API
-	_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{Name: "foo"}, nil)
+	_, _, err := client.Partitions().Create(context.Background(), &api.Partition{Name: "foo"}, nil)
 	require.NoError(t, err)
 
 	args := []string{

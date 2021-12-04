@@ -23,28 +23,28 @@ func insertTestPartitions(t *testing.T, s *Store) {
 	// test requiring the ability to write.
 	tx := s.db.WriteTxn(0)
 	defer tx.Abort()
-	err := tx.Insert(tablePartition, &pbpartition.AdminPartition{
+	err := tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "no-acls",
 		CreateIndex: 4,
 		ModifyIndex: 4,
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(tablePartition, &pbpartition.AdminPartition{
+	err = tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "foo",
 		CreateIndex: 5,
 		ModifyIndex: 5,
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(tablePartition, &pbpartition.AdminPartition{
+	err = tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "bar",
 		CreateIndex: 6,
 		ModifyIndex: 6,
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(tablePartition, &pbpartition.AdminPartition{
+	err = tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "deleted",
 		DeletedAt:   &testDeletedAt,
 		CreateIndex: 7,
@@ -52,7 +52,7 @@ func insertTestPartitions(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
-	err = tx.Insert(tablePartition, &pbpartition.AdminPartition{
+	err = tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "with-namespaces",
 		CreateIndex: 8,
 		ModifyIndex: 8,
@@ -106,7 +106,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 
 	// create JUST the default
 	lastIdx++
-	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}))
+	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: pbpartition.DefaultName}))
 
 	runStep(t, "inserts fire read watch", func(t *testing.T) {
 		// set up a watch
@@ -119,7 +119,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 
 		// insert partition
 		lastIdx++
-		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: "foo"}))
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "foo"}))
 
 		// Inserts wake up the read
 		require.True(t, watchFired(ws))
@@ -145,7 +145,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 
 		// update a partition (and mark it so that the next delete will work)
 		lastIdx++
-		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{
 			Name:        "foo",
 			DeletedAt:   &testDeletedAt,
 			Description: "blah",
@@ -192,7 +192,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 		t.Parallel()
 		s := testStateStore(t)
 
-		err := s.PartitionWrite(42, &pbpartition.AdminPartition{
+		err := s.PartitionWrite(42, &pbpartition.Partition{
 			Name:      "deleted",
 			DeletedAt: &testDeletedAt,
 		})
@@ -204,7 +204,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 	t.Run("create", func(t *testing.T) {
 		s := testStateStore(t)
 
-		err := s.PartitionWrite(42, &pbpartition.AdminPartition{
+		err := s.PartitionWrite(42, &pbpartition.Partition{
 			Name: "foo",
 		})
 		require.NoError(t, err)
@@ -221,14 +221,14 @@ func TestStateStore_Partition_Write(t *testing.T) {
 	t.Run("update", func(t *testing.T) {
 		s := testStateStore(t)
 
-		err := s.PartitionWrite(42, &pbpartition.AdminPartition{
+		err := s.PartitionWrite(42, &pbpartition.Partition{
 			Name:        "foo",
 			Description: "created",
 		})
 		require.NoError(t, err)
 
 		// Update the description
-		err = s.PartitionWrite(43, &pbpartition.AdminPartition{
+		err = s.PartitionWrite(43, &pbpartition.Partition{
 			Name:        "foo",
 			Description: "updated",
 		})
@@ -287,7 +287,7 @@ func TestStateStore_Partition_ListDeleted_Watches(t *testing.T) {
 }
 func testStateStore_Partition_List_Watches(
 	t *testing.T,
-	partitionListFn func(s *Store, ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error),
+	partitionListFn func(s *Store, ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error),
 	deletedOnly bool,
 ) {
 	s := NewStateStore(nil)
@@ -296,7 +296,7 @@ func testStateStore_Partition_List_Watches(
 
 	// create JUST the default
 	lastIdx++
-	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: pbpartition.DefaultName}))
+	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: pbpartition.DefaultName}))
 
 	runStep(t, "inserts fire list watch", func(t *testing.T) {
 		// set up a watch
@@ -313,7 +313,7 @@ func testStateStore_Partition_List_Watches(
 
 		// insert partition
 		lastIdx++
-		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{Name: "foo"}))
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "foo"}))
 
 		// Inserts wake up the list
 		require.True(t, watchFired(ws))
@@ -343,7 +343,7 @@ func testStateStore_Partition_List_Watches(
 
 		// update a partition (and mark it so that the next delete will work)
 		lastIdx++
-		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.AdminPartition{
+		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{
 			Name:        "foo",
 			DeletedAt:   &testDeletedAt,
 			Description: "blah",
@@ -417,7 +417,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		s := testPartitionStore(t)
 
 		deletedAt := time.Now().UTC()
-		err := s.PartitionWrite(9, &pbpartition.AdminPartition{
+		err := s.PartitionWrite(9, &pbpartition.Partition{
 			Name:        "with-namespaces",
 			DeletedAt:   &deletedAt,
 			CreateIndex: 42,

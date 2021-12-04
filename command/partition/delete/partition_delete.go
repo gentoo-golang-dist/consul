@@ -62,12 +62,12 @@ func (c *cmd) Help() string {
 
 const (
 	help = `
-Usage: consul admin-partition delete [options] <admin partition name>
+Usage: consul partition delete [options] <admin partition name>
 
   Delete the admin partition specified by the given name.
 
   Example:
 
-    $ consul admin-partition delete ns1
+    $ consul partition delete ns1
 `
 )

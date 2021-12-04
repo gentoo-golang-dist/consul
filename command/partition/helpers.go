@@ -23,18 +23,18 @@ func PrintJSON(p interface{}, ui cli.Ui) int {
 	return 0
 }
 
-func Print(p *api.AdminPartition, ui cli.Ui, showMeta bool) {
+func Print(p *api.Partition, ui cli.Ui, showMeta bool) {
 	print(p, ui, showMeta, true)
 }
 
-func PrintAll(partitions *api.AdminPartitions, ui cli.Ui, showMeta bool) {
-	for _, p := range partitions.Partitions {
+func PrintAll(partitions []*api.Partition, ui cli.Ui, showMeta bool) {
+	for _, p := range partitions {
 		ui.Info(fmt.Sprintf("%s:", p.Name))
 		print(p, ui, showMeta, false)
 	}
 }
 
-func print(p *api.AdminPartition, ui cli.Ui, showMeta bool, showName bool) {
+func print(p *api.Partition, ui cli.Ui, showMeta bool, showName bool) {
 	indent := "   "
 	if showName {
 		indent = ""

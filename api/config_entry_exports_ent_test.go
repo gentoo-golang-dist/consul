@@ -19,7 +19,7 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	_, _, err := ap.Create(ctx, &AdminPartition{Name: "foo"}, nil)
+	_, _, err := ap.Create(ctx, &Partition{Name: "foo"}, nil)
 	require.NoError(t, err)
 
 	entries := c.ConfigEntries()

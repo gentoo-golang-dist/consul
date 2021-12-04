@@ -26,13 +26,13 @@ option (gogoproto.goproto_sizecache_all) = false;
 // TODO(partitions): add docs
 service PartitionService {
     rpc Read(PartitionReadRequest) returns (PartitionResponse);
-    rpc Write(PartitionWriteRequest) returns (AdminPartition);
+    rpc Write(PartitionWriteRequest) returns (Partition);
     rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty);
     rpc List(PartitionListRequest) returns (PartitionListResponse);
 }
 
 // Partition is the definition of a Partition
-message AdminPartition {
+message Partition {
     // Name is the name of the Partition. It must be unique and
     // must be a DNS hostname. There are also other reserved names
     // that may not be used.
@@ -59,7 +59,7 @@ message AdminPartition {
 // Write method. It is used to both create or update a Partition.
 message PartitionWriteRequest {
    // Partition definition
-   AdminPartition Partition = 1 [(gogoproto.nullable) = false];
+   Partition Partition = 1 [(gogoproto.nullable) = false];
 
    // WriteRequest is a container for fields used to perform write operations.
    common.WriteRequest WriteRequest = 2
@@ -115,7 +115,7 @@ message PartitionListRequest {
 // PartitionResponse is the type to return from the Read RPC.
 message PartitionResponse {
    // Partition is the definition of the Partition.
-   AdminPartition Partition = 1;
+   Partition Partition = 1;
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
@@ -126,7 +126,7 @@ message PartitionResponse {
 // PartitionListResponse is the response to a PartitionListRequest.
 message PartitionListResponse {
    // Partitions is a list of Partition definitions.
-   repeated AdminPartition Partitions = 1;
+   repeated Partition Partitions = 1;
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.

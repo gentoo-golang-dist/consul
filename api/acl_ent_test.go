@@ -16,7 +16,7 @@ func TestAPI_ACLToken_CreateReadDelete_InPartition(t *testing.T) {
 	c, s := makeACLClient(t)
 	defer s.Stop()
 
-	_, _, err := c.Partitions().Create(context.Background(), &AdminPartition{Name: "foo-part"}, nil)
+	_, _, err := c.Partitions().Create(context.Background(), &Partition{Name: "foo-part"}, nil)
 	require.NoError(t, err)
 	acl := c.ACL()
 
@@ -92,10 +92,10 @@ func TestAPI_ACLToken_CreateUpdate_InPartition(t *testing.T) {
 	acl := c.ACL()
 	partition := "bar-part"
 	fooPartition := "foo-part"
-	_, _, err := c.Partitions().Create(context.Background(), &AdminPartition{Name: fooPartition}, nil)
+	_, _, err := c.Partitions().Create(context.Background(), &Partition{Name: fooPartition}, nil)
 	require.NoError(t, err)
 
-	_, _, err = c.Partitions().Create(context.Background(), &AdminPartition{Name: partition}, nil)
+	_, _, err = c.Partitions().Create(context.Background(), &Partition{Name: partition}, nil)
 	require.NoError(t, err)
 
 	qwPart := WriteOptions{Partition: partition}
@@ -197,7 +197,7 @@ func TestAPI_AuthMethod_List_Partitioned(t *testing.T) {
 
 	// Create a partition
 	{
-		_, _, err := c.Partitions().Create(context.Background(), &AdminPartition{Name: "team-foo"}, nil)
+		_, _, err := c.Partitions().Create(context.Background(), &Partition{Name: "team-foo"}, nil)
 		require.NoError(t, err)
 	}
 	// Create 2 auth methods

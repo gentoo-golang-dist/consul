@@ -35,7 +35,7 @@ func partitionTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.ConditionalIndex{
 					Conditional: func(obj interface{}) (bool, error) {
-						if partition, ok := obj.(*pbpartition.AdminPartition); ok {
+						if partition, ok := obj.(*pbpartition.Partition); ok {
 							return !partition.IsActive(), nil
 						}
 						return false, nil
@@ -50,7 +50,7 @@ func (s *Snapshot) Partitions() (memdb.ResultIterator, error) {
 	return s.tx.Get(tablePartition, indexID)
 }
 
-func (r *Restore) Partition(ns *pbpartition.AdminPartition) error {
+func (r *Restore) Partition(ns *pbpartition.Partition) error {
 	if err := r.tx.Insert(tablePartition, ns); err != nil {
 		return fmt.Errorf("failed restoring partition: %v", err)
 	}
@@ -58,7 +58,7 @@ func (r *Restore) Partition(ns *pbpartition.AdminPartition) error {
 	return nil
 }
 
-func (s *Store) PartitionWrite(idx uint64, ns *pbpartition.AdminPartition) error {
+func (s *Store) PartitionWrite(idx uint64, ns *pbpartition.Partition) error {
 	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
@@ -69,14 +69,14 @@ func (s *Store) PartitionWrite(idx uint64, ns *pbpartition.AdminPartition) error
 	return tx.Commit()
 }
 
-func (s *Store) PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.AdminPartition, error) {
+func (s *Store) PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.Partition, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
 	return partitionReadTxn(tx, ws, name)
 }
 
-func (s *Store) PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error) {
+func (s *Store) PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -94,20 +94,20 @@ func (s *Store) PartitionDelete(idx uint64, name string) error {
 	return tx.Commit()
 }
 
-func (s *Store) PartitionListDeleted(ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error) {
+func (s *Store) PartitionListDeleted(ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
 	return partitionListDeletedTxn(tx, ws)
 }
 
-func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPartition) error {
+func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.Partition) error {
 	existingRaw, err := tx.First(tablePartition, "id", partition.Name)
 	if err != nil {
 		return fmt.Errorf("failed partition lookup: %v", err)
 	}
 
-	existing, ok := existingRaw.(*pbpartition.AdminPartition)
+	existing, ok := existingRaw.(*pbpartition.Partition)
 	if existingRaw != nil && !ok {
 		return fmt.Errorf("invalid type %T", existingRaw)
 	}
@@ -173,13 +173,13 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.AdminPart
 	return nil
 }
 
-func partitionReadTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbpartition.AdminPartition, error) {
+func partitionReadTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbpartition.Partition, error) {
 	watchCh, partition, err := tx.FirstWatch(tablePartition, indexID, name)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
 	}
 
-	existing, ok := partition.(*pbpartition.AdminPartition)
+	existing, ok := partition.(*pbpartition.Partition)
 	if partition != nil && !ok {
 		return 0, nil, fmt.Errorf("invalid type %T", partition)
 	}
@@ -193,7 +193,7 @@ func partitionReadTxn(tx ReadTxn, ws memdb.WatchSet, name string) (uint64, *pbpa
 	return existing.ModifyIndex, existing, nil
 }
 
-func partitionListTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error) {
+func partitionListTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error) {
 	iter, err := tx.Get(tablePartition, indexID)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
@@ -203,9 +203,9 @@ func partitionListTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.Adm
 	// This is sufficient to pick up any changes to partitions.
 	idx := maxIndexWatchTxn(tx, ws, tablePartition)
 
-	var result []*pbpartition.AdminPartition
+	var result []*pbpartition.Partition
 	for entry := iter.Next(); entry != nil; entry = iter.Next() {
-		partition, _ := entry.(*pbpartition.AdminPartition)
+		partition, _ := entry.(*pbpartition.Partition)
 		result = append(result, partition)
 	}
 
@@ -222,7 +222,7 @@ func partitionDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 		return nil
 	}
 
-	if existing.(*pbpartition.AdminPartition).IsActive() {
+	if existing.(*pbpartition.Partition).IsActive() {
 		return fmt.Errorf("Cannot delete a partition without first marking for deletion")
 	}
 
@@ -236,7 +236,7 @@ func partitionDeleteTxn(tx WriteTxn, idx uint64, name string) error {
 	return nil
 }
 
-func partitionListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error) {
+func partitionListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error) {
 	iter, err := tx.Get(tablePartition, indexDeleted, true)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
@@ -248,9 +248,9 @@ func partitionListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartit
 	// This is sufficient to pick up any changes to partition.
 	idx := maxIndexTxn(tx, tablePartition)
 
-	var result []*pbpartition.AdminPartition
+	var result []*pbpartition.Partition
 	for t := iter.Next(); t != nil; t = iter.Next() {
-		result = append(result, t.(*pbpartition.AdminPartition))
+		result = append(result, t.(*pbpartition.Partition))
 	}
 
 	return idx, result, nil

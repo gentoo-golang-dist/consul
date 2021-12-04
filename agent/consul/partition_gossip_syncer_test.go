@@ -33,7 +33,7 @@ func TestPartitionGossipSyncer_syncGossip(t *testing.T) {
 	// inject a new partition
 	partitionClient := testPartitionClient(t, s1)
 	_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{Name: "part1"},
+		Partition: pbpartition.Partition{Name: "part1"},
 	})
 	require.NoError(t, err)
 

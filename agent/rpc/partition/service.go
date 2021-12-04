@@ -64,8 +64,8 @@ type Backend interface {
 
 // Store provides a read-only interface for querying Partition data.
 type Store interface {
-	PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.AdminPartition, error)
-	PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.AdminPartition, error)
+	PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.Partition, error)
+	PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error)
 }
 
 // Apply provides a write-only interface for persisting Partition data.
@@ -91,7 +91,7 @@ func (s *Service) Read(
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "read"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "read"}, time.Now())
 
 	// all partition names are case-insensitive so coerce to lower case
 	partitionName := strings.ToLower(req.Name)
@@ -118,7 +118,7 @@ func (s *Service) Read(
 func (s *Service) Write(
 	ctx context.Context,
 	req *pbpartition.PartitionWriteRequest,
-) (*pbpartition.AdminPartition, error) {
+) (*pbpartition.Partition, error) {
 	if err := s.Backend.FeatureCheck(license.FeatureAdminPartitions); err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (s *Service) Write(
 		return nil, errFeatureNotAvailable
 	}
 
-	var resp *pbpartition.AdminPartition
+	var resp *pbpartition.Partition
 	handled, err := s.Backend.Forward(req, func(conn *grpc.ClientConn) error {
 		var err error
 		resp, err = pbpartition.NewPartitionServiceClient(conn).Write(ctx, req)
@@ -137,7 +137,7 @@ func (s *Service) Write(
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "write"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "write"}, time.Now())
 
 	if !s.Backend.InPrimaryDatacenter() {
 		return nil, errNotPrimaryDC
@@ -178,7 +178,7 @@ func (s *Service) Write(
 	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
 	err = s.Backend.Apply().Write(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to apply AdminPartition write request: %v", err)
+		return nil, fmt.Errorf("failed to apply Partition write request: %v", err)
 	}
 
 	_, partition, err := s.Backend.Store().PartitionRead(nil, req.Partition.Name)
@@ -208,7 +208,7 @@ func (s *Service) Delete(
 		return &types.Empty{}, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "delete"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "delete"}, time.Now())
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
@@ -238,7 +238,7 @@ func (s *Service) Delete(
 	// once all the partition's associated data has been removed. The Raft leader
 	// will perform this and when done will raftApply the delete request.
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.AdminPartition{
+		Partition: pbpartition.Partition{
 			Name:      req.Name,
 			DeletedAt: &deletionTime,
 		},
@@ -266,7 +266,7 @@ func (s *Service) List(
 		return resp, err
 	}
 
-	defer metrics.MeasureSince([]string{"admin-partition", "list"}, time.Now())
+	defer metrics.MeasureSince([]string{"partition", "list"}, time.Now())
 
 	_, authz, err := s.Backend.ResolveToken(req.Token)
 	switch {

@@ -335,7 +335,7 @@ func TestKVGetCommand_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "foo-part"}
+		partition := api.Partition{Name: "foo-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -344,7 +344,7 @@ func TestKVGetCommand_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "bar-part"}
+		partition := api.Partition{Name: "bar-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -398,7 +398,7 @@ func TestKVGetCommand_Base64_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "foo-part"}
+		partition := api.Partition{Name: "foo-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -453,7 +453,7 @@ func TestKVGetCommand_Detailed_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "foo-part"}
+		partition := api.Partition{Name: "foo-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -507,7 +507,7 @@ func TestKVGetCommand_Keys_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "foo-part"}
+		partition := api.Partition{Name: "foo-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -568,7 +568,7 @@ func TestKVGetCommand_Recurse_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "foo-part"}
+		partition := api.Partition{Name: "foo-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -618,7 +618,7 @@ func TestKVGetCommand_RecurseBase64_Partitioned(t *testing.T) {
 	{
 		ap := client.Partitions()
 
-		partition := api.AdminPartition{Name: "foo-part"}
+		partition := api.Partition{Name: "foo-part"}
 		if _, _, err := ap.Create(context.Background(), &partition, nil); err != nil {
 			t.Fatalf("err: %v", err)
 		}

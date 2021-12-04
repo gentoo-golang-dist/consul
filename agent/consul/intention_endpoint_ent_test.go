@@ -1889,8 +1889,8 @@ func TestIntentionApply_Partitions(t *testing.T) {
 
 	waitForLeaderEstablishment(t, s1)
 
-	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "foo"})
-	s1.fsm.State().PartitionWrite(1, &pbpartition.AdminPartition{Name: "bar"})
+	s1.fsm.State().PartitionWrite(1, &pbpartition.Partition{Name: "foo"})
+	s1.fsm.State().PartitionWrite(1, &pbpartition.Partition{Name: "bar"})
 	// Setup a basic record to create
 	ixn := structs.IntentionRequest{
 		Datacenter: "dc1",

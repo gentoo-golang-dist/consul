@@ -54,7 +54,7 @@ func (c *cmd) Run(args []string) int {
 
 	switch c.format {
 	case "json":
-		return partition.PrintJSON(partitions.Partitions, c.UI)
+		return partition.PrintJSON(partitions, c.UI)
 	default:
 		partition.PrintAll(partitions, c.UI, c.showMeta)
 	}
@@ -71,16 +71,16 @@ func (c *cmd) Help() string {
 
 const (
 	help = `
-Usage: consul admin-partition list [options]
+Usage: consul partition list [options]
 
   Lists all admin partitions.
 
   Example:
 
-    $ consul admin-partition list
+    $ consul partition list
 
   JSON Output:
 
-    $ consul admin-partition list -format json
+    $ consul partition list -format json
 `
 )

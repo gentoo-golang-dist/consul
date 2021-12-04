@@ -145,7 +145,7 @@ func (s *snapshot) persistPartitions(sink raft.SnapshotSink, encoder *codec.Enco
 }
 
 func restorePartition(_ *SnapshotHeader, restore *state.Restore, decoder *codec.Decoder) error {
-	var t pbpartition.AdminPartition
+	var t pbpartition.Partition
 
 	if err := decoder.Decode(&t); err != nil {
 		return err

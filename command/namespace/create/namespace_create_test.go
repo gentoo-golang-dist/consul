@@ -79,7 +79,7 @@ func TestNamespaceCreatePartition(t *testing.T) {
 	ui := cli.NewMockUi()
 	c := New(ui)
 
-	_, _, err := client.Partitions().Create(context.Background(), &api.AdminPartition{
+	_, _, err := client.Partitions().Create(context.Background(), &api.Partition{
 		Name: "bar",
 	}, nil)
 	require.NoError(t, err)
