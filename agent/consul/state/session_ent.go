@@ -427,7 +427,7 @@ func (s *Store) SessionListAll(ws memdb.WatchSet) (uint64, structs.Sessions, err
 	idx = maxIndexTxn(tx, tableSessions)
 	var result structs.Sessions
 	for entry := iter.Next(); entry != nil; entry = iter.Next() {
-		partition, _ := entry.(*pbpartition.AdminPartition)
+		partition, _ := entry.(*pbpartition.Partition)
 		var sessions memdb.ResultIterator
 
 		sessions, err = tx.Get(tableSessions, indexID+"_prefix", Query{Value: "", EnterpriseMeta: *structs.WildcardEnterpriseMetaInPartition(partition.Name)})
