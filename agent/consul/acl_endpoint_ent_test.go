@@ -168,7 +168,7 @@ func makePartitionMatrix(t *testing.T, s *entTestEndpointServer, partitions []st
 	for _, partition := range partitions {
 		if partition != pbpartition.DefaultName {
 			req := pbpartition.PartitionWriteRequest{
-				Partition: pbpartition.AdminPartition{Name: partition},
+				Partition: pbpartition.Partition{Name: partition},
 			}
 			respRaw, err := s.srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
 			require.NoError(t, err)
