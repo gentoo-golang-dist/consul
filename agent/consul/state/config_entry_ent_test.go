@@ -1368,6 +1368,203 @@ func TestStore_EnsureConfigEntry_ValidateGatewayNamesCannotBeShared_Enterprise(t
 	require.NoError(t, s.EnsureConfigEntry(6, ingress))
 }
 
+func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
+	type testCase struct {
+		name   string
+		seed   []structs.ConfigEntry
+		expect []ConfigEntryKindName
+		idx    uint64
+	}
+
+	testPartitions := []string{"vms", "k8s", "nomad", "elsewhere"}
+
+	run := func(t *testing.T, tc testCase) {
+		s := testConfigStateStore(t)
+
+		var idx uint64 = 1
+		for _, partition := range testPartitions {
+			require.NoError(t, s.PartitionWrite(idx, &pbpartition.AdminPartition{Name: partition}))
+			idx++
+		}
+
+		for _, entry := range tc.seed {
+			require.NoError(t, s.EnsureConfigEntry(idx, entry))
+			idx++
+		}
+
+		idx, entrySet, err := s.readDiscoveryChainConfigEntries(nil, "main", nil, nil)
+		require.NoError(t, err)
+		require.Equal(t, tc.idx, idx)
+		got := entrySetToKindNames(entrySet)
+		require.ElementsMatch(t, tc.expect, got)
+	}
+
+	tt := []testCase{
+		{
+			name: "kitchen-sink",
+			seed: []structs.ConfigEntry{
+				// Setup:
+				// default/main -> route to -> vms/main
+				// vms/main -> split to ->  k8s/main
+				// k8s/main -> redirect to ->  nomad/main
+				&structs.ProxyConfigEntry{
+					Kind: structs.ProxyDefaults,
+					Name: structs.ProxyConfigGlobal,
+					Config: map[string]interface{}{
+						"protocol": "tcp",
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "default"},
+				},
+				&structs.ProxyConfigEntry{
+					Kind: structs.ProxyDefaults,
+					Name: structs.ProxyConfigGlobal,
+					Config: map[string]interface{}{
+						"protocol": "tcp",
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "vms"},
+				},
+				&structs.ProxyConfigEntry{
+					Kind: structs.ProxyDefaults,
+					Name: structs.ProxyConfigGlobal,
+					Config: map[string]interface{}{
+						"protocol": "tcp",
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "k8s"},
+				},
+				&structs.ServiceConfigEntry{
+					Kind:           structs.ServiceDefaults,
+					Name:           "main",
+					Protocol:       "http",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "default"},
+				},
+				&structs.ServiceConfigEntry{
+					Kind:           structs.ServiceDefaults,
+					Name:           "main",
+					Protocol:       "http",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "vms"},
+				},
+				&structs.ServiceConfigEntry{
+					Kind:           structs.ServiceDefaults,
+					Name:           "main",
+					Protocol:       "http",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "k8s"},
+				},
+				&structs.ServiceConfigEntry{
+					Kind:           structs.ServiceDefaults,
+					Name:           "main",
+					Protocol:       "http",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "nomad"},
+				},
+				&structs.ServiceRouterConfigEntry{
+					Kind: structs.ServiceRouter,
+					Name: "main",
+					Routes: []structs.ServiceRoute{
+						{
+							Match: &structs.ServiceRouteMatch{
+								HTTP: &structs.ServiceRouteHTTPMatch{
+									PathExact: "/new",
+								},
+							},
+							Destination: &structs.ServiceRouteDestination{
+								Service:   "main",
+								Partition: "vms",
+							},
+						},
+					},
+				},
+				&structs.ServiceSplitterConfigEntry{
+					Kind:           structs.ServiceSplitter,
+					Name:           "main",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "vms"},
+					Splits: []structs.ServiceSplit{
+						{
+							Service: "main",
+							Weight:  50,
+						},
+						{
+							Service:   "main",
+							Partition: "k8s",
+							Weight:    50,
+						},
+					},
+				},
+				&structs.ServiceResolverConfigEntry{
+					Kind:           structs.ServiceResolver,
+					Name:           "main",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "k8s"},
+					Redirect: &structs.ServiceResolverRedirect{
+						Service:   "main",
+						Partition: "nomad",
+					},
+				},
+				&structs.ServiceResolverConfigEntry{
+					Kind:           structs.ServiceResolver,
+					Name:           "main",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "nomad"},
+				},
+
+				// Some ambiguously named decoys in another partition.
+				// None of these should show up as related entries.
+				&structs.ProxyConfigEntry{
+					Kind: structs.ProxyDefaults,
+					Name: structs.ProxyConfigGlobal,
+					Config: map[string]interface{}{
+						"protocol": "http",
+					},
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+				},
+				&structs.ServiceConfigEntry{
+					Kind:           structs.ServiceDefaults,
+					Name:           "main",
+					Protocol:       "http",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+				},
+				&structs.ServiceRouterConfigEntry{
+					Kind:           structs.ServiceRouter,
+					Name:           "main",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+				},
+				&structs.ServiceResolverConfigEntry{
+					Kind:           structs.ServiceResolver,
+					Name:           "main",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					Subsets: map[string]structs.ServiceResolverSubset{
+						"v2": {Filter: "Service.Meta.version == v2"},
+					},
+				},
+				&structs.ServiceSplitterConfigEntry{
+					Kind:           structs.ServiceSplitter,
+					Name:           "main",
+					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					Splits: []structs.ServiceSplit{
+						{Weight: 100},
+					},
+				},
+			},
+			idx: uint64(20), // 4 partitions, 16 non-decoy entries
+			expect: []ConfigEntryKindName{
+				NewConfigEntryKindName(structs.ProxyDefaults, "global", nil),
+				NewConfigEntryKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "vms"}),
+				NewConfigEntryKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "k8s"}),
+				NewConfigEntryKindName(structs.ServiceDefaults, "main", nil),
+				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "vms"}),
+				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
+				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
+				NewConfigEntryKindName(structs.ServiceRouter, "main", nil),
+				NewConfigEntryKindName(structs.ServiceSplitter, "main", &structs.EnterpriseMeta{Partition: "vms"}),
+				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
+				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
+			},
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
 func testIndexerTableConfigEntries() map[string]indexerTestCase {
 	return map[string]indexerTestCase{
 		indexID: {
