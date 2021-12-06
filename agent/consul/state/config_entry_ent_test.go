@@ -1383,7 +1383,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 
 		var idx uint64 = 1
 		for _, partition := range testPartitions {
-			require.NoError(t, s.PartitionWrite(idx, &pbpartition.AdminPartition{Name: partition}))
+			require.NoError(t, s.PartitionWrite(idx, &pbpartition.Partition{Name: partition}))
 			idx++
 		}
 
