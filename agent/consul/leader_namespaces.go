@@ -10,9 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/serf/serf"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -30,10 +33,12 @@ const (
 	defaultNamespaceDeletionRoundBurst int        = 5          // number replication round bursts
 	defaultNamespaceDeletionApplyRate  rate.Limit = 10         // raft applies per second
 
-	namespaceBatchWriteSize         = 128 // number of namespace writes to batch into a single request
-	namespaceReplicationRoutineName = "namespace replication"
-	namespaceDeletionRoutineName    = "namespace deferred deletion"
-	partitionDeletionRoutineName    = "partition deferred deletion"
+	namespaceBatchWriteSize                 = 128 // number of namespace writes to batch into a single request
+	namespaceReplicationRoutineName         = "namespace replication"
+	namespaceDeletionRoutineName            = "namespace deferred deletion"
+	partitionDeletionRoutineName            = "partition deferred deletion"
+	partitionWANFederationToggleRoutineName = "partition and wan federation toggle"
+	wanSerfMembershipSyncRoutineName        = "wan serf membership sync"
 
 	namespacesNotSupportedMessage = "Not all servers in the datacenter support namespaces - preventing replication"
 )
@@ -1212,4 +1217,136 @@ func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.L
 	}
 
 	return nil
+}
+
+func (s *Server) startWANSerfMembershipSync(ctx context.Context) {
+	if s.InPrimaryDatacenter() && s.serfWAN != nil && s.wanMembershipNotifyCh != nil {
+		s.leaderRoutineManager.Start(ctx, wanSerfMembershipSyncRoutineName, s.runWANSerfMembershipSync)
+	}
+}
+
+func (s *Server) stopWANSerfMembershipSync() {
+	// will be a no-op when not started
+	s.leaderRoutineManager.Stop(wanSerfMembershipSyncRoutineName)
+}
+
+func (s *Server) runWANSerfMembershipSync(ctx context.Context) error {
+	logger := s.loggers.Named("wan-serf-membership-sync")
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-s.wanMembershipNotifyCh:
+		}
+
+		// scan the pool
+		var updatedValue string
+		for _, m := range s.serfWAN.Members() {
+			if ok, srv := metadata.IsConsulServer(m); ok {
+				switch srv.Status {
+				case serf.StatusAlive, serf.StatusFailed:
+					if srv.Datacenter != s.config.Datacenter {
+						updatedValue = "1"
+						break
+					}
+				}
+			}
+		}
+
+		currentVal, err := s.getSystemMetadata(structs.SystemMetadataHasWANSerfDatacentersKey)
+		if err != nil {
+			return err
+		}
+
+		if currentVal != updatedValue {
+			if updatedValue == "1" {
+				logger.Debug("updating system metadata to reflect WAN serf datacenters exist")
+			} else {
+				logger.Debug("updating system metadata to reflect WAN serf datacenters do not exist")
+			}
+
+			// NOTE: We do not block the update of this metadata key if
+			// partitions exist due to racy behavior. Instead this data will be
+			// corrected after the force-leave-prune of data has evicted the
+			// members that caused it to be set to "1".
+			if err := s.setSystemMetadataKey(structs.SystemMetadataHasWANSerfDatacentersKey, updatedValue); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (s *Server) startPartitionWANFederationToggleHelper(ctx context.Context) {
+	if s.InPrimaryDatacenter() && s.serfWAN != nil && s.serfWANConfig != nil && s.serfWANConfig.Merge != nil {
+		s.leaderRoutineManager.Start(ctx, partitionWANFederationToggleRoutineName, s.runPartitionWANFederationToggleHelper)
+	}
+}
+
+func (s *Server) stopPartitionWANFederationToggleHelper() {
+	// will be a no-op when not started
+	s.leaderRoutineManager.Stop(partitionWANFederationToggleRoutineName)
+}
+
+func (s *Server) runPartitionWANFederationToggleHelper(ctx context.Context) error {
+	logger := s.loggers.Named(logging.Partition).Named("wan-federation-toggle")
+
+	wanMerge := s.serfWANConfig.Merge.(*wanMergeDelegate)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		default:
+		}
+
+		ws := memdb.NewWatchSet()
+		state := s.fsm.State()
+
+		canFederate, err := state.CanJoinDatacenters(ws)
+		if err != nil {
+			logger.Warn("encountered an error while checking if datacenters can be joined", "error", err)
+			continue
+		}
+
+		if s.wanFederationPartitionToggleTestingHookFn != nil {
+			s.wanFederationPartitionToggleTestingHookFn()
+		}
+
+		changed := wanMerge.SetWANFederationDisabled(!canFederate)
+		if changed {
+			if canFederate {
+				logger.Info("re-enabling WAN federation")
+			} else {
+				logger.Info("disabling WAN federation")
+			}
+		}
+
+		if !canFederate {
+			// There's an inherent race between the first partition being
+			// created and us locking down the WAN serf pool, and so there's
+			// wiggle room for the following to happen:
+			//
+			// 1. Create partition X in dc1.
+			// 2. Serf WAN join completes in dc1 adding dc2.
+			// 3. We lock down Serf WAN to prevent non-dc1 instances from
+			//    joining.
+			//
+			// So in that case we vacuum out any stray nodes that may be
+			// present in our pool after that scenario below.
+			for _, m := range s.serfWAN.Members() {
+				ok, srv := metadata.IsConsulServer(m)
+				if ok && srv.Datacenter != s.config.Datacenter {
+					logger.Debug("evicting remote datacenter member from WAN serf", "node", m.Name)
+					if err := s.serfWAN.RemoveFailedNodePrune(m.Name); err != nil {
+						logger.Error("failed to evict remote datacenter WAN member", "node", m.Name, "error", err)
+					}
+				}
+			}
+		}
+
+		// if everything was purged correctly, we can wait
+		ws.Add(state.AbandonCh())
+		ws.WatchCtx(ctx)
+	}
 }

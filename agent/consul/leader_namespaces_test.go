@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"net/rpc"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
+	memdb "github.com/hashicorp/go-memdb"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,6 +29,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/consul/types"
 )
 
 // TODO - we should move these upsert helpers from the various files they live in into some common place
@@ -143,7 +146,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	maybeSkipEntTest(t)
 
-	// The primary will be used for editing global data and also partition stuff.
+	// The primary will be used for editing global data.
 	_, s1, codec := testACLServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.Build = "1.7.0"
@@ -190,57 +193,233 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		require.Len(r, nsList, 1)
 	})
 
-	dumpDB := func(t *testing.T, srv *Server) map[string][]interface{} {
-		snap := make(map[string][]interface{})
-		require.NoError(t, srv.fsm.State().WalkAllTables(func(table string, item interface{}) bool {
-			switch table {
-			case
-				"autopilot-config",
-				"connect-ca-builtin",
-				"connect-ca-config",
-				"connect-ca-roots",
-				"federation-states",
-				"system-metadata",
-				"usage":
-				return true
-			case "index":
-				return true // we might want to do some light comparison here?
-			case "tombstones":
-				// TODO(partitions): should we be cleaning up tombstones?
-				return true
-			case "nodes":
-				node := item.(*structs.Node)
-				node.RaftIndex = structs.RaftIndex{} // anti-entropy messes with this during the test
-
-				if node.Node == "test-node" && node.PartitionOrDefault() == pbpartition.DefaultName {
-					// Since we don't delete the default partition, this node
-					// (created later) outlives the cleanup as expected.
-					return true
-				}
-			case "coordinates":
-				coord := item.(*structs.Coordinate)
-
-				if coord.Node == "test-node" && coord.PartitionOrDefault() == pbpartition.DefaultName {
-					// Since we don't delete the default partition, this node
-					// (created later) outlives the cleanup as expected.
-					return true
-				}
-			case "acl-policies":
-				policy := item.(*structs.ACLPolicy)
-
-				if policy.ID == structs.ACLPolicyGlobalManagementID {
-					return true
-				}
-			}
-			snap[table] = append(snap[table], item)
-			return true
-		}))
-		return snap
-	}
+	dumpDB := testHelperDumpMemDB
 
 	// Dump memdb before we do a bunch of inserts.
 	snap1 := dumpDB(t, s1)
 	snap2 := dumpDB(t, s2)
+
+	// create the namespace
+	require.NoError(t, upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil))
+
+	// add 1 resource of every type that is namespaced
+	policy, err := upsertTestCustomizedPolicy(codec, TestDefaultMasterToken, "dc1", func(p *structs.ACLPolicy) {
+		p.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	role, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
+		r.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	token, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+		t.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	method, err := upsertTestCustomizedAuthMethod(codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+		method.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	rule, err := upsertTestCustomizedBindingRule(codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		rule.AuthMethod = method.Name
+		rule.EnterpriseMeta.Namespace = "foo"
+		rule.BindType = structs.BindingRuleBindTypeService
+		rule.BindName = "test-service"
+	})
+	require.NoError(t, err)
+
+	kv, err := upsertTestDirEntry(codec, TestDefaultMasterToken, "dc1", func(ent *structs.DirEntry) {
+		ent.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	// we have to insert a node before the session, service and check but the deferred deletion shouldn't delete this
+	svcNode := "test-node"
+	err = upsertTestNode(codec, TestDefaultMasterToken, "dc1", svcNode, "default", nil)
+	require.NoError(t, err)
+
+	// create coordinates for those nodes
+	err = upsertTestCoordinate(codec, TestDefaultMasterToken, "dc1", svcNode, "default")
+	require.NoError(t, err)
+
+	// Wait a while and the coordinate updates should get picked up.
+	time.Sleep(3 * s1.config.CoordinateUpdatePeriod)
+	retry.Run(t, func(r *retry.R) {
+		store := s1.fsm.State()
+		_, rcoord, err := store.Coordinate(nil, svcNode, nil)
+		require.NoError(r, err)
+		require.NotEmpty(r, rcoord)
+	})
+
+	session, err := upsertTestSession(codec, TestDefaultMasterToken, "dc1", func(s *structs.Session) {
+		s.Node = svcNode
+		s.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	cfg, err := upsertTestConfigEntry(codec, TestDefaultMasterToken, "dc1", structs.ServiceDefaults, func(cfg structs.ConfigEntry) {
+		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	svcName := "test-service"
+	err = upsertTestService(codec, TestDefaultMasterToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
+		s.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	checkName := "test-check"
+	err = upsertTestCheck(codec, TestDefaultMasterToken, "dc1", checkName, svcNode, "default", func(c *structs.HealthCheck) {
+		c.ServiceID = svcName
+		c.ServiceName = svcName
+		c.EnterpriseMeta.Namespace = "foo"
+	})
+	require.NoError(t, err)
+
+	t.Run("delete namespace in default partition", func(t *testing.T) {
+		// now delete the namespace
+		deleteRequest := pbnamespace.NamespaceDeleteRequest{
+			Name:             "foo",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		}
+		var ignored struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
+
+		// wait for the namespace to actually be deleted
+		retry.Run(t, func(r *retry.R) {
+			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo"})
+			require.NoError(r, err)
+			require.Nil(r, ns)
+		})
+
+		// ensure that all namespaced resources were deleted
+		store := s1.fsm.State()
+		fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+
+		// ensure that the token was deleted
+		_, rtoken, err := store.ACLTokenGetByAccessor(nil, token.AccessorID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rtoken)
+
+		// ensure that the role was deleted
+		_, rrole, err := store.ACLRoleGetByID(nil, role.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rrole)
+
+		// ensure that the policy was deleted
+		_, rpolicy, err := store.ACLPolicyGetByID(nil, policy.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rpolicy)
+
+		// ensure that the auth method was removed
+		_, rmethod, err := store.ACLAuthMethodGetByName(nil, method.Name, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rmethod)
+
+		// ensure that the binding rule was removed
+		_, rrule, err := store.ACLBindingRuleGetByID(nil, rule.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rrule)
+
+		// ensure that the kv entry was removed
+		_, rkv, err := store.KVSGet(nil, kv.Key, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rkv)
+
+		// ensure that the session was removed
+		_, rsession, err := store.SessionGet(nil, session.ID, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rsession)
+
+		// ensure that the config entry was removed
+		_, rcfg, err := store.ConfigEntry(nil, cfg.GetKind(), cfg.GetName(), &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rcfg)
+
+		// ensure that the service was removed
+		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta)
+		require.NoError(t, err)
+		require.Nil(t, rsvc)
+
+		// ensure that the check was removed
+		_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta)
+		require.NoError(t, err)
+		require.Empty(t, checks)
+
+		// ensure the node was not removed
+		_, rnode, err := store.GetNode(svcNode, nil)
+		require.NoError(t, err)
+		require.NotNil(t, rnode)
+
+		// ensure the coordinate was not removed
+		_, rcoord, err := store.Coordinate(nil, svcNode, nil)
+		require.NoError(t, err)
+		require.NotEmpty(t, rcoord)
+	})
+
+	t.Run("verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
+		diffSnap := func(t *testing.T, base, updated map[string][]interface{}) {
+			for k := range base {
+				if _, ok := updated[k]; !ok {
+					t.Errorf("updated database doesn't have table %q", k)
+				}
+			}
+			for k, list := range updated {
+				if _, ok := base[k]; !ok {
+					t.Errorf("updated database shouldn't have table %q: %v", k, list)
+				}
+			}
+
+			for k := range base {
+				baseItems := base[k]
+				updatedItems := updated[k]
+				assert.ElementsMatch(t, baseItems, updatedItems)
+			}
+		}
+
+		t.Run("primary", func(t *testing.T) {
+			diffSnap(t, snap1, dumpDB(t, s1))
+		})
+		t.Run("secondary", func(t *testing.T) {
+			diffSnap(t, snap2, dumpDB(t, s2))
+		})
+	})
+}
+
+func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+
+	_, s1, codec := testACLServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.7.0"
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+		c.CoordinateUpdatePeriod = 500 * time.Millisecond
+		c.CoordinateUpdateBatchSize = 5
+		c.CoordinateUpdateMaxBatches = 2
+	}, false)
+	waitForLeaderEstablishment(t, s1)
+
+	// wait for the default namespace to be created
+	retry.Run(t, func(r *retry.R) {
+		_, nsList, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+		require.NoError(r, err)
+		require.Len(r, nsList, 1)
+	})
+
+	dumpDB := testHelperDumpMemDB
+
+	// Dump memdb before we do a bunch of inserts.
+	snap1 := dumpDB(t, s1)
 
 	// Create a partition that we will eventually delete.
 	partitionClient := testPartitionClient(t, s1)
@@ -595,10 +774,58 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		t.Run("primary", func(t *testing.T) {
 			diffSnap(t, snap1, dumpDB(t, s1))
 		})
-		t.Run("secondary", func(t *testing.T) {
-			diffSnap(t, snap2, dumpDB(t, s2))
-		})
 	})
+}
+
+func testHelperDumpMemDB(t *testing.T, srv *Server) map[string][]interface{} {
+	snap := make(map[string][]interface{})
+	if srv == nil {
+		return snap
+	}
+	require.NoError(t, srv.fsm.State().WalkAllTables(func(table string, item interface{}) bool {
+		switch table {
+		case
+			"autopilot-config",
+			"connect-ca-builtin",
+			"connect-ca-config",
+			"connect-ca-roots",
+			"federation-states",
+			"system-metadata",
+			"usage":
+			return true
+		case "index":
+			return true // we might want to do some light comparison here?
+		case "tombstones":
+			// TODO(partitions): should we be cleaning up tombstones?
+			return true
+		case "nodes":
+			node := item.(*structs.Node)
+			node.RaftIndex = structs.RaftIndex{} // anti-entropy messes with this during the test
+
+			if node.Node == "test-node" && node.PartitionOrDefault() == pbpartition.DefaultName {
+				// Since we don't delete the default partition, this node
+				// (created later) outlives the cleanup as expected.
+				return true
+			}
+		case "coordinates":
+			coord := item.(*structs.Coordinate)
+
+			if coord.Node == "test-node" && coord.PartitionOrDefault() == pbpartition.DefaultName {
+				// Since we don't delete the default partition, this node
+				// (created later) outlives the cleanup as expected.
+				return true
+			}
+		case "acl-policies":
+			policy := item.(*structs.ACLPolicy)
+
+			if policy.ID == structs.ACLPolicyGlobalManagementID {
+				return true
+			}
+		}
+		snap[table] = append(snap[table], item)
+		return true
+	}))
+	return snap
 }
 
 func TestReplication_Namespaces(t *testing.T) {
@@ -980,4 +1207,374 @@ func testPartitionClient(t *testing.T, srv *Server) pbpartition.PartitionService
 	conn, err := srv.grpcConnPool.ClientConn(srv.config.Datacenter)
 	require.NoError(t, err)
 	return pbpartition.NewPartitionServiceClient(conn)
+}
+
+func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+
+	// Start with a single server and no data so the thing is neutral with
+	// respect to our mutually exclusive choices.
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.11.0"
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+	})
+	defer os.RemoveAll(dir1)
+
+	var (
+		backgroundHaltingMutex sync.RWMutex
+		unlockOnce             sync.Once
+	)
+	s1.wanFederationPartitionToggleTestingHookFn = func() {
+		backgroundHaltingMutex.RLock()
+		backgroundHaltingMutex.RUnlock() // nolint:staticcheck // SA2001 is not relevant here
+	}
+
+	blockBackgroundThread := func() {
+		backgroundHaltingMutex.Lock()
+	}
+	unblockBackgroundThreadOnce := func() {
+		unlockOnce.Do(func() {
+			backgroundHaltingMutex.Unlock()
+		})
+	}
+
+	codec1 := rpcClient(t, s1)
+	partitionClient := testPartitionClient(t, s1)
+
+	waitForLeaderEstablishment(t, s1)
+
+	// wait for the default namespace to be created
+	retry.Run(t, func(r *retry.R) {
+		_, nsList, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+		require.NoError(r, err)
+		require.Len(r, nsList, 1)
+	})
+
+	runStep(t, "neutral configuration is neutral", func(t *testing.T) {
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.True(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+	})
+
+	var areaID types.AreaID
+	runStep(t, "adding a network area voids partitions from functioning", func(t *testing.T) {
+		require.NoError(t, msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
+			Datacenter: "dc1",
+			Op:         structs.AreaCreate,
+			Area: &structs.Area{
+				PeerDatacenter: "dc2",
+				RetryJoin:      []string{"127.0.0.1", "127.0.0.2"},
+			},
+		}, &areaID))
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipNetwork.ListAreas(), 1)
+		})
+
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.True(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.False(t, canPartition)
+
+		// Partitions mutation won't work.
+		_, err = partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.Partition{Name: "part1"},
+		})
+		testutil.RequireErrorContains(t, err, `partitions cannot be manipulated while datacenters are WAN federated`)
+
+		_, err = partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
+			Name: "part1",
+		})
+		require.NoError(t, err, "partition deletes work when while datacenters are WAN federated")
+	})
+
+	runStep(t, "removing that area restores neutrality", func(t *testing.T) {
+		var reply types.AreaID
+		require.NoError(t, msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
+			Datacenter: "dc1",
+			Op:         structs.AreaDelete,
+			Area: &structs.Area{
+				ID: areaID,
+			},
+		}, &reply))
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipNetwork.ListAreas(), 0)
+		})
+
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.True(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+	})
+
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Datacenter = "dc2"
+		c.Build = "1.11.0"
+		c.NamespaceReplicationRate = 100
+		c.NamespaceReplicationBurst = 100
+		c.NamespaceReplicationApplyLimit = 1000000
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+	})
+	defer os.RemoveAll(dir2)
+	waitForLeaderEstablishment(t, s2)
+
+	runStep(t, "traditional serf wan federation voids partitions from functioning", func(t *testing.T) {
+		// Try to join.
+		joinWAN(t, s2, s1)
+		testrpc.WaitForLeader(t, s1.RPC, "dc1")
+		testrpc.WaitForLeader(t, s1.RPC, "dc2")
+
+		// wait for the default namespace to be replicated
+		retry.Run(t, func(r *retry.R) {
+			_, nsList, err := s2.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+			require.NoError(r, err)
+			require.Len(r, nsList, 1)
+		})
+
+		// Wait for sync
+		waitForSystemMetadata(t, s1, structs.SystemMetadataHasWANSerfDatacentersKey, "1")
+
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.True(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.False(t, canPartition)
+
+		// Partitions mutation won't work.
+		_, err = partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.Partition{Name: "part1"},
+		})
+		testutil.RequireErrorContains(t, err, `partitions cannot be manipulated while datacenters are WAN federated`)
+
+		_, err = partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
+			Name: "part1",
+		})
+		require.NoError(t, err, "partition deletes work when while datacenters are WAN federated")
+	})
+
+	runStep(t, "severing ties with the secondary datacenter restores neutrality", func(t *testing.T) {
+		require.NoError(t, s2.Leave())
+		require.NoError(t, s2.Shutdown())
+
+		wanNode := s2.config.NodeName + "." + s2.config.Datacenter
+		require.NoError(t, s1.RemoveFailedNodeWAN(wanNode, true, nil))
+
+		// Wait for sync
+		waitForSystemMetadata(t, s1, structs.SystemMetadataHasWANSerfDatacentersKey, "")
+
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.True(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+	})
+
+	dir3, s3 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Datacenter = "dc3"
+		c.Build = "1.11.0"
+		c.NamespaceReplicationRate = 100
+		c.NamespaceReplicationBurst = 100
+		c.NamespaceReplicationApplyLimit = 1000000
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+	})
+	defer os.RemoveAll(dir3)
+	waitForLeaderEstablishment(t, s3)
+
+	runStep(t, "creating a partition voids all WAN stuff from working", func(t *testing.T) {
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.Partition{Name: "part1"},
+		})
+		require.NoError(t, err)
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipPartitions.ListSerfPartitions(), 2)
+		})
+
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.False(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+
+		// Areas mutation won't work.
+		var ignored types.AreaID
+		err = msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
+			Datacenter: "dc1",
+			Op:         structs.AreaCreate,
+			Area: &structs.Area{
+				PeerDatacenter: "dc2",
+				RetryJoin:      []string{"127.0.0.1", "127.0.0.2"},
+			},
+		}, &areaID)
+		testutil.RequireErrorContains(t, err, `network areas cannot be manipulated while multiple admin partitions exist`)
+		err = msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
+			Datacenter: "dc1",
+			Op:         structs.AreaDelete,
+			Area: &structs.Area{
+				ID: areaID,
+			},
+		}, &ignored)
+		require.NoError(t, err, "network area deletes work when while multiple admin partitions exist")
+
+		// Joining TO a secondary datacenter should fail.
+		_, err = s1.JoinWAN([]string{joinAddrWAN(s3)})
+		testutil.RequireErrorContains(t, err, `WAN federation is disabled`)
+
+		canJoin, err = state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.False(t, canJoin)
+
+		canPartition, err = state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+	})
+
+	runStep(t, "delete the partition to restore neutrality", func(t *testing.T) {
+		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
+			Name: "part1",
+		})
+		require.NoError(t, err)
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipPartitions.ListSerfPartitions(), 1)
+		})
+
+		state := s1.fsm.State()
+
+		retry.Run(t, func(r *retry.R) {
+			// wait for the reaper
+			_, found, err := state.PartitionList(nil)
+			require.NoError(r, err)
+			require.Len(r, found, 1)
+		})
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.True(t, canJoin)
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+	})
+
+	// Simulate the edge case where we create the first partition WHILE there's
+	// an in-flight WAN join and both complete.
+	//
+	// NOTE: This should be the last sub-test in this method.
+
+	// First we force the reactive routine that shuts down the WAN to pause
+	// operation to make forced races easier to pull off.
+	blockBackgroundThread()
+	defer unblockBackgroundThreadOnce()
+
+	runStep(t, "test racing to creating a partition and WAN joining", func(t *testing.T) {
+		// Do the insert, knowing that the WAN will remain operational.
+		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
+			Partition: pbpartition.Partition{Name: "part1"},
+		})
+		require.NoError(t, err)
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipPartitions.ListSerfPartitions(), 2)
+		})
+
+		state := s1.fsm.State()
+
+		canJoin, err := state.CanJoinDatacenters(nil)
+		require.NoError(t, err)
+		require.False(t, canJoin) // Technically the state store thinks you can't join anymore.
+
+		canPartition, err := state.CanCreatePartitions(nil)
+		require.NoError(t, err)
+		require.True(t, canPartition)
+
+		// Force the other part of the race to occur successfully.
+		joinWAN(t, s3, s1)
+		testrpc.WaitForLeader(t, s1.RPC, "dc1")
+		testrpc.WaitForLeader(t, s1.RPC, "dc3")
+
+		// The OTHER background goroutine should kick in.
+		retry.Run(t, func(r *retry.R) {
+			waitForSystemMetadata(t, s1, structs.SystemMetadataHasWANSerfDatacentersKey, "1")
+
+			// We're still joined and we have one server from dc1 and one from dc3
+			requireSerfMembersCount(t, s1.WANMembers(), 2, 2)
+		})
+
+		// Now unblock the fixup background routine.
+		unblockBackgroundThreadOnce()
+
+		// And wait for things to get fixed.
+		retry.Run(t, func(r *retry.R) {
+			requireSerfMembersCount(r, s1.WANMembers(), 1, 1)
+
+			waitForSystemMetadata(r, s1, structs.SystemMetadataHasWANSerfDatacentersKey, "")
+		})
+	})
+}
+
+func waitForSystemMetadata(t require.TestingT, srv *Server, key, value string) {
+	ws := memdb.NewWatchSet()
+	for {
+		_, entry, err := srv.fsm.State().SystemMetadataGet(ws, key)
+		require.NoError(t, err)
+
+		var gotValue string
+		if entry != nil {
+			gotValue = entry.Value
+		}
+
+		if value == gotValue {
+			return
+		}
+
+		ws.Watch(time.After(50 * time.Millisecond))
+	}
 }

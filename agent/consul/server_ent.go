@@ -32,6 +32,17 @@ func (s *Server) registerEnterpriseGRPCServices(deps Deps, srv *grpc.Server) {
 	})
 }
 
+func (s *Server) enterpriseValidateJoinWAN() error {
+	canFederate, err := s.fsm.State().CanJoinDatacenters(nil)
+	if err != nil {
+		return err
+	}
+	if !canFederate {
+		return fmt.Errorf("WAN federation is disabled")
+	}
+	return nil
+}
+
 // JoinLAN is used to have Consul join the inner-DC pool The target address
 // should be another node inside the DC listening on the Serf LAN address
 func (s *Server) JoinLAN(addrs []string, entMeta *structs.EnterpriseMeta) (int, error) {

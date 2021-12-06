@@ -56,7 +56,7 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "admin partitions are only available in the primary datacenter")
 
-	// PartitionWriteRequest should succeed when forwarded to dc1
+	// PartitionWriteRequest should fail when forwarded to dc1 because partitions can't work with federation.
 	req = pbpartition.PartitionWriteRequest{
 		Partition: pbpartition.Partition{
 			Name:        "foo",
@@ -67,14 +67,13 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 		},
 	}
 	_, err = partitionClient.Write(ctx, &req)
-	require.NoError(t, err)
+	require.Contains(t, err.Error(), "partitions cannot be manipulated while datacenters are WAN federated")
 
-	// Make sure the state store has been updated on s1, indicating a forwarded request
+	// Make sure the state store has not been updated on s1 or s2.
 	dc1store := s1.FSM().State()
 	_, partition, err := dc1store.PartitionRead(nil, req.Partition.Name)
 	require.NoError(t, err)
-	require.Equal(t, partition.Name, req.Partition.Name)
-	require.Equal(t, partition.Description, req.Partition.Description)
+	require.Nil(t, partition)
 
 	// s2 should not have the partition
 	dc2store := s2.FSM().State()

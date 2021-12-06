@@ -40,6 +40,14 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 		return acl.ErrPermissionDenied
 	}
 
+	if args.Op != structs.AreaDelete {
+		if canFederate, err := op.srv.fsm.State().CanJoinDatacenters(nil); err != nil {
+			return err
+		} else if !canFederate {
+			return fmt.Errorf("network areas cannot be manipulated while multiple admin partitions exist")
+		}
+	}
+
 	switch args.Op {
 	case structs.AreaCreate:
 		// A peer datacenter is required in order to form a tag. We may

@@ -134,7 +134,7 @@ func (s *Server) setupPartitionedSerf(config *serf.Config, partition string) (*s
 		snapshotPath = fmt.Sprintf(serfLANPartitionSnapshot, partition)
 	}
 
-	return s.setupSerf(setupSerfOptions{
+	cluster, _, err := s.setupSerf(setupSerfOptions{
 		Config:       config,
 		EventCh:      s.eventChLAN,
 		SnapshotPath: snapshotPath,
@@ -143,6 +143,7 @@ func (s *Server) setupPartitionedSerf(config *serf.Config, partition string) (*s
 		Segment:      "",
 		Partition:    partition,
 	})
+	return cluster, err
 }
 
 // serfPartitionSnapshotPath returns the location of the given partition's snapshot.

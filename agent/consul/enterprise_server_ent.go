@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/hashicorp/consul/acl"
 	"net"
 	"strings"
 	"sync"
@@ -20,6 +19,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/consul/muxserf"
 	"github.com/hashicorp/consul/agent/licensemanager"
@@ -86,6 +86,10 @@ type EnterpriseServer struct {
 	dcSupportsNamespaces int32
 
 	partitionBackend partition.Backend
+
+	// wanFederationPartitionToggleTestingHookFn exclusively exists for testing
+	// purposes.
+	wanFederationPartitionToggleTestingHookFn func()
 }
 
 // canMultiplex checks server for correct version for connection multiplexing.
@@ -161,6 +165,7 @@ func (s *Server) initEnterprise(deps Deps) error {
 	s.segmentLAN = make(map[string]*serf.Serf, len(s.config.Segments))
 	s.gossipNetwork = area.NewNetwork(s.config.Datacenter, pool)
 	s.partitionBackend = NewPartitionBackend(s, deps.GRPCConnPool)
+	s.wanMembershipNotifyCh = make(chan struct{}, 1)
 
 	if err := s.initNamespaceReplicator(); err != nil {
 		return err
@@ -339,11 +344,15 @@ func (s *Server) establishEnterpriseLeadership(ctx context.Context) error {
 
 	s.startDeferredDeletion(ctx)
 	s.startNamespaceReplication(ctx)
+	s.startWANSerfMembershipSync(ctx)
+	s.startPartitionWANFederationToggleHelper(ctx)
 
 	return nil
 }
 
 func (s *Server) revokeEnterpriseLeadership() error {
+	s.stopPartitionWANFederationToggleHelper()
+	s.stopWANSerfMembershipSync()
 	s.stopNamespaceReplication()
 	s.stopDeferredDeletion()
 	return nil

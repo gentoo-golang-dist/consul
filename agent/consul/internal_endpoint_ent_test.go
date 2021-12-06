@@ -496,7 +496,7 @@ func TestInferOIDCKind(t *testing.T) {
 	}
 }
 
-func TestInternal_Enterprise_KeyringOperation(t *testing.T) {
+func TestInternal_Enterprise_KeyringOperation_Partitions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -509,7 +509,7 @@ func TestInternal_Enterprise_KeyringOperation(t *testing.T) {
 	require.NoError(t, err)
 
 	// Create a server with partition "part1" and segment "alpha"
-	s1, codec := testCreateSingleSegmentServer(t, keyBytes1)
+	s1, codec := testCreateSingleSegmentServer(t, keyBytes1, true)
 
 	t.Run("list keys with only a server", func(t *testing.T) {
 		var out structs.KeyringResponses
@@ -531,6 +531,58 @@ func TestInternal_Enterprise_KeyringOperation(t *testing.T) {
 		}, stringifyKeyringResponses(out))
 	})
 
+	// Start one segmented client and one partition client.
+	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1, true)
+
+	t.Run("list keys with some clients", func(t *testing.T) {
+		var out structs.KeyringResponses
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
+			Operation: structs.KeyringList,
+		}, &out))
+
+		require.Equal(t, []string{
+			"partition=dc1/default:1", // s1
+			"partition=dc1/part1:2",   // s1,a2
+			"segment=dc1/alpha:2",     // s1,a1
+			"wan=dc1:1",
+		}, stringifyKeyringResponses(out))
+	})
+}
+
+func TestInternal_Enterprise_KeyringOperation_SegmentsAndWAN(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	const key1 = "H1dfkSZOVnP/JUnaBfTzXg=="
+
+	keyBytes1, err := base64.StdEncoding.DecodeString(key1)
+	require.NoError(t, err)
+
+	// Create a server with segment "alpha"
+	s1, codec := testCreateSingleSegmentServer(t, keyBytes1, false)
+
+	t.Run("list keys with only a server", func(t *testing.T) {
+		var out structs.KeyringResponses
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
+			Operation:  structs.KeyringList,
+			Datacenter: "dc1",
+		}, &out))
+
+		// Two responses (local lan/wan pools) from single-node cluster
+		require.True(t, len(out.Responses) > 0)
+		_, ok := out.Responses[0].Keys[key1]
+		require.True(t, ok)
+
+		require.Equal(t, []string{
+			"partition=dc1/default:1", // s1
+			"segment=dc1/alpha:1",     // s1
+			"wan=dc1:1",
+		}, stringifyKeyringResponses(out))
+	})
+
 	// Start a second server in another datacenter to test cross-dc queries
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
@@ -545,8 +597,8 @@ func TestInternal_Enterprise_KeyringOperation(t *testing.T) {
 
 	waitForLeaderEstablishment(t, s2)
 
-	// Start one segmented client and one partition client.
-	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1)
+	// Start one segmented client.
+	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1, false)
 
 	t.Run("list keys with some clients", func(t *testing.T) {
 		var out structs.KeyringResponses
@@ -556,7 +608,6 @@ func TestInternal_Enterprise_KeyringOperation(t *testing.T) {
 
 		require.Equal(t, []string{
 			"partition=dc1/default:1", // s1
-			"partition=dc1/part1:2",   // s1,a2
 			"partition=dc2/default:1", // s2
 			"segment=dc1/alpha:2",     // s1,a1
 			"wan=dc1:2",
@@ -564,7 +615,7 @@ func TestInternal_Enterprise_KeyringOperation(t *testing.T) {
 	})
 }
 
-func TestInternal_Enterprise_KeyringOperationList_LocalOnly(t *testing.T) {
+func TestInternal_Enterprise_KeyringOperationList_LocalOnly_Partitions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -576,22 +627,10 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly(t *testing.T) {
 	keyBytes1, err := base64.StdEncoding.DecodeString(key1)
 	require.NoError(t, err)
 
-	s1, codec := testCreateSingleSegmentServer(t, keyBytes1)
+	s1, codec := testCreateSingleSegmentServer(t, keyBytes1, true)
 
 	// Start one segmented client and one partition client.
-	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1)
-
-	// Start a second agent to test cross-dc queries
-	dir2, s2 := testServerWithConfig(t, func(c *Config) {
-		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
-		c.SerfWANConfig.MemberlistConfig.SecretKey = keyBytes1
-		c.Datacenter = "dc2"
-	})
-	defer os.RemoveAll(dir2)
-	defer s2.Shutdown()
-
-	// Try to join
-	joinWAN(t, s2, s1)
+	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1, true)
 
 	runStep(t, "try request with LocalOnly set to true", func(t *testing.T) {
 		var out structs.KeyringResponses
@@ -617,6 +656,63 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly(t *testing.T) {
 		require.Equal(t, []string{
 			"partition=dc1/default:1", // s1
 			"partition=dc1/part1:2",   // s1,a2
+			"segment=dc1/alpha:2",     // s1,a1
+			"wan=dc1:1",
+		}, stringifyKeyringResponses(out))
+	})
+}
+
+func TestInternal_Enterprise_KeyringOperationList_LocalOnly_SegmentsAndWAN(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	const key1 = "H1dfkSZOVnP/JUnaBfTzXg=="
+
+	keyBytes1, err := base64.StdEncoding.DecodeString(key1)
+	require.NoError(t, err)
+
+	s1, codec := testCreateSingleSegmentServer(t, keyBytes1, false)
+
+	// Start one segmented client.
+	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1, false)
+
+	// Start a second agent to test cross-dc queries
+	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
+		c.SerfWANConfig.MemberlistConfig.SecretKey = keyBytes1
+		c.Datacenter = "dc2"
+	})
+	defer os.RemoveAll(dir2)
+	defer s2.Shutdown()
+
+	// Try to join
+	joinWAN(t, s2, s1)
+
+	runStep(t, "try request with LocalOnly set to true", func(t *testing.T) {
+		var out structs.KeyringResponses
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
+			Operation: structs.KeyringList,
+			LocalOnly: true,
+		}, &out))
+
+		require.Equal(t, []string{
+			"partition=dc1/default:1", // s1
+			"segment=dc1/alpha:2",     // s1,a1
+		}, stringifyKeyringResponses(out))
+	})
+
+	runStep(t, "try same request again but with LocalOnly set to false", func(t *testing.T) {
+		var out structs.KeyringResponses
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
+			Operation: structs.KeyringList,
+			LocalOnly: false,
+		}, &out))
+
+		require.Equal(t, []string{
+			"partition=dc1/default:1", // s1
 			"partition=dc2/default:1", // s2
 			"segment=dc1/alpha:2",     // s1,a1
 			"wan=dc1:2",
@@ -624,7 +720,7 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly(t *testing.T) {
 	})
 }
 
-func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte) (*Server, rpc.ClientCodec) {
+func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte, withPartition bool) (*Server, rpc.ClientCodec) {
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.Build = "1.7.3" // Ensure we can use Operator.SegmentAddr capability
 		c.SerfLANConfig.MemberlistConfig.SecretKey = secretKeyBytes
@@ -647,23 +743,23 @@ func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte) (*Server
 	waitForLeaderEstablishment(t, srv)
 
 	// create a single partition
-	{
+	if withPartition {
 		partitionClient := testPartitionClient(t, srv)
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
 			Partition: pbpartition.Partition{Name: "part1"},
 		})
 		require.NoError(t, err)
-	}
 
-	// Wait until it's ready.
-	retry.Run(t, func(r *retry.R) {
-		require.Len(r, srv.gossipPartitions.ListSerfPartitions(), 2)
-	})
+		// Wait until it's ready.
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, srv.gossipPartitions.ListSerfPartitions(), 2)
+		})
+	}
 
 	return srv, codec
 }
 
-func testCreateEnterpriseKeyringClients(t *testing.T, srv *Server, secretKeyBytes []byte) (segClient, partClient *Client) {
+func testCreateEnterpriseKeyringClients(t *testing.T, srv *Server, secretKeyBytes []byte, withPartition bool) (segClient, partClient *Client) {
 	// Start one segmented client.
 	dir_a1, a1 := testClientWithConfig(t, func(c *Config) {
 		c.Segment = "alpha"
@@ -675,6 +771,10 @@ func testCreateEnterpriseKeyringClients(t *testing.T, srv *Server, secretKeyByte
 	})
 
 	joinLAN(t, a1, srv)
+
+	if !withPartition {
+		return a1, nil
+	}
 
 	// Start one partitioned client.
 	dir_a2, a2 := testClientWithConfig(t, func(c *Config) {

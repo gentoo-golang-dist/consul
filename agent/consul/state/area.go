@@ -131,6 +131,12 @@ func areaCreateTxn(tx WriteTxn, idx uint64, area *structs.Area) error {
 		return fmt.Errorf("missing area ID")
 	}
 
+	if canWrite, err := canJoinDatacenters(tx, nil); err != nil {
+		return err
+	} else if !canWrite {
+		return fmt.Errorf("network areas cannot be manipulated while multiple admin partitions exist")
+	}
+
 	// Check for an existing area (we don't allow updates).
 	existing, err := tx.First("areas", "id", area.ID)
 	if err != nil {
@@ -184,6 +190,12 @@ func (s *Store) AreaUpdate(idx uint64, area *structs.Area) error {
 func areaUpdateTxn(tx WriteTxn, idx uint64, area *structs.Area) error {
 	if area.ID == "" {
 		return fmt.Errorf("missing area ID")
+	}
+
+	if canWrite, err := canJoinDatacenters(tx, nil); err != nil {
+		return err
+	} else if !canWrite {
+		return fmt.Errorf("network areas cannot be manipulated while multiple admin partitions exist")
 	}
 
 	// Make sure there's existing area (we don't allow creates).
@@ -262,6 +274,16 @@ func areaListTxn(tx ReadTxn, ws memdb.WatchSet) (structs.Areas, error) {
 		result = append(result, a)
 	}
 	return result, nil
+}
+
+func hasNetworkAreas(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
+	watchCh, first, err := tx.FirstWatch("areas", "id")
+	if err != nil {
+		return false, fmt.Errorf("failed area lookup: %s", err)
+	}
+	ws.Add(watchCh)
+
+	return first != nil, nil
 }
 
 // AreaDelete is used to remove an existing areas from the state store. If

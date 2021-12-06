@@ -74,7 +74,7 @@ func (s *Server) setupSegments(config *Config, rpcListeners map[string]net.Liste
 			listener = l
 		}
 
-		mgr, err := s.setupSerf(setupSerfOptions{
+		mgr, _, err := s.setupSerf(setupSerfOptions{
 			Config:       segment.SerfConfig,
 			EventCh:      s.eventChLAN,
 			SnapshotPath: snapshotPath,

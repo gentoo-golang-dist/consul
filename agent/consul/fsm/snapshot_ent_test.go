@@ -310,7 +310,15 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	require.Len(t, chks, 1)
 }
 
-func TestFSM_SnapshotRestore_Ent(t *testing.T) {
+func TestFSM_SnapshotRestore_Ent_WithAreas(t *testing.T) {
+	testFSM_SnapshotRestore_Ent(t, false)
+}
+
+func TestFSM_SnapshotRestore_Ent_WithPartitions(t *testing.T) {
+	testFSM_SnapshotRestore_Ent(t, true)
+}
+
+func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	// TODO(partitions): actually test restoring partitioned and namespaced data
 
 	req := require.New(t)
@@ -319,19 +327,24 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	req.NoError(err)
 
 	// Add some state
-	area := structs.Area{
-		ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
-		PeerDatacenter: "dc2",
+	var area structs.Area
+	if !partitionsInsteadOfAreas {
+		area = structs.Area{
+			ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
+			PeerDatacenter: "dc2",
+		}
+		req.NoError(fsm.state.AreaSet(15, &area))
 	}
-	req.NoError(fsm.state.AreaSet(15, &area))
 
 	req.NoError(fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
 		Name: "foo",
 	}, true))
 
-	req.NoError(fsm.state.PartitionWrite(30, &pbpartition.Partition{
-		Name: "bar",
-	}))
+	if partitionsInsteadOfAreas {
+		req.NoError(fsm.state.PartitionWrite(30, &pbpartition.Partition{
+			Name: "bar",
+		}))
+	}
 
 	// Snapshot
 	snap, err := fsm.Snapshot()
@@ -375,11 +388,13 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	// Do a restore
 	req.NoError(fsm2.Restore(sink))
 
-	// Verify areas are restored.
-	_, areas, err := fsm2.state.AreaList(nil)
-	req.NoError(err)
-	req.Len(areas, 1)
-	req.Equal(areas[0], &area)
+	if !partitionsInsteadOfAreas {
+		// Verify areas are restored.
+		_, areas, err := fsm2.state.AreaList(nil)
+		req.NoError(err)
+		req.Len(areas, 1)
+		req.Equal(areas[0], &area)
+	}
 
 	// Verify namespace is restored
 	_, nsRestored, err := fsm2.state.NamespaceRead(nil, state.Query{Value: "foo"})
@@ -390,11 +405,13 @@ func TestFSM_SnapshotRestore_Ent(t *testing.T) {
 	idx, _, _ := fsm2.state.NamespaceRead(nil, state.Query{Value: "doesnt-exist"})
 	req.Equal(uint64(25), idx)
 
-	// Verify partition is restored
-	_, partitionRestored, err := fsm2.state.PartitionRead(nil, "bar")
-	req.NoError(err)
-	req.NotNil(partitionRestored)
-	req.Equal("bar", partitionRestored.Name)
+	if partitionsInsteadOfAreas {
+		// Verify partition is restored
+		_, partitionRestored, err := fsm2.state.PartitionRead(nil, "bar")
+		req.NoError(err)
+		req.NotNil(partitionRestored)
+		req.Equal("bar", partitionRestored.Name)
+	}
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()

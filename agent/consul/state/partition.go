@@ -8,6 +8,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -102,6 +103,12 @@ func (s *Store) PartitionListDeleted(ws memdb.WatchSet) (uint64, []*pbpartition.
 }
 
 func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.Partition) error {
+	if canWrite, err := canCreatePartitions(tx, nil); err != nil {
+		return err
+	} else if !canWrite && partition.Name != pbpartition.DefaultName {
+		return fmt.Errorf("partitions cannot be manipulated while datacenters are WAN federated")
+	}
+
 	existingRaw, err := tx.First(tablePartition, "id", partition.Name)
 	if err != nil {
 		return fmt.Errorf("failed partition lookup: %v", err)
@@ -255,3 +262,106 @@ func partitionListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartit
 
 	return idx, result, nil
 }
+
+func (s *Store) CanCreatePartitions(ws memdb.WatchSet) (bool, error) {
+	tx := s.db.ReadTxn()
+	defer tx.Abort()
+	return canCreatePartitions(tx, ws)
+}
+
+func canCreatePartitions(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
+	choice, err := getPartitionOrDatacenterChoice(tx, ws)
+	if err != nil {
+		return false, err
+	}
+
+	switch choice {
+	case eitherPartitionsOrDatacentersAllowed, onlyPartitionsAllowed:
+		return true, nil
+	default:
+		return false, nil
+	}
+}
+
+func (s *Store) CanJoinDatacenters(ws memdb.WatchSet) (bool, error) {
+	tx := s.db.ReadTxn()
+	defer tx.Abort()
+	return canJoinDatacenters(tx, ws)
+}
+
+func canJoinDatacenters(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
+	choice, err := getPartitionOrDatacenterChoice(tx, ws)
+	if err != nil {
+		return false, err
+	}
+
+	switch choice {
+	case eitherPartitionsOrDatacentersAllowed, onlyDatacentersAllowed:
+		return true, nil
+	default:
+		return false, nil
+	}
+}
+
+func getPartitionOrDatacenterChoice(tx ReadTxn, ws memdb.WatchSet) (partitionsOrDatacentersChoice, error) {
+	if hasAny, err := hasNonDefaultPartitions(tx, ws); err != nil {
+		return eitherPartitionsOrDatacentersAllowed, err
+	} else if hasAny {
+		return onlyPartitionsAllowed, nil
+	}
+
+	if hasAny, err := hasNetworkAreas(tx, ws); err != nil {
+		return eitherPartitionsOrDatacentersAllowed, err
+	} else if hasAny {
+		return onlyDatacentersAllowed, nil
+	}
+
+	if hasAny, err := hasSerfDatacenters(tx, ws); err != nil {
+		return eitherPartitionsOrDatacentersAllowed, err
+	} else if hasAny {
+		return onlyDatacentersAllowed, nil
+	}
+
+	return eitherPartitionsOrDatacentersAllowed, nil
+}
+
+func hasNonDefaultPartitions(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
+	iter, err := tx.Get(tablePartition, indexID)
+	if err != nil {
+		return false, fmt.Errorf("failed partition lookup: %v", err)
+	}
+
+	// Instead of watching iter.WatchCh() we only need to watch the index entry for the partition table
+	// This is sufficient to pick up any changes to partitions.
+	_ = maxIndexWatchTxn(tx, ws, tablePartition)
+
+	// NOTE: this deliberately includes marked-as-deleted partitions, because
+	// the background routines need to wrap up the erasure first. Once things
+	// are cleaned up then the partition would be fully deleted from memdb.
+	for entry := iter.Next(); entry != nil; entry = iter.Next() {
+		partition, _ := entry.(*pbpartition.Partition)
+		if partition.Name != pbpartition.DefaultName {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func hasSerfDatacenters(tx ReadTxn, ws memdb.WatchSet) (bool, error) {
+	_, entry, err := systemMetadataGetTxn(tx, ws, structs.SystemMetadataHasWANSerfDatacentersKey)
+	if err != nil {
+		return false, fmt.Errorf("failed system metadatalookup: %s", err)
+	}
+	if entry == nil {
+		return false, nil
+	}
+	return entry.Value == "1", nil
+}
+
+type partitionsOrDatacentersChoice int
+
+const (
+	eitherPartitionsOrDatacentersAllowed partitionsOrDatacentersChoice = iota
+	onlyDatacentersAllowed
+	onlyPartitionsAllowed
+)

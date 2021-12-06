@@ -288,7 +288,7 @@ func (s *Server) syncGossipAreasAndBlock() error {
 				return err
 			}
 			go router.HandleSerfEvents(s.logger, s.router, areaID,
-				cluster.ShutdownCh(), eventCh)
+				cluster.ShutdownCh(), eventCh, nil)
 
 			// Do a one-off join to any other LAN servers, and then
 			// fire up a join goroutine for maintenance.

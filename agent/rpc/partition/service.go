@@ -66,6 +66,7 @@ type Backend interface {
 type Store interface {
 	PartitionRead(ws memdb.WatchSet, name string) (uint64, *pbpartition.Partition, error)
 	PartitionList(ws memdb.WatchSet) (uint64, []*pbpartition.Partition, error)
+	CanCreatePartitions(ws memdb.WatchSet) (bool, error)
 }
 
 // Apply provides a write-only interface for persisting Partition data.
@@ -152,6 +153,12 @@ func (s *Service) Write(
 		return nil, err
 	case authz != nil && authz.OperatorWrite(nil) != acl.Allow:
 		return nil, acl.ErrPermissionDenied
+	}
+
+	if canPartition, err := s.Backend.Store().CanCreatePartitions(nil); err != nil {
+		return nil, err
+	} else if !canPartition {
+		return nil, fmt.Errorf("partitions cannot be manipulated while datacenters are WAN federated")
 	}
 
 	if err := ValidateNameForWrite("Partition", req.Partition.Name); err != nil {
