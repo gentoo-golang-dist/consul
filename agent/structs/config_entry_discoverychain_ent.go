@@ -48,7 +48,7 @@ func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *EnterpriseMeta)
 		return base
 	}
 
-	return mergeMeta(failover.Namespace, failover.Partition, base)
+	return mergeMeta(failover.Namespace, base.PartitionOrDefault(), base)
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from

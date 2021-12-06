@@ -466,46 +466,6 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Partitions(t *testing.T) {
 				writeWithLinksAllowedTestCase,
 			},
 		},
-		"resolver with failover links": {
-			entry: &ServiceResolverConfigEntry{
-				Kind:           ServiceResolver,
-				Name:           "test",
-				EnterpriseMeta: fooMeta,
-				Failover: map[string]ServiceResolverFailover{
-					"*": {
-						Service:   "other",
-						Partition: "bar",
-					},
-				},
-			},
-			expectServices: []ServiceID{otherBar},
-			expectACLs: []testACL{
-				defaultDenyTestCase,
-				wrongPartitionReadDeniedTestCase,
-				readAllowedTestCase,
-				writeWithLinksDeniedTestCase,
-				writeWithLinksAllowedTestCase,
-			},
-		},
-		"resolver with failover links implied service": {
-			entry: &ServiceResolverConfigEntry{
-				Kind:           ServiceResolver,
-				Name:           "test",
-				EnterpriseMeta: fooMeta,
-				Failover: map[string]ServiceResolverFailover{
-					"*": {
-						Partition: "bar",
-					},
-				},
-			},
-			expectServices: []ServiceID{testBar},
-			expectACLs: []testACL{
-				defaultDenyTestCase,
-				readAllowedTestCase,
-				writeWithLinksImpliedServiceDeniedTestCase,
-				writeWithLinksImpliedServiceAllowedTestCase,
-			},
-		},
 		"splitter no links": {
 			entry: &ServiceSplitterConfigEntry{
 				Kind:           ServiceSplitter,
@@ -688,39 +648,6 @@ func TestValidateWithPartition(t *testing.T) {
 		}
 
 		require.Error(t, config.Validate(), "Cross datacenters failover is not allowed for non default partition")
-	}
-	{
-		config := ServiceResolverConfigEntry{
-			Kind:           ServiceResolver,
-			Name:           "test",
-			EnterpriseMeta: partMeta,
-			Failover: map[string]ServiceResolverFailover{
-				"*": {
-					Service:     "other",
-					Namespace:   "bar",
-					Datacenters: []string{"dc2"},
-					Partition:   "baz",
-				},
-			},
-		}
-
-		require.Error(t, config.Validate(), "Cross-datacenter and cross-partition failover is not allowed")
-	}
-	{
-		config := ServiceResolverConfigEntry{
-			Kind:           ServiceResolver,
-			Name:           "test",
-			EnterpriseMeta: partMeta,
-			Failover: map[string]ServiceResolverFailover{
-				"*": {
-					Service:   "other",
-					Namespace: "bar",
-					Partition: "baz",
-				},
-			},
-		}
-
-		require.NoError(t, config.Validate(), "Cross-partition failover is allowed")
 	}
 	{
 		config := ServiceResolverConfigEntry{

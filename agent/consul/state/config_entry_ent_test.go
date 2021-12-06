@@ -1375,7 +1375,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 		idx    uint64
 	}
 
-	testPartitions := []string{"vms", "k8s", "nomad", "heroku", "elsewhere"}
+	testPartitions := []string{"vms", "k8s", "nomad", "elsewhere"}
 
 	run := func(t *testing.T, tc testCase) {
 		s := testConfigStateStore(t)
@@ -1406,7 +1406,6 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				// default/main -> route to -> vms/main
 				// vms/main -> split to ->  k8s/main
 				// k8s/main -> redirect to ->  nomad/main
-				// nomad/main -> failover to -> heroku/main
 				&structs.ProxyConfigEntry{
 					Kind: structs.ProxyDefaults,
 					Name: structs.ProxyConfigGlobal,
@@ -1454,12 +1453,6 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					Name:           "main",
 					Protocol:       "http",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "nomad"},
-				},
-				&structs.ServiceConfigEntry{
-					Kind:           structs.ServiceDefaults,
-					Name:           "main",
-					Protocol:       "http",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "heroku"},
 				},
 				&structs.ServiceRouterConfigEntry{
 					Kind: structs.ServiceRouter,
@@ -1507,17 +1500,6 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					Kind:           structs.ServiceResolver,
 					Name:           "main",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "nomad"},
-					Failover: map[string]structs.ServiceResolverFailover{
-						"*": {
-							Service:   "main",
-							Partition: "heroku",
-						},
-					},
-				},
-				&structs.ServiceResolverConfigEntry{
-					Kind:           structs.ServiceResolver,
-					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "heroku"},
 				},
 
 				// Some ambiguously named decoys in another partition.
@@ -1558,7 +1540,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					},
 				},
 			},
-			idx: uint64(23), // 5 partitions, 18 non-decoy entries
+			idx: uint64(20), // 4 partitions, 16 non-decoy entries
 			expect: []ConfigEntryKindName{
 				NewConfigEntryKindName(structs.ProxyDefaults, "global", nil),
 				NewConfigEntryKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "vms"}),
@@ -1567,12 +1549,10 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "vms"}),
 				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
 				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
-				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "heroku"}),
 				NewConfigEntryKindName(structs.ServiceRouter, "main", nil),
 				NewConfigEntryKindName(structs.ServiceSplitter, "main", &structs.EnterpriseMeta{Partition: "vms"}),
 				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
 				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
-				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "heroku"}),
 			},
 		},
 	}

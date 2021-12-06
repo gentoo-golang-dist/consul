@@ -322,7 +322,7 @@ func testcase_ResolverEnterprise() compileTestCase {
 	setServiceProtocol_Enterprise(entries, "other", "bar", "zap", "http")
 	setServiceProtocol_Enterprise(entries, "other", "baz", "zop", "http")
 	setServiceProtocol_Enterprise(entries, "backup", "bar", "zop", "http")
-	setServiceProtocol_Enterprise(entries, "backup", "baz", "zop", "http")
+	setServiceProtocol_Enterprise(entries, "backup", "baz", "zap", "http")
 	// these are just a little extra assurance that the route resolution process will not select
 	// the entries from the default ns/ap.
 	setServiceProtocol_Enterprise(entries, "main", "default", "default", "tcp")
@@ -360,7 +360,6 @@ func testcase_ResolverEnterprise() compileTestCase {
 				"*": {
 					Service:   "backup",
 					Namespace: "baz",
-					Partition: "zop",
 				},
 			},
 		},
@@ -379,14 +378,14 @@ func testcase_ResolverEnterprise() compileTestCase {
 					ConnectTimeout: 5 * time.Second,
 					Target:         "other.bar.zap.dc1",
 					Failover: &structs.DiscoveryFailover{
-						Targets: []string{"backup.baz.zop.dc1"},
+						Targets: []string{"backup.baz.zap.dc1"},
 					},
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
 			"other.bar.zap.dc1":  newTarget("other", "", "bar", "zap", "dc1", nil),
-			"backup.baz.zop.dc1": newTarget("backup", "", "baz", "zop", "dc1", nil),
+			"backup.baz.zap.dc1": newTarget("backup", "", "baz", "zap", "dc1", nil),
 		},
 	}
 
