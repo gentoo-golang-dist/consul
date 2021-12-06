@@ -126,7 +126,7 @@ func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
 	}
 
 	if (c.GetKind() == structs.ProxyDefaults ||
-		c.GetKind() == structs.PartitionExports ||
+		c.GetKind() == structs.ExportedServices ||
 		c.GetKind() == structs.MeshConfig) &&
 		ei.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return nil, fmt.Errorf("%q must be in the default namespace", c.GetKind())
@@ -240,7 +240,7 @@ func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.E
 }
 
 // Exporting partitions returns the list of partition names that define the given partition as
-// a consumer via partition-exports.
+// a consumer via exported-services.
 func (s *Store) ExportingPartitions(ws memdb.WatchSet, partition string) (uint64, []string, error) {
 	tx := s.db.ReadTxn()
 	defer tx.Abort()
@@ -262,14 +262,14 @@ func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (ui
 		}
 
 		entMeta := structs.EnterpriseMeta{Partition: part.Name}
-		_, raw, err := configEntryTxn(tx, ws, structs.PartitionExports, part.Name, &entMeta)
+		_, raw, err := configEntryTxn(tx, ws, structs.ExportedServices, part.Name, &entMeta)
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed to get service exports for partition %q: %v", part.Name, err)
 		}
 		if raw == nil {
 			continue
 		}
-		entry := raw.(*structs.PartitionExportsConfigEntry)
+		entry := raw.(*structs.ExportedServicesConfigEntry)
 
 	EntryLoop:
 

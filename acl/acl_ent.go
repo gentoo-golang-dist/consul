@@ -27,7 +27,7 @@ type EnterpriseConfig struct {
 	ExportFetcher ExportFetcher
 }
 
-func (e *PartitionExports) consumersForService(service, ns string) []string {
+func (e *ExportedServices) consumersForService(service, ns string) []string {
 	seen := make(map[string]struct{})
 
 	if consumers, ok := e.Data[ns][service]; ok {
@@ -59,7 +59,7 @@ func (e *PartitionExports) consumersForService(service, ns string) []string {
 	return resp
 }
 
-func (e *PartitionExports) consumersForNode() []string {
+func (e *ExportedServices) consumersForNode() []string {
 	seen := make(map[string]struct{})
 
 	// The exports config entry does not specify node names.

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
+func TestAPI_ConfigEntries_ExportedServices(t *testing.T) {
 	t.Parallel()
 	c, s := makeClient(t)
 	defer s.Stop()
@@ -25,7 +25,7 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 	entries := c.ConfigEntries()
 
 	runStep(t, "set and get", func(t *testing.T) {
-		exports := &PartitionExportsConfigEntry{
+		exports := &ExportedServicesConfigEntry{
 			Name: defaultPartition,
 			Meta: map[string]string{
 				"gir": "zim",
@@ -38,12 +38,12 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 		require.NotNil(t, wm)
 		require.NotEqual(t, 0, wm.RequestTime)
 
-		entry, qm, err := entries.Get(PartitionExports, defaultPartition, nil)
+		entry, qm, err := entries.Get(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, qm)
 		require.NotEqual(t, 0, qm.RequestTime)
 
-		result, ok := entry.(*PartitionExportsConfigEntry)
+		result, ok := entry.(*ExportedServicesConfigEntry)
 		require.True(t, ok)
 
 		// ignore indexes
@@ -53,7 +53,7 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 	})
 
 	runStep(t, "update", func(t *testing.T) {
-		updated := &PartitionExportsConfigEntry{
+		updated := &ExportedServicesConfigEntry{
 			Name: defaultPartition,
 			Services: []ExportedService{
 				{
@@ -78,12 +78,12 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 		require.NotNil(t, wm)
 		require.NotEqual(t, 0, wm.RequestTime)
 
-		entry, qm, err := entries.Get(PartitionExports, defaultPartition, nil)
+		entry, qm, err := entries.Get(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, qm)
 		require.NotEqual(t, 0, qm.RequestTime)
 
-		result, ok := entry.(*PartitionExportsConfigEntry)
+		result, ok := entry.(*ExportedServicesConfigEntry)
 		require.True(t, ok)
 
 		// ignore indexes
@@ -93,7 +93,7 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 	})
 
 	runStep(t, "list", func(t *testing.T) {
-		entries, qm, err := entries.List(PartitionExports, nil)
+		entries, qm, err := entries.List(ExportedServices, nil)
 		require.NoError(t, err)
 		require.NotNil(t, qm)
 		require.NotEqual(t, 0, qm.RequestTime)
@@ -101,7 +101,7 @@ func TestAPI_ConfigEntries_PartitionExports(t *testing.T) {
 	})
 
 	runStep(t, "delete", func(t *testing.T) {
-		wm, err := entries.Delete(PartitionExports, defaultPartition, nil)
+		wm, err := entries.Delete(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, wm)
 		require.NotEqual(t, 0, wm.RequestTime)
