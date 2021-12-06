@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -403,7 +404,7 @@ func TestACL_Enterprise_filterServicesWithAuthorizer(t *testing.T) {
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
-	filterServices := func(token string, services *map[structs.ServiceID]*structs.NodeService) error {
+	filterServices := func(token string, services map[string]*api.AgentService) error {
 		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
 		if err != nil {
 			return err
@@ -412,23 +413,21 @@ func TestACL_Enterprise_filterServicesWithAuthorizer(t *testing.T) {
 		return a.filterServicesWithAuthorizer(authz, services)
 	}
 
-	services := make(map[structs.ServiceID]*structs.NodeService)
-	require.NoError(t, filterServices(nodeROSecret, &services))
-
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	services := make(map[string]*api.AgentService)
+	require.NoError(t, filterServices(nodeROSecret, services))
 
 	// some from the default namespace
-	services[structs.NewServiceID("my-service", nil)] = &structs.NodeService{ID: "my-service", Service: "service"}
-	services[structs.NewServiceID("my-other", nil)] = &structs.NodeService{ID: "my-other", Service: "other"}
+	services["my-service-default"] = &api.AgentService{ID: "my-service", Service: "service"}
+	services["my-other-default"] = &api.AgentService{ID: "my-other", Service: "other"}
 	// some from the foo namespace
-	services[structs.NewServiceID("my-service", &fooMeta)] = &structs.NodeService{ID: "my-service", Service: "service", EnterpriseMeta: fooMeta}
-	services[structs.NewServiceID("my-other", &fooMeta)] = &structs.NodeService{ID: "my-other", Service: "other", EnterpriseMeta: fooMeta}
+	services["my-service-foo"] = &api.AgentService{ID: "my-service", Service: "service", Namespace: "foo"}
+	services["my-other-foo"] = &api.AgentService{ID: "my-other", Service: "other", Namespace: "foo"}
 
-	require.NoError(t, filterServices(serviceROFooSecret, &services))
-	require.NotContains(t, services, structs.NewServiceID("my-service", nil))
-	require.NotContains(t, services, structs.NewServiceID("my-other", nil))
-	require.Contains(t, services, structs.NewServiceID("my-service", &fooMeta))
-	require.NotContains(t, services, structs.NewServiceID("my-other", &fooMeta))
+	require.NoError(t, filterServices(serviceROFooSecret, services))
+	require.NotContains(t, services, "my-service-default")
+	require.NotContains(t, services, "my-other-default")
+	require.Contains(t, services, "my-service-foo")
+	require.NotContains(t, services, "my-other-foo")
 }
 
 func TestACL_Enterprise_filterChecksWithAuthorizer(t *testing.T) {
@@ -437,7 +436,7 @@ func TestACL_Enterprise_filterChecksWithAuthorizer(t *testing.T) {
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
-	filterChecks := func(token string, checks *map[structs.CheckID]*structs.HealthCheck) error {
+	filterChecks := func(token string, checks map[types.CheckID]*structs.HealthCheck) error {
 		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
 		if err != nil {
 			return err
@@ -446,32 +445,32 @@ func TestACL_Enterprise_filterChecksWithAuthorizer(t *testing.T) {
 		return a.filterChecksWithAuthorizer(authz, checks)
 	}
 
-	checks := make(map[structs.CheckID]*structs.HealthCheck)
-	require.NoError(t, filterChecks(nodeROSecret, &checks))
+	checks := make(map[types.CheckID]*structs.HealthCheck)
+	require.NoError(t, filterChecks(nodeROSecret, checks))
 
-	checks[structs.NewCheckID("my-node", nil)] = &structs.HealthCheck{}
-	checks[structs.NewCheckID("my-service", nil)] = &structs.HealthCheck{ServiceName: "service"}
-	checks[structs.NewCheckID("my-other", nil)] = &structs.HealthCheck{ServiceName: "other"}
-	checks[structs.NewCheckID("my-service", &fooMeta)] = &structs.HealthCheck{ServiceName: "service", EnterpriseMeta: fooMeta}
-	checks[structs.NewCheckID("my-other", &fooMeta)] = &structs.HealthCheck{ServiceName: "other", EnterpriseMeta: fooMeta}
-	require.NoError(t, filterChecks(serviceROFooSecret, &checks))
-	require.NotContains(t, checks, structs.NewCheckID("my-node", nil))
-	require.NotContains(t, checks, structs.NewCheckID("my-service", nil))
-	require.NotContains(t, checks, structs.NewCheckID("my-other", nil))
-	require.Contains(t, checks, structs.NewCheckID("my-service", &fooMeta))
-	require.NotContains(t, checks, structs.NewCheckID("my-other", &fooMeta))
+	checks["my-node-default"] = &structs.HealthCheck{}
+	checks["my-service-default"] = &structs.HealthCheck{ServiceName: "service"}
+	checks["my-other-default"] = &structs.HealthCheck{ServiceName: "other"}
+	checks["my-service-foo"] = &structs.HealthCheck{ServiceName: "service", EnterpriseMeta: fooMeta}
+	checks["my-other-foo"] = &structs.HealthCheck{ServiceName: "other", EnterpriseMeta: fooMeta}
+	require.NoError(t, filterChecks(serviceROFooSecret, checks))
+	require.NotContains(t, checks, types.CheckID("my-node-default"))
+	require.NotContains(t, checks, types.CheckID("my-service-default"))
+	require.NotContains(t, checks, types.CheckID("my-other-default"))
+	require.Contains(t, checks, types.CheckID("my-service-foo"))
+	require.NotContains(t, checks, types.CheckID("my-other-foo"))
 
-	checks[structs.NewCheckID("my-node", nil)] = &structs.HealthCheck{}
-	checks[structs.NewCheckID("my-service", nil)] = &structs.HealthCheck{ServiceName: "service"}
-	checks[structs.NewCheckID("my-other", nil)] = &structs.HealthCheck{ServiceName: "other"}
-	checks[structs.NewCheckID("my-service", &fooMeta)] = &structs.HealthCheck{ServiceName: "service", EnterpriseMeta: fooMeta}
-	checks[structs.NewCheckID("my-other", &fooMeta)] = &structs.HealthCheck{ServiceName: "other", EnterpriseMeta: fooMeta}
-	require.NoError(t, filterChecks(nodeROSecret, &checks))
-	require.Contains(t, checks, structs.NewCheckID("my-node", nil))
-	require.NotContains(t, checks, structs.NewCheckID("my-service", nil))
-	require.NotContains(t, checks, structs.NewCheckID("my-other", nil))
-	require.NotContains(t, checks, structs.NewCheckID("my-service", &fooMeta))
-	require.NotContains(t, checks, structs.NewCheckID("my-other", &fooMeta))
+	checks["my-node-default"] = &structs.HealthCheck{}
+	checks["my-service-default"] = &structs.HealthCheck{ServiceName: "service"}
+	checks["my-other-default"] = &structs.HealthCheck{ServiceName: "other"}
+	checks["my-service-foo"] = &structs.HealthCheck{ServiceName: "service", EnterpriseMeta: fooMeta}
+	checks["my-other-foo"] = &structs.HealthCheck{ServiceName: "other", EnterpriseMeta: fooMeta}
+	require.NoError(t, filterChecks(nodeROSecret, checks))
+	require.Contains(t, checks, types.CheckID("my-node-default"))
+	require.NotContains(t, checks, types.CheckID("my-service-default"))
+	require.NotContains(t, checks, types.CheckID("my-other-default"))
+	require.NotContains(t, checks, types.CheckID("my-service-foo"))
+	require.NotContains(t, checks, types.CheckID("my-other-foo"))
 }
 
 func TestACL_Enterprise_filterMembers(t *testing.T) {
