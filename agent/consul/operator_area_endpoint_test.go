@@ -4,18 +4,105 @@
 package consul
 
 import (
+	"context"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbsubscribe"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
+
+func TestOperator_Area_CreateThenDestroy_GRPC_MembershipIsOK(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	// Network Areas is the main place where members of THIS datacenter will be
+	// present on multiple wan-like serf pools (the default WAN area plus all
+	// other areas).
+	//
+	// This test's aim is to ensure that creating and destroying areas doesn't
+	// inadvertently disrupt the gRPC server resolver's record of the current
+	// datacenter by accident.
+
+	maybeSkipEntTest(t)
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+	})
+	defer os.RemoveAll(dir1)
+
+	codec1 := rpcClient(t, s1)
+	subscriptionClient := testSubscriptionClient(t, s1)
+
+	waitForLeaderEstablishment(t, s1)
+
+	checkGRPCWorks := func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+
+		req := &pbsubscribe.SubscribeRequest{}
+		_, err := subscriptionClient.Subscribe(ctx, req)
+		require.NoError(t, err)
+	}
+
+	// can open grpc connections to members of this datacenter
+	checkGRPCWorks(t)
+
+	var areaID types.AreaID
+	{ // Create an area.
+		require.NoError(t, msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
+			Datacenter: "dc1",
+			Op:         structs.AreaCreate,
+			Area: &structs.Area{
+				PeerDatacenter: "dc2",
+				RetryJoin:      []string{"127.0.0.1", "127.0.0.2"},
+			},
+		}, &areaID))
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipNetwork.ListAreas(), 1)
+		})
+	}
+
+	// can open grpc connections to members of this datacenter
+	checkGRPCWorks(t)
+
+	{ // Delete that area.
+		var reply types.AreaID
+		require.NoError(t, msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
+			Datacenter: "dc1",
+			Op:         structs.AreaDelete,
+			Area: &structs.Area{
+				ID: areaID,
+			},
+		}, &reply))
+
+		// Wait
+		retry.Run(t, func(r *retry.R) {
+			require.Len(r, s1.gossipNetwork.ListAreas(), 0)
+		})
+	}
+
+	// can open grpc connections to members of this datacenter
+	checkGRPCWorks(t)
+}
+
+func testSubscriptionClient(t *testing.T, srv *Server) pbsubscribe.StateChangeSubscriptionClient {
+	conn, err := srv.grpcConnPool.ClientConn(srv.config.Datacenter)
+	require.NoError(t, err)
+	return pbsubscribe.NewStateChangeSubscriptionClient(conn)
+}
 
 func TestOperator_AreaApply(t *testing.T) {
 	if testing.Short() {
