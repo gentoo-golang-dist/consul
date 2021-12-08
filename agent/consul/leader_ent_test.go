@@ -38,7 +38,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		ConfigFn: func(idx int, isServer bool, partition, segment string, conf *Config) {
 			aclDefaultDenyFn(conf)
 			if isServer {
-				conf.ACLMasterToken = "root"
+				conf.ACLInitialManagementToken = "root"
 			}
 		},
 		Token: "root",

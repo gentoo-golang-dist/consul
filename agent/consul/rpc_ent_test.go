@@ -40,7 +40,7 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 		c.Build = "1.7.0"
 		c.ACLsEnabled = true
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
-		c.ACLMasterToken = "root"
+		c.ACLInitialManagementToken = "root"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()

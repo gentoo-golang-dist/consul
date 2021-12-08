@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	TestDefaultMasterToken = "d545956f-fa7a-488d-8575-28c569ba90e0"
+	TestDefaultInitialManagementToken = "d545956f-fa7a-488d-8575-28c569ba90e0"
 )
 
 func TestAgent(t *testing.T) {
@@ -619,7 +619,7 @@ func setupTestLicensedServer(t *testing.T) *api.Client {
 		config.ACL = testutil.TestACLs{
 			Enabled: true,
 			Tokens: testutil.TestTokens{
-				Master: TestDefaultMasterToken,
+				Master: TestDefaultInitialManagementToken,
 			},
 		}
 	})
@@ -634,7 +634,7 @@ func setupTestLicensedServer(t *testing.T) *api.Client {
 	clientConfig := api.DefaultConfig()
 	clientConfig.Address = s.HTTPAddr
 	clientConfig.HttpClient = s.HTTPClient
-	clientConfig.Token = TestDefaultMasterToken
+	clientConfig.Token = TestDefaultInitialManagementToken
 	client, err := api.NewClient(clientConfig)
 	require.NoError(t, err)
 	return client
@@ -648,7 +648,7 @@ func runTestAgent(t *testing.T, client *api.Client, configUpdate func(*AgentConf
 		Service:     "consul-snapshot",
 		LockKey:     "consul-snapshot/lock",
 		MaxFailures: 3,
-		Token:       TestDefaultMasterToken,
+		Token:       TestDefaultInitialManagementToken,
 	}
 	if configUpdate != nil {
 		configUpdate(agentConfig)
