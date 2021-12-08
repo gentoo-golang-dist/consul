@@ -448,7 +448,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
@@ -665,7 +665,7 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
@@ -892,7 +892,7 @@ func TestNamespaceRPC_CRUD_Namespace_Authz(t *testing.T) {
 	_, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
@@ -1470,7 +1470,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
@@ -2266,7 +2266,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})
@@ -2630,7 +2630,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})

@@ -824,7 +824,7 @@ func TestIntentionCheck_Enterprise_ACL_ServerDefaults(t *testing.T) {
 		_, s1 := testServerWithConfig(t, func(c *Config) {
 			c.PrimaryDatacenter = "dc1"
 			c.ACLsEnabled = true
-			c.ACLMasterToken = "root"
+			c.ACLInitialManagementToken = "root"
 			c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		})
 		codec := rpcClient(t, s1)
@@ -837,7 +837,7 @@ func TestIntentionCheck_Enterprise_ACL_ServerDefaults(t *testing.T) {
 		_, s1 := testServerWithConfig(t, func(c *Config) {
 			c.PrimaryDatacenter = "dc1"
 			c.ACLsEnabled = true
-			c.ACLMasterToken = "root"
+			c.ACLInitialManagementToken = "root"
 			c.ACLResolverSettings.ACLDefaultPolicy = "allow"
 		})
 		codec := rpcClient(t, s1)
@@ -858,7 +858,7 @@ func TestIntentionCheck_Enterprise_aclDeny(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = "root"
+		c.ACLInitialManagementToken = "root"
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 	defer os.RemoveAll(dir1)
@@ -1418,7 +1418,7 @@ func TestIntentionGet_Enterprise_ACL(t *testing.T) {
 	_, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = "root"
+		c.ACLInitialManagementToken = "root"
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 	codec := rpcClient(t, srv)
@@ -1633,7 +1633,7 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 	_, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = "root"
+		c.ACLInitialManagementToken = "root"
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 	codec := rpcClient(t, srv)

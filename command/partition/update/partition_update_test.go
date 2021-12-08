@@ -26,8 +26,8 @@ func TestPartitionUpdateWithACL(t *testing.T) {
 
 	client := a.Client()
 
-	qopts := &api.QueryOptions{Token: agent.TestDefaultMasterToken}
-	wopts := &api.WriteOptions{Token: agent.TestDefaultMasterToken}
+	qopts := &api.QueryOptions{Token: agent.TestDefaultInitialManagementToken}
+	wopts := &api.WriteOptions{Token: agent.TestDefaultInitialManagementToken}
 
 	freshCLI := func() (*cmd, *cli.MockUi) {
 		ui := cli.NewMockUi()
@@ -74,7 +74,7 @@ func TestPartitionUpdate(t *testing.T) {
 	require.NoError(t, err)
 
 	args := []string{
-		"-token", agent.TestDefaultMasterToken,
+		"-token", agent.TestDefaultInitialManagementToken,
 		"-http-addr=" + a.HTTPAddr(),
 		"-name", "foo",
 		"-description", "foo",
