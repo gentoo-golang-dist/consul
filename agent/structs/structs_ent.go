@@ -62,6 +62,16 @@ var (
 	}
 )
 
+func (m *EnterpriseMeta) ToEnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
+	if m == nil {
+		return &acl.EnterprisePolicyMeta{}
+	}
+	return &acl.EnterprisePolicyMeta{
+		Namespace: m.Namespace,
+		Partition: m.Partition,
+	}
+}
+
 func (m *EnterpriseMeta) estimateSize() int {
 	return len(m.Namespace)
 }

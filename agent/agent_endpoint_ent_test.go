@@ -2909,16 +2909,20 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 		}
 	})
 
-	t.Run("ap1 agent cannot authz with agent master token", func(t *testing.T) {
+	t.Run("ap1 agent can authz with agent master token", func(t *testing.T) {
 		for _, ep := range agentEndpoints {
 			t.Run(ep.method+ep.url, func(t *testing.T) {
-				run(t, testcase{
+				tc := testcase{
 					agent:      ap1Agent,
 					ep:         ep,
 					token:      TestDefaultAgentRecoveryToken,
-					allowRead:  false,
-					allowWrite: false,
-				})
+					allowRead:  true,
+					allowWrite: true,
+				}
+				if ep.resource == "node" {
+					tc.allowWrite = false
+				}
+				run(t, tc)
 			})
 		}
 	})
