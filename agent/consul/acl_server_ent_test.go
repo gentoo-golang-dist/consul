@@ -147,7 +147,7 @@ func TestResolveEnterpriseNamespace_Partitioned(t *testing.T) {
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.ACLsEnabled = true
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()

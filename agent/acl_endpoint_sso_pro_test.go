@@ -44,7 +44,7 @@ func TestACLEndpoint_Enterprise_OIDC(t *testing.T) {
 
 	t.Run("AuthMethodCreate", func(t *testing.T) {
 		// this is the important CRUD one to check
-		req, err := http.NewRequest("PUT", "/v1/acl/auth-method?token="+TestDefaultMasterToken, jsonBody(method))
+		req, err := http.NewRequest("PUT", "/v1/acl/auth-method?token="+TestDefaultInitialManagementToken, jsonBody(method))
 		require.NoError(t, err)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.ACLAuthMethodCreate(resp, req)

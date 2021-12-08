@@ -262,7 +262,7 @@ func newTestServerWithACLs(t *testing.T) testServer {
 	s := newTestServer(t, func(conf *consul.Config) {
 		conf.PrimaryDatacenter = "dc1"
 		conf.ACLsEnabled = true
-		conf.ACLMasterToken = testPartitionRootToken
+		conf.ACLInitialManagementToken = testPartitionRootToken
 		conf.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		conf.Build = "1.7.0"
 	})

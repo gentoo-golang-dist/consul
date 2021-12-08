@@ -26,7 +26,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	fooToken, part1Token, part1fooToken := makeTenantedTokens(t, a)
 
@@ -62,7 +62,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			Op:         structs.IntentionOpCreate,
 			Intention:  structs.TestIntention(t),
 			WriteRequest: structs.WriteRequest{
-				Token: TestDefaultMasterToken,
+				Token: TestDefaultInitialManagementToken,
 			},
 		}
 		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
@@ -116,7 +116,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:  "defaulted namespace and partition",
 			ap:    "",
 			ns:    "",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			expect: [][]string{
 				{"default/default/alpha", "default/default/beta"},
 				{"default/foo/alpha", "default/default/beta"},
@@ -148,7 +148,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:  "wildcard namespace",
 			ap:    "",
 			ns:    structs.WildcardSpecifier,
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			expect: [][]string{
 				{"default/default/alpha", "default/default/beta"},
 				{"default/foo/alpha", "default/default/beta"},
@@ -212,7 +212,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:  "populated namespace",
 			ap:    "",
 			ns:    "foo",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			expect: [][]string{
 				// {"default/default/alpha", "default/default/beta"},
 				{"default/foo/alpha", "default/default/beta"},
@@ -244,7 +244,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:  "non-existent namespace",
 			ap:    "",
 			ns:    "bar",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			expect: [][]string{
 				// {"default/default/alpha", "default/default/beta"},
 				// {"default/foo/alpha", "default/default/beta"},
@@ -276,7 +276,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:  "populated partition, defaulted namespace",
 			ap:    "part1",
 			ns:    "",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			expect: [][]string{
 				// {"default/default/alpha", "default/default/beta"},
 				// {"default/foo/alpha", "default/default/beta"},
@@ -372,7 +372,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:  "populated partition and wildcard namespace",
 			ap:    "part1",
 			ns:    structs.WildcardSpecifier,
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			expect: [][]string{
 				// {"default/default/alpha", "default/default/beta"},
 				// {"default/foo/alpha", "default/default/beta"},
@@ -404,7 +404,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 			name:   "non-existent partition",
 			ap:     "part2",
 			ns:     structs.WildcardSpecifier,
-			token:  TestDefaultMasterToken,
+			token:  TestDefaultInitialManagementToken,
 			expect: [][]string{
 				// {"default/default/alpha", "default/default/beta"},
 				// {"default/foo/alpha", "default/default/beta"},
@@ -449,13 +449,13 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// insert test namespaces
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
 		policy.Rules = `
 		  service_prefix "" { policy = "write" intentions = "write" }
@@ -463,7 +463,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(a.RPC, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
 	})
@@ -493,7 +493,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 			Datacenter:  "dc1",
 			IntentionID: id,
 		}
-		req.Token = TestDefaultMasterToken
+		req.Token = TestDefaultInitialManagementToken
 		var resp structs.IndexedIntentions
 		require.NoError(t, a.RPC("Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
@@ -517,7 +517,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 		ixn.SourceName = "alpha"
 		ixn.DestinationNS = structs.IntentionDefaultNamespace
 		ixn.DestinationName = "beta"
-		_, err := doCreate(structs.WildcardSpecifier, TestDefaultMasterToken, ixn)
+		_, err := doCreate(structs.WildcardSpecifier, TestDefaultInitialManagementToken, ixn)
 		testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
 	})
 
@@ -528,7 +528,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 		ixn.SourceName = "alpha"
 		ixn.DestinationNS = ""
 		ixn.DestinationName = "beta"
-		id, err := doCreate("", TestDefaultMasterToken, ixn)
+		id, err := doCreate("", TestDefaultInitialManagementToken, ixn)
 		require.NoError(t, err)
 		requireIntention(t, id, "default", "alpha", "default", "beta")
 	})
@@ -540,7 +540,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 		ixn.SourceName = "alpha"
 		ixn.DestinationNS = ""
 		ixn.DestinationName = "beta"
-		id, err := doCreate("foo", TestDefaultMasterToken, ixn)
+		id, err := doCreate("foo", TestDefaultInitialManagementToken, ixn)
 		require.NoError(t, err)
 		requireIntention(t, id, "foo", "alpha", "foo", "beta")
 	})
@@ -567,7 +567,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	fooToken, part1Token, part1fooToken := makeTenantedTokens(t, a)
 
@@ -603,7 +603,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 			Op:         structs.IntentionOpCreate,
 			Intention:  structs.TestIntention(t),
 			WriteRequest: structs.WriteRequest{
-				Token: TestDefaultMasterToken,
+				Token: TestDefaultInitialManagementToken,
 			},
 		}
 		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
@@ -664,7 +664,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname:     "wildcard namespace fails",
 			by:        "destination",
-			token:     TestDefaultMasterToken,
+			token:     TestDefaultInitialManagementToken,
 			ap:        "",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
@@ -673,7 +673,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname:     "wildcard namespace fails",
 			by:        "source",
-			token:     TestDefaultMasterToken,
+			token:     TestDefaultInitialManagementToken,
 			ap:        "",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
@@ -682,7 +682,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "blank partition and namespace defaulted",
 			by:    "destination",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "",
 			ns:    "",
 			name:  "beta",
@@ -716,7 +716,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "blank partition and namespace defaulted",
 			by:    "source",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "",
 			ns:    "",
 			name:  "beta",
@@ -750,7 +750,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "destination name non-match sanity check",
 			by:    "destination",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "",
 			ns:    "",
 			name:  "alpha", // non-existent destination
@@ -784,7 +784,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "provided namespace",
 			by:    "destination",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "",
 			ns:    "foo",
 			name:  "beta",
@@ -818,7 +818,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "provided namespace",
 			by:    "source",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "",
 			ns:    "foo",
 			name:  "beta",
@@ -920,7 +920,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "populated partition, defaulted namespace",
 			by:    "destination",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "part1",
 			ns:    "",
 			name:  "beta",
@@ -954,7 +954,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname: "populated partition, defaulted namespace",
 			by:    "source",
-			token: TestDefaultMasterToken,
+			token: TestDefaultInitialManagementToken,
 			ap:    "part1",
 			ns:    "",
 			name:  "beta",
@@ -1124,7 +1124,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname:  "non-existent partition",
 			by:     "destination",
-			token:  TestDefaultMasterToken,
+			token:  TestDefaultInitialManagementToken,
 			ap:     "part2",
 			ns:     "",
 			name:   "beta",
@@ -1133,7 +1133,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname:  "non-existent partition",
 			by:     "source",
-			token:  TestDefaultMasterToken,
+			token:  TestDefaultInitialManagementToken,
 			ap:     "part2",
 			ns:     "",
 			name:   "beta",
@@ -1142,7 +1142,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname:     "wildcard fails even with partition",
 			by:        "destination",
-			token:     TestDefaultMasterToken,
+			token:     TestDefaultInitialManagementToken,
 			ap:        "part1",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
@@ -1151,7 +1151,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		{
 			tname:     "wildcard fails even with partition",
 			by:        "source",
-			token:     TestDefaultMasterToken,
+			token:     TestDefaultInitialManagementToken,
 			ap:        "part1",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
@@ -1174,7 +1174,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	fooToken, part1Token, part1FooToken := makeTenantedTokens(t, a)
 
@@ -1202,7 +1202,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 			Op:         structs.IntentionOpCreate,
 			Intention:  structs.TestIntention(t),
 			WriteRequest: structs.WriteRequest{
-				Token: TestDefaultMasterToken,
+				Token: TestDefaultInitialManagementToken,
 			},
 		}
 		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
@@ -1254,7 +1254,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 	tcs := []testcase{
 		{
 			tname:     "wildcard namespace fails",
-			token:     TestDefaultMasterToken,
+			token:     TestDefaultInitialManagementToken,
 			ap:        "",
 			ns:        structs.WildcardSpecifier,
 			src:       "alpha",
@@ -1263,7 +1263,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "defaulted partition and namespace",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "",
 			ns:            "",
 			src:           "alpha",
@@ -1272,7 +1272,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "provided namespace applied to both src and dst",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "",
 			ns:            "foo",
 			src:           "alpha",
@@ -1281,7 +1281,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "provided namespace applied to src only, dst has own namespace",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "",
 			ns:            "foo",
 			src:           "alpha",
@@ -1308,7 +1308,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "provided namespace and partition applied to both src and dst",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "part1",
 			ns:            "foo",
 			src:           "alpha",
@@ -1344,7 +1344,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "provided namespace and partition applied to src, dst has own tenancy",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "part1",
 			ns:            "foo",
 			src:           "alpha",
@@ -1353,7 +1353,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "specifically denied intention",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "part1",
 			ns:            "foo",
 			src:           "gamma",
@@ -1362,7 +1362,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "default/*/* -> part1/*/* denied",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "",
 			ns:            "",
 			src:           "alpha",
@@ -1371,7 +1371,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 		},
 		{
 			tname:         "default/foo/* -> part1/*/* allowed",
-			token:         TestDefaultMasterToken,
+			token:         TestDefaultInitialManagementToken,
 			ap:            "",
 			ns:            "foo",
 			src:           "alpha",
@@ -1611,13 +1611,13 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// insert test namespaces
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
 		policy.Rules = `
 		  service_prefix "" { policy = "write" intentions = "write" }
@@ -1625,7 +1625,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(a.RPC, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
 	})
@@ -1638,7 +1638,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 			Op:         structs.IntentionOpCreate,
 			Intention:  ixn,
 		}
-		req.Token = TestDefaultMasterToken
+		req.Token = TestDefaultInitialManagementToken
 
 		var reply string
 		require.NoError(t, a.RPC("Intention.Apply", req, &reply), "error inserting test data")
@@ -1672,7 +1672,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 			Datacenter:  "dc1",
 			IntentionID: id,
 		}
-		req.Token = TestDefaultMasterToken
+		req.Token = TestDefaultInitialManagementToken
 		var resp structs.IndexedIntentions
 		require.NoError(t, a.RPC("Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
@@ -1704,7 +1704,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		ixn2.DestinationName = "beta"
 		ixn2.Action = structs.IntentionActionDeny
 
-		_, err := doUpdate(structs.WildcardSpecifier, TestDefaultMasterToken, ixn, ixn2)
+		_, err := doUpdate(structs.WildcardSpecifier, TestDefaultInitialManagementToken, ixn, ixn2)
 		testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
 	})
 
@@ -1723,7 +1723,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		ixn2.DestinationName = "beta"
 		ixn2.Action = structs.IntentionActionDeny
 
-		id, err := doUpdate("", TestDefaultMasterToken, ixn, ixn2)
+		id, err := doUpdate("", TestDefaultInitialManagementToken, ixn, ixn2)
 		require.NoError(t, err)
 		requireIntention(t, id, "default", "alpha", "default", "beta")
 	})
@@ -1743,7 +1743,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		ixn2.DestinationName = "beta"
 		ixn2.Action = structs.IntentionActionDeny
 
-		id, err := doUpdate("foo", TestDefaultMasterToken, ixn, ixn2)
+		id, err := doUpdate("foo", TestDefaultInitialManagementToken, ixn, ixn2)
 		require.NoError(t, err)
 		requireIntention(t, id, "foo", "alpha", "foo", "beta")
 	})
@@ -1776,7 +1776,7 @@ func resetIntentions(t *testing.T, a *TestAgent) {
 		Datacenter:     "dc1",
 		EnterpriseMeta: *entMeta,
 	}
-	args.Token = TestDefaultMasterToken
+	args.Token = TestDefaultInitialManagementToken
 	var reply structs.IndexedIntentions
 	require.NoError(t, a.RPC("Intention.List", &args, &reply))
 
@@ -1786,7 +1786,7 @@ func resetIntentions(t *testing.T, a *TestAgent) {
 			Op:         structs.IntentionOpDelete,
 			Intention:  &structs.Intention{ID: ixn.ID},
 		}
-		args.Token = TestDefaultMasterToken
+		args.Token = TestDefaultInitialManagementToken
 		var reply string
 		require.NoError(t, a.RPC("Intention.Apply", &args, &reply), "could not delete ixn %s", ixn.ID)
 	}
@@ -1890,48 +1890,48 @@ func makeTenantedTokens(t *testing.T, a *TestAgent) (*structs.ACLToken, *structs
 	t.Helper()
 
 	// insert test namespaces
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
 		policy.Rules = `service_prefix "" { policy = "read" }`
 	})
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(a.RPC, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: fooPolicy.ID}}
 	})
 	require.NoError(t, err)
 
 	// insert partition part1 and namespace foo within part1
-	_, err = upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, "part1", nil)
+	_, err = upsertTestPartition(a.rpcClientPartitions, TestDefaultInitialManagementToken, "part1", nil)
 	require.NoError(t, err)
 
-	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultMasterToken, "dc1", "foo", "part1", nil)
+	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", "part1", nil)
 	require.NoError(t, err)
 
-	part1Policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	part1Policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Partition = "part1"
 		policy.Rules = `service_prefix "" { policy = "read" }`
 	})
 	require.NoError(t, err)
 
-	part1Token, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	part1Token, err := upsertTestToken(a.RPC, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Partition = "part1"
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: part1Policy.ID}}
 	})
 	require.NoError(t, err)
 
-	part1fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	part1fooPolicy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Partition = "part1"
 		policy.Namespace = "foo"
 		policy.Rules = `service_prefix "" { policy = "read" }`
 	})
 	require.NoError(t, err)
 
-	part1fooToken, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	part1fooToken, err := upsertTestToken(a.RPC, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Partition = "part1"
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: part1fooPolicy.ID}}

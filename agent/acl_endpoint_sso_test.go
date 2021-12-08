@@ -70,7 +70,7 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 	for name, tc := range cases {
 		tc := tc
 		t.Run(name, func(t *testing.T) {
-			method, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+			method, err := upsertTestCustomizedAuthMethod(a.RPC, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 				method.Type = "jwt"
 				method.Config = map[string]interface{}{
 					"JWTSupportedAlgs": []string{"ES256"},
@@ -136,7 +136,7 @@ func TestACLEndpoint_Enterprise_LoginLogout_oidc_fails(t *testing.T) {
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
@@ -191,7 +191,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
@@ -290,7 +290,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
@@ -313,7 +313,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	t.Run("successful login no partition", func(t *testing.T) {
 		method, oidcServer := setupOIDC(t, a.RPC)
 
-		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 			rule.Namespace = "foo"
 			rule.AuthMethod = method.Name
 			rule.BindType = structs.BindingRuleBindTypeService
@@ -380,7 +380,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	t.Run("successful login empty partition", func(t *testing.T) {
 		method, oidcServer := setupOIDC(t, a.RPC)
 
-		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 			rule.Namespace = "foo"
 			rule.AuthMethod = method.Name
 			rule.BindType = structs.BindingRuleBindTypeService
@@ -447,7 +447,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	t.Run("successful login default partition", func(t *testing.T) {
 		method, oidcServer := setupOIDC(t, a.RPC)
 
-		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 			rule.Namespace = "foo"
 			rule.AuthMethod = method.Name
 			rule.BindType = structs.BindingRuleBindTypeService
@@ -570,9 +570,9 @@ func TestACLEndpoint_Enterprise_OIDCAuthURLInPartition(t *testing.T) {
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 	const partition = "foo-team"
-	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, partition, nil)
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultInitialManagementToken, partition, nil)
 	require.NoError(t, err)
-	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultMasterToken, "dc1", "foo", partition, nil)
+	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", partition, nil)
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
@@ -680,9 +680,9 @@ func TestACLEndpoint_Enterprise_OIDCCallbackInPartition(t *testing.T) {
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
 	const partition = "foo-team"
-	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultMasterToken, partition, nil)
+	_, err := upsertTestPartition(a.rpcClientPartitions, TestDefaultInitialManagementToken, partition, nil)
 	require.NoError(t, err)
-	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultMasterToken, "dc1", "foo", partition, nil)
+	_, err = upsertTestNamespaceInPartition(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", partition, nil)
 	require.NoError(t, err)
 
 	// spin up a fake oidc server
@@ -705,7 +705,7 @@ func TestACLEndpoint_Enterprise_OIDCCallbackInPartition(t *testing.T) {
 	t.Run("successful login in partition", func(t *testing.T) {
 		method, oidcServer := setupOIDCInPartition(t, a.RPC, partition)
 
-		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+		_, err = upsertTestCustomizedBindingRule(a.RPC, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 			rule.Namespace = "foo"
 			rule.Partition = partition
 			rule.AuthMethod = method.Name
@@ -804,7 +804,7 @@ func setupOIDCInPartition(t *testing.T, rpc rpcFn, partition string) (*structs.A
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
-	method, err := upsertTestCustomizedAuthMethod(rpc, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	method, err := upsertTestCustomizedAuthMethod(rpc, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 		method.Partition = partition
 		method.Type = "oidc"

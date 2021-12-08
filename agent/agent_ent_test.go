@@ -195,7 +195,7 @@ func TestAgent_LicenseRetrieval(t *testing.T) {
 	// create the test server
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
 
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	clientConfig := fmt.Sprintf(`
 		server = false
@@ -214,7 +214,7 @@ func TestAgent_LicenseRetrieval(t *testing.T) {
 	// create the test client
 	client := licenseAgent(t, clientConfig)
 	require.NotNil(t, client)
-	testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	if licensemanager.BuiltinLicense {
 		// trigger an immediate retrieval of the license
@@ -265,7 +265,7 @@ func TestLicenseReload_BuiltinBinary_Client_BuiltinLicense_NoConfig(t *testing.T
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	a := licenseAgent(t, fmt.Sprintf(`
 	server = false
@@ -277,7 +277,7 @@ func TestLicenseReload_BuiltinBinary_Client_BuiltinLicense_NoConfig(t *testing.T
 	%s
 	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	_, builtin := a.baseDeps.LicenseManager.SignedLicense()
 	require.True(t, builtin)
@@ -406,7 +406,7 @@ func TestLicenseReload_BuiltinBinary_Client_ConfigLicense_NoConfig(t *testing.T)
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// now that the server should have the real license we move it to a temp dir
 	original, licensePath := moveLicenseToTempDir(t)
@@ -426,7 +426,7 @@ func TestLicenseReload_BuiltinBinary_Client_ConfigLicense_NoConfig(t *testing.T)
 	%s
 	`, licensePath, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
 	require.False(t, builtin)
@@ -461,7 +461,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_NoConfig(t *testing.T) {
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// now that the server should have the real license we move it to a temp dir
 	original, _ := moveLicenseToTempDir(t)
@@ -476,7 +476,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_NoConfig(t *testing.T) {
 	%s
 	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// trigger the license update to happen more quickly
 	a.baseDeps.LicenseUpdateCh <- ""
@@ -516,7 +516,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_Config(t *testing.T) {
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// now that the server should have the real license we move it to a temp dir
 	original, licensePath := moveLicenseToTempDir(t)
@@ -531,7 +531,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_Config(t *testing.T) {
 	%s
 	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// trigger the license update to happen more quickly
 	a.baseDeps.LicenseUpdateCh <- ""
@@ -579,7 +579,7 @@ func TestLicenseReload_Server_ConfigLicense_NoConfig(t *testing.T) {
 	%s
 	`, licensePath, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	signed, _ := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, original, signed)
@@ -612,7 +612,7 @@ func TestLicenseReload_Server_ConfigLicense_Config(t *testing.T) {
 	%s
 	`, licensePath, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// now overwrite the license we put on disk
 	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed), 0600))
@@ -639,7 +639,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	original, licensePath := moveLicenseToTempDir(t)
 
@@ -661,7 +661,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 	%s
 	`, licensePath, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, signed1, initSigned)
@@ -722,7 +722,7 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	_, licensePath := moveLicenseToTempDir(t)
 
@@ -746,7 +746,7 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 	%s
 	`, licensePath, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, signed1, initSigned)
@@ -776,7 +776,7 @@ func TestLicenseReload_Client_AutoLicense_NoConfig(t *testing.T) {
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	original, _ := moveLicenseToTempDir(t)
 
@@ -790,7 +790,7 @@ func TestLicenseReload_Client_AutoLicense_NoConfig(t *testing.T) {
 	%s
 	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, original, initSigned)
@@ -819,7 +819,7 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
 	defer srv.Shutdown()
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	original, licensePath := moveLicenseToTempDir(t)
 
@@ -840,7 +840,7 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 	%s
 	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
 	// We have to run this in a retry because we allow the system to come
@@ -879,7 +879,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 	license_path = "%s"
 	%s
 	`, licensePath, TestACLConfigWithParams(nil)))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// ensure the server is using the right license
 	signed, _ := srv.baseDeps.LicenseManager.SignedLicense()
@@ -904,7 +904,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 	%s
 	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
 	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
@@ -1336,11 +1336,11 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 	srv := StartTestAgent(t, TestAgent{Name: "TestAgent-Server", HCL: hclConfig})
 	defer srv.Shutdown()
 
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// create partitions
 	for _, name := range []string{"ap1", "ap2"} {
-		_, err = upsertTestPartition(srv.rpcClientPartitions, TestDefaultMasterToken, name, nil)
+		_, err = upsertTestPartition(srv.rpcClientPartitions, TestDefaultInitialManagementToken, name, nil)
 		require.NoError(t, err)
 	}
 
@@ -1478,7 +1478,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		// when this is successful we managed to get the gossip key and serf addresses to bind to
 		// and then connect. Additionally we would have to have certificates or else the
 		// verify_incoming config on the server would not let it work.
-		testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+		testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 		// spot check that we now have an ACL token
 		require.NotEmpty(t, client.tokens.AgentToken())
@@ -1492,7 +1492,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		ca := connect.TestCA(t, nil)
 		req := &structs.CARequest{
 			Datacenter:   "dc1",
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			Config: &structs.CAConfiguration{
 				Provider: "consul",
 				Config: map[string]interface{}{
@@ -1605,7 +1605,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 	srv := StartTestAgent(t, TestAgent{Name: "TestAgent-Server", HCL: hclConfig})
 	defer srv.Shutdown()
 
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	runStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
 		// sign a JWT token
@@ -1734,7 +1734,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 		// when this is successful we managed to get the gossip key and serf addresses to bind to
 		// and then connect. Additionally we would have to have certificates or else the
 		// verify_incoming config on the server would not let it work.
-		testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+		testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 		// spot check that we now have an ACL token
 		require.NotEmpty(t, client.tokens.AgentToken())
@@ -1748,7 +1748,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 		ca := connect.TestCA(t, nil)
 		req := &structs.CARequest{
 			Datacenter:   "dc1",
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			Config: &structs.CAConfiguration{
 				Provider: "consul",
 				Config: map[string]interface{}{
@@ -1821,11 +1821,11 @@ func TestAgent_AutoEncrypt_Partitioned(t *testing.T) {
 	srv := StartTestAgent(t, TestAgent{Name: "test-server", HCL: hclConfig})
 	defer srv.Shutdown()
 
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// create partitions
 	for _, name := range []string{"ap1", "ap2"} {
-		_, err = upsertTestPartition(srv.rpcClientPartitions, TestDefaultMasterToken, name, nil)
+		_, err = upsertTestPartition(srv.rpcClientPartitions, TestDefaultInitialManagementToken, name, nil)
 		require.NoError(t, err)
 	}
 
@@ -1858,7 +1858,7 @@ func TestAgent_AutoEncrypt_Partitioned(t *testing.T) {
 
 	// when this is successful we managed to get a TLS certificate and are using it for
 	// encrypted RPC connections.
-	testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// now we need to validate that our certificate has the correct CN
 	aeCert := client.tlsConfigurator.Cert()

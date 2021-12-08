@@ -111,15 +111,15 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// inject some test policies
-	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultInitialManagementToken, a.RPC)
 
 	t.Run("No Body", func(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCreate(resp, req)
 		require.Error(t, err)
@@ -130,7 +130,7 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 	t.Run("Body Invalid", func(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace", bytes.NewReader([]byte("abc")))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCreate(resp, req)
 		require.Error(t, err)
@@ -142,7 +142,7 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace",
 			bytes.NewReader([]byte(`{"Description": "no name"}`)))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCreate(resp, req)
 		require.Error(t, err)
@@ -154,7 +154,7 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace",
 			bytes.NewReader([]byte(`{"Name": "no spaces allowed"}`)))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCreate(resp, req)
 		require.Error(t, err)
@@ -188,7 +188,7 @@ func TestHTTP_Namespace_Create(t *testing.T) {
 
 		req, err := http.NewRequest("PUT", "/v1/namespace", bytes.NewReader(bodyBytes))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		nsRaw, err := a.srv.NamespaceCreate(resp, req)
 		require.NoError(t, err)
@@ -222,15 +222,15 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// inject some test policies
-	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultInitialManagementToken, a.RPC)
 
 	t.Run("No Name in URL", func(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace/", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -241,7 +241,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 	t.Run("No Body", func(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace/foo", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -252,7 +252,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 	t.Run("Body Invalid", func(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace/foo", bytes.NewReader([]byte("abc")))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -264,7 +264,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace/foo",
 			bytes.NewReader([]byte(`{"Name": "bar", "Description": "no name"}`)))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -276,7 +276,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/namespace/_foo_",
 			bytes.NewReader([]byte(`{"Name": "_foo_"}`)))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -306,7 +306,7 @@ func TestHTTP_Namespace_Update(t *testing.T) {
 
 		req, err := http.NewRequest("PUT", "/v1/namespace/foo", bytes.NewReader(bodyBytes))
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)
@@ -337,10 +337,10 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// inject some test policies
-	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultInitialManagementToken, a.RPC)
 
 	req := pbnamespace.NamespaceWriteRequest{
 		Namespace: pbnamespace.Namespace{
@@ -359,7 +359,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 			},
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
@@ -367,7 +367,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	t.Run("Not Found", func(t *testing.T) {
 		req, err := http.NewRequest("GET", "/v1/namespace/not-found", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -380,7 +380,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	t.Run("No Name in URL", func(t *testing.T) {
 		req, err := http.NewRequest("GET", "/v1/namespace/", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -391,7 +391,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 	t.Run("Read", func(t *testing.T) {
 		req, err := http.NewRequest("GET", "/v1/namespace/foo", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)
@@ -420,10 +420,10 @@ func TestHTTP_Namespace_List(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// inject some test policies
-	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultInitialManagementToken, a.RPC)
 
 	writeReq := pbnamespace.NamespaceWriteRequest{
 		Namespace: pbnamespace.Namespace{
@@ -442,7 +442,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 			},
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
@@ -452,14 +452,14 @@ func TestHTTP_Namespace_List(t *testing.T) {
 			Name: "bar",
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 
 	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
 
 	req, err := http.NewRequest("GET", "/v1/namespaces", nil)
 	require.NoError(t, err)
-	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 	resp := httptest.NewRecorder()
 	raw, err := a.srv.NamespaceList(resp, req)
 	require.NoError(t, err)
@@ -495,10 +495,10 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// inject some test policies
-	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultMasterToken, a.RPC)
+	nameMap := testNamespaceHTTPInjectACLs(t, a.Config.Datacenter, TestDefaultInitialManagementToken, a.RPC)
 
 	req := pbnamespace.NamespaceWriteRequest{
 		Namespace: pbnamespace.Namespace{
@@ -517,7 +517,7 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 			},
 		},
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultMasterToken},
+		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
@@ -525,7 +525,7 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 	t.Run("No Name in URL", func(t *testing.T) {
 		req, err := http.NewRequest("DELETE", "/v1/namespace/", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
@@ -536,7 +536,7 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 	t.Run("Delete", func(t *testing.T) {
 		req, err := http.NewRequest("DELETE", "/v1/namespace/foo", nil)
 		require.NoError(t, err)
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)

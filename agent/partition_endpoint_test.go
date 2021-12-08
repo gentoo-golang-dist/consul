@@ -302,7 +302,7 @@ func TestHTTP_Partition_Delete(t *testing.T) {
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	writeReq := pbpartition.PartitionWriteRequest{
 		Partition: pbpartition.Partition{
