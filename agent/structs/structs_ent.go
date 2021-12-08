@@ -234,6 +234,14 @@ func (m *EnterpriseMeta) WithWildcardNamespace() *EnterpriseMeta {
 	return WildcardEnterpriseMetaInPartition(m.PartitionOrDefault())
 }
 
+// UnsetPartition returns a new EnterpriseMeta with the partition set
+// to the empty string. This is used for cases like forwarding RPCs to a remote
+// datacenter where it's uncertain whether the remote server has knowledge of
+// partitions and so should decide how to behave.
+func (m *EnterpriseMeta) UnsetPartition() {
+	m.Partition = ""
+}
+
 // TODO(partition): stop using this
 func NewEnterpriseMetaInDefaultPartition(ns string) EnterpriseMeta {
 	return NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, ns)
