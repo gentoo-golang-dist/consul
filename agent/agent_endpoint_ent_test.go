@@ -41,20 +41,20 @@ func TestAgent_Enterprise_InferNamespace(t *testing.T) {
 	defer a.Shutdown()
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
-	_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	policy, err := upsertTestCustomizedPolicy(a.RPC, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Rules = `service_prefix "" { policy = "write" }`
 		policy.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	tok, err := upsertTestToken(a.RPC, TestDefaultMasterToken, "dc1", func(tok *structs.ACLToken) {
+	tok, err := upsertTestToken(a.RPC, TestDefaultInitialManagementToken, "dc1", func(tok *structs.ACLToken) {
 		tok.Policies = []structs.ACLTokenPolicyLink{
 			{ID: policy.ID},
 		}
@@ -255,8 +255,8 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			Service:        "api",
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		}
-		require.NoError(t, defaultAgent.State.AddService(fooWeb, TestDefaultMasterToken))
-		require.NoError(t, defaultAgent.State.AddService(fooApi, TestDefaultMasterToken))
+		require.NoError(t, defaultAgent.State.AddService(fooWeb, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddService(fooApi, TestDefaultInitialManagementToken))
 
 		ap1Web := &structs.NodeService{
 			Service:        "web",
@@ -266,8 +266,8 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			Service:        "api",
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
 		}
-		require.NoError(t, ap1Agent.State.AddService(ap1Web, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddService(ap1Api, TestDefaultMasterToken))
+		require.NoError(t, ap1Agent.State.AddService(ap1Web, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddService(ap1Api, TestDefaultInitialManagementToken))
 
 		ap1FooWeb := &structs.NodeService{
 			Service:        "web",
@@ -277,19 +277,19 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			Service:        "api",
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
-		require.NoError(t, ap1Agent.State.AddService(ap1FooWeb, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddService(ap1FooApi, TestDefaultMasterToken))
+		require.NoError(t, ap1Agent.State.AddService(ap1FooWeb, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddService(ap1FooApi, TestDefaultInitialManagementToken))
 	}
 
-	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
+	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "read" } }`)
+	webReadBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "read" } }`)
+	webReadAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "read" } } }`)
+	webReadAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "read" } } }`)
 	require.NoError(t, err)
-	webReadAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "read" } }`)
+	webReadAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
 
 	// END SETUP
@@ -349,7 +349,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 	tcs := []testcase{
 		{
 			name:       "wildcard namespace fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -357,7 +357,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		},
 		{
 			name:       "wildcard partition fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -365,14 +365,14 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		},
 		{
 			name:       "default agent in default namespace with master token",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 			expectIds:  []string{},
 		},
 		{
 			name:       "default agent in foo namespace with master token",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "foo",
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
@@ -396,7 +396,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		},
 		{
 			name:       "default agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -404,14 +404,14 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in defaulted ns and ap",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
 		{
 			name:       "ap1 agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
@@ -453,7 +453,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in ap1 foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
 			agent:      ap1Agent,
@@ -494,13 +494,13 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 		namespace = "bar"
 	}
 	`)
-	testrpc.WaitForTestAgent(t, defaultAgent.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, defaultAgent.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 	testrpc.WaitForLeader(t, defaultAgent.RPC, "dc1")
 
 	// insert partitions
-	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap1", nil)
+	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultInitialManagementToken, "ap1", nil)
 	require.NoError(t, err)
-	_, err = upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap2", nil)
+	_, err = upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultInitialManagementToken, "ap2", nil)
 	require.NoError(t, err)
 
 	// need to wait until server spins up the partitioned serf instance
@@ -526,19 +526,19 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 				port = 8184
 				partition = "ap1"
 			}
- 		`, TestDefaultAgentMasterToken))
+ 		`, TestDefaultAgentRecoveryToken))
 	part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", ap1Agent.Config.SerfPortLAN)
 	_, err = defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
 	require.NoError(t, err)
 	testrpc.WaitForLeader(t, ap1Agent.RPC, "dc1")
 
-	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
+	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	svcReadBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "api" { policy = "read" }  service "web" { policy = "read" } }`)
+	svcReadBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service "api" { policy = "read" }  service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "read" } }`)
+	webReadAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "read" } }`)
+	webReadAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
 
 	// END SETUP
@@ -603,7 +603,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			name:       "attempt to get the api service from ns foo - 404 as its in ns bar",
 			url:        "/v1/agent/service/api?ns=foo",
 			agent:      defaultAgent,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusNotFound,
 		},
 		{
@@ -655,7 +655,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			name:       "ap1 agent can read ap1/web with master token",
 			url:        "/v1/agent/service/web?partition=ap1",
 			agent:      ap1Agent,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusOK,
 			expectSvc:  "web",
 			expectPort: 8184,
@@ -664,7 +664,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			name:       "ap1 agent cannot read default/web",
 			url:        "/v1/agent/service/web",
 			agent:      ap1Agent,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
@@ -672,7 +672,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			name:       "default agent cannot read ap1/web",
 			url:        "/v1/agent/service/web?partition=ap1",
 			agent:      defaultAgent,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
@@ -680,7 +680,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			name:       "wildcard partition fails",
 			url:        "/v1/agent/service/web?partition=*",
 			agent:      defaultAgent,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
@@ -709,15 +709,15 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
+	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
+	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service_prefix "web" { policy = "write" } }`)
+	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service_prefix "web" { policy = "write" } } }`)
+	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service_prefix "web" { policy = "write" } } }`)
 	require.NoError(t, err)
-	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service_prefix "web" { policy = "write" } }`)
+	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
 	type testcase struct {
 		name       string
@@ -829,7 +829,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		{
 			name:       "wildcard ns fails",
 			ns:         "*",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard namespace with this endpoint",
@@ -837,7 +837,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		{
 			name:       "wildcard partition fails",
 			ap:         "*",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
@@ -845,7 +845,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		{
 			name:       "default agent with master token in foo",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 		},
@@ -874,21 +874,21 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		{
 			name:       "ap1 agent with master token in ap1",
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
 		{
 			name:       "default agent with master token in ap1",
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
 			name:       "ap1 agent with master token in default",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -930,7 +930,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			name:       "ap1 write to ap1-foo with master token",
 			ap:         "ap1",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
@@ -954,15 +954,15 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
+	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
+	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service_prefix "web" { policy = "write" } }`)
+	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service_prefix "web" { policy = "write" } } }`)
+	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service_prefix "web" { policy = "write" } } }`)
 	require.NoError(t, err)
-	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service_prefix "web" { policy = "write" } }`)
+	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
 
 	populateServices := func() {
@@ -982,8 +982,8 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			Service:        "web",
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
-		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultMasterToken))
-		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultMasterToken))
+		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddService(&svcAp1, svcWriteAp1.SecretID))
 		require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, svcWriteAp1Foo.SecretID))
 	}
@@ -1040,7 +1040,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 		{
 			name:       "wildcard ns fails",
 			ns:         "*",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard namespace with this endpoint",
@@ -1048,7 +1048,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 		{
 			name:       "wildcard partition fails",
 			ap:         "*",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
@@ -1056,7 +1056,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 		{
 			name:       "default agent with master token in foo",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 		},
@@ -1085,21 +1085,21 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 		{
 			name:       "ap1 agent with master token in ap1",
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
 		{
 			name:       "default agent with master token in ap1",
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
 			name:       "ap1 agent with master token in default",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -1141,7 +1141,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			name:       "ap1 write to ap1-foo with master token",
 			ap:         "ap1",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
@@ -1165,15 +1165,15 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	webWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
+	webWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	webWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
+	webWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	webWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "write" } }`)
+	webWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	webWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } } }`)
+	webWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } } }`)
 	require.NoError(t, err)
-	webWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "write" } }`)
+	webWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "write" } }`)
 	require.NoError(t, err)
 
 	// initialize some services
@@ -1195,10 +1195,10 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
 
-		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultMasterToken))
-		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddService(&svcAp1, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, TestDefaultMasterToken))
+		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddService(&svcAp1, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, TestDefaultInitialManagementToken))
 	}
 
 	// END SETUP
@@ -1290,7 +1290,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	tcs := []testcase{
 		{
 			name:       "wildcard namespace fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -1298,7 +1298,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		},
 		{
 			name:       "wildcard partition fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -1306,14 +1306,14 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		},
 		{
 			name:       "default agent in default namespace with master token",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown service "default/default/web"`,
 		},
 		{
 			name:       "default agent in foo namespace with master token",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "foo",
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
@@ -1335,7 +1335,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		},
 		{
 			name:       "default agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusNotFound,
@@ -1343,14 +1343,14 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in defaulted ns and ap",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown service "default/default/web"`,
 		},
 		{
 			name:       "ap1 agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
@@ -1389,7 +1389,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in ap1 foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
 			agent:      ap1Agent,
@@ -1415,15 +1415,15 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
+	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "read" } }`)
+	webReadBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "read" } }`)
+	webReadAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
-	webReadAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "read" } } }`)
+	webReadAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "read" } } }`)
 	require.NoError(t, err)
-	webReadAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "read" } }`)
+	webReadAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "read" } }`)
 	require.NoError(t, err)
 
 	// Insert some services and checks
@@ -1455,10 +1455,10 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ServiceName:    "api",
 			EnterpriseMeta: fooMeta,
 		}
-		require.NoError(t, defaultAgent.State.AddService(&fooSvc1, TestDefaultMasterToken))
-		require.NoError(t, defaultAgent.State.AddService(&fooSvc2, TestDefaultMasterToken))
-		require.NoError(t, defaultAgent.State.AddCheck(&fooChk1, TestDefaultMasterToken))
-		require.NoError(t, defaultAgent.State.AddCheck(&fooChk2, TestDefaultMasterToken))
+		require.NoError(t, defaultAgent.State.AddService(&fooSvc1, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddService(&fooSvc2, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddCheck(&fooChk1, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddCheck(&fooChk2, TestDefaultInitialManagementToken))
 
 		ap1Meta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "default"}
 		ap1Svc1 := structs.NodeService{
@@ -1487,10 +1487,10 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ServiceName:    "api",
 			EnterpriseMeta: ap1Meta,
 		}
-		require.NoError(t, ap1Agent.State.AddService(&ap1Svc1, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddService(&ap1Svc2, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk1, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk2, TestDefaultMasterToken))
+		require.NoError(t, ap1Agent.State.AddService(&ap1Svc1, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddService(&ap1Svc2, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk1, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk2, TestDefaultInitialManagementToken))
 
 		ap1FooMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
 		ap1FooSvc1 := structs.NodeService{
@@ -1519,10 +1519,10 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ServiceName:    "api",
 			EnterpriseMeta: ap1FooMeta,
 		}
-		require.NoError(t, ap1Agent.State.AddService(&ap1FooSvc1, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddService(&ap1FooSvc2, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddCheck(&ap1FooChk1, TestDefaultMasterToken))
-		require.NoError(t, ap1Agent.State.AddCheck(&ap1FooChk2, TestDefaultMasterToken))
+		require.NoError(t, ap1Agent.State.AddService(&ap1FooSvc1, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddService(&ap1FooSvc2, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddCheck(&ap1FooChk1, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddCheck(&ap1FooChk2, TestDefaultInitialManagementToken))
 	}
 
 	// END SETUP
@@ -1582,7 +1582,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 	tcs := []testcase{
 		{
 			name:       "wildcard namespace fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -1590,7 +1590,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		},
 		{
 			name:       "wildcard partition fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -1598,14 +1598,14 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		},
 		{
 			name:       "default agent in default namespace with master token",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 			expect:     []types.CheckID{},
 		},
 		{
 			name:       "default agent in foo namespace with master token",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "foo",
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
@@ -1629,7 +1629,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		},
 		{
 			name:       "default agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -1637,14 +1637,14 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in defaulted ns and ap",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
 		{
 			name:       "ap1 agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
@@ -1686,7 +1686,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in ap1 foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
 			agent:      ap1Agent,
@@ -1713,15 +1713,15 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } } }`)
+	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } } }`)
 	require.NoError(t, err)
-	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
 
 	svcFoo := structs.NodeService{
@@ -1741,7 +1741,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 	}
 
 	// initialize some services for registering checks with
-	require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultMasterToken))
+	require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
 	require.NoError(t, ap1Agent.State.AddService(&svcAp1, svcWriteAp1.SecretID))
 	require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, svcWriteAp1Foo.SecretID))
 
@@ -1808,7 +1808,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			name:       "wildcard ns fails",
 			body:       apiHealthCheckReg,
 			ns:         pbnamespace.WildcardName,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard namespace with this endpoint",
@@ -1817,7 +1817,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			name:       "bar ns fails",
 			body:       apiHealthCheckReg,
 			ns:         "bar",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusNotFound,
 			expectErr:  `ServiceID "default/bar/api" does not exist`,
@@ -1847,7 +1847,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 				AgentServiceCheck: api.AgentServiceCheck{TTL: "30s"},
 			},
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
 			expectErr:  "Node level check cannot be defined in a non-default namespace",
@@ -1859,7 +1859,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 				Name:              "node:health",
 				AgentServiceCheck: api.AgentServiceCheck{TTL: "30s"},
 			},
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 		},
@@ -1871,7 +1871,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 				AgentServiceCheck: api.AgentServiceCheck{TTL: "30s"},
 			},
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
@@ -1884,7 +1884,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			},
 			ap:         "ap1",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusInternalServerError,
 			expectErr:  "Node level check cannot be defined in a non-default namespace",
@@ -1893,7 +1893,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			name:       "wildcard partition fails",
 			body:       apiHealthCheckReg,
 			ap:         "*",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
@@ -1910,14 +1910,14 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			name:       "ap1 agent write to ap with master token",
 			body:       apiHealthCheckReg,
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
 		{
 			name:       "ap1 agent write to default",
 			body:       apiHealthCheckReg,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -1926,7 +1926,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			name:       "default agent write to ap1 fails",
 			body:       apiHealthCheckReg,
 			ap:         "ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
@@ -1973,7 +1973,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			body:       apiHealthCheckReg,
 			ap:         "ap1",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
@@ -1996,15 +1996,15 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
-	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } } }`)
+	svcWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } service "api" { policy = "write" } } }`)
 	require.NoError(t, err)
-	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
+	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "write" } service "api" { policy = "write" } }`)
 	require.NoError(t, err)
 
 	svcFoo := structs.NodeService{
@@ -2024,7 +2024,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 	}
 
 	// initialize some services for registering checks with
-	require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultMasterToken))
+	require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
 	require.NoError(t, ap1Agent.State.AddService(&svcAp1, svcWriteAp1.SecretID))
 	require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, svcWriteAp1Foo.SecretID))
 
@@ -2037,12 +2037,12 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{
 				Namespace: "foo",
 			},
-		}, TestDefaultMasterToken))
+		}, TestDefaultInitialManagementToken))
 
 		require.NoError(t, defaultAgent.State.AddCheck(&structs.HealthCheck{
 			CheckID: "node:health",
 			Name:    "node:health",
-		}, TestDefaultMasterToken))
+		}, TestDefaultInitialManagementToken))
 
 		require.NoError(t, ap1Agent.State.AddCheck(&structs.HealthCheck{
 			CheckID:     "api:health",
@@ -2052,7 +2052,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{
 				Partition: "ap1",
 			},
-		}, TestDefaultMasterToken))
+		}, TestDefaultInitialManagementToken))
 
 		require.NoError(t, ap1Agent.State.AddCheck(&structs.HealthCheck{
 			CheckID:     "api:health",
@@ -2063,7 +2063,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 				Partition: "ap1",
 				Namespace: "foo",
 			},
-		}, TestDefaultMasterToken))
+		}, TestDefaultInitialManagementToken))
 
 		require.NoError(t, ap1Agent.State.AddCheck(&structs.HealthCheck{
 			CheckID: "node:health",
@@ -2071,7 +2071,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{
 				Partition: "ap1",
 			},
-		}, TestDefaultMasterToken))
+		}, TestDefaultInitialManagementToken))
 	}
 	populateChecks()
 
@@ -2124,7 +2124,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		{
 			name:       "wildcard ns fails",
 			ns:         pbnamespace.WildcardName,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			id:         "api:health",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -2133,7 +2133,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		{
 			name:       "wildcard partition fails",
 			ap:         pbnamespace.WildcardName,
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			id:         "api:health",
 			agent:      defaultAgent,
 			expectCode: 400,
@@ -2167,7 +2167,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		},
 		{
 			name:       "default agent with master token can deregister node check",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			id:         "node:health",
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
@@ -2175,7 +2175,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		{
 			name:       "default agent with master token targeting node check in foo ns fails",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			id:         "node:health",
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
@@ -2183,7 +2183,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token can deregister ap1 node check",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			id:         "node:health",
 			agent:      ap1Agent,
@@ -2238,7 +2238,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			name:       "ap1 agent with master token write to ap1 foo",
 			ap:         "ap1",
 			ns:         "foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			id:         "api:health",
 			agent:      ap1Agent,
 			expectCode: 200,
@@ -2263,15 +2263,15 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 
 	defaultAgent, ap1Agent := makeDefaultAndAP1Agent(t)
 
-	webWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service "web" { policy = "write" } }`)
+	webWriteFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	webWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `namespace "bar" { service "web" { policy = "write" } }`)
+	webWriteBar, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	webWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { service "web" { policy = "write" } }`)
+	webWriteAp1, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { service "web" { policy = "write" } }`)
 	require.NoError(t, err)
-	webWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } } }`)
+	webWriteAp1Foo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap1" { namespace "foo" { service "web" { policy = "write" } } }`)
 	require.NoError(t, err)
-	webWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultMasterToken, "dc1", `partition "ap2" { service "web" { policy = "write" } }`)
+	webWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service "web" { policy = "write" } }`)
 	require.NoError(t, err)
 
 	svcFoo := structs.NodeService{
@@ -2309,7 +2309,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
 		require.NoError(t, err)
 		req.Header.Add("X-Consul-Namespace", "foo")
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp := httptest.NewRecorder()
 		raw, err := defaultAgent.srv.AgentRegisterCheck(resp, req)
 		require.Nil(t, raw)
@@ -2318,7 +2318,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		req, err = http.NewRequest("PUT", "/v1/agent/check/register", jsonBody(args))
 		require.NoError(t, err)
 		req.Header.Add("X-Consul-Partition", "ap1")
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp = httptest.NewRecorder()
 		raw, err = ap1Agent.srv.AgentRegisterCheck(resp, req)
 		require.Nil(t, raw)
@@ -2328,7 +2328,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		require.NoError(t, err)
 		req.Header.Add("X-Consul-Partition", "ap1")
 		req.Header.Add("X-Consul-Namespace", "foo")
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		resp = httptest.NewRecorder()
 		raw, err = ap1Agent.srv.AgentRegisterCheck(resp, req)
 		require.Nil(t, raw)
@@ -2386,7 +2386,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	tcs := []testcase{
 		{
 			name:       "wildcard namespace fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ns:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -2394,7 +2394,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		},
 		{
 			name:       "wildcard partition fails",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "*",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
@@ -2402,7 +2402,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		},
 		{
 			name:       "default agent with master token in defaulted partition and namespace",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
 			expectErr:  `Unknown check "default/default/web:health"`,
@@ -2439,7 +2439,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		},
 		{
 			name:       "default agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
@@ -2454,7 +2454,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in ap1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
@@ -2478,7 +2478,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent with master token in ap1 foo",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
 			agent:      ap1Agent,
@@ -2510,12 +2510,12 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 	a := NewTestAgent(t, TestACLConfigWithParams(nil))
 	defer a.Shutdown()
 
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 	target := "db"
 	targetNS := "bar"
 
 	for _, ns := range []string{"foo", targetNS} {
-		_, err := upsertTestNamespace(a.RPC, TestDefaultMasterToken, "dc1", ns, nil)
+		_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", ns, nil)
 		require.NoError(t, err)
 	}
 
@@ -2526,7 +2526,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 			Datacenter:   "dc1",
 			Op:           structs.IntentionOpCreate,
 			Intention:    structs.TestIntention(t),
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		req.Intention.SourceNS = "foo"
 		req.Intention.SourceName = "web"
@@ -2548,7 +2548,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 	req, _ := http.NewRequest("POST", "/v1/agent/connect/authorize", jsonReader(args))
 	resp := httptest.NewRecorder()
 	// use this token as it has service:read on everything
-	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 	respRaw, err := a.srv.AgentConnectAuthorize(resp, req)
 	require.NoError(t, err)
 
@@ -2562,7 +2562,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 			Datacenter:   "dc1",
 			Op:           structs.IntentionOpUpdate,
 			Intention:    structs.TestIntention(t),
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		req.Intention.ID = ixnId
 		req.Intention.SourceNS = "foo"
@@ -2581,7 +2581,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 	{
 		req, _ := http.NewRequest("POST", "/v1/agent/connect/authorize", jsonReader(args))
 		resp := httptest.NewRecorder()
-		req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+		req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 		respRaw, err := a.srv.AgentConnectAuthorize(resp, req)
 		require.Nil(t, err)
 
@@ -2591,7 +2591,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 	}
 
 	// create a token that should not be able to perform the authorization
-	fooRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "read" } }`)
+	fooRead, err := upsertTestTokenWithPolicyRules(a.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "" { policy = "read" } }`)
 	require.NoError(t, err)
 
 	// Make the request again
@@ -2682,9 +2682,9 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 	testrpc.WaitForLeader(t, defaultAgent.RPC, "dc1")
 
 	// insert partitions
-	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap1", nil)
+	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultInitialManagementToken, "ap1", nil)
 	require.NoError(t, err)
-	_, err = upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap2", nil)
+	_, err = upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultInitialManagementToken, "ap2", nil)
 	require.NoError(t, err)
 
 	// need to wait until server spins up the partitioned serf instance
@@ -2707,7 +2707,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 					agent_master = "%s"
 				}
 			}
- 		`, TestDefaultAgentMasterToken))
+ 		`, TestDefaultAgentRecoveryToken))
 		part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
 		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
 		require.NoError(t, err)
@@ -2915,7 +2915,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 				run(t, testcase{
 					agent:      ap1Agent,
 					ep:         ep,
-					token:      TestDefaultAgentMasterToken,
+					token:      TestDefaultAgentRecoveryToken,
 					allowRead:  false,
 					allowWrite: false,
 				})
@@ -2929,7 +2929,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 				run(t, testcase{
 					agent:      ap1Agent,
 					ep:         ep,
-					token:      TestDefaultMasterToken,
+					token:      TestDefaultInitialManagementToken,
 					allowRead:  true,
 					allowWrite: true,
 				})
@@ -2963,7 +2963,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 
 func makePolicyToken(t *testing.T, a *TestAgent, policy *structs.ACLPolicy) *structs.ACLToken {
 	req, _ := http.NewRequest("PUT", "/v1/acl/policy", jsonReader(policy))
-	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 
 	resp := httptest.NewRecorder()
 	_, err := a.srv.ACLPolicyCreate(resp, req)
@@ -2975,7 +2975,7 @@ func makePolicyToken(t *testing.T, a *TestAgent, policy *structs.ACLPolicy) *str
 		EnterpriseMeta: policy.EnterpriseMeta,
 	}
 	req, _ = http.NewRequest("PUT", "/v1/acl/token", jsonReader(token))
-	req.Header.Add("X-Consul-Token", TestDefaultMasterToken)
+	req.Header.Add("X-Consul-Token", TestDefaultInitialManagementToken)
 
 	resp = httptest.NewRecorder()
 	raw, err := a.srv.ACLTokenCreate(resp, req)
@@ -2991,9 +2991,9 @@ func makePolicyToken(t *testing.T, a *TestAgent, policy *structs.ACLPolicy) *str
 func makeDefaultAndAP1Agent(t *testing.T) (defaultAgent *TestAgent, ap1Agent *TestAgent) {
 	t.Helper()
 	defaultAgent = NewTestAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, defaultAgent.RPC, "dc1", testrpc.WithToken(TestDefaultMasterToken))
+	testrpc.WaitForTestAgent(t, defaultAgent.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultMasterToken, "ap1", nil)
+	_, err := upsertTestPartition(defaultAgent.rpcClientPartitions, TestDefaultInitialManagementToken, "ap1", nil)
 	require.NoError(t, err)
 
 	// need to wait until server spins up the partitioned serf instance
@@ -3014,7 +3014,7 @@ func makeDefaultAndAP1Agent(t *testing.T) (defaultAgent *TestAgent, ap1Agent *Te
 					agent_master = "%s"
 				}
 			}
- 		`, TestDefaultAgentMasterToken))
+ 		`, TestDefaultAgentRecoveryToken))
 	part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", ap1Agent.Config.SerfPortLAN)
 	_, err = defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
 	require.NoError(t, err)

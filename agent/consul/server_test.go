@@ -74,7 +74,7 @@ func testServerACLConfig(cb func(*Config)) func(*Config) {
 	return func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = TestDefaultMasterToken
+		c.ACLInitialManagementToken = TestDefaultMasterToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 
 		if cb != nil {
@@ -268,12 +268,6 @@ func testACLServerWithConfig(t *testing.T, cb func(*Config), initReplicationToke
 	codec := rpcClient(t, srv)
 	t.Cleanup(func() { codec.Close() })
 	return dir, srv, codec
-}
-
-type entTestEndpointServer struct {
-	srv   *Server
-	codec rpc.ClientCodec
-	dir   string
 }
 
 func newServer(t *testing.T, c *Config) (*Server, error) {

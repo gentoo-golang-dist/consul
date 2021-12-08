@@ -2297,7 +2297,7 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = testNamespaceRootToken
+		c.ACLInitialManagementToken = testNamespaceRootToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 		c.Build = "1.7.0"
 	})

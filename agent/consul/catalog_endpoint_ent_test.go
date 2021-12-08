@@ -343,7 +343,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLMasterToken = masterToken
+		c.ACLInitialManagementToken = masterToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 

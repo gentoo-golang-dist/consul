@@ -6,6 +6,7 @@ package consul
 import (
 	"context"
 	"fmt"
+	"net/rpc"
 	"os"
 	"sort"
 	"testing"
@@ -1174,4 +1175,10 @@ func serfMembersToStringSliceWithStatus(members []serf.Member) []string {
 		out = append(out, part+"/"+m.Name+":"+m.Status.String())
 	}
 	return out
+}
+
+type entTestEndpointServer struct {
+	srv   *Server
+	codec rpc.ClientCodec
+	dir   string
 }
