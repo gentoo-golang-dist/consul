@@ -15,7 +15,7 @@ load helpers
 }
 
 @test "s1 upstream should have healthy endpoints for s3.default.ap1" {
-  assert_upstream_has_endpoints_in_status 127.0.0.1:19000 s2.default.ap1 HEALTHY 1
+  assert_upstream_has_endpoints_in_status 127.0.0.1:19000 s3.default.ap1 HEALTHY 1
 }
 
 @test "s1 upstream should be able to connect to s2 in partition ap1" {
