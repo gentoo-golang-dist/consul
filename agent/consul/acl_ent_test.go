@@ -2557,3 +2557,42 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 		}
 	})
 }
+
+func TestACLResolver_AgentMaster_Partitions(t *testing.T) {
+	var tokens token.Store
+
+	d := &ACLResolverTestDelegate{
+		datacenter: "dc1",
+		enabled:    true,
+	}
+	r := newTestACLResolver(t, d, func(cfg *ACLResolverConfig) {
+		cfg.Tokens = &tokens
+		cfg.Config.NodeName = "foo"
+		cfg.Config.EnterpriseMeta.Partition = "ap1"
+		cfg.DisableDuration = 0
+	})
+
+	tokens.UpdateAgentRecoveryToken("9a184a11-5599-459e-b71a-550e5f9a5a23", token.TokenSourceConfig)
+
+	ident, authz, err := r.ResolveTokenToIdentityAndAuthorizer("9a184a11-5599-459e-b71a-550e5f9a5a23")
+	require.NoError(t, err)
+	require.NotNil(t, ident)
+	require.Equal(t, "agent-master:foo", ident.ID())
+	require.NotNil(t, authz)
+	require.Equal(t, r.agentMasterAuthz, authz)
+
+	t.Run("not authorized in the default partition", func(t *testing.T) {
+		require.Equal(t, acl.Deny, authz.AgentWrite("foo", nil))
+		require.Equal(t, acl.Deny, authz.NodeRead("bar", nil))
+		require.Equal(t, acl.Deny, authz.NodeWrite("bar", nil))
+	})
+
+	t.Run("only authorized in the given partition", func(t *testing.T) {
+		ctx := acl.AuthorizerContext{
+			Partition: "ap1",
+		}
+		require.Equal(t, acl.Allow, authz.AgentWrite("foo", &ctx))
+		require.Equal(t, acl.Allow, authz.NodeRead("bar", &ctx))
+		require.Equal(t, acl.Deny, authz.NodeWrite("bar", &ctx))
+	})
+}
