@@ -402,15 +402,14 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 		//
 		{name: "one service all nodes ENT", policies: []string{"one-service", "all-nodes-ent"}, expect: http.StatusForbidden},
 		{name: "all services OSS all nodes ENT", policies: []string{"all-services-oss", "all-nodes-ent"}, expect: http.StatusForbidden},
-		{name: "all services ENT all nodes ENT", policies: []string{"all-services-ent", "all-nodes-ent"}, expect: http.StatusOK},
+		{name: "all services ENT all nodes ENT", policies: []string{"all-services-ent", "all-nodes-ent"}, expect: http.StatusForbidden},
 		// partitions cases
 		{name: "all services and all nodes with partition prefix", policies: []string{"all-services-partition", "all-nodes-partition"}, expect: http.StatusOK},
 		{name: "all services with partition prefix all nodes with nondefault partition", policies: []string{"all-services-partition", "all-nodes-nondefaultap"}, expect: http.StatusForbidden},
 		{name: "all services with nondefault partition all nodes with partition prefix", policies: []string{"all-services-nondefaultap", "all-nodes-partition"}, expect: http.StatusForbidden},
-		// TODO: should not pass replace http.StatusOK -> http.StatusForbidden
-		{name: "all services with default partition all nodes with partition prefix", policies: []string{"all-services-defaultap", "all-nodes-partition"}, expect: http.StatusOK},
-		{name: "all services with partition prefix all nodes with default partition", policies: []string{"all-services-partition", "all-nodes-defaultap"}, expect: http.StatusOK},
-		{name: "all services and all nodes with default partition", policies: []string{"all-services-defaultap", "all-nodes-defaultap"}, expect: http.StatusOK},
+		{name: "all services with default partition all nodes with partition prefix", policies: []string{"all-services-defaultap", "all-nodes-partition"}, expect: http.StatusForbidden},
+		{name: "all services with partition prefix all nodes with default partition", policies: []string{"all-services-partition", "all-nodes-defaultap"}, expect: http.StatusForbidden},
+		{name: "all services and all nodes with default partition", policies: []string{"all-services-defaultap", "all-nodes-defaultap"}, expect: http.StatusForbidden},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
