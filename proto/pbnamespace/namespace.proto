@@ -188,6 +188,9 @@ message NamespaceRaftDeletionStatusUpdate {
    // Name is the namespace name this update is for
    string Name = 1;
    
+   // Partition which contains the Namespace.
+   string Partition = 4;
+   
    // UpdatedDatacenter is the datacenter name that this update is for.
    string UpdatedDatacenter = 2;
    

@@ -435,9 +435,10 @@ func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64,
 }
 
 func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
-	// TODO(partitions): need partition value from request
-	q := Query{Value: req.Name, EnterpriseMeta: structs.EnterpriseMeta{}}
-	_, existing, err := namespaceDeletionStatusTxn(tx, nil, q)
+	_, existing, err := namespaceDeletionStatusTxn(tx, nil, Query{
+		Value:          req.Name,
+		EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition},
+	})
 	if err != nil {
 		return err
 	}
@@ -569,7 +570,6 @@ func validateNamespaceExistenceInPartition(tx ReadTxn, entMeta structs.Enterpris
 }
 
 func validatePartitionExistence(tx ReadTxn, name string) error {
-	// TODO: add restore bool flag
 	if name == pbpartition.DefaultName {
 		return nil
 	}

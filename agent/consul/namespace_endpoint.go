@@ -515,9 +515,9 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 
 	raftReq := pbnamespace.NamespaceRaftDeletionStatusUpdate{
 		Name:              nsName,
+		Partition:         req.Partition,
 		UpdatedDatacenter: req.UpdatedDatacenter,
 		Status:            req.Status,
-		// TODO(partitions): set partition value here as well?
 	}
 
 	_, err = n.srv.raftApplyProtobuf(structs.NamespaceDeletionStatusRequestType, &raftReq)
