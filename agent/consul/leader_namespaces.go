@@ -215,7 +215,12 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 		return 0, nil, 0, namespacesNotSupported
 	}
 
+	// NOTE: Since the only replicated namespaces are those in the default
+	// partition, the default partition name is directly referenced throughout
+	// this file.
+
 	req := pbnamespace.NamespaceListRequest{
+		Partition:        pbpartition.DefaultName,
 		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.srv.config.PrimaryDatacenter},
 		QueryOptions: pbcommon.QueryOptions{
 			AllowStale:    true,
@@ -233,7 +238,6 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 }
 
 func (r *NamespaceIndexReplicator) FetchLocal() (int, interface{}, error) {
-	// Only replicate namespaces in the default partition for now.
 	_, local, err := r.srv.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
 	if err != nil {
 		return 0, nil, err
@@ -326,7 +330,7 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 	for _, nsName := range deletionCompletions {
 		if r.srv.namespaceDeletionStatusLimiter.Allow() {
 			// we keep sending these events so long as the primary has yet to fully delete it
-			r.srv.sendNamespaceDeletionCompletion(nsName)
+			r.srv.sendNamespaceDeletionCompletion(nsName, pbpartition.DefaultName)
 		}
 	}
 
@@ -569,7 +573,7 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	if shouldSendSecondaryDeletion {
-		s.sendNamespaceDeletionCompletion(entMeta.Namespace)
+		s.sendNamespaceDeletionCompletion(entMeta.Namespace, entMeta.Partition)
 	}
 
 	return true
@@ -648,10 +652,6 @@ func (s *Server) runPartitionDeletions(ctx context.Context) error {
 			continue
 		}
 
-		// TODO(partitions): prevent explicit deletion of the default partition
-		// or default namespace in a partition elsewhere, but probably at least
-		// semi-handle the situation should it leak through here somehow.
-
 		for _, partition := range partitions {
 			s.removePartitionAndData(ctx, raftLimiter, partition.Name)
 		}
@@ -678,7 +678,6 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 		}
 	}
 
-	// TODO(partitions): Move this check into state store so we can verify there's no nodes left too
 	if !canDelete {
 		partitionLogger.Debug("Namespaces still exist for partition - deferring partition deletion")
 		return
@@ -704,11 +703,12 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 	}
 }
 
-func (s *Server) sendNamespaceDeletionCompletion(name string) {
-	namespaceLogger := s.loggers.Named(logging.Namespace).With("namespace", name)
+func (s *Server) sendNamespaceDeletionCompletion(name string, partition string) {
+	namespaceLogger := s.loggers.Named(logging.Namespace).With("namespace", name).With("partition", partition)
 	// update the deletion status with the primary DC
 	req := pbnamespace.NamespaceDeletionStatusUpdate{
 		Name:              name,
+		Partition:         partition,
 		UpdatedDatacenter: s.config.Datacenter,
 		Status: pbnamespace.NamespaceDatacenterDeletionStatus{
 			Complete: true,
