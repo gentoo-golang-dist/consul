@@ -198,49 +198,6 @@ func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
 	return &structs.EnterpriseMeta{Partition: n.Namespace.Partition, Namespace: n.Namespace.Name}
 }
 
-// serviceProviderACLIdentity is a synthetic identity used to assert against its ID
-type serviceProviderACLIdentity struct {
-	accessor string
-	token    string
-}
-
-func (n *serviceProviderACLIdentity) ID() string {
-	return string(structs.ACLTokenServiceProvider) + ":" + n.accessor
-}
-
-func (n *serviceProviderACLIdentity) SecretToken() string {
-	return n.token
-}
-
-func (n *serviceProviderACLIdentity) PolicyIDs() []string {
-	return nil
-}
-
-func (n *serviceProviderACLIdentity) RoleIDs() []string {
-	return nil
-}
-
-func (n *serviceProviderACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdentity {
-	return nil
-}
-
-func (n *serviceProviderACLIdentity) NodeIdentityList() []*structs.ACLNodeIdentity {
-	return nil
-}
-
-func (n *serviceProviderACLIdentity) IsExpired(asOf time.Time) bool {
-	return false
-}
-
-func (n *serviceProviderACLIdentity) IsLocal() bool {
-	return false
-}
-
-func (n *serviceProviderACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
-	// TODO(partitions,acls): does this need to know about partition?
-	return structs.DefaultEnterpriseMetaInDefaultPartition()
-}
-
 func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {
 	var lastErr error
 
