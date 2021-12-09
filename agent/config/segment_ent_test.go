@@ -50,6 +50,16 @@ func TestSegments(t *testing.T) {
 			expectedErr: `name is already in use`,
 		},
 		{
+			desc: "segments.max limit exceeded",
+			args: []string{
+				`-data-dir=` + dataDir,
+				`-server=true`,
+			},
+			json:        []string{`{ "segment_limit": 257 }`},
+			hcl:         []string{`segment_limit = 257`},
+			expectedErr: `cannot configure more than 256 segments`,
+		},
+		{
 			desc: "segments.port duplicate",
 			args: []string{
 				`-data-dir=` + dataDir,
