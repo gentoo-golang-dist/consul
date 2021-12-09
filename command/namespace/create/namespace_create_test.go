@@ -9,9 +9,10 @@ import (
 
 	"github.com/hashicorp/consul/api"
 
-	"github.com/hashicorp/consul/agent"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent"
 )
 
 func TestNamespaceCreate_noTabs(t *testing.T) {
@@ -45,6 +46,7 @@ func TestNamespaceCreate(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, "foo", ns.Description)
+	require.Empty(t, ns.Partition)
 }
 
 func TestNamespaceCreatePartitionDoNotExist(t *testing.T) {
@@ -98,4 +100,5 @@ func TestNamespaceCreatePartition(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, "foo", ns.Description)
+	require.Equal(t, "bar", ns.Partition)
 }
