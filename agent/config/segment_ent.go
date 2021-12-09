@@ -23,6 +23,12 @@ func (b *builder) validateSegments(rt RuntimeConfig) error {
 	if rt.SegmentName != "" {
 		return fmt.Errorf("segment name can only be set on client agents (server = false)")
 	}
+	// TODO(FFMMM) : we are raising the max segment limit from 64 to 4 * 64 = 256. We are capping this change
+	// because we don't know the amount of service degradation that serf agents can experience.
+	// We need to revisit to A) benchmark and find the system thresholds and B) adjust this max value appropriately
+	if rt.SegmentLimit > 4*64 {
+		return fmt.Errorf("cannot configure more than %d segments", 4*64)
+	}
 	if len(rt.Segments) > rt.SegmentLimit {
 		return fmt.Errorf("cannot configure more than %d segments", rt.SegmentLimit)
 	}
