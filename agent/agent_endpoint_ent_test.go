@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
@@ -1233,7 +1234,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 
 		resp := httptest.NewRecorder()
 		tc.agent.srv.h.ServeHTTP(resp, req)
-		require.Equalf(t, tc.expectCode, resp.Code, "resp: %s", resp.Body.String())
+		ok := assert.Equalf(t, tc.expectCode, resp.Code, "resp: %s", resp.Body.String())
 
 		chk = tc.agent.State.Check(checkID)
 
@@ -1242,6 +1243,9 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 				require.Contains(t, resp.Body.String(), tc.expectErr)
 			}
 			require.Nil(t, chk)
+			return
+		}
+		if !ok {
 			return
 		}
 
@@ -1338,15 +1342,15 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
-			expectCode: http.StatusNotFound,
-			expectErr:  `Unknown service "ap1/default/web"`,
+			expectCode: http.StatusBadRequest,
+			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
 			name:       "ap1 agent with master token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
-			expectCode: http.StatusNotFound,
-			expectErr:  `Unknown service "default/default/web"`,
+			expectCode: http.StatusBadRequest,
+			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
 		{
 			name:       "ap1 agent with master token in ap1",
