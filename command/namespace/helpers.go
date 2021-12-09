@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/mitchellh/cli"
+
+	"github.com/hashicorp/consul/api"
 )
 
 func PrintJSON(ns interface{}, ui cli.Ui) int {
@@ -48,6 +49,9 @@ func print(ns *api.Namespace, ui cli.Ui, showMeta bool, showName bool) {
 		for _, line := range strings.Split(ns.Description, "\n") {
 			ui.Info(fmt.Sprintf("%s   %s", indent, strings.TrimSpace(line)))
 		}
+	}
+	if ns.Partition != "" {
+		ui.Info(fmt.Sprintf("%sPartition:   %s", indent, ns.Partition))
 	}
 	if len(ns.Meta) > 0 {
 		ui.Info(fmt.Sprintf("%sMeta:", indent))
