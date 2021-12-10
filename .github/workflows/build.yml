@@ -65,33 +65,33 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17", goos: "linux", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "linux", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "linux", goarch: "arm", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "linux", goarch: "arm64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "freebsd", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "freebsd", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "windows", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "windows", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "solaris", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17", goos: "linux", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "linux", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "linux", goarch: "arm", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "linux", goarch: "arm64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "freebsd", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "windows", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "windows", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "solaris", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "linux", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "linux", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "linux", goarch: "arm", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "linux", goarch: "arm64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "freebsd", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "windows", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "windows", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17", goos: "solaris", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.variant }} build
@@ -201,9 +201,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
-          - {go: "1.17", goos: "darwin", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17", goos: "darwin", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
+          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
+          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
