@@ -18,6 +18,7 @@ type EnterpriseConfig struct {
 	DefaultNamespaceName  string
 	WildcardNamespaceName string
 	DefaultPartitionName  string
+	WildcardPartitionName string
 	Sentinel              sentinel.Evaluator
 
 	// LocalPartition is the local partition for the ACL identity of the authorizer.
@@ -112,6 +113,13 @@ func (c *Config) GetDefaultPartitionName() string {
 		return DefaultPartitionName
 	}
 	return c.DefaultPartitionName
+}
+
+func (c *Config) GetWildcardPartitionName() string {
+	if c == nil || c.WildcardPartitionName == "" {
+		return c.GetWildcardName()
+	}
+	return c.WildcardPartitionName
 }
 
 func (c *EnterpriseConfig) Close() {

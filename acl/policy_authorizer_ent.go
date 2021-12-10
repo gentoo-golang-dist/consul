@@ -937,6 +937,32 @@ func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz *
 	}
 }
 
+func (p *partitionAuthorizer) allAllowed(auth func(*namespaceAuthorizer) EnforcementDecision) EnforcementDecision {
+	return allAllowed(p.partitions, func(raw interface{}, prefixOnly bool) EnforcementDecision {
+		leaf := raw.(*partitionAuthorizerRadixLeaf)
+		prefixDecision := Default
+
+		if leaf.prefix != nil {
+			prefixDecision = auth(leaf.prefix)
+		}
+
+		if prefixOnly || prefixDecision == Deny || leaf.exact == nil {
+			return prefixDecision
+		}
+
+		decision := auth(leaf.exact)
+
+		if decision == Default {
+			// basically this means defer to the prefix decision
+			// as the authorizer made no decision with an exact
+			// match rule.
+			return prefixDecision
+		}
+
+		return decision
+	})
+}
+
 // ACLRead checks for permission to list all the ACLs
 func (p *partitionAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
@@ -1220,6 +1246,14 @@ func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 }
 
 func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	partition := p.targetPartition(ctx)
+
+	if partition == p.config.GetWildcardPartitionName() {
+		return p.allAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
+			return authz.NodeReadAll(ctx)
+		})
+	}
+
 	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.NodeReadAll(ctx); decision != Default {
@@ -1381,6 +1415,14 @@ func (p *partitionAuthorizer) canWriteToConsumer(consumers []string) Enforcement
 }
 
 func (p *partitionAuthorizer) ServiceReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	partition := p.targetPartition(ctx)
+
+	if partition == p.config.GetWildcardPartitionName() {
+		return p.allAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
+			return authz.ServiceReadAll(ctx)
+		})
+	}
+
 	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceReadAll(ctx); decision != Default {

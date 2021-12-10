@@ -2659,7 +2659,7 @@ func TestAnyAllowedEnt(t *testing.T) {
 	}
 }
 
-func TestAllAllowedEnt(t *testing.T) {
+func TestAllAllowedEnt_NamespaceAuthorizer(t *testing.T) {
 	type radixInsertion struct {
 		segment string
 		value   *namespaceAuthorizerRadixLeaf
@@ -2884,6 +2884,184 @@ func TestAllAllowedEnt(t *testing.T) {
 			require.Equal(t, tcase.readEnforcement, authz.allAllowed(nodeRead))
 			require.Equal(t, tcase.writeEnforcement, authz.allAllowed(intentionWrite))
 			require.Equal(t, tcase.writeEnforcement, authz.allAllowed(nodeWrite))
+		})
+	}
+}
+
+func TestAllAllowedEnt_PartitionAuthorizer(t *testing.T) {
+	type radixInsertion struct {
+		segment string
+		value   *partitionAuthorizerRadixLeaf
+	}
+
+	type testCase struct {
+		insertions []radixInsertion
+
+		readEnforcement EnforcementDecision
+	}
+
+	rules := PolicyRules{
+		Nodes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		NodePrefixes: []*NodeRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		Services: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+		ServicePrefixes: []*ServiceRule{{
+			Name: "", Policy: PolicyDeny},
+		},
+	}
+	var denyCtx PolicyMerger
+	denyCtx.init()
+	denyCtx.policyRulesMergeContext.merge(&rules)
+	denyPolicy := denyCtx.Policy()
+
+	denyAuthz, err := newNamespaceAuthorizer(denyPolicy, nil)
+	require.NoError(t, err)
+
+	rules.Nodes[0].Policy = PolicyRead
+	rules.NodePrefixes[0].Policy = PolicyRead
+	rules.Services[0].Policy = PolicyRead
+	rules.ServicePrefixes[0].Policy = PolicyRead
+
+	var readCtx PolicyMerger
+	readCtx.init()
+	readCtx.policyRulesMergeContext.merge(&rules)
+	readPolicy := readCtx.Policy()
+	readAuthz, err := newNamespaceAuthorizer(readPolicy, nil)
+	require.NoError(t, err)
+
+	rules.Nodes[0].Policy = PolicyWrite
+	rules.NodePrefixes[0].Policy = PolicyWrite
+	rules.Services[0].Policy = PolicyWrite
+	rules.ServicePrefixes[0].Policy = PolicyWrite
+
+	var writeCtx PolicyMerger
+	writeCtx.init()
+	writeCtx.policyRulesMergeContext.merge(&rules)
+	writePolicy := writeCtx.Policy()
+	writeAuthz, err := newNamespaceAuthorizer(writePolicy, nil)
+	require.NoError(t, err)
+
+	cases := map[string]testCase{
+		"no-rules-default": {
+			readEnforcement: Default,
+		},
+		"prefix-read-allowed": {
+			insertions: []radixInsertion{
+				{
+					segment: "",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: readAuthz,
+					},
+				},
+			},
+			readEnforcement: Allow,
+		},
+		"prefix-deny": {
+			insertions: []radixInsertion{
+				{
+					segment: "",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement: Deny,
+		},
+		"prefix-allow-other-read-prefix": {
+			insertions: []radixInsertion{
+				{
+					segment: "",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				{
+					segment: "foo",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: readAuthz,
+					},
+				},
+			},
+			readEnforcement: Allow,
+		},
+		"prefix-allow-other-read-exact": {
+			insertions: []radixInsertion{
+				{
+					segment: "",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				{
+					segment: "foo",
+					value: &partitionAuthorizerRadixLeaf{
+						exact: readAuthz,
+					},
+				},
+			},
+			readEnforcement: Allow,
+		},
+		"prefix-allow-other-deny-prefix": {
+			insertions: []radixInsertion{
+				{
+					segment: "",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				{
+					segment: "foo",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: denyAuthz,
+					},
+				},
+			},
+			readEnforcement: Deny,
+		},
+		"prefix-allow-other-deny-exact": {
+			insertions: []radixInsertion{
+				{
+					segment: "",
+					value: &partitionAuthorizerRadixLeaf{
+						prefix: writeAuthz,
+					},
+				},
+				{
+					segment: "foo",
+					value: &partitionAuthorizerRadixLeaf{
+						exact: denyAuthz,
+					},
+				},
+			},
+			readEnforcement: Deny,
+		},
+	}
+
+	serviceRead := func(authz *namespaceAuthorizer) EnforcementDecision {
+		return authz.ServiceReadAll(nil)
+	}
+	nodeRead := func(authz *namespaceAuthorizer) EnforcementDecision {
+		return authz.NodeReadAll(nil)
+	}
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			tree := radix.New()
+
+			for _, insertion := range tcase.insertions {
+				tree.Insert(insertion.segment, insertion.value)
+			}
+
+			authz := &partitionAuthorizer{
+				partitions: tree,
+			}
+
+			require.Equal(t, tcase.readEnforcement, authz.allAllowed(serviceRead))
+			require.Equal(t, tcase.readEnforcement, authz.allAllowed(nodeRead))
 		})
 	}
 }
