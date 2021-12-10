@@ -937,7 +937,7 @@ func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz *
 	}
 }
 
-func (p *partitionAuthorizer) allAllowed(auth func(Authorizer) EnforcementDecision) EnforcementDecision {
+func (p *partitionAuthorizer) allAllowed(auth func(*namespaceAuthorizer) EnforcementDecision) EnforcementDecision {
 	return allAllowed(p.partitions, func(raw interface{}, prefixOnly bool) EnforcementDecision {
 		leaf := raw.(*partitionAuthorizerRadixLeaf)
 		prefixDecision := Default
@@ -1249,7 +1249,7 @@ func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDec
 	partition := p.targetPartition(ctx)
 
 	if partition == p.config.GetWildcardPartitionName() {
-		return p.allAllowed(func(authz Authorizer) EnforcementDecision {
+		return p.allAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
 			return authz.NodeReadAll(ctx)
 		})
 	}
@@ -1418,7 +1418,7 @@ func (p *partitionAuthorizer) ServiceReadAll(ctx *AuthorizerContext) Enforcement
 	partition := p.targetPartition(ctx)
 
 	if partition == p.config.GetWildcardPartitionName() {
-		return p.allAllowed(func(authz Authorizer) EnforcementDecision {
+		return p.allAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
 			return authz.ServiceReadAll(ctx)
 		})
 	}

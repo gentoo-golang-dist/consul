@@ -3042,10 +3042,10 @@ func TestAllAllowedEnt_PartitionAuthorizer(t *testing.T) {
 		},
 	}
 
-	serviceRead := func(authz Authorizer) EnforcementDecision {
+	serviceRead := func(authz *namespaceAuthorizer) EnforcementDecision {
 		return authz.ServiceReadAll(nil)
 	}
-	nodeRead := func(authz Authorizer) EnforcementDecision {
+	nodeRead := func(authz *namespaceAuthorizer) EnforcementDecision {
 		return authz.NodeReadAll(nil)
 	}
 	for name, tcase := range cases {
