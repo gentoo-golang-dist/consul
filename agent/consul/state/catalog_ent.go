@@ -68,7 +68,6 @@ func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
-	// TODO(partition): prevent wildcard partitions?
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
 		readIndex:   indexWithEnterpriseIndexable(indexFromNodeServiceQuery, validateNotWildcardNamespace),
 		writeIndex:  indexWithEnterpriseIndexable(indexFromServiceNode),

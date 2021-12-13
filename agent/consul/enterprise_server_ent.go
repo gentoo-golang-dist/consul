@@ -386,7 +386,6 @@ func (s *Server) ensurePartitionsLicensed() error {
 }
 
 func (s *Server) validateEnterpriseIntentionPartition(partition string) error {
-	//TODO(partition): could this be reused as an exported func?
 	if partition == "" || strings.EqualFold(partition, pbpartition.DefaultName) {
 		return nil
 	}
@@ -418,7 +417,6 @@ func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMe
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagAdminPartitions)
 
 	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
-		// TODO(partitions): should we use 'ap' or 'partition' here?
 		tags["ap"] = partition
 	}
 }

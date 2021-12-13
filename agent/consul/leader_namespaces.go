@@ -946,8 +946,7 @@ func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limi
 			ops = append(ops, &op)
 
 			// Add entries to the transaction until it reaches the max batch size
-			batchSize += len(entry.Value)
-			// TODO(partitions): add partition and namespace names into this size calc
+			batchSize += len(entry.Value) + len(entry.Namespace) + len(entry.Partition)
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -1000,7 +999,6 @@ func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate
 			}
 			ops = append(ops, &op)
 			batchSize++
-			// TODO(partitions): add partition name into this size calc???
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -1140,8 +1138,7 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 			ops = append(ops, &op)
 
 			// Add entries to the transaction until it reaches the max batch size
-			batchSize += len(entry.Node.Node) + len(entry.Service.ID) + len(entMeta.Namespace)
-			// TODO(partitions): add partition name into this size calc
+			batchSize += len(entry.Node.Node) + len(entry.Service.ID) + len(entMeta.Namespace) + len(entMeta.Partition)
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time
@@ -1193,8 +1190,7 @@ func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.L
 			ops = append(ops, &op)
 
 			// Add entries to the transaction until it reaches the max batch size
-			batchSize += len(entry.Node) + len(entry.CheckID) + len(entMeta.Namespace)
-			// TODO(partitions): add partition name into this size calc
+			batchSize += len(entry.Node) + len(entry.CheckID) + len(entMeta.Namespace) + len(entMeta.Partition)
 		}
 
 		// Send each batch as a TXN Req to avoid sending one at a time

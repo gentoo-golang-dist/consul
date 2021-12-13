@@ -20,33 +20,21 @@ func (us *Upstream) DestinationID() ServiceID {
 	}
 }
 
-// Identifier returns a string representation that uniquely identifies the
-// upstream in a canonical but human readable way.
-func (us *Upstream) Identifier() string {
-	name := ""
-	typ := us.DestinationType
+func (us *Upstream) enterpriseIdentifierPrefix() string {
+	switch {
+	case us.DestinationType == UpstreamDestTypePreparedQuery:
+		return ""
 
-	partition := us.DestinationPartition
-	// todo(partitions): remove this when all tests are fixed with default partition
-	if us.DestinationPartition == "" {
-		partition = acl.DefaultPartitionName
+	case us.DestinationNamespace != "":
+		return PartitionOrDefault(us.DestinationPartition) + "/" + us.DestinationNamespace + "/"
+
+	case us.DestinationPartition == acl.DefaultPartitionName:
+		return ""
+
+	case us.DestinationPartition != "":
+		return us.DestinationPartition + "/" + NamespaceOrDefault(us.DestinationNamespace) + "/"
+
+	default:
+		return ""
 	}
-
-	if typ != UpstreamDestTypePreparedQuery && (us.DestinationNamespace != "" || partition != acl.DefaultPartitionName) {
-		name = partition + "/" + us.DestinationNamespace + "/"
-	}
-
-	name += us.DestinationName
-
-	if us.Datacenter != "" {
-		name += "?dc=" + us.Datacenter
-	}
-
-	// Service is default type so never prefix it. This is more readable and long
-	// term it is the only type that matters so we can drop the prefix and have
-	// nicer naming in metrics etc.
-	if typ == "" || typ == UpstreamDestTypeService {
-		return name
-	}
-	return typ + ":" + name
 }

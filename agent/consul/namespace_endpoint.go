@@ -489,12 +489,10 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	entMeta.FillAuthzContext(&authzContext)
 
 	// Default the partition based on the token's meta
-	// TODO(partitions): Test partition defaulting once tokens are partitioned
 	if identity != nil && req.Partition == "" {
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	// TODO(partitions): Test authorization once partition authorizer work is merged
 	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
