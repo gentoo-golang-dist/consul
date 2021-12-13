@@ -62,7 +62,7 @@ func TestLicenseGetSigned_ValidToken(t *testing.T) {
 	// has no permissions but does have a valid identity within
 	// our ACL system which should be enough to grant access
 	// to the API to retrieve the signed license.
-	tok, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", nil)
+	tok, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", nil)
 	require.NoError(t, err)
 
 	args := structs.LicenseGetRequest{
@@ -94,7 +94,7 @@ func TestLicenseGetSigned_Builtin(t *testing.T) {
 	args := structs.LicenseGetRequest{
 		Datacenter: "dc1",
 		QueryOptions: structs.QueryOptions{
-			Token: TestDefaultMasterToken,
+			Token: TestDefaultInitialManagementToken,
 		},
 	}
 

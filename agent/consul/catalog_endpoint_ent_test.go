@@ -516,8 +516,8 @@ func TestCatalog_Register_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
@@ -525,7 +525,7 @@ func TestCatalog_Register_Enterprise_ACLs(t *testing.T) {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -769,15 +769,15 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -888,15 +888,15 @@ func TestCatalog_ServiceList_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -1006,15 +1006,15 @@ func TestCatalog_ServiceNodes_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -1197,15 +1197,15 @@ func TestCatalog_NodeServices_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -1360,15 +1360,15 @@ func TestCatalog_NodeServiceList_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -1511,8 +1511,8 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 	insertTestPartitions(t, srv)
 
 	// setup data inside every partition
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "east")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "east")
 
 	tokenCache := map[string]string{}
 	makeToken := func(t *testing.T, policy string) string {
@@ -1520,7 +1520,7 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 		if cached, ok := tokenCache[policy]; ok {
 			return cached
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		tokenCache[policy] = token.SecretID
 		return token.SecretID
@@ -1548,10 +1548,10 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 				if tc.deny {
 					return
 				}
-				require.NoError(t, upsertTestService(codec, TestDefaultMasterToken, "dc1", "web", "test-node", partition, func(ns *structs.NodeService) {
+				require.NoError(t, upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", "web", "test-node", partition, func(ns *structs.NodeService) {
 					ns.Namespace = tc.svcNamespace
 				}))
-				require.NoError(t, upsertTestCheck(codec, TestDefaultMasterToken, "dc1", "web-chk", "test-node", partition, func(hc *structs.HealthCheck) {
+				require.NoError(t, upsertTestCheck(codec, TestDefaultInitialManagementToken, "dc1", "web-chk", "test-node", partition, func(hc *structs.HealthCheck) {
 					hc.Namespace = tc.svcNamespace
 					hc.ServiceName = "web"
 					hc.ServiceID = "web"

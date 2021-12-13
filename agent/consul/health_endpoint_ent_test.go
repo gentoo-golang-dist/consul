@@ -241,10 +241,10 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
 
 	// create a bunch of tokens needed by the various test cases
-	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},
@@ -252,7 +252,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	barToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	barToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "bar"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},
@@ -263,12 +263,12 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	// this policy grants service:write on foo/api-sidecar-proxy but explicitly does not grant any read or write on foo/api
 	// therefore usage of this policy SHOULD NOT be sufficient list the connect nodes for a service even though it grants
 	// service:write on the proxy service itself.
-	limitedPolicy, err := upsertTestCustomizedPolicy(codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	limitedPolicy, err := upsertTestCustomizedPolicy(codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
 		policy.Rules = `service "api-sidecar-proxy" { policy = "read" }`
 	})
 	require.NoError(t, err)
-	limitedToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	limitedToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{ID: limitedPolicy.ID},
@@ -305,7 +305,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	})
 
 	t.Run("checks-in-state-wildcard-allowed", func(t *testing.T) {
-		checks, err := healthChecksInState(codec, TestDefaultMasterToken, "dc1", "any", func(req *structs.ChecksInStateRequest) {
+		checks, err := healthChecksInState(codec, TestDefaultInitialManagementToken, "dc1", "any", func(req *structs.ChecksInStateRequest) {
 			req.EnterpriseMeta.Namespace = "*"
 		})
 		require.NoError(t, err)
@@ -355,7 +355,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 	})
 
 	t.Run("node-checks-wildcard-allowed", func(t *testing.T) {
-		checks, err := healthNodeChecks(codec, TestDefaultMasterToken, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
+		checks, err := healthNodeChecks(codec, TestDefaultInitialManagementToken, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
 			req.EnterpriseMeta.Namespace = "*"
 		})
 		require.NoError(t, err)

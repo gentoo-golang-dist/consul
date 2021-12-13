@@ -9,12 +9,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 )
 
 func TestConnectCASign_AgentPartition(t *testing.T) {
@@ -178,12 +179,12 @@ func TestConnectCASignValidation_Enterprise(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	err := upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
+	err := upsertTestNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
-	err = upsertTestNamespace(codec, TestDefaultMasterToken, "dc1", "bar", nil)
+	err = upsertTestNamespace(codec, TestDefaultInitialManagementToken, "dc1", "bar", nil)
 	require.NoError(t, err)
 
-	token, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", "foo", `service "web" { policy = "write" }`)
+	token, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", "foo", `service "web" { policy = "write" }`)
 	require.NoError(t, err)
 
 	testFooWebID := connect.TestSpiffeIDService(t, "web")

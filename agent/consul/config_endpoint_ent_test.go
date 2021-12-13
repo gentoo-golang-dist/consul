@@ -39,14 +39,14 @@ func makeConfigAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPar
 			var rules string
 			resourceName := makeResourceName(prefix, ap, ns)
 			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"write\"")
-			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"read\"")
-			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
@@ -65,14 +65,14 @@ func makeConfigPrefixAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, t
 		for _, ns := range testNamespaces {
 			var rules string
 			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"write\"")
-			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"read\"")
-			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
@@ -91,7 +91,7 @@ func makeServiceConfigEntry(t *testing.T, s *entTestEndpointServer, name string,
 				Name:           name,
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: namespace},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		out := false
 		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out))
@@ -1634,7 +1634,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 					ID:      "db",
 					Service: "db",
 				},
-				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			},
 			{
 				Datacenter: "dc1",
@@ -1649,7 +1649,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 						DestinationServiceName: "db",
 					},
 				},
-				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			},
 		}
 		for _, req := range regReqs {
@@ -1682,7 +1682,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 					},
 				},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		var cfgResp bool
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &cfgReq, &cfgResp))
@@ -1694,7 +1694,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, respRaw)
 
-		tt, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+		tt, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
 			t.ServiceIdentities = []*structs.ACLServiceIdentity{
 				{ServiceName: "api"},
 			}
