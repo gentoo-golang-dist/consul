@@ -755,6 +755,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.True(t, snap.Valid(), "should still be valid")
 
+						dbAp1 := structs.NewServiceName("db", &structs.EnterpriseMeta{
+							Partition: "ap1",
+							Namespace: "default",
+						})
+						require.Equal(t, map[string]struct{}{dbAp1.String(): {}}, snap.ConnectProxy.IntentionUpstreams)
+
 						// Should start watch for db's chain
 						require.Contains(t, snap.ConnectProxy.WatchedDiscoveryChains, "ap1/default/db")
 
@@ -1000,6 +1006,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Empty(t, snap.ConnectProxy.WatchedGateways)
 						require.Empty(t, snap.ConnectProxy.WatchedGatewayEndpoints)
 						require.Empty(t, snap.ConnectProxy.DiscoveryChain)
+						require.Empty(t, snap.ConnectProxy.IntentionUpstreams)
 					},
 				},
 			},
