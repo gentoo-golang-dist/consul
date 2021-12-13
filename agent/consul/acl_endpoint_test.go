@@ -1597,7 +1597,7 @@ func TestACLEndpoint_TokenList(t *testing.T) {
 	t2, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", nil)
 	require.NoError(t, err)
 
-	masterTokenAccessorID, err := retrieveTestTokenAccessorForSecret(codec, TestDefaultInitialManagementToken, "dc1", TestDefaultInitialManagementToken)
+	initialManagementTokenAccessorID, err := retrieveTestTokenAccessorForSecret(codec, TestDefaultInitialManagementToken, "dc1", TestDefaultInitialManagementToken)
 	require.NoError(t, err)
 
 	t.Run("normal", func(t *testing.T) {
@@ -1621,7 +1621,7 @@ func TestACLEndpoint_TokenList(t *testing.T) {
 		require.NoError(t, err)
 
 		tokens := []string{
-			masterTokenAccessorID,
+			initialManagementTokenAccessorID,
 			structs.ACLTokenAnonymousID,
 			t1.AccessorID,
 			t2.AccessorID,
@@ -1644,7 +1644,7 @@ func TestACLEndpoint_TokenList(t *testing.T) {
 		require.NoError(t, err)
 
 		tokens := []string{
-			masterTokenAccessorID,
+			initialManagementTokenAccessorID,
 			structs.ACLTokenAnonymousID,
 			t1.AccessorID,
 			t2.AccessorID,
@@ -1670,7 +1670,7 @@ func TestACLEndpoint_TokenList(t *testing.T) {
 		require.NoError(t, err)
 
 		tokens := []string{
-			masterTokenAccessorID,
+			initialManagementTokenAccessorID,
 			structs.ACLTokenAnonymousID,
 			readOnlyToken.AccessorID,
 			t1.AccessorID,
@@ -5035,8 +5035,8 @@ func TestACLEndpoint_Logout(t *testing.T) {
 
 	t.Run("you must provide a token", func(t *testing.T) {
 		req := structs.ACLLogoutRequest{
-			Datacenter: "dc1",
-			// WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			Datacenter:   "dc1",
+			WriteRequest: structs.WriteRequest{Token: ""},
 		}
 		req.Token = ""
 		var ignored bool
@@ -5239,7 +5239,7 @@ func TestValidateBindingRuleBindName(t *testing.T) {
 }
 
 // upsertTestToken creates a token for testing purposes
-func upsertTestTokenInEntMeta(codec rpc.ClientCodec, masterToken string, datacenter string,
+func upsertTestTokenInEntMeta(codec rpc.ClientCodec, initialManagementToken string, datacenter string,
 	tokenModificationFn func(token *structs.ACLToken), entMeta *structs.EnterpriseMeta) (*structs.ACLToken, error) {
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -5252,7 +5252,7 @@ func upsertTestTokenInEntMeta(codec rpc.ClientCodec, masterToken string, datacen
 			Policies:       nil,
 			EnterpriseMeta: *entMeta,
 		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	if tokenModificationFn != nil {
@@ -5274,19 +5274,19 @@ func upsertTestTokenInEntMeta(codec rpc.ClientCodec, masterToken string, datacen
 	return &out, nil
 }
 
-func upsertTestToken(codec rpc.ClientCodec, masterToken string, datacenter string,
+func upsertTestToken(codec rpc.ClientCodec, initialManagementToken string, datacenter string,
 	tokenModificationFn func(token *structs.ACLToken)) (*structs.ACLToken, error) {
-	return upsertTestTokenInEntMeta(codec, masterToken, datacenter,
+	return upsertTestTokenInEntMeta(codec, initialManagementToken, datacenter,
 		tokenModificationFn, structs.DefaultEnterpriseMetaInDefaultPartition())
 }
 
-func upsertTestTokenWithPolicyRulesInEntMeta(codec rpc.ClientCodec, masterToken string, datacenter string, rules string, entMeta *structs.EnterpriseMeta) (*structs.ACLToken, error) {
-	policy, err := upsertTestPolicyWithRulesInEntMeta(codec, masterToken, datacenter, rules, entMeta)
+func upsertTestTokenWithPolicyRulesInEntMeta(codec rpc.ClientCodec, initialManagementToken string, datacenter string, rules string, entMeta *structs.EnterpriseMeta) (*structs.ACLToken, error) {
+	policy, err := upsertTestPolicyWithRulesInEntMeta(codec, initialManagementToken, datacenter, rules, entMeta)
 	if err != nil {
 		return nil, err
 	}
 
-	token, err := upsertTestTokenInEntMeta(codec, masterToken, datacenter, func(token *structs.ACLToken) {
+	token, err := upsertTestTokenInEntMeta(codec, initialManagementToken, datacenter, func(token *structs.ACLToken) {
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: policy.ID}}
 	}, entMeta)
 	if err != nil {
@@ -5296,16 +5296,16 @@ func upsertTestTokenWithPolicyRulesInEntMeta(codec rpc.ClientCodec, masterToken 
 	return token, nil
 }
 
-func upsertTestTokenWithPolicyRules(codec rpc.ClientCodec, masterToken string, datacenter string, rules string) (*structs.ACLToken, error) {
-	return upsertTestTokenWithPolicyRulesInEntMeta(codec, masterToken, datacenter, rules, nil)
+func upsertTestTokenWithPolicyRules(codec rpc.ClientCodec, initialManagementToken string, datacenter string, rules string) (*structs.ACLToken, error) {
+	return upsertTestTokenWithPolicyRulesInEntMeta(codec, initialManagementToken, datacenter, rules, nil)
 }
 
-func retrieveTestTokenAccessorForSecret(codec rpc.ClientCodec, masterToken string, datacenter string, id string) (string, error) {
+func retrieveTestTokenAccessorForSecret(codec rpc.ClientCodec, initialManagementToken string, datacenter string, id string) (string, error) {
 	arg := structs.ACLTokenGetRequest{
 		TokenID:      id,
 		TokenIDType:  structs.ACLTokenSecret,
 		Datacenter:   datacenter,
-		QueryOptions: structs.QueryOptions{Token: masterToken},
+		QueryOptions: structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLTokenResponse
@@ -5324,12 +5324,12 @@ func retrieveTestTokenAccessorForSecret(codec rpc.ClientCodec, masterToken strin
 }
 
 // retrieveTestToken returns a policy for testing purposes
-func retrieveTestToken(codec rpc.ClientCodec, masterToken string, datacenter string, id string) (*structs.ACLTokenResponse, error) {
+func retrieveTestToken(codec rpc.ClientCodec, initialManagementToken string, datacenter string, id string) (*structs.ACLTokenResponse, error) {
 	arg := structs.ACLTokenGetRequest{
 		Datacenter:   datacenter,
 		TokenID:      id,
 		TokenIDType:  structs.ACLTokenAccessor,
-		QueryOptions: structs.QueryOptions{Token: masterToken},
+		QueryOptions: structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLTokenResponse
@@ -5343,11 +5343,11 @@ func retrieveTestToken(codec rpc.ClientCodec, masterToken string, datacenter str
 	return &out, nil
 }
 
-func deleteTestToken(codec rpc.ClientCodec, masterToken string, datacenter string, tokenAccessor string) error {
+func deleteTestToken(codec rpc.ClientCodec, initialManagementToken string, datacenter string, tokenAccessor string) error {
 	arg := structs.ACLTokenDeleteRequest{
 		Datacenter:   datacenter,
 		TokenID:      tokenAccessor,
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	var ignored string
@@ -5355,11 +5355,11 @@ func deleteTestToken(codec rpc.ClientCodec, masterToken string, datacenter strin
 	return err
 }
 
-func deleteTestPolicy(codec rpc.ClientCodec, masterToken string, datacenter string, policyID string) error {
+func deleteTestPolicy(codec rpc.ClientCodec, initialManagementToken string, datacenter string, policyID string) error {
 	arg := structs.ACLPolicyDeleteRequest{
 		Datacenter:   datacenter,
 		PolicyID:     policyID,
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	var ignored string
@@ -5367,7 +5367,7 @@ func deleteTestPolicy(codec rpc.ClientCodec, masterToken string, datacenter stri
 	return err
 }
 
-func upsertTestCustomizedPolicy(codec rpc.ClientCodec, masterToken string, datacenter string, policyModificationFn func(policy *structs.ACLPolicy)) (*structs.ACLPolicy, error) {
+func upsertTestCustomizedPolicy(codec rpc.ClientCodec, initialManagementToken string, datacenter string, policyModificationFn func(policy *structs.ACLPolicy)) (*structs.ACLPolicy, error) {
 	// Make sure test policies can't collide
 	policyUnq, err := uuid.GenerateUUID()
 	if err != nil {
@@ -5379,7 +5379,7 @@ func upsertTestCustomizedPolicy(codec rpc.ClientCodec, masterToken string, datac
 		Policy: structs.ACLPolicy{
 			Name: fmt.Sprintf("test-policy-%s", policyUnq),
 		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	if policyModificationFn != nil {
@@ -5402,16 +5402,16 @@ func upsertTestCustomizedPolicy(codec rpc.ClientCodec, masterToken string, datac
 }
 
 // upsertTestPolicy creates a policy for testing purposes
-func upsertTestPolicy(codec rpc.ClientCodec, masterToken string, datacenter string) (*structs.ACLPolicy, error) {
-	return upsertTestPolicyWithRules(codec, masterToken, datacenter, "")
+func upsertTestPolicy(codec rpc.ClientCodec, initialManagementToken string, datacenter string) (*structs.ACLPolicy, error) {
+	return upsertTestPolicyWithRules(codec, initialManagementToken, datacenter, "")
 }
 
-func upsertTestPolicyWithRules(codec rpc.ClientCodec, masterToken string, datacenter string, rules string) (*structs.ACLPolicy, error) {
-	return upsertTestPolicyWithRulesInEntMeta(codec, masterToken, datacenter, rules, structs.DefaultEnterpriseMetaInDefaultPartition())
+func upsertTestPolicyWithRules(codec rpc.ClientCodec, initialManagementToken string, datacenter string, rules string) (*structs.ACLPolicy, error) {
+	return upsertTestPolicyWithRulesInEntMeta(codec, initialManagementToken, datacenter, rules, structs.DefaultEnterpriseMetaInDefaultPartition())
 }
 
-func upsertTestPolicyWithRulesInEntMeta(codec rpc.ClientCodec, masterToken string, datacenter string, rules string, entMeta *structs.EnterpriseMeta) (*structs.ACLPolicy, error) {
-	return upsertTestCustomizedPolicy(codec, masterToken, datacenter, func(policy *structs.ACLPolicy) {
+func upsertTestPolicyWithRulesInEntMeta(codec rpc.ClientCodec, initialManagementToken string, datacenter string, rules string, entMeta *structs.EnterpriseMeta) (*structs.ACLPolicy, error) {
+	return upsertTestCustomizedPolicy(codec, initialManagementToken, datacenter, func(policy *structs.ACLPolicy) {
 		if entMeta == nil {
 			entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 		}
@@ -5421,11 +5421,11 @@ func upsertTestPolicyWithRulesInEntMeta(codec rpc.ClientCodec, masterToken strin
 }
 
 // retrieveTestPolicy returns a policy for testing purposes
-func retrieveTestPolicy(codec rpc.ClientCodec, masterToken string, datacenter string, id string) (*structs.ACLPolicyResponse, error) {
+func retrieveTestPolicy(codec rpc.ClientCodec, initialManagementToken string, datacenter string, id string) (*structs.ACLPolicyResponse, error) {
 	arg := structs.ACLPolicyGetRequest{
 		Datacenter:   datacenter,
 		PolicyID:     id,
-		QueryOptions: structs.QueryOptions{Token: masterToken},
+		QueryOptions: structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLPolicyResponse
@@ -5439,11 +5439,11 @@ func retrieveTestPolicy(codec rpc.ClientCodec, masterToken string, datacenter st
 	return &out, nil
 }
 
-func deleteTestRole(codec rpc.ClientCodec, masterToken string, datacenter string, roleID string) error {
+func deleteTestRole(codec rpc.ClientCodec, initialManagementToken string, datacenter string, roleID string) error {
 	arg := structs.ACLRoleDeleteRequest{
 		Datacenter:   datacenter,
 		RoleID:       roleID,
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	var ignored string
@@ -5451,8 +5451,8 @@ func deleteTestRole(codec rpc.ClientCodec, masterToken string, datacenter string
 	return err
 }
 
-func deleteTestRoleByName(codec rpc.ClientCodec, masterToken string, datacenter string, roleName string) error {
-	resp, err := retrieveTestRoleByName(codec, masterToken, datacenter, roleName)
+func deleteTestRoleByName(codec rpc.ClientCodec, initialManagementToken string, datacenter string, roleName string) error {
+	resp, err := retrieveTestRoleByName(codec, initialManagementToken, datacenter, roleName)
 	if err != nil {
 		return err
 	}
@@ -5460,15 +5460,15 @@ func deleteTestRoleByName(codec rpc.ClientCodec, masterToken string, datacenter 
 		return nil
 	}
 
-	return deleteTestRole(codec, masterToken, datacenter, resp.Role.ID)
+	return deleteTestRole(codec, initialManagementToken, datacenter, resp.Role.ID)
 }
 
 // upsertTestRole creates a role for testing purposes
-func upsertTestRole(codec rpc.ClientCodec, masterToken string, datacenter string) (*structs.ACLRole, error) {
-	return upsertTestCustomizedRole(codec, masterToken, datacenter, nil)
+func upsertTestRole(codec rpc.ClientCodec, initialManagementToken string, datacenter string) (*structs.ACLRole, error) {
+	return upsertTestCustomizedRole(codec, initialManagementToken, datacenter, nil)
 }
 
-func upsertTestCustomizedRole(codec rpc.ClientCodec, masterToken string, datacenter string, modify func(role *structs.ACLRole)) (*structs.ACLRole, error) {
+func upsertTestCustomizedRole(codec rpc.ClientCodec, initialManagementToken string, datacenter string, modify func(role *structs.ACLRole)) (*structs.ACLRole, error) {
 	// Make sure test roles can't collide
 	roleUnq, err := uuid.GenerateUUID()
 	if err != nil {
@@ -5480,7 +5480,7 @@ func upsertTestCustomizedRole(codec rpc.ClientCodec, masterToken string, datacen
 		Role: structs.ACLRole{
 			Name: fmt.Sprintf("test-role-%s", roleUnq),
 		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	if modify != nil {
@@ -5502,11 +5502,11 @@ func upsertTestCustomizedRole(codec rpc.ClientCodec, masterToken string, datacen
 	return &out, nil
 }
 
-func retrieveTestRole(codec rpc.ClientCodec, masterToken string, datacenter string, id string) (*structs.ACLRoleResponse, error) {
+func retrieveTestRole(codec rpc.ClientCodec, initialManagementToken string, datacenter string, id string) (*structs.ACLRoleResponse, error) {
 	arg := structs.ACLRoleGetRequest{
 		Datacenter:   datacenter,
 		RoleID:       id,
-		QueryOptions: structs.QueryOptions{Token: masterToken},
+		QueryOptions: structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLRoleResponse
@@ -5520,11 +5520,11 @@ func retrieveTestRole(codec rpc.ClientCodec, masterToken string, datacenter stri
 	return &out, nil
 }
 
-func retrieveTestRoleByName(codec rpc.ClientCodec, masterToken string, datacenter string, name string) (*structs.ACLRoleResponse, error) {
+func retrieveTestRoleByName(codec rpc.ClientCodec, initialManagementToken string, datacenter string, name string) (*structs.ACLRoleResponse, error) {
 	arg := structs.ACLRoleGetRequest{
 		Datacenter:   datacenter,
 		RoleName:     name,
-		QueryOptions: structs.QueryOptions{Token: masterToken},
+		QueryOptions: structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLRoleResponse
@@ -5538,11 +5538,11 @@ func retrieveTestRoleByName(codec rpc.ClientCodec, masterToken string, datacente
 	return &out, nil
 }
 
-func deleteTestAuthMethod(codec rpc.ClientCodec, masterToken string, datacenter string, methodName string) error {
+func deleteTestAuthMethod(codec rpc.ClientCodec, initialManagementToken string, datacenter string, methodName string) error {
 	arg := structs.ACLAuthMethodDeleteRequest{
 		Datacenter:     datacenter,
 		AuthMethodName: methodName,
-		WriteRequest:   structs.WriteRequest{Token: masterToken},
+		WriteRequest:   structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	var ignored string
@@ -5550,10 +5550,10 @@ func deleteTestAuthMethod(codec rpc.ClientCodec, masterToken string, datacenter 
 	return err
 }
 func upsertTestAuthMethod(
-	codec rpc.ClientCodec, masterToken string, datacenter string,
+	codec rpc.ClientCodec, initialManagementToken string, datacenter string,
 	sessionID string,
 ) (*structs.ACLAuthMethod, error) {
-	return upsertTestCustomizedAuthMethod(codec, masterToken, datacenter, func(method *structs.ACLAuthMethod) {
+	return upsertTestCustomizedAuthMethod(codec, initialManagementToken, datacenter, func(method *structs.ACLAuthMethod) {
 		method.Config = map[string]interface{}{
 			"SessionID": sessionID,
 		}
@@ -5561,7 +5561,7 @@ func upsertTestAuthMethod(
 }
 
 func upsertTestCustomizedAuthMethod(
-	codec rpc.ClientCodec, masterToken string, datacenter string,
+	codec rpc.ClientCodec, initialManagementToken string, datacenter string,
 	modify func(method *structs.ACLAuthMethod),
 ) (*structs.ACLAuthMethod, error) {
 	name, err := uuid.GenerateUUID()
@@ -5575,7 +5575,7 @@ func upsertTestCustomizedAuthMethod(
 			Name: "test-method-" + name,
 			Type: "testing",
 		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	if modify != nil {
@@ -5593,7 +5593,7 @@ func upsertTestCustomizedAuthMethod(
 }
 
 func upsertTestKubernetesAuthMethod(
-	codec rpc.ClientCodec, masterToken string, datacenter string,
+	codec rpc.ClientCodec, initialManagementToken string, datacenter string,
 	caCert, kubeHost, kubeJWT string,
 ) (*structs.ACLAuthMethod, error) {
 	name, err := uuid.GenerateUUID()
@@ -5619,7 +5619,7 @@ func upsertTestKubernetesAuthMethod(
 				"ServiceAccountJWT": kubeJWT,
 			},
 		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	var out structs.ACLAuthMethod
@@ -5632,11 +5632,11 @@ func upsertTestKubernetesAuthMethod(
 	return &out, nil
 }
 
-func retrieveTestAuthMethod(codec rpc.ClientCodec, masterToken string, datacenter string, name string) (*structs.ACLAuthMethodResponse, error) {
+func retrieveTestAuthMethod(codec rpc.ClientCodec, initialManagementToken string, datacenter string, name string) (*structs.ACLAuthMethodResponse, error) {
 	arg := structs.ACLAuthMethodGetRequest{
 		Datacenter:     datacenter,
 		AuthMethodName: name,
-		QueryOptions:   structs.QueryOptions{Token: masterToken},
+		QueryOptions:   structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLAuthMethodResponse
@@ -5650,11 +5650,11 @@ func retrieveTestAuthMethod(codec rpc.ClientCodec, masterToken string, datacente
 	return &out, nil
 }
 
-func deleteTestBindingRule(codec rpc.ClientCodec, masterToken string, datacenter string, ruleID string) error {
+func deleteTestBindingRule(codec rpc.ClientCodec, initialManagementToken string, datacenter string, ruleID string) error {
 	arg := structs.ACLBindingRuleDeleteRequest{
 		Datacenter:    datacenter,
 		BindingRuleID: ruleID,
-		WriteRequest:  structs.WriteRequest{Token: masterToken},
+		WriteRequest:  structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	var ignored string
@@ -5664,14 +5664,14 @@ func deleteTestBindingRule(codec rpc.ClientCodec, masterToken string, datacenter
 
 func upsertTestBindingRule(
 	codec rpc.ClientCodec,
-	masterToken string,
+	initialManagementToken string,
 	datacenter string,
 	methodName string,
 	selector string,
 	bindType string,
 	bindName string,
 ) (*structs.ACLBindingRule, error) {
-	return upsertTestCustomizedBindingRule(codec, masterToken, datacenter, func(rule *structs.ACLBindingRule) {
+	return upsertTestCustomizedBindingRule(codec, initialManagementToken, datacenter, func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = methodName
 		rule.BindType = bindType
 		rule.BindName = bindName
@@ -5679,11 +5679,11 @@ func upsertTestBindingRule(
 	})
 }
 
-func upsertTestCustomizedBindingRule(codec rpc.ClientCodec, masterToken string, datacenter string, modify func(rule *structs.ACLBindingRule)) (*structs.ACLBindingRule, error) {
+func upsertTestCustomizedBindingRule(codec rpc.ClientCodec, initialManagementToken string, datacenter string, modify func(rule *structs.ACLBindingRule)) (*structs.ACLBindingRule, error) {
 	req := structs.ACLBindingRuleSetRequest{
 		Datacenter:   datacenter,
 		BindingRule:  structs.ACLBindingRule{},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	if modify != nil {
@@ -5700,11 +5700,11 @@ func upsertTestCustomizedBindingRule(codec rpc.ClientCodec, masterToken string, 
 	return &out, nil
 }
 
-func retrieveTestBindingRule(codec rpc.ClientCodec, masterToken string, datacenter string, ruleID string) (*structs.ACLBindingRuleResponse, error) {
+func retrieveTestBindingRule(codec rpc.ClientCodec, initialManagementToken string, datacenter string, ruleID string) (*structs.ACLBindingRuleResponse, error) {
 	arg := structs.ACLBindingRuleGetRequest{
 		Datacenter:    datacenter,
 		BindingRuleID: ruleID,
-		QueryOptions:  structs.QueryOptions{Token: masterToken},
+		QueryOptions:  structs.QueryOptions{Token: initialManagementToken},
 	}
 
 	var out structs.ACLBindingRuleResponse

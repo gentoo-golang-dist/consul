@@ -1916,7 +1916,7 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenList", &req, &resp)
 		require.NoError(t, err)
-		// 7 from namespace foo, 1 delegate acl mgr, 2 in default that we created + master + anon
+		// 7 from namespace foo, 1 delegate acl mgr, 2 in default that we created + initial management + anon
 		require.Len(t, resp.Tokens, 10)
 	})
 
@@ -6587,11 +6587,11 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 	})
 }
 
-func setupOIDC(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
-	return setupOIDCInPartition(t, codec, masterToken, datacenter, "")
+func setupOIDC(t *testing.T, codec rpc.ClientCodec, initialManagementToken string, datacenter string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
+	return setupOIDCInPartition(t, codec, initialManagementToken, datacenter, "")
 }
 
-func setupOIDCInPartition(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
+func setupOIDCInPartition(t *testing.T, codec rpc.ClientCodec, initialManagementToken string, datacenter string, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
 	// spin up a fake oidc server
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")

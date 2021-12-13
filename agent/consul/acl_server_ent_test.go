@@ -252,6 +252,6 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer(TestDefaultInitialManagementToken)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); err != nil {
-		t.Fatalf("master token identity should be allowed if no MSP tokens are configured")
+		t.Fatalf("initial management token identity should be allowed if no MSP tokens are configured")
 	}
 }

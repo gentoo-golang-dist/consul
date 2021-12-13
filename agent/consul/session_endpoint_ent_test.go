@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -17,8 +20,6 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSession_ApplyGet_Namespaced(t *testing.T) {
@@ -807,12 +808,12 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+	initialManagementToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
 
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLInitialManagementToken = masterToken
+		c.ACLInitialManagementToken = initialManagementToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 
@@ -823,13 +824,13 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 
 	defer codec.Close()
 
-	testrpc.WaitForLeader(t, srv.RPC, "dc1", testrpc.WithToken(masterToken))
+	testrpc.WaitForLeader(t, srv.RPC, "dc1", testrpc.WithToken(initialManagementToken))
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	_, err := upsertTestCustomizedNamespace(codec, initialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, initialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},

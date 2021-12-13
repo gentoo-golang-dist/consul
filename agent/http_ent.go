@@ -305,7 +305,7 @@ func (s *HTTPHandlers) getAuditAuth(secretID string) event.Auth {
 		auth.Description = "Managed Service Provider Token"
 	case *structs.AgentMasterTokenIdentity:
 		auth.AccessorID = ""
-		auth.Description = "Agent Master Token"
+		auth.Description = "Agent Recovery Token"
 	default:
 	}
 	return auth

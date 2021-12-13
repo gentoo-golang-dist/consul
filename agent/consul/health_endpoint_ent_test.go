@@ -104,12 +104,12 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+	initialManagementToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
 
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLInitialManagementToken = masterToken
+		c.ACLInitialManagementToken = initialManagementToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 
@@ -123,10 +123,10 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 	testrpc.WaitForLeader(t, srv.RPC, "dc1")
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	_, err := upsertTestCustomizedNamespace(codec, initialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, initialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},
@@ -137,13 +137,13 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 	nodeName := uniqueNodeName(t.Name())
 	nodeID := types.NodeID("9134c3bc-fffa-409a-a29f-09528ceb8220")
 
-	// register a node with the masterToken
+	// register a node with the initial managaement token
 	nodeRegistration := structs.RegisterRequest{
 		Datacenter:   "dc1",
 		ID:           nodeID,
 		Node:         nodeName,
 		Address:      "127.0.0.1",
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 	var out struct{}
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &nodeRegistration, &out))

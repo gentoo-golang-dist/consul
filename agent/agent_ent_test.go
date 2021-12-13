@@ -180,7 +180,7 @@ func TestAgent_MissingLicensing(t *testing.T) {
 			acl {
 			   enabled = true
 				tokens {
-					master = "0551863d-0918-4f36-943f-beede979f876"
+					initial_management = "0551863d-0918-4f36-943f-beede979f876"
 					agent = "0551863d-0918-4f36-943f-beede979f876"
 				}
 			}

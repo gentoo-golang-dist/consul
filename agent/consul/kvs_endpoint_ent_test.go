@@ -8,14 +8,15 @@ import (
 	"testing"
 	"time"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestKVS_Apply_Namespaced(t *testing.T) {
@@ -963,12 +964,12 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+	initialManagementToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
 
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLInitialManagementToken = masterToken
+		c.ACLInitialManagementToken = initialManagementToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 
@@ -982,10 +983,10 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 	testrpc.WaitForLeader(t, srv.RPC, "dc1")
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	_, err := upsertTestCustomizedNamespace(codec, initialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, initialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},
@@ -1804,12 +1805,12 @@ func TestKVS_Enterprise_InferPartition(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+	initialManagementToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
 
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLInitialManagementToken = masterToken
+		c.ACLInitialManagementToken = initialManagementToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 
@@ -1835,7 +1836,7 @@ partition "east" {
 `
 
 	eastMeta := structs.EnterpriseMeta{Partition: "east"}
-	eastToken, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, masterToken, "dc1", testAPRule, &eastMeta)
+	eastToken, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, initialManagementToken, "dc1", testAPRule, &eastMeta)
 	require.NoError(t, err)
 
 	t.Run("Apply", func(t *testing.T) {

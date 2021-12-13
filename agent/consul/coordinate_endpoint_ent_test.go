@@ -88,7 +88,7 @@ func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 	}
 	tcs := []testcase{
 		{
-			name:       "master token succeeds",
+			name:       "initial management token succeeds",
 			targetNode: "node1",
 			token:      TestDefaultInitialManagementToken,
 			deny:       false,
