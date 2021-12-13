@@ -929,7 +929,6 @@ jobs:
   oss-merge:
     docker:
       - image: *GOLANG_IMAGE
-    working_directory: /go/src/github.com/hashicorp/consul
     environment:
       <<: *ENVIRONMENT
     steps:
