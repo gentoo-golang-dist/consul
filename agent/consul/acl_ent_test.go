@@ -2579,7 +2579,7 @@ func TestACLResolver_AgentRecovery_Partitions(t *testing.T) {
 	require.NotNil(t, ident)
 	require.Equal(t, "agent-recovery:foo", ident.ID())
 	require.NotNil(t, authz)
-	require.Equal(t, r.agentMasterAuthz, authz)
+	require.Equal(t, r.agentRecoveryAuthz, authz)
 
 	t.Run("not authorized in the default partition", func(t *testing.T) {
 		require.Equal(t, acl.Deny, authz.AgentWrite("foo", nil))
