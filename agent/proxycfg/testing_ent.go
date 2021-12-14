@@ -236,6 +236,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 
 	// no entries implies we'll get a default chain
 	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", nil)
+	upstreams := structs.TestUpstreams_Enterprise(t)
 
 	return &ConfigSnapshot{
 		Locality: GatewayKey{Datacenter: "dc1", Partition: acl.DefaultPartitionName},
@@ -252,22 +253,23 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 			Config: map[string]interface{}{
 				"foo": "bar",
 			},
-			Upstreams: structs.TestUpstreams_Enterprise(t),
+			Upstreams: upstreams,
 		},
 		Roots: roots,
 		ConnectProxy: configSnapshotConnectProxy{
 			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
-				Leaf: leaf,
+				Leaf:           leaf,
+				UpstreamConfig: upstreams.ToMap(),
 				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-					"bar/db": dbChain,
+					"default/bar/db": dbChain,
 				},
 				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"bar/db": {
+					"default/bar/db": {
 						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 					},
 				},
 				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"bar/db": {
+					"default/bar/db": {
 						"db.bar.default.dc1": TestGatewayNode_Enterprise(t, "default"),
 					},
 				},
