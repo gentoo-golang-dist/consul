@@ -85,7 +85,7 @@ func TestAgent_Services(t *testing.T) {
 	srv1 := &structs.NodeService{
 		ID:      "mysql",
 		Service: "mysql",
-		Tags:    []string{"master"},
+		Tags:    []string{"primary"},
 		Meta: map[string]string{
 			"foo": "bar",
 		},
@@ -120,7 +120,7 @@ func TestAgent_ServicesFiltered(t *testing.T) {
 	srv1 := &structs.NodeService{
 		ID:      "mysql",
 		Service: "mysql",
-		Tags:    []string{"master"},
+		Tags:    []string{"primary"},
 		Meta: map[string]string{
 			"foo": "bar",
 		},
@@ -3268,7 +3268,7 @@ func testAgent_RegisterService(t *testing.T, extraHCL string) {
 	args := &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Check: structs.CheckType{
 			TTL: 15 * time.Second,
@@ -3355,7 +3355,7 @@ func testAgent_RegisterService_ReRegister(t *testing.T, extraHCL string) {
 	args := &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Checks: []*structs.CheckType{
 			{
@@ -3380,7 +3380,7 @@ func testAgent_RegisterService_ReRegister(t *testing.T, extraHCL string) {
 	args = &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Checks: []*structs.CheckType{
 			{
@@ -3436,7 +3436,7 @@ func testAgent_RegisterService_ReRegister_ReplaceExistingChecks(t *testing.T, ex
 	args := &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Checks: []*structs.CheckType{
 			{
@@ -3462,7 +3462,7 @@ func testAgent_RegisterService_ReRegister_ReplaceExistingChecks(t *testing.T, ex
 	args = &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Checks: []*structs.CheckType{
 			{
@@ -3742,7 +3742,7 @@ func testAgent_RegisterService_ACLDeny(t *testing.T, extraHCL string) {
 
 	args := &structs.ServiceDefinition{
 		Name: "test",
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Check: structs.CheckType{
 			TTL: 15 * time.Second,
@@ -4590,7 +4590,7 @@ func testAgent_RegisterService_ScriptCheck_ExecDisable(t *testing.T, extraHCL st
 	args := &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Check: structs.CheckType{
 			Name:       "test-check",
@@ -4642,7 +4642,7 @@ func testAgent_RegisterService_ScriptCheck_ExecRemoteDisable(t *testing.T, extra
 	args := &structs.ServiceDefinition{
 		Name: "test",
 		Meta: map[string]string{"hello": "world"},
-		Tags: []string{"master"},
+		Tags: []string{"primary"},
 		Port: 8000,
 		Check: structs.CheckType{
 			Name:       "test-check",

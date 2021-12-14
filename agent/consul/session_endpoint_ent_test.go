@@ -51,7 +51,7 @@ func TestSession_ApplyGet_Namespaced(t *testing.T) {
 		Address:    "127.0.0.1",
 		Service: &structs.NodeService{
 			Service:        "db",
-			Tags:           []string{"master"},
+			Tags:           []string{"primary"},
 			Port:           8000,
 			EnterpriseMeta: entMeta,
 		},
