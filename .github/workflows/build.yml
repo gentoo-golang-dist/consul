@@ -3,7 +3,9 @@ name: build
 on:
   push:
     # Sequence of patterns matched against refs/heads
-    branches: [ main ]
+    branches: [ 
+      "main"
+    ]
 
 env:
   PKG_NAME: consul
@@ -22,11 +24,9 @@ jobs:
         id: get-product-version
         run: |
           CONSUL_VERSION=$(build-support/scripts/version.sh -r)
-
           ## TODO: This assumes `make version` outputs 1.1.1+ent-prerel
           IFS="+" read VERSION _other <<< "$CONSUL_VERSION"
           IFS="-" read _other PREREL_VERSION <<< "$CONSUL_VERSION"
-
           ## TODO: this assumes `version.sh` outputs in the expected ordering of
           ##       [version]+ent{-prerelease}  If we need to transition to
           ##       [version]{-prerelease}+ent before then, we'll need to add
@@ -200,10 +200,16 @@ jobs:
     runs-on: macos
     strategy:
       matrix:
+<<<<<<< HEAD
         include:
           - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
           - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
           - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+=======
+        goos: [ darwin ]
+        goarch: [ "amd64", "arm64" ]
+        go: [ "1.17.5" ]
+>>>>>>> 26c7d19913
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
