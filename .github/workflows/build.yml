@@ -10,7 +10,7 @@ env:
 
 jobs:
   get-product-version:
-    runs-on: linux
+    runs-on: ubuntu-latest
     outputs:
       product-version: ${{ steps.get-product-version.outputs.product-version }}
       pre-version: ${{ steps.get-product-version.outputs.pre-version }}
@@ -41,7 +41,7 @@ jobs:
 
   generate-metadata-file:
     needs: get-product-version
-    runs-on: linux
+    runs-on: ubuntu-latest
     outputs:
       filepath: ${{ steps.generate-metadata-file.outputs.filepath }}
     steps:
@@ -61,7 +61,7 @@ jobs:
 
   build:
     needs: get-product-version
-    runs-on: linux
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
@@ -273,7 +273,7 @@ jobs:
     needs:
       - get-product-version
       - build
-    runs-on: linux
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         arch: ["arm", "arm64", "386", "amd64"]
