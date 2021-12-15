@@ -200,16 +200,10 @@ jobs:
     runs-on: macos
     strategy:
       matrix:
-<<<<<<< HEAD
         include:
           - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
           - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
           - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-=======
-        goos: [ darwin ]
-        goarch: [ "amd64", "arm64" ]
-        go: [ "1.17.5" ]
->>>>>>> 26c7d19913
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
