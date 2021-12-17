@@ -65,18 +65,18 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent", variant: "ent"}
+          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent"}
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.variant }} build
+    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
     steps:
       - uses: actions/checkout@v2
 
@@ -118,11 +118,6 @@ jobs:
       - name: Build static-assets
         run: make static-assets
 
-      - name: Set variant version
-        run: |
-          version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=${version//\+ent/\+${{ matrix.variant }}}" >> $GITHUB_ENV
-
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
@@ -133,15 +128,15 @@ jobs:
           mkdir dist out
           [ "${{ matrix.goarch }}" == "arm" ] && export GOARM=5
           go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          zip -r -j out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
       - name: Package
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
+        if: ${{ matrix.goos == 'linux' }}
         uses: hashicorp/actions-packaging-linux@v1
         with:
           name: ${{ github.event.repository.name }}
@@ -160,19 +155,19 @@ jobs:
           postremove: ".release/linux/postremove"
 
       - name: Set Package Names
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
+        if: ${{ matrix.goos == 'linux' }}
         run: |
           echo "RPM_PACKAGE=$(basename out/*.rpm)" >> $GITHUB_ENV
           echo "DEB_PACKAGE=$(basename out/*.deb)" >> $GITHUB_ENV
 
       - uses: actions/upload-artifact@v2
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
+        if: ${{ matrix.goos == 'linux' }}
         with:
           name: ${{ env.RPM_PACKAGE }}
           path: out/${{ env.RPM_PACKAGE }}
 
       - uses: actions/upload-artifact@v2
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
+        if: ${{ matrix.goos == 'linux' }}
         with:
           name: ${{ env.DEB_PACKAGE }}
           path: out/${{ env.DEB_PACKAGE }}
@@ -229,11 +224,6 @@ jobs:
       - name: Build static-assets
         run: make static-assets
 
-      - name: Set variant version
-        run: |
-          version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=${version//+ent/+${{ matrix.variant }}}" >> $GITHUB_ENV
-
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
@@ -242,12 +232,12 @@ jobs:
         run: |
           mkdir dist out
           go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          zip -r -j out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
   build-docker:
     name: Docker ${{ matrix.arch }} build
