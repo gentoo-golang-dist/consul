@@ -1313,7 +1313,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusNotFound,
-			expectErr:  `Unknown service "default/default/web"`,
+			expectErr:  `Unknown service ID "default/default/web"`,
 		},
 		{
 			name:       "default agent in foo namespace with master token",
@@ -1988,6 +1988,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 		})
 	}
 }
+
 func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -2183,7 +2184,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			id:         "node:health",
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
-			expectErr:  `Unknown check "default/foo/node:health"`, // TODO: Provide more accurate error
+			expectErr:  `Unknown check ID "default/foo/node:health"`, // TODO: Provide more accurate error
 		},
 		{
 			name:       "ap1 agent with master token can deregister ap1 node check",
@@ -2409,7 +2410,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
-			expectErr:  `Unknown check "default/default/web:health"`,
+			expectErr:  `Unknown check ID "default/default/web:health"`,
 		},
 		{
 			name:       "default agent with bar token in foo namespace",
@@ -2425,7 +2426,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			ns:         "bar",
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
-			expectErr:  `Unknown check "default/bar/web:health"`,
+			expectErr:  `Unknown check ID "default/bar/web:health"`,
 		},
 		{
 			name:       "default agent with foo token in foo namespace",
@@ -2447,7 +2448,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusInternalServerError,
-			expectErr:  `Unknown check "ap1/default/web:health"`, // default agent did not register the check
+			expectErr:  `Unknown check ID "ap1/default/web:health"`, // default agent did not register the check
 		},
 		{
 			name:       "ap1 agent with ap1 token in ap1",
