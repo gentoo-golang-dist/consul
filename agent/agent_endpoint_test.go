@@ -660,9 +660,9 @@ func TestAgent_Service(t *testing.T) {
 			wantResp: &updatedResponse,
 		},
 		{
-			name:     "err: non-existent proxy",
-			url:      "/v1/agent/service/nope",
-			wantCode: 404,
+			name:    "err: non-existent proxy",
+			url:     "/v1/agent/service/nope",
+			wantErr: fmt.Sprintf("unknown service ID: %s", structs.NewServiceID("nope", nil)),
 		},
 		{
 			name: "err: bad ACL for service",
@@ -3786,9 +3786,6 @@ func testAgent_RegisterService_InvalidAddress(t *testing.T, extraHCL string) {
 			if got, want := resp.Code, 400; got != want {
 				t.Fatalf("got code %d want %d", got, want)
 			}
-			if got, want := resp.Body.String(), "Invalid service address"; got != want {
-				t.Fatalf("got body %q want %q", got, want)
-			}
 		})
 	}
 }
@@ -4753,7 +4750,8 @@ func TestAgent_ServiceMaintenance_BadRequest(t *testing.T) {
 		resp := httptest.NewRecorder()
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, 404, resp.Code)
-		require.Contains(t, resp.Body.String(), `Unknown service`)
+		sid := structs.NewServiceID("_nope_", nil)
+		require.Contains(t, resp.Body.String(), fmt.Sprintf(`Unknown service ID %q`, sid))
 	})
 }
 
