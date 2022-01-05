@@ -10,8 +10,8 @@ import (
 )
 
 func (s *HTTPHandlers) UIOIDCAuthMethods(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if s.checkACLDisabled(resp, req) {
-		return nil, nil
+	if s.checkACLDisabled() {
+		return nil, aclDisabled
 	}
 
 	args := structs.DCSpecificRequest{}
