@@ -7,10 +7,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/testrpc"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 // This is a beast of a test, but the setup is so extensive it makes sense to
@@ -23,7 +24,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 
 	t.Parallel()
 
-	dir, srv := testServerWithConfig(t, nil)
+	dir, srv := testServerWithConfig(t)
 	defer os.RemoveAll(dir)
 	defer srv.Shutdown()
 	codec := rpcClient(t, srv)

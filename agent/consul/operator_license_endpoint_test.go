@@ -12,15 +12,16 @@ package consul
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent/licensemanager"
-	"github.com/hashicorp/consul/agent/structs"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 	"gotest.tools/v3/env"
+
+	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestLicenseGetSigned_ACLsDisabled(t *testing.T) {
-	_, srv := testServerWithConfig(t, nil)
+	_, srv := testServerWithConfig(t)
 	codec := rpcClient(t, srv)
 	t.Cleanup(func() { codec.Close() })
 
