@@ -244,10 +244,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 		stage0 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
-				rootsWatchID:                    genVerifyRootsWatch("dc1"),
-				leafWatchID:                     genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
-				intentionsWatchID:               genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
-				"upstream:prepared_query:query": genVerifyPreparedQueryWatch("query", "dc1"),
+				rootsWatchID:      genVerifyRootsWatch("dc1"),
+				leafWatchID:       genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
+				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
+				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
 				"discovery-chain:default/bar/api": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api",
 					EvaluateInDatacenter: "dc1",
@@ -690,7 +690,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Len(t, snap.ConnectProxy.UpstreamConfig, 1)
 
 						wc := structs.NewServiceName(structs.WildcardSpecifier, structs.WildcardEnterpriseMetaInDefaultPartition())
-						require.Contains(t, snap.ConnectProxy.UpstreamConfig, wc.String())
+						wcUID := NewUpstreamIDFromServiceName(wc)
+						require.Contains(t, snap.ConnectProxy.UpstreamConfig, wcUID)
 					},
 				},
 				// Valid snapshot after roots, leaf, and intentions
@@ -759,16 +760,17 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 							Partition: "ap1",
 							Namespace: "default",
 						})
-						require.Equal(t, map[string]struct{}{dbAp1.String(): {}}, snap.ConnectProxy.IntentionUpstreams)
+						dbAp1UID := NewUpstreamIDFromServiceName(dbAp1)
+						require.Equal(t, map[UpstreamID]struct{}{dbAp1UID: {}}, snap.ConnectProxy.IntentionUpstreams)
 
 						// Should start watch for db's chain
-						require.Contains(t, snap.ConnectProxy.WatchedDiscoveryChains, "ap1/default/db")
+						require.Contains(t, snap.ConnectProxy.WatchedDiscoveryChains, UID("ap1/default/db"))
 
 						// Should not have results yet
 						require.Empty(t, snap.ConnectProxy.DiscoveryChain)
 
 						require.Len(t, snap.ConnectProxy.UpstreamConfig, 2)
-						cfg, ok := snap.ConnectProxy.UpstreamConfig["ap1/default/db"]
+						cfg, ok := snap.ConnectProxy.UpstreamConfig[UID("ap1/default/db")]
 						require.True(t, ok)
 
 						// Upstream config should have been inherited from defaults under wildcard key
@@ -799,7 +801,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.ConnectProxy.WatchedUpstreams, 1)
-						require.Len(t, snap.ConnectProxy.WatchedUpstreams["ap1/default/db"], 1)
+						require.Len(t, snap.ConnectProxy.WatchedUpstreams[UID("ap1/default/db")], 1)
 					},
 				},
 				{
@@ -865,10 +867,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 1)
-						require.Contains(t, snap.ConnectProxy.WatchedUpstreamEndpoints, "ap1/default/db")
-						require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints["ap1/default/db"], 1)
-						require.Contains(t, snap.ConnectProxy.WatchedUpstreamEndpoints["ap1/default/db"], "db.default.ap1.dc1")
-						require.Equal(t, snap.ConnectProxy.WatchedUpstreamEndpoints["ap1/default/db"]["db.default.ap1.dc1"],
+						require.Contains(t, snap.ConnectProxy.WatchedUpstreamEndpoints, UID("ap1/default/db"))
+						require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints[UID("ap1/default/db")], 1)
+						require.Contains(t, snap.ConnectProxy.WatchedUpstreamEndpoints[UID("ap1/default/db")], "db.default.ap1.dc1")
+						require.Equal(t, snap.ConnectProxy.WatchedUpstreamEndpoints[UID("ap1/default/db")]["db.default.ap1.dc1"],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{
@@ -919,8 +921,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 								},
 							},
 						)
-						require.Equal(t, snap.ConnectProxy.PassthroughUpstreams, map[string]ServicePassthroughAddrs{
-							"ap1/default/db": {
+						require.Equal(t, snap.ConnectProxy.PassthroughUpstreams, map[UpstreamID]ServicePassthroughAddrs{
+							UID("ap1/default/db"): {
 								SNI: connect.ServiceSNI("db", "", "default", "ap1", snap.Datacenter, snap.Roots.TrustDomain),
 								SpiffeID: connect.SpiffeIDService{
 									Host:       snap.Roots.TrustDomain,
@@ -970,12 +972,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.ConnectProxy.WatchedUpstreams, 1)
-						require.Len(t, snap.ConnectProxy.WatchedUpstreams["ap1/default/db"], 2)
+						require.Len(t, snap.ConnectProxy.WatchedUpstreams[UID("ap1/default/db")], 2)
 
 						// In transparent mode we watch the upstream's endpoints even if the upstream is not a target of its chain.
 						// This will happen in cases like redirects.
-						require.Contains(t, snap.ConnectProxy.WatchedUpstreams["ap1/default/db"], "db.default.ap1.dc1")
-						require.Contains(t, snap.ConnectProxy.WatchedUpstreams["ap1/default/db"], "mysql.default.ap1.dc1")
+						require.Contains(t, snap.ConnectProxy.WatchedUpstreams[UID("ap1/default/db")], "db.default.ap1.dc1")
+						require.Contains(t, snap.ConnectProxy.WatchedUpstreams[UID("ap1/default/db")], "mysql.default.ap1.dc1")
 					},
 				},
 				// Empty list of upstreams should clean everything up
@@ -1558,7 +1560,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.True(t, snap.Valid(), "gateway with service list is valid")
 						require.Len(t, snap.IngressGateway.WatchedDiscoveryChains, 2)
 						for _, u := range upstreams {
-							require.Contains(t, snap.IngressGateway.WatchedDiscoveryChains, u.Identifier())
+							require.Contains(t, snap.IngressGateway.WatchedDiscoveryChains, NewUpstreamID(&u))
 						}
 					},
 				},
@@ -1610,8 +1612,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.IngressGateway.WatchedUpstreams, 2)
-						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "ap2/baz/db")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreams, "ap1/bar/db")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreams, UID("ap2/baz/db"))
+						require.Contains(t, snap.IngressGateway.WatchedUpstreams, UID("ap1/bar/db"))
 					},
 				},
 				{
@@ -1661,11 +1663,11 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.Len(t, snap.IngressGateway.WatchedUpstreamEndpoints, 2)
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "ap2/baz/db")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, "ap1/bar/db")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap2/baz/db"], "db.baz.ap2.dc1")
-						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap1/bar/db"], "db.bar.ap1.dc1")
-						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap2/baz/db"]["db.baz.ap2.dc1"],
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, UID("ap2/baz/db"))
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints, UID("ap1/bar/db"))
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints[UID("ap2/baz/db")], "db.baz.ap2.dc1")
+						require.Contains(t, snap.IngressGateway.WatchedUpstreamEndpoints[UID("ap1/bar/db")], "db.bar.ap1.dc1")
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints[UID("ap2/baz/db")]["db.baz.ap2.dc1"],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{
@@ -1680,7 +1682,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 								},
 							},
 						)
-						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints["ap1/bar/db"]["db.bar.ap1.dc1"],
+						require.Equal(t, snap.IngressGateway.WatchedUpstreamEndpoints[UID("ap1/bar/db")]["db.bar.ap1.dc1"],
 							structs.CheckServiceNodes{
 								{
 									Node: &structs.Node{

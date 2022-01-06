@@ -69,7 +69,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 	}
 
 	upstreams := structs.TestUpstreams_Enterprise(t)
-	upstreamMap := upstreams.ToMap()
+	upstreamMap := UpstreamsToMap(upstreams)
 
 	webProxy := &structs.NodeService{
 		Kind:    structs.ServiceKindConnectProxy,
@@ -191,24 +191,24 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				ConnectProxy: configSnapshotConnectProxy{
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 						Leaf: leaf,
-						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-							"default/bar/db": dbDefaultChain(),
+						DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
+							UID("default/bar/db"): dbDefaultChain(),
 						},
-						WatchedDiscoveryChains: map[string]context.CancelFunc{},
+						WatchedDiscoveryChains: map[UpstreamID]context.CancelFunc{},
 						WatchedUpstreams:       nil, // Clone() clears this out
-						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"default/bar/db": {
+						WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+							UID("default/bar/db"): {
 								"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
-						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"default/bar/db": {},
+						WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+							UID("default/bar/db"): {},
 						},
 						UpstreamConfig:       upstreamMap,
-						PassthroughUpstreams: map[string]ServicePassthroughAddrs{},
+						PassthroughUpstreams: map[UpstreamID]ServicePassthroughAddrs{},
 					},
-					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
+					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
 					Intentions:             TestIntentions().Matches[0],
 					IntentionsSet:          true,
@@ -244,25 +244,25 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				ConnectProxy: configSnapshotConnectProxy{
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 						Leaf: leaf,
-						DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-							"default/bar/db": dbSplitChain(),
+						DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
+							UID("default/bar/db"): dbSplitChain(),
 						},
-						WatchedDiscoveryChains: map[string]context.CancelFunc{},
+						WatchedDiscoveryChains: map[UpstreamID]context.CancelFunc{},
 						WatchedUpstreams:       nil, // Clone() clears this out
-						WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"default/bar/db": {
+						WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+							UID("default/bar/db"): {
 								"v1.db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 								"v2.db.bar.default.dc1": TestUpstreamNodesAlternate_Enterprise(t, "default"),
 							},
 						},
 						WatchedGateways: nil, // Clone() clears this out
-						WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-							"default/bar/db": {},
+						WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+							UID("default/bar/db"): {},
 						},
 						UpstreamConfig:       upstreamMap,
-						PassthroughUpstreams: map[string]ServicePassthroughAddrs{},
+						PassthroughUpstreams: map[UpstreamID]ServicePassthroughAddrs{},
 					},
-					PreparedQueryEndpoints: map[string]structs.CheckServiceNodes{},
+					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
 					Intentions:             TestIntentions().Matches[0],
 					IntentionsSet:          true,
@@ -302,4 +302,9 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			)
 		})
 	}
+}
+
+// UID is just a convenience function to aid in writing tests less verbosely.
+func UID(input string) UpstreamID {
+	return UpstreamIDFromString(input)
 }
