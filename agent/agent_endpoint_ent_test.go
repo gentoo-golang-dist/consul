@@ -2183,7 +2183,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			id:         "node:health",
 			agent:      defaultAgent,
-			expectCode: http.StatusInternalServerError,
+			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown check ID "default/foo/node:health"`, // TODO: Provide more accurate error
 		},
 		{
@@ -2409,7 +2409,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			name:       "default agent with master token in defaulted partition and namespace",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
-			expectCode: http.StatusInternalServerError,
+			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown check ID "default/default/web:health"`,
 		},
 		{
@@ -2425,7 +2425,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			token:      webWriteBar.SecretID,
 			ns:         "bar",
 			agent:      defaultAgent,
-			expectCode: http.StatusInternalServerError,
+			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown check ID "default/bar/web:health"`,
 		},
 		{
@@ -2447,7 +2447,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
-			expectCode: http.StatusInternalServerError,
+			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown check ID "ap1/default/web:health"`, // default agent did not register the check
 		},
 		{
