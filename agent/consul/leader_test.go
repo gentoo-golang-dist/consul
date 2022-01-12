@@ -2262,7 +2262,7 @@ func TestLeader_EnableVirtualIPs(t *testing.T) {
 	_, node, err := state.NodeService("bar", "tgate1", nil)
 	require.NoError(t, err)
 	sn := structs.ServiceName{Name: "api"}
-	key := fmt.Sprintf("%s:%s", structs.TaggedAddressVirtualIP, sn.String())
+	key := structs.ServiceGatewayVirtualIPTag(sn)
 	require.Contains(t, node.TaggedAddresses, key)
 	require.Equal(t, node.TaggedAddresses[key].Address, "240.0.0.1")
 

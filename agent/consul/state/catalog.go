@@ -2978,7 +2978,7 @@ func getTermGatewayVirtualIPs(tx WriteTxn, services []structs.LinkedService, ent
 		if err != nil {
 			return nil, err
 		}
-		key := fmt.Sprintf("%s:%s", structs.TaggedAddressVirtualIP, sn.String())
+		key := structs.ServiceGatewayVirtualIPTag(sn)
 		addrs[key] = structs.ServiceAddress{Address: vip}
 	}
 
@@ -3003,7 +3003,7 @@ func updateTerminatingGatewayVirtualIPs(tx WriteTxn, idx uint64, conf *structs.T
 	if ok {
 		for _, s := range cfg.Services {
 			sn := structs.ServiceName{Name: s.Name, EnterpriseMeta: *entMeta}
-			key := fmt.Sprintf("%s:%s", structs.TaggedAddressVirtualIP, sn.String())
+			key := structs.ServiceGatewayVirtualIPTag(sn)
 			if _, ok := addrs[key]; !ok {
 				deletes = append(deletes, sn)
 			}

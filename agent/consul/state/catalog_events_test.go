@@ -1693,7 +1693,7 @@ func evServiceTermingGateway(name string) func(e *stream.Event) error {
 		csn.Service.Port = 22000
 
 		sn := structs.NewServiceName(name, &csn.Service.EnterpriseMeta)
-		key := fmt.Sprintf("%s:%s", structs.TaggedAddressVirtualIP, sn.String())
+		key := structs.ServiceGatewayVirtualIPTag(sn)
 		if name != "" && name != csn.Service.Service {
 			csn.Service.TaggedAddresses = map[string]structs.ServiceAddress{
 				key: {Address: "240.0.0.1"},
@@ -1714,7 +1714,7 @@ func evTerminatingGatewayVirtualIP(name, addr string) func(e *stream.Event) erro
 		csn := getPayloadCheckServiceNode(e.Payload)
 
 		sn := structs.NewServiceName(name, &csn.Service.EnterpriseMeta)
-		key := fmt.Sprintf("%s:%s", structs.TaggedAddressVirtualIP, sn.String())
+		key := structs.ServiceGatewayVirtualIPTag(sn)
 		csn.Service.TaggedAddresses = map[string]structs.ServiceAddress{
 			key: {Address: addr},
 		}
@@ -1732,7 +1732,7 @@ func evTerminatingGatewayVirtualIPs(names ...string) func(e *stream.Event) error
 		}
 		for i, name := range names {
 			sn := structs.NewServiceName(name, &csn.Service.EnterpriseMeta)
-			key := fmt.Sprintf("%s:%s", structs.TaggedAddressVirtualIP, sn.String())
+			key := structs.ServiceGatewayVirtualIPTag(sn)
 
 			csn.Service.TaggedAddresses[key] = structs.ServiceAddress{
 				Address: fmt.Sprintf("240.0.0.%d", i+1),
