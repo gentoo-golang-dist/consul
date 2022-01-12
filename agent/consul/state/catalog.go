@@ -2993,13 +2993,13 @@ func updateTerminatingGatewayVirtualIPs(tx WriteTxn, idx uint64, conf *structs.T
 		return err
 	}
 
-	// Find any deleted service entries.
-	_, c, err := configEntryTxn(tx, nil, conf.GetKind(), conf.GetName(), entMeta)
+	// Find any deleted service entries by comparing the new config entry to the existing one.
+	_, existing, err := configEntryTxn(tx, nil, conf.GetKind(), conf.GetName(), entMeta)
 	if err != nil {
 		return fmt.Errorf("failed to get config entry: %v", err)
 	}
 	var deletes []structs.ServiceName
-	cfg, ok := c.(*structs.TerminatingGatewayConfigEntry)
+	cfg, ok := existing.(*structs.TerminatingGatewayConfigEntry)
 	if ok {
 		for _, s := range cfg.Services {
 			sn := structs.ServiceName{Name: s.Name, EnterpriseMeta: *entMeta}

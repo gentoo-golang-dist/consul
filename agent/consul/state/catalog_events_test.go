@@ -1216,7 +1216,7 @@ func TestServiceHealthEventsFromChanges(t *testing.T) {
 		WantEvents: []stream.Event{
 			testServiceHealthEvent(t,
 				"tgate1",
-				evServiceTermingGateway("srv1"),
+				evServiceTermingGateway(""),
 				evTerminatingGatewayVirtualIPs("srv1", "srv2"),
 				evServiceIndex(setupIndex),
 				evServiceMutatedModifyIndex),
@@ -1278,7 +1278,7 @@ func TestServiceHealthEventsFromChanges(t *testing.T) {
 		WantEvents: []stream.Event{
 			testServiceHealthEvent(t,
 				"tgate1",
-				evServiceTermingGateway("srv1"),
+				evServiceTermingGateway(""),
 				evTerminatingGatewayVirtualIPs("srv1", "srv2"),
 				evServiceIndex(setupIndex),
 				evServiceMutatedModifyIndex),
@@ -1340,7 +1340,7 @@ func TestServiceHealthEventsFromChanges(t *testing.T) {
 		WantEvents: []stream.Event{
 			testServiceHealthEvent(t,
 				"tgate1",
-				evServiceTermingGateway("srv1"),
+				evServiceTermingGateway(""),
 				evTerminatingGatewayVirtualIP("srv2", "240.0.0.2"),
 				evServiceIndex(setupIndex),
 				evServiceMutatedModifyIndex),
@@ -1558,7 +1558,7 @@ func TestServiceHealthEventsFromChanges(t *testing.T) {
 		WantEvents: []stream.Event{
 			testServiceHealthDeregistrationEvent(t,
 				"tgate1",
-				evServiceTermingGateway("tgate1"),
+				evServiceTermingGateway(""),
 				evTerminatingGatewayVirtualIPs("srv1")),
 			testServiceHealthEvent(t,
 				"tgate1",
