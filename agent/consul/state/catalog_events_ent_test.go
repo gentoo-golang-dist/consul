@@ -275,16 +275,6 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				evServiceIndex(setupIndex),
 				evServiceMutatedModifyIndex,
 			),
-			testServiceHealthEvent(nil,
-				"tgate1",
-				evConnectTopic,
-				evServiceTermingGateway("srv2"),
-				evServiceNamespace("ns-tgate"),
-				evOverrideNamespace("ns2"),
-				evTerminatingGatewayVirtualIPs("srv1", "srv2"),
-				evServiceIndex(setupIndex),
-				evServiceMutatedModifyIndex,
-			),
 		},
 	})
 	run(t, eventsTestCase{
