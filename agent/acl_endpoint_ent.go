@@ -15,8 +15,8 @@ import (
 //
 // Request an authorization URL to start an OIDC login flow.
 func (s *HTTPHandlers) ACLOIDCAuthURL(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if s.checkACLDisabled(resp, req) {
-		return nil, nil
+	if s.checkACLDisabled() {
+		return nil, aclDisabled
 	}
 
 	args := &structs.ACLOIDCAuthURLRequest{
@@ -44,8 +44,8 @@ func (s *HTTPHandlers) ACLOIDCAuthURL(resp http.ResponseWriter, req *http.Reques
 //
 // Callback endpoint to complete an OIDC login.
 func (s *HTTPHandlers) ACLOIDCCallback(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if s.checkACLDisabled(resp, req) {
-		return nil, nil
+	if s.checkACLDisabled() {
+		return nil, aclDisabled
 	}
 
 	args := &structs.ACLOIDCCallbackRequest{

@@ -6,6 +6,7 @@ package consul
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"net/rpc"
 	"os"
@@ -579,7 +580,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	t.Run("delete namespace in default partition", func(t *testing.T) {
+	runStep(t, "delete namespace in default partition", func(t *testing.T) {
 		// now delete the namespace
 		deleteRequest := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
@@ -661,7 +662,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.NotEmpty(t, rcoord)
 	})
 
-	t.Run("delete namespace via deleting partition", func(t *testing.T) {
+	runStep(t, "delete namespace via deleting partition", func(t *testing.T) {
 		// now delete the partition
 		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name:         "part1",
@@ -751,16 +752,20 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Empty(t, rcoord)
 	})
 
-	t.Run("verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
+	runStep(t, "verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
+		jd := func(v interface{}) string {
+			b, _ := json.Marshal(v)
+			return string(b)
+		}
 		diffSnap := func(t *testing.T, base, updated map[string][]interface{}) {
 			for k := range base {
 				if _, ok := updated[k]; !ok {
-					t.Errorf("updated database doesn't have table %q", k)
+					t.Errorf("updated database doesn't have populated table %q", k)
 				}
 			}
 			for k, list := range updated {
 				if _, ok := base[k]; !ok {
-					t.Errorf("updated database shouldn't have table %q: %v", k, list)
+					t.Errorf("updated database shouldn't have populated table %q: %s", k, jd(list))
 				}
 			}
 
@@ -782,6 +787,7 @@ func testHelperDumpMemDB(t *testing.T, srv *Server) map[string][]interface{} {
 	if srv == nil {
 		return snap
 	}
+
 	require.NoError(t, srv.fsm.State().WalkAllTables(func(table string, item interface{}) bool {
 		switch table {
 		case
@@ -798,21 +804,46 @@ func testHelperDumpMemDB(t *testing.T, srv *Server) map[string][]interface{} {
 		case "tombstones":
 			// TODO(partitions): should we be cleaning up tombstones?
 			return true
+		case "services":
+			svc := item.(*structs.ServiceNode)
+
+			if svc.ServiceID == "consul" &&
+				svc.ServiceName == "consul" &&
+				svc.PartitionOrDefault() == pbpartition.DefaultName {
+				// Exclude the special consul service.
+				return true
+			}
+		case "kind-service-names":
+			ksn := item.(*state.KindServiceName)
+
+			if ksn.Service.Name == "consul" &&
+				ksn.Service.NamespaceOrDefault() == pbnamespace.DefaultName &&
+				ksn.Service.PartitionOrDefault() == pbpartition.DefaultName {
+				// Exclude the special consul service.
+				return true
+			}
+		case "checks":
+			hc := item.(*structs.HealthCheck)
+
+			if hc.CheckID == "serfHealth" {
+				// Exclude anti-entropy checks.
+				return true
+			}
 		case "nodes":
 			node := item.(*structs.Node)
 			node.RaftIndex = structs.RaftIndex{} // anti-entropy messes with this during the test
 
-			if node.Node == "test-node" && node.PartitionOrDefault() == pbpartition.DefaultName {
-				// Since we don't delete the default partition, this node
-				// (created later) outlives the cleanup as expected.
+			if node.PartitionOrDefault() == pbpartition.DefaultName {
+				// Anti-entropy in general makes this tricky, so we'll exclude
+				// nodes in the default partition completely.
 				return true
 			}
 		case "coordinates":
 			coord := item.(*structs.Coordinate)
 
-			if coord.Node == "test-node" && coord.PartitionOrDefault() == pbpartition.DefaultName {
-				// Since we don't delete the default partition, this node
-				// (created later) outlives the cleanup as expected.
+			if coord.PartitionOrDefault() == pbpartition.DefaultName {
+				// Anti-entropy in general makes this tricky, so we'll exclude
+				// nodes in the default partition completely.
 				return true
 			}
 		case "acl-policies":

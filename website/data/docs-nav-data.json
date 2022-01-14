@@ -270,6 +270,10 @@
         "path": "connect/connectivity-tasks"
       },
       {
+        "title": "Distributed Tracing",
+        "path": "connect/distributed-tracing"
+      },
+      {
         "title": "Gateways",
         "routes": [
           {
@@ -277,24 +281,28 @@
             "path": "connect/gateways"
           },
           {
-            "title": "Connect Datacenters - Mesh Gateways",
+            "title": "Mesh Gateways",
             "routes": [
-              {
-                "title": "Overview",
-                "path": "connect/gateways/mesh-gateway"
-              },
               {
                 "title": "WAN Federation",
                 "path": "connect/gateways/mesh-gateway/wan-federation-via-mesh-gateways"
+              },
+              {
+                "title": "Enabling Service-to-service Traffic Across Datacenters",
+                "path": "connect/gateways/mesh-gateway/service-to-service-traffic-datacenters"
+              },
+              {
+                "title": "Enabling Service-to-service Traffic Across Admin Partitions",
+                "path": "connect/gateways/mesh-gateway/service-to-service-traffic-partitions"
               }
             ]
           },
           {
-            "title": "External <> Internal Services -  Ingress Gateways",
+            "title": "Ingress Gateways",
             "path": "connect/gateways/ingress-gateway"
           },
           {
-            "title": "Internal <> External Services - Terminating Gateways",
+            "title": "Terminating Gateways",
             "path": "connect/gateways/terminating-gateway"
           }
         ]
@@ -434,6 +442,27 @@
               {
                 "title": "Federation Between VMs and Kubernetes",
                 "path": "k8s/installation/multi-cluster/vms-and-kubernetes"
+              }
+            ]
+          },
+          {
+            "title": "Vault as Secrets Backend",
+            "routes": [
+              {
+                "title": "Overview",
+                "path": "k8s/installation/vault"
+              },
+              {
+                "title": "Gossip Encryption Key",
+                "path": "k8s/installation/vault/gossip"
+              },
+              {
+                "title": "Server TLS",
+                "path": "k8s/installation/vault/server-tls"
+              },
+              {
+                "title": "Service Mesh Certificates",
+                "path": "k8s/installation/vault/connect-ca"
               }
             ]
           }
@@ -847,7 +876,7 @@
         "path": "enterprise"
       },
       {
-        "title": "Admin Partitions <sup>BETA</sup>",
+        "title": "Admin Partitions",
         "path": "enterprise/admin-partitions"
       },
       {
