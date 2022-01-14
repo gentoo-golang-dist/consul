@@ -5,7 +5,7 @@ on:
     # Sequence of patterns matched against refs/heads
     branches: [ 
       "main",
-      "build-yml-cleanup" //just for testing; remove before merging
+      "build-yml-cleanup",
     ]
 
 env:
