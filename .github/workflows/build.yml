@@ -178,8 +178,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
-          - {go: "1.17.5", goos: "darwin", goarch: "arm64", gotags: "consulent", variant: "ent" }
+          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent" }
+          - {go: "1.17.5", goos: "darwin", goarch: "arm64", gotags: "consulent" }
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
