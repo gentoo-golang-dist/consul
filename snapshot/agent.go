@@ -5,20 +5,23 @@ package snapshot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/ioutil"
+	"net/http"
 	"os"
 	"sync"
 	"time"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/logging"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-uuid"
 )
 
 const (
@@ -280,10 +283,6 @@ func (a *Agent) Run(ctx context.Context) error {
 // agent with exponential backoff. It continues until a license is retrieved
 // or the context is cancelled.
 func (a *Agent) retrieveLicense(ctx context.Context) (string, error) {
-	if a.config.Token == "" {
-		return "", fmt.Errorf("license auto-retrieval requires a valid ACL token be present within the snapshot agents configuration or environment")
-	}
-
 	waiter := &retry.Waiter{
 		MinFailures: 1,
 		MaxWait:     30 * time.Second,
@@ -297,12 +296,15 @@ func (a *Agent) retrieveLicense(ctx context.Context) (string, error) {
 			return "", err
 		}
 
-		signed, err := a.client.Operator().LicenseGetSigned(&api.QueryOptions{
-			Token: a.config.Token,
-		})
+		signed, err := a.client.Operator().LicenseGetSigned(nil)
 		if err == nil {
 			return signed, nil
 		}
+		var statusErr api.StatusError
+		if errors.As(err, &statusErr) && statusErr.Code == http.StatusForbidden {
+			return "", err
+		}
+
 		a.logger.Error("error retrieving the license", "error", err)
 	}
 }

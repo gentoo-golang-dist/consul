@@ -6,6 +6,7 @@ package snapshot
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"net/http"
@@ -591,6 +592,65 @@ func TestAgent_RetrieveLicense(t *testing.T) {
 		require.Equal(t, lic, signed)
 		require.False(t, builtin)
 	})
+}
+
+func TestAgent_RetrieveLicenseErrorWithoutAclToken(t *testing.T) {
+	if licensemanager.BuiltinLicense {
+		t.Skip("test only applicable to builds without builtin licenses")
+	}
+
+	s, err := testutil.NewTestServerConfigT(t, func(config *testutil.TestServerConfig) {
+		config.ACL = testutil.TestACLs{
+			Enabled: true,
+			Tokens: testutil.TestTokens{
+				InitialManagement: TestDefaultInitialManagementToken,
+			},
+		}
+	})
+	require.NoError(t, err)
+	defer s.Stop()
+
+	// these need to happen before we can do much of anything
+	s.WaitForLeader(t)
+	s.WaitForSerfCheck(t)
+
+	// Don't set the API token for the client
+	clientConfig := api.DefaultConfig()
+	clientConfig.Address = s.HTTPAddr
+	clientConfig.HttpClient = s.HTTPClient
+	client, err := api.NewClient(clientConfig)
+	require.NoError(t, err)
+
+	// this is license the test server will serve out to the snapshot agent
+	loadLicense(t)
+
+	// remove the license from the env so that
+	// the agent must retrieve it from the server
+	clearEnvLicense(t)
+
+	// Build a basic agent with a fake librarian.
+	agentConfig := &AgentConfig{
+		Interval:    10 * time.Millisecond,
+		Retain:      5,
+		Service:     "consul-snapshot",
+		LockKey:     "consul-snapshot/lock",
+		MaxFailures: 3,
+	}
+
+	logger := testutil.Logger(t)
+	librarian := &testLibrarian{rotationEnabled: true}
+	agent, err := NewAgent(agentConfig, logger, client, librarian)
+	require.NoError(t, err)
+
+	// If the snapshot doesn't error out immediately checking for the license, something is wrong
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	err = agent.Run(ctx)
+	require.False(t, errors.Is(ctx.Err(), context.DeadlineExceeded))
+	var statusErr api.StatusError
+	require.ErrorAs(t, err, &statusErr)
+	require.Equal(t, http.StatusForbidden, statusErr.Code)
 }
 
 func TestAgent_BuiltinLicense(t *testing.T) {
