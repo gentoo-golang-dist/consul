@@ -45,7 +45,7 @@
               "endpoint": {
                 "address": {
                   "socketAddress": {
-                    "address": "172.100.00.14",
+                    "address": "172.100.0.14",
                     "portValue": 8080
                   }
                 }

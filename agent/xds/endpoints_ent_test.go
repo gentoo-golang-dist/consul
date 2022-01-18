@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -25,12 +24,8 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 	}
 
 	tests := []struct {
-		name   string
-		create func(t testinf.T) *proxycfg.ConfigSnapshot
-		// Setup is called before the test starts. It is passed the snapshot from
-		// create func and is allowed to modify it in any way to setup the
-		// test input.
-		setup              func(snap *proxycfg.ConfigSnapshot)
+		name               string
+		create             func(t testinf.T) *proxycfg.ConfigSnapshot
 		overrideGoldenName string
 	}{
 		{
@@ -38,39 +33,33 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 			// get created with the namespaces instead of "default"
 			name:   "enterprise-mesh-gateway-namespaced",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Namespaces,
-			setup:  nil,
 		},
 		{
 			// this test ensures that the partition is encoded for gateways
 			// in the non-default partition.
 			name:   "enterprise-mesh-gateway-partitioned",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
-			setup:  nil,
 		},
 		{
 			// this test ensures that the cluster names
 			// get created with the given namespaces instead of "default"
 			name:   "enterprise-proxy-namespaced",
 			create: proxycfg.TestConfigSnapshot_Enterprise,
-			setup:  nil,
 		},
 		{
 			// this test ensures that clusters are created with
 			// endpoints for partitioned gateways
-			name:   "enterprise-proxy-cross-partition-mgw",
-			create: proxycfg.TestConfigSnapshot_Partitions,
+			name: "enterprise-proxy-cross-partition-mgw",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, true, nil, nil)
+			},
 		},
 		{
 			// this test ensures that clusters are created using WAN
 			// address of the upstream's endpoints
-			name:   "enterprise-proxy-cross-partition-without-mgw",
-			create: proxycfg.TestConfigSnapshot_Partitions,
-			setup: func(snap *proxycfg.ConfigSnapshot) {
-				for _, chain := range snap.ConnectProxy.DiscoveryChain {
-					for _, target := range chain.Targets {
-						target.MeshGateway.Mode = structs.MeshGatewayModeNone
-					}
-				}
+			name: "enterprise-proxy-cross-partition-without-mgw",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, nil)
 			},
 		},
 		{
@@ -93,10 +82,6 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 					// files workable. Note we don't update these otherwise they'd change
 					// golden files for every test case and so not be any use!
 					setupTLSRootsAndLeaf(t, snap)
-
-					if tt.setup != nil {
-						tt.setup(snap)
-					}
 
 					// Need server just for logger dependency
 					g := newResourceGenerator(testutil.Logger(t), nil, nil, false)
