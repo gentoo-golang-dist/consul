@@ -126,18 +126,17 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 
-			require := require.New(t)
 			a := StartTestAgent(t, TestAgent{Name: "jones"})
 			defer a.Shutdown()
 
 			ns := tt.sd.NodeService()
 			err := ns.Validate()
-			require.NoError(err, "Invalid test case - NodeService must validate")
+			require.NoError(t, err, "Invalid test case - NodeService must validate")
 
 			gotNS, _, _, err := a.sidecarServiceFromNodeService(ns, "")
 
-			require.NoError(err)
-			require.Equal(tt.wantNS, gotNS)
+			require.NoError(t, err)
+			require.Equal(t, tt.wantNS, gotNS)
 		})
 	}
 }

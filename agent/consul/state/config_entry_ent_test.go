@@ -417,14 +417,13 @@ func TestStore_ConfigEntry_ProxyDefaults_CreateGetDelete(t *testing.T) {
 }
 
 func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
-	require := require.New(t)
 	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Set up a watch.
 	serviceConf := &structs.ServiceConfigEntry{
@@ -432,11 +431,11 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 		Name:           "foo",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}
-	require.NoError(s.EnsureConfigEntry(1, serviceConf))
+	require.NoError(t, s.EnsureConfigEntry(1, serviceConf))
 
 	ws := memdb.NewWatchSet()
 	_, _, err = s.ConfigEntry(ws, structs.ServiceDefaults, "foo", serviceConf.GetEnterpriseMeta())
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Make an unrelated modification and make sure the watch doesn't fire.
 	unrelated := &structs.ProxyConfigEntry{
@@ -446,27 +445,26 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 			"DestinationServiceName": "foo",
 		},
 	}
-	require.NoError(s.EnsureConfigEntry(2, unrelated))
-	require.False(watchFired(ws))
+	require.NoError(t, s.EnsureConfigEntry(2, unrelated))
+	require.False(t, watchFired(ws))
 
 	// Update the watched config and make sure it fires.
 	serviceConf.Protocol = "http"
-	require.NoError(s.EnsureConfigEntry(3, serviceConf))
-	require.True(watchFired(ws))
+	require.NoError(t, s.EnsureConfigEntry(3, serviceConf))
+	require.True(t, watchFired(ws))
 
 	// Delete
-	require.NoError(s.DeleteConfigEntry(4, structs.ServiceDefaults, "foo", serviceConf.GetEnterpriseMeta()))
+	require.NoError(t, s.DeleteConfigEntry(4, structs.ServiceDefaults, "foo", serviceConf.GetEnterpriseMeta()))
 }
 
 func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
-	require := require.New(t)
 	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Create some config entries.
 	entry1 := &structs.ServiceConfigEntry{
@@ -485,33 +483,33 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}
 
-	require.NoError(s.EnsureConfigEntry(1, entry1))
-	require.NoError(s.EnsureConfigEntry(2, entry2))
-	require.NoError(s.EnsureConfigEntry(3, entry3))
+	require.NoError(t, s.EnsureConfigEntry(1, entry1))
+	require.NoError(t, s.EnsureConfigEntry(2, entry2))
+	require.NoError(t, s.EnsureConfigEntry(3, entry3))
 
 	// Get all entries from the custom namespace.
 	ws := memdb.NewWatchSet()
 	idx, entries, err := s.ConfigEntries(ws, &structs.EnterpriseMeta{Namespace: "product"})
-	require.NoError(err)
-	require.Equal(uint64(3), idx)
-	require.Equal([]structs.ConfigEntry{entry1, entry2, entry3}, entries)
+	require.NoError(t, err)
+	require.Equal(t, uint64(3), idx)
+	require.Equal(t, []structs.ConfigEntry{entry1, entry2, entry3}, entries)
 
 	// Watch should not have fired
-	require.False(watchFired(ws))
+	require.False(t, watchFired(ws))
 
 	// Now make an update and make sure the watch fires.
-	require.NoError(s.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+	require.NoError(t, s.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
 		Protocol:       "tcp",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}))
-	require.True(watchFired(ws))
+	require.True(t, watchFired(ws))
 
 	// There should not be any entries in the default namespace
 	_, entries, err = s.ConfigEntries(ws, structs.DefaultEnterpriseMetaInDefaultPartition())
-	require.NoError(err)
-	require.Len(entries, 0)
+	require.NoError(t, err)
+	require.Len(t, entries, 0)
 }
 
 func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
@@ -607,14 +605,13 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 }
 
 func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
-	require := require.New(t)
 	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
 	err := s.NamespaceWrite(0, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Create some config entries.
 	entry1 := &structs.ProxyConfigEntry{
@@ -633,38 +630,38 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}
 
-	require.NoError(s.EnsureConfigEntry(1, entry1))
-	require.NoError(s.EnsureConfigEntry(2, entry2))
-	require.NoError(s.EnsureConfigEntry(3, entry3))
+	require.NoError(t, s.EnsureConfigEntry(1, entry1))
+	require.NoError(t, s.EnsureConfigEntry(2, entry2))
+	require.NoError(t, s.EnsureConfigEntry(3, entry3))
 
 	// Get all entries from the custom namespace.
 	ws := memdb.NewWatchSet()
 	idx, entries, err := s.ConfigEntriesByKind(ws, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "product"})
-	require.NoError(err)
-	require.Equal(uint64(3), idx)
-	require.Equal([]structs.ConfigEntry{entry2, entry3}, entries)
+	require.NoError(t, err)
+	require.Equal(t, uint64(3), idx)
+	require.Equal(t, []structs.ConfigEntry{entry2, entry3}, entries)
 
 	idx, entries, err = s.ConfigEntriesByKind(ws, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "product"})
-	require.NoError(err)
-	require.Equal(uint64(3), idx)
-	require.Equal([]structs.ConfigEntry{entry1}, entries)
+	require.NoError(t, err)
+	require.Equal(t, uint64(3), idx)
+	require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 	// Watch should not have fired
-	require.False(watchFired(ws))
+	require.False(t, watchFired(ws))
 
 	// Now make an update and make sure the watch fires.
-	require.NoError(s.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+	require.NoError(t, s.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
 		Protocol:       "tcp",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
 	}))
-	require.True(watchFired(ws))
+	require.True(t, watchFired(ws))
 
 	// There should not be any entries in the default namespace
 	_, entries, err = s.ConfigEntriesByKind(ws, structs.ServiceDefaults, structs.DefaultEnterpriseMetaInDefaultPartition())
-	require.NoError(err)
-	require.Len(entries, 0)
+	require.NoError(t, err)
+	require.Len(t, entries, 0)
 }
 
 func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
@@ -782,7 +779,6 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 }
 
 func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
-	require := require.New(t)
 	s := testConfigStateStore(t)
 
 	// Create a custom namespace.
@@ -790,7 +786,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 	err := s.NamespaceWrite(idx, &pbnamespace.Namespace{
 		Name: "product",
 	}, false)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Create some config entries.
 	entry1 := &structs.ServiceConfigEntry{
@@ -805,9 +801,9 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 
 	// Should be able to register.
 	idx++
-	require.NoError(s.EnsureConfigEntry(idx, entry1))
+	require.NoError(t, s.EnsureConfigEntry(idx, entry1))
 	idx++
-	require.NoError(s.EnsureConfigEntry(idx, entry2))
+	require.NoError(t, s.EnsureConfigEntry(idx, entry2))
 
 	// Snapshot the config entry.
 	snap := s.Snapshot()
@@ -815,15 +811,15 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 
 	// Alter the real state store.
 	idx++
-	require.NoError(s.DeleteConfigEntry(idx, structs.ServiceDefaults, "foo", entry2.GetEnterpriseMeta()))
+	require.NoError(t, s.DeleteConfigEntry(idx, structs.ServiceDefaults, "foo", entry2.GetEnterpriseMeta()))
 
 	// Verify the snapshot.
 	if index := snap.LastIndex(); index != idx-1 {
 		t.Fatalf("bad index: %d, expected %d", index, idx)
 	}
 	entries, err := snap.ConfigEntries()
-	require.NoError(err)
-	require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
+	require.NoError(t, err)
+	require.Equal(t, []structs.ConfigEntry{entry1, entry2}, entries)
 
 	// Restore onto a new state store and verify the entries.
 	{
@@ -831,7 +827,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 		err := s.NamespaceWrite(1, &pbnamespace.Namespace{
 			Name: "product",
 		}, false)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		restore := s.Restore()
 		for _, entry := range entries {
@@ -848,18 +844,18 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 
 		// Get all entries using the wildcard namespace.
 		_, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "*"})
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry1, entry2}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry1, entry2}, entries)
 
 		// Get the entry in the default namespace.
 		_, entries, err = s.ConfigEntries(nil, structs.DefaultEnterpriseMetaInDefaultPartition())
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry1}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Get the entry in the teamA namespace.
 		_, entries, err = s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "product"})
-		require.NoError(err)
-		require.Equal([]structs.ConfigEntry{entry2}, entries)
+		require.NoError(t, err)
+		require.Equal(t, []structs.ConfigEntry{entry2}, entries)
 	}
 }
 
