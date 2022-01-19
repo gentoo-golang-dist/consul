@@ -1171,10 +1171,10 @@ jobs:
     environment:
       ENVOY_VERSION: "1.19.1"
 
-  envoy-integration-test-1_20_0:
+  envoy-integration-test-1_20_1:
     <<: *ENVOY_TESTS
     environment:
-      ENVOY_VERSION: "1.20.0"
+      ENVOY_VERSION: "1.20.1"
 
   # run integration tests for the connect ca providers
   test-connect-ca-providers:
@@ -1527,7 +1527,7 @@ workflows:
           context: *consul_exec_contexts
           requires:
             - dev-build
-      - envoy-integration-test-1_20_0:
+      - envoy-integration-test-1_20_1:
           context: *consul_exec_contexts
           requires:
             - dev-build
