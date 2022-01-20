@@ -203,24 +203,24 @@ func TestConfigSnapshot_Partitions(t testing.T) *ConfigSnapshot {
 		ConnectProxy: configSnapshotConnectProxy{
 			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 				Leaf:           leaf,
-				UpstreamConfig: upstreams.ToMap(),
-				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-					"zip/bar/db":    dbChain,
-					"zap/foo/cache": cacheChain,
+				UpstreamConfig: UpstreamsToMap(upstreams),
+				DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
+					UpstreamIDFromString("zip/bar/db"):    dbChain,
+					UpstreamIDFromString("zap/foo/cache"): cacheChain,
 				},
-				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"zip/bar/db": {
+				WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+					UpstreamIDFromString("zip/bar/db"): {
 						"db.bar.zip.dc1": TestUpstreamNodes_Enterprise(t, "zip"),
 					},
-					"zap/foo/cache": {
+					UpstreamIDFromString("zap/foo/cache"): {
 						"cache.foo.zap.dc1": TestUpstreamNodesAlternate_Enterprise(t, "zap"),
 					},
 				},
-				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"zip/bar/db": {
+				WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+					UpstreamIDFromString("zip/bar/db"): {
 						"zip.dc1": TestGatewayNode_Enterprise(t, "zip"),
 					},
-					"zap/foo/cache": {
+					UpstreamIDFromString("zap/foo/cache"): {
 						"dc1": TestGatewayNodeAlternate_Enterprise(t, "zap"),
 					},
 				},
@@ -259,17 +259,17 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 		ConnectProxy: configSnapshotConnectProxy{
 			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 				Leaf:           leaf,
-				UpstreamConfig: upstreams.ToMap(),
-				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-					"default/bar/db": dbChain,
+				UpstreamConfig: UpstreamsToMap(upstreams),
+				DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
+					UpstreamIDFromString("default/bar/db"): dbChain,
 				},
-				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"default/bar/db": {
+				WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+					UpstreamIDFromString("default/bar/db"): {
 						"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 					},
 				},
-				WatchedGatewayEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"default/bar/db": {
+				WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+					UpstreamIDFromString("default/bar/db"): {
 						"db.bar.default.dc1": TestGatewayNode_Enterprise(t, "default"),
 					},
 				},
@@ -468,11 +468,11 @@ func TestConfigSnapshotIngress_Enterprise(t testing.T) *ConfigSnapshot {
 		IngressGateway: configSnapshotIngressGateway{
 			ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
 				Leaf: leaf,
-				DiscoveryChain: map[string]*structs.CompiledDiscoveryChain{
-					"ap2/ns3/db": dbChain,
+				DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
+					UpstreamIDFromString("ap2/ns3/db"): dbChain,
 				},
-				WatchedUpstreamEndpoints: map[string]map[string]structs.CheckServiceNodes{
-					"ap2/ns3/db": {
+				WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
+					UpstreamIDFromString("ap2/ns3/db"): {
 						"db.ns3.ap2.dc1": TestUpstreamNodes_Enterprise(t, dbMeta.Partition),
 					},
 				},
