@@ -321,10 +321,10 @@ func TestFSM_SnapshotRestore_Ent_WithPartitions(t *testing.T) {
 func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	// TODO(partitions): actually test restoring partitioned and namespaced data
 
-	req := require.New(t)
+	require := require.New(t)
 	logger := testutil.Logger(t)
 	fsm, err := New(nil, logger)
-	req.NoError(err)
+	require.NoError(err)
 
 	// Add some state
 	var area structs.Area
@@ -333,22 +333,22 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 			ID:             "49970e5c-2c23-1a17-4fd0-fe9a0adf4bdb",
 			PeerDatacenter: "dc2",
 		}
-		req.NoError(fsm.state.AreaSet(15, &area))
+		require.NoError(fsm.state.AreaSet(15, &area))
 	}
 
-	req.NoError(fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
+	require.NoError(fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
 		Name: "foo",
 	}, true))
 
 	if partitionsInsteadOfAreas {
-		req.NoError(fsm.state.PartitionWrite(30, &pbpartition.Partition{
+		require.NoError(fsm.state.PartitionWrite(30, &pbpartition.Partition{
 			Name: "bar",
 		}))
 	}
 
 	// Snapshot
 	snap, err := fsm.Snapshot()
-	req.NoError(err)
+	require.NoError(err)
 	defer snap.Release()
 
 	// although license managed in the state store is going away we need to be able to restore
@@ -375,7 +375,7 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	// Persist
 	buf := bytes.NewBuffer(nil)
 	sink := &MockSink{buf, false}
-	req.NoError(snap.Persist(sink))
+	require.NoError(snap.Persist(sink))
 
 	// now "deregister" the latest persister so that we don't negatively impact other
 	// tests
@@ -383,53 +383,53 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 
 	// Try to restore on a new FSM
 	fsm2, err := New(nil, logger)
-	req.NoError(err)
+	require.NoError(err)
 
 	// Do a restore
-	req.NoError(fsm2.Restore(sink))
+	require.NoError(fsm2.Restore(sink))
 
 	if !partitionsInsteadOfAreas {
 		// Verify areas are restored.
 		_, areas, err := fsm2.state.AreaList(nil)
-		req.NoError(err)
-		req.Len(areas, 1)
-		req.Equal(areas[0], &area)
+		require.NoError(err)
+		require.Len(areas, 1)
+		require.Equal(areas[0], &area)
 	}
 
 	// Verify namespace is restored
 	_, nsRestored, err := fsm2.state.NamespaceRead(nil, state.Query{Value: "foo"})
-	req.NoError(err)
-	req.NotNil(nsRestored)
-	req.Equal("foo", nsRestored.Name)
+	require.NoError(err)
+	require.NotNil(nsRestored)
+	require.Equal("foo", nsRestored.Name)
 
 	idx, _, _ := fsm2.state.NamespaceRead(nil, state.Query{Value: "doesnt-exist"})
-	req.Equal(uint64(25), idx)
+	require.Equal(uint64(25), idx)
 
 	if partitionsInsteadOfAreas {
 		// Verify partition is restored
 		_, partitionRestored, err := fsm2.state.PartitionRead(nil, "bar")
-		req.NoError(err)
-		req.NotNil(partitionRestored)
-		req.Equal("bar", partitionRestored.Name)
+		require.NoError(err)
+		require.NotNil(partitionRestored)
+		require.Equal("bar", partitionRestored.Name)
 	}
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()
-	req.NoError(err)
+	require.NoError(err)
 	defer snap.Release()
 
 	// Persist
 	buf = bytes.NewBuffer(nil)
 	sink = &MockSink{buf, false}
-	req.NoError(snap.Persist(sink))
+	require.NoError(snap.Persist(sink))
 
 	// Try to restore on the old FSM and make sure it abandons the old state
 	// store.
 	abandonCh := fsm.state.AbandonCh()
-	req.NoError(fsm.Restore(sink))
+	require.NoError(fsm.Restore(sink))
 	select {
 	case <-abandonCh:
 	default:
-		req.Fail("Did not abandon")
+		require.Fail("Did not abandon")
 	}
 }
