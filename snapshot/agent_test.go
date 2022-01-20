@@ -619,7 +619,7 @@ func setupTestLicensedServer(t *testing.T) *api.Client {
 		config.ACL = testutil.TestACLs{
 			Enabled: true,
 			Tokens: testutil.TestTokens{
-				Master: TestDefaultInitialManagementToken,
+				InitialManagement: TestDefaultInitialManagementToken,
 			},
 		}
 	})

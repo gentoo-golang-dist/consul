@@ -33,19 +33,19 @@ func TestIntention_Enterprise_ACLEnforcement(t *testing.T) {
 
 	insertTestNamespaces(t, srv, "")
 
-	fooWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
+	fooWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
-	fooRead, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "read" } }`)
+	fooRead, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "read" } }`)
 	require.NoError(t, err)
-	barWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "" { policy = "deny" intentions = "write" } }`)
+	barWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
-	barRead, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "" { policy = "deny" intentions = "read" } }`)
+	barRead, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service_prefix "" { policy = "deny" intentions = "read" } }`)
 	require.NoError(t, err)
-	bazWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "baz" { service_prefix "" { policy = "deny" intentions = "write" } }`)
+	bazWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "baz" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
-	denyToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "deny" } }`)
+	denyToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "deny" } }`)
 	require.NoError(t, err)
-	multiWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } }`)
+	multiWrite, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
 
 	doIntentionCreate := func(t *testing.T, token string, sourceNS, destNS, dest string, deny bool) string {
@@ -345,15 +345,15 @@ func TestIntention_Enterprise_WildcardACLEnforcement(t *testing.T) {
 
 	// create some test policies.
 
-	writeToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } }`)
+	writeToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
-	writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } } namespace "foo" { service_prefix "" { policy = "read"} }`)
+	writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } } namespace "foo" { service_prefix "" { policy = "read"} }`)
 	require.NoError(t, err)
-	readToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "read" } }`)
+	readToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "read" } }`)
 	require.NoError(t, err)
-	fooToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
+	fooToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } }`)
 	require.NoError(t, err)
-	denyToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "deny" }}`)
+	denyToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "deny" }}`)
 	require.NoError(t, err)
 
 	doIntentionCreate := func(t *testing.T, token string, destNS string, deny bool) string {
@@ -621,9 +621,9 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 
 	// create some test policies.
 
-	fooToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "foo" { service_prefix "" { policy = "read" } }`)
+	fooToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service_prefix "" { policy = "read" } }`)
 	require.NoError(t, err)
-	barToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace "bar" { service_prefix "" { policy = "read" } }`)
+	barToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { service_prefix "" { policy = "read" } }`)
 	require.NoError(t, err)
 
 	// Setup the Request
@@ -717,7 +717,7 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 	waitForLeaderEstablishment(t, srv)
 	insertTestNamespaces(t, srv, "")
 
-	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `
+	token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `
 	namespace "foo" {
 		service_prefix "" { policy = "read" }
 	}
@@ -743,7 +743,7 @@ func TestIntentionCheck_Enterprise_match(t *testing.T) {
 					DestinationName: v[3],
 					Action:          structs.IntentionActionAllow,
 				},
-				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			}
 			// Create
 			var reply string
@@ -1012,7 +1012,7 @@ func TestIntentionApply_Enterprise_ACL(t *testing.T) {
 		} else if k.ap != "" {
 			s = fmt.Sprintf(`partition "%s" { %s }`, k.ap, s)
 		}
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", s)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", s)
 		require.NoError(t, err)
 		return token.SecretID
 	}
@@ -1242,7 +1242,7 @@ func TestIntentionApply_Enterprise_ACL(t *testing.T) {
 	t.Run("namespace_prefix with limited write scope", func(t *testing.T) {
 		// This token has intention:write privilege for namespace_prefix "" BUT only read privilege for
 		// namespace "foo". It should not have the ability to write to foo or a wildcard namespace.
-		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } } namespace "foo" { service_prefix "" { policy = "read"} }`)
+		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } } namespace "foo" { service_prefix "" { policy = "read"} }`)
 		require.NoError(t, err)
 		t.Run("can write to namespace bar", func(t *testing.T) {
 			tc := testcase{
@@ -1281,7 +1281,7 @@ func TestIntentionApply_Enterprise_ACL(t *testing.T) {
 	t.Run("partition_prefix with limited write scope", func(t *testing.T) {
 		// This token has intention:write privilege for partition_prefix "" BUT only read privilege for
 		// partition "west". It should not have the ability to write to west partition.
-		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `partition_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } } partition "west" { service_prefix "" { policy = "read"} }`)
+		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `partition_prefix "" { service_prefix "" { policy = "deny" intentions = "write" } } partition "west" { service_prefix "" { policy = "read"} }`)
 		require.NoError(t, err)
 		t.Run("can write to east", func(t *testing.T) {
 			tc := testcase{
@@ -1309,7 +1309,7 @@ func TestIntentionApply_Enterprise_ACL(t *testing.T) {
 	})
 	t.Run("partition_prefix deny and namespace allow", func(t *testing.T) {
 		// This token has no intentions privilege for partition_prefix "" BUT namespace foo has intention:write.
-		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `partition_prefix "" { service_prefix "" { policy = "deny" } namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } } }`)
+		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `partition_prefix "" { service_prefix "" { policy = "deny" } namespace "foo" { service_prefix "" { policy = "deny" intentions = "write" } } }`)
 		require.NoError(t, err)
 		t.Run("can write to foo", func(t *testing.T) {
 			tc := testcase{
@@ -1358,7 +1358,7 @@ func TestIntentionApply_Enterprise_ACL(t *testing.T) {
 	})
 	t.Run("partition_prefix allow and namespace deny", func(t *testing.T) {
 		// This token has intentions:write privilege for partition_prefix "" BUT namespace foo is denied.
-		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", `partition_prefix "" { service_prefix "" { policy = "deny" intentions = "write"} namespace "foo" { service_prefix "" { policy = "deny" } } }`)
+		writeRestrictedToken, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", `partition_prefix "" { service_prefix "" { policy = "deny" intentions = "write"} namespace "foo" { service_prefix "" { policy = "deny" } } }`)
 		require.NoError(t, err)
 		t.Run("cannot write to foo", func(t *testing.T) {
 			tc := testcase{

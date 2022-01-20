@@ -37,12 +37,12 @@ func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 	require.NoError(t, err)
 
 	// Register some nodes.
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", "default", nil))
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node-east", "east", nil))
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node-west", "west", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultInitialManagementToken, "dc1", "node1", "default", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultInitialManagementToken, "dc1", "node-east", "east", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultInitialManagementToken, "dc1", "node-west", "west", nil))
 
 	makeToken := func(t *testing.T, policy string) string {
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", policy)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", policy)
 		require.NoError(t, err)
 		return token.SecretID
 	}
@@ -88,9 +88,9 @@ func TestCoordinate_Enterprise_ACLs(t *testing.T) {
 	}
 	tcs := []testcase{
 		{
-			name:       "master token succeeds",
+			name:       "initial management token succeeds",
 			targetNode: "node1",
-			token:      TestDefaultMasterToken,
+			token:      TestDefaultInitialManagementToken,
 			deny:       false,
 		},
 		{

@@ -31,7 +31,7 @@ func TestEnterprise_AuthMethodCreateCommand_NamespaceRules(t *testing.T) {
 	acl {
 		enabled = true
 		tokens {
-			master = "root"
+			initial_management = "root"
 		}
 	}`)
 
@@ -186,7 +186,7 @@ func TestEnterprise_AuthMethodCreateCommand_NamespaceRules_JSON(t *testing.T) {
 	acl {
 		enabled = true
 		tokens {
-			master = "root"
+			initial_management = "root"
 		}
 	}`)
 

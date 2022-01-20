@@ -44,7 +44,7 @@ func TestLoginCommand_Enterprise_oidc(t *testing.T) {
 	acl {
 		enabled = true
 		tokens {
-			master = "root"
+			initial_management = "root"
 		}
 	}`)
 

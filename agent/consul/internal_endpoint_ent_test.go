@@ -33,9 +33,9 @@ func TestInternal_InferNamespace(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
 
-	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},
@@ -154,13 +154,13 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 	s := newEntACLEndpointServerInPartition(t, "ap1")
 	waitForLeaderEstablishment(t, s.srv)
 
-	policy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	policy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Rules = `service "api" { policy = "write" }`
 		policy.Partition = "ap1"
 	})
 	require.NoError(t, err)
 
-	token, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	token, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Policies = []structs.ACLTokenPolicyLink{{ID: policy.ID}}
 		token.Partition = "ap1"
 	})
@@ -203,13 +203,13 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 	})
 
 	t.Run("invalid token", func(t *testing.T) {
-		defaultPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		defaultPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 			policy.Rules = `service "api" { policy = "write" }`
 			policy.Partition = "default" // Different partition
 		})
 		require.NoError(t, err)
 
-		defaultToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		defaultToken, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 			token.Policies = []structs.ACLTokenPolicyLink{{ID: defaultPolicy.ID}}
 			token.Partition = "default" // Different partition
 		})
@@ -284,7 +284,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 				req := structs.ConfigEntryRequest{
 					Datacenter:   "dc1",
 					Entry:        entry,
-					WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+					WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 					Op:           structs.ConfigEntryUpsert,
 				}
 				_, err := s.srv.raftApply(structs.ConfigEntryRequestType, &req)
@@ -317,9 +317,9 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	setupEnterpriseCatalogData(t, codec, TestDefaultMasterToken, "dc1", "default")
+	setupEnterpriseCatalogData(t, codec, TestDefaultInitialManagementToken, "dc1", "default")
 
-	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},

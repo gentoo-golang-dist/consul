@@ -182,11 +182,11 @@ func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, n
 }
 
 // upsertTestRole creates a role for testing purposes
-func upsertTestRole(rpc rpcFn, masterToken string, datacenter string) (*structs.ACLRole, error) {
-	return upsertTestCustomizedRole(rpc, masterToken, datacenter, nil)
+func upsertTestRole(rpc rpcFn, initialManagementToken string, datacenter string) (*structs.ACLRole, error) {
+	return upsertTestCustomizedRole(rpc, initialManagementToken, datacenter, nil)
 }
 
-func upsertTestCustomizedRole(rpc rpcFn, masterToken string, datacenter string, modify func(role *structs.ACLRole)) (*structs.ACLRole, error) {
+func upsertTestCustomizedRole(rpc rpcFn, initialManagementToken string, datacenter string, modify func(role *structs.ACLRole)) (*structs.ACLRole, error) {
 	// Make sure test roles can't collide
 	roleUnq, err := uuid.GenerateUUID()
 	if err != nil {
@@ -198,7 +198,7 @@ func upsertTestCustomizedRole(rpc rpcFn, masterToken string, datacenter string, 
 		Role: structs.ACLRole{
 			Name: fmt.Sprintf("test-role-%s", roleUnq),
 		},
-		WriteRequest: structs.WriteRequest{Token: masterToken},
+		WriteRequest: structs.WriteRequest{Token: initialManagementToken},
 	}
 
 	if modify != nil {
@@ -2504,7 +2504,7 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 	var token structs.ACLToken
 	require.NoError(t, a.RPC("ACL.TokenSet", &tokenReq, &token))
 
-	t.Run("master-token", func(t *testing.T) {
+	t.Run("initial-management-token", func(t *testing.T) {
 		request := []structs.ACLAuthorizationRequest{
 			{
 				Resource:       "key",
@@ -2565,7 +2565,7 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 			resp := responses[idx]
 
 			require.Equal(t, req, resp.ACLAuthorizationRequest)
-			require.True(t, resp.Allow, "should have allowed all access for master token")
+			require.True(t, resp.Allow, "should have allowed all access for initial management token")
 		}
 	})
 

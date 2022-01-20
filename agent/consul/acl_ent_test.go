@@ -2558,7 +2558,7 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 	})
 }
 
-func TestACLResolver_AgentMaster_Partitions(t *testing.T) {
+func TestACLResolver_AgentRecovery_Partitions(t *testing.T) {
 	var tokens token.Store
 
 	d := &ACLResolverTestDelegate{
@@ -2577,9 +2577,9 @@ func TestACLResolver_AgentMaster_Partitions(t *testing.T) {
 	ident, authz, err := r.ResolveTokenToIdentityAndAuthorizer("9a184a11-5599-459e-b71a-550e5f9a5a23")
 	require.NoError(t, err)
 	require.NotNil(t, ident)
-	require.Equal(t, "agent-master:foo", ident.ID())
+	require.Equal(t, "agent-recovery:foo", ident.ID())
 	require.NotNil(t, authz)
-	require.Equal(t, r.agentMasterAuthz, authz)
+	require.Equal(t, r.agentRecoveryAuthz, authz)
 
 	t.Run("not authorized in the default partition", func(t *testing.T) {
 		require.Equal(t, acl.Deny, authz.AgentWrite("foo", nil))

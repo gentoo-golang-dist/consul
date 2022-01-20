@@ -365,14 +365,14 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent in default namespace with master token",
+			name:       "default agent in default namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 			expectIds:  []string{},
 		},
 		{
-			name:       "default agent in foo namespace with master token",
+			name:       "default agent in foo namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			ns:         "foo",
 			agent:      defaultAgent,
@@ -396,7 +396,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			expectIds:  []string{},
 		},
 		{
-			name:       "default agent with master token in ap1",
+			name:       "default agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
@@ -404,14 +404,14 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
-			name:       "ap1 agent with master token in defaulted ns and ap",
+			name:       "ap1 agent with initial management token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
 		{
-			name:       "ap1 agent with master token in ap1",
+			name:       "ap1 agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
@@ -453,7 +453,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			expectIds:  []string{"web"},
 		},
 		{
-			name:       "ap1 agent with master token in ap1 foo",
+			name:       "ap1 agent with initial management token in ap1 foo",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
@@ -519,7 +519,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 				enabled = true
 				default_policy = "deny"
 				tokens {
-					agent_master = "%s"
+					agent_recovery = "%s"
 				}
 			}
 			services {
@@ -653,7 +653,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			expectPort: 8184,
 		},
 		{
-			name:       "ap1 agent can read ap1/web with master token",
+			name:       "ap1 agent can read ap1/web with initial management token",
 			url:        "/v1/agent/service/web?partition=ap1",
 			agent:      ap1Agent,
 			token:      TestDefaultInitialManagementToken,
@@ -844,7 +844,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent with master token in foo",
+			name:       "default agent with initial management token in foo",
 			ns:         "foo",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
@@ -873,14 +873,14 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 agent with master token in ap1",
+			name:       "ap1 agent with initial management token in ap1",
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "default agent with master token in ap1",
+			name:       "default agent with initial management token in ap1",
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
@@ -888,7 +888,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
-			name:       "ap1 agent with master token in default",
+			name:       "ap1 agent with initial management token in default",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
@@ -928,7 +928,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 write to ap1-foo with master token",
+			name:       "ap1 write to ap1-foo with initial management token",
 			ap:         "ap1",
 			ns:         "foo",
 			token:      TestDefaultInitialManagementToken,
@@ -1055,7 +1055,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent with master token in foo",
+			name:       "default agent with initial management token in foo",
 			ns:         "foo",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
@@ -1084,14 +1084,14 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 agent with master token in ap1",
+			name:       "ap1 agent with initial management token in ap1",
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "default agent with master token in ap1",
+			name:       "default agent with initial management token in ap1",
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
@@ -1099,7 +1099,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
-			name:       "ap1 agent with master token in default",
+			name:       "ap1 agent with initial management token in default",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
@@ -1139,7 +1139,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 write to ap1-foo with master token",
+			name:       "ap1 write to ap1-foo with initial management token",
 			ap:         "ap1",
 			ns:         "foo",
 			token:      TestDefaultInitialManagementToken,
@@ -1309,14 +1309,14 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent in default namespace with master token",
+			name:       "default agent in default namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusNotFound,
 			expectErr:  `Unknown service ID "default/default/web"`,
 		},
 		{
-			name:       "default agent in foo namespace with master token",
+			name:       "default agent in foo namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			ns:         "foo",
 			agent:      defaultAgent,
@@ -1338,7 +1338,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			expectErr:  acl.ErrPermissionDenied.Error(),
 		},
 		{
-			name:       "default agent with master token in ap1",
+			name:       "default agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
@@ -1346,14 +1346,14 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
-			name:       "ap1 agent with master token in defaulted ns and ap",
+			name:       "ap1 agent with initial management token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
 		{
-			name:       "ap1 agent with master token in ap1",
+			name:       "ap1 agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
@@ -1392,7 +1392,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 agent with master token in ap1 foo",
+			name:       "ap1 agent with initial management token in ap1 foo",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
@@ -1601,14 +1601,14 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent in default namespace with master token",
+			name:       "default agent in default namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 			expect:     []types.CheckID{},
 		},
 		{
-			name:       "default agent in foo namespace with master token",
+			name:       "default agent in foo namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			ns:         "foo",
 			agent:      defaultAgent,
@@ -1632,7 +1632,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			expect:     []types.CheckID{},
 		},
 		{
-			name:       "default agent with master token in ap1",
+			name:       "default agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
@@ -1640,14 +1640,14 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
-			name:       "ap1 agent with master token in defaulted ns and ap",
+			name:       "ap1 agent with initial management token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
 		{
-			name:       "ap1 agent with master token in ap1",
+			name:       "ap1 agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
@@ -1689,7 +1689,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			expect:     []types.CheckID{"web:health:1"},
 		},
 		{
-			name:       "ap1 agent with master token in ap1 foo",
+			name:       "ap1 agent with initial management token in ap1 foo",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
@@ -1911,7 +1911,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 agent write to ap with master token",
+			name:       "ap1 agent write to ap with initial management token",
 			body:       apiHealthCheckReg,
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
@@ -1973,7 +1973,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 write to ap1-foo with master token",
+			name:       "ap1 write to ap1-foo with initial management token",
 			body:       apiHealthCheckReg,
 			ap:         "ap1",
 			ns:         "foo",
@@ -2171,14 +2171,14 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
 		},
 		{
-			name:       "default agent with master token can deregister node check",
+			name:       "default agent with initial management token can deregister node check",
 			token:      TestDefaultInitialManagementToken,
 			id:         "node:health",
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "default agent with master token targeting node check in foo ns fails",
+			name:       "default agent with initial management token targeting node check in foo ns fails",
 			ns:         "foo",
 			token:      TestDefaultInitialManagementToken,
 			id:         "node:health",
@@ -2187,7 +2187,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			expectErr:  `Unknown check ID "default/foo/node:health"`, // TODO: Provide more accurate error
 		},
 		{
-			name:       "ap1 agent with master token can deregister ap1 node check",
+			name:       "ap1 agent with initial management token can deregister ap1 node check",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			id:         "node:health",
@@ -2240,7 +2240,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			expectCode: 200,
 		},
 		{
-			name:       "ap1 agent with master token write to ap1 foo",
+			name:       "ap1 agent with initial management token write to ap1 foo",
 			ap:         "ap1",
 			ns:         "foo",
 			token:      TestDefaultInitialManagementToken,
@@ -2406,7 +2406,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent with master token in defaulted partition and namespace",
+			name:       "default agent with initial management token in defaulted partition and namespace",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusNotFound,
@@ -2436,14 +2436,14 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "default agent with master token in foo namespace",
+			name:       "default agent with initial management token in foo namespace",
 			token:      webWriteFoo.SecretID,
 			ns:         "foo",
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "default agent with master token in ap1",
+			name:       "default agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      defaultAgent,
@@ -2458,7 +2458,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 agent with master token in ap1",
+			name:       "ap1 agent with initial management token in ap1",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			agent:      ap1Agent,
@@ -2482,7 +2482,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
-			name:       "ap1 agent with master token in ap1 foo",
+			name:       "ap1 agent with initial management token in ap1 foo",
 			token:      TestDefaultInitialManagementToken,
 			ap:         "ap1",
 			ns:         "foo",
@@ -2709,7 +2709,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 				enabled = true
 				default_policy = "deny"
 				tokens {
-					agent_master = "%s"
+					agent_recovery = "%s"
 				}
 			}
  		`, TestDefaultAgentRecoveryToken))
@@ -2914,7 +2914,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 		}
 	})
 
-	t.Run("ap1 agent can authz with agent master token", func(t *testing.T) {
+	t.Run("ap1 agent can authz with agent recovery token", func(t *testing.T) {
 		for _, ep := range agentEndpoints {
 			t.Run(ep.method+ep.url, func(t *testing.T) {
 				tc := testcase{
@@ -2932,7 +2932,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 		}
 	})
 
-	t.Run("ap1 agent can read and write with master token", func(t *testing.T) {
+	t.Run("ap1 agent can read and write with initial management token", func(t *testing.T) {
 		for _, ep := range agentEndpoints {
 			t.Run(ep.method+ep.url, func(t *testing.T) {
 				run(t, testcase{
@@ -3020,7 +3020,7 @@ func makeDefaultAndAP1Agent(t *testing.T) (defaultAgent *TestAgent, ap1Agent *Te
 				enabled = true
 				default_policy = "deny"
 				tokens {
-					agent_master = "%s"
+					agent_recovery = "%s"
 				}
 			}
  		`, TestDefaultAgentRecoveryToken))
