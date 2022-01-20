@@ -365,7 +365,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			expectErr:  "Cannot use a wildcard partition with this endpoint",
 		},
 		{
-			name:       "default agent in default namespace with intial management token",
+			name:       "default agent in default namespace with initial management token",
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusOK,
