@@ -285,7 +285,6 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 
 	t.Parallel()
 
-	require := require.New(t)
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -299,7 +298,7 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 
 	// Create a namespace.
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "ns1", nil)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Create some config entries.
 	reqs := []structs.ConfigEntryRequest{
@@ -375,7 +374,7 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 	}
 	for _, req := range reqs {
 		out := false
-		require.NoError(a.RPC("ConfigEntry.Apply", &req, &out))
+		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &out))
 	}
 
 	// Try to delete an entry in the wrong namespace.
@@ -383,26 +382,26 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("DELETE", "/v1/config/service-defaults/bar", nil)
 		resp := httptest.NewRecorder()
 		_, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 	}
 	// Make sure it's still there.
 	{
 		req, _ := http.NewRequest("GET", "/v1/config/service-defaults/bar?ns=ns1", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		value := obj.(structs.ConfigEntry)
-		require.Equal(structs.ServiceDefaults, value.GetKind())
+		require.Equal(t, structs.ServiceDefaults, value.GetKind())
 		entry := value.(*structs.ServiceConfigEntry)
-		require.Equal(entry.Name, "bar")
+		require.Equal(t, entry.Name, "bar")
 	}
 	// Delete an entry from the namespace.
 	{
 		req, _ := http.NewRequest("DELETE", "/v1/config/service-defaults/bar?ns=ns1", nil)
 		resp := httptest.NewRecorder()
 		_, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 	}
 	// Get the remaining entry.
 	{
@@ -412,11 +411,11 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
 		}
 		var out structs.IndexedConfigEntries
-		require.NoError(a.RPC("ConfigEntry.List", &args, &out))
-		require.Equal(structs.ServiceDefaults, out.Kind)
-		require.Len(out.Entries, 1)
+		require.NoError(t, a.RPC("ConfigEntry.List", &args, &out))
+		require.Equal(t, structs.ServiceDefaults, out.Kind)
+		require.Len(t, out.Entries, 1)
 		entry := out.Entries[0].(*structs.ServiceConfigEntry)
-		require.Equal(entry.Name, "baz")
+		require.Equal(t, entry.Name, "baz")
 	}
 
 	// Intentions
@@ -426,32 +425,32 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("DELETE", "/v1/config/service-intentions/foo", nil)
 		resp := httptest.NewRecorder()
 		_, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 	}
 	// Confirm part1/foo still exists
 	{
 		req, _ := http.NewRequest("GET", "/v1/config/service-intentions?partition=part1", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		value := obj.([]structs.ConfigEntry)
-		require.Len(value, 1)
+		require.Len(t, value, 1)
 	}
 	// Delete entry from custom partition
 	{
 		req, _ := http.NewRequest("DELETE", "/v1/config/service-intentions/foo?partition=part1", nil)
 		resp := httptest.NewRecorder()
 		_, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 	}
 	// Confirm part1/foo is gone
 	{
 		req, _ := http.NewRequest("GET", "/v1/config/service-intentions?partition=part1", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
-		require.Empty(obj)
+		require.NoError(t, err)
+		require.Empty(t, obj)
 	}
 }
 
@@ -462,7 +461,6 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 
 	t.Parallel()
 
-	require := require.New(t)
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -476,7 +474,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 
 	// Create a namespace.
 	_, err := upsertTestNamespace(a.RPC, "", "dc1", "ns1", nil)
-	require.NoError(err)
+	require.NoError(t, err)
 
 	// Create some config entries.
 	reqs := []structs.ConfigEntryRequest{
@@ -521,7 +519,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 	}
 	for _, req := range reqs {
 		out := false
-		require.NoError(a.RPC("ConfigEntry.Apply", &req, &out))
+		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &out))
 	}
 
 	// Create a new config entry named foo in a namespace.
@@ -536,7 +534,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("PUT", "/v1/config?ns=ns1", body)
 		resp := httptest.NewRecorder()
 		_, err = a.srv.ConfigApply(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 		if resp.Code != 200 {
 			t.Fatalf(resp.Body.String())
 		}
@@ -547,13 +545,13 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/v1/config/service-defaults/foo?ns=ns1", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		value := obj.(structs.ConfigEntry)
-		require.Equal(structs.ServiceDefaults, value.GetKind())
+		require.Equal(t, structs.ServiceDefaults, value.GetKind())
 		entry := value.(*structs.ServiceConfigEntry)
-		require.Equal(entry.Name, "foo")
-		require.Equal(entry.Protocol, "tcp")
+		require.Equal(t, entry.Name, "foo")
+		require.Equal(t, entry.Protocol, "tcp")
 	}
 
 	// Get the entry in the default namespace and make sure it's unchanged.
@@ -561,13 +559,13 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/v1/config/service-defaults/foo", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		value := obj.(structs.ConfigEntry)
-		require.Equal(structs.ServiceDefaults, value.GetKind())
+		require.Equal(t, structs.ServiceDefaults, value.GetKind())
 		entry := value.(*structs.ServiceConfigEntry)
-		require.Equal(entry.Name, "foo")
-		require.Equal(entry.Protocol, "http")
+		require.Equal(t, entry.Name, "foo")
+		require.Equal(t, entry.Protocol, "http")
 	}
 
 	// Create a new config entry named foo in a custom partition.
@@ -591,7 +589,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("PUT", "/v1/config?partition=part1", body)
 		resp := httptest.NewRecorder()
 		_, err = a.srv.ConfigApply(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 		if resp.Code != 200 {
 			t.Fatalf(resp.Body.String())
 		}
@@ -602,11 +600,11 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/v1/config/service-intentions/foo?partition=part1", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		value := obj.(*structs.ServiceIntentionsConfigEntry)
-		require.Equal("foo", value.Name)
-		require.Equal("part1", value.Partition)
+		require.Equal(t, "foo", value.Name)
+		require.Equal(t, "part1", value.Partition)
 		expectSources := []*structs.SourceIntention{
 			{
 				Name: "bar",
@@ -629,7 +627,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 				Action:     structs.IntentionActionAllow,
 			},
 		}
-		require.Equal(expectSources, value.Sources)
+		require.Equal(t, expectSources, value.Sources)
 	}
 
 	// Get the intention in the default partition and make sure it's unchanged.
@@ -637,11 +635,11 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/v1/config/service-intentions/foo", nil)
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.Config(resp, req)
-		require.NoError(err)
+		require.NoError(t, err)
 
 		value := obj.(*structs.ServiceIntentionsConfigEntry)
-		require.Equal("foo", value.Name)
-		require.Equal("default", value.Partition)
+		require.Equal(t, "foo", value.Name)
+		require.Equal(t, "default", value.Partition)
 		expectSources := []*structs.SourceIntention{
 			{
 				Name: "bar",
@@ -664,6 +662,6 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 				Action:     structs.IntentionActionAllow,
 			},
 		}
-		require.Equal(expectSources, value.Sources)
+		require.Equal(t, expectSources, value.Sources)
 	}
 }
