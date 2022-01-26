@@ -197,16 +197,6 @@ jobs:
           command: &lintcmd |
             golangci-lint run -v --build-tags="$GOTAGS" --concurrency 2
       - run:
-          name: lint consulprem
-          environment:
-            GOTAGS: "consulent consulprem"
-          command: *lintcmd
-      - run:
-          name: lint consulpro
-          environment:
-            GOTAGS: "consulent consulpro"
-          command: *lintcmd
-      - run:
           name: lint oss
           environment:
             GOTAGS: ""
@@ -474,36 +464,12 @@ jobs:
       XC_OS: "freebsd linux windows"
       XC_ARCH: "386"
 
-  build-386-prem:
-    <<: *build-386
-    environment:
-      <<: *env-386
-      GOTAGS: "consulent consulprem"
-
-  build-386-pro:
-    <<: *build-386
-    environment:
-      <<: *env-386
-      GOTAGS: "consulent consulpro"
-
   build-amd64: &build-amd64
     <<: *build-distros
     environment: &env-amd64
       <<: *build-env
       XC_OS: "darwin freebsd linux solaris windows"
       XC_ARCH: "amd64"
-
-  build-amd64-prem:
-    <<: *build-amd64
-    environment:
-      <<: *env-amd64
-      GOTAGS: "consulent consulprem"
-
-  build-amd64-pro:
-    <<: *build-amd64
-    environment:
-      <<: *env-amd64
-      GOTAGS: "consulent consulpro"
 
   # build all arm/arm64 architecture supported OS binaries
   build-arm: &build-arm
@@ -542,18 +508,6 @@ jobs:
       - store_artifacts:
           path: ./pkg/bin
       - run: *notify-slack-failure
-
-  build-arm-prem:
-    <<: *build-arm
-    environment:
-      <<: *env-arm
-      GOTAGS: "consulent consulprem"
-
-  build-arm-pro:
-    <<: *build-arm
-    environment:
-      <<: *env-arm
-      GOTAGS: "consulent consulpro"
 
   dev-build:
     docker:
@@ -1459,14 +1413,8 @@ workflows:
       - build-386: &require-check-go-mod
           requires:
             - check-go-mod
-      - build-386-prem: *require-check-go-mod
-      - build-386-pro: *require-check-go-mod
       - build-amd64: *require-check-go-mod
-      - build-amd64-prem: *require-check-go-mod
-      - build-amd64-pro: *require-check-go-mod
       - build-arm: *require-check-go-mod
-      - build-arm-prem: *require-check-go-mod
-      - build-arm-pro: *require-check-go-mod
       # every commit on main will have a rebuilt UI
       - frontend-cache:
           filters:
