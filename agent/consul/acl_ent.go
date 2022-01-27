@@ -200,7 +200,7 @@ func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
 func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {
 	var lastErr error
 
-	if !r.delegate.DatacenterSupportsNamespaces() {
+	if !r.backend.DatacenterSupportsNamespaces() {
 		return nil, nil, nil
 	}
 
@@ -253,7 +253,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIden
 func (r *ACLResolver) resolveEnterpriseIdentityAndPolicies(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLPolicies, error) {
 	var lastErr error
 
-	if !r.delegate.DatacenterSupportsNamespaces() {
+	if !r.backend.DatacenterSupportsNamespaces() {
 		return nil, nil, nil
 	}
 
@@ -327,7 +327,7 @@ func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.Enterpr
 	namespace := entMeta.NamespaceOrDefault()
 	partition := entMeta.PartitionOrDefault()
 
-	if done, ns, err := r.delegate.ResolveEnterpriseNamespace(entMeta); done {
+	if done, ns, err := r.backend.ResolveEnterpriseNamespace(entMeta); done {
 		if err != nil {
 			return nil, err
 		}
@@ -387,12 +387,12 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 	req := pbnamespace.NamespaceReadRequest{
 		Name:             namespace,
 		Partition:        partition,
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.delegate.ACLDatacenter()},
+		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.backend.ACLDatacenter()},
 		QueryOptions:     pbcommon.QueryOptions{Token: token},
 	}
 
 	var resp pbnamespace.NamespaceResponse
-	err := r.delegate.RPC("Namespace.Read", &req, &resp)
+	err := r.backend.RPC("Namespace.Read", &req, &resp)
 	if err == nil {
 		if resp.Namespace == nil || (resp.Namespace.DeletedAt != nil && !resp.Namespace.DeletedAt.IsZero()) {
 			r.cache.PutIdentity(id, nil)
