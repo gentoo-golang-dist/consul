@@ -6,10 +6,116 @@ package state
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
+
+func TestEventPayloadCheckServiceNode_SubjectMatchesRequests_Enterprise(t *testing.T) {
+	// Matches.
+	for desc, tc := range map[string]struct {
+		evt EventPayloadCheckServiceNode
+		req stream.SubscribeRequest
+	}{
+		"exact match": {
+			EventPayloadCheckServiceNode{
+				Value: &structs.CheckServiceNode{
+					Service: &structs.NodeService{
+						Service: "foo",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "bar",
+							Namespace: "baz",
+						},
+					},
+				},
+			},
+			stream.SubscribeRequest{
+				Key: "foo",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "bar",
+					Namespace: "baz",
+				},
+			},
+		},
+		"mixed casing": {
+			EventPayloadCheckServiceNode{
+				Value: &structs.CheckServiceNode{
+					Service: &structs.NodeService{
+						Service: "FoO",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "bAr",
+							Namespace: "baZ",
+						},
+					},
+				},
+			},
+			stream.SubscribeRequest{
+				Key: "fOo",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "BaR",
+					Namespace: "bAz",
+				},
+			},
+		},
+	} {
+		t.Run(desc, func(t *testing.T) {
+			require.Equal(t, tc.req.Subject(), tc.evt.Subject())
+		})
+	}
+
+	// Non-matches.
+	for desc, tc := range map[string]struct {
+		evt EventPayloadCheckServiceNode
+		req stream.SubscribeRequest
+	}{
+		"different partition": {
+			EventPayloadCheckServiceNode{
+				Value: &structs.CheckServiceNode{
+					Service: &structs.NodeService{
+						Service: "foo",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "bar",
+							Namespace: "baz",
+						},
+					},
+				},
+			},
+			stream.SubscribeRequest{
+				Key: "foo",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "qux",
+					Namespace: "baz",
+				},
+			},
+		},
+		"different namespace": {
+			EventPayloadCheckServiceNode{
+				Value: &structs.CheckServiceNode{
+					Service: &structs.NodeService{
+						Service: "foo",
+						EnterpriseMeta: structs.EnterpriseMeta{
+							Partition: "bar",
+							Namespace: "baz",
+						},
+					},
+				},
+			},
+			stream.SubscribeRequest{
+				Key: "foo",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "bar",
+					Namespace: "qux",
+				},
+			},
+		},
+	} {
+		t.Run(desc, func(t *testing.T) {
+			require.NotEqual(t, tc.req.Subject(), tc.evt.Subject())
+		})
+	}
+}
 
 func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 	setupIndex := uint64(10)
