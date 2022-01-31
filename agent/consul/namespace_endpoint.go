@@ -54,7 +54,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	identity, authz, err := n.srv.ACLResolver.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	// ensure all Namespace names are lower case
 	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	identity, authz, err := n.srv.ACLResolver.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}
@@ -309,7 +309,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		}
 	}
 
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name, req.Namespace.Partition))
+	n.srv.ACLResolver.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name, req.Namespace.Partition))
 
 	_, ns, err := store.NamespaceRead(nil, q)
 	if err != nil {
@@ -344,7 +344,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 
 	nsName := strings.ToLower(req.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	identity, authz, err := n.srv.ACLResolver.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}
@@ -401,7 +401,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	part := structs.PartitionOrDefault(req.Partition)
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
+	n.srv.ACLResolver.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
 	return nil
 }
 
@@ -419,7 +419,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	identity, authz, err := n.srv.ACLResolver.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}
@@ -477,7 +477,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 
 	nsName := strings.ToLower(req.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	identity, authz, err := n.srv.ACLResolver.ResolveTokenToIdentityAndAuthorizer(req.Token)
 	if err != nil {
 		return err
 	}

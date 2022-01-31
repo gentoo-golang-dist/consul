@@ -36,7 +36,7 @@ func TestMSPTokenResolution(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, authz, err := s1.acls.ResolveTokenToIdentityAndAuthorizer(tokens[0].SecretID)
+	identity, authz, err := s1.ACLResolver.ResolveTokenToIdentityAndAuthorizer(tokens[0].SecretID)
 	require.NoError(t, err)
 	require.NotNil(t, identity)
 	require.NotNil(t, authz)
@@ -203,7 +203,7 @@ func TestValidateEnterpriseToken_ACLsDisabled(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, _, err := s1.acls.ResolveTokenToIdentityAndAuthorizer("fake-token")
+	identity, _, err := s1.ACLResolver.ResolveTokenToIdentityAndAuthorizer("fake-token")
 	require.NoError(t, err)
 
 	if err := s1.validateEnterpriseToken(identity); err != nil {
@@ -229,19 +229,19 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, _, err := s1.acls.ResolveTokenToIdentityAndAuthorizer(tokens[0].SecretID)
+	identity, _, err := s1.ACLResolver.ResolveTokenToIdentityAndAuthorizer(tokens[0].SecretID)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); err != nil {
 		t.Fatalf("validation should pass, since MSP tokens are configured and one was provided")
 	}
 
-	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer("bad token")
+	identity, _, err = s1.ACLResolver.ResolveTokenToIdentityAndAuthorizer("bad token")
 	require.Error(t, err)
 	if err := s1.validateEnterpriseToken(identity); !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("MSP token must be provided if they are configured in token store")
 	}
 
-	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer(TestDefaultInitialManagementToken)
+	identity, _, err = s1.ACLResolver.ResolveTokenToIdentityAndAuthorizer(TestDefaultInitialManagementToken)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("MSP token must be provided if they are configured in token store")
@@ -249,7 +249,7 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 
 	// Delete MSP tokens
 	s1.tokens.UpdateServiceProviderTokens(nil)
-	identity, _, err = s1.acls.ResolveTokenToIdentityAndAuthorizer(TestDefaultInitialManagementToken)
+	identity, _, err = s1.ACLResolver.ResolveTokenToIdentityAndAuthorizer(TestDefaultInitialManagementToken)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity); err != nil {
 		t.Fatalf("initial management token identity should be allowed if no MSP tokens are configured")

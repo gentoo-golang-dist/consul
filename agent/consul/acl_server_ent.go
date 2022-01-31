@@ -45,7 +45,7 @@ func (s *Server) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bo
 
 // validateEnterpriseToken ensures that if an MSP token is configured, it must be utilized in this endpoint
 func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
-	if !s.acls.ACLsEnabled() {
+	if !s.ACLResolver.ACLsEnabled() {
 		return nil
 	}
 

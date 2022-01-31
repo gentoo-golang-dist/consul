@@ -2340,7 +2340,7 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 	}
 
 	for _, tc := range testCases {
-		identity, policies, err := s1.acls.resolveEnterpriseIdentityAndPolicies(&tc.token)
+		identity, policies, err := s1.ACLResolver.resolveEnterpriseIdentityAndPolicies(&tc.token)
 		require.NoError(t, err)
 		require.Equal(t, identity.ID(), namespaceIdentityID(tc.token.Namespace, tc.token.Partition))
 
