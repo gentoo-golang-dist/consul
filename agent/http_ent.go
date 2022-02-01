@@ -268,8 +268,9 @@ func (s *HTTPHandlers) getAuditAuth(secretID string) event.Auth {
 	var errStr string
 
 	// Fetch our ACLIdentity and handle any errors
-	aclIdentity, err := s.agent.delegate.ResolveTokenToIdentity(secretID)
-	if aclIdentity == nil && err == nil {
+	authz, err := s.agent.delegate.ResolveTokenAndDefaultMeta(secretID, nil, nil)
+	aclIdentity := authz.ACLIdentity
+	if authz.ACLIdentity == nil && err == nil {
 		err = fmt.Errorf("aclIdentity is nil")
 	}
 	if err != nil {
