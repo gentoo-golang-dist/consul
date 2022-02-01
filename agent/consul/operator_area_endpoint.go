@@ -32,11 +32,11 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 
 	// Operator write access is required in order to create or delete an
 	// area.
-	rule, err := op.srv.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
+	if authz.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -134,11 +134,11 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 	}
 
 	// Operator read access is required in order to list areas.
-	rule, err := op.srv.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
+	if authz.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -168,11 +168,11 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 	}
 
 	// Operator read access is required in order to get areas.
-	rule, err := op.srv.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
+	if authz.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -204,11 +204,11 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	}
 
 	// Operator read access is required in order to fetch an area.
-	rule, err := op.srv.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
+	if authz.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -256,11 +256,11 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 	}
 
 	// Operator write access is required in order to join an area.
-	rule, err := op.srv.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if rule != nil && rule.OperatorWrite(nil) != acl.Allow {
+	if authz.OperatorWrite(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 

@@ -1130,6 +1130,10 @@ func (a ACLResolveResult) AccessorID() string {
 	return a.ACLIdentity.ID()
 }
 
+func (a ACLResolveResult) Identity() structs.ACLIdentity {
+	return a.ACLIdentity
+}
+
 func (r *ACLResolver) ACLsEnabled() bool {
 	// Whether we desire ACLs to be enabled according to configuration
 	if !r.config.ACLsEnabled {
