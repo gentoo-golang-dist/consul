@@ -54,11 +54,12 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
 	if err != nil {
 		return err
 	}
 
+	identity := authz.ACLIdentity
 	// Default the partition based on the token's meta
 	if identity != nil && req.Partition == "" {
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
@@ -76,7 +77,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 		identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own namespace - except for the anonymous token.
 
-	} else if authz != nil && authz.NamespaceRead(nsName, &authzContext) != acl.Allow {
+	} else if authz.NamespaceRead(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -120,10 +121,12 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	// ensure all Namespace names are lower case
 	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
 	if err != nil {
 		return err
 	}
+
+	identity := authz.ACLIdentity
 
 	// Default the partition based on the token's meta
 	if identity != nil && req.Namespace.Partition == "" {
@@ -309,7 +312,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		}
 	}
 
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name, req.Namespace.Partition))
+	n.srv.ACLResolver.cache.RemoveIdentity(namespaceIdentityID(req.Namespace.Name, req.Namespace.Partition))
 
 	_, ns, err := store.NamespaceRead(nil, q)
 	if err != nil {
@@ -344,10 +347,12 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 
 	nsName := strings.ToLower(req.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
 	if err != nil {
 		return err
 	}
+
+	identity := authz.ACLIdentity
 
 	// Default the partition based on the token's meta
 	if identity != nil && req.Partition == "" {
@@ -360,7 +365,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	var authzContext acl.AuthorizerContext
 	entMeta.FillAuthzContext(&authzContext)
 
-	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
+	if authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -401,7 +406,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	part := structs.PartitionOrDefault(req.Partition)
-	n.srv.acls.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
+	n.srv.ACLResolver.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
 	return nil
 }
 
@@ -419,10 +424,12 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
 	if err != nil {
 		return err
 	}
+
+	identity := authz.ACLIdentity
 
 	// Default the partition based on the token's meta
 	if identity != nil && req.Partition == "" {
@@ -453,7 +460,6 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 			filtered := make([]*pbnamespace.Namespace, 0, len(namespaces))
 			for _, ns := range namespaces {
 				if identityNS == ns.Name ||
-					authz == nil ||
 					authz.NamespaceRead(ns.Name, &authzContext) == acl.Allow {
 
 					filtered = append(filtered, ns)
@@ -477,11 +483,12 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 
 	nsName := strings.ToLower(req.Name)
 
-	identity, authz, err := n.srv.acls.ResolveTokenToIdentityAndAuthorizer(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
 	if err != nil {
 		return err
 	}
 
+	identity := authz.ACLIdentity
 	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
 	entMeta.Normalize()
 
@@ -493,7 +500,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	if authz != nil && authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
+	if authz.NamespaceWrite(nsName, &authzContext) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 

@@ -8,7 +8,6 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -62,8 +61,8 @@ func (b *partitionBackend) Forward(info structs.RPCInfo, f func(*grpc.ClientConn
 	return b.srv.ForwardGRPC(b.connPool, info, f)
 }
 
-func (b *partitionBackend) ResolveToken(token string) (structs.ACLIdentity, acl.Authorizer, error) {
-	return b.srv.acls.ResolveTokenToIdentityAndAuthorizer(token)
+func (b *partitionBackend) ResolveToken(token string) (partition.ACLAuthorizer, error) {
+	return b.srv.ACLResolver.ResolveToken(token)
 }
 
 func (b *partitionBackend) Store() partition.Store {

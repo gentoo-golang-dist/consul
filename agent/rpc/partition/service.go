@@ -53,13 +53,17 @@ type Backend interface {
 
 	Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error)
 
-	// TODO: a single interface for all these ResolveToken functions, share with subscribe.go
-	ResolveToken(secretID string) (structs.ACLIdentity, acl.Authorizer, error)
+	ResolveToken(secretID string) (ACLAuthorizer, error)
 
 	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
 
 	Store() Store
 	Apply() Apply
+}
+
+type ACLAuthorizer interface {
+	Identity() structs.ACLIdentity
+	acl.Authorizer
 }
 
 // Store provides a read-only interface for querying Partition data.
@@ -97,14 +101,15 @@ func (s *Service) Read(
 	// all partition names are case-insensitive so coerce to lower case
 	partitionName := strings.ToLower(req.Name)
 
-	identity, authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token)
 	if err != nil {
 		return nil, err
 	}
+	identity := authz.Identity()
 	if identity != nil && identity.EnterpriseMetadata().PartitionOrDefault() == partitionName && identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own partition - except for the anonymous token.
 		// todo(partitions): does this matter for partitions?
-	} else if authz != nil && authz.OperatorRead(nil) != acl.Allow {
+	} else if authz.OperatorRead(nil) != acl.Allow {
 		return nil, acl.ErrPermissionDenied
 	}
 
@@ -147,11 +152,11 @@ func (s *Service) Write(
 	// ensure all Partition names are lower case
 	req.Partition.Name = strings.ToLower(req.Partition.Name)
 
-	_, authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
 	case err != nil:
 		return nil, err
-	case authz != nil && authz.OperatorWrite(nil) != acl.Allow:
+	case authz.OperatorWrite(nil) != acl.Allow:
 		return nil, acl.ErrPermissionDenied
 	}
 
@@ -217,11 +222,11 @@ func (s *Service) Delete(
 
 	defer metrics.MeasureSince([]string{"partition", "delete"}, time.Now())
 
-	_, authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
 	case err != nil:
 		return nil, err
-	case authz != nil && authz.OperatorWrite(nil) != acl.Allow:
+	case authz.OperatorWrite(nil) != acl.Allow:
 		return nil, acl.ErrPermissionDenied
 	}
 
@@ -275,11 +280,11 @@ func (s *Service) List(
 
 	defer metrics.MeasureSince([]string{"partition", "list"}, time.Now())
 
-	_, authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token)
 	switch {
 	case err != nil:
 		return nil, err
-	case authz != nil && authz.OperatorRead(nil) != acl.Allow:
+	case authz.OperatorRead(nil) != acl.Allow:
 		return nil, acl.ErrPermissionDenied
 	}
 

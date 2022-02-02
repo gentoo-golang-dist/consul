@@ -10,10 +10,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/event"
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
+
+	"github.com/hashicorp/consul/agent/consul"
+
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/event"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestParseEntMeta(t *testing.T) {
@@ -163,7 +168,7 @@ func Test_isMachineEndpoint(t *testing.T) {
 	}
 }
 
-func TestAuditLogHeaderExtraction(t *testing.T) {
+func TestHTTPHandlers_AuditReq_LogHeaderExtraction(t *testing.T) {
 	// we are duplicating entries to account for potential
 	// casing differences seeing as HTTP headers are
 	// supposed to be treated in a case insensitive manner
@@ -207,15 +212,14 @@ func TestAuditLogHeaderExtraction(t *testing.T) {
 			require.NoError(t, err)
 
 			m := &delegateMock{}
-			m.On("ResolveTokenToIdentity", "test-token").
+			m.On("ResolveTokenAndDefaultMeta", "test-token", (*structs.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
 				Once().
-				Return(
-					structs.ACLIdentity(&structs.ACLToken{
+				Return(consul.ACLResolveResult{
+					ACLIdentity: structs.ACLIdentity(&structs.ACLToken{
 						AccessorID: "bbf15964-b7ad-4f81-bdfe-9765c0cf8d06",
 						SecretID:   "20a5cf51-f36e-42bf-8ff6-6157cbfd5bd1",
 					}),
-					nil,
-				)
+				}, nil)
 
 			// this should be enough for this tests purposes. We dont actually need
 			// a fully functioning agent.
@@ -240,6 +244,58 @@ func TestAuditLogHeaderExtraction(t *testing.T) {
 			require.NotNil(t, auditPayload.Request)
 			require.Contains(t, auditPayload.Request.Headers, canonical)
 			require.Equal(t, []string{"test"}, auditPayload.Request.Headers[canonical])
+		})
+	}
+}
+
+func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
+	type testCase struct {
+		name     string
+		identity structs.ACLIdentity
+		expected event.Auth
+	}
+
+	run := func(t *testing.T, tc testCase) {
+
+		d := &delegateMock{}
+		d.On("ResolveTokenAndDefaultMeta", "the-token", (*structs.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
+			Once().
+			Return(consul.ACLResolveResult{ACLIdentity: tc.identity}, nil)
+		h := HTTPHandlers{
+			agent: &Agent{
+				logger:   hclog.NewInterceptLogger(nil),
+				delegate: d,
+			},
+		}
+
+		auth := h.getAuditAuth("the-token")
+		require.Equal(t, tc.expected, auth)
+	}
+
+	var testCases = []testCase{
+		{
+			name: "ACL token",
+			identity: &structs.ACLToken{
+				AccessorID:  "the-accessor-id",
+				Description: "the-why",
+			},
+			expected: event.Auth{AccessorID: "the-accessor-id", Description: "the-why"},
+		},
+		{
+			name:     "MSP token",
+			identity: &structs.MSPTokenIdentity{},
+			expected: event.Auth{Description: "Managed Service Provider Token"},
+		},
+		{
+			name:     "agent recovery token",
+			identity: &structs.AgentRecoveryTokenIdentity{},
+			expected: event.Auth{Description: "Agent Recovery Token"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
 	}
 }

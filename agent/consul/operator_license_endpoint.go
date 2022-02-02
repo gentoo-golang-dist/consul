@@ -60,14 +60,14 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	identity, rule, err := op.srv.acls.ResolveTokenToIdentityAndAuthorizer(args.Token)
+	authz, err := op.srv.ACLResolver.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
-	if err := op.srv.validateEnterpriseToken(identity); err != nil {
+	if err := op.srv.validateEnterpriseToken(authz.ACLIdentity); err != nil {
 		return err
 	}
-	if rule != nil && rule.OperatorRead(nil) != acl.Allow {
+	if authz.OperatorRead(nil) != acl.Allow {
 		return acl.ErrPermissionDenied
 	}
 
@@ -83,10 +83,11 @@ func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *str
 		return acl.ErrDisabled
 	}
 
-	identity, err := op.srv.ResolveTokenToIdentity(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}
+	identity := authz.ACLIdentity
 	if identity == nil || identity.ID() == structs.ACLTokenAnonymousID {
 		// For EULA acceptance/licensing requirements to be met we can only serve the license out to valid users
 		// of a cluster. To prove they are an authorized user they must be in possesion of a valid ACL token. The
