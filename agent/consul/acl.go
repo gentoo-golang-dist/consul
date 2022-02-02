@@ -1120,7 +1120,7 @@ func (r *ACLResolver) ResolveToken(token string) (ACLResolveResult, error) {
 type ACLResolveResult struct {
 	acl.Authorizer
 	// TODO: likely we can reduce this interface
-	structs.ACLIdentity
+	ACLIdentity structs.ACLIdentity
 }
 
 func (a ACLResolveResult) AccessorID() string {
