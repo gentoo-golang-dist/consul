@@ -6,6 +6,7 @@ package consul
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -345,6 +346,7 @@ func (s *Server) reconcile() (err error) {
 	)
 	for _, member := range members {
 		partition := serfMemberPartitionOrDefault(member)
+		memberName := strings.ToLower(member.Name)
 
 		knownMembersInPart, ok := knownMembers[partition]
 		if !ok {
@@ -357,9 +359,9 @@ func (s *Server) reconcile() (err error) {
 			aliveMembers[partition] = aliveMembersInPart
 		}
 
-		knownMembersInPart[member.Name] = struct{}{}
+		knownMembersInPart[memberName] = struct{}{}
 		if member.Status == serf.StatusAlive {
-			aliveMembersInPart[member.Name] = struct{}{}
+			aliveMembersInPart[memberName] = struct{}{}
 		}
 	}
 
@@ -367,8 +369,9 @@ func (s *Server) reconcile() (err error) {
 	// alive in some segment.
 	for _, member := range members {
 		partition := serfMemberPartitionOrDefault(member)
+		memberName := strings.ToLower(member.Name)
 
-		_, knownAlive := aliveMembers[partition][member.Name]
+		_, knownAlive := aliveMembers[partition][memberName]
 		if knownAlive && (member.Status != serf.StatusAlive) {
 			continue
 		}
