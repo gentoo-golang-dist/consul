@@ -20,21 +20,17 @@ func (us *Upstream) DestinationID() ServiceID {
 	}
 }
 
-func (us *Upstream) enterpriseIdentifierPrefix() string {
-	switch {
-	case us.DestinationType == UpstreamDestTypePreparedQuery:
-		return ""
-
-	case us.DestinationNamespace != "":
-		return PartitionOrDefault(us.DestinationPartition) + "/" + us.DestinationNamespace + "/"
-
-	case us.DestinationPartition == acl.DefaultPartitionName:
-		return ""
-
-	case us.DestinationPartition != "":
-		return us.DestinationPartition + "/" + NamespaceOrDefault(us.DestinationNamespace) + "/"
-
-	default:
+func (us *Upstream) enterpriseStringPrefix() string {
+	if us.DestinationType == UpstreamDestTypePreparedQuery {
 		return ""
 	}
+
+	ap := PartitionOrDefault(us.DestinationPartition)
+	ns := NamespaceOrDefault(us.DestinationNamespace)
+
+	if ap == acl.DefaultPartitionName && ns == acl.DefaultNamespaceName {
+		return ""
+	}
+
+	return ap + "/" + ns + "/"
 }

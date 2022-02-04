@@ -333,15 +333,15 @@ func TestTxn_Apply_Enterprise_ACL(t *testing.T) {
 	insertTestNamespaces(t, srv, "west")
 
 	// Register some nodes.
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node1", "default", nil))
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node-east", "east", nil))
-	require.NoError(t, upsertTestNode(codec, TestDefaultMasterToken, "dc1", "node-west", "west", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultInitialManagementToken, "dc1", "node1", "default", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultInitialManagementToken, "dc1", "node-east", "east", nil))
+	require.NoError(t, upsertTestNode(codec, TestDefaultInitialManagementToken, "dc1", "node-west", "west", nil))
 
 	// END SETUP
 
 	makeToken := func(t *testing.T, rules string) string {
 		t.Helper()
-		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", rules)
+		token, err := upsertTestTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", rules)
 		require.NoError(t, err)
 		return token.SecretID
 	}

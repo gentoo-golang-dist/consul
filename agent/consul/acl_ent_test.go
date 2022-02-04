@@ -249,8 +249,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
 		})
-		authz, err := r.ResolveToken("bar-token")
-		require.Nil(t, authz)
+		_, err := r.ResolveToken("bar-token")
 		require.Error(t, err)
 		require.True(t, acl.IsErrNotFound(err))
 	})
@@ -266,8 +265,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: "bar", Namespace: "default"},
 			},
 		})
-		authz, err := r.ResolveToken("bar-token")
-		require.Nil(t, authz)
+		_, err := r.ResolveToken("bar-token")
 		require.Error(t, err)
 		require.True(t, acl.IsErrNotFound(err))
 	})
@@ -553,10 +551,10 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
 		})
-		identity, authz, err := r.ResolveTokenToIdentityAndAuthorizer("")
+		authz, err := r.ResolveToken("")
 		require.NoError(t, err)
 		// the policy assigned to the anon token should have operator read
-		require.Equal(t, acl.Allow, authz.NodeWrite("foo", authContext("", "default")), "Identity: %+v", identity)
+		require.Equal(t, acl.Allow, authz.NodeWrite("foo", authContext("", "default")), "Identity: %+v", authz.ACLIdentity)
 
 		// the defaults applied in the default namespace should not be used for the anonymous token
 		require.Equal(t, acl.Deny, authz.NodeRead("node", authContext("", "fake")))
@@ -708,7 +706,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, authz, acl.DenyAll())
+		require.Equal(t, authz.Authorizer, acl.DenyAll())
 
 		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
@@ -737,7 +735,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		authz, err := r.ResolveToken("foo-token")
 		require.NoError(t, err)
 		require.NotNil(t, authz)
-		require.Equal(t, authz, acl.AllowAll())
+		require.Equal(t, authz.Authorizer, acl.AllowAll())
 
 		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
 	})
@@ -880,10 +878,9 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		require.Equal(t, acl.Allow, authz2.KeyWrite("foo/bar", authContext("", "foo")))
 
 		retry.Run(t, func(t *retry.R) {
-			authz3, err := r.ResolveToken("foo-token")
+			_, err := r.ResolveToken("foo-token")
 			require.Error(t, err)
 			require.Equal(t, NamespaceNotFoundError{Name: "foo", Partition: "default"}, err)
-			require.Nil(t, authz3)
 		})
 
 		requireIdentityCached(t, r, "namespace:default/foo", false, "not present")
@@ -2276,13 +2273,14 @@ func TestACLResolver_MSP(t *testing.T) {
 	tokens.UpdateServiceProviderTokens(mspTokens)
 
 	for _, tok := range mspTokens {
-		ident, authz, err := r.ResolveTokenToIdentityAndAuthorizer(tok.SecretID)
+		authz, err := r.ResolveToken(tok.SecretID)
 		require.NoError(t, err)
+		ident := authz.ACLIdentity
 		require.NotNil(t, ident)
 		require.True(t, structs.IsMSPTokenIdentity(ident))
 		require.Equal(t, tok.AccessorID, ident.ID())
 		require.NotNil(t, authz)
-		require.Equal(t, acl.ManageAll(), authz)
+		require.Equal(t, acl.ManageAll(), authz.Authorizer)
 	}
 }
 
@@ -2340,7 +2338,7 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 	}
 
 	for _, tc := range testCases {
-		identity, policies, err := s1.acls.resolveEnterpriseIdentityAndPolicies(&tc.token)
+		identity, policies, err := s1.ACLResolver.resolveEnterpriseIdentityAndPolicies(&tc.token)
 		require.NoError(t, err)
 		require.Equal(t, identity.ID(), namespaceIdentityID(tc.token.Namespace, tc.token.Partition))
 
@@ -2558,7 +2556,7 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 	})
 }
 
-func TestACLResolver_AgentMaster_Partitions(t *testing.T) {
+func TestACLResolver_AgentRecovery_Partitions(t *testing.T) {
 	var tokens token.Store
 
 	d := &ACLResolverTestDelegate{
@@ -2574,12 +2572,13 @@ func TestACLResolver_AgentMaster_Partitions(t *testing.T) {
 
 	tokens.UpdateAgentRecoveryToken("9a184a11-5599-459e-b71a-550e5f9a5a23", token.TokenSourceConfig)
 
-	ident, authz, err := r.ResolveTokenToIdentityAndAuthorizer("9a184a11-5599-459e-b71a-550e5f9a5a23")
+	authz, err := r.ResolveToken("9a184a11-5599-459e-b71a-550e5f9a5a23")
 	require.NoError(t, err)
+	ident := authz.ACLIdentity
 	require.NotNil(t, ident)
-	require.Equal(t, "agent-master:foo", ident.ID())
+	require.Equal(t, "agent-recovery:foo", ident.ID())
 	require.NotNil(t, authz)
-	require.Equal(t, r.agentMasterAuthz, authz)
+	require.Equal(t, r.agentRecoveryAuthz, authz.Authorizer)
 
 	t.Run("not authorized in the default partition", func(t *testing.T) {
 		require.Equal(t, acl.Deny, authz.AgentWrite("foo", nil))

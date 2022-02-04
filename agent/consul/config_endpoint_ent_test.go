@@ -39,14 +39,14 @@ func makeConfigAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPar
 			var rules string
 			resourceName := makeResourceName(prefix, ap, ns)
 			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"write\"")
-			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"read\"")
-			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
@@ -65,14 +65,14 @@ func makeConfigPrefixAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, t
 		for _, ns := range testNamespaces {
 			var rules string
 			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"write\"")
-			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"read\"")
-			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
@@ -91,7 +91,7 @@ func makeServiceConfigEntry(t *testing.T, s *entTestEndpointServer, name string,
 				Name:           name,
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: namespace},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		out := false
 		require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.Apply", &args, &out))
@@ -340,8 +340,6 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 
 	t.Parallel()
 
-	require := require.New(t)
-
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -358,7 +356,7 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}
 	state := s1.fsm.State()
-	require.NoError(state.EnsureConfigEntry(2, entry))
+	require.NoError(t, state.EnsureConfigEntry(2, entry))
 
 	args := structs.ConfigEntryQuery{
 		Kind:           structs.ServiceDefaults,
@@ -367,12 +365,12 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 		EnterpriseMeta: entry.EnterpriseMeta,
 	}
 	var out structs.ConfigEntryResponse
-	require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Get", &args, &out))
 
 	serviceConf, ok := out.Entry.(*structs.ServiceConfigEntry)
-	require.True(ok)
-	require.Equal("foo", serviceConf.Name)
-	require.Equal(structs.ServiceDefaults, serviceConf.Kind)
+	require.True(t, ok)
+	require.Equal(t, "foo", serviceConf.Name)
+	require.Equal(t, structs.ServiceDefaults, serviceConf.Kind)
 }
 
 func TestConfigEntry_Get_ACLDeny_Partitioned(t *testing.T) {
@@ -511,8 +509,6 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 
 	t.Parallel()
 
-	require := require.New(t)
-
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -546,10 +542,10 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 			},
 		},
 	}
-	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0]))
-	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1]))
-	require.NoError(state.EnsureConfigEntry(3, entries.Entries[2]))
-	require.NoError(state.EnsureConfigEntry(4, entries.Entries[3]))
+	require.NoError(t, state.EnsureConfigEntry(1, entries.Entries[0]))
+	require.NoError(t, state.EnsureConfigEntry(2, entries.Entries[1]))
+	require.NoError(t, state.EnsureConfigEntry(3, entries.Entries[2]))
+	require.NoError(t, state.EnsureConfigEntry(4, entries.Entries[3]))
 
 	// List all entries using the wildcard namespace first.
 	{
@@ -559,14 +555,14 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 		var out structs.IndexedConfigEntries
-		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
 
 		expected := structs.IndexedConfigEntries{
 			Entries: entries.Entries,
 		}
 		expected.Kind = structs.ServiceDefaults
 		expected.QueryMeta = out.QueryMeta
-		require.Equal(expected, out)
+		require.Equal(t, expected, out)
 	}
 
 	// List entries in the default namespace.
@@ -576,14 +572,14 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 			Datacenter: "dc1",
 		}
 		var out structs.IndexedConfigEntries
-		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
 
 		expected := structs.IndexedConfigEntries{
 			Entries: []structs.ConfigEntry{entries.Entries[0], entries.Entries[1]},
 		}
 		expected.Kind = structs.ServiceDefaults
 		expected.QueryMeta = out.QueryMeta
-		require.Equal(expected, out)
+		require.Equal(t, expected, out)
 	}
 
 	// List entries in the custom namespace.
@@ -594,14 +590,14 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		}
 		var out structs.IndexedConfigEntries
-		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
 
 		expected := structs.IndexedConfigEntries{
 			Entries: []structs.ConfigEntry{entries.Entries[2], entries.Entries[3]},
 		}
 		expected.Kind = structs.ServiceDefaults
 		expected.QueryMeta = out.QueryMeta
-		require.Equal(expected, out)
+		require.Equal(t, expected, out)
 	}
 }
 
@@ -771,8 +767,6 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 
 	t.Parallel()
 
-	require := require.New(t)
-
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -801,9 +795,9 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 			},
 		},
 	}
-	require.NoError(state.EnsureConfigEntry(1, entries.Entries[0]))
-	require.NoError(state.EnsureConfigEntry(2, entries.Entries[1]))
-	require.NoError(state.EnsureConfigEntry(4, entries.Entries[2]))
+	require.NoError(t, state.EnsureConfigEntry(1, entries.Entries[0]))
+	require.NoError(t, state.EnsureConfigEntry(2, entries.Entries[1]))
+	require.NoError(t, state.EnsureConfigEntry(4, entries.Entries[2]))
 
 	// List all entries using the wildcard namespace first.
 	{
@@ -813,13 +807,13 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 		var out structs.IndexedGenericConfigEntries
-		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
 
 		expected := structs.IndexedGenericConfigEntries{
 			Entries: entries.Entries,
 		}
 		expected.QueryMeta = out.QueryMeta
-		require.Equal(expected, out)
+		require.Equal(t, expected, out)
 	}
 
 	// List entries in the default namespace.
@@ -829,13 +823,13 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 			Kinds:      structs.AllConfigEntryKinds,
 		}
 		var out structs.IndexedGenericConfigEntries
-		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
 
 		expected := structs.IndexedGenericConfigEntries{
 			Entries: []structs.ConfigEntry{entries.Entries[0], entries.Entries[1]},
 		}
 		expected.QueryMeta = out.QueryMeta
-		require.Equal(expected, out)
+		require.Equal(t, expected, out)
 	}
 
 	// List entries in the custom namespace.
@@ -846,13 +840,13 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		}
 		var out structs.IndexedGenericConfigEntries
-		require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
 
 		expected := structs.IndexedGenericConfigEntries{
 			Entries: []structs.ConfigEntry{entries.Entries[2]},
 		}
 		expected.QueryMeta = out.QueryMeta
-		require.Equal(expected, out)
+		require.Equal(t, expected, out)
 	}
 }
 
@@ -1268,7 +1262,6 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 	}
 
 	t.Parallel()
-	require := require.New(t)
 
 	s := newEntACLEndpointServer(t)
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
@@ -1276,25 +1269,25 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 
 	// Create dummy proxy/service configs in the state store to look up.
 	state := s.srv.fsm.State()
-	require.NoError(state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
 		Name: structs.ProxyConfigGlobal,
 		Config: map[string]interface{}{
 			"foo": 1,
 		},
 	}))
-	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
 		Kind:     structs.ServiceDefaults,
 		Name:     "foo",
 		Protocol: "http",
 	}))
-	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
 		EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha"},
 	}))
-	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
@@ -1310,7 +1303,7 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 		QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
 	}
 	var out structs.ServiceConfigResponse
-	require.NoError(msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
+	require.NoError(t, msgpackrpc.CallWithCodec(s.codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
 
 	expected := structs.ServiceConfigResponse{
 		ProxyConfig: map[string]interface{}{
@@ -1324,15 +1317,15 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.Equal(expected, out)
+	require.Equal(t, expected, out)
 
 	// Check the generated proxy config against the one from proxy-defaults.
 	_, entry, err := s.srv.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
-	require.NoError(err)
-	require.NotNil(entry)
+	require.NoError(t, err)
+	require.NotNil(t, entry)
 	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
-	require.True(ok)
-	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
+	require.True(t, ok)
+	require.Equal(t, map[string]interface{}{"foo": 1}, proxyConf.Config)
 }
 
 func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
@@ -1341,7 +1334,6 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 	}
 
 	t.Parallel()
-	require := require.New(t)
 
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -1354,25 +1346,25 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 
 	// Create dummy proxy/service configs in the state store to look up.
 	state := s1.fsm.State()
-	require.NoError(state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
 		Name: structs.ProxyConfigGlobal,
 		Config: map[string]interface{}{
 			"foo": 1,
 		},
 	}))
-	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
 		Kind:     structs.ServiceDefaults,
 		Name:     "foo",
 		Protocol: "http",
 	}))
-	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}))
-	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
@@ -1387,7 +1379,7 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}
 	var out structs.ServiceConfigResponse
-	require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
 
 	expected := structs.ServiceConfigResponse{
 		ProxyConfig: map[string]interface{}{
@@ -1402,15 +1394,15 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.Equal(expected, out)
+	require.Equal(t, expected, out)
 
 	// Check the generated proxy config against the one from proxy-defaults.
 	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
-	require.NoError(err)
-	require.NotNil(entry)
+	require.NoError(t, err)
+	require.NotNil(t, entry)
 	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
-	require.True(ok)
-	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
+	require.True(t, ok)
+	require.Equal(t, map[string]interface{}{"foo": 1}, proxyConf.Config)
 }
 
 func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
@@ -1419,7 +1411,6 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 	}
 
 	t.Parallel()
-	require := require.New(t)
 
 	dir1, s1 := testServer(t)
 	defer os.RemoveAll(dir1)
@@ -1432,25 +1423,25 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 
 	// Create dummy proxy/service configs in the state store to look up.
 	state := s1.fsm.State()
-	require.NoError(state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
 		Name: structs.ProxyConfigGlobal,
 		Config: map[string]interface{}{
 			"foo": 1,
 		},
 	}))
-	require.NoError(state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(2, &structs.ServiceConfigEntry{
 		Kind:     structs.ServiceDefaults,
 		Name:     "foo",
 		Protocol: "http",
 	}))
-	require.NoError(state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(3, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}))
-	require.NoError(state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
+	require.NoError(t, state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
@@ -1467,7 +1458,7 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 	}
 	var out structs.ServiceConfigResponse
-	require.NoError(msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
 
 	expected := structs.ServiceConfigResponse{
 		ProxyConfig: map[string]interface{}{
@@ -1485,15 +1476,15 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.Equal(expected, out)
+	require.Equal(t, expected, out)
 
 	// Check the generated proxy config against the one from proxy-defaults.
 	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
-	require.NoError(err)
-	require.NotNil(entry)
+	require.NoError(t, err)
+	require.NotNil(t, entry)
 	proxyConf, ok := entry.(*structs.ProxyConfigEntry)
-	require.True(ok)
-	require.Equal(map[string]interface{}{"foo": 1}, proxyConf.Config)
+	require.True(t, ok)
+	require.Equal(t, map[string]interface{}{"foo": 1}, proxyConf.Config)
 }
 
 func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
@@ -1504,12 +1495,12 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	masterToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
+	initialManagementToken := "4c24fa41-31e6-4088-b93e-4d4b0049e005"
 
 	dir, srv := testServerWithConfig(t, func(c *Config) {
 		c.PrimaryDatacenter = "dc1"
 		c.ACLsEnabled = true
-		c.ACLInitialManagementToken = masterToken
+		c.ACLInitialManagementToken = initialManagementToken
 		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
 	})
 
@@ -1523,10 +1514,10 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 	testrpc.WaitForLeader(t, srv.RPC, "dc1")
 	waitForLeaderEstablishment(t, srv)
 
-	_, err := upsertTestCustomizedNamespace(codec, masterToken, "dc1", "foo", nil)
+	_, err := upsertTestCustomizedNamespace(codec, initialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	fooToken, err := upsertTestToken(codec, masterToken, "dc1", func(token *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, initialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foo"
 		token.Policies = []structs.ACLTokenPolicyLink{
 			{Name: "namespace-management"},
@@ -1634,7 +1625,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 					ID:      "db",
 					Service: "db",
 				},
-				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			},
 			{
 				Datacenter: "dc1",
@@ -1649,7 +1640,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 						DestinationServiceName: "db",
 					},
 				},
-				WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+				WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 			},
 		}
 		for _, req := range regReqs {
@@ -1682,7 +1673,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 					},
 				},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		var cfgResp bool
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &cfgReq, &cfgResp))
@@ -1694,7 +1685,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, respRaw)
 
-		tt, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+		tt, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
 			t.ServiceIdentities = []*structs.ACLServiceIdentity{
 				{ServiceName: "api"},
 			}

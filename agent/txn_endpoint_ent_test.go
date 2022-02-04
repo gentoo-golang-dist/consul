@@ -98,8 +98,8 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 		Datacenter:     "dc1",
 	}
 	srv := HTTPHandlers{agent: &Agent{config: &cfg}}
-	converted, _, ok := srv.convertOps(resp, req)
-	require.True(t, ok)
+	converted, _, err := srv.convertOps(resp, req)
+	require.Nil(t, err)
 
 	expected := structs.TxnOps{
 		&structs.TxnOp{

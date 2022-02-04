@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/stretchr/testify/require"
 )
 
 // The only differences to the RPC endpoint for enterprise are that
@@ -33,15 +34,15 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 	waitForLeaderEstablishment(t, srv)
 
 	// initialize the foo & bar namespaces
-	_, err := upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", nil)
+	_, err := upsertTestCustomizedNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "bar", nil)
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultInitialManagementToken, "dc1", "bar", nil)
 	require.NoError(t, err)
 
 	// create the foo and bar tokens.
-	denyToken, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", "bar", `service_prefix "" { policy = "read" }`)
+	denyToken, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", "bar", `service_prefix "" { policy = "read" }`)
 	require.NoError(t, err)
-	allowToken, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultMasterToken, "dc1", "foo", `service_prefix "" { policy = "read" }`)
+	allowToken, err := upsertTestNamespacedTokenWithPolicyRules(codec, TestDefaultInitialManagementToken, "dc1", "foo", `service_prefix "" { policy = "read" }`)
 	require.NoError(t, err)
 
 	getChain := func(args *structs.DiscoveryChainRequest) (*structs.DiscoveryChainResponse, error) {

@@ -78,13 +78,6 @@ func (s *Server) syncGossipPartitions(ws memdb.WatchSet, state *state.Store) (xe
 		if _, ok := index[name]; ok {
 			continue
 		}
-		cluster, ok := s.gossipPartitions.GetSerfPartition(name)
-		if !ok {
-			continue
-		}
-		if err := cluster.Leave(); err != nil {
-			s.logger.Warn("Could not leave serf partition", "partition", name, "error", err)
-		}
 		if err := s.gossipPartitions.RemoveSerfPartition(name); err != nil {
 			return err
 		}

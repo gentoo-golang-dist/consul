@@ -146,12 +146,12 @@ func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entTest
 		require.Nil(t, respRaw)
 	}
 
-	_, err := upsertTestCustomizedNamespaceInPartition(codec, TestDefaultMasterToken, "dc1", "foo", partition, func(ns *pbnamespace.Namespace) {
+	_, err := upsertTestCustomizedNamespaceInPartition(codec, TestDefaultInitialManagementToken, "dc1", "foo", partition, func(ns *pbnamespace.Namespace) {
 		ns.Description = "foo"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespaceInPartition(codec, TestDefaultMasterToken, "dc1", "bar", partition, func(ns *pbnamespace.Namespace) {
+	_, err = upsertTestCustomizedNamespaceInPartition(codec, TestDefaultInitialManagementToken, "dc1", "bar", partition, func(ns *pbnamespace.Namespace) {
 		ns.Description = "bar"
 	})
 
@@ -175,7 +175,7 @@ func makePartitionMatrix(t *testing.T, s *entTestEndpointServer, partitions []st
 			require.Nil(t, respRaw)
 		}
 		for _, ns := range nss {
-			_, err := upsertTestCustomizedNamespaceInPartition(s.codec, TestDefaultMasterToken, "dc1", ns, partition, func(ns *pbnamespace.Namespace) {
+			_, err := upsertTestCustomizedNamespaceInPartition(s.codec, TestDefaultInitialManagementToken, "dc1", ns, partition, func(ns *pbnamespace.Namespace) {
 				ns.Description = "foo"
 			})
 			require.NoError(t, err)
@@ -217,14 +217,14 @@ func makeAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPartition
 		for _, ns := range testNamespaces {
 			var rules string
 			rules = makeACLRule(ap, ns, "acl", "write")
-			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeACLRule(ap, ns, "acl", "read")
-			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
 				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
@@ -239,7 +239,7 @@ func makeTokenMatrix(t *testing.T, testPartitions []string, testNamespaces []str
 	for _, ap := range testPartitions {
 		targetPolicyMap[ap] = map[string]*structs.ACLToken{}
 		for _, ns := range testNamespaces {
-			targetToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+			targetToken, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 				token.Namespace = ns
 				token.Partition = ap
 			})
@@ -255,7 +255,7 @@ func makePolicyMatrix(t *testing.T, testPartitions []string, testNamespaces []st
 	for _, ap := range testPartitions {
 		targetPolicyMap[ap] = map[string]*structs.ACLPolicy{}
 		for _, ns := range testNamespaces {
-			targetPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+			targetPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 				policy.Namespace = ns
 				policy.Partition = ap
 				policy.Rules = `acl = "write"`
@@ -272,7 +272,7 @@ func makeRoleMatrix(t *testing.T, testPartitions []string, testNamespaces []stri
 	for _, ap := range testPartitions {
 		targetRoleMap[ap] = map[string]*structs.ACLRole{}
 		for _, ns := range testNamespaces {
-			targetRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+			targetRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 				role.Namespace = ns
 				role.Partition = ap
 			})
@@ -288,7 +288,7 @@ func makeAuthMethodMatrix(t *testing.T, testPartitions []string, testNamespaces 
 	for _, ap := range testPartitions {
 		targetMap[ap] = map[string]*structs.ACLAuthMethod{}
 		for _, ns := range testNamespaces {
-			targetAuthMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLAuthMethod) {
+			targetAuthMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLAuthMethod) {
 				role.Namespace = ns
 				role.Partition = ap
 			})
@@ -304,13 +304,13 @@ func makeBindingRuleMatrix(t *testing.T, testPartitions []string, testNamespaces
 	for _, ap := range testPartitions {
 		targetMap[ap] = map[string]*structs.ACLBindingRule{}
 		for _, ns := range testNamespaces {
-			method, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+			method, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 				method.Namespace = ns
 				method.Partition = ap
 			})
 			require.NoError(t, err)
 
-			targetBindingRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+			targetBindingRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 				rule.AuthMethod = method.Name
 				rule.BindName = fmt.Sprintf("test_%s_%s", ap, ns)
 				rule.BindType = structs.BindingRuleBindTypeService
@@ -721,7 +721,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Same NS, AP works",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "default"},
 			token:       targetTokenMap["default"]["default"].AccessorID,
@@ -730,7 +730,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Token in different NS, same AP fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "default",
 			},
@@ -740,7 +740,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Token in same NS, different AP fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "default",
 			},
@@ -750,7 +750,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Token in different NS, different AP fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "default",
 			},
@@ -842,7 +842,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ns looking for token in default ap/ns with good acl fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "*",
 			},
@@ -852,7 +852,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ap looking for token in default ap/ns with good acl succeeds",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "*",
 				ap:         "default",
 			},
@@ -902,17 +902,17 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
-	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
 
-	nsToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	nsToken, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "fOo"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("namespaced-token", func(t *testing.T) {
@@ -936,7 +936,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 			Datacenter:     "dc1",
 			TokenID:        nsToken.AccessorID,
 			TokenIDType:    structs.ACLTokenAccessor,
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Partition: "*", Namespace: "default"},
 		}
 
@@ -989,7 +989,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 			Datacenter:     "dc1",
 			TokenID:        nsToken.AccessorID,
 			TokenIDType:    structs.ACLTokenAccessor,
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
 		}
 
@@ -1090,17 +1090,17 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	nsToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	nsToken, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	_, err = upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -1235,19 +1235,19 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	bazACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "baz" { acl = "write" }`)
+	bazACLWrite, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "baz" { acl = "write" }`)
 	require.NoError(t, err)
 
-	alphaDefaultACLWrite, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+	alphaDefaultACLWrite, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 		makeACLRule("alpha", "default", "acl", "write"),
 		&structs.EnterpriseMeta{Namespace: "default", Partition: "alpha"})
 	require.NoError(t, err)
 
-	testRole, err := upsertTestRole(s.codec, TestDefaultMasterToken, "dc1")
+	testRole, err := upsertTestRole(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -1353,20 +1353,20 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		makePartitionMatrix(t, s, testPartitions(), testNamespaces())
 
 		// Make a token with privs only in default..
-		writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+		writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 			makeACLRule("default", "default", "acl", "write"),
 			&structs.EnterpriseMeta{Namespace: "default", Partition: "default"})
 		require.NoError(t, err)
 
 		// make a few tokens to look at:
-		noSeeMe, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		noSeeMe, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 			token.Namespace = "default"
 			token.Partition = "alpha"
 		})
 		require.NoError(t, err)
 
 		// can we mismatch policy inner and outer partitions?
-		policy1, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1",
+		policy1, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1",
 			func(policy *structs.ACLPolicy) {
 				policy.Namespace = "default"
 				policy.Partition = "default"
@@ -1375,7 +1375,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.NoError(t, err)
 		_ = policy1
 
-		alphaWriteToken, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1",
+		alphaWriteToken, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1",
 			makeACLRule("alpha", "", "acl", "write"))
 		require.NoError(t, err)
 		policy2_Id := alphaWriteToken.Policies[0].ID
@@ -1426,20 +1426,20 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		makePartitionMatrix(t, s, testPartitionsExt(), testNamespaces())
 
 		// Make a token with privs only in default..
-		defaultWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+		defaultWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 			makeACLRule("default", "default", "acl", "write"),
 			&structs.EnterpriseMeta{Namespace: "default", Partition: "default"})
 		require.NoError(t, err)
 
 		// make a token we shouldn't be able to see; probably could be some other acl object and still work.
-		noSeeMe, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		noSeeMe, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 			token.Namespace = "default"
 			token.Partition = "alpha"
 		})
 		require.NoError(t, err)
 
 		// assume someone has write access to partition alpha and we learn their policy id (or name even)
-		alphaWriteToken, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1",
+		alphaWriteToken, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1",
 			makeACLRule("alpha", "", "acl", "write"))
 		require.NoError(t, err)
 		stolenPolicyName := alphaWriteToken.Policies[0].Name
@@ -1494,20 +1494,20 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		makePartitionMatrix(t, s, testPartitionsExt(), testNamespaces())
 
 		// Make a token with privs only in beta..
-		betaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+		betaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 			makeACLRule("beta", "default", "acl", "write"),
 			&structs.EnterpriseMeta{Partition: "beta", Namespace: "default"})
 		require.NoError(t, err)
 
 		// make a token we shouldn't be able to see; probably could be some other acl object and still work.
-		noSeeMe, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		noSeeMe, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 			token.Namespace = "default"
 			token.Partition = "alpha"
 		})
 		require.NoError(t, err)
 
 		// assume someone has write access to partition alpha and we learn their policy id (or name even)
-		alphaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+		alphaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 			"dc1",
 			makeACLRule("alpha", "", "acl", "write"),
 			&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
@@ -1668,7 +1668,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 				},
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		resp := structs.ACLToken{}
 
@@ -1688,7 +1688,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 				},
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		resp := structs.ACLToken{}
 
@@ -1752,23 +1752,23 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	nsToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	nsToken, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
-	apnsToken, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	apnsToken, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foO"
 		token.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	nsToken2, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+	nsToken2, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 		token.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission denied", func(t *testing.T) {
@@ -1867,24 +1867,24 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 
 	for i := 0; i < 5; i++ {
-		_, err := upsertTestToken(s.codec, TestDefaultMasterToken, "dc1", func(token *structs.ACLToken) {
+		_, err := upsertTestToken(s.codec, TestDefaultInitialManagementToken, "dc1", func(token *structs.ACLToken) {
 			token.Namespace = "foo"
 		})
 		require.NoError(t, err)
 	}
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "Foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "Foo" { acl = "read" }`)
 	require.NoError(t, err)
-	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
 
-	alphaToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken, "dc1",
+	alphaToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 		makeACLRule("alpha", "default", "acl", "write"),
 		&structs.EnterpriseMeta{Namespace: "default", Partition: "alpha"})
 
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("all-filtered", func(t *testing.T) {
@@ -1909,14 +1909,14 @@ func TestACLEndpoint_Enterprise_TokenList(t *testing.T) {
 			IncludeLocal:   true,
 			IncludeGlobal:  true,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLTokenListResponse{}
 
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenList", &req, &resp)
 		require.NoError(t, err)
-		// 7 from namespace foo, 1 delegate acl mgr, 2 in default that we created + master + anon
+		// 7 from namespace foo, 1 delegate acl mgr, 2 in default that we created + initial management + anon
 		require.Len(t, resp.Tokens, 10)
 	})
 
@@ -2072,7 +2072,7 @@ func TestACLEndpoint_Enterprise_PolicyRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ns looking for token in default ap/ns with good acl fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "*",
 				expectErr:  "Wildcards are not allowed",
@@ -2082,7 +2082,7 @@ func TestACLEndpoint_Enterprise_PolicyRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ap looking for token in default ap/ns with good acl succeeds",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "*",
 				ap:         "default",
 			},
@@ -2129,19 +2129,19 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 
 	s := newEntACLEndpointServer(t)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
-	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "fOo"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -2164,7 +2164,7 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 		req := structs.ACLPolicyGetRequest{
 			Datacenter:     "dc1",
 			PolicyID:       structs.ACLPolicyGlobalManagementID,
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 		}
 
@@ -2216,26 +2216,26 @@ func TestACLEndpoint_Enterprise_PolicyBatchRead(t *testing.T) {
 
 	s := newEntACLEndpointServer(t)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
 
-	barPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	barPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "bar"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
 	t.Run("unrestricted", func(t *testing.T) {
 		req := structs.ACLPolicyBatchGetRequest{
 			Datacenter:   "dc1",
 			PolicyIDs:    []string{fooPolicy.ID, barPolicy.ID, structs.ACLPolicyGlobalManagementID},
-			QueryOptions: structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions: structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLPolicyBatchResponse{}
@@ -2329,7 +2329,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -2358,7 +2358,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 				Rules:          `acl = "read"`,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLPolicy{}
@@ -2401,7 +2401,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 	})
 
 	t.Run("namespace-change", func(t *testing.T) {
-		fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 			policy.Namespace = "foo"
 		})
 		require.NoError(t, err)
@@ -2415,7 +2415,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 				Rules:          `acl = "read"`,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLPolicy{}
@@ -2480,7 +2480,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 				Datacenters:    []string{"dc2"},
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLPolicy{}
@@ -2546,22 +2546,22 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "Foo"
 	})
 	require.NoError(t, err)
 
-	alphaPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	alphaPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	fooPolicy2, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	fooPolicy2, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "Foo"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -2717,31 +2717,31 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 
 	makePartitionMatrix(t, s, testPartitions(), testNamespaces())
 
-	_, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	_, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "foo"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	_, err = upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Namespace = "bar"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+	_, err = upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 		policy.Partition = "alpha"
 		policy.Rules = `acl = "write"`
 	})
 	require.NoError(t, err)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
-	alphaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaWriteToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "*", "acl", "write"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
@@ -2751,7 +2751,7 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 	t.Run("wildcard", func(t *testing.T) {
 		req := structs.ACLPolicyListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 
@@ -2827,7 +2827,7 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 	t.Run("user-filtered", func(t *testing.T) {
 		req := structs.ACLPolicyListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foO"},
 		}
 
@@ -2952,7 +2952,7 @@ func TestACLEndpoint_Enterprise_RoleRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ns looking for token in default ap/ns with good acl fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "*",
 				expectErr:  "Wildcards are not allowed",
@@ -2962,7 +2962,7 @@ func TestACLEndpoint_Enterprise_RoleRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ap looking for token in default ap/ns with good acl succeeds",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "*",
 				ap:         "default",
 			},
@@ -3014,17 +3014,17 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 
 	s := newEntACLEndpointServer(t)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
-	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
 
-	fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "FOO"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -3120,27 +3120,27 @@ func TestACLEndpoint_Enterprise_RoleBatchRead(t *testing.T) {
 
 	s := newEntACLEndpointServer(t)
 
-	defaultRole, err := upsertTestRole(s.codec, TestDefaultMasterToken, "dc1")
+	defaultRole, err := upsertTestRole(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
-	fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "fOo"
 	})
 	require.NoError(t, err)
 
-	barRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	barRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "bar"
 	})
 	require.NoError(t, err)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
 	t.Run("unrestricted", func(t *testing.T) {
 		req := structs.ACLRoleBatchGetRequest{
 			Datacenter:   "dc1",
 			RoleIDs:      []string{fooRole.ID, barRole.ID, defaultRole.ID},
-			QueryOptions: structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions: structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLRoleBatchResponse{}
@@ -3232,7 +3232,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -3259,7 +3259,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 				Name:           "foo-acl-read",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLRole{}
@@ -3328,7 +3328,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 	})
 
 	t.Run("namespace-change", func(t *testing.T) {
-		fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+		fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 			role.Namespace = "foo"
 		})
 		require.NoError(t, err)
@@ -3340,7 +3340,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 				Name:           fooRole.Name,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLRole{}
@@ -3351,7 +3351,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 	})
 
 	t.Run("policy-not-found-in-ns", func(t *testing.T) {
-		fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultMasterToken, "dc1", func(policy *structs.ACLPolicy) {
+		fooPolicy, err := upsertTestCustomizedPolicy(s.codec, TestDefaultInitialManagementToken, "dc1", func(policy *structs.ACLPolicy) {
 			policy.Namespace = "foo"
 		})
 		require.NoError(t, err)
@@ -3367,7 +3367,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 				},
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLRole{}
@@ -3407,7 +3407,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 				},
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		resp := structs.ACLRole{}
 
@@ -3428,7 +3428,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 				},
 				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		resp := structs.ACLRole{}
 
@@ -3492,22 +3492,22 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	fooRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
-	alphaRole, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	alphaRole, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	fooRole2, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	fooRole2, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "foO"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -3662,35 +3662,35 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 
 	makePartitionMatrix(t, s, testPartitions(), testNamespaces())
 
-	_, err := upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	_, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	_, err = upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Namespace = "bar"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	_, err = upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
-	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "*", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
 
-	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "foo", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
@@ -3699,7 +3699,7 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 	t.Run("wildcard", func(t *testing.T) {
 		req := structs.ACLRoleListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 
@@ -3744,7 +3744,7 @@ func TestACLEndpoint_Enterprise_RoleList(t *testing.T) {
 	t.Run("user-filtered", func(t *testing.T) {
 		req := structs.ACLRoleListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
@@ -3939,7 +3939,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ns looking for token in default ns with good acl fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "*",
 				expectErr:  "Wildcards are not allowed in the partition field", // TODO this might be improved for UX
@@ -3949,7 +3949,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ap looking for token in default ap with good acl succeeds",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "*",
 				ap:         "default",
 				expectErr:  "cannot query using wildcard namespace", // TODO this might be improved for UX
@@ -4001,17 +4001,17 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 
 	s := newEntACLEndpointServer(t)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
-	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "fOo"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -4135,7 +4135,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -4164,7 +4164,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 				Type:           "testing",
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLAuthMethod{}
@@ -4208,7 +4208,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 				Datacenter:     "dc1",
 				AuthMethodName: name,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
-				QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+				QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			}
 
 			resp := structs.ACLAuthMethodResponse{}
@@ -4253,7 +4253,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 				},
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		fooMethod := structs.ACLAuthMethod{}
@@ -4274,7 +4274,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 					},
 				},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		fooMethod := structs.ACLAuthMethod{}
@@ -4295,7 +4295,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 					},
 				},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		fooMethod := structs.ACLAuthMethod{}
@@ -4316,7 +4316,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 					},
 				},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		fooMethod := structs.ACLAuthMethod{}
@@ -4379,22 +4379,22 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	alphaMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	alphaMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	fooMethod2, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod2, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -4549,35 +4549,35 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 	s := newEntACLEndpointServer(t)
 	makePartitionMatrix(t, s, testPartitions(), testNamespaces())
 
-	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	_, err = upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "bar"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	_, err = upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
-	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "*", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
 
-	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "foo", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
@@ -4587,7 +4587,7 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 	t.Run("wildcard", func(t *testing.T) {
 		req := structs.ACLAuthMethodListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 
@@ -4632,7 +4632,7 @@ func TestACLEndpoint_Enterprise_AuthMethodList(t *testing.T) {
 	t.Run("user-filtered", func(t *testing.T) {
 		req := structs.ACLAuthMethodListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FOO"},
 		}
 
@@ -4772,7 +4772,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ap looking for token in default ns with good acl fails",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
 				ap:         "*",
 				expectErr:  "Wildcards are not allowed in the partition field",
@@ -4783,7 +4783,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead_ACL(t *testing.T) {
 		{
 			testcaseAclBase: testcaseAclBase{
 				name:       "Wildcard ns looking for token in default ap with good acl succeeds",
-				usingToken: TestDefaultMasterToken,
+				usingToken: TestDefaultInitialManagementToken,
 				ns:         "*",
 				ap:         "default",
 			},
@@ -4831,17 +4831,17 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 
 	s := newEntACLEndpointServer(t)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
-	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "bar" { acl = "read" }`)
+	barACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "bar" { acl = "read" }`)
 	require.NoError(t, err)
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	fooRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	fooRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindName = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -4849,7 +4849,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -4974,17 +4974,17 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	barMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	barMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "bar"
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -5015,7 +5015,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 				AuthMethod:     fooMethod.Name,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLBindingRule{}
@@ -5034,7 +5034,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 				AuthMethod:     barMethod.Name,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLBindingRule{}
@@ -5067,7 +5067,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 			Datacenter:     "dc1",
 			BindingRuleID:  fooRule.ID,
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 		}
 
 		resp := structs.ACLBindingRuleResponse{}
@@ -5104,7 +5104,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 				AuthMethod:     fooMethod.Name,
 				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
 			},
-			WriteRequest: structs.WriteRequest{Token: TestDefaultMasterToken},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 
 		fooRule := structs.ACLBindingRule{}
@@ -5176,17 +5176,17 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitions(), testNamespacesExt())
 	_, writeTokenMap := makeAccessTokenMatrix(t, s, testPartitions(), testNamespacesExt())
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	alphaMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	alphaMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	fooRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	fooRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindName = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -5194,7 +5194,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	alphaRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	alphaRule, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = alphaMethod.Name
 		rule.BindName = "alpha"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -5202,7 +5202,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooRule2, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	fooRule2, err := upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindName = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -5210,7 +5210,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
 	t.Run("permission-denied", func(t *testing.T) {
@@ -5362,22 +5362,22 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	s := newEntACLEndpointServer(t)
 	makePartitionMatrix(t, s, testPartitions(), testNamespaces())
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
-	barMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	barMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "bar"
 	})
 	require.NoError(t, err)
 
-	alphaMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	alphaMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = "alpha"
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindName = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -5385,7 +5385,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = barMethod.Name
 		rule.BindName = "bar"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -5393,7 +5393,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = alphaMethod.Name
 		rule.BindName = "alpha"
 		rule.BindType = structs.BindingRuleBindTypeService
@@ -5401,20 +5401,20 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultMasterToken, "dc1", `namespace "foo" { acl = "read" }`)
+	fooACLRead, err := upsertTestTokenWithPolicyRules(s.codec, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { acl = "read" }`)
 	require.NoError(t, err)
 
-	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultMasterToken, "dc1")
+	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
 
-	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaReadWildcardToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "*", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
 	)
 	require.NoError(t, err)
 
-	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultMasterToken,
+	alphaFooReadToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken,
 		"dc1",
 		makeACLRule("alpha", "foo", "acl", "read"),
 		&structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"},
@@ -5423,7 +5423,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	t.Run("wildcard", func(t *testing.T) {
 		req := structs.ACLBindingRuleListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
 		}
 
@@ -5468,7 +5468,7 @@ func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	t.Run("user-filtered", func(t *testing.T) {
 		req := structs.ACLBindingRuleListRequest{
 			Datacenter:     "dc1",
-			QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "FoO"},
 		}
 
@@ -5523,7 +5523,7 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Namespace = "foo"
 		method.Config = map[string]interface{}{
 			"SessionID": testSessionID,
@@ -5531,7 +5531,7 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeService
 		rule.BindName = "web"
@@ -5582,7 +5582,7 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 		Datacenter:     "dc1",
 		TokenID:        token.AccessorID,
 		TokenIDType:    structs.ACLTokenAccessor,
-		QueryOptions:   structs.QueryOptions{Token: TestDefaultMasterToken},
+		QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
 		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "fOo"},
 	}
 
@@ -5612,7 +5612,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
 
-	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	fooMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = partition
 		method.Namespace = "foo"
 		method.Config = map[string]interface{}{
@@ -5623,7 +5623,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition
 	})
 	require.NoError(t, err)
 
-	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = partition
 		method.Namespace = "default"
 		method.Config = map[string]interface{}{
@@ -5633,7 +5633,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = fooMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeService
 		rule.BindName = "web"
@@ -5642,7 +5642,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	_, err = upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Name = "web-role"
 		role.Partition = partition
 		role.Namespace = "foo"
@@ -5654,7 +5654,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = defaultMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeRole
 		rule.BindName = "web-role"
@@ -5721,7 +5721,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	testSessionID := testauth.StartSession()
 	defer testauth.ResetSession(testSessionID)
 
-	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	_, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = partition
 		method.Namespace = "foo"
 		method.Config = map[string]interface{}{
@@ -5734,7 +5734,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	})
 	testutil.RequireErrorContains(t, err, "Invalid Auth Method: NamespaceRules are only allowed in default namespace")
 
-	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultMasterToken, "dc1", func(method *structs.ACLAuthMethod) {
+	defaultMethod, err := upsertTestCustomizedAuthMethod(s.codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
 		method.Partition = partition
 		method.Namespace = "default"
 		method.Config = map[string]interface{}{
@@ -5746,7 +5746,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedRole(s.codec, TestDefaultMasterToken, "dc1", func(role *structs.ACLRole) {
+	_, err = upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
 		role.Name = "web-role"
 		role.Partition = partition
 		role.Namespace = "foo"
@@ -5758,7 +5758,7 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultMasterToken, "dc1", func(rule *structs.ACLBindingRule) {
+	_, err = upsertTestCustomizedBindingRule(s.codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = defaultMethod.Name
 		rule.BindType = structs.BindingRuleBindTypeRole
 		rule.BindName = "web-role"
@@ -5803,10 +5803,10 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 
 	atomic.StoreInt32(&srv.dcSupportsNamespaces, 1)
 
-	policy, err := upsertTestPolicyWithRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`)
+	policy, err := upsertTestPolicyWithRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`)
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
 		ns.ACLs = &pbnamespace.NamespaceACLConfig{
 			PolicyDefaults: []pbacl.ACLLink{
 				{ID: policy.ID},
@@ -5815,14 +5815,14 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooPolicy, err := upsertTestCustomizedPolicy(codec, TestDefaultMasterToken, "dc1", func(p *structs.ACLPolicy) {
+	fooPolicy, err := upsertTestCustomizedPolicy(codec, TestDefaultInitialManagementToken, "dc1", func(p *structs.ACLPolicy) {
 		p.Namespace = "foo"
 		p.Rules = `service_prefix "" { policy = "write" } node_prefix "" { policy = "read" }`
 	})
 	require.NoError(t, err)
 
 	// this token is linked to the namespace-management policy but will also have the default policy applied
-	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
 		t.Namespace = "foo"
 		t.Policies = []structs.ACLTokenPolicyLink{
 			{ID: fooPolicy.ID},
@@ -5856,10 +5856,10 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	policy, err := upsertTestPolicyWithRules(codec, TestDefaultMasterToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`)
+	policy, err := upsertTestPolicyWithRules(codec, TestDefaultInitialManagementToken, "dc1", `namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`)
 	require.NoError(t, err)
 
-	role, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
+	role, err := upsertTestCustomizedRole(codec, TestDefaultInitialManagementToken, "dc1", func(r *structs.ACLRole) {
 		r.Policies = []structs.ACLRolePolicyLink{
 			{
 				ID: policy.ID,
@@ -5868,7 +5868,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = upsertTestCustomizedNamespace(codec, TestDefaultMasterToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
+	_, err = upsertTestCustomizedNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
 		ns.ACLs = &pbnamespace.NamespaceACLConfig{
 			RoleDefaults: []pbacl.ACLLink{
 				{ID: role.ID},
@@ -5877,7 +5877,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooRole, err := upsertTestCustomizedRole(codec, TestDefaultMasterToken, "dc1", func(r *structs.ACLRole) {
+	fooRole, err := upsertTestCustomizedRole(codec, TestDefaultInitialManagementToken, "dc1", func(r *structs.ACLRole) {
 		r.Namespace = "foo"
 		r.ServiceIdentities = []*structs.ACLServiceIdentity{
 			{
@@ -5888,7 +5888,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 	require.NoError(t, err)
 
 	// this token is linked to the namespace-management policy but will also have the default policy applied
-	fooToken, err := upsertTestToken(codec, TestDefaultMasterToken, "dc1", func(t *structs.ACLToken) {
+	fooToken, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
 		t.Namespace = "foo"
 		t.Roles = []structs.ACLTokenRoleLink{
 			{ID: fooRole.ID},
@@ -6587,11 +6587,11 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 	})
 }
 
-func setupOIDC(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
-	return setupOIDCInPartition(t, codec, masterToken, datacenter, "")
+func setupOIDC(t *testing.T, codec rpc.ClientCodec, initialManagementToken string, datacenter string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
+	return setupOIDCInPartition(t, codec, initialManagementToken, datacenter, "")
 }
 
-func setupOIDCInPartition(t *testing.T, codec rpc.ClientCodec, masterToken string, datacenter string, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
+func setupOIDCInPartition(t *testing.T, codec rpc.ClientCodec, initialManagementToken string, datacenter string, partition string) (*structs.ACLAuthMethod, *oidcauthtest.Server) {
 	// spin up a fake oidc server
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")

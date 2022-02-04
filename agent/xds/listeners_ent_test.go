@@ -161,13 +161,16 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 
 				mysql := structs.NewServiceName("mysql", nil)
 				redis := structs.NewServiceName("redis", nil)
-				snap.ConnectProxy.IntentionUpstreams = map[string]struct{}{
-					mysql.String(): {},
-					redis.String(): {},
+				mysqlUID := proxycfg.NewUpstreamIDFromServiceName(mysql)
+				redisUID := proxycfg.NewUpstreamIDFromServiceName(redis)
+
+				snap.ConnectProxy.IntentionUpstreams = map[proxycfg.UpstreamID]struct{}{
+					mysqlUID: {},
+					redisUID: {},
 				}
 
-				snap.ConnectProxy.DiscoveryChain[mysql.String()] = discoverychain.TestCompileConfigEntries(t, "mysql", "default", "east-partition", "dc1", connect.TestClusterID+".consul", nil)
-				snap.ConnectProxy.WatchedUpstreamEndpoints[mysql.String()] = map[string]structs.CheckServiceNodes{
+				snap.ConnectProxy.DiscoveryChain[mysqlUID] = discoverychain.TestCompileConfigEntries(t, "mysql", "default", "east-partition", "dc1", connect.TestClusterID+".consul", nil)
+				snap.ConnectProxy.WatchedUpstreamEndpoints[mysqlUID] = map[string]structs.CheckServiceNodes{
 					"mysql.default.east-partition.dc1": {
 						structs.CheckServiceNode{
 							Node: &structs.Node{
@@ -190,8 +193,8 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 						},
 					},
 				}
-				snap.ConnectProxy.DiscoveryChain[redis.String()] = discoverychain.TestCompileConfigEntries(t, "redis", "default", "default", "dc1", connect.TestClusterID+".consul", nil)
-				snap.ConnectProxy.WatchedUpstreamEndpoints[redis.String()] = map[string]structs.CheckServiceNodes{
+				snap.ConnectProxy.DiscoveryChain[redisUID] = discoverychain.TestCompileConfigEntries(t, "redis", "default", "default", "dc1", connect.TestClusterID+".consul", nil)
+				snap.ConnectProxy.WatchedUpstreamEndpoints[redisUID] = map[string]structs.CheckServiceNodes{
 					"redis.default.default.dc1": {
 						structs.CheckServiceNode{
 							Node: &structs.Node{

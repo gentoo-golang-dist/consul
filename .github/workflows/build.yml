@@ -7,6 +7,7 @@ on:
       # Push events on the main branch
       - main
 
+
 env:
   PKG_NAME: consul
 
@@ -65,145 +66,15 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent", variant: "ent"}
-          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
-      fail-fast: true
-
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.variant }} build
-    steps:
-      - uses: actions/checkout@v2
-
-      - name: Setup go
-        uses: actions/setup-go@v2
-        with:
-          go-version: ${{ matrix.go }}
-
-      - name: Setup Git
-        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
-
-      - name: Install project dependencies
-        run: |
-          go install github.com/elazarl/go-bindata-assetfs/go-bindata-assetfs@38087fe
-          go install github.com/hashicorp/go-bindata/go-bindata@bf7910a
-
-      - name: Setup with node and yarn
-        uses: actions/setup-node@v2
-        with:
-          node-version: '14'
-          cache-dependency-path: 'ui/yarn.lock'
-
-      - name: Install Yarn
-        run: |
-          npm install -g yarn
-
-      - name: Build UI
-        run: |
-          CONSUL_VERSION=${{ needs.get-product-version.outputs.product-version }}
-          CONSUL_BINARY_TYPE=${CONSUL_BINARY_TYPE}
-          CONSUL_COPYRIGHT_YEAR=$(git show -s --format=%cd --date=format:%Y HEAD)
-          echo "consul_version is ${CONSUL_VERSION}"
-          echo "consul binary type is ${CONSUL_BINARY_TYPE}"
-          echo "consul copyright year is ${CONSUL_COPYRIGHT_YEAR}"
-          cd ui && make && cd ..
-          mkdir pkg
-          mv ui/packages/consul-ui/dist pkg/web_ui
-
-      - name: Build static-assets
-        run: make static-assets
-
-      - name: Set variant version
-        run: |
-          version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=${version//\+ent/\+${{ matrix.variant }}}" >> $GITHUB_ENV
-
-      - name: Build
-        env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
-          GOLDFLAGS: "${{needs.get-product-version.outputs.shared-ldflags}}"
-        run: |
-          mkdir dist out
-          [ "${{ matrix.goarch }}" == "arm" ] && export GOARM=5
-          go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
-
-      - uses: actions/upload-artifact@v2
-        with:
-          name: ${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-
-      - name: Package
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
-        uses: hashicorp/actions-packaging-linux@v1
-        with:
-          name: ${{ github.event.repository.name }}
-          description: "Consul is a distributed, highly available, and data center aware solution to connect and configure applications across dynamic, distributed infrastructure. "
-          arch: ${{ matrix.goarch }}
-          version: ${{ needs.get-product-version.outputs.product-version }}
-          maintainer: "HashiCorp"
-          homepage: "https://github.com/hashicorp/consul"
-          license: "MPL-2.0"
-          binary: "dist/${{ env.PKG_NAME }}"
-          deb_depends: "openssl"
-          rpm_depends: "openssl"
-          config_dir: ".release/linux/package"
-          preinstall: ".release/linux/preinstall"
-          postinstall: ".release/linux/postinstall"
-          postremove: ".release/linux/postremove"
-
-      - name: Set Package Names
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
-        run: |
-          echo "RPM_PACKAGE=$(basename out/*.rpm)" >> $GITHUB_ENV
-          echo "DEB_PACKAGE=$(basename out/*.deb)" >> $GITHUB_ENV
-
-      - uses: actions/upload-artifact@v2
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
-        with:
-          name: ${{ env.RPM_PACKAGE }}
-          path: out/${{ env.RPM_PACKAGE }}
-
-      - uses: actions/upload-artifact@v2
-        if: ${{ matrix.goos == 'linux' && matrix.variant == 'ent' }}
-        with:
-          name: ${{ env.DEB_PACKAGE }}
-          path: out/${{ env.DEB_PACKAGE }}
-
-  build-darwin:
-    needs: get-product-version
-    runs-on: macos
-    strategy:
-      matrix:
-        include:
-          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent", variant: "ent" }
-          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulprem", variant: "prem"}
-          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,consulpro", variant: "pro"}
+          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
@@ -248,10 +119,111 @@ jobs:
       - name: Build static-assets
         run: make static-assets
 
-      - name: Set variant version
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+          GOLDFLAGS: "${{needs.get-product-version.outputs.shared-ldflags}}"
         run: |
-          version="${{ needs.get-product-version.outputs.product-version }}"
-          echo "EDITION_VERSION=${version//+ent/+${{ matrix.variant }}}" >> $GITHUB_ENV
+          mkdir dist out
+          [ "${{ matrix.goarch }}" == "arm" ] && export GOARM=5
+          go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
+          zip -r -j out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+
+      - uses: actions/upload-artifact@v2
+        with:
+          name: ${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+
+      - name: Package
+        if: ${{ matrix.goos == 'linux' }}
+        uses: hashicorp/actions-packaging-linux@v1
+        with:
+          name: ${{ github.event.repository.name }}
+          description: "Consul is a distributed, highly available, and data center aware solution to connect and configure applications across dynamic, distributed infrastructure. "
+          arch: ${{ matrix.goarch }}
+          version: ${{ needs.get-product-version.outputs.product-version }}
+          maintainer: "HashiCorp"
+          homepage: "https://github.com/hashicorp/consul"
+          license: "MPL-2.0"
+          binary: "dist/${{ env.PKG_NAME }}"
+          deb_depends: "openssl"
+          rpm_depends: "openssl"
+          config_dir: ".release/linux/package"
+          preinstall: ".release/linux/preinstall"
+          postinstall: ".release/linux/postinstall"
+          postremove: ".release/linux/postremove"
+
+      - name: Set Package Names
+        if: ${{ matrix.goos == 'linux' }}
+        run: |
+          echo "RPM_PACKAGE=$(basename out/*.rpm)" >> $GITHUB_ENV
+          echo "DEB_PACKAGE=$(basename out/*.deb)" >> $GITHUB_ENV
+
+      - uses: actions/upload-artifact@v2
+        if: ${{ matrix.goos == 'linux' }}
+        with:
+          name: ${{ env.RPM_PACKAGE }}
+          path: out/${{ env.RPM_PACKAGE }}
+
+      - uses: actions/upload-artifact@v2
+        if: ${{ matrix.goos == 'linux' }}
+        with:
+          name: ${{ env.DEB_PACKAGE }}
+          path: out/${{ env.DEB_PACKAGE }}
+
+  build-darwin:
+    needs: get-product-version
+    runs-on: macos
+    strategy:
+      matrix:
+        include:
+          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
+          - {go: "1.17.5", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
+      fail-fast: true
+
+    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    steps:
+      - uses: actions/checkout@v2
+
+      - name: Setup go
+        uses: actions/setup-go@v2
+        with:
+          go-version: ${{ matrix.go }}
+
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
+
+      - name: Install project dependencies
+        run: |
+          go install github.com/elazarl/go-bindata-assetfs/go-bindata-assetfs@38087fe
+          go install github.com/hashicorp/go-bindata/go-bindata@bf7910a
+
+      - name: Setup with node and yarn
+        uses: actions/setup-node@v2
+        with:
+          node-version: '14'
+          cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
+
+      - name: Build UI
+        run: |
+          CONSUL_VERSION=${{ needs.get-product-version.outputs.product-version }}
+          CONSUL_BINARY_TYPE=${CONSUL_BINARY_TYPE}
+          CONSUL_COPYRIGHT_YEAR=$(git show -s --format=%cd --date=format:%Y HEAD)
+          echo "consul_version is ${CONSUL_VERSION}"
+          echo "consul binary type is ${CONSUL_BINARY_TYPE}"
+          echo "consul copyright year is ${CONSUL_COPYRIGHT_YEAR}"
+          cd ui && make && cd ..
+          mkdir pkg
+          mv ui/packages/consul-ui/dist pkg/web_ui
+
+      - name: Build static-assets
+        run: make static-assets
 
       - name: Build
         env:
@@ -261,12 +233,12 @@ jobs:
         run: |
           mkdir dist out
           go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ env.EDITION_VERSION }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
   build-docker:
     name: Docker ${{ matrix.arch }} build
@@ -294,4 +266,4 @@ jobs:
           zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_${{ matrix.arch }}.zip
           tags: |
             docker.io/hashicorp/${{env.repo}}:${{env.dockerversion}}
-            ecr.public.aws/hashicorp/${{env.repo}}:${{env.dockerversion}}
+            public.ecr.aws/hashicorp/${{env.repo}}:${{env.dockerversion}}

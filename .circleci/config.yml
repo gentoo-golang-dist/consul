@@ -197,16 +197,6 @@ jobs:
           command: &lintcmd |
             golangci-lint run -v --build-tags="$GOTAGS" --concurrency 2
       - run:
-          name: lint consulprem
-          environment:
-            GOTAGS: "consulent consulprem"
-          command: *lintcmd
-      - run:
-          name: lint consulpro
-          environment:
-            GOTAGS: "consulent consulpro"
-          command: *lintcmd
-      - run:
           name: lint oss
           environment:
             GOTAGS: ""
@@ -474,36 +464,12 @@ jobs:
       XC_OS: "freebsd linux windows"
       XC_ARCH: "386"
 
-  build-386-prem:
-    <<: *build-386
-    environment:
-      <<: *env-386
-      GOTAGS: "consulent consulprem"
-
-  build-386-pro:
-    <<: *build-386
-    environment:
-      <<: *env-386
-      GOTAGS: "consulent consulpro"
-
   build-amd64: &build-amd64
     <<: *build-distros
     environment: &env-amd64
       <<: *build-env
       XC_OS: "darwin freebsd linux solaris windows"
       XC_ARCH: "amd64"
-
-  build-amd64-prem:
-    <<: *build-amd64
-    environment:
-      <<: *env-amd64
-      GOTAGS: "consulent consulprem"
-
-  build-amd64-pro:
-    <<: *build-amd64
-    environment:
-      <<: *env-amd64
-      GOTAGS: "consulent consulpro"
 
   # build all arm/arm64 architecture supported OS binaries
   build-arm: &build-arm
@@ -542,18 +508,6 @@ jobs:
       - store_artifacts:
           path: ./pkg/bin
       - run: *notify-slack-failure
-
-  build-arm-prem:
-    <<: *build-arm
-    environment:
-      <<: *env-arm
-      GOTAGS: "consulent consulprem"
-
-  build-arm-pro:
-    <<: *build-arm
-    environment:
-      <<: *env-arm
-      GOTAGS: "consulent consulpro"
 
   dev-build:
     docker:
@@ -826,11 +780,20 @@ jobs:
             if ! git diff --quiet --exit-code HEAD^! ui/; then
               git config --local user.email "github-team-consul-core@hashicorp.com"
               git config --local user.name "hc-github-team-consul-core"
-
+              
+              # stash newly built bindata_assetfs.go
+              git stash push
+              
+              # checkout the CI branch and merge latest from main
+              git checkout ci/main-assetfs-build
+              git merge --no-edit main
+            
+              git stash pop
+            
               short_sha=$(git rev-parse --short HEAD)
               git add agent/uiserver/bindata_assetfs.go
               git commit -m "auto-updated agent/uiserver/bindata_assetfs.go from commit ${short_sha}"
-              git push origin main
+              git push origin ci/main-assetfs-build
             else
               echo "no UI changes so no static assets to publish"
             fi
@@ -1171,10 +1134,10 @@ jobs:
     environment:
       ENVOY_VERSION: "1.19.1"
 
-  envoy-integration-test-1_20_0:
+  envoy-integration-test-1_20_1:
     <<: *ENVOY_TESTS
     environment:
-      ENVOY_VERSION: "1.20.0"
+      ENVOY_VERSION: "1.20.1"
 
   # run integration tests for the connect ca providers
   test-connect-ca-providers:
@@ -1455,14 +1418,8 @@ workflows:
       - build-386: &require-check-go-mod
           requires:
             - check-go-mod
-      - build-386-prem: *require-check-go-mod
-      - build-386-pro: *require-check-go-mod
       - build-amd64: *require-check-go-mod
-      - build-amd64-prem: *require-check-go-mod
-      - build-amd64-pro: *require-check-go-mod
       - build-arm: *require-check-go-mod
-      - build-arm-prem: *require-check-go-mod
-      - build-arm-pro: *require-check-go-mod
       # every commit on main will have a rebuilt UI
       - frontend-cache:
           filters:
@@ -1527,7 +1484,7 @@ workflows:
           context: *consul_exec_contexts
           requires:
             - dev-build
-      - envoy-integration-test-1_20_0:
+      - envoy-integration-test-1_20_1:
           context: *consul_exec_contexts
           requires:
             - dev-build
