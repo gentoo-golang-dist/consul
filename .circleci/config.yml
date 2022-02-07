@@ -328,6 +328,7 @@ jobs:
       GOMAXPROCS: 4
     steps:
       - checkout
+      - *add-private-ssh-key
       - run:
          command: |
             sudo rm -rf /usr/local/go
@@ -362,6 +363,7 @@ jobs:
       GOMAXPROCS: 8
     steps:
       - checkout
+      - *add-private-ssh-key
       - run-go-test-full
 
   go-test-race:
