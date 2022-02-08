@@ -154,7 +154,7 @@ function parse_version {
    # Get the main version out of the source file
    version_main=$(awk '$1 == "Version" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
    release_main=$(awk '$1 == "VersionPrerelease" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
-
+   metadata_main=$(awk '$1 == "VersionMetadata" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < "${vfile}")
 
    # try to determine the version if we have build tags
    for tag in "$GOTAGS"
@@ -165,17 +165,20 @@ function parse_version {
          then
             version_main=$(awk '$1 == "Version" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
             release_main=$(awk '$1 == "VersionPrerelease" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
+            metadata_main=$(awk '$1 == "VersionMetadata" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < "${vfile}")
          fi
       done
    done
 
    local version="${version_main}"
+   local metadata="${metadata_main}"
 
    local rel_ver=""
+  
    if is_set "${include_release}"
    then
       # Default to pre-release from the source
-      rel_ver="${release_main}"
+      rel_ver="${release_main}+${metadata}"
 
       # When no release is in the source then we are definitely in dev mode
       if test -z "${rel_ver}" && is_set "${use_git_env}"
@@ -228,7 +231,7 @@ function get_version {
    if test -z "$vers"
    then
       # parse the OSS version from version.go
-      vers="$(parse_version ${1} ${2} ${3})"
+      vers="$(parse_version ${1} ${2} ${3}) + ${metadata}"
    fi
 
    if test -z "$vers"

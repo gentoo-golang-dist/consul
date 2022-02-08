@@ -1,6 +1,7 @@
 package version
 
 import (
+	"fmt"
 	"strings"
 )
 
@@ -18,7 +19,9 @@ var (
 	// A pre-release marker for the version. If this is "" (empty string)
 	// then it means that it is a final release. Otherwise, this is a pre-release
 	// such as "dev" (in development), "beta", "rc1", etc.
-	VersionPrerelease = "dev"
+	VersionPrerelease = ""
+
+	VersionMetadata = ""
 )
 
 // GetHumanVersion composes the parts of the version in a way that's suitable
@@ -26,12 +29,15 @@ var (
 func GetHumanVersion() string {
 	version := Version
 	release := VersionPrerelease
+	metadata := VersionMetadata
 
 	if release != "" {
-		suffix := "-" + release
-		if !strings.HasSuffix(version, suffix) {
-			// if we tagged a prerelease version then the release is in the version already
-			version += suffix
+		if release != "" {
+			version += fmt.Sprintf("-%s", release)
+		}
+
+		if metadata != "" {
+			version += fmt.Sprintf("+%s", metadata)
 		}
 	}
 
