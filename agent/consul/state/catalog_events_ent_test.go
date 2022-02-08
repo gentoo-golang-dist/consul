@@ -13,8 +13,7 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func TestEventPayloadCheckServiceNode_SubjectMatchesRequests_Enterprise(t *testing.T) {
-	// Matches.
+func TestEventPayloadCheckServiceNode_SubjectMatchesRequest_Enterprise(t *testing.T) {
 	for desc, tc := range map[string]struct {
 		evt EventPayloadCheckServiceNode
 		req stream.SubscribeRequest
@@ -64,8 +63,9 @@ func TestEventPayloadCheckServiceNode_SubjectMatchesRequests_Enterprise(t *testi
 			require.Equal(t, tc.req.Subject(), tc.evt.Subject())
 		})
 	}
+}
 
-	// Non-matches.
+func TestEventPayloadCheckServiceNode_SubjectDoesNotMatchRequest_Enterprise(t *testing.T) {
 	for desc, tc := range map[string]struct {
 		evt EventPayloadCheckServiceNode
 		req stream.SubscribeRequest
