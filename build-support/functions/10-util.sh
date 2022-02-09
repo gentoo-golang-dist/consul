@@ -178,7 +178,7 @@ function parse_version {
    if is_set "${include_release}"
    then
       # Default to pre-release from the source
-      rel_ver="${release_main}+${metadata}"
+      rel_ver="${release_main}"
 
       # When no release is in the source then we are definitely in dev mode
       if test -z "${rel_ver}" && is_set "${use_git_env}"
@@ -198,15 +198,25 @@ function parse_version {
       if is_set "${omit_version}"
       then
          echo "${rel_ver}" | tr -d "'"
+      else 
+      if test -n "${metadata}"
+      then 
+         echo "${version}-${rel_ver}+${metadata}" | tr -d "'"
       else
          echo "${version}-${rel_ver}" | tr -d "'"
       fi
-      return 0
+   fi 
+   return 0
    elif ! is_set "${omit_version}"
    then
-      echo "${version}" | tr -d "'"
-      return 0
-   else
+      if test -n "${metadata}"
+      then 
+         echo "${version}+${metadata}" | tr -d "'"
+        else 
+         echo "${version}"| tr -d "'"
+      fi
+      return 0 
+      else
       return 1
    fi
 }
@@ -231,7 +241,7 @@ function get_version {
    if test -z "$vers"
    then
       # parse the OSS version from version.go
-      vers="$(parse_version ${1} ${2} ${3}) + ${metadata}"
+      vers="$(parse_version ${1} ${2} ${3})"
    fi
 
    if test -z "$vers"

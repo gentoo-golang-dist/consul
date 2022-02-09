@@ -32,7 +32,6 @@ func GetHumanVersion() string {
 	metadata := VersionMetadata
 
 	if release != "" {
-		if release != "" {
 			version += fmt.Sprintf("-%s", release)
 		}
 
