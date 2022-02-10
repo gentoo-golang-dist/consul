@@ -193,32 +193,25 @@ function parse_version {
       fi
    fi
 
-   if test -n "${rel_ver}"
-   then
-      if is_set "${omit_version}"
-      then
-         echo "${rel_ver}" | tr -d "'"
-      else 
-      if test -n "${metadata}"
-      then 
-         echo "${version}-${rel_ver}+${metadata}" | tr -d "'"
-      else
-         echo "${version}-${rel_ver}" | tr -d "'"
-      fi
-   fi 
+if test -z "${rel_ver}" &&  is_set "${omit_version}"; then 
+   return 1 
+fi 
+
+if is_set "${omit_version}"; then
+   echo "${rel_ver}" | tr -d "'"
    return 0
-   elif ! is_set "${omit_version}"
-   then
-      if test -n "${metadata}"
-      then 
-         echo "${version}+${metadata}" | tr -d "'"
-        else 
-         echo "${version}"| tr -d "'"
-      fi
-      return 0 
-      else
-      return 1
-   fi
+fi 
+
+# if release version has pre-release set in version_ent.go
+if test -n "${rel_ver}"; then 
+   version="${version}-${rel_ver}"
+fi 
+# if metadata is set, metadata is appended to version in version_ent.go
+if test -n "${metadata}"; then 
+   version="${version}+${metadata}"
+fi
+
+   echo "${version}" 
 }
 
 function get_version {
