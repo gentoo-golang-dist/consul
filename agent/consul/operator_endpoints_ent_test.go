@@ -7,10 +7,10 @@ import (
 	"os"
 	"testing"
 
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 
 	"github.com/hashicorp/consul/testrpc"
 )

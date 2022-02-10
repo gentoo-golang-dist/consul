@@ -5,7 +5,6 @@ package consul
 
 import (
 	"fmt"
-	"net/rpc"
 	"net/url"
 	"os"
 	"strings"
@@ -15,7 +14,8 @@ import (
 
 	"github.com/hashicorp/consul/proto/pbpartition"
 
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/square/go-jose.v2/jwt"

@@ -6,7 +6,6 @@ package consul
 import (
 	"context"
 	"fmt"
-	"net/rpc"
 	"os"
 	"sort"
 	"testing"
@@ -14,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 

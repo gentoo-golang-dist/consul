@@ -7,12 +7,12 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"net/rpc"
 	"os"
 	"sort"
 	"testing"
 
-	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"

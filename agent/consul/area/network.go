@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/serf/serf"
 )
 
