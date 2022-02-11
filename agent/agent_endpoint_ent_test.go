@@ -2840,7 +2840,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 			require.Equalf(t, http.StatusOK, resp.Code, "resp: %v", resp.Body.String())
 		} else {
 			require.Equalf(t, http.StatusForbidden, resp.Code, "resp: %v", resp.Body.String())
-			require.Equal(t, acl.ErrPermissionDenied.Error(), resp.Body.String())
+			require.Contains(t, resp.Body.String(), acl.ErrPermissionDenied.Error())
 		}
 	}
 
