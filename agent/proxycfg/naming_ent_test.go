@@ -11,6 +11,50 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+func TestUpstreamIDFromTargetID_Enterprise(t *testing.T) {
+	type testcase struct {
+		tid    string
+		expect UpstreamID
+	}
+	run := func(t *testing.T, tc testcase) {
+		tc.expect.EnterpriseMeta.Normalize()
+
+		got := NewUpstreamIDFromTargetID(tc.tid)
+		require.Equal(t, tc.expect, got)
+	}
+
+	cases := map[string]testcase{
+		"with subset": {
+			tid: "v1.foo.my-ns.my-partition.dc2",
+			expect: UpstreamID{
+				Name:       "foo",
+				Datacenter: "dc2",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "my-partition",
+					Namespace: "my-ns",
+				},
+			},
+		},
+		"without subset": {
+			tid: "foo.my-ns.my-partition.dc2",
+			expect: UpstreamID{
+				Name:       "foo",
+				Datacenter: "dc2",
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "my-partition",
+					Namespace: "my-ns",
+				},
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
 func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 	type testcase struct {
 		id     string
