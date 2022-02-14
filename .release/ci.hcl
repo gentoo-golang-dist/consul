@@ -10,7 +10,11 @@ project "consul-enterprise" {
     organization = "hashicorp"
     repository = "consul-enterprise"
     release_branches = [
-      "rdx-194-fix-semver"
+      "main",
+      "release/1.8.x",
+      "release/1.9.x",
+      "release/1.10.x",
+      "release/1.11.x",
     ]
   }
 }
