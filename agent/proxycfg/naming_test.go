@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+// TODO(freddy): Needs enterprise test
 func TestUpstreamIDFromTargetID(t *testing.T) {
 	type testcase struct {
 		tid    string

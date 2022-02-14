@@ -10,12 +10,11 @@ import (
 // must not be changed since the error values are sent via RPC calls
 // from older clients and may not have the correct type.
 const (
-	errNotFound                    = "ACL not found"
-	errRootDenied                  = "Cannot resolve root ACL"
-	errDisabled                    = "ACL support disabled"
-	errPermissionDenied            = "Permission denied"
-	errInvalidParent               = "Invalid Parent"
-	errPartitionWildCardDisallowed = "Wildcards are not allowed in the partition field; wildcards are only allowed in  the namespace field"
+	errNotFound         = "ACL not found"
+	errRootDenied       = "Cannot resolve root ACL"
+	errDisabled         = "ACL support disabled"
+	errPermissionDenied = "Permission denied"
+	errInvalidParent    = "Invalid Parent"
 )
 
 var (
@@ -32,9 +31,6 @@ var (
 	// ErrPermissionDenied is returned when an ACL based rejection
 	// happens.
 	ErrPermissionDenied = PermissionDeniedError{}
-
-	// ErrPartitionWildCardDisallowed is returned when someone uses the wildcard in the partition field
-	ErrPartitionWildCardDisallowed = errors.New(errPartitionWildCardDisallowed)
 
 	// ErrInvalidParent is returned when a remotely resolve ACL
 	// token claims to have a non-root parent
