@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
+	"github.com/mitchellh/copystructure"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -120,7 +121,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register info
@@ -341,16 +342,17 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
+
+	clone := func(ns *structs.NodeService) *structs.NodeService {
+		raw, err := copystructure.Copy(ns)
+		require.NoError(t, err)
+		return raw.(*structs.NodeService)
+	}
 
 	// Register node info
 	var out struct{}
-	args := &structs.RegisterRequest{
-		Datacenter: "dc1",
-		Node:       a.Config.NodeName,
-		Address:    "127.0.0.1",
-	}
 
 	// Exists both same (noop)
 	srv1 := &structs.NodeService{
@@ -366,8 +368,12 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		EnterpriseMeta: fooMeta,
 	}
 	a.State.AddService(srv1, "")
-	args.Service = srv1
-	assert.Nil(t, a.RPC("Catalog.Register", args, &out))
+	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       a.Config.NodeName,
+		Address:    "127.0.0.1",
+		Service:    srv1,
+	}, &out))
 
 	// Exists both, different (update)
 	srv2 := &structs.NodeService{
@@ -384,11 +390,14 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	}
 	a.State.AddService(srv2, "")
 
-	srv2_mod := new(structs.NodeService)
-	*srv2_mod = *srv2
+	srv2_mod := clone(srv2)
 	srv2_mod.Port = 9000
-	args.Service = srv2_mod
-	assert.Nil(t, a.RPC("Catalog.Register", args, &out))
+	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       a.Config.NodeName,
+		Address:    "127.0.0.1",
+		Service:    srv2_mod,
+	}, &out))
 
 	// Exists local (create)
 	srv3 := &structs.NodeService{
@@ -418,8 +427,12 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	args.Service = srv4
-	assert.Nil(t, a.RPC("Catalog.Register", args, &out))
+	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       a.Config.NodeName,
+		Address:    "127.0.0.1",
+		Service:    srv4,
+	}, &out))
 
 	// Exists local, in sync, remote missing (create)
 	srv5 := &structs.NodeService{
@@ -452,18 +465,48 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	// We should have 5 services (consul included)
 	assert.Len(t, services.NodeServices.Services, 5)
 
-	// All the services should match and have unique virtual IPs
+	// check that virtual ips have been set
 	vips := make(map[string]struct{})
-	srv1.TaggedAddresses = nil
-	srv2.TaggedAddresses = nil
+	serviceToVIP := make(map[string]string)
 	for _, serv := range services.NodeServices.Services {
-		serv.CreateIndex, serv.ModifyIndex = 0, 0
 		if serv.TaggedAddresses != nil {
 			serviceVIP := serv.TaggedAddresses[structs.TaggedAddressVirtualIP].Address
-			assert.NotEmpty(t, serviceVIP)
+			require.NotEmpty(t, serviceVIP)
 			vips[serviceVIP] = struct{}{}
+			serviceToVIP[serv.ID] = serviceVIP
 		}
-		serv.TaggedAddresses = nil
+	}
+	require.Len(t, vips, 4)
+
+	// Update our assertions for the tagged addresses.
+	srv1.TaggedAddresses = map[string]structs.ServiceAddress{
+		structs.TaggedAddressVirtualIP: {
+			Address: serviceToVIP["mysql-proxy"],
+			Port:    srv1.Port,
+		},
+	}
+	srv2.TaggedAddresses = map[string]structs.ServiceAddress{
+		structs.TaggedAddressVirtualIP: {
+			Address: serviceToVIP["redis-proxy"],
+			Port:    srv2.Port,
+		},
+	}
+	srv3.TaggedAddresses = map[string]structs.ServiceAddress{
+		structs.TaggedAddressVirtualIP: {
+			Address: serviceToVIP["web-proxy"],
+			Port:    srv3.Port,
+		},
+	}
+	srv5.TaggedAddresses = map[string]structs.ServiceAddress{
+		structs.TaggedAddressVirtualIP: {
+			Address: serviceToVIP["cache-proxy"],
+			Port:    srv5.Port,
+		},
+	}
+
+	// All the services should match and have unique virtual IPs
+	for _, serv := range services.NodeServices.Services {
+		serv.CreateIndex, serv.ModifyIndex = 0, 0
 		switch serv.ID {
 		case "mysql-proxy":
 			assert.Equal(t, srv1, serv)
@@ -472,7 +515,6 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		case "web-proxy":
 			assert.Equal(t, srv3, serv)
 		case "cache-proxy":
-			srv5.TaggedAddresses = serv.TaggedAddresses
 			assert.Equal(t, srv5, serv)
 		case structs.ConsulServiceID:
 			// ignore
@@ -481,7 +523,6 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		}
 	}
 
-	assert.Len(t, vips, 4)
 	assert.Nil(t, servicesInSync(a.State, 4, &fooMeta))
 
 	// Remove one of the services
@@ -518,7 +559,7 @@ func TestAgent_ServiceWatchCh_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// register a local service
@@ -603,7 +644,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	args := &structs.RegisterRequest{
@@ -741,7 +782,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	{
@@ -871,7 +912,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
 	// Create the ACL
@@ -1017,6 +1058,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 
 	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
+
 	// Register info
 	args := &structs.RegisterRequest{
 		Datacenter: "dc1",
@@ -1221,7 +1263,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register node info
@@ -1530,7 +1572,7 @@ func TestAgent_UpdateCheck_DiscardOutput_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	inSync := func(id string) bool {
@@ -1586,7 +1628,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Create a check
@@ -1799,7 +1841,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register info
@@ -1865,7 +1907,7 @@ func TestState_ServiceTokens_Namespaced(t *testing.T) {
 	l := local.NewState(agent.LocalConfig(cfg), nil, tokens)
 	l.TriggerSyncChanges = func() {}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	id := structs.NewServiceID("redis", &fooMeta)
 
 	t.Run("defaults to empty string", func(t *testing.T) {
@@ -1900,7 +1942,7 @@ func TestState_CheckTokens_Namespaced(t *testing.T) {
 	l := local.NewState(agent.LocalConfig(cfg), nil, tokens)
 	l.TriggerSyncChanges = func() {}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	id := structs.NewCheckID("mem", &fooMeta)
 
 	t.Run("defaults to empty string", func(t *testing.T) {
@@ -1935,7 +1977,7 @@ func TestAgent_CheckCriticalTime_Namespaced(t *testing.T) {
 	l := local.NewState(agent.LocalConfig(cfg), nil, new(token.Store))
 	l.TriggerSyncChanges = func() {}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	svc := &structs.NodeService{ID: "redis", Service: "redis", Port: 8000, EnterpriseMeta: fooMeta}
 	l.AddService(svc, "")
 
@@ -2228,7 +2270,7 @@ func TestAliasNotifications_local_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register service with a failing TCP check

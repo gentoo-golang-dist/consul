@@ -3,7 +3,22 @@
 
 package acl
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+// These error constants define the standard ACL error types. The values
+// must not be changed since the error values are sent via RPC calls
+// from older clients and may not have the correct type.
+const (
+	errPartitionWildCardDisallowed = "Wildcards are not allowed in the partition field; wildcards are only allowed in the namespace field"
+)
+
+var (
+	// ErrPartitionWildCardDisallowed is returned when someone uses the wildcard in the partition field
+	ErrPartitionWildCardDisallowed = errors.New(errPartitionWildCardDisallowed)
+)
 
 // In some sense we really want this to contain an EnterpriseMeta, but
 // this turns out to be a convenient place to hang helper functions off of.
