@@ -12,7 +12,7 @@ import (
 // must not be changed since the error values are sent via RPC calls
 // from older clients and may not have the correct type.
 const (
-	errPartitionWildCardDisallowed = "Wildcards are not allowed in the partition field; wildcards are only allowed in  the namespace field"
+	errPartitionWildCardDisallowed = "Wildcards are not allowed in the partition field; wildcards are only allowed in the namespace field"
 )
 
 var (
