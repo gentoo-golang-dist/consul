@@ -3,7 +3,13 @@
 
 package state
 
-import "github.com/hashicorp/go-memdb"
+import (
+	"fmt"
+
+	"github.com/hashicorp/go-memdb"
+
+	"github.com/hashicorp/consul/agent/structs"
+)
 
 func withEnterpriseSchema(db *memdb.DBSchema) {
 	addTableSchemas(db,
@@ -46,4 +52,17 @@ func withEnterpriseSchema(db *memdb.DBSchema) {
 		}
 
 	}
+}
+
+// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
+func namespacedIndexEntryName(namespace string, entry string) string {
+	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
+}
+
+func partitionedAndNamespacedIndexEntryName(entry string, entMeta *structs.EnterpriseMeta) string {
+	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
+}
+
+func partitionedIndexEntryName(entry string, partition string) string {
+	return fmt.Sprintf("partition.%s:%s", partition, entry)
 }

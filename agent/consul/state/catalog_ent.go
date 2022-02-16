@@ -201,14 +201,6 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseM
 	return partitionedAndNamespacedIndexEntryName(base, entMeta)
 }
 
-func partitionedAndNamespacedIndexEntryName(entry string, entMeta *structs.EnterpriseMeta) string {
-	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
-}
-
-func partitionedIndexEntryName(entry string, partition string) string {
-	return fmt.Sprintf("partition.%s:%s", partition, entry)
-}
-
 func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
 	ap := entMeta.PartitionOrDefault()
 
@@ -223,11 +215,6 @@ func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 	}
 
 	return nil
-}
-
-// Deprecated: likely you want partitionedAndNamespacedIndexEntryName
-func namespacedIndexEntryName(namespace string, entry string) string {
-	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
 }
 
 func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
