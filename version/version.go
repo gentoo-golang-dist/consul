@@ -32,12 +32,11 @@ func GetHumanVersion() string {
 	metadata := VersionMetadata
 
 	if release != "" {
-			version += fmt.Sprintf("-%s", release)
-		}
+		version += fmt.Sprintf("-%s", release)
+	}
 
-		if metadata != "" {
-			version += fmt.Sprintf("+%s", metadata)
-		}
+	if metadata != "" {
+		version += fmt.Sprintf("+%s", metadata)
 	}
 
 	// Strip off any single quotes added by the git information.
