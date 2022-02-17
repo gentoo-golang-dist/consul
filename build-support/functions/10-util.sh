@@ -185,33 +185,36 @@ function parse_version {
       then
          rel_ver="dev"
       fi
-
-      # Add the release to the version
-      if test -n "${rel_ver}" -a -n "${git_commit}"
-      then
-         rel_ver="${rel_ver} (${git_commit})"
-      fi
    fi
 
-if test -z "${rel_ver}" &&  is_set "${omit_version}"; then 
+if test -z "${rel_ver}" &&  is_set "${omit_version}" 
+then 
    return 1 
 fi 
 
-if is_set "${omit_version}"; then
+if is_set "${omit_version}" 
+then
    echo "${rel_ver}" | tr -d "'"
    return 0
 fi 
 
 # if release version has pre-release set in version_ent.go
-if test -n "${rel_ver}"; then 
+if test -n "${rel_ver}" 
+then 
    version="${version}-${rel_ver}"
 fi 
 # if metadata is set, metadata is appended to version in version_ent.go
-if test -n "${metadata}"; then 
+if test -n "${metadata}" 
+then 
    version="${version}+${metadata}"
 fi
 
-   echo "${version}" 
+if test -n "${rel_ver}" -a -n "${git_commit}"
+then
+  version="${version} (${git_commit})"
+fi
+
+   echo "${version}" | tr -d "'"
 }
 
 function get_version {
