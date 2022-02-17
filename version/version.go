@@ -21,6 +21,7 @@ var (
 	// such as "dev" (in development), "beta", "rc1", etc.
 	VersionPrerelease = ""
 
+	// https://semver.org/#spec-item-10
 	VersionMetadata = ""
 )
 
@@ -29,7 +30,6 @@ var (
 func GetHumanVersion() string {
 	version := Version
 	release := VersionPrerelease
-	// https://semver.org/#spec-item-10
 	metadata := VersionMetadata
 
 	if release != "" {
