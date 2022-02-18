@@ -16,13 +16,13 @@ var (
 	// for tests to work.
 	Version = "1.12.0"
 
+	// https://semver.org/#spec-item-10
+	VersionMetadata = ""
+
 	// A pre-release marker for the version. If this is "" (empty string)
 	// then it means that it is a final release. Otherwise, this is a pre-release
 	// such as "dev" (in development), "beta", "rc1", etc.
-	VersionPrerelease = ""
-
-	// https://semver.org/#spec-item-10
-	VersionMetadata = ""
+	VersionPrerelease = "dev"
 )
 
 // GetHumanVersion composes the parts of the version in a way that's suitable
