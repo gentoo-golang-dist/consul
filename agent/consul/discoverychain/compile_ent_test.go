@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/configentry"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestCompile_Enterprise(t *testing.T) {
@@ -741,7 +743,7 @@ func testcase_RouterSplitterResolver() compileTestCase {
 	return compileTestCase{entries: entries, expect: expect}
 }
 
-func setServiceProtocol_Enterprise(entries *structs.DiscoveryChainConfigEntries, name, namespace, partition, protocol string) {
+func setServiceProtocol_Enterprise(entries *configentry.DiscoveryChainSet, name, namespace, partition, protocol string) {
 	entries.AddServices(&structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           name,

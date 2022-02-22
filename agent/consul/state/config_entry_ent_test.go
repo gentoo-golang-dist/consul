@@ -11,10 +11,10 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/proto/pbpartition"
-
+	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -1368,7 +1368,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 	type testCase struct {
 		name   string
 		seed   []structs.ConfigEntry
-		expect []ConfigEntryKindName
+		expect []configentry.KindName
 		idx    uint64
 	}
 
@@ -1538,18 +1538,18 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				},
 			},
 			idx: uint64(20), // 4 partitions, 16 non-decoy entries
-			expect: []ConfigEntryKindName{
-				NewConfigEntryKindName(structs.ProxyDefaults, "global", nil),
-				NewConfigEntryKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "vms"}),
-				NewConfigEntryKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "k8s"}),
-				NewConfigEntryKindName(structs.ServiceDefaults, "main", nil),
-				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "vms"}),
-				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
-				NewConfigEntryKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
-				NewConfigEntryKindName(structs.ServiceRouter, "main", nil),
-				NewConfigEntryKindName(structs.ServiceSplitter, "main", &structs.EnterpriseMeta{Partition: "vms"}),
-				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
-				NewConfigEntryKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
+			expect: []configentry.KindName{
+				configentry.NewKindName(structs.ProxyDefaults, "global", nil),
+				configentry.NewKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "vms"}),
+				configentry.NewKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "k8s"}),
+				configentry.NewKindName(structs.ServiceDefaults, "main", nil),
+				configentry.NewKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "vms"}),
+				configentry.NewKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
+				configentry.NewKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
+				configentry.NewKindName(structs.ServiceRouter, "main", nil),
+				configentry.NewKindName(structs.ServiceSplitter, "main", &structs.EnterpriseMeta{Partition: "vms"}),
+				configentry.NewKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
+				configentry.NewKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
 			},
 		},
 	}
@@ -1565,7 +1565,7 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 	return map[string]indexerTestCase{
 		indexID: {
 			read: indexValue{
-				source: ConfigEntryKindName{
+				source: configentry.KindName{
 					Kind:           "Proxy-Defaults",
 					Name:           "NaMe",
 					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},

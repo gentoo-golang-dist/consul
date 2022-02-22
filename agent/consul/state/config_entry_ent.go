@@ -9,6 +9,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -91,7 +92,7 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 		b.String(ns)
 		b.String(strings.ToLower(n.Kind))
 		return b.Bytes(), nil
-	case ConfigEntryKindName:
+	case configentry.KindName:
 		b.String(n.PartitionOrDefault())
 
 		ns := n.NamespaceOrDefault()
@@ -104,7 +105,7 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 		return b.Bytes(), nil
 	}
 
-	return nil, fmt.Errorf("invalid type for ConfigEntryKindName query: %T", arg)
+	return nil, fmt.Errorf("invalid type for configentry.KindName query: %T", arg)
 }
 
 // indexFromConfigEntryEnterprise is an enterprise version of
@@ -286,13 +287,4 @@ func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (ui
 		}
 	}
 	return maxIdx, resp, nil
-}
-
-// Normalize the EnterpriseMeta fields. This method is required so that
-// ConfigEntryKindName can be used as a key in a map.
-func (c *ConfigEntryKindName) Normalize() {
-	c.EnterpriseMeta.Normalize()
-	if c.Kind == structs.ProxyDefaults {
-		c.EnterpriseMeta.Namespace = pbnamespace.DefaultName
-	}
 }
