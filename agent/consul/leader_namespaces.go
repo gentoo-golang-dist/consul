@@ -10,9 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/serf/serf"
 
 	"github.com/hashicorp/consul-licensing/license"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/metadata"
@@ -1035,6 +1037,7 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 		return nil
 	}
 
+	var merr error
 	for _, entry := range entries {
 		if err := limiter.Wait(ctx); err != nil {
 			return err
@@ -1048,11 +1051,11 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 
 		_, err := s.raftApplyMsgpack(structs.ConfigEntryRequestType, &req)
 		if err != nil {
-			return err
+			merr = multierror.Append(merr, fmt.Errorf("Failed to apply config entry delete: %w", err))
 		}
 	}
 
-	return nil
+	return merr
 }
 
 func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {

@@ -391,6 +391,150 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 	})
 }
 
+func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+
+	// The primary will be used for editing global data.
+	_, s1, codec := testACLServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Build = "1.7.0"
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+		c.CoordinateUpdatePeriod = 500 * time.Millisecond
+		c.CoordinateUpdateBatchSize = 5
+		c.CoordinateUpdateMaxBatches = 2
+	}, false)
+	waitForLeaderEstablishment(t, s1)
+
+	// The secondary will be used for finalizing global data deletion.
+	_, s2, _ := testACLServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.Datacenter = "dc2"
+		c.Build = "1.7.0"
+		c.NamespaceReplicationRate = 100
+		c.NamespaceReplicationBurst = 100
+		c.NamespaceReplicationApplyLimit = 1000000
+		c.NamespaceDeletionRoundRate = 10
+		c.NamespaceDeletionRoundBurst = 100
+		c.NamespaceDeletionApplyRate = 1000000
+		c.CoordinateUpdatePeriod = 500 * time.Millisecond
+		c.CoordinateUpdateBatchSize = 5
+		c.CoordinateUpdateMaxBatches = 2
+	}, true)
+	waitForLeaderEstablishment(t, s2)
+
+	// Try to join.
+	joinWAN(t, s2, s1)
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	testrpc.WaitForLeader(t, s1.RPC, "dc2")
+	// wait for the default namespace to be created
+	retry.Run(t, func(r *retry.R) {
+		_, nsList, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+		require.NoError(r, err)
+		require.Len(r, nsList, 1)
+	})
+	// and replicated
+	retry.Run(t, func(r *retry.R) {
+		_, nsList, err := s2.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
+		require.NoError(r, err)
+		require.Len(r, nsList, 1)
+	})
+
+	// create the namespace
+	require.NoError(t, upsertTestNamespace(codec, TestDefaultInitialManagementToken, "dc1", "ns1", nil))
+
+	// create two config entries that will be deleted in the wrong order and not work
+	cfg1, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1",
+		structs.ServiceDefaults, func(raw structs.ConfigEntry) {
+			cfg := raw.(*structs.ServiceConfigEntry)
+			cfg.EnterpriseMeta.Namespace = "ns1"
+			cfg.Protocol = "http"
+		})
+	require.NoError(t, err)
+
+	cfg2, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1",
+		structs.ServiceSplitter, func(raw structs.ConfigEntry) {
+			cfg := raw.(*structs.ServiceSplitterConfigEntry)
+			cfg.EnterpriseMeta.Namespace = "ns1"
+			cfg.Splits = []structs.ServiceSplit{
+				{
+					Weight: 100,
+				},
+			}
+		})
+	require.NoError(t, err)
+
+	waitForEntries := func(t *testing.T, srv *Server) {
+		ns1Meta := structs.EnterpriseMeta{Namespace: "ns1"}
+
+		store := srv.fsm.State()
+		retry.Run(t, func(r *retry.R) {
+			_, rcfg1, err := store.ConfigEntry(nil, cfg1.GetKind(), cfg1.GetName(), &ns1Meta)
+			require.NoError(r, err)
+			require.NotNil(r, rcfg1)
+		})
+
+		retry.Run(t, func(r *retry.R) {
+			_, rcfg2, err := store.ConfigEntry(nil, cfg2.GetKind(), cfg2.GetName(), &ns1Meta)
+			require.NoError(r, err)
+			require.NotNil(r, rcfg2)
+		})
+	}
+
+	runStep(t, "wait for entries to be present on both sides", func(t *testing.T) {
+		t.Run("primary", func(t *testing.T) {
+			waitForEntries(t, s1)
+		})
+		t.Run("secondary", func(t *testing.T) {
+			waitForEntries(t, s2)
+		})
+	})
+
+	runStep(t, "delete the namespace", func(t *testing.T) {
+		deleteRequest := pbnamespace.NamespaceDeleteRequest{
+			Name:             "ns1",
+			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+		}
+		var ignored struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
+
+		// ensure that all namespaced resources were deleted
+		checkServer := func(t *testing.T, srv *Server) {
+			// wait for the namespace to actually be deleted
+			retry.Run(t, func(r *retry.R) {
+				_, ns, err := srv.fsm.State().NamespaceRead(nil, state.Query{Value: "ns1"})
+				require.NoError(r, err)
+				require.Nil(r, ns)
+			})
+
+			ns1Meta := structs.EnterpriseMeta{Namespace: "ns1"}
+
+			store := srv.fsm.State()
+			// ensure that the config entries were removed
+			_, rcfg1, err := store.ConfigEntry(nil, cfg1.GetKind(), cfg1.GetName(), &ns1Meta)
+			require.NoError(t, err)
+			require.Nil(t, rcfg1)
+
+			_, rcfg2, err := store.ConfigEntry(nil, cfg2.GetKind(), cfg2.GetName(), &ns1Meta)
+			require.NoError(t, err)
+			require.Nil(t, rcfg2)
+		}
+
+		t.Run("check primary", func(t *testing.T) {
+			checkServer(t, s1)
+		})
+		t.Run("check secondary", func(t *testing.T) {
+			checkServer(t, s2)
+		})
+	})
+}
+
 func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
