@@ -2490,6 +2490,50 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 		require.Contains(t, err.Error(), "only primary datacenter can have non-default partition")
 	})
 
+	t.Run("empty partition with non-primary datacenters is allowed", func(t *testing.T) {
+		// Create a token that has a persisted value of 'partition=""'
+		const localManagementSecret = "7fb590b0-8c23-4c3a-82a8-1d0e742b0b6c"
+		require.NoError(t, s.srv.fsm.State().ACLTokenSet(1000, &structs.ACLToken{
+			AccessorID: "80f04bba-0abb-4f63-850a-54502cccb866",
+			SecretID:   localManagementSecret,
+			CreateTime: time.Now(),
+			Policies: []structs.ACLTokenPolicyLink{
+				{
+					ID:   structs.ACLPolicyGlobalManagementID,
+					Name: "global-management",
+				},
+			},
+			EnterpriseMeta: structs.EnterpriseMeta{
+				Partition: "",
+				Namespace: "default",
+			},
+		}))
+
+		_, got, err := s.srv.fsm.State().ACLTokenGetBySecret(nil, localManagementSecret, nil)
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		require.Empty(t, got.EnterpriseMeta.Partition, "this test requires that the partition not be normalized to be valid")
+
+		// Use that token to create a policy that also lacks a partition.
+		req := structs.ACLPolicySetRequest{
+			Datacenter: "dc1",
+			Policy: structs.ACLPolicy{
+				Name:        "not-default-dc",
+				Rules:       `acl = "write"`,
+				Datacenters: []string{"dc2"},
+				EnterpriseMeta: structs.EnterpriseMeta{
+					Partition: "",
+					Namespace: "default",
+				},
+			},
+			WriteRequest: structs.WriteRequest{Token: localManagementSecret},
+		}
+
+		resp := structs.ACLPolicy{}
+
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		require.NoError(t, err)
+	})
 }
 
 func TestACLEndpoint_Enterprise_PolicyDelete_ACLCover(t *testing.T) {

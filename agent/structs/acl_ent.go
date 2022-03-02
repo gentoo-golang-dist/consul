@@ -319,7 +319,7 @@ func (id *MSPTokenIdentity) EnterpriseMetadata() *EnterpriseMeta {
 }
 
 func PartitionIsAllowedInDatacenter(meta EnterpriseMeta, datacenters []string, primaryDatacenter string) bool {
-	if meta.Partition == acl.DefaultPartitionName {
+	if EqualPartitions(meta.Partition, acl.DefaultPartitionName) {
 		return true
 	}
 	switch len(datacenters) {
