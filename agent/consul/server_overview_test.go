@@ -158,7 +158,9 @@ func TestCatalogOverview(t *testing.T) {
 				Services: tc.services,
 				Checks:   tc.checks,
 			})
-			require.Equal(t, &tc.expected, summary)
+			require.ElementsMatch(t, tc.expected.Nodes, summary.Nodes)
+			require.ElementsMatch(t, tc.expected.Services, summary.Services)
+			require.ElementsMatch(t, tc.expected.Checks, summary.Checks)
 		})
 	}
 }
