@@ -22,33 +22,18 @@ import (
 func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 
 	tests := []struct {
-		name   string
-		create func(t testinf.T) *proxycfg.ConfigSnapshot
-		// Setup is called before the test starts. It is passed the snapshot from
-		// create func and is allowed to modify it in any way to setup the
-		// test input.
-		setup              func(snap *proxycfg.ConfigSnapshot)
+		name               string
+		create             func(t testinf.T) *proxycfg.ConfigSnapshot
 		overrideGoldenName string
 	}{
 		{
-			name:   "enterprise-ingress-with-sds-service-level-mixed-tls",
-			create: proxycfg.TestConfigSnapshotIngressWithRouter,
-			setup: setupIngressWithTwoHTTPServices(t, ingressSDSOpts{
-				listenerSDS: false,
-				// Web needs a separate route as it has custom filter chain but foo
-				// should use default route for listener.
-				webSDS: true,
-				fooSDS: false,
-				entMetas: map[string]*structs.EnterpriseMeta{
-					"web": {
-						Namespace: "ns1",
-						// Default partition
-					},
-					"foo": {
-						// Default namespace/partition
-					},
-				},
-			}),
+			name: "enterprise-ingress-with-sds-service-level-mixed-tls",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGatewayWithChain(t, "sds-service-level-mixed-tls",
+					&structs.EnterpriseMeta{Namespace: "ns1"}, // web
+					&structs.EnterpriseMeta{},                 // foo
+				)
+			},
 		},
 		{
 			name:   "enterprise-ingress-partitioned",
@@ -70,10 +55,6 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 					// files workable. Note we don't update these otherwise they'd change
 					// golden files for every test case and so not be any use!
 					setupTLSRootsAndLeaf(t, snap)
-
-					if tt.setup != nil {
-						tt.setup(snap)
-					}
 
 					g := newResourceGenerator(testutil.Logger(t), nil, nil, false)
 					g.ProxyFeatures = sf

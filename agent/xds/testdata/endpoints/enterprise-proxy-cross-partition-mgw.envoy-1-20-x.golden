@@ -11,8 +11,8 @@
               "endpoint": {
                 "address": {
                   "socketAddress": {
-                    "address": "172.200.00.16",
-                    "portValue": 8080
+                    "address": "10.0.0.1",
+                    "portValue": 443
                   }
                 }
               },
@@ -33,7 +33,7 @@
               "endpoint": {
                 "address": {
                   "socketAddress": {
-                    "address": "172.100.00.14",
+                    "address": "172.100.0.14",
                     "portValue": 8080
                   }
                 }

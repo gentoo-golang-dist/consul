@@ -24,12 +24,8 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 	}
 
 	tests := []struct {
-		name   string
-		create func(t testinf.T) *proxycfg.ConfigSnapshot
-		// Setup is called before the test starts. It is passed the snapshot from
-		// create func and is allowed to modify it in any way to setup the
-		// test input.
-		setup              func(snap *proxycfg.ConfigSnapshot)
+		name               string
+		create             func(t testinf.T) *proxycfg.ConfigSnapshot
 		overrideGoldenName string
 	}{
 		{
@@ -39,15 +35,16 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 		{
 			name:   "enterprise-mesh-gateway-partitioned",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
-			setup:  nil,
 		},
 		{
 			name:   "enterprise-simple-namespaced",
 			create: proxycfg.TestConfigSnapshot_Enterprise,
 		},
 		{
-			name:   "enterprise-proxy-cross-partition-mgw",
-			create: proxycfg.TestConfigSnapshot_Partitions,
+			name: "enterprise-proxy-cross-partition-mgw",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, true, nil, nil)
+			},
 		},
 		{
 			name:   "enterprise-ingress-partitioned",
@@ -69,10 +66,6 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 					// files workable. Note we don't update these otherwise they'd change
 					// golder files for every test case and so not be any use!
 					setupTLSRootsAndLeaf(t, snap)
-
-					if tt.setup != nil {
-						tt.setup(snap)
-					}
 
 					// Need server just for logger dependency
 					g := newResourceGenerator(testutil.Logger(t), nil, nil, false)
