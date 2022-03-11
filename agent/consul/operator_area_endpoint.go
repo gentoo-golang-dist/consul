@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
@@ -36,8 +35,8 @@ func (op *Operator) AreaApply(args *structs.AreaRequest, reply *types.AreaID) er
 	if err != nil {
 		return err
 	}
-	if authz.OperatorWrite(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorWriteAllowed(nil); err != nil {
+		return err
 	}
 
 	if args.Op != structs.AreaDelete {
@@ -138,8 +137,8 @@ func (op *Operator) AreaList(args *structs.DCSpecificRequest, reply *structs.Ind
 	if err != nil {
 		return err
 	}
-	if authz.OperatorRead(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return err
 	}
 
 	return op.srv.blockingQuery(
@@ -172,8 +171,8 @@ func (op *Operator) AreaGet(args *structs.AreaSpecificRequest, reply *structs.In
 	if err != nil {
 		return err
 	}
-	if authz.OperatorRead(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return err
 	}
 
 	return op.srv.blockingQuery(
@@ -208,8 +207,8 @@ func (op *Operator) AreaMembers(args *structs.AreaSpecificRequest, reply *struct
 	if err != nil {
 		return err
 	}
-	if authz.OperatorRead(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return err
 	}
 
 	// Pull the area record from the state store.
@@ -260,8 +259,8 @@ func (op *Operator) AreaJoin(args *structs.AreaSpecificRequest, reply *structs.A
 	if err != nil {
 		return err
 	}
-	if authz.OperatorWrite(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorWriteAllowed(nil); err != nil {
+		return err
 	}
 
 	// Pull the area record from the state store.

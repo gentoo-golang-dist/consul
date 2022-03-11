@@ -39,3 +39,21 @@ func enforceEnterprise(authz Authorizer, rsc Resource, segment string, access st
 
 	return false, Deny, nil
 }
+
+// NamespaceReadAllowed checks for permission to create or update (register) a
+// given namespace.
+func (a AllowAuthorizer) NamespaceReadAllowed(name string, ctx *AuthorizerContext) error {
+	if a.Authorizer.NamespaceRead(name, ctx) != Allow {
+		return PermissionDeniedByACL(a, ctx, ResourceNamespace, AccessRead, name)
+	}
+	return nil
+}
+
+// NamespaceWriteAllowed checks for permission to create or update (register) a
+// given namespace.
+func (a AllowAuthorizer) NamespaceWriteAllowed(name string, ctx *AuthorizerContext) error {
+	if a.Authorizer.NamespaceWrite(name, ctx) != Allow {
+		return PermissionDeniedByACL(a, ctx, ResourceNamespace, AccessWrite, name)
+	}
+	return nil
+}

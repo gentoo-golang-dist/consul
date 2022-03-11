@@ -1796,7 +1796,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			},
 			modify:    true,
 			nodeCheck: true,
-			err:       acl.ErrPermissionDenied,
+			err:       acl.PermissionDeniedError{Resource: acl.ResourceNode, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "tnode", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"node-write-not-needed": {
 			rules: []nsRules{
@@ -1833,7 +1833,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				},
 			},
 			modify: true,
-			err:    acl.ErrPermissionDenied,
+			err:    acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc1", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"no-service-write-wrong-ns": {
 			rules: []nsRules{
@@ -1858,7 +1858,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				},
 			},
 			modify: true,
-			err:    acl.ErrPermissionDenied,
+			err:    acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc1", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"no-service-write-other": {
 			rules: []nsRules{
@@ -1878,7 +1878,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				},
 			},
 			modify: true,
-			err:    acl.ErrPermissionDenied,
+			err:    acl.PermissionDeniedError{},
 		},
 		"no-service-write-other-wrong-ns": {
 			rules: []nsRules{
@@ -1903,7 +1903,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				},
 			},
 			modify: true,
-			err:    acl.ErrPermissionDenied,
+			err:    acl.PermissionDeniedError{},
 		},
 		"no-service-write-other-check": {
 			rules: []nsRules{
@@ -1923,7 +1923,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				},
 			},
 			modify: true,
-			err:    acl.ErrPermissionDenied,
+			err:    acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc2", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"no-service-write-check-wrong-ns": {
 			rules: []nsRules{
@@ -1950,7 +1950,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				},
 			},
 			modify: true,
-			err:    acl.ErrPermissionDenied,
+			err:    acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc2", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"success": {
 			rules: []nsRules{
@@ -1986,6 +1986,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
 
 			reg, ns := fill(tcase.modify, tcase.nodeCheck)
+
 			require.Equal(t, tcase.err, vetRegisterWithACL(authz, reg, ns))
 		})
 	}
@@ -2077,7 +2078,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 				},
 			},
 			typ: deregService,
-			err: acl.ErrPermissionDenied,
+			err: acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc1", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"no-svc-write-check": {
 			rules: []nsRules{
@@ -2087,7 +2088,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 				},
 			},
 			typ: deregServiceCheck,
-			err: acl.ErrPermissionDenied,
+			err: acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc1", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"svc-write-wrong-ns": {
 			rules: []nsRules{
@@ -2097,7 +2098,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 				},
 			},
 			typ: deregService,
-			err: acl.ErrPermissionDenied,
+			err: acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc1", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"svc-write-check-wrong-ns": {
 			rules: []nsRules{
@@ -2107,7 +2108,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 				},
 			},
 			typ: deregServiceCheck,
-			err: acl.ErrPermissionDenied,
+			err: acl.PermissionDeniedError{Resource: acl.ResourceService, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "svc1", Partition: pbpartition.DefaultName, Namespace: testGoodNS}},
 		},
 		"svc-write": {
 			rules: []nsRules{
@@ -2137,7 +2138,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 				},
 			},
 			typ: deregNodeCheck,
-			err: acl.ErrPermissionDenied,
+			err: acl.PermissionDeniedError{Resource: acl.ResourceNode, AccessLevel: acl.AccessWrite, ResourceID: acl.ResourceDescriptor{Name: "tnode", Partition: pbpartition.DefaultName, Namespace: pbnamespace.DefaultName}},
 		},
 	}
 
@@ -2206,12 +2207,12 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 		}
 		err := vetCheckTxnOp(svcCheckOp, svcAuthz)
 		require.Error(t, err)
-		require.Equal(t, acl.ErrPermissionDenied, err)
+		require.Contains(t, err.Error(), acl.ErrPermissionDenied.Error())
 		// node:write ignores the namespace and checks if its granted in the default so
 		// we need to use the other authz to get it to fail
 		err = vetCheckTxnOp(nodeCheckOp, svcAuthz)
 		require.Error(t, err)
-		require.Equal(t, acl.ErrPermissionDenied, err)
+		require.Contains(t, err.Error(), acl.ErrPermissionDenied.Error())
 	})
 }
 
@@ -2244,7 +2245,7 @@ func TestACL_Enterprise_servicePreApply(t *testing.T) {
 
 		err := servicePreApply(&op.Service, authz, op.Service.FillAuthzContext)
 		require.Error(t, err)
-		require.Equal(t, acl.ErrPermissionDenied, err)
+		require.Contains(t, err.Error(), "Permission denied")
 	})
 }
 

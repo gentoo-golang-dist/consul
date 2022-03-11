@@ -213,9 +213,11 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			}
 			var policyAuthCtx acl.AuthorizerContext
 			existing.EnterpriseMeta.FillAuthzContext(&policyAuthCtx)
-			if authz.ACLWrite(&policyAuthCtx) != acl.Allow {
-				return acl.ErrPermissionDenied
+
+			if err := authz.ToAllowAuthorizer().ACLWriteAllowed(&policyAuthCtx); err != nil {
+				return err
 			}
+
 		}
 
 		req.Namespace.ACLs.PolicyDefaults = defaultPolicies
@@ -256,8 +258,9 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			}
 			var roleAuthCtx acl.AuthorizerContext
 			existing.EnterpriseMeta.FillAuthzContext(&roleAuthCtx)
-			if authz.ACLWrite(&roleAuthCtx) != acl.Allow {
-				return acl.ErrPermissionDenied
+
+			if err := authz.ToAllowAuthorizer().ACLWriteAllowed(&roleAuthCtx); err != nil {
+				return err
 			}
 		}
 		req.Namespace.ACLs.RoleDefaults = defaultRoles

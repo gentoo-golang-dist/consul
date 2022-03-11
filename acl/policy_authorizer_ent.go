@@ -816,6 +816,10 @@ func (n *namespaceAuthorizer) NamespaceWrite(ns string, _ *AuthorizerContext) En
 	return decision
 }
 
+func (n *namespaceAuthorizer) ToAllowAuthorizer() AllowAuthorizer {
+	return AllowAuthorizer{Authorizer: n}
+}
+
 type partitionAuthorizer struct {
 	// defaultPartition to use when the AuthorizerContext hasn't set the Partition field
 	config *Config
@@ -1531,4 +1535,8 @@ func (p *partitionAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) 
 	}
 
 	return p.OperatorWrite(ctx)
+}
+
+func (p *partitionAuthorizer) ToAllowAuthorizer() AllowAuthorizer {
+	return AllowAuthorizer{Authorizer: p}
 }

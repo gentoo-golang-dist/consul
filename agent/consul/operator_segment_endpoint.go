@@ -9,7 +9,6 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -50,8 +49,8 @@ func (op *Operator) SegmentList(args *structs.DCSpecificRequest, reply *[]string
 	if err != nil {
 		return err
 	}
-	if authz.OperatorRead(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return err
 	}
 
 	var segments []string

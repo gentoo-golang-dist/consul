@@ -67,8 +67,8 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 	if err := op.srv.validateEnterpriseToken(authz.ACLIdentity); err != nil {
 		return err
 	}
-	if authz.OperatorRead(nil) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return err
 	}
 
 	return op.getLicense(reply)

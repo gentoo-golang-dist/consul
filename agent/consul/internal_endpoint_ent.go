@@ -40,8 +40,8 @@ func (m *Internal) ExportingPartitions(args *structs.ServiceSpecificRequest, rep
 	if err != nil {
 		return err
 	}
-	if authz.ServiceWrite(args.ServiceName, &authzContext) != acl.Allow {
-		return acl.ErrPermissionDenied
+	if err := authz.ToAllowAuthorizer().ServiceWriteAllowed(args.ServiceName, &authzContext); err != nil {
+		return err
 	}
 
 	return m.srv.blockingQuery(

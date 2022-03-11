@@ -109,8 +109,8 @@ func (s *Service) Read(
 	if identity != nil && identity.EnterpriseMetadata().PartitionOrDefault() == partitionName && identity.ID() != structs.ACLTokenAnonymousID {
 		// allow access for a token to read its own partition - except for the anonymous token.
 		// todo(partitions): does this matter for partitions?
-	} else if authz.OperatorRead(nil) != acl.Allow {
-		return nil, acl.ErrPermissionDenied
+	} else if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return nil, err
 	}
 
 	// TODO(partitions): handle blocking queries
@@ -153,11 +153,12 @@ func (s *Service) Write(
 	req.Partition.Name = strings.ToLower(req.Partition.Name)
 
 	authz, err := s.Backend.ResolveToken(req.Token)
-	switch {
-	case err != nil:
+
+	if err != nil {
 		return nil, err
-	case authz.OperatorWrite(nil) != acl.Allow:
-		return nil, acl.ErrPermissionDenied
+	}
+	if err := authz.ToAllowAuthorizer().OperatorWriteAllowed(nil); err != nil {
+		return nil, err
 	}
 
 	if canPartition, err := s.Backend.Store().CanCreatePartitions(nil); err != nil {
@@ -223,11 +224,11 @@ func (s *Service) Delete(
 	defer metrics.MeasureSince([]string{"partition", "delete"}, time.Now())
 
 	authz, err := s.Backend.ResolveToken(req.Token)
-	switch {
-	case err != nil:
+	if err != nil {
 		return nil, err
-	case authz.OperatorWrite(nil) != acl.Allow:
-		return nil, acl.ErrPermissionDenied
+	}
+	if err := authz.ToAllowAuthorizer().OperatorWriteAllowed(nil); err != nil {
+		return nil, err
 	}
 
 	req.Name = strings.ToLower(req.Name)
@@ -281,11 +282,11 @@ func (s *Service) List(
 	defer metrics.MeasureSince([]string{"partition", "list"}, time.Now())
 
 	authz, err := s.Backend.ResolveToken(req.Token)
-	switch {
-	case err != nil:
+	if err != nil {
 		return nil, err
-	case authz.OperatorRead(nil) != acl.Allow:
-		return nil, acl.ErrPermissionDenied
+	}
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		return nil, err
 	}
 
 	// TODO(partitions): handle blocking queries
