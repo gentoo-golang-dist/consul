@@ -326,8 +326,20 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 				a := a
 				t.Run(a.name, func(t *testing.T) {
 					authz := a.create(t)
-					require.Equal(t, a.canRead, tc.entry.CanRead(authz))
-					require.Equal(t, a.canWrite, tc.entry.CanWrite(authz))
+					canRead := tc.entry.CanRead(authz)
+					if a.canRead {
+						require.Nil(t, canRead)
+					} else {
+						require.Error(t, canRead)
+						require.True(t, acl.IsErrPermissionDenied(canRead))
+					}
+					canWrite := tc.entry.CanWrite(authz)
+					if a.canWrite {
+						require.Nil(t, canWrite)
+					} else {
+						require.Error(t, canWrite)
+						require.True(t, acl.IsErrPermissionDenied(canWrite))
+					}
 				})
 			}
 		})
@@ -607,8 +619,20 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Partitions(t *testing.T) {
 				a := a
 				t.Run(a.name, func(t *testing.T) {
 					authz := a.create(t)
-					require.Equal(t, a.canRead, tc.entry.CanRead(authz))
-					require.Equal(t, a.canWrite, tc.entry.CanWrite(authz))
+					canRead := tc.entry.CanRead(authz)
+					if a.canRead {
+						require.Nil(t, canRead)
+					} else {
+						require.Error(t, canRead)
+						require.True(t, acl.IsErrPermissionDenied(canRead))
+					}
+					canWrite := tc.entry.CanWrite(authz)
+					if a.canWrite {
+						require.Nil(t, canWrite)
+					} else {
+						require.Error(t, canWrite)
+						require.True(t, acl.IsErrPermissionDenied(canWrite))
+					}
 				})
 			}
 		})
