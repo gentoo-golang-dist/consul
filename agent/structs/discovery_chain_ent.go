@@ -3,8 +3,10 @@
 
 package structs
 
-func (t *DiscoveryTarget) GetEnterpriseMetadata() *EnterpriseMeta {
-	entMeta := &EnterpriseMeta{Namespace: t.Namespace, Partition: t.Partition}
+import "github.com/hashicorp/consul/acl"
+
+func (t *DiscoveryTarget) GetEnterpriseMetadata() *acl.EnterpriseMeta {
+	entMeta := &acl.EnterpriseMeta{Namespace: t.Namespace, Partition: t.Partition}
 	entMeta.Normalize()
 	return entMeta
 }

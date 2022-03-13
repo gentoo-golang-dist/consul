@@ -44,8 +44,8 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 		canWrite bool
 	}
 
-	fooMeta := EnterpriseMeta{Namespace: "foo"}
-	barMeta := EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 	testFoo := NewServiceID("test", &fooMeta)
 	testBar := NewServiceID("test", &barMeta)
 	otherFoo := NewServiceID("other", &fooMeta)
@@ -377,8 +377,8 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Partitions(t *testing.T) {
 		canWrite bool
 	}
 
-	fooMeta := EnterpriseMeta{Partition: "foo"}
-	barMeta := EnterpriseMeta{Partition: "bar"}
+	fooMeta := acl.EnterpriseMeta{Partition: "foo"}
+	barMeta := acl.EnterpriseMeta{Partition: "bar"}
 	testFoo := NewServiceID("test", &fooMeta)
 	testBar := NewServiceID("test", &barMeta)
 	otherFoo := NewServiceID("other", &fooMeta)
@@ -640,7 +640,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Partitions(t *testing.T) {
 }
 
 func TestValidateWithPartition(t *testing.T) {
-	partMeta := EnterpriseMeta{Partition: "fooPart"}
+	partMeta := acl.EnterpriseMeta{Partition: "fooPart"}
 	partDefault := DefaultEnterpriseMetaInDefaultPartition()
 	{
 		config := ServiceResolverConfigEntry{

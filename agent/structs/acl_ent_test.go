@@ -24,7 +24,7 @@ func TestInternalOIDCAuthMethods_Sort(t *testing.T) {
 	NEW := func(name, namespace string) *InternalOIDCAuthMethod {
 		return &InternalOIDCAuthMethod{
 			Name:           name,
-			EnterpriseMeta: EnterpriseMeta{Namespace: namespace},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 		}
 	}
 

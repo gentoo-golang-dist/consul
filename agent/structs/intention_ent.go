@@ -7,32 +7,32 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
-func (ixn *Intention) SourceEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaWithPartition(ixn.SourcePartition, ixn.SourceNS)
+func (ixn *Intention) SourceEnterpriseMeta() *acl.EnterpriseMeta {
+	entMeta := acl.NewEnterpriseMetaWithPartition(ixn.SourcePartition, ixn.SourceNS)
 	entMeta.Normalize()
 	return &entMeta
 }
 
-func (ixn *Intention) DestinationEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaWithPartition(ixn.DestinationPartition, ixn.DestinationNS)
+func (ixn *Intention) DestinationEnterpriseMeta() *acl.EnterpriseMeta {
+	entMeta := acl.NewEnterpriseMetaWithPartition(ixn.DestinationPartition, ixn.DestinationNS)
 	entMeta.Normalize()
 	return &entMeta
 }
 
-func (e *IntentionMatchEntry) GetEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaWithPartition(e.Partition, e.Namespace)
+func (e *IntentionMatchEntry) GetEnterpriseMeta() *acl.EnterpriseMeta {
+	entMeta := acl.NewEnterpriseMetaWithPartition(e.Partition, e.Namespace)
 	entMeta.Normalize()
 	return &entMeta
 }
 
-func (e *IntentionQueryExact) SourceEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaWithPartition(e.SourcePartition, e.SourceNS)
+func (e *IntentionQueryExact) SourceEnterpriseMeta() *acl.EnterpriseMeta {
+	entMeta := acl.NewEnterpriseMetaWithPartition(e.SourcePartition, e.SourceNS)
 	entMeta.Normalize()
 	return &entMeta
 }
 
-func (e *IntentionQueryExact) DestinationEnterpriseMeta() *EnterpriseMeta {
-	entMeta := NewEnterpriseMetaWithPartition(e.DestinationPartition, e.DestinationNS)
+func (e *IntentionQueryExact) DestinationEnterpriseMeta() *acl.EnterpriseMeta {
+	entMeta := acl.NewEnterpriseMetaWithPartition(e.DestinationPartition, e.DestinationNS)
 	entMeta.Normalize()
 	return &entMeta
 }
@@ -73,7 +73,7 @@ func (check *IntentionQueryCheck) FillAuthzContext(authzContext *acl.AuthorizerC
 // fillDefault MUST be true on servers to ensure that all fields are populated on writes.
 // fillDefault MUST be false on clients so that servers can correctly fill in the
 // namespace/partition of the ACL token.
-func (ixn *Intention) FillPartitionAndNamespace(entMeta *EnterpriseMeta, fillDefault bool) {
+func (ixn *Intention) FillPartitionAndNamespace(entMeta *acl.EnterpriseMeta, fillDefault bool) {
 	if ixn == nil {
 		return
 	}

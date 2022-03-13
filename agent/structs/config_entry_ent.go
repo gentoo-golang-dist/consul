@@ -35,7 +35,7 @@ func validateUnusedKeys(unused []string) error {
 	return err
 }
 
-func validateInnerEnterpriseMeta(inner, outer *EnterpriseMeta) error {
+func validateInnerEnterpriseMeta(inner, outer *acl.EnterpriseMeta) error {
 	var (
 		innerPartition = inner.PartitionOrDefault()
 		outerPartition = outer.PartitionOrDefault()

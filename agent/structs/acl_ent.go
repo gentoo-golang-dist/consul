@@ -144,21 +144,21 @@ type ACLAuthMethodEnterpriseMeta struct {
 	AuthMethodNamespace string `json:",omitempty"`
 }
 
-func (authMeta *ACLAuthMethodEnterpriseMeta) FillWithEnterpriseMeta(meta *EnterpriseMeta) {
+func (authMeta *ACLAuthMethodEnterpriseMeta) FillWithEnterpriseMeta(meta *acl.EnterpriseMeta) {
 	authMeta.AuthMethodNamespace = meta.NamespaceOrDefault()
 }
 
-func (authMeta *ACLAuthMethodEnterpriseMeta) ToEnterpriseMeta() *EnterpriseMeta {
-	return &EnterpriseMeta{
+func (authMeta *ACLAuthMethodEnterpriseMeta) ToEnterpriseMeta() *acl.EnterpriseMeta {
+	return &acl.EnterpriseMeta{
 		Namespace: authMeta.AuthMethodNamespace,
 	}
 }
 
-func aclServiceIdentityRules(svc string, entMeta *EnterpriseMeta) string {
+func aclServiceIdentityRules(svc string, entMeta *acl.EnterpriseMeta) string {
 	return fmt.Sprintf(aclPolicyTemplateServiceIdentity, entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), svc)
 }
 
-func aclNodeIdentityRules(node string, entMeta *EnterpriseMeta) string {
+func aclNodeIdentityRules(node string, entMeta *acl.EnterpriseMeta) string {
 	return fmt.Sprintf(aclPolicyTemplateNodeIdentity, entMeta.PartitionOrDefault(), node)
 }
 
@@ -174,7 +174,7 @@ type ACLOIDCAuthURLParams struct {
 	RedirectURI string
 	ClientNonce string
 	Meta        map[string]string `json:",omitempty"`
-	EnterpriseMeta
+	acl.EnterpriseMeta
 }
 
 type ACLOIDCAuthURLRequest struct {
@@ -196,7 +196,7 @@ type ACLOIDCCallbackParams struct {
 	State       string
 	Code        string
 	ClientNonce string
-	EnterpriseMeta
+	acl.EnterpriseMeta
 }
 
 type ACLOIDCCallbackRequest struct {
@@ -234,10 +234,10 @@ func (methods InternalOIDCAuthMethods) Sort() {
 }
 
 type InternalOIDCAuthMethod struct {
-	Name           string
-	DisplayName    string `json:",omitempty"`
-	Kind           string `json:",omitempty"`
-	EnterpriseMeta `mapstructure:",squash"`
+	Name               string
+	DisplayName        string `json:",omitempty"`
+	Kind               string `json:",omitempty"`
+	acl.EnterpriseMeta `mapstructure:",squash"`
 }
 
 func (t *ACLToken) NodeIdentityList() []*ACLNodeIdentity {
@@ -313,13 +313,13 @@ func (id *MSPTokenIdentity) IsLocal() bool {
 	return true
 }
 
-func (id *MSPTokenIdentity) EnterpriseMetadata() *EnterpriseMeta {
+func (id *MSPTokenIdentity) EnterpriseMetadata() *acl.EnterpriseMeta {
 	// TODO(partitions): determine if this should change
 	return DefaultEnterpriseMetaInDefaultPartition()
 }
 
-func PartitionIsAllowedInDatacenter(meta EnterpriseMeta, datacenters []string, primaryDatacenter string) bool {
-	if EqualPartitions(meta.Partition, acl.DefaultPartitionName) {
+func PartitionIsAllowedInDatacenter(meta acl.EnterpriseMeta, datacenters []string, primaryDatacenter string) bool {
+	if acl.EqualPartitions(meta.Partition, acl.DefaultPartitionName) {
 		return true
 	}
 	switch len(datacenters) {
