@@ -11,11 +11,13 @@ import (
 
 	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/go-bexpr"
+	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib/template"
@@ -368,4 +370,29 @@ func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[s
 	valid := dns.IsValidLabel(bindNamespace)
 
 	return bindNamespace, valid, nil
+}
+
+func getTokenNamespaceDefaults(ws memdb.WatchSet, s *state.Store, entMeta *structs.EnterpriseMeta) ([]string, []string, error) {
+	_, ns, err := s.NamespaceRead(ws, state.Query{
+		Value:          entMeta.NamespaceOrDefault(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(entMeta.PartitionOrDefault()),
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if ns == nil || ns.ACLs == nil {
+		return nil, nil, nil
+	}
+
+	var policyIDs []string
+	for _, policy := range ns.ACLs.PolicyDefaults {
+		policyIDs = append(policyIDs, policy.ID)
+	}
+
+	var roleIDs []string
+	for _, role := range ns.ACLs.RoleDefaults {
+		roleIDs = append(roleIDs, role.ID)
+	}
+
+	return policyIDs, roleIDs, nil
 }

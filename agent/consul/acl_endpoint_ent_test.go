@@ -1030,6 +1030,71 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, nsToken, resp.Token)
 	})
+
+	t.Run("expanded output with namespace defaults", func(t *testing.T) {
+		entMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "alpha"}
+		p1, err := upsertTestPolicyWithRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1", "", &entMeta)
+		require.NoError(t, err)
+
+		p2, err := upsertTestPolicyWithRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1", "", &entMeta)
+		require.NoError(t, err)
+
+		r1, err := upsertTestCustomizedRole(s.codec, TestDefaultInitialManagementToken, "dc1", func(role *structs.ACLRole) {
+			role.Policies = []structs.ACLRolePolicyLink{
+				{
+					ID: p2.ID,
+				},
+			}
+			role.EnterpriseMeta = entMeta
+		})
+		require.NoError(t, err)
+
+		_, err = upsertTestCustomizedNamespaceInPartition(s.codec, TestDefaultInitialManagementToken, "dc1", "foo", "alpha", func(ns *pbnamespace.Namespace) {
+			ns.ACLs = &pbnamespace.NamespaceACLConfig{
+				PolicyDefaults: []pbacl.ACLLink{
+					{
+						ID: p1.ID,
+					},
+				},
+				RoleDefaults: []pbacl.ACLLink{
+					{
+						ID: r1.ID,
+					},
+				},
+			}
+		})
+		require.NoError(t, err)
+
+		setReq := structs.ACLTokenSetRequest{
+			Datacenter: "dc1",
+			ACLToken: structs.ACLToken{
+				Description:    "foobar",
+				Local:          false,
+				EnterpriseMeta: entMeta,
+			},
+			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
+		}
+
+		setResp := structs.ACLToken{}
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &setReq, &setResp)
+		require.NoError(t, err)
+		require.NotEmpty(t, setResp.AccessorID)
+
+		req := structs.ACLTokenGetRequest{
+			Datacenter:     "dc1",
+			TokenID:        setResp.AccessorID,
+			TokenIDType:    structs.ACLTokenAccessor,
+			Expanded:       true,
+			EnterpriseMeta: entMeta,
+			QueryOptions:   structs.QueryOptions{Token: TestDefaultInitialManagementToken},
+		}
+		resp := structs.ACLTokenResponse{}
+		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		require.NoError(t, err)
+		require.NotNil(t, resp.Token)
+		require.ElementsMatch(t, []*structs.ACLPolicy{p1, p2}, resp.Policies)
+		require.ElementsMatch(t, []*structs.ACLRole{r1}, resp.Roles)
+	})
 }
 
 func TestACLEndpoint_Enterprise_TokenClone_ACLCover(t *testing.T) {
