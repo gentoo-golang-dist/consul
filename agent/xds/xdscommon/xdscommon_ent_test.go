@@ -1,0 +1,73 @@
+//go:build consulent
+// +build consulent
+
+package xdscommon
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/api"
+)
+
+func TestMakePluginConfiguration_TerminatingGateway(t *testing.T) {
+	snap := proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseServiceConfigs(t)
+
+	var (
+		webService = api.CompoundServiceName{
+			Name:      "web",
+			Partition: "web-part",
+			Namespace: "web-ns",
+		}
+		apiService = api.CompoundServiceName{
+			Name:      "api",
+			Partition: "default",
+			Namespace: "api-ns",
+		}
+		dbService = api.CompoundServiceName{
+			Name:      "db",
+			Partition: "db-part",
+			Namespace: "default",
+		}
+		cacheService = api.CompoundServiceName{
+			Name:      "cache",
+			Partition: "default",
+			Namespace: "default",
+		}
+	)
+
+	expected := PluginConfiguration{
+		Kind: api.ServiceKindTerminatingGateway,
+		ServiceConfigs: map[api.CompoundServiceName]ServiceConfig{
+			webService: {
+				Kind: api.ServiceKindTerminatingGateway,
+				Meta: map[string]string{"a": "b"},
+			},
+			apiService: {
+				Kind: api.ServiceKindTerminatingGateway,
+			},
+			cacheService: {
+				Kind: api.ServiceKindTerminatingGateway,
+			},
+			dbService: {
+				Kind: api.ServiceKindTerminatingGateway,
+			},
+		},
+		SNIToServiceName: map[string]api.CompoundServiceName{
+			"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul":             apiService,
+			"cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul":          cacheService,
+			"db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":  dbService,
+			"web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": webService,
+		},
+		EnvoyIDToServiceName: map[string]api.CompoundServiceName{
+			"web-part/web-ns/web": webService,
+			"db-part/default/db":  dbService,
+			"cache":               cacheService,
+			"default/api-ns/api":  apiService,
+		},
+	}
+
+	require.Equal(t, expected, MakePluginConfiguration(snap))
+}
