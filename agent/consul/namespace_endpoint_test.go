@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 
+	"github.com/gogo/protobuf/types"
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/assert"
@@ -615,7 +616,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 					QueryOptions: pbcommon.QueryOptions{
 						Token:         testTokenOperatorReadSecret,
 						MinQueryIndex: ns.ModifyIndex,
-						MaxQueryTime:  time.Second,
+						MaxQueryTime:  *types.DurationProto(time.Second),
 					},
 				}
 
@@ -2737,7 +2738,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 			QueryOptions: pbcommon.QueryOptions{
 				Token:         testTokenOperatorReadSecret,
 				MinQueryIndex: index,
-				MaxQueryTime:  time.Second,
+				MaxQueryTime:  *types.DurationProto(time.Second),
 			},
 		}
 
