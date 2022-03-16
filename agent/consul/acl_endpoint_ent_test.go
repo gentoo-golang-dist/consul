@@ -12,21 +12,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/proto/pbpartition"
-
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/square/go-jose.v2/jwt"
 
-	consulacl "github.com/hashicorp/consul/acl"
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -6039,7 +6038,7 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	acl := ACL{srv: s1}
+	acl1 := ACL{srv: s1}
 
 	// spin up a fake oidc server
 	oidcServer := oidcauthtest.Start(t)
@@ -6105,11 +6104,11 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 				}
 				resp := structs.ACLOIDCAuthURLResponse{}
 
-				err := acl.OIDCAuthURL(&req, &resp)
+				err := acl1.OIDCAuthURL(&req, &resp)
 
 				// Since the auth method type makes no sense we early fail before
 				// touching go-sso
-				require.Equal(t, consulacl.ErrNotFound, err)
+				require.Equal(t, acl.ErrNotFound, err)
 			})
 
 			t.Run("OIDCCallback should fail", func(t *testing.T) {
@@ -6124,11 +6123,11 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 				}
 				resp := structs.ACLToken{}
 
-				err := acl.OIDCCallback(&req, &resp)
+				err := acl1.OIDCCallback(&req, &resp)
 
 				// Since the auth method type makes no sense we early fail before
 				// touching go-sso
-				require.Equal(t, consulacl.ErrNotFound, err)
+				require.Equal(t, acl.ErrNotFound, err)
 			})
 		})
 	}
@@ -6157,7 +6156,7 @@ func TestACLEndpoint_Enterprise_Login_oidc_Fails(t *testing.T) {
 	_, err := upsertTestCustomizedNamespace(codec, "root", "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	acl := ACL{srv: s1}
+	acl1 := ACL{srv: s1}
 
 	method, oidcServer := setupOIDC(t, codec, "root", "dc1")
 
@@ -6195,7 +6194,7 @@ func TestACLEndpoint_Enterprise_Login_oidc_Fails(t *testing.T) {
 		Datacenter: "dc1",
 	}
 	resp := structs.ACLToken{}
-	err = acl.Login(&req, &resp)
+	err = acl1.Login(&req, &resp)
 
 	testutil.RequireErrorContains(t, err, `ClaimsFromJWT is incompatible with type "oidc"`)
 }
@@ -6223,7 +6222,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 	_, err := upsertTestCustomizedNamespace(codec, "root", "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	acl := ACL{srv: s1}
+	acl1 := ACL{srv: s1}
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
@@ -6242,7 +6241,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+		require.NoError(t, acl1.OIDCAuthURL(&req, &resp))
 
 		authURL := resp.AuthURL
 
@@ -6280,7 +6279,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		err := acl.OIDCAuthURL(&req, &resp)
+		err := acl1.OIDCAuthURL(&req, &resp)
 		testutil.RequireErrorContains(t, err, "unauthorized redirect_uri: http://bitc0in-4-less.cx")
 	})
 
@@ -6299,7 +6298,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		err := acl.OIDCAuthURL(&req, &resp)
+		err := acl1.OIDCAuthURL(&req, &resp)
 		testutil.RequireErrorContains(t, err, "missing redirect_uri")
 	})
 }
@@ -6327,7 +6326,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
 	_, err := upsertTestCustomizedNamespaceInPartition(codec, "root", "dc1", "foo", "team-foo", nil)
 	require.NoError(t, err)
 
-	acl := ACL{srv: s1}
+	acl1 := ACL{srv: s1}
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"}
 
@@ -6346,7 +6345,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+		require.NoError(t, acl1.OIDCAuthURL(&req, &resp))
 
 		authURL := resp.AuthURL
 
@@ -6384,7 +6383,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		err := acl.OIDCAuthURL(&req, &resp)
+		err := acl1.OIDCAuthURL(&req, &resp)
 		testutil.RequireErrorContains(t, err, "unauthorized redirect_uri: http://bitc0in-4-less.cx")
 	})
 
@@ -6403,7 +6402,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		err := acl.OIDCAuthURL(&req, &resp)
+		err := acl1.OIDCAuthURL(&req, &resp)
 		testutil.RequireErrorContains(t, err, "missing redirect_uri")
 	})
 }
@@ -6431,7 +6430,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	_, err := upsertTestCustomizedNamespace(codec, "root", "dc1", "foo", nil)
 	require.NoError(t, err)
 
-	acl := ACL{srv: s1}
+	acl1 := ACL{srv: s1}
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
 
@@ -6471,7 +6470,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+		require.NoError(t, acl1.OIDCAuthURL(&req, &resp))
 
 		authURL := resp.AuthURL
 
@@ -6496,7 +6495,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 		}
 		resp2 := structs.ACLToken{}
 
-		require.NoError(t, acl.OIDCCallback(&req2, &resp2))
+		require.NoError(t, acl1.OIDCCallback(&req2, &resp2))
 
 		require.Equal(t, method.Name, resp2.AuthMethod)
 		require.Equal(t, `token created via OIDC login: {"foo":"bar"}`, resp2.Description)
@@ -6523,7 +6522,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+		require.NoError(t, acl1.OIDCAuthURL(&req, &resp))
 
 		authURL := resp.AuthURL
 
@@ -6548,7 +6547,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 		}
 		resp2 := structs.ACLToken{}
 
-		testutil.RequireErrorContains(t, acl.OIDCCallback(&req2, &resp2), "Permission denied")
+		testutil.RequireErrorContains(t, acl1.OIDCCallback(&req2, &resp2), "Permission denied")
 	})
 }
 
@@ -6575,7 +6574,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 	_, err := upsertTestCustomizedNamespaceInPartition(codec, "root", "dc1", "foo", "team-foo", nil)
 	require.NoError(t, err)
 
-	acl := ACL{srv: s1}
+	acl1 := ACL{srv: s1}
 
 	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"}
 
@@ -6615,7 +6614,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+		require.NoError(t, acl1.OIDCAuthURL(&req, &resp))
 
 		authURL := resp.AuthURL
 
@@ -6640,7 +6639,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 		}
 		resp2 := structs.ACLToken{}
 
-		require.NoError(t, acl.OIDCCallback(&req2, &resp2))
+		require.NoError(t, acl1.OIDCCallback(&req2, &resp2))
 
 		require.Equal(t, method.Name, resp2.AuthMethod)
 		require.Equal(t, `token created via OIDC login: {"foo":"bar"}`, resp2.Description)
@@ -6667,7 +6666,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 		}
 		resp := structs.ACLOIDCAuthURLResponse{}
 
-		require.NoError(t, acl.OIDCAuthURL(&req, &resp))
+		require.NoError(t, acl1.OIDCAuthURL(&req, &resp))
 
 		authURL := resp.AuthURL
 
@@ -6692,7 +6691,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback_partitioned(t *testing.T) {
 		}
 		resp2 := structs.ACLToken{}
 
-		testutil.RequireErrorContains(t, acl.OIDCCallback(&req2, &resp2), "Permission denied")
+		testutil.RequireErrorContains(t, acl1.OIDCCallback(&req2, &resp2), "Permission denied")
 	})
 }
 
