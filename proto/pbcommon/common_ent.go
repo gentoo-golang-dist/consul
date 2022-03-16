@@ -12,7 +12,7 @@ var DefaultEnterpriseMeta = EnterpriseMeta{Partition: acl.DefaultPartitionName, 
 
 func EnterpriseMetaToStructs(s *EnterpriseMeta) structs.EnterpriseMeta {
 	if s == nil {
-		return structs.EnterpriseMeta{}
+		return *structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 	return structs.EnterpriseMeta{Partition: s.Partition, Namespace: s.Namespace}
 }

@@ -304,10 +304,6 @@ func TestAutoConfigInitialConfiguration(t *testing.T) {
 				require.Empty(t, resp.Certificate.ServiceURI)
 				require.Equal(t, "test-node", resp.Certificate.Agent)
 
-				require.Len(t, resp.CARoots.Roots, 1)
-				require.Len(t, resp.CARoots.Roots[0].IntermediateCerts, 0)
-				resp.CARoots.Roots[0].IntermediateCerts = make([]string, 0)
-
 				expectedID := connect.SpiffeIDAgent{
 					Host:       roots.TrustDomain,
 					Agent:      "test-node",

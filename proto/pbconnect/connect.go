@@ -73,8 +73,10 @@ func CARootToStructs(s *CARoot) (*structs.CARoot, error) {
 	}
 	t.NotAfter = notAfter
 	t.RootCert = s.RootCert
-	t.IntermediateCerts = make([]string, len(s.IntermediateCerts))
-	copy(t.IntermediateCerts, s.IntermediateCerts)
+	if len(s.IntermediateCerts) > 0 {
+		t.IntermediateCerts = make([]string, len(s.IntermediateCerts))
+		copy(t.IntermediateCerts, s.IntermediateCerts)
+	}
 	t.SigningCert = s.SigningCert
 	t.SigningKey = s.SigningKey
 	t.Active = s.Active
@@ -110,8 +112,10 @@ func NewCARootFromStructs(s *structs.CARoot) (*CARoot, error) {
 	}
 	t.NotAfter = notAfter
 	t.RootCert = s.RootCert
-	t.IntermediateCerts = make([]string, len(s.IntermediateCerts))
-	copy(t.IntermediateCerts, s.IntermediateCerts)
+	if len(s.IntermediateCerts) > 0 {
+		t.IntermediateCerts = make([]string, len(s.IntermediateCerts))
+		copy(t.IntermediateCerts, s.IntermediateCerts)
+	}
 	t.SigningCert = s.SigningCert
 	t.SigningKey = s.SigningKey
 	t.Active = s.Active
