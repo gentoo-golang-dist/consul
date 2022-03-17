@@ -13,7 +13,7 @@ import "proto/pbcommon/common.proto";
 //
 // target=github.com/hashicorp/consul/agent/structs.IndexedCARoots
 // output=connect.gen.go
-// name=Structs
+// name=StructsIndexedCARoots
 message CARoots {
    // ActiveRootID is the ID of a root in Roots that is the active CA root.
 	// Other roots are still valid if they're in the Roots list but are in
@@ -59,7 +59,7 @@ message CARoots {
 //
 // target=github.com/hashicorp/consul/agent/structs.CARoot
 // output=connect.gen.go
-// name=Structs
+// name=StructsCARoot
 message CARoot {
    // ID is a globally unique ID (UUID) representing this CA root.
 	string ID = 1;
@@ -132,6 +132,14 @@ message CARoot {
 	common.RaftIndex RaftIndex = 16;
 }
 
+// RaftIndex is used to track the index used while creating
+// or modifying a given struct type.
+//
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.IssuedCert
+// output=connect.gen.go
+// name=StructsIssuedCert
 message IssuedCert {
    // SerialNumber is the unique serial number for this certificate.
 	// This is encoded in standard hex separated by :.
@@ -161,6 +169,7 @@ message IssuedCert {
 	google.protobuf.Timestamp ValidBefore = 9;
 
 	// EnterpriseMeta is the Consul Enterprise specific metadata
+	// mog: func-to=EnterpriseMetaTo func-from=EnterpriseMetaFrom
 	common.EnterpriseMeta EnterpriseMeta = 10;
 
 	// mog: func-to=RaftIndexTo func-from=RaftIndexFrom
