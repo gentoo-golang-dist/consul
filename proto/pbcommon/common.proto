@@ -19,6 +19,12 @@ option (gogoproto.goproto_sizecache_all) = false;
 
 // RaftIndex is used to track the index used while creating
 // or modifying a given struct type.
+//
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.RaftIndex
+// output=common.gen.go
+// name=Structs
 message RaftIndex {
    uint64 CreateIndex = 1 [(gogoproto.moretags) = "bexpr:\"-\""];
    uint64 ModifyIndex = 2 [(gogoproto.moretags) = "bexpr:\"-\""];
@@ -53,6 +59,13 @@ message ReadRequest {
 
 
 // QueryOptions is used to specify various flags for read queries
+//
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.QueryOptions
+// output=common.gen.go
+// name=Structs
+// ignore-fields=StaleIfError,AllowNotModifiedResponse
 message QueryOptions {
    // Token is the ACL token ID. If not provided, the 'anonymous'
    // token is assumed for backwards compatibility.
@@ -63,6 +76,7 @@ message QueryOptions {
    uint64 MinQueryIndex = 2;
 
    // Provided with MinQueryIndex to wait for change.
+   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
    google.protobuf.Duration MaxQueryTime = 3
       [(gogoproto.nullable) = false];
 
@@ -86,6 +100,7 @@ message QueryOptions {
    // If set and AllowStale is true, will try first a stale
    // read, and then will perform a consistent read if stale
    // read is older than value.
+   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
    google.protobuf.Duration MaxStaleDuration = 7
       [(gogoproto.nullable) = false];
 
@@ -96,6 +111,7 @@ message QueryOptions {
    // StaleIfError to a longer duration to change this behavior. It is ignored
    // if the endpoint supports background refresh caching. See
    // https://www.consul.io/api/index.html#agent-caching for more details.
+   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
    google.protobuf.Duration MaxAge = 8
       [(gogoproto.nullable) = false];
 
@@ -121,6 +137,13 @@ message QueryOptions {
 
 // QueryMeta allows a query response to include potentially
 // useful metadata about a query
+//
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.QueryMeta
+// output=common.gen.go
+// name=Structs
+// ignore-fields=NotModified,Backend
 message QueryMeta  {
    // This is the index associated with the read
    uint64 Index = 1;
@@ -128,6 +151,7 @@ message QueryMeta  {
    // If AllowStale is used, this is time elapsed since
    // last contact between the follower and leader. This
    // can be used to gauge staleness.
+   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
    google.protobuf.Duration LastContact = 2
       [(gogoproto.nullable) = false];
 
