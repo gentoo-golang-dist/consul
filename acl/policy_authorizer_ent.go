@@ -686,23 +686,23 @@ func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 	return Default
 }
 
-func (n *namespaceAuthorizer) serviceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+func (n *namespaceAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
 	ns := n.targetNamespace(ctx)
 
 	if ns == n.config.GetWildcardNamespaceName() {
 		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-			return authz.serviceWriteAny(ctx)
+			return authz.ServiceWriteAny(ctx)
 		})
 	}
 
 	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
 	if exactAuthz != nil {
-		if decision := exactAuthz.serviceWriteAny(ctx); decision != Default {
+		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
 			return decision
 		}
 	}
 	if prefixAuthz != nil {
-		if decision := prefixAuthz.serviceWriteAny(ctx); decision != Default {
+		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
 			return decision
 		}
 	}
@@ -939,6 +939,23 @@ func (p *partitionAuthorizer) insertPartitionIntoRadix(partition string, authz *
 	} else {
 		partLeaf.exact = authz
 	}
+}
+
+func (p *partitionAuthorizer) anyAllowed(auth func(*namespaceAuthorizer) EnforcementDecision) EnforcementDecision {
+	return anyAllowed(p.partitions, func(raw interface{}, prefixOnly bool) EnforcementDecision {
+		leaf := raw.(*partitionAuthorizerRadixLeaf)
+		decision := Default
+
+		if leaf.prefix != nil {
+			decision = auth(leaf.prefix)
+		}
+
+		if prefixOnly || decision == Allow || leaf.exact == nil {
+			return decision
+		}
+
+		return auth(leaf.exact)
+	})
 }
 
 func (p *partitionAuthorizer) allAllowed(auth func(*namespaceAuthorizer) EnforcementDecision) EnforcementDecision {
@@ -1386,12 +1403,12 @@ func (p *partitionAuthorizer) canWriteToConsumer(consumers []string) Enforcement
 	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
 		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
 		if exactAuthz != nil {
-			if decision := exactAuthz.serviceWriteAny(wildcardNS); decision != Default {
+			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision != Default {
 				return decision
 			}
 		}
 		if prefixAuthz != nil {
-			if decision := prefixAuthz.serviceWriteAny(wildcardNS); decision != Default {
+			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision != Default {
 				return decision
 			}
 		}
@@ -1405,12 +1422,12 @@ func (p *partitionAuthorizer) canWriteToConsumer(consumers []string) Enforcement
 	for _, d := range consumers {
 		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
 		if exactAuthz != nil {
-			if decision := exactAuthz.serviceWriteAny(wildcardNS); decision == Allow {
+			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
 				return decision
 			}
 		}
 		if prefixAuthz != nil {
-			if decision := prefixAuthz.serviceWriteAny(wildcardNS); decision == Allow {
+			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
 				return decision
 			}
 		}
@@ -1535,6 +1552,29 @@ func (p *partitionAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) 
 	}
 
 	return p.OperatorWrite(ctx)
+}
+
+func (p *partitionAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+	partition := p.targetPartition(ctx)
+
+	if partition == p.config.GetWildcardPartitionName() {
+		return p.anyAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
+			return authz.ServiceWriteAny(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(partition)
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
 }
 
 func (p *partitionAuthorizer) ToAllowAuthorizer() AllowAuthorizer {
