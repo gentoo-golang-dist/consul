@@ -15,7 +15,7 @@ import (
 
 func testAreaPair(s1, s2 *Server, t *testing.T) {
 	testServerShouldUseTLSForAreas := func(srv *Server) bool {
-		return srv.config.TLSConfig.CAPath != "" || srv.config.TLSConfig.CAFile != ""
+		return srv.config.TLSConfig.InternalRPC.CAPath != "" || srv.config.TLSConfig.InternalRPC.CAFile != ""
 	}
 	useTLS := testServerShouldUseTLSForAreas(s1) && testServerShouldUseTLSForAreas(s2)
 
@@ -145,11 +145,11 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 	maybeSkipEntTest(t)
 	// Set up a server with TLS configured
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
-		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
-		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
-		c.TLSConfig.VerifyOutgoing = true
-		c.TLSConfig.VerifyIncoming = true
+		c.TLSConfig.InternalRPC.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.InternalRPC.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.InternalRPC.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.InternalRPC.VerifyOutgoing = true
+		c.TLSConfig.InternalRPC.VerifyIncoming = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -157,11 +157,11 @@ func TestGossipEndpoint_TLSToTLS(t *testing.T) {
 	// Add a second server with TLS configured
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
-		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
-		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
-		c.TLSConfig.VerifyOutgoing = true
-		c.TLSConfig.VerifyIncoming = true
+		c.TLSConfig.InternalRPC.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.InternalRPC.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.InternalRPC.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.InternalRPC.VerifyOutgoing = true
+		c.TLSConfig.InternalRPC.VerifyIncoming = true
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -186,9 +186,9 @@ func TestGossipEndpoint_TLSToNoTLS(t *testing.T) {
 	// Add a second server with TLS configured
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
-		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
-		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.InternalRPC.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.InternalRPC.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.InternalRPC.KeyFile = "../../test/client_certs/server.key"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
@@ -207,11 +207,11 @@ func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
 	maybeSkipEntTest(t)
 	// Set up a server with TLS and VerifyIncoming set
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
-		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
-		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
-		c.TLSConfig.VerifyIncoming = true
-		c.TLSConfig.VerifyOutgoing = true
+		c.TLSConfig.InternalRPC.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.InternalRPC.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.InternalRPC.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.InternalRPC.VerifyIncoming = true
+		c.TLSConfig.InternalRPC.VerifyOutgoing = true
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()
@@ -219,9 +219,9 @@ func TestGossipEndpoint_TLSToFullVerify(t *testing.T) {
 	// Add a second server with TLS configured but no verify
 	dir2, s2 := testServerWithConfig(t, func(c *Config) {
 		c.Datacenter = "dc2"
-		c.TLSConfig.CAFile = "../../test/client_certs/rootca.crt"
-		c.TLSConfig.CertFile = "../../test/client_certs/server.crt"
-		c.TLSConfig.KeyFile = "../../test/client_certs/server.key"
+		c.TLSConfig.InternalRPC.CAFile = "../../test/client_certs/rootca.crt"
+		c.TLSConfig.InternalRPC.CertFile = "../../test/client_certs/server.crt"
+		c.TLSConfig.InternalRPC.KeyFile = "../../test/client_certs/server.key"
 	})
 	defer os.RemoveAll(dir2)
 	defer s2.Shutdown()
