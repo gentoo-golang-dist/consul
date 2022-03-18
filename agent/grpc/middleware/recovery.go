@@ -1,4 +1,4 @@
-package grpc
+package middleware
 
 import (
 	recovery "github.com/grpc-ecosystem/go-grpc-middleware/recovery"

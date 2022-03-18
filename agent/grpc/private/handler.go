@@ -5,7 +5,7 @@ import (
 	"net"
 	"time"
 
-	agentgrpc "github.com/hashicorp/consul/agent/grpc"
+	agentmiddleware "github.com/hashicorp/consul/agent/grpc/middleware"
 
 	middleware "github.com/grpc-ecosystem/go-grpc-middleware"
 	recovery "github.com/grpc-ecosystem/go-grpc-middleware/recovery"
@@ -21,7 +21,7 @@ func NewHandler(logger Logger, addr net.Addr, register func(server *grpc.Server)
 
 	// We don't need to pass tls.Config to the server since it's multiplexed
 	// behind the RPC listener, which already has TLS configured.
-	recoveryOpts := agentgrpc.PanicHandlerMiddlewareOpts(logger)
+	recoveryOpts := agentmiddleware.PanicHandlerMiddlewareOpts(logger)
 
 	opts := []grpc.ServerOption{
 		grpc.StatsHandler(newStatsHandler(metrics)),

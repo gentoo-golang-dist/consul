@@ -6,14 +6,14 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	agentgrpc "github.com/hashicorp/consul/agent/grpc"
+	agentmiddleware "github.com/hashicorp/consul/agent/grpc/middleware"
 	"github.com/hashicorp/consul/tlsutil"
 )
 
 // NewServer constructs a gRPC server for the public gRPC port, to which
 // handlers can be registered.
-func NewServer(logger agentgrpc.Logger, tls *tlsutil.Configurator) *grpc.Server {
-	recoveryOpts := agentgrpc.PanicHandlerMiddlewareOpts(logger)
+func NewServer(logger agentmiddleware.Logger, tls *tlsutil.Configurator) *grpc.Server {
+	recoveryOpts := agentmiddleware.PanicHandlerMiddlewareOpts(logger)
 
 	opts := []grpc.ServerOption{
 		grpc.MaxConcurrentStreams(2048),
