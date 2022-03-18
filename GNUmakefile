@@ -355,7 +355,7 @@ proto: $(PROTOGOFILES) $(PROTOGOBINFILES)
 
 
 %.pb.go %.pb.binary.go: %.proto
-	@$(SHELL) $(CURDIR)/build-support/scripts/proto-gen.sh --grpc --import-replace "$<"
+	@$(SHELL) $(CURDIR)/build-support/scripts/proto-gen-entry.sh --grpc --import-replace "$<"
 
 .PHONY: module-versions
 # Print a list of modules which can be updated.
