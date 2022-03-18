@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/dns"
 )
 
 func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *EnterpriseMeta) error {
@@ -17,11 +18,11 @@ func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *EnterpriseMet
 		dstPartition = parentEntMeta.PartitionOrDefault()
 	)
 
-	if !acl.IsValidTenancyName(srcPartition) {
+	if !dns.IsValidLabel(srcPartition) {
 		return fmt.Errorf("Partition: %q is not a valid source partition", srcPartition)
 	}
 
-	if !acl.IsValidTenancyName(dstPartition) {
+	if !dns.IsValidLabel(dstPartition) {
 		return fmt.Errorf("Partition: %q is not a valid destination partition", dstPartition)
 	}
 
@@ -43,5 +44,5 @@ func validateSourceIntentionNamespace(ns string) bool {
 		return true
 	}
 
-	return acl.IsValidTenancyName(ns)
+	return dns.IsValidLabel(ns)
 }
