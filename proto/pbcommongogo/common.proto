@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package common;
 
-option go_package = "github.com/hashicorp/consul/proto/pbcommon";
+option go_package = "github.com/hashicorp/consul/proto/pbcommongogo";
 
 import "google/protobuf/duration.proto";
 // Go Modules now includes the version in the filepath for packages within GOPATH/pkg/mode

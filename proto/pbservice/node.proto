@@ -4,7 +4,7 @@ package pbservice;
 
 option go_package = "github.com/hashicorp/consul/proto/pbservice";
 
-import "proto/pbcommon/common.proto";
+import "proto/pbcommongogo/common.proto";
 import "proto/pbservice/healthcheck.proto";
 import "proto/pbservice/service.proto";
 

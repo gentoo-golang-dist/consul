@@ -15,7 +15,7 @@ import "google/protobuf/timestamp.proto";
 // but its necessary.
 import "gogoproto/gogo.proto";
 
-import "proto/pbcommon/common.proto";
+import "proto/pbcommongogo/common.proto";
 import "google/protobuf/empty.proto";
 
 option (gogoproto.goproto_unkeyed_all) = false;

@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -122,7 +122,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 
 func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceWriteRequest{
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
 	var entMeta structs.EnterpriseMeta
@@ -170,7 +170,7 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceDeleteRequest{
 		Name:             name,
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
 	}
 	s.parseToken(req, &args.Token)
 	var entMeta structs.EnterpriseMeta

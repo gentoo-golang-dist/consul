@@ -12,7 +12,7 @@ import (
 	github_com_gogo_protobuf_types "github.com/gogo/protobuf/types"
 	proto "github.com/golang/protobuf/proto"
 	pbacl "github.com/hashicorp/consul/proto/pbacl"
-	pbcommon "github.com/hashicorp/consul/proto/pbcommon"
+	pbcommon "github.com/hashicorp/consul/proto/pbcommongogo"
 	io "io"
 	math "math"
 	math_bits "math/bits"

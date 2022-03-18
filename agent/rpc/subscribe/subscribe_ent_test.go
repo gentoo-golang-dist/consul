@@ -13,7 +13,7 @@ import (
 	gogrpc "google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/proto/pbservice"
@@ -129,7 +129,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 									Expose:      pbservice.ExposeConfig{},
 								},
 								RaftIndex: raftIndex(ids, "reg2", "reg2"),
-								EnterpriseMeta: pbcommon.EnterpriseMeta{
+								EnterpriseMeta: pbcommongogo.EnterpriseMeta{
 									Partition: pbpartition.DefaultName,
 									Namespace: "ns2",
 								},
@@ -163,7 +163,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 									Expose:      pbservice.ExposeConfig{},
 								},
 								RaftIndex: raftIndex(ids, "reg3", "reg3"),
-								EnterpriseMeta: pbcommon.EnterpriseMeta{
+								EnterpriseMeta: pbcommongogo.EnterpriseMeta{
 									Partition: pbpartition.DefaultName,
 									Namespace: "ns2",
 								},
@@ -216,7 +216,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 								Expose:      pbservice.ExposeConfig{},
 							},
 							RaftIndex: raftIndex(ids, "reg3", "reg3"),
-							EnterpriseMeta: pbcommon.EnterpriseMeta{
+							EnterpriseMeta: pbcommongogo.EnterpriseMeta{
 								Partition: pbpartition.DefaultName,
 								Namespace: "ns2",
 							},
@@ -230,7 +230,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 								ServiceID:   "redis1",
 								ServiceName: "redis",
 								RaftIndex:   raftIndex(ids, "update", "update"),
-								EnterpriseMeta: pbcommon.EnterpriseMeta{
+								EnterpriseMeta: pbcommongogo.EnterpriseMeta{
 									Partition: pbpartition.DefaultName,
 									Namespace: "ns2",
 								},

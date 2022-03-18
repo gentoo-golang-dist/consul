@@ -12,7 +12,7 @@ import (
 	github_com_gogo_protobuf_types "github.com/gogo/protobuf/types"
 	types "github.com/gogo/protobuf/types"
 	proto "github.com/golang/protobuf/proto"
-	pbcommon "github.com/hashicorp/consul/proto/pbcommon"
+	pbcommon "github.com/hashicorp/consul/proto/pbcommongogo"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"

@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/stretchr/testify/require"
@@ -358,8 +358,8 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 				},
 			},
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
@@ -441,8 +441,8 @@ func TestHTTP_Namespace_List(t *testing.T) {
 				},
 			},
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
@@ -451,8 +451,8 @@ func TestHTTP_Namespace_List(t *testing.T) {
 		Namespace: pbnamespace.Namespace{
 			Name: "bar",
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 
 	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
@@ -516,8 +516,8 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 				},
 			},
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-		WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+		WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
 	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))

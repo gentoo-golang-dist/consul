@@ -25,7 +25,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
@@ -70,8 +70,8 @@ func upsertTestCustomizedNamespaceInPartition(codec rpc.ClientCodec, secret, dat
 			Name:      name,
 			Partition: partition,
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     pbcommon.WriteRequest{Token: secret},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     pbcommongogo.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
