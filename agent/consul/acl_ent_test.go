@@ -901,6 +901,11 @@ func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.A
 	return authz
 }
 
+func buildAuthzResolver(t *testing.T, rules, nsName string, aclConfig *acl.Config) ACLResolveResult {
+	authz := buildAuthz(t, rules, nsName, aclConfig)
+	return ACLResolveResult{Authorizer: authz}
+}
+
 func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.Config) *aclFilter {
 	return newTestACLFilter(t, buildAuthz(t, rules, nsName, aclConfig))
 }
@@ -1983,7 +1988,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			aclConfig := newACLConfig(nil, logger)
 			defer aclConfig.Close()
 
-			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
+			authz := buildAuthzResolver(t, rules(t, tcase.rules), "", aclConfig)
 
 			reg, ns := fill(tcase.modify, tcase.nodeCheck)
 
@@ -2151,7 +2156,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 			aclConfig := newACLConfig(nil, logger)
 			defer aclConfig.Close()
 
-			authz := buildAuthz(t, rules(t, tcase.rules), "", aclConfig)
+			authz := buildAuthzResolver(t, rules(t, tcase.rules), "", aclConfig)
 
 			req, ns, hc := fill(tcase.typ)
 			require.Equal(t, tcase.err, vetDeregisterWithACL(authz, req, ns, hc))
@@ -2164,8 +2169,8 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 	aclConfig := newACLConfig(nil, logger)
 	defer aclConfig.Close()
 
-	svcAuthz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
-	nodeAuthz := buildAuthz(t, `node_prefix "" { policy = "write" }`, "", aclConfig)
+	svcAuthz := ACLResolveResult{Authorizer: buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)}
+	nodeAuthz := ACLResolveResult{Authorizer: buildAuthz(t, `node_prefix "" { policy = "write" }`, "", aclConfig)}
 
 	t.Run("allowed", func(t *testing.T) {
 		svcCheckOp := &structs.TxnCheckOp{
@@ -2221,7 +2226,7 @@ func TestACL_Enterprise_servicePreApply(t *testing.T) {
 	aclConfig := newACLConfig(nil, logger)
 	defer aclConfig.Close()
 
-	authz := buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
+	authz := buildAuthzResolver(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)
 
 	t.Run("allowed", func(t *testing.T) {
 		op := &structs.TxnServiceOp{
