@@ -50,7 +50,7 @@ message CARoots {
 	// QueryMeta here is mainly used to contain the latest Raft Index that could
 	// be used to perform a blocking query.
 	// mog: func-to=QueryMetaTo func-from=QueryMetaFrom
-	commongogo.QueryMeta QueryMeta = 4;
+	common.QueryMeta QueryMeta = 4;
 }
 
 // CARoot is the trusted CA Root.
@@ -129,7 +129,7 @@ message CARoot {
 	int32 PrivateKeyBits = 15;
 
 	// mog: func-to=RaftIndexTo func-from=RaftIndexFrom
-	commongogo.RaftIndex RaftIndex = 16;
+	common.RaftIndex RaftIndex = 16;
 }
 
 // RaftIndex is used to track the index used while creating
@@ -170,8 +170,8 @@ message IssuedCert {
 
 	// EnterpriseMeta is the Consul Enterprise specific metadata
 	// mog: func-to=EnterpriseMetaTo func-from=EnterpriseMetaFrom
-	commongogo.EnterpriseMeta EnterpriseMeta = 10;
+	common.EnterpriseMeta EnterpriseMeta = 10;
 
 	// mog: func-to=RaftIndexTo func-from=RaftIndexFrom
-	commongogo.RaftIndex RaftIndex = 11;
+	common.RaftIndex RaftIndex = 11;
 }
