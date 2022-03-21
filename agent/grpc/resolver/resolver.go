@@ -221,7 +221,6 @@ func (s *ServerResolverBuilder) getDCAddrs(dc string) []resolver.Address {
 			addrs = append(addrs, resolver.Address{
 				// NOTE: the address persisted here is only dialable using our custom dialer
 				Addr:       DCPrefix(server.Datacenter, server.Addr.String()),
-				Type:       resolver.Backend,
 				ServerName: server.Name,
 			})
 		}
@@ -313,7 +312,6 @@ func (l leaderResolver) updateClientConn() {
 		{
 			// NOTE: the address persisted here is only dialable using our custom dialer
 			Addr:       l.globalAddr,
-			Type:       resolver.Backend,
 			ServerName: "leader",
 		},
 	}
