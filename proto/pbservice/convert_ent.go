@@ -9,6 +9,9 @@ import (
 )
 
 func EnterpriseMetaToStructs(s *pbcommon.EnterpriseMeta) structs.EnterpriseMeta {
+	if s == nil {
+		return structs.EnterpriseMeta{}
+	}
 	return structs.EnterpriseMeta{Partition: s.Partition, Namespace: s.Namespace}
 }
 
