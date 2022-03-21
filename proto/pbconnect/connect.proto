@@ -87,9 +87,9 @@ message CARoot {
 	string ExternalTrustDomain = 5;
 
 	// Time validity bounds.
-	// mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+	// mog: func-to=structs.TimeFromProtoGogo func-from=structs.TimeToProtoGogo
 	google.protobuf.Timestamp NotBefore = 6;
-	// mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+	// mog: func-to=structs.TimeFromProtoGogo func-from=structs.TimeToProtoGogo
 	google.protobuf.Timestamp NotAfter = 7;
 
 	// RootCert is the PEM-encoded public certificate.
@@ -114,7 +114,7 @@ message CARoot {
 	// RotatedOutAt is the time at which this CA was removed from the state.
 	// This will only be set on roots that have been rotated out from being the
 	// active root.
-	// mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+	// mog: func-to=structs.TimeFromProtoGogo func-from=structs.TimeToProtoGogo
 	google.protobuf.Timestamp RotatedOutAt = 13;
 
 	// PrivateKeyType is the type of the private key used to sign certificates. It
@@ -163,9 +163,9 @@ message IssuedCert {
 
 	// ValidAfter and ValidBefore are the validity periods for the
 	// certificate.
-	// mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+	// mog: func-to=structs.TimeFromProtoGogo func-from=structs.TimeToProtoGogo
 	google.protobuf.Timestamp ValidAfter = 8;
-	// mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+	// mog: func-to=structs.TimeFromProtoGogo func-from=structs.TimeToProtoGogo
 	google.protobuf.Timestamp ValidBefore = 9;
 
 	// EnterpriseMeta is the Consul Enterprise specific metadata

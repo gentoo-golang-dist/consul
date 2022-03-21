@@ -16,7 +16,9 @@ import "google/protobuf/duration.proto";
 // name=Structs
 // ignore-fields=state,sizeCache,unknownFields
 message RaftIndex {
+   // @gotags: bexpr:"-"
    uint64 CreateIndex = 1;
+   // @gotags: bexpr:"-"
    uint64 ModifyIndex = 2;
 }
 

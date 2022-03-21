@@ -12,7 +12,8 @@ GOTOOLS = \
 	github.com/hashicorp/protoc-gen-go-binary@master \
 	github.com/vektra/mockery/cmd/mockery@master \
 	github.com/golangci/golangci-lint/cmd/golangci-lint@v1.40.1 \
-	github.com/hashicorp/lint-consul-retry@master
+	github.com/hashicorp/lint-consul-retry@master \
+	github.com/favadi/protoc-go-inject-tag@v1.3.0
 
 GOTAGS ?= consulent
 GOPATH=$(shell go env GOPATH)
