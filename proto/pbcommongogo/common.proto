@@ -76,7 +76,7 @@ message QueryOptions {
    uint64 MinQueryIndex = 2;
 
    // Provided with MinQueryIndex to wait for change.
-   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
+   // mog: func-to=structs.DurationFromProtoGogo func-from=structs.DurationToProtoGogo
    google.protobuf.Duration MaxQueryTime = 3
       [(gogoproto.nullable) = false];
 
@@ -100,7 +100,7 @@ message QueryOptions {
    // If set and AllowStale is true, will try first a stale
    // read, and then will perform a consistent read if stale
    // read is older than value.
-   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
+   // mog: func-to=structs.DurationFromProtoGogo func-from=structs.DurationToProtoGogo
    google.protobuf.Duration MaxStaleDuration = 7
       [(gogoproto.nullable) = false];
 
@@ -111,7 +111,7 @@ message QueryOptions {
    // StaleIfError to a longer duration to change this behavior. It is ignored
    // if the endpoint supports background refresh caching. See
    // https://www.consul.io/api/index.html#agent-caching for more details.
-   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
+   // mog: func-to=structs.DurationFromProtoGogo func-from=structs.DurationToProtoGogo
    google.protobuf.Duration MaxAge = 8
       [(gogoproto.nullable) = false];
 
@@ -151,7 +151,7 @@ message QueryMeta  {
    // If AllowStale is used, this is time elapsed since
    // last contact between the follower and leader. This
    // can be used to gauge staleness.
-   // mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
+   // mog: func-to=structs.DurationFromProtoGogo func-from=structs.DurationToProtoGogo
    google.protobuf.Duration LastContact = 2
       [(gogoproto.nullable) = false];
 
