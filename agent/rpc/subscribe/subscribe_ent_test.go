@@ -5,6 +5,8 @@ package subscribe
 
 import (
 	"context"
+	"github.com/golang/protobuf/ptypes/duration"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"testing"
 	"time"
 
@@ -13,7 +15,6 @@ import (
 	gogrpc "google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/proto/pbservice"
@@ -124,12 +125,14 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 								Port:    8080,
 								Weights: &pbservice.Weights{Passing: 1, Warning: 1},
 								// Sad empty state
-								Proxy: pbservice.ConnectProxyConfig{
-									MeshGateway: pbservice.MeshGatewayConfig{},
-									Expose:      pbservice.ExposeConfig{},
+								Proxy: &pbservice.ConnectProxyConfig{
+									MeshGateway:      &pbservice.MeshGatewayConfig{},
+									Expose:           &pbservice.ExposeConfig{},
+									TransparentProxy: &pbservice.TransparentProxyConfig{},
 								},
+								Connect:   &pbservice.ServiceConnect{},
 								RaftIndex: raftIndex(ids, "reg2", "reg2"),
-								EnterpriseMeta: pbcommongogo.EnterpriseMeta{
+								EnterpriseMeta: &pbcommon.EnterpriseMeta{
 									Partition: pbpartition.DefaultName,
 									Namespace: "ns2",
 								},
@@ -158,12 +161,14 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 								Port:    8080,
 								Weights: &pbservice.Weights{Passing: 1, Warning: 1},
 								// Sad empty state
-								Proxy: pbservice.ConnectProxyConfig{
-									MeshGateway: pbservice.MeshGatewayConfig{},
-									Expose:      pbservice.ExposeConfig{},
+								Proxy: &pbservice.ConnectProxyConfig{
+									MeshGateway:      &pbservice.MeshGatewayConfig{},
+									Expose:           &pbservice.ExposeConfig{},
+									TransparentProxy: &pbservice.TransparentProxyConfig{},
 								},
+								Connect:   &pbservice.ServiceConnect{},
 								RaftIndex: raftIndex(ids, "reg3", "reg3"),
-								EnterpriseMeta: pbcommongogo.EnterpriseMeta{
+								EnterpriseMeta: &pbcommon.EnterpriseMeta{
 									Partition: pbpartition.DefaultName,
 									Namespace: "ns2",
 								},
@@ -211,12 +216,14 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 							Port:    8080,
 							Weights: &pbservice.Weights{Passing: 1, Warning: 1},
 							// Sad empty state
-							Proxy: pbservice.ConnectProxyConfig{
-								MeshGateway: pbservice.MeshGatewayConfig{},
-								Expose:      pbservice.ExposeConfig{},
+							Proxy: &pbservice.ConnectProxyConfig{
+								MeshGateway:      &pbservice.MeshGatewayConfig{},
+								Expose:           &pbservice.ExposeConfig{},
+								TransparentProxy: &pbservice.TransparentProxyConfig{},
 							},
+							Connect:   &pbservice.ServiceConnect{},
 							RaftIndex: raftIndex(ids, "reg3", "reg3"),
-							EnterpriseMeta: pbcommongogo.EnterpriseMeta{
+							EnterpriseMeta: &pbcommon.EnterpriseMeta{
 								Partition: pbpartition.DefaultName,
 								Namespace: "ns2",
 							},
@@ -230,9 +237,15 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 								ServiceID:   "redis1",
 								ServiceName: "redis",
 								RaftIndex:   raftIndex(ids, "update", "update"),
-								EnterpriseMeta: pbcommongogo.EnterpriseMeta{
+								EnterpriseMeta: &pbcommon.EnterpriseMeta{
 									Partition: pbpartition.DefaultName,
 									Namespace: "ns2",
+								},
+								Definition: &pbservice.HealthCheckDefinition{
+									Interval:                       &duration.Duration{},
+									Timeout:                        &duration.Duration{},
+									DeregisterCriticalServiceAfter: &duration.Duration{},
+									TTL:                            &duration.Duration{},
 								},
 							},
 						},
