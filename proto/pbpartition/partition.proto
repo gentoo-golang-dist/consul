@@ -62,11 +62,11 @@ message PartitionWriteRequest {
    Partition Partition = 1 [(gogoproto.nullable) = false];
 
    // WriteRequest is a container for fields used to perform write operations.
-   common.WriteRequest WriteRequest = 2
+   commongogo.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 3
+   commongogo.TargetDatacenter TargetDatacenter = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -77,11 +77,11 @@ message PartitionReadRequest {
    string Name = 1;
 
    // ReadRequest is a container for fields used to perform read operations.
-   common.ReadRequest ReadRequest = 2
+   commongogo.ReadRequest ReadRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 3
+   commongogo.TargetDatacenter TargetDatacenter = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -92,11 +92,11 @@ message PartitionDeleteRequest {
    string Name = 1;
 
    // WriteRequest is a container for fields used to perform write operations.
-   common.WriteRequest WriteRequest = 2
+   commongogo.WriteRequest WriteRequest = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 3
+   commongogo.TargetDatacenter TargetDatacenter = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -104,11 +104,11 @@ message PartitionDeleteRequest {
 // List method.
 message PartitionListRequest {
    // ReadRequest is a container for fields used to perform read operations.
-   common.ReadRequest ReadRequest = 1
+   commongogo.ReadRequest ReadRequest = 1
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 2
+   commongogo.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -119,7 +119,7 @@ message PartitionResponse {
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2
+   commongogo.QueryMeta QueryMeta = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -130,6 +130,6 @@ message PartitionListResponse {
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2
+   commongogo.QueryMeta QueryMeta = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
