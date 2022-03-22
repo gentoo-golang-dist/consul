@@ -15,7 +15,7 @@ import "google/protobuf/timestamp.proto";
 // but its necessary.
 import "gogoproto/gogo.proto";
 
-import "proto/pbcommon/common.proto";
+import "proto/pbcommongogo/common.proto";
 import "proto/pbacl/acl.proto";
 
 option (gogoproto.goproto_unkeyed_all) = false;
@@ -41,12 +41,12 @@ message NamespaceWriteRequest {
 
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   common.TargetDatacenter TargetDatacenter = 2
+   commongogo.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   common.WriteRequest WriteRequest = 3
+   commongogo.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -59,12 +59,12 @@ message NamespaceReadRequest {
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. Read requests unlike write requests can be
    // serviced by any datacenter.
-   common.TargetDatacenter TargetDatacenter = 2
+   commongogo.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // QueryOptions is a container for common options to "read" RPC
    // requests.
-   common.QueryOptions QueryOptions = 3
+   commongogo.QueryOptions QueryOptions = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // Partition which contains the Namespace.
@@ -79,12 +79,12 @@ message NamespaceDeleteRequest {
 
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   common.TargetDatacenter TargetDatacenter = 2
+   commongogo.TargetDatacenter TargetDatacenter = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   common.WriteRequest WriteRequest = 3
+   commongogo.WriteRequest WriteRequest = 3
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // Partition which contains the Namespace.
@@ -94,9 +94,9 @@ message NamespaceDeleteRequest {
 // NamespaceListRequest is the RPC request struct to be passed to the
 // List method.
 message NamespaceListRequest {
-   common.TargetDatacenter TargetDatacenter = 1
+   commongogo.TargetDatacenter TargetDatacenter = 1
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-   common.QueryOptions QueryOptions = 2
+   commongogo.QueryOptions QueryOptions = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // Partition which contains the Namespace.
@@ -112,7 +112,7 @@ message NamespaceResponse {
    
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2
+   commongogo.QueryMeta QueryMeta = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -124,7 +124,7 @@ message NamespacesResponse {
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2
+   commongogo.QueryMeta QueryMeta = 2
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 }
 
@@ -141,12 +141,12 @@ message NamespaceDeletionStatusUpdate {
    
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   common.TargetDatacenter TargetDatacenter = 4
+   commongogo.TargetDatacenter TargetDatacenter = 4
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   common.WriteRequest WriteRequest = 5
+   commongogo.WriteRequest WriteRequest = 5
       [(gogoproto.nullable) = false, (gogoproto.embed) = true];
 
    // Partition which contains the Namespace.

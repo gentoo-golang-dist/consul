@@ -9,10 +9,16 @@ import (
 
 var DefaultEnterpriseMeta = EnterpriseMeta{}
 
-func EnterpriseMetaToStructs(_ *EnterpriseMeta) structs.EnterpriseMeta {
-	return *structs.DefaultEnterpriseMetaInDefaultPartition()
-}
-
 func NewEnterpriseMetaFromStructs(_ structs.EnterpriseMeta) *EnterpriseMeta {
 	return &EnterpriseMeta{}
+}
+func EnterpriseMetaToStructs(s *EnterpriseMeta, t *structs.EnterpriseMeta) {
+	if s == nil {
+		return
+	}
+}
+func EnterpriseMetaFromStructs(t *structs.EnterpriseMeta, s *EnterpriseMeta) {
+	if s == nil {
+		return
+	}
 }

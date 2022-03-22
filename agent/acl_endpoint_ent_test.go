@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -142,8 +142,8 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 			Name:      name,
 			Partition: partition,
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     pbcommon.WriteRequest{Token: secret},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     pbcommongogo.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
@@ -164,7 +164,7 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, name string, modify func(ns *pbpartition.Partition)) (*pbpartition.Partition, error) {
 	arg := pbpartition.PartitionWriteRequest{
 		Partition:    pbpartition.Partition{Name: name},
-		WriteRequest: pbcommon.WriteRequest{Token: secret},
+		WriteRequest: pbcommongogo.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {

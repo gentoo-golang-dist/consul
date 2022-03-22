@@ -13,7 +13,7 @@ import (
 	gogrpc "google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/agent/pool"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -62,7 +62,7 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 			Name:        "foo",
 			Description: "test partition",
 		},
-		TargetDatacenter: pbcommon.TargetDatacenter{
+		TargetDatacenter: pbcommongogo.TargetDatacenter{
 			Datacenter: "dc1",
 		},
 	}

@@ -24,7 +24,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -284,8 +284,8 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		// now delete the namespace
 		deleteRequest := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		var ignored struct{}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
@@ -498,8 +498,8 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 	runStep(t, "delete the namespace", func(t *testing.T) {
 		deleteRequest := pbnamespace.NamespaceDeleteRequest{
 			Name:             "ns1",
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		var ignored struct{}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
@@ -570,7 +570,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	partitionClient := testPartitionClient(t, s1)
 	_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
 		Partition:    pbpartition.Partition{Name: "part1"},
-		WriteRequest: pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+		WriteRequest: pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 	})
 	require.NoError(t, err)
 
@@ -728,8 +728,8 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		// now delete the namespace
 		deleteRequest := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
 		var ignored struct{}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
@@ -810,7 +810,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		// now delete the partition
 		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name:         "part1",
-			WriteRequest: pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
+			WriteRequest: pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
 		})
 		require.NoError(t, err)
 
@@ -1038,11 +1038,11 @@ func TestReplication_Namespaces(t *testing.T) {
 	// Create some new namespaces
 	for i := 0; i < 50; i++ {
 		arg := pbnamespace.NamespaceWriteRequest{
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
 			Namespace: pbnamespace.Namespace{
 				Name: fmt.Sprintf("ns-%d", i),
 			},
-			WriteRequest: pbcommon.WriteRequest{
+			WriteRequest: pbcommongogo.WriteRequest{
 				Token: TestDefaultInitialManagementToken,
 			},
 		}
@@ -1066,7 +1066,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	// dc. However it should still be inserted as the replication code marks the request
 	// as allowing missing policy and role ids.
 	args := pbnamespace.NamespaceWriteRequest{
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
 		Namespace: pbnamespace.Namespace{
 			Name: "ns-missing-ids",
 			ACLs: &pbnamespace.NamespaceACLConfig{
@@ -1082,7 +1082,7 @@ func TestReplication_Namespaces(t *testing.T) {
 				},
 			},
 		},
-		WriteRequest: pbcommon.WriteRequest{
+		WriteRequest: pbcommongogo.WriteRequest{
 			Token: TestDefaultInitialManagementToken,
 		},
 	}
@@ -1114,12 +1114,12 @@ func TestReplication_Namespaces(t *testing.T) {
 	// Update those namespaces
 	for i := 0; i < 50; i++ {
 		arg := pbnamespace.NamespaceWriteRequest{
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
 			Namespace: pbnamespace.Namespace{
 				Name:        fmt.Sprintf("ns-%d", i),
 				Description: fmt.Sprintf("ns-%d-desc", i),
 			},
-			WriteRequest: pbcommon.WriteRequest{
+			WriteRequest: pbcommongogo.WriteRequest{
 				Token: TestDefaultInitialManagementToken,
 			},
 		}
@@ -1141,9 +1141,9 @@ func TestReplication_Namespaces(t *testing.T) {
 	// delete the namespaces
 	for i := 0; i < 50; i++ {
 		arg := pbnamespace.NamespaceDeleteRequest{
-			TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
 			Name:             fmt.Sprintf("ns-%d", i),
-			WriteRequest: pbcommon.WriteRequest{
+			WriteRequest: pbcommongogo.WriteRequest{
 				Token: TestDefaultInitialManagementToken,
 			},
 		}

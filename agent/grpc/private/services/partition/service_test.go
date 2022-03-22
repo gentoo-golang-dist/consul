@@ -27,7 +27,7 @@ import (
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
@@ -167,7 +167,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	t.Run("read-allow", func(t *testing.T) {
 		req := pbpartition.PartitionReadRequest{
 			Name:        "foo",
-			ReadRequest: pbcommon.ReadRequest{Token: testTokenOperatorReadSecret},
+			ReadRequest: pbcommongogo.ReadRequest{Token: testTokenOperatorReadSecret},
 		}
 		resp, err := client.Read(ctx, &req)
 		require.NoError(t, err)
@@ -190,7 +190,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 				Name:        "foo",
 				Description: "updated-acl",
 			},
-			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			WriteRequest: pbcommongogo.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		_, err := client.Write(ctx, &req)
 		require.NoError(t, err)
@@ -214,7 +214,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 				Name:        "to-delete",
 				Description: "something",
 			},
-			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			WriteRequest: pbcommongogo.WriteRequest{Token: testTokenOperatorWriteSecret},
 		})
 		require.NoError(t, err)
 
@@ -224,7 +224,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 
 		req := pbpartition.PartitionDeleteRequest{
 			Name:         "to-delete",
-			WriteRequest: pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+			WriteRequest: pbcommongogo.WriteRequest{Token: testTokenOperatorWriteSecret},
 		}
 		_, err = client.Delete(ctx, &req)
 		require.NoError(t, err)
@@ -245,7 +245,7 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	})
 	t.Run("list-allow", func(t *testing.T) {
 		req := pbpartition.PartitionListRequest{
-			ReadRequest: pbcommon.ReadRequest{Token: testTokenOperatorReadSecret},
+			ReadRequest: pbcommongogo.ReadRequest{Token: testTokenOperatorReadSecret},
 		}
 		resp, err := client.List(ctx, &req)
 		require.NoError(t, err)

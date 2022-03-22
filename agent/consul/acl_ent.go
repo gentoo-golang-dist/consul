@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sentinel"
@@ -387,8 +387,8 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 	req := pbnamespace.NamespaceReadRequest{
 		Name:             namespace,
 		Partition:        partition,
-		TargetDatacenter: pbcommon.TargetDatacenter{Datacenter: r.backend.ACLDatacenter()},
-		QueryOptions:     pbcommon.QueryOptions{Token: token},
+		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: r.backend.ACLDatacenter()},
+		QueryOptions:     pbcommongogo.QueryOptions{Token: token},
 	}
 
 	var resp pbnamespace.NamespaceResponse

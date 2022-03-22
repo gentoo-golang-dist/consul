@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
@@ -42,7 +42,7 @@ func TestConnectCASign_AgentPartition(t *testing.T) {
 			Partition: pbpartition.Partition{
 				Name: "east",
 			},
-			WriteRequest: pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			WriteRequest: pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
 		}
 		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
 		require.NoError(t, err)

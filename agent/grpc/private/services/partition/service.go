@@ -18,7 +18,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -190,7 +190,7 @@ func (s *Service) Write(
 	}
 
 	// TODO: separate types for Raft operations?
-	req.WriteRequest = pbcommon.WriteRequest{} // remove request data
+	req.WriteRequest = pbcommongogo.WriteRequest{} // remove request data
 	err = s.Backend.Apply().Write(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to apply Partition write request: %v", err)
