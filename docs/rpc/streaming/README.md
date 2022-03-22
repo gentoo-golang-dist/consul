@@ -98,4 +98,3 @@ and filtering happens.
 ![event filtering](./event-filtering.svg)
 
 <sup>[source](./event-filtering.mmd)</sup>
-
