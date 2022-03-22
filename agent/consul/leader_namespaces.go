@@ -121,7 +121,7 @@ func (s *Server) initLeaderPartitions() error {
 	}
 
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name:        pbpartition.DefaultName,
 			Description: "Builtin Default Partition",
 		},

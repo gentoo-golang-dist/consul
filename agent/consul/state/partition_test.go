@@ -10,6 +10,7 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -46,7 +47,7 @@ func insertTestPartitions(t *testing.T, s *Store) {
 
 	err = tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "deleted",
-		DeletedAt:   &testDeletedAt,
+		DeletedAt:   structs.TimeToProto(testDeletedAt),
 		CreateIndex: 7,
 		ModifyIndex: 7,
 	})
@@ -147,7 +148,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{
 			Name:        "foo",
-			DeletedAt:   &testDeletedAt,
+			DeletedAt:   structs.TimeToProto(testDeletedAt),
 			Description: "blah",
 		}))
 
@@ -194,7 +195,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 
 		err := s.PartitionWrite(42, &pbpartition.Partition{
 			Name:      "deleted",
-			DeletedAt: &testDeletedAt,
+			DeletedAt: structs.TimeToProto(testDeletedAt),
 		})
 
 		require.Error(t, err)
@@ -345,7 +346,7 @@ func testStateStore_Partition_List_Watches(
 		lastIdx++
 		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{
 			Name:        "foo",
-			DeletedAt:   &testDeletedAt,
+			DeletedAt:   structs.TimeToProto(testDeletedAt),
 			Description: "blah",
 		}))
 
@@ -419,7 +420,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		deletedAt := time.Now().UTC()
 		err := s.PartitionWrite(9, &pbpartition.Partition{
 			Name:        "with-namespaces",
-			DeletedAt:   &deletedAt,
+			DeletedAt:   structs.TimeToProto(deletedAt),
 			CreateIndex: 42,
 			ModifyIndex: 42,
 		})
@@ -429,6 +430,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, namespaces, 2)
 		for _, ns := range namespaces {
+
 			require.Equal(t, ns.DeletedAt.UTC(), deletedAt.UTC())
 		}
 	})

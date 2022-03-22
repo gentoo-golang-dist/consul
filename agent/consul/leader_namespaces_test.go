@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -569,8 +570,8 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	// Create a partition that we will eventually delete.
 	partitionClient := testPartitionClient(t, s1)
 	_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-		Partition:    pbpartition.Partition{Name: "part1"},
-		WriteRequest: pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
+		Partition:    &pbpartition.Partition{Name: "part1"},
+		WriteRequest: &pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	})
 	require.NoError(t, err)
 
@@ -810,7 +811,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		// now delete the partition
 		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name:         "part1",
-			WriteRequest: pbcommongogo.WriteRequest{Token: TestDefaultInitialManagementToken},
+			WriteRequest: &pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 		})
 		require.NoError(t, err)
 
@@ -1472,7 +1473,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 
 		// Partitions mutation won't work.
 		_, err = partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{Name: "part1"},
+			Partition: &pbpartition.Partition{Name: "part1"},
 		})
 		testutil.RequireErrorContains(t, err, `partitions cannot be manipulated while datacenters are WAN federated`)
 
@@ -1550,7 +1551,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 
 		// Partitions mutation won't work.
 		_, err = partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{Name: "part1"},
+			Partition: &pbpartition.Partition{Name: "part1"},
 		})
 		testutil.RequireErrorContains(t, err, `partitions cannot be manipulated while datacenters are WAN federated`)
 
@@ -1597,7 +1598,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 
 	runStep(t, "creating a partition voids all WAN stuff from working", func(t *testing.T) {
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{Name: "part1"},
+			Partition: &pbpartition.Partition{Name: "part1"},
 		})
 		require.NoError(t, err)
 
@@ -1691,7 +1692,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 	runStep(t, "test racing to creating a partition and WAN joining", func(t *testing.T) {
 		// Do the insert, knowing that the WAN will remain operational.
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{Name: "part1"},
+			Partition: &pbpartition.Partition{Name: "part1"},
 		})
 		require.NoError(t, err)
 

@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -353,18 +354,18 @@ func insertTestPartitions(t *testing.T, srv *Server) {
 
 	apReqs := []pbpartition.PartitionWriteRequest{
 		{
-			Partition: pbpartition.Partition{
+			Partition: &pbpartition.Partition{
 				Name:        "east",
 				Description: "east ap",
 			},
-			WriteRequest: pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			WriteRequest: &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		},
 		{
-			Partition: pbpartition.Partition{
+			Partition: &pbpartition.Partition{
 				Name:        "west",
 				Description: "west ap",
 			},
-			WriteRequest: pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			WriteRequest: &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		},
 	}
 
@@ -472,9 +473,9 @@ func TestNamespaceRPC_Read(t *testing.T) {
 	{
 		partitionClient := testPartitionClient(t, s1)
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition:        pbpartition.Partition{Name: "part1"},
-			WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
-			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+			Partition:        &pbpartition.Partition{Name: "part1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
 		})
 		require.NoError(t, err)
 
@@ -907,9 +908,9 @@ func TestNamespaceRPC_CRUD_Namespace_Authz(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 		for _, name := range []string{"part1", "part2"} {
 			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-				Partition:        pbpartition.Partition{Name: name},
-				WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
-				TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+				Partition:        &pbpartition.Partition{Name: name},
+				WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
+				TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			})
 			require.NoError(t, err)
 		}
@@ -1526,9 +1527,9 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 		for _, name := range []string{"part1", "part2"} {
 			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-				Partition:        pbpartition.Partition{Name: name},
-				WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
-				TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
+				Partition:        &pbpartition.Partition{Name: name},
+				WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
+				TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			})
 			require.NoError(t, err)
 		}
@@ -1554,18 +1555,18 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{
+			Partition: &pbpartition.Partition{
 				Name: "deleted",
 			},
-			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		})
 		require.NoError(t, err)
 
 		_, err = partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name:             "deleted",
-			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		})
 		require.NoError(t, err)
 	})
@@ -2295,11 +2296,11 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{
+			Partition: &pbpartition.Partition{
 				Name: "part1",
 			},
-			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		})
 		require.NoError(t, err)
 
@@ -2311,11 +2312,11 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{
+			Partition: &pbpartition.Partition{
 				Name: "deleted",
 			},
-			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		})
 		require.NoError(t, err)
 
@@ -2324,8 +2325,8 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 		_, err = partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name:             "deleted",
-			TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: "dc1"},
-			WriteRequest:     pbcommongogo.WriteRequest{Token: testNamespaceRootToken},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testNamespaceRootToken},
 		})
 		require.NoError(t, err)
 

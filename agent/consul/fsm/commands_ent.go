@@ -60,7 +60,7 @@ func (c *FSM) applyAreaOperation(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {
 	var req pbnamespace.NamespaceRaftWriteRequest
-	if err := structs.DecodeProto(buf, &req); err != nil {
+	if err := structs.DecodeProtoGogo(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode namespace write request: %v", err))
 	}
 
@@ -72,7 +72,7 @@ func (c *FSM) applyNamespaceWrite(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
 	var req pbnamespace.NamespaceRaftDeleteRequest
-	if err := structs.DecodeProto(buf, &req); err != nil {
+	if err := structs.DecodeProtoGogo(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode namespace delete request: %v", err))
 	}
 
@@ -84,7 +84,7 @@ func (c *FSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyNamespaceDeletionStatusUpdate(buf []byte, index uint64) interface{} {
 	var req pbnamespace.NamespaceRaftDeletionStatusUpdate
-	if err := structs.DecodeProto(buf, &req); err != nil {
+	if err := structs.DecodeProtoGogo(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode namespace delete request: %v", err))
 	}
 
@@ -103,7 +103,7 @@ func (c *FSM) applyPartitionWrite(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "partition"}, time.Now(),
 		[]metrics.Label{{Name: "op", Value: "write"}})
 
-	return c.state.PartitionWrite(index, &req.Partition)
+	return c.state.PartitionWrite(index, req.Partition)
 }
 
 func (c *FSM) applyPartitionDelete(buf []byte, index uint64) interface{} {

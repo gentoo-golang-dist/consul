@@ -232,7 +232,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 		// - ap1 partition exporting to default partition
 		{
 			req := pbpartition.PartitionWriteRequest{
-				Partition: pbpartition.Partition{Name: "ap2"},
+				Partition: &pbpartition.Partition{Name: "ap2"},
 			}
 			respRaw, err := s.srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
 			require.NoError(t, err)
@@ -746,7 +746,7 @@ func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte, withPart
 	if withPartition {
 		partitionClient := testPartitionClient(t, srv)
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{Name: "part1"},
+			Partition: &pbpartition.Partition{Name: "part1"},
 		})
 		require.NoError(t, err)
 

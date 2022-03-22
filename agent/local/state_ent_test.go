@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -42,7 +43,7 @@ var testNSRegisterRules = `
 
  service "consul" {
 	policy = "write"
- } 
+ }
  `
 
 func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token string) {
@@ -68,13 +69,14 @@ func insertTestPartition(t *testing.T, a *agent.TestAgent, partition string, tok
 	t.Helper()
 
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name:        partition,
 			Description: partition,
 		},
+		WriteRequest: &pbcommon.WriteRequest{},
 	}
 	if token != "" {
-		req.Token = token
+		req.WriteRequest.Token = token
 	}
 
 	_, err := a.RPCClientPartitions().Write(context.Background(), &req)
