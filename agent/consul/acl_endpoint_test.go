@@ -257,8 +257,8 @@ func TestACLEndpoint_TokenRead(t *testing.T) {
 		err = msgpackrpc.CallWithCodec(codec, "ACL.TokenRead", &req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.Token)
-		require.ElementsMatch(t, []*structs.ACLPolicy{p1, p2}, resp.Policies)
-		require.ElementsMatch(t, []*structs.ACLRole{r1}, resp.Roles)
+		require.ElementsMatch(t, []*structs.ACLPolicy{p1, p2}, resp.ExpandedPolicies)
+		require.ElementsMatch(t, []*structs.ACLRole{r1}, resp.ExpandedRoles)
 	})
 
 	t.Run("expanded output with multiple roles that share a policy", func(t *testing.T) {
@@ -317,8 +317,8 @@ func TestACLEndpoint_TokenRead(t *testing.T) {
 		err = msgpackrpc.CallWithCodec(codec, "ACL.TokenRead", &req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.Token)
-		require.ElementsMatch(t, []*structs.ACLPolicy{p1}, resp.Policies)
-		require.ElementsMatch(t, []*structs.ACLRole{r1, r2}, resp.Roles)
+		require.ElementsMatch(t, []*structs.ACLPolicy{p1}, resp.ExpandedPolicies)
+		require.ElementsMatch(t, []*structs.ACLRole{r1, r2}, resp.ExpandedRoles)
 	})
 
 	t.Run("expanded output with node/service identities", func(t *testing.T) {
@@ -377,7 +377,7 @@ func TestACLEndpoint_TokenRead(t *testing.T) {
 		err = msgpackrpc.CallWithCodec(codec, "ACL.TokenRead", &req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.Token)
-		require.ElementsMatch(t, expectedPolicies, resp.Policies)
+		require.ElementsMatch(t, expectedPolicies, resp.ExpandedPolicies)
 	})
 }
 

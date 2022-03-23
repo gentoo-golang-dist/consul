@@ -1092,8 +1092,8 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.Token)
-		require.ElementsMatch(t, []*structs.ACLPolicy{p1, p2}, resp.Policies)
-		require.ElementsMatch(t, []*structs.ACLRole{r1}, resp.Roles)
+		require.ElementsMatch(t, []*structs.ACLPolicy{p1, p2}, resp.ExpandedPolicies)
+		require.ElementsMatch(t, []*structs.ACLRole{r1}, resp.ExpandedRoles)
 	})
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 )
 
@@ -17,6 +18,7 @@ const (
 // Formatter defines methods provided by token command output formatter
 type Formatter interface {
 	FormatToken(token *api.ACLToken) (string, error)
+	FormatTokenExpanded(token *api.ACLTokenExpanded) (string, error)
 	FormatTokenList(tokens []*api.ACLTokenListEntry) (string, error)
 }
 
@@ -103,6 +105,149 @@ func (f *prettyFormatter) FormatToken(token *api.ACLToken) (string, error) {
 	if token.Rules != "" {
 		buffer.WriteString(fmt.Sprintln("Rules:"))
 		buffer.WriteString(fmt.Sprintln(token.Rules))
+	}
+
+	return buffer.String(), nil
+}
+
+func (f *prettyFormatter) FormatTokenExpanded(token *api.ACLTokenExpanded) (string, error) {
+	var buffer bytes.Buffer
+
+	buffer.WriteString(fmt.Sprintf("AccessorID:       %s\n", token.AccessorID))
+	buffer.WriteString(fmt.Sprintf("SecretID:         %s\n", token.SecretID))
+	if token.Partition != "" {
+		buffer.WriteString(fmt.Sprintf("Partition:        %s\n", token.Partition))
+	}
+	if token.Namespace != "" {
+		buffer.WriteString(fmt.Sprintf("Namespace:        %s\n", token.Namespace))
+	}
+	buffer.WriteString(fmt.Sprintf("Description:      %s\n", token.Description))
+	buffer.WriteString(fmt.Sprintf("Local:            %t\n", token.Local))
+	if token.AuthMethod != "" {
+		buffer.WriteString(fmt.Sprintf("Auth Method:      %s (Namespace: %s)\n", token.AuthMethod, token.AuthMethodNamespace))
+	}
+	buffer.WriteString(fmt.Sprintf("Create Time:      %v\n", token.CreateTime))
+	if token.ExpirationTime != nil && !token.ExpirationTime.IsZero() {
+		buffer.WriteString(fmt.Sprintf("Expiration Time:  %v\n", *token.ExpirationTime))
+	}
+	if f.showMeta {
+		buffer.WriteString(fmt.Sprintf("Hash:             %x\n", token.Hash))
+		buffer.WriteString(fmt.Sprintf("Create Index:     %d\n", token.CreateIndex))
+		buffer.WriteString(fmt.Sprintf("Modify Index:     %d\n", token.ModifyIndex))
+	}
+
+	policies := make(map[string]api.ACLPolicy)
+	roles := make(map[string]api.ACLRole)
+	for _, policy := range token.ExpandedPolicies {
+		policies[policy.ID] = policy
+	}
+	for _, role := range token.ExpandedRoles {
+		roles[role.ID] = role
+	}
+
+	formatPolicy := func(policy api.ACLPolicy, indent string) {
+		buffer.WriteString(fmt.Sprintf(indent+"%s - %s\n", policy.ID, policy.Name))
+		buffer.WriteString(fmt.Sprintf(indent+"  Description: %s\n", policy.Description))
+		buffer.WriteString(indent + "  Rules:\n")
+		buffer.WriteString(indent + "    ")
+		buffer.WriteString(strings.ReplaceAll(policy.Rules, "\n", "\n"+indent+"    "))
+		buffer.WriteString("\n\n")
+	}
+
+	if len(token.ACLToken.Policies) > 0 {
+		buffer.WriteString("Policies:\n")
+		for _, policyLink := range token.ACLToken.Policies {
+			formatPolicy(policies[policyLink.ID], "  ")
+		}
+	}
+
+	entMeta := structs.NewEnterpriseMetaWithPartition(token.Partition, token.Namespace)
+	formatServiceIdentity := func(svcIdentity *api.ACLServiceIdentity, indent string) {
+		if len(svcIdentity.Datacenters) > 0 {
+			buffer.WriteString(fmt.Sprintf(indent+"%s (Datacenters: %s)\n", svcIdentity.ServiceName, strings.Join(svcIdentity.Datacenters, ", ")))
+		} else {
+			buffer.WriteString(fmt.Sprintf(indent+"%s (Datacenters: all)\n", svcIdentity.ServiceName))
+		}
+		identity := structs.ACLServiceIdentity{ServiceName: svcIdentity.ServiceName, Datacenters: svcIdentity.Datacenters}
+		policy := identity.SyntheticPolicy(&entMeta)
+		buffer.WriteString(fmt.Sprintf(indent+"  Description: %s\n", policy.Description))
+		buffer.WriteString(indent + "  Rules:")
+		buffer.WriteString(strings.ReplaceAll(policy.Rules, "\n", "\n"+indent+"    "))
+		buffer.WriteString("\n\n")
+	}
+	if len(token.ACLToken.ServiceIdentities) > 0 {
+		buffer.WriteString("Service Identities:\n")
+		for _, svcIdentity := range token.ACLToken.ServiceIdentities {
+			formatServiceIdentity(svcIdentity, "  ")
+		}
+	}
+
+	formatNodeIdentity := func(nodeIdentity *api.ACLNodeIdentity, indent string) {
+		buffer.WriteString(fmt.Sprintf(indent+"%s (Datacenter: %s)\n", nodeIdentity.NodeName, nodeIdentity.Datacenter))
+		identity := structs.ACLNodeIdentity{NodeName: nodeIdentity.NodeName, Datacenter: nodeIdentity.Datacenter}
+		policy := identity.SyntheticPolicy(&entMeta)
+		buffer.WriteString(fmt.Sprintf(indent+"  Description: %s\n", policy.Description))
+		buffer.WriteString(indent + "  Rules:")
+		buffer.WriteString(strings.ReplaceAll(policy.Rules, "\n", "\n"+indent+"    "))
+		buffer.WriteString("\n\n")
+	}
+	if len(token.ACLToken.NodeIdentities) > 0 {
+		buffer.WriteString("Node Identities:\n")
+		for _, nodeIdentity := range token.ACLToken.NodeIdentities {
+			formatNodeIdentity(nodeIdentity, "  ")
+		}
+	}
+
+	formatRole := func(role api.ACLRole, indent string) {
+		buffer.WriteString(fmt.Sprintf(indent+"%s - %s\n", role.ID, role.Name))
+		buffer.WriteString(fmt.Sprintf(indent+"  Description: %s\n", role.Description))
+
+		if len(role.Policies) > 0 {
+			buffer.WriteString(indent + "  Policies:\n")
+			for _, policyLink := range role.Policies {
+				formatPolicy(policies[policyLink.ID], indent+"    ")
+			}
+		}
+
+		if len(role.ServiceIdentities) > 0 {
+			buffer.WriteString(indent + "  Service Identities:\n")
+			for _, svcIdentity := range role.ServiceIdentities {
+				formatServiceIdentity(svcIdentity, indent+"    ")
+			}
+		}
+
+		if len(role.NodeIdentities) > 0 {
+			buffer.WriteString(indent + "  Node Identities:\n")
+			for _, nodeIdentity := range role.NodeIdentities {
+				formatNodeIdentity(nodeIdentity, indent+"    ")
+			}
+		}
+	}
+	if len(token.ACLToken.Roles) > 0 {
+		buffer.WriteString("Roles:\n")
+		for _, roleLink := range token.ACLToken.Roles {
+			role := roles[roleLink.ID]
+			formatRole(role, "  ")
+		}
+	}
+
+	buffer.WriteString("=== End of Authorizer Layer 0: Token ===\n")
+
+	if len(token.NamespaceDefaultPolicies) > 0 || len(token.NamespaceDefaultRoles) > 0 {
+		buffer.WriteString("=== Start of Authorizer Layer 1: Token Namespace’s Defaults (Inherited) ===\n")
+		buffer.WriteString(fmt.Sprintf("Description: ACL Roles inherited by all Tokens in Namespace %q\n\n", token.Namespace))
+
+		buffer.WriteString("Namespace Policy Defaults:\n")
+		for _, policyID := range token.NamespaceDefaultPolicies {
+			formatPolicy(policies[policyID], "  ")
+		}
+
+		buffer.WriteString("Namespace Role Defaults:\n")
+		for _, roleID := range token.NamespaceDefaultRoles {
+			formatRole(roles[roleID], "  ")
+		}
+
+		buffer.WriteString("=== End of Authorizer Layer 1: Token Namespace’s Defaults (Inherited) ===\n")
 	}
 
 	return buffer.String(), nil
@@ -198,6 +343,14 @@ func (f *jsonFormatter) FormatTokenList(tokens []*api.ACLTokenListEntry) (string
 }
 
 func (f *jsonFormatter) FormatToken(token *api.ACLToken) (string, error) {
+	b, err := json.MarshalIndent(token, "", "    ")
+	if err != nil {
+		return "", fmt.Errorf("Failed to marshal token: %v", err)
+	}
+	return string(b), nil
+}
+
+func (f *jsonFormatter) FormatTokenExpanded(token *api.ACLTokenExpanded) (string, error) {
 	b, err := json.MarshalIndent(token, "", "    ")
 	if err != nil {
 		return "", fmt.Errorf("Failed to marshal token: %v", err)

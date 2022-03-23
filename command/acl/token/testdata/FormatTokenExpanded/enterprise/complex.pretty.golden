@@ -1,0 +1,180 @@
+AccessorID:       fbd2447f-7479-4329-ad13-b021d74f86ba
+SecretID:         869c6e91-4de9-4dab-b56e-87548435f9c6
+Namespace:        foo
+Description:      test token
+Local:            false
+Auth Method:      bar (Namespace: baz)
+Create Time:      2020-05-22 18:52:31 +0000 UTC
+Expiration Time:  2020-05-22 19:52:31 +0000 UTC
+Policies:
+  beb04680-815b-4d7c-9e33-3d707c24672c - hobbiton
+    Description: user policy on token
+    Rules:
+      service_prefix "" {
+      policy = "read"
+      }
+
+  18788457-584c-4812-80d3-23d403148a90 - bywater
+    Description: other user policy on token
+    Rules:
+      operator = "read"
+
+Service Identities:
+  gardener (Datacenters: middleearth-northwest)
+    Description: synthetic policy for service identity "default/foo/gardener"
+    Rules:
+      partition "default" {
+      	namespace "foo" {
+      		service "gardener" {
+      			policy = "write"
+      		}
+      		service "gardener-sidecar-proxy" {
+      			policy = "write"
+      		}
+      		service_prefix "" {
+      			policy = "read"
+      		}
+      		node_prefix "" {
+      			policy = "read"
+      		}
+      	}
+      }
+
+Node Identities:
+  bagend (Datacenter: middleearth-northwest)
+    Description: synthetic policy for node identity "bagend"
+    Rules:
+      partition "default" {
+      	namespace "default" {
+      		node "bagend" {
+      			policy = "write"
+      		}
+      	}
+      
+      	namespace_prefix "" {
+      		service_prefix "" {
+      			policy = "read"
+      		}
+      	}
+      }
+      
+
+Roles:
+  3b0a78fe-b9c3-40de-b8ea-7d4d6674b366 - shire
+    Description: shire role
+    Policies:
+      6204f4cd-4709-441c-ac1b-cb029e940263 - shire-policy
+        Description: policy for shire role
+        Rules:
+          operator = "write"
+
+    Service Identities:
+      foo (Datacenters: middleearth-southwest)
+        Description: synthetic policy for service identity "default/foo/foo"
+        Rules:
+          partition "default" {
+          	namespace "foo" {
+          		service "foo" {
+          			policy = "write"
+          		}
+          		service "foo-sidecar-proxy" {
+          			policy = "write"
+          		}
+          		service_prefix "" {
+          			policy = "read"
+          		}
+          		node_prefix "" {
+          			policy = "read"
+          		}
+          	}
+          }
+
+  6c9d1e1d-34bc-4d55-80f3-add0890ad791 - west-farthing
+    Description: west-farthing role
+    Policies:
+      e86f0d1f-71b1-4690-bdfd-ff8c2cd4ae93 - west-farthing-policy
+        Description: policy for west-farthing role
+        Rules:
+          service "foo" {
+          policy = "read"
+          }
+
+    Node Identities:
+      bar (Datacenter: middleearth-southwest)
+        Description: synthetic policy for node identity "bar"
+        Rules:
+          partition "default" {
+          	namespace "default" {
+          		node "bar" {
+          			policy = "write"
+          		}
+          	}
+          
+          	namespace_prefix "" {
+          		service_prefix "" {
+          			policy = "read"
+          		}
+          	}
+          }
+          
+
+=== End of Authorizer Layer 0: Token ===
+=== Start of Authorizer Layer 1: Token Namespace’s Defaults (Inherited) ===
+Description: ACL Roles inherited by all Tokens in Namespace "foo"
+
+Namespace Policy Defaults:
+  2b582ff1-4a43-457f-8a2b-30a8265e29a5 - default-policy-1
+    Description: default policy 1
+    Rules:
+      key "foo" { policy = "write" }
+
+Namespace Role Defaults:
+  56033f2b-e1a6-4905-b71d-e011c862bc65 - ns-default
+    Description: default role
+    Policies:
+      b55dce64-f2cc-4eb5-8e5f-50e90e63c6ea - default-policy-2
+        Description: default policy 2
+        Rules:
+          key "bar" { policy = "read" }
+
+    Service Identities:
+      web (Datacenters: middleearth-northeast)
+        Description: synthetic policy for service identity "default/foo/web"
+        Rules:
+          partition "default" {
+          	namespace "foo" {
+          		service "web" {
+          			policy = "write"
+          		}
+          		service "web-sidecar-proxy" {
+          			policy = "write"
+          		}
+          		service_prefix "" {
+          			policy = "read"
+          		}
+          		node_prefix "" {
+          			policy = "read"
+          		}
+          	}
+          }
+
+    Node Identities:
+      db (Datacenter: middleearth-northwest)
+        Description: synthetic policy for node identity "db"
+        Rules:
+          partition "default" {
+          	namespace "default" {
+          		node "db" {
+          			policy = "write"
+          		}
+          	}
+          
+          	namespace_prefix "" {
+          		service_prefix "" {
+          			policy = "read"
+          		}
+          	}
+          }
+          
+
+=== End of Authorizer Layer 1: Token Namespace’s Defaults (Inherited) ===

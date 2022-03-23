@@ -1316,16 +1316,21 @@ type ACLTokenResponse struct {
 	Redacted         bool // whether the token's secret was redacted
 	SourceDatacenter string
 
-	ExpandedTokenContents
+	ExpandedTokenInfo
 	QueryMeta
 }
 
-type ExpandedTokenContents struct {
-	Policies []*ACLPolicy
-	Roles    []*ACLRole
+type ExpandedTokenInfo struct {
+	ExpandedPolicies []*ACLPolicy
+	ExpandedRoles    []*ACLRole
 
 	NamespaceDefaultPolicyIDs []string
 	NamespaceDefaultRoleIDs   []string
+}
+
+type ACLTokenExpanded struct {
+	*ACLToken
+	ExpandedTokenInfo
 }
 
 // ACLTokenBatchResponse returns multiple Tokens associated with the same metadata

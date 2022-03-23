@@ -380,7 +380,7 @@ func (a *ACL) TokenRead(args *structs.ACLTokenGetRequest, reply *structs.ACLToke
 						identityPolicies[policy.ID] = policy
 					}
 
-					reply.Roles = append(reply.Roles, role)
+					reply.ExpandedRoles = append(reply.ExpandedRoles, role)
 				}
 
 				var policies []*structs.ACLPolicy
@@ -395,7 +395,7 @@ func (a *ACL) TokenRead(args *structs.ACLTokenGetRequest, reply *structs.ACLToke
 					policies = append(policies, policy)
 				}
 
-				reply.Policies = policies
+				reply.ExpandedPolicies = policies
 			}
 
 			return nil
