@@ -62,10 +62,6 @@ var (
 	}
 )
 
-func (m *EnterpriseMeta) String() string {
-	return fmt.Sprintf("%s/%s", m.PartitionOrDefault(), m.NamespaceOrDefault())
-}
-
 func (m *EnterpriseMeta) ToEnterprisePolicyMeta() *acl.EnterprisePolicyMeta {
 	if m == nil {
 		return &acl.EnterprisePolicyMeta{}
