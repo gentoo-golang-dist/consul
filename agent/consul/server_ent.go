@@ -15,8 +15,8 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"google.golang.org/grpc"
 
+	"github.com/hashicorp/consul/agent/grpc/private/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
-	"github.com/hashicorp/consul/agent/rpc/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbpartition"

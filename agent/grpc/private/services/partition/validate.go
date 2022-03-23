@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -16,7 +16,7 @@ func ValidateNameForWrite(entity, name string) error {
 	case "system", "universal", "consul", "operator", "root":
 		return fmt.Errorf("%s %q is reserved for future internal use", entity, name)
 	default:
-		if !acl.IsValidTenancyName(name) {
+		if !dns.IsValidLabel(name) {
 			return fmt.Errorf("%s name %q is not a valid DNS hostname", entity, name)
 		}
 		return nil

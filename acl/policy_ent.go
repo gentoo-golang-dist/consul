@@ -10,16 +10,12 @@ import (
 
 	"github.com/hashicorp/hcl"
 
+	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/sentinel"
 )
 
-var (
-	// must be a valid DNS hostname
-	validTenancyName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,62}[a-zA-Z0-9])?$`)
-
-	// must be empty or a valid DNS hostname prefix (mainly this gets rid of the restriction of ending with a '-')
-	validPartialNamespaceName = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9\-]*)?$`)
-)
+// must be empty or a valid DNS hostname prefix (mainly this gets rid of the restriction of ending with a '-')
+var validPartialNamespaceName = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9\-]*)?$`)
 
 // Sentinel defines a snippet of Sentinel code that can be attached to a policy.
 type Sentinel struct {
@@ -108,7 +104,7 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 			return fmt.Errorf("Invalid Namespace name prefix %q", p.Namespace)
 		}
 	} else {
-		if !IsValidTenancyName(p.Namespace) {
+		if !dns.IsValidLabel(p.Namespace) {
 			return fmt.Errorf("Invalid Namespace name %q is not a valid DNS hostname", p.Namespace)
 		}
 	}
@@ -183,7 +179,7 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 			return fmt.Errorf("Invalid Partition name prefix %q", p.Partition)
 		}
 	} else {
-		if !IsValidTenancyName(p.Partition) {
+		if !dns.IsValidLabel(p.Partition) {
 			return fmt.Errorf("Invalid Partition name %q is not a valid DNS hostname", p.Partition)
 		}
 	}
@@ -519,18 +515,4 @@ func validateTenancyForNamespaceRule(conf *Config, meta *EnterprisePolicyMeta, r
 	}
 
 	return nil
-}
-
-// IsValidTenancyName returns true if the passed Namespace or Partition name is a valid DNS hostname.
-func IsValidTenancyName(name string) bool {
-	return validTenancyName.MatchString(name)
-}
-
-// IsValidTenancyNameOrWildcard returns true if the passed Namespace or Partition name is a valid DNS
-// hostname or a wildcard '*'.
-func IsValidTenancyNameOrWildcard(name string) bool {
-	if name == WildcardName {
-		return true
-	}
-	return validTenancyName.MatchString(name)
 }

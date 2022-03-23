@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
+	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib/template"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -364,7 +365,7 @@ func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[s
 		return "", false, err
 	}
 
-	valid := acl.IsValidTenancyName(bindNamespace)
+	valid := dns.IsValidLabel(bindNamespace)
 
 	return bindNamespace, valid, nil
 }

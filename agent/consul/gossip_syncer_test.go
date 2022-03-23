@@ -125,8 +125,8 @@ func TestGossipSyncer_updateArea(t *testing.T) {
 
 	maybeSkipEntTest(t)
 	dir1, s1 := testServerWithConfig(t, func(c *Config) {
-		c.TLSConfig.VerifyOutgoing = true
-		c.TLSConfig.CAFile = "../../test/ca/root.cer"
+		c.TLSConfig.InternalRPC.VerifyOutgoing = true
+		c.TLSConfig.InternalRPC.CAFile = "../../test/ca/root.cer"
 	})
 	defer os.RemoveAll(dir1)
 	defer s1.Shutdown()

@@ -1567,42 +1567,6 @@ func TestPolicySourceParseEnt(t *testing.T) {
 	}
 }
 
-func TestIsValidTenancyName(t *testing.T) {
-	cases := map[string]bool{
-		"CrEaTeD":           true,
-		"created":           true,
-		"create-deleted":    true,
-		"foo":               true,
-		"":                  false,
-		"_foo_":             false,
-		"-foo":              false,
-		"foo-":              false,
-		"-foo-":             false,
-		"-foo-bar-":         false,
-		"no spaces allowed": false,
-	}
-
-	t.Run("*", func(t *testing.T) {
-		t.Run("IsValidTenancyName", func(t *testing.T) {
-			require.False(t, IsValidTenancyName("*"))
-		})
-		t.Run("IsValidTenancyNameOrWildcard", func(t *testing.T) {
-			require.True(t, IsValidTenancyNameOrWildcard("*"))
-		})
-	})
-
-	for name, expect := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Run("IsValidTenancyName", func(t *testing.T) {
-				require.Equal(t, expect, IsValidTenancyName(name))
-			})
-			t.Run("IsValidTenancyNameOrWildcard", func(t *testing.T) {
-				require.Equal(t, expect, IsValidTenancyNameOrWildcard(name))
-			})
-		})
-	}
-}
-
 func TestEnterprise_DecodeRules(t *testing.T) {
 	type testcase struct {
 		partition string
