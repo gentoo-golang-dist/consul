@@ -6,7 +6,6 @@ option go_package = "github.com/hashicorp/consul/proto/pbcommon";
 
 import "google/protobuf/duration.proto";
 
-
 // RaftIndex is used to track the index used while creating
 // or modifying a given struct type.
 //
