@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-var DefaultEnterpriseMeta = EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName}
+var DefaultEnterpriseMeta = &EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: acl.DefaultNamespaceName}
 
 func NewEnterpriseMetaFromStructs(t structs.EnterpriseMeta) *EnterpriseMeta {
 	return &EnterpriseMeta{Partition: t.Partition, Namespace: t.Namespace}
