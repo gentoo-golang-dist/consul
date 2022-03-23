@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/rpc/partition"
+	"github.com/hashicorp/consul/agent/grpc/private/services/partition"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
