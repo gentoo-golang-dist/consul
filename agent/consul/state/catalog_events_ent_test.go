@@ -13,12 +13,12 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func TestEventPayloadCheckServiceNode_SubjectMatchesRequest_Enterprise(t *testing.T) {
+func TestEventPayloadCheckServiceNode_Subject_Enterprise(t *testing.T) {
 	for desc, tc := range map[string]struct {
 		evt EventPayloadCheckServiceNode
-		req stream.SubscribeRequest
+		sub string
 	}{
-		"exact match": {
+		"normalized casing": {
 			EventPayloadCheckServiceNode{
 				Value: &structs.CheckServiceNode{
 					Service: &structs.NodeService{
@@ -30,13 +30,7 @@ func TestEventPayloadCheckServiceNode_SubjectMatchesRequest_Enterprise(t *testin
 					},
 				},
 			},
-			stream.SubscribeRequest{
-				Key: "foo",
-				EnterpriseMeta: structs.EnterpriseMeta{
-					Partition: "bar",
-					Namespace: "baz",
-				},
-			},
+			"bar/baz/foo",
 		},
 		"mixed casing": {
 			EventPayloadCheckServiceNode{
@@ -50,69 +44,11 @@ func TestEventPayloadCheckServiceNode_SubjectMatchesRequest_Enterprise(t *testin
 					},
 				},
 			},
-			stream.SubscribeRequest{
-				Key: "fOo",
-				EnterpriseMeta: structs.EnterpriseMeta{
-					Partition: "BaR",
-					Namespace: "bAz",
-				},
-			},
+			"bar/baz/foo",
 		},
 	} {
 		t.Run(desc, func(t *testing.T) {
-			require.Equal(t, tc.req.Subject(), tc.evt.Subject())
-		})
-	}
-}
-
-func TestEventPayloadCheckServiceNode_SubjectDoesNotMatchRequest_Enterprise(t *testing.T) {
-	for desc, tc := range map[string]struct {
-		evt EventPayloadCheckServiceNode
-		req stream.SubscribeRequest
-	}{
-		"different partition": {
-			EventPayloadCheckServiceNode{
-				Value: &structs.CheckServiceNode{
-					Service: &structs.NodeService{
-						Service: "foo",
-						EnterpriseMeta: structs.EnterpriseMeta{
-							Partition: "bar",
-							Namespace: "baz",
-						},
-					},
-				},
-			},
-			stream.SubscribeRequest{
-				Key: "foo",
-				EnterpriseMeta: structs.EnterpriseMeta{
-					Partition: "qux",
-					Namespace: "baz",
-				},
-			},
-		},
-		"different namespace": {
-			EventPayloadCheckServiceNode{
-				Value: &structs.CheckServiceNode{
-					Service: &structs.NodeService{
-						Service: "foo",
-						EnterpriseMeta: structs.EnterpriseMeta{
-							Partition: "bar",
-							Namespace: "baz",
-						},
-					},
-				},
-			},
-			stream.SubscribeRequest{
-				Key: "foo",
-				EnterpriseMeta: structs.EnterpriseMeta{
-					Partition: "bar",
-					Namespace: "qux",
-				},
-			},
-		},
-	} {
-		t.Run(desc, func(t *testing.T) {
-			require.NotEqual(t, tc.req.Subject(), tc.evt.Subject())
+			require.Equal(t, tc.sub, tc.evt.Subject().String())
 		})
 	}
 }

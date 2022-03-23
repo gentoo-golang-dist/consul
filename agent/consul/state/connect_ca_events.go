@@ -12,11 +12,13 @@ import (
 //
 // Note: topics are ordinarily defined in subscribe.proto, but this one isn't
 // currently available via the Subscribe endpoint.
-const EventTopicCARoots stringTopic = "CARoots"
+const EventTopicCARoots stringer = "CARoots"
 
-type stringTopic string
+// stringer is a convenience type to turn a regular string into a fmt.Stringer
+// so that it can be used as a stream.Topic or stream.Subject.
+type stringer string
 
-func (s stringTopic) String() string { return string(s) }
+func (s stringer) String() string { return string(s) }
 
 type EventPayloadCARoots struct {
 	CARoots structs.CARoots
