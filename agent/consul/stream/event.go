@@ -127,6 +127,12 @@ func (e Event) IsNewSnapshotToFollow() bool {
 	return e.Payload == newSnapshotToFollow{}
 }
 
+// IsFramingEvent returns true if this is a framing event (e.g. EndOfSnapshot
+// or NewSnapshotToFollow).
+func (e Event) IsFramingEvent() bool {
+	return e.IsEndOfSnapshot() || e.IsNewSnapshotToFollow()
+}
+
 type framingEvent struct{}
 
 func (framingEvent) HasReadPermission(acl.Authorizer) bool {

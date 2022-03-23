@@ -634,7 +634,8 @@ func NewServer(config *Config, flat Deps, publicGRPCServer *grpc.Server) (*Serve
 	go s.monitorLeadership()
 
 	// Initialize public gRPC server.
-	connectca.NewServer().Register(s.publicGRPCServer)
+	connectca.NewServer(s.FSM().State(), logger.Named("grpc-api.connect-ca")).
+		Register(s.publicGRPCServer)
 
 	// Start listening for RPC requests.
 	go func() {
