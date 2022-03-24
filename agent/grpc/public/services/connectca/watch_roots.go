@@ -22,10 +22,10 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 	// should probably be an Open Telemetry trace ID.
 	streamID, err := uuid.GenerateUUID()
 	if err != nil {
-		s.logger.Error("failed to generate stream ID", "error", err)
+		s.Logger.Error("failed to generate stream ID", "error", err)
 		return status.Error(codes.Internal, "failed to generate stream ID")
 	}
-	logger := s.logger.Named("watch-roots").With("stream_id", streamID)
+	logger := s.Logger.Named("watch-roots").With("stream_id", streamID)
 
 	logger.Trace("starting stream")
 	defer logger.Trace("stream closed")
@@ -33,7 +33,7 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 	// Read the CA Configuration up front for the ClusterID (which is used to
 	// derive the TrustDomain) - we do not allow users to change the ClusterID
 	// so reading it once at the beginning of the stream is sufficient.
-	_, cfg, err := s.store.CAConfig(nil)
+	_, cfg, err := s.Store.CAConfig(nil)
 	switch {
 	case err != nil:
 		logger.Error("failed to read Connect CA Config", "error", err)
@@ -44,7 +44,7 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 	}
 
 	// Start the subscription.
-	sub, err := s.store.EventPublisher().Subscribe(&stream.SubscribeRequest{
+	sub, err := s.Store.EventPublisher().Subscribe(&stream.SubscribeRequest{
 		Topic:   state.EventTopicCARoots,
 		Subject: stream.SubjectNone,
 	})

@@ -19,7 +19,11 @@ import (
 
 func TestWatchRoots_Success(t *testing.T) {
 	store := testStateStore(t)
-	server := NewServer(store, hclog.NewNullLogger())
+
+	server := NewServer(Config{
+		Store:  store,
+		Logger: hclog.NewNullLogger(),
+	})
 
 	// Set the initial roots and CA configuration.
 	rootA := connect.TestCA(t, nil)

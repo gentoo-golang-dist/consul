@@ -6,14 +6,20 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
 type Server struct {
-	store  StateStore
-	logger hclog.Logger
+	Config
+}
+
+type Config struct {
+	Store       StateStore
+	Logger      hclog.Logger
+	ACLResolver ACLResolver
 }
 
 type StateStore interface {
@@ -21,11 +27,12 @@ type StateStore interface {
 	CAConfig(memdb.WatchSet) (uint64, *structs.CAConfiguration, error)
 }
 
-func NewServer(store StateStore, logger hclog.Logger) *Server {
-	return &Server{
-		store:  store,
-		logger: logger,
-	}
+type ACLResolver interface {
+	ResolveTokenAndDefaultMeta(string, *structs.EnterpriseMeta, *acl.AuthorizerContext) (acl.Authorizer, error)
+}
+
+func NewServer(cfg Config) *Server {
+	return &Server{cfg}
 }
 
 func (s *Server) Register(grpcServer *grpc.Server) {
