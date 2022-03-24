@@ -66,7 +66,7 @@ func assertMetricNotExists(t *testing.T, respRec *httptest.ResponseRecorder, met
 	}
 }
 
-// TestAgent_NewRPCMetrics test for the new RPC metrics presence. These are the labeled metrics coming from
+// TestAgent_NewRPCMetrics test for the new RPC metrics. These are the labeled metrics coming from
 // agent.rpc.middleware.interceptors package.
 func TestAgent_NewRPCMetrics(t *testing.T) {
 	skipIfShortTesting(t)
