@@ -2439,6 +2439,121 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "ServiceReadAllowed", prefix: "bar", check: checkDefaultServiceRead, entCtx: &AuthorizerContext{Namespace: "default", Partition: "beta"}},
 			},
 		},
+		"Service Write Any - Denied1": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					PartitionPrefixes: []*PartitionRule{
+						{
+							Partition: "",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "",
+												Policy: PolicyDeny,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			checks: []aclCheck{
+				{name: "ServiceWriteAnyDenied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Namespace: "*", Partition: "*"}},
+			},
+		},
+		"Service Write Any - Denied2": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					PartitionPrefixes: []*PartitionRule{
+						{
+							Partition: "",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "",
+									PolicyRules: PolicyRules{
+										// rule covers every possible service. Hence, deny on servicewriteany.
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "",
+												Policy: PolicyRead,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			checks: []aclCheck{
+				{name: "ServiceWriteAnyDenied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Namespace: "*", Partition: "*"}},
+			},
+		},
+		"Service Write Any - Default": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					PartitionPrefixes: []*PartitionRule{
+						{
+							Partition: "foo",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "",
+												Policy: PolicyRead,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			checks: []aclCheck{
+				{name: "ServiceWriteAnyDefault", check: checkDefaultServiceWriteAny, entCtx: &AuthorizerContext{Namespace: "*", Partition: "*"}},
+			},
+		},
+		"Service Write Any - allowed": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					PartitionPrefixes: []*PartitionRule{
+						{
+							Partition: "",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "",
+												Policy: PolicyRead,
+											},
+										},
+										Services: []*ServiceRule{
+											{
+												Name:   "anything",
+												Policy: PolicyWrite,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			checks: []aclCheck{
+				{name: "ServiceWriteAnyAllowed", check: checkAllowServiceWriteAny, entCtx: &AuthorizerContext{Namespace: "*", Partition: "*"}},
+			},
+		},
 	}
 
 	for name, tcase := range cases {
