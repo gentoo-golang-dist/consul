@@ -56,6 +56,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	}
 
 	var out pbnamespace.NamespacesResponse
+	defer setMetaProtobufGogo(resp, &out.QueryMeta)
 	if err := s.agent.RPC("Namespace.List", &args, &out); err != nil {
 		return nil, err
 	}
@@ -76,10 +77,6 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 			}
 		}
 	}
-
-	queryMeta := new(structs.QueryMeta)
-	pbcommongogo.QueryMetaToStructs(&out.QueryMeta, queryMeta)
-	setMeta(resp, queryMeta)
 
 	return out.Namespaces, nil
 }
@@ -102,6 +99,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	args.Partition = entMeta.Partition
 
 	var out pbnamespace.NamespaceResponse
+	defer setMetaProtobufGogo(resp, &out.QueryMeta)
 
 	if err := s.agent.RPC("Namespace.Read", &args, &out); err != nil {
 		return nil, err
@@ -119,10 +117,6 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 			out.Namespace.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
 		}
 	}
-
-	queryMeta := new(structs.QueryMeta)
-	pbcommongogo.QueryMetaToStructs(&out.QueryMeta, queryMeta)
-	setMeta(resp, queryMeta)
 
 	return out.Namespace, nil
 }
@@ -192,4 +186,10 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 	}
 
 	return nil, nil
+}
+
+func setMetaProtobufGogo(resp http.ResponseWriter, queryMeta *pbcommongogo.QueryMeta) {
+	qm := new(structs.QueryMeta)
+	pbcommongogo.QueryMetaToStructs(queryMeta, qm)
+	setMeta(resp, qm)
 }

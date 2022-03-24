@@ -77,7 +77,6 @@ message PartitionDeleteRequest {
    string Name = 1;
 
    // WriteRequest is a container for fields used to perform write operations.
-   // mog: func-to=WriteRequestToStructs func-from=WriteRequestFromStructs
    common.WriteRequest WriteRequest = 2;
 
    // TargetDatacenter represents the datacenter where the RPC should be performed.

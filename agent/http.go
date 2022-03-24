@@ -784,7 +784,6 @@ func setLastContact(resp http.ResponseWriter, last time.Duration) {
 func setMeta(resp http.ResponseWriter, m *structs.QueryMeta) error {
 	lastContact, err := m.GetLastContact()
 	if err != nil {
-		fmt.Println("IN error", err)
 		return err
 	}
 	setLastContact(resp, lastContact)

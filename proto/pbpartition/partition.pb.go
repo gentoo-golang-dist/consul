@@ -239,7 +239,6 @@ type PartitionDeleteRequest struct {
 	// Name of the Partition to delete
 	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
 	// WriteRequest is a container for fields used to perform write operations.
-	// mog: func-to=WriteRequestToStructs func-from=WriteRequestFromStructs
 	WriteRequest *pbcommon.WriteRequest `protobuf:"bytes,2,opt,name=WriteRequest,proto3" json:"WriteRequest,omitempty"`
 	// TargetDatacenter represents the datacenter where the RPC should be performed.
 	TargetDatacenter     *pbcommon.TargetDatacenter `protobuf:"bytes,3,opt,name=TargetDatacenter,proto3" json:"TargetDatacenter,omitempty"`

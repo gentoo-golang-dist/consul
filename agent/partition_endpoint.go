@@ -55,9 +55,7 @@ func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request
 		return nil, err
 	}
 
-	queryMeta := new(structs.QueryMeta)
-	pbcommon.QueryMetaToStructs(listResp.QueryMeta, queryMeta)
-	setMeta(resp, queryMeta)
+	setMetaProtobuf(resp, listResp.QueryMeta)
 
 	return listResp.ToAPI(), nil
 }
@@ -81,9 +79,7 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 		return nil, err
 	}
 
-	queryMeta := new(structs.QueryMeta)
-	pbcommon.QueryMetaToStructs(readResp.QueryMeta, queryMeta)
-	setMeta(resp, queryMeta)
+	setMetaProtobuf(resp, readResp.QueryMeta)
 
 	if readResp.Partition == nil {
 		return nil, NotFoundError{Reason: fmt.Sprintf("Partition not found for %q", args.Name)}
@@ -104,7 +100,7 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 		return nil, BadRequestError{Reason: "The Partition definition must be provided in the body"}
 	}
 
-	apiPartition := new(api.Partition)
+	apiPartition := &api.Partition{}
 	if err := lib.DecodeJSON(req.Body, apiPartition); err != nil {
 		return nil, BadRequestError{Reason: fmt.Sprintf("Partition decoding failed: %v", err)}
 	}
@@ -136,4 +132,11 @@ func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Reque
 
 	_, err := s.agent.rpcClientPartitions.Delete(req.Context(), &args)
 	return nil, err
+}
+
+// TODO Move this to a shared file once gogo is gone.
+func setMetaProtobuf(resp http.ResponseWriter, queryMeta *pbcommon.QueryMeta) {
+	qm := new(structs.QueryMeta)
+	pbcommon.QueryMetaToStructs(queryMeta, qm)
+	setMeta(resp, qm)
 }

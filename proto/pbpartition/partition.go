@@ -21,16 +21,16 @@ func (msg *Partition) IsActive() bool {
 		return true
 	}
 
-	// The minimum protobuf timestamp is the Unix epoch rather than go's zero.
-	return msg.DeletedAt.Seconds == 0 && msg.DeletedAt.Nanos == 0
+	return structs.IsZeroProtoTime(msg.DeletedAt)
 }
 
+// TODO consider using mog for this
 func (msg *Partition) ToAPI() *api.Partition {
 	if msg == nil {
 		return nil
 	}
 	var deletedAt *time.Time
-	if msg.DeletedAt != nil && (msg.DeletedAt.Seconds != 0 || msg.DeletedAt.Nanos != 0) {
+	if msg.DeletedAt != nil && !structs.IsZeroProtoTime(msg.DeletedAt) {
 		t := structs.TimeFromProto(msg.DeletedAt)
 		deletedAt = &t
 	}
@@ -44,6 +44,7 @@ func (msg *Partition) ToAPI() *api.Partition {
 	}
 }
 
+// TODO consider using mog for this
 func PartitionFromAPI(msg *api.Partition) *Partition {
 	if msg == nil {
 		return nil
@@ -64,6 +65,7 @@ func PartitionFromAPI(msg *api.Partition) *Partition {
 	}
 }
 
+// TODO consider using mog for this
 func (msg *PartitionListResponse) ToAPI() []*api.Partition {
 	partitions := make([]*api.Partition, len(msg.Partitions))
 	for i, p := range msg.Partitions {
@@ -72,6 +74,7 @@ func (msg *PartitionListResponse) ToAPI() []*api.Partition {
 	return partitions
 }
 
+// TODO consider using mog for the next huge set of boilerplate functions.
 func (msg *PartitionDeleteRequest) AllowStaleRead() bool {
 	return false
 }

@@ -2742,3 +2742,9 @@ func TimeToProto(s time.Time) *timestamp.Timestamp {
 	ret, _ := ptypes.TimestampProto(s)
 	return ret
 }
+
+// IsZeroProtoTime returns true if the time is the minimum protobuf timestamp
+// (the Unix epoch).
+func IsZeroProtoTime(t *timestamp.Timestamp) bool {
+	return t.Seconds == 0 && t.Nanos == 0
+}
