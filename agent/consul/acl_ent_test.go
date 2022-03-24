@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -131,7 +132,10 @@ func (d *EnterpriseACLResolverTestDelegate) RPC(method string, args interface{},
 		} else {
 			resp.Namespace = nil
 		}
-		resp.Index = 1
+		if resp.QueryMeta == nil {
+			resp.QueryMeta = &pbcommon.QueryMeta{}
+		}
+		resp.QueryMeta.Index = 1
 		return true, nil
 	}
 	return false, nil
@@ -361,7 +365,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Partition: "default",
 				Name:      "baz",
 				ACLs: &pbnamespace.NamespaceACLConfig{
-					PolicyDefaults: []pbacl.ACLLink{
+					PolicyDefaults: []*pbacl.ACLLink{
 						{ID: "ns-discovery-policy"},
 					},
 				},
@@ -402,7 +406,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Partition: "blah",
 				Name:      "baz",
 				ACLs: &pbnamespace.NamespaceACLConfig{
-					PolicyDefaults: []pbacl.ACLLink{
+					PolicyDefaults: []*pbacl.ACLLink{
 						{ID: "ns-discovery-policy"},
 					},
 				},
@@ -457,7 +461,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Partition: "default",
 				Name:      "baz",
 				ACLs: &pbnamespace.NamespaceACLConfig{
-					RoleDefaults: []pbacl.ACLLink{
+					RoleDefaults: []*pbacl.ACLLink{
 						{ID: "ns-discovery-role"},
 					},
 				},
@@ -508,7 +512,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Partition: "blah",
 				Name:      "baz",
 				ACLs: &pbnamespace.NamespaceACLConfig{
-					RoleDefaults: []pbacl.ACLLink{
+					RoleDefaults: []*pbacl.ACLLink{
 						{ID: "ns-discovery-role"},
 					},
 				},
@@ -918,8 +922,8 @@ var aclRulesTpl = template.Must(template.New("ACL Rules").Parse(`
 
 	{{range .Rules}}
 		{{if ne .Segment "" }}
-			{{ .Resource }} "{{ .Segment }}" { 
-				policy = "{{ .Policy }}" 
+			{{ .Resource }} "{{ .Segment }}" {
+				policy = "{{ .Policy }}"
 			}
 		{{else}}
 			{{ .Resource }} = "{{ .Policy }}"

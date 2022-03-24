@@ -8,20 +8,9 @@ option go_package = "github.com/hashicorp/consul/proto/pbnamespace";
 
 import "google/protobuf/timestamp.proto";
 
-// Go Modules now includes the version in the filepath for packages within GOPATH/pkg/mode
-// Therefore unless we want to hardcode a version here like
-// github.com/gogo/protobuf@v1.3.0/gogoproto/gogo.proto then the only other choice is to
-// have a more relative import and pass the right import path to protoc. I don't like it
-// but its necessary.
-import "gogoproto/gogo.proto";
 
-import "proto/pbcommongogo/common.proto";
+import "proto/pbcommon/common.proto";
 import "proto/pbacl/acl.proto";
-
-option (gogoproto.goproto_unkeyed_all) = false;
-option (gogoproto.goproto_unrecognized_all) = false;
-option (gogoproto.goproto_getters_all) = false;
-option (gogoproto.goproto_sizecache_all) = false;
 
 // TODO (grpc) grpc isn't ready yet for our general usage. Once it is we can enable this service
 // service Namespaces {
@@ -36,18 +25,15 @@ option (gogoproto.goproto_sizecache_all) = false;
 // Write method. It is used to both create or update a Namespace.
 message NamespaceWriteRequest {
    // Namespace definition
-   Namespace Namespace = 1
-      [(gogoproto.nullable) = false];
+   Namespace Namespace = 1;
 
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   commongogo.TargetDatacenter TargetDatacenter = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.TargetDatacenter TargetDatacenter = 2;
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   commongogo.WriteRequest WriteRequest = 3
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.WriteRequest WriteRequest = 3;
 }
 
 // NamespaceReadRequest is the RPC request struct to be passed to the
@@ -59,13 +45,11 @@ message NamespaceReadRequest {
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. Read requests unlike write requests can be
    // serviced by any datacenter.
-   commongogo.TargetDatacenter TargetDatacenter = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.TargetDatacenter TargetDatacenter = 2;
 
    // QueryOptions is a container for common options to "read" RPC
    // requests.
-   commongogo.QueryOptions QueryOptions = 3
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.QueryOptions QueryOptions = 3;
 
    // Partition which contains the Namespace.
    string Partition = 4;
@@ -79,13 +63,11 @@ message NamespaceDeleteRequest {
 
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   commongogo.TargetDatacenter TargetDatacenter = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.TargetDatacenter TargetDatacenter = 2;
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   commongogo.WriteRequest WriteRequest = 3
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.WriteRequest WriteRequest = 3;
 
    // Partition which contains the Namespace.
    string Partition = 4;
@@ -94,10 +76,8 @@ message NamespaceDeleteRequest {
 // NamespaceListRequest is the RPC request struct to be passed to the
 // List method.
 message NamespaceListRequest {
-   commongogo.TargetDatacenter TargetDatacenter = 1
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
-   commongogo.QueryOptions QueryOptions = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.TargetDatacenter TargetDatacenter = 1;
+   common.QueryOptions QueryOptions = 2;
 
    // Partition which contains the Namespace.
    string Partition = 3;
@@ -109,11 +89,10 @@ message NamespaceListRequest {
 message NamespaceResponse {
    // Namespace is the defintion of the Namespace.
    Namespace Namespace = 1;
-   
+
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   commongogo.QueryMeta QueryMeta = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.QueryMeta QueryMeta = 2;
 }
 
 // NamespacesResponse is the multi-namespace form of NamespaceResponse.
@@ -124,30 +103,26 @@ message NamespacesResponse {
 
    // QueryMeta is a container for information about how the query
    // was serviced including the a Raft index, staleness etc.
-   commongogo.QueryMeta QueryMeta = 2
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.QueryMeta QueryMeta = 2;
 }
 
 message NamespaceDeletionStatusUpdate {
    // Name is the namespace name this update is for
    string Name = 1;
-   
+
    // UpdatedDatacenter is the datacenter name that this update is for.
    string UpdatedDatacenter = 2;
-   
+
    // Status is the deletion status for this datacenter
-   NamespaceDatacenterDeletionStatus Status = 3
-      [(gogoproto.nullable) = false];
-   
+   NamespaceDatacenterDeletionStatus Status = 3;
+
    // TargetDatacenter represents the datacenter where the RPC should
    // be performed. It should always be set to the Primary Datacenter.
-   commongogo.TargetDatacenter TargetDatacenter = 4
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.TargetDatacenter TargetDatacenter = 4;
 
    // WriteRequest is basically a container for the Token which
    // we implemented some interfaces on to enable RPC routing.
-   commongogo.WriteRequest WriteRequest = 5
-      [(gogoproto.nullable) = false, (gogoproto.embed) = true];
+   common.WriteRequest WriteRequest = 5;
 
    // Partition which contains the Namespace.
    string Partition = 6;
@@ -187,16 +162,15 @@ message NamespaceRaftDeleteRequest {
 message NamespaceRaftDeletionStatusUpdate {
    // Name is the namespace name this update is for
    string Name = 1;
-   
+
    // Partition which contains the Namespace.
    string Partition = 4;
-   
+
    // UpdatedDatacenter is the datacenter name that this update is for.
    string UpdatedDatacenter = 2;
-   
+
    // Status is the deletion status for this datacenter
-   NamespaceDatacenterDeletionStatus Status = 3
-      [(gogoproto.nullable) = false];
+   NamespaceDatacenterDeletionStatus Status = 3;
 }
 
 // Namespace is the definition of a Namespace
@@ -214,35 +188,34 @@ message Namespace {
    // own struct so that we can add more to it in the future.
    // This is nullable so that we can omit if empty when encoding in JSON
    NamespaceACLConfig ACLs = 3;
-   
+
    // Meta is a mapping of some string value to any other string value
    map<string, string> Meta = 4;
 
    // DeletedAt is the time when the Namespace was marked for deletion
    // This is nullable so that we can omit if empty when encoding in JSON
-   google.protobuf.Timestamp DeletedAt = 5 [(gogoproto.stdtime) = true];
+   google.protobuf.Timestamp DeletedAt = 5;
 
    // Partition which contains the Namespace.
    string Partition = 8;
 
    // CreateIndex is the Raft index at which the Namespace was created
-   uint64 CreateIndex = 6
-      [(gogoproto.moretags) = "bexpr:\"-\""];
-      
+	// @gotags: bexpr:"-"
+   uint64 CreateIndex = 6;
+
    // ModifyIndex is the latest Raft index at which the Namespace was modified.
-   uint64 ModifyIndex = 7
-      [(gogoproto.moretags) = "bexpr:\"-\""];
+	// @gotags: bexpr:"-"
+   uint64 ModifyIndex = 7;
 }
 
 message NamespaceDeletionStatus {
    // Name is the name of the Namespace being deleted.
    string Name = 1;
-   
+
    // DeletedAt is the time when the Namespace was marked for deletion
    // This is nullable so that we can omit if empty when encoding in JSON
-   google.protobuf.Timestamp DeletedAt = 2
-      [(gogoproto.stdtime) = true];
-   
+   google.protobuf.Timestamp DeletedAt = 2;
+
    // Statuses is a map of datacenter name to deletion status for that
    // datacenter.
    map<string, NamespaceDatacenterDeletionStatus> Statuses = 3;
@@ -251,18 +224,18 @@ message NamespaceDeletionStatus {
    string Partition = 6;
 
    // CreateIndex is the Raft index at which the Namespace was created
-   uint64 CreateIndex = 4
-      [(gogoproto.moretags) = "bexpr:\"-\""];
-      
+	// @gotags: bexpr:"-"
+   uint64 CreateIndex = 4;
+
    // ModifyIndex is the latest Raft index at which the Namespace was modified.
-   uint64 ModifyIndex = 5
-      [(gogoproto.moretags) = "bexpr:\"-\""];
+	// @gotags: bexpr:"-"
+   uint64 ModifyIndex = 5;
 }
 
 message NamespaceDatacenterDeletionStatus {
    // Complete indicates where the deletion is finished
    bool Complete = 1;
-   
+
    // NOTE: This is its own message to leave the possibility open of
    // reporting deletion progress not just total completion.
 }
@@ -271,11 +244,9 @@ message NamespaceDatacenterDeletionStatus {
 message NamespaceACLConfig {
    // PolicyDefaults is the list of policies that should be used for the parent authorizer
    // of all tokens in the associated namespace.
-   repeated acl.ACLLink PolicyDefaults = 1
-      [(gogoproto.nullable) = false];
+   repeated acl.ACLLink PolicyDefaults = 1;
 
    // RoleDefaults is the list of roles that should be used for the parent authorizer
    // of all tokens in the associated namespace.
-   repeated acl.ACLLink RoleDefaults = 2
-      [(gogoproto.nullable) = false];
+   repeated acl.ACLLink RoleDefaults = 2;
 }

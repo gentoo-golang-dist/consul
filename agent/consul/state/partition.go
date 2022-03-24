@@ -134,11 +134,11 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.Partition
 
 			// If this partition is being deleted, mark any namespaces within the partition for deletion as well.
 			for _, ns := range namespaces {
-				if ns.DeletedAt == nil || ns.DeletedAt.IsZero() {
+				if ns.IsActive() {
 					var deletedNs pbnamespace.Namespace
 					deletedNs = *ns
 					deletedAt := structs.TimeFromProto(partition.DeletedAt)
-					deletedNs.DeletedAt = &deletedAt
+					deletedNs.DeletedAt = structs.TimeToProto(deletedAt)
 					if err := namespaceWriteTxn(tx, idx, &deletedNs, false); err != nil {
 						return fmt.Errorf("failed deleting namespace within partition: %v", err)
 					}

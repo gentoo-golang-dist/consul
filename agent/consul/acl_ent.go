@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sentinel"
@@ -384,17 +384,18 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.Enterprise
 		partition = entMeta.PartitionOrDefault()
 		id        = namespaceIdentityID(namespace, partition)
 	)
+
 	req := pbnamespace.NamespaceReadRequest{
 		Name:             namespace,
 		Partition:        partition,
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: r.backend.ACLDatacenter()},
-		QueryOptions:     pbcommongogo.QueryOptions{Token: token},
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: r.backend.ACLDatacenter()},
+		QueryOptions:     &pbcommon.QueryOptions{Token: token},
 	}
 
 	var resp pbnamespace.NamespaceResponse
 	err := r.backend.RPC("Namespace.Read", &req, &resp)
 	if err == nil {
-		if resp.Namespace == nil || (resp.Namespace.DeletedAt != nil && !resp.Namespace.DeletedAt.IsZero()) {
+		if resp.Namespace == nil || !resp.Namespace.IsActive() {
 			r.cache.PutIdentity(id, nil)
 			return nil, NamespaceNotFoundError{Name: namespace, Partition: partition}
 		} else {

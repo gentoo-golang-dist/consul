@@ -9,9 +9,10 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -41,22 +42,30 @@ func (s *HTTPHandlers) NamespaceCRUD(resp http.ResponseWriter, req *http.Request
 }
 
 func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	var args pbnamespace.NamespaceListRequest
-	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
+	args := pbnamespace.NamespaceListRequest{
+		TargetDatacenter: &pbcommon.TargetDatacenter{},
+		QueryOptions:     &pbcommon.QueryOptions{},
+	}
+	queryOptions := &structs.QueryOptions{}
+	pbcommon.QueryOptionsToStructs(args.QueryOptions, queryOptions)
+	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, queryOptions); done {
 		return nil, nil
 	}
+	pbcommon.QueryOptionsFromStructs(queryOptions, args.QueryOptions)
 	var entMeta structs.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
 
-	if args.Datacenter == "" {
-		args.Datacenter = s.agent.config.Datacenter
+	if args.TargetDatacenter.Datacenter == "" {
+		args.TargetDatacenter.Datacenter = s.agent.config.Datacenter
 	}
 
-	var out pbnamespace.NamespacesResponse
-	defer setMetaProtobufGogo(resp, &out.QueryMeta)
+	out := pbnamespace.NamespacesResponse{
+		QueryMeta: &pbcommon.QueryMeta{},
+	}
+	defer setMetaProtobuf(resp, out.QueryMeta)
 	if err := s.agent.RPC("Namespace.List", &args, &out); err != nil {
 		return nil, err
 	}
@@ -70,10 +79,10 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	for _, ns := range out.Namespaces {
 		if ns.ACLs != nil {
 			if ns.ACLs.PolicyDefaults == nil {
-				ns.ACLs.PolicyDefaults = make([]pbacl.ACLLink, 0)
+				ns.ACLs.PolicyDefaults = make([]*pbacl.ACLLink, 0)
 			}
 			if ns.ACLs.RoleDefaults == nil {
-				ns.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
+				ns.ACLs.RoleDefaults = make([]*pbacl.ACLLink, 0)
 			}
 		}
 	}
@@ -87,19 +96,27 @@ func (s *HTTPHandlers) NamespaceCreate(resp http.ResponseWriter, req *http.Reque
 
 func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceReadRequest{
-		Name: name,
+		Name:             name,
+		TargetDatacenter: &pbcommon.TargetDatacenter{},
+		QueryOptions:     &pbcommon.QueryOptions{},
 	}
-	if done := s.parse(resp, req, &args.Datacenter, &args.QueryOptions); done {
+	queryOptions := &structs.QueryOptions{}
+	pbcommon.QueryOptionsToStructs(args.QueryOptions, queryOptions)
+	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, queryOptions); done {
 		return nil, nil
 	}
+	pbcommon.QueryOptionsFromStructs(queryOptions, args.QueryOptions)
 	var entMeta structs.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
 	args.Partition = entMeta.Partition
 
-	var out pbnamespace.NamespaceResponse
-	defer setMetaProtobufGogo(resp, &out.QueryMeta)
+	out := pbnamespace.NamespaceResponse{
+		Namespace: &pbnamespace.Namespace{},
+		QueryMeta: &pbcommon.QueryMeta{},
+	}
+	defer setMetaProtobuf(resp, out.QueryMeta)
 
 	if err := s.agent.RPC("Namespace.Read", &args, &out); err != nil {
 		return nil, err
@@ -111,34 +128,39 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 
 	if out.Namespace.ACLs != nil {
 		if out.Namespace.ACLs.PolicyDefaults == nil {
-			out.Namespace.ACLs.PolicyDefaults = make([]pbacl.ACLLink, 0)
+			out.Namespace.ACLs.PolicyDefaults = make([]*pbacl.ACLLink, 0)
 		}
 		if out.Namespace.ACLs.RoleDefaults == nil {
-			out.Namespace.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
+			out.Namespace.ACLs.RoleDefaults = make([]*pbacl.ACLLink, 0)
 		}
 	}
 
-	return out.Namespace, nil
+	return out.Namespace.ToAPI(), nil
 }
 
 func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceWriteRequest{
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		WriteRequest:     &pbcommon.WriteRequest{},
+		Namespace:        &pbnamespace.Namespace{},
 	}
-	s.parseToken(req, &args.Token)
-	var entMeta structs.EnterpriseMeta
-	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
-		return nil, err
-	}
-	args.Namespace.Partition = entMeta.Partition
+	s.parseToken(req, &args.WriteRequest.Token)
 
 	if req.Body == nil {
 		return nil, BadRequestError{Reason: "The Namespace definition must be provided in the body"}
 	}
 
-	if err := lib.DecodeJSON(req.Body, &args.Namespace); err != nil {
+	apiNamespace := &api.Namespace{}
+	if err := lib.DecodeJSON(req.Body, apiNamespace); err != nil {
 		return nil, BadRequestError{Reason: fmt.Sprintf("Namespace decoding failed: %v", err)}
 	}
+	args.Namespace = pbnamespace.NamespaceFromAPI(apiNamespace)
+
+	var entMeta structs.EnterpriseMeta
+	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
+		return nil, err
+	}
+	args.Namespace.Partition = entMeta.Partition
 
 	if name != "" {
 		if args.Namespace.Name == "" {
@@ -151,29 +173,32 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 		return nil, BadRequestError{Reason: "Namespace name is required in the payload when creating a new namespace."}
 	}
 
-	var out pbnamespace.Namespace
+	out := &pbnamespace.Namespace{
+		ACLs: &pbnamespace.NamespaceACLConfig{},
+	}
 	if err := s.agent.RPC("Namespace.Write", &args, &out); err != nil {
 		return nil, err
 	}
 
 	if out.ACLs != nil {
 		if out.ACLs.PolicyDefaults == nil {
-			out.ACLs.PolicyDefaults = make([]pbacl.ACLLink, 0)
+			out.ACLs.PolicyDefaults = make([]*pbacl.ACLLink, 0)
 		}
 		if out.ACLs.RoleDefaults == nil {
-			out.ACLs.RoleDefaults = make([]pbacl.ACLLink, 0)
+			out.ACLs.RoleDefaults = make([]*pbacl.ACLLink, 0)
 		}
 	}
 
-	return &out, nil
+	return out.ToAPI(), nil
 }
 
 func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbnamespace.NamespaceDeleteRequest{
 		Name:             name,
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: s.agent.config.Datacenter},
+		WriteRequest:     &pbcommon.WriteRequest{},
 	}
-	s.parseToken(req, &args.Token)
+	s.parseToken(req, &args.WriteRequest.Token)
 	var entMeta structs.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
@@ -186,10 +211,4 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 	}
 
 	return nil, nil
-}
-
-func setMetaProtobufGogo(resp http.ResponseWriter, queryMeta *pbcommongogo.QueryMeta) {
-	qm := new(structs.QueryMeta)
-	pbcommongogo.QueryMetaToStructs(queryMeta, qm)
-	setMeta(resp, qm)
 }

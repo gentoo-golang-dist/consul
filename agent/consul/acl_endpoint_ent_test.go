@@ -25,7 +25,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
 	"github.com/hashicorp/consul/proto/pbacl"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
@@ -66,16 +66,16 @@ func upsertTestCustomizedNamespace(codec rpc.ClientCodec, secret, datacenter, na
 
 func upsertTestCustomizedNamespaceInPartition(codec rpc.ClientCodec, secret, datacenter, name string, partition string, modify func(*pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
 	req := pbnamespace.NamespaceWriteRequest{
-		Namespace: pbnamespace.Namespace{
+		Namespace: &pbnamespace.Namespace{
 			Name:      name,
 			Partition: partition,
 		},
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     pbcommongogo.WriteRequest{Token: secret},
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     &pbcommon.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
-		modify(&req.Namespace)
+		modify(req.Namespace)
 	}
 
 	var out pbnamespace.Namespace
@@ -5852,7 +5852,7 @@ func TestACLEndpoint_Enterprise_PolicyResolve(t *testing.T) {
 
 	_, err = upsertTestCustomizedNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
 		ns.ACLs = &pbnamespace.NamespaceACLConfig{
-			PolicyDefaults: []pbacl.ACLLink{
+			PolicyDefaults: []*pbacl.ACLLink{
 				{ID: policy.ID},
 			},
 		}
@@ -5914,7 +5914,7 @@ func TestACLEndpoint_Enterprise_RoleResolve(t *testing.T) {
 
 	_, err = upsertTestCustomizedNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", func(ns *pbnamespace.Namespace) {
 		ns.ACLs = &pbnamespace.NamespaceACLConfig{
-			RoleDefaults: []pbacl.ACLLink{
+			RoleDefaults: []*pbacl.ACLLink{
 				{ID: role.ID},
 			},
 		}

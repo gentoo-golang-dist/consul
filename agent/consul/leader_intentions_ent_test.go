@@ -41,7 +41,7 @@ func testLeader_LegacyIntentionMigrationHookEnterprise(t *testing.T, srv *Server
 			Namespaces: []*pbnamespace.Namespace{
 				{
 					Name:      "dying",
-					DeletedAt: timePointer(time.Now().UTC()),
+					DeletedAt: structs.TimeToProto(time.Now().UTC()),
 				},
 			},
 		})

@@ -430,8 +430,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, namespaces, 2)
 		for _, ns := range namespaces {
-
-			require.Equal(t, ns.DeletedAt.UTC(), deletedAt.UTC())
+			require.Equal(t, ns.DeletedAt, structs.TimeToProto(deletedAt.UTC()))
 		}
 	})
 }

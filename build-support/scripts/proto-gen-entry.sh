@@ -2,7 +2,13 @@
 
 FILENAME=$3
 echo $PWD
-if [[ "$FILENAME" =~ .*pbcommon/.* ]]; then
+if [[ "$FILENAME" =~ .*pbacl/.* ]]; then
+    echo "$FILENAME no gogo"
+    ./build-support/scripts/proto-gen-no-gogo.sh $1 $2 $3
+elif [[ "$FILENAME" =~ .*pbnamespace/.* ]]; then
+    echo "$FILENAME no gogo"
+    ./build-support/scripts/proto-gen-no-gogo.sh $1 $2 $3
+elif [[ "$FILENAME" =~ .*pbcommon/.* ]]; then
     echo "$FILENAME no gogo"
     ./build-support/scripts/proto-gen-no-gogo.sh $1 $2 $3
 elif [[ "$FILENAME" =~ .*pbconnect/.* ]]; then

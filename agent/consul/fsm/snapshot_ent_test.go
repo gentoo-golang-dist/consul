@@ -192,11 +192,11 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	now := time.Now()
 	require.NoError(t, fsm.state.NamespaceWrite(27, &pbnamespace.Namespace{
 		Name:      "foo",
-		DeletedAt: &now,
+		DeletedAt: structs.TimeToProto(now),
 	}, true))
 	require.NoError(t, fsm.state.NamespaceWrite(27, &pbnamespace.Namespace{
 		Name:      "bar",
-		DeletedAt: &now,
+		DeletedAt: structs.TimeToProto(now),
 	}, true))
 
 	// actually delete the "bar" namespace"
