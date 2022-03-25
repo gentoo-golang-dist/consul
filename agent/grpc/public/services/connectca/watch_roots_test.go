@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/hashicorp/go-hclog"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/grpc/public"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
@@ -41,10 +41,7 @@ func TestWatchRoots_Success(t *testing.T) {
 	aclResolver.On("ResolveTokenAndDefaultMeta", testACLToken, mock.Anything, mock.Anything).
 		Return(testAuthorizer(t), nil)
 
-	ctx := metadata.AppendToOutgoingContext(
-		context.Background(),
-		metadataKeyACLToken, testACLToken,
-	)
+	ctx := public.ContextWithToken(context.Background(), testACLToken)
 
 	server := NewServer(Config{
 		Store:       store,
@@ -90,10 +87,7 @@ func TestWatchRoots_InvalidACLToken(t *testing.T) {
 	aclResolver.On("ResolveTokenAndDefaultMeta", mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, acl.ErrNotFound)
 
-	ctx := metadata.AppendToOutgoingContext(
-		context.Background(),
-		metadataKeyACLToken, testACLToken,
-	)
+	ctx := public.ContextWithToken(context.Background(), testACLToken)
 
 	server := NewServer(Config{
 		Store:       store,
@@ -129,10 +123,7 @@ func TestWatchRoots_ACLTokenInvalidated(t *testing.T) {
 	aclResolver.On("ResolveTokenAndDefaultMeta", testACLToken, mock.Anything, mock.Anything).
 		Return(testAuthorizer(t), nil).Twice()
 
-	ctx := metadata.AppendToOutgoingContext(
-		context.Background(),
-		metadataKeyACLToken, testACLToken,
-	)
+	ctx := public.ContextWithToken(context.Background(), testACLToken)
 
 	server := NewServer(Config{
 		Store:       store,

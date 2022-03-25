@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/consul/stream"
+	"github.com/hashicorp/consul/agent/grpc/public"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
@@ -44,7 +45,7 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 		return status.Error(codes.FailedPrecondition, "Connect CA is not yet initialized")
 	}
 
-	token := getACLToken(serverStream.Context())
+	token := public.TokenFromContext(serverStream.Context())
 
 	// Serve the roots from an EventPublisher subscription. If the subscription is
 	// closed due to an ACL change, we'll attempt to re-authorize and resume it to
