@@ -6,6 +6,7 @@ package acl
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // These error constants define the standard ACL error types. The values
@@ -36,10 +37,15 @@ func NewResourceDescriptor(name string, ctx *AuthorizerContext) ResourceDescript
 	}
 }
 
+// Generates message in form : "web" in partition "default", namespace "default"
 func (od *ResourceDescriptor) ToString() string {
-	if od.Partition != "" && od.Namespace != "" {
-		return fmt.Sprintf("%s/%s/%s", od.Partition, od.Namespace, od.Name)
-	} else {
-		return od.Name
+	var message strings.Builder
+	fmt.Fprintf(&message, "%q", od.Name)
+	if od.Partition != "" {
+		fmt.Fprintf(&message, " in partition %q", od.Partition)
 	}
+	if od.Namespace != "" {
+		fmt.Fprintf(&message, " in namespace %q", od.Namespace)
+	}
+	return message.String()
 }
