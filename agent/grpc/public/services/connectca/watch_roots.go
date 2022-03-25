@@ -19,6 +19,9 @@ import (
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
+// WatchRoots provides a stream on which you can receive the list of active
+// Connect CA roots. Current roots are sent immediately at the start of the
+// stream, and new lists will be sent whenever the roots are rotated.
 func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCAService_WatchRootsServer) error {
 	// Tag logs with a unique identifier to ease debugging. In the future this
 	// should probably be an Open Telemetry trace ID.
@@ -154,7 +157,7 @@ func eventToResponse(cfg *structs.CAConfiguration, event stream.Event) (*pbconne
 			ID:                root.ID,
 			Name:              root.Name,
 			SerialNumber:      root.SerialNumber,
-			SigningKeyID:      root.SigningKeyID,
+			SigningKeyId:      root.SigningKeyID,
 			RootCert:          root.RootCert,
 			IntermediateCerts: root.IntermediateCerts,
 			Active:            root.Active,
@@ -164,7 +167,7 @@ func eventToResponse(cfg *structs.CAConfiguration, event stream.Event) (*pbconne
 
 	return &pbconnectca.WatchRootsResponse{
 		TrustDomain:  connect.SpiffeIDSigningForCluster(cfg.ClusterID).Host(),
-		ActiveRootID: active,
+		ActiveRootId: active,
 		Roots:        roots,
 	}, nil
 }
