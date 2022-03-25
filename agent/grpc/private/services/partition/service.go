@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
-	"github.com/gogo/protobuf/types"
+	"github.com/golang/protobuf/ptypes/empty"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"google.golang.org/grpc"
@@ -18,7 +18,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -103,7 +103,7 @@ func (s *Service) Read(
 	// all partition names are case-insensitive so coerce to lower case
 	partitionName := strings.ToLower(req.Name)
 
-	authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token())
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (s *Service) Write(
 	// ensure all Partition names are lower case
 	req.Partition.Name = strings.ToLower(req.Partition.Name)
 
-	authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token())
 
 	if err != nil {
 		return nil, err
@@ -173,7 +173,7 @@ func (s *Service) Write(
 		return nil, err
 	}
 
-	if req.Partition.DeletedAt != nil && !req.Partition.DeletedAt.IsZero() {
+	if !req.Partition.IsActive() {
 		return nil, fmt.Errorf("Cannot set the DeletedAt attribute on partition %q - use Partition.Delete", req.Partition.Name)
 	}
 
@@ -184,13 +184,13 @@ func (s *Service) Write(
 
 	if existing != nil {
 		// ensure we aren't writing to a deleted partition that is being cleaned up
-		if existing.DeletedAt != nil && !existing.DeletedAt.IsZero() {
+		if !existing.IsActive() {
 			return nil, fmt.Errorf("Partition %q has been marked for deletion and cannot be recreated until the deletion has finished.", req.Partition.Name)
 		}
 	}
 
 	// TODO: separate types for Raft operations?
-	req.WriteRequest = pbcommongogo.WriteRequest{} // remove request data
+	req.WriteRequest = &pbcommon.WriteRequest{} // remove request data
 	err = s.Backend.Apply().Write(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to apply Partition write request: %v", err)
@@ -206,7 +206,7 @@ func (s *Service) Write(
 func (s *Service) Delete(
 	ctx context.Context,
 	req *pbpartition.PartitionDeleteRequest,
-) (*types.Empty, error) {
+) (*empty.Empty, error) {
 	if err := s.Backend.FeatureCheck(license.FeatureAdminPartitions); err != nil {
 		return nil, err
 	}
@@ -220,12 +220,12 @@ func (s *Service) Delete(
 		return err
 	})
 	if handled || err != nil {
-		return &types.Empty{}, err
+		return &empty.Empty{}, err
 	}
 
 	defer metrics.MeasureSince([]string{"partition", "delete"}, time.Now())
 
-	authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token())
 	if err != nil {
 		return nil, err
 	}
@@ -242,9 +242,9 @@ func (s *Service) Delete(
 	if err != nil {
 		return nil, err
 	}
-	if existing == nil || (existing.DeletedAt != nil && !existing.DeletedAt.IsZero()) {
+	if existing == nil || !existing.IsActive() {
 		// return early when the Partition doesn't exist or is already marked for deletion.
-		return &types.Empty{}, nil
+		return &empty.Empty{}, nil
 	}
 
 	deletionTime := time.Now().UTC()
@@ -253,15 +253,15 @@ func (s *Service) Delete(
 	// once all the partition's associated data has been removed. The Raft leader
 	// will perform this and when done will raftApply the delete request.
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name:      req.Name,
-			DeletedAt: &deletionTime,
+			DeletedAt: structs.TimeToProto(deletionTime),
 		},
 	}
 
 	// TODO: separate types for Raft operations?
 	err = s.Backend.Apply().Write(&writeReq)
-	return &types.Empty{}, err
+	return &empty.Empty{}, err
 }
 
 func (s *Service) List(
@@ -283,7 +283,7 @@ func (s *Service) List(
 
 	defer metrics.MeasureSince([]string{"partition", "list"}, time.Now())
 
-	authz, err := s.Backend.ResolveToken(req.Token)
+	authz, err := s.Backend.ResolveToken(req.Token())
 	if err != nil {
 		return nil, err
 	}

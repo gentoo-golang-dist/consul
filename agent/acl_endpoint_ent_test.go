@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -163,12 +164,12 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 
 func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, name string, modify func(ns *pbpartition.Partition)) (*pbpartition.Partition, error) {
 	arg := pbpartition.PartitionWriteRequest{
-		Partition:    pbpartition.Partition{Name: name},
-		WriteRequest: pbcommongogo.WriteRequest{Token: secret},
+		Partition:    &pbpartition.Partition{Name: name},
+		WriteRequest: &pbcommon.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
-		modify(&arg.Partition)
+		modify(arg.Partition)
 	}
 
 	var out *pbpartition.Partition

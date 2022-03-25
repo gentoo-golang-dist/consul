@@ -194,7 +194,7 @@ func TestHTTP_Partition_Read(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "foo",
 		},
 	}
@@ -250,7 +250,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "foo",
 		},
 	}
@@ -258,7 +258,7 @@ func TestHTTP_Partition_List(t *testing.T) {
 	require.NoError(t, err)
 
 	writeReq = pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "bar",
 		},
 	}
@@ -305,7 +305,7 @@ func TestHTTP_Partition_Delete(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "foo",
 		},
 	}

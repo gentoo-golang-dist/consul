@@ -17,6 +17,9 @@ elif [[ "$FILENAME" =~ .*pbautoconf/.* ]]; then
 elif [[ "$FILENAME" =~ .*pbservice/.* ]]; then
     echo "$FILENAME no gogo"
         ./build-support/scripts/proto-gen-no-gogo.sh $1 $2 $3
+elif [[ "$FILENAME" =~ .*pbpartition/.* ]]; then
+    echo "$FILENAME no gogo"
+        ./build-support/scripts/proto-gen-no-gogo.sh $1 $2 $3
 elif [[ "$FILENAME" =~ .*pbsubscribe/.* ]]; then
     echo "$FILENAME no gogo"
         ./build-support/scripts/proto-gen-no-gogo.sh $1 $2 $3

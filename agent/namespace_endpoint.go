@@ -56,7 +56,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	}
 
 	var out pbnamespace.NamespacesResponse
-	defer setMeta(resp, &out.QueryMeta)
+	defer setMetaProtobufGogo(resp, &out.QueryMeta)
 	if err := s.agent.RPC("Namespace.List", &args, &out); err != nil {
 		return nil, err
 	}
@@ -99,7 +99,8 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	args.Partition = entMeta.Partition
 
 	var out pbnamespace.NamespaceResponse
-	defer setMeta(resp, &out.QueryMeta)
+	defer setMetaProtobufGogo(resp, &out.QueryMeta)
+
 	if err := s.agent.RPC("Namespace.Read", &args, &out); err != nil {
 		return nil, err
 	}
@@ -185,4 +186,10 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 	}
 
 	return nil, nil
+}
+
+func setMetaProtobufGogo(resp http.ResponseWriter, queryMeta *pbcommongogo.QueryMeta) {
+	qm := new(structs.QueryMeta)
+	pbcommongogo.QueryMetaToStructs(queryMeta, qm)
+	setMeta(resp, qm)
 }

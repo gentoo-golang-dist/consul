@@ -13,7 +13,7 @@ import (
 	gogrpc "google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/agent/pool"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -47,7 +47,7 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 
 	// PartitionWriteRequest should fail when in dc2
 	req := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name:        "foo",
 			Description: "test partition",
 		},
@@ -58,11 +58,11 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 
 	// PartitionWriteRequest should fail when forwarded to dc1 because partitions can't work with federation.
 	req = pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name:        "foo",
 			Description: "test partition",
 		},
-		TargetDatacenter: pbcommongogo.TargetDatacenter{
+		TargetDatacenter: &pbcommon.TargetDatacenter{
 			Datacenter: "dc1",
 		},
 	}
@@ -116,7 +116,7 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 	runStep(t, "forward a write", func(t *testing.T) {
 		// Do the grpc Write call to server2
 		req := pbpartition.PartitionWriteRequest{
-			Partition: pbpartition.Partition{
+			Partition: &pbpartition.Partition{
 				Name:        "foo",
 				Description: "test partition",
 			},

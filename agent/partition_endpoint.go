@@ -8,7 +8,10 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
@@ -39,16 +42,20 @@ func (s *HTTPHandlers) PartitionCRUD(resp http.ResponseWriter, req *http.Request
 }
 
 func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	var args pbpartition.PartitionListRequest
-	s.parseToken(req, &args.Token)
-	s.parseDC(req, &args.Datacenter)
-	parseConsistencyReadRequest(resp, req, &args.ReadRequest)
+	args := pbpartition.PartitionListRequest{
+		TargetDatacenter: &pbcommon.TargetDatacenter{},
+		ReadRequest:      &pbcommon.ReadRequest{},
+	}
+	s.parseToken(req, &args.ReadRequest.Token)
+	s.parseDC(req, &args.TargetDatacenter.Datacenter)
+	parseConsistencyReadRequest(resp, req, args.ReadRequest)
 
 	listResp, err := s.agent.rpcClientPartitions.List(req.Context(), &args)
 	if err != nil {
 		return nil, err
 	}
-	setMeta(resp, &listResp.QueryMeta)
+
+	setMetaProtobuf(resp, listResp.QueryMeta)
 
 	return listResp.ToAPI(), nil
 }
@@ -59,17 +66,20 @@ func (s *HTTPHandlers) PartitionCreate(resp http.ResponseWriter, req *http.Reque
 
 func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbpartition.PartitionReadRequest{
-		Name: name,
+		Name:             name,
+		ReadRequest:      &pbcommon.ReadRequest{},
+		TargetDatacenter: &pbcommon.TargetDatacenter{},
 	}
-	s.parseToken(req, &args.Token)
-	s.parseDC(req, &args.Datacenter)
-	parseConsistencyReadRequest(resp, req, &args.ReadRequest)
+	s.parseToken(req, &args.ReadRequest.Token)
+	s.parseDC(req, &args.TargetDatacenter.Datacenter)
+	parseConsistencyReadRequest(resp, req, args.ReadRequest)
 
 	readResp, err := s.agent.rpcClientPartitions.Read(req.Context(), &args)
 	if err != nil {
 		return nil, err
 	}
-	setMeta(resp, &readResp.QueryMeta)
+
+	setMetaProtobuf(resp, readResp.QueryMeta)
 
 	if readResp.Partition == nil {
 		return nil, NotFoundError{Reason: fmt.Sprintf("Partition not found for %q", args.Name)}
@@ -79,17 +89,22 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 }
 
 func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
-	var args pbpartition.PartitionWriteRequest
-	s.parseToken(req, &args.Token)
-	s.parseDC(req, &args.Datacenter)
+	args := pbpartition.PartitionWriteRequest{
+		TargetDatacenter: &pbcommon.TargetDatacenter{},
+		WriteRequest:     &pbcommon.WriteRequest{},
+	}
+	s.parseToken(req, &args.WriteRequest.Token)
+	s.parseDC(req, &args.TargetDatacenter.Datacenter)
 
 	if req.Body == nil {
 		return nil, BadRequestError{Reason: "The Partition definition must be provided in the body"}
 	}
 
-	if err := lib.DecodeJSON(req.Body, &args.Partition); err != nil {
+	apiPartition := &api.Partition{}
+	if err := lib.DecodeJSON(req.Body, apiPartition); err != nil {
 		return nil, BadRequestError{Reason: fmt.Sprintf("Partition decoding failed: %v", err)}
 	}
+	args.Partition = pbpartition.PartitionFromAPI(apiPartition)
 
 	if name != "" {
 		if args.Partition.Name == "" {
@@ -108,11 +123,20 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 
 func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error) {
 	args := pbpartition.PartitionDeleteRequest{
-		Name: name,
+		Name:             name,
+		WriteRequest:     &pbcommon.WriteRequest{},
+		TargetDatacenter: &pbcommon.TargetDatacenter{},
 	}
-	s.parseToken(req, &args.Token)
-	s.parseDC(req, &args.Datacenter)
+	s.parseToken(req, &args.WriteRequest.Token)
+	s.parseDC(req, &args.TargetDatacenter.Datacenter)
 
 	_, err := s.agent.rpcClientPartitions.Delete(req.Context(), &args)
 	return nil, err
+}
+
+// TODO Move this to a shared file once gogo is gone.
+func setMetaProtobuf(resp http.ResponseWriter, queryMeta *pbcommon.QueryMeta) {
+	qm := new(structs.QueryMeta)
+	pbcommon.QueryMetaToStructs(queryMeta, qm)
+	setMeta(resp, qm)
 }

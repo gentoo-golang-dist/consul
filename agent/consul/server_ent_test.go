@@ -18,7 +18,7 @@ import (
 	"github.com/hashicorp/serf/serf"
 
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -1074,8 +1074,8 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 			partitionClient := testPartitionClient(t, srv0)
 			for _, name := range partitionNames {
 				_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
-					Partition: pbpartition.Partition{Name: name},
-					WriteRequest: pbcommongogo.WriteRequest{
+					Partition: &pbpartition.Partition{Name: name},
+					WriteRequest: &pbcommon.WriteRequest{
 						Token: token,
 					},
 				})

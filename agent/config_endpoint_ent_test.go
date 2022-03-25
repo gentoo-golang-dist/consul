@@ -32,7 +32,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "part1",
 		},
 	}
@@ -290,7 +290,7 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "part1",
 		},
 	}
@@ -466,7 +466,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	writeReq := pbpartition.PartitionWriteRequest{
-		Partition: pbpartition.Partition{
+		Partition: &pbpartition.Partition{
 			Name: "part1",
 		},
 	}
