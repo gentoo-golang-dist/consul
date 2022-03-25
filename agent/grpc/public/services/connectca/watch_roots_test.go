@@ -58,7 +58,7 @@ func TestWatchRoots_Success(t *testing.T) {
 	// Expect an initial message containing current roots (provided by the snapshot).
 	roots := mustGetRoots(t, rspCh)
 	require.Equal(t, "cluster-id.consul", roots.TrustDomain)
-	require.Equal(t, rootA.ID, roots.ActiveRootID)
+	require.Equal(t, rootA.ID, roots.ActiveRootId)
 	require.Len(t, roots.Roots, 1)
 	require.Equal(t, rootA.ID, roots.Roots[0].ID)
 
@@ -70,7 +70,7 @@ func TestWatchRoots_Success(t *testing.T) {
 	// Expect another event containing the new roots.
 	roots = mustGetRoots(t, rspCh)
 	require.Equal(t, "cluster-id.consul", roots.TrustDomain)
-	require.Equal(t, rootB.ID, roots.ActiveRootID)
+	require.Equal(t, rootB.ID, roots.ActiveRootId)
 	require.Len(t, roots.Roots, 1)
 	require.Equal(t, rootB.ID, roots.Roots[0].ID)
 }

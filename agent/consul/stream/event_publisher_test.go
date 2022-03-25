@@ -153,11 +153,11 @@ func TestEventPublisher_ShutdownClosesSubscriptions(t *testing.T) {
 	publisher := NewEventPublisher(handlers, time.Second)
 	go publisher.Run(ctx)
 
-	sub1, err := publisher.Subscribe(&SubscribeRequest{Topic: intTopic(22)})
+	sub1, err := publisher.Subscribe(&SubscribeRequest{Topic: intTopic(22), Subject: SubjectNone})
 	require.NoError(t, err)
 	defer sub1.Unsubscribe()
 
-	sub2, err := publisher.Subscribe(&SubscribeRequest{Topic: intTopic(33)})
+	sub2, err := publisher.Subscribe(&SubscribeRequest{Topic: intTopic(33), Subject: SubjectNone})
 	require.NoError(t, err)
 	defer sub2.Unsubscribe()
 
