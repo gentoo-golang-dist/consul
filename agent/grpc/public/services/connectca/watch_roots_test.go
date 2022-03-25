@@ -8,22 +8,25 @@ import (
 	"time"
 
 	"github.com/gogo/protobuf/types"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-uuid"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
+const testACLToken = "acl-token"
+
 func TestWatchRoots_Success(t *testing.T) {
 	store := testStateStore(t)
-
-	server := NewServer(Config{
-		Store:  store,
-		Logger: hclog.NewNullLogger(),
-	})
 
 	// Set the initial roots and CA configuration.
 	rootA := connect.TestCA(t, nil)
@@ -33,9 +36,25 @@ func TestWatchRoots_Success(t *testing.T) {
 	err = store.CASetConfig(0, &structs.CAConfiguration{ClusterID: "cluster-id"})
 	require.NoError(t, err)
 
+	// Mock the ACL Resolver to return an authorizer with `service:write`.
+	aclResolver := &MockACLResolver{}
+	aclResolver.On("ResolveTokenAndDefaultMeta", testACLToken, mock.Anything, mock.Anything).
+		Return(testAuthorizer(t), nil)
+
+	ctx := metadata.AppendToOutgoingContext(
+		context.Background(),
+		metadataKeyACLToken, testACLToken,
+	)
+
+	server := NewServer(Config{
+		Store:       store,
+		Logger:      hclog.NewNullLogger(),
+		ACLResolver: aclResolver,
+	})
+
 	// Begin the stream.
 	client := testClient(t, server)
-	stream, err := client.WatchRoots(context.Background(), &types.Empty{})
+	stream, err := client.WatchRoots(ctx, &types.Empty{})
 	require.NoError(t, err)
 	rspCh := handleRootsStream(t, stream)
 
@@ -57,6 +76,110 @@ func TestWatchRoots_Success(t *testing.T) {
 	require.Equal(t, rootB.ID, roots.ActiveRootID)
 	require.Len(t, roots.Roots, 1)
 	require.Equal(t, rootB.ID, roots.Roots[0].ID)
+}
+
+func TestWatchRoots_InvalidACLToken(t *testing.T) {
+	store := testStateStore(t)
+
+	// Set the initial CA configuration.
+	err := store.CASetConfig(0, &structs.CAConfiguration{ClusterID: "cluster-id"})
+	require.NoError(t, err)
+
+	// Mock the ACL resolver to return ErrNotFound.
+	aclResolver := &MockACLResolver{}
+	aclResolver.On("ResolveTokenAndDefaultMeta", mock.Anything, mock.Anything, mock.Anything).
+		Return(nil, acl.ErrNotFound)
+
+	ctx := metadata.AppendToOutgoingContext(
+		context.Background(),
+		metadataKeyACLToken, testACLToken,
+	)
+
+	server := NewServer(Config{
+		Store:       store,
+		Logger:      hclog.NewNullLogger(),
+		ACLResolver: aclResolver,
+	})
+
+	// Start the stream.
+	client := testClient(t, server)
+	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	require.NoError(t, err)
+	rspCh := handleRootsStream(t, stream)
+
+	// Expect to get an Unauthenticated error immediately.
+	err = mustGetError(t, rspCh)
+	require.Equal(t, codes.Unauthenticated.String(), status.Code(err).String())
+}
+
+func TestWatchRoots_ACLTokenInvalidated(t *testing.T) {
+	store := testStateStore(t)
+
+	// Set the initial roots and CA configuration.
+	rootA := connect.TestCA(t, nil)
+	_, err := store.CARootSetCAS(1, 0, structs.CARoots{rootA})
+	require.NoError(t, err)
+
+	err = store.CASetConfig(2, &structs.CAConfiguration{ClusterID: "cluster-id"})
+	require.NoError(t, err)
+
+	// Mock the ACL Resolver to return an authorizer with `service:write` the
+	// first two times it is called (initial connect and first re-auth).
+	aclResolver := &MockACLResolver{}
+	aclResolver.On("ResolveTokenAndDefaultMeta", testACLToken, mock.Anything, mock.Anything).
+		Return(testAuthorizer(t), nil).Twice()
+
+	ctx := metadata.AppendToOutgoingContext(
+		context.Background(),
+		metadataKeyACLToken, testACLToken,
+	)
+
+	server := NewServer(Config{
+		Store:       store,
+		Logger:      hclog.NewNullLogger(),
+		ACLResolver: aclResolver,
+	})
+
+	// Start the stream.
+	client := testClient(t, server)
+	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	require.NoError(t, err)
+	rspCh := handleRootsStream(t, stream)
+
+	// Consume the initial response.
+	mustGetRoots(t, rspCh)
+
+	// Update the ACL token to cause the subscription to be force-closed.
+	accessorID, err := uuid.GenerateUUID()
+	require.NoError(t, err)
+	err = store.ACLTokenSet(1, &structs.ACLToken{
+		AccessorID: accessorID,
+		SecretID:   testACLToken,
+	})
+	require.NoError(t, err)
+
+	// Update the roots.
+	rootB := connect.TestCA(t, nil)
+	_, err = store.CARootSetCAS(3, 1, structs.CARoots{rootB})
+	require.NoError(t, err)
+
+	// Expect the stream to remain open and to receive the new roots.
+	mustGetRoots(t, rspCh)
+
+	// Simulate removing the `service:write` permission.
+	aclResolver.On("ResolveTokenAndDefaultMeta", testACLToken, mock.Anything, mock.Anything).
+		Return(acl.DenyAll(), nil)
+
+	// Update the ACL token to cause the subscription to be force-closed.
+	err = store.ACLTokenSet(1, &structs.ACLToken{
+		AccessorID: accessorID,
+		SecretID:   testACLToken,
+	})
+	require.NoError(t, err)
+
+	// Expect the stream to be terminated.
+	err = mustGetError(t, rspCh)
+	require.Equal(t, codes.PermissionDenied.String(), status.Code(err).String())
 }
 
 func mustGetRoots(t *testing.T, ch <-chan rootsOrError) *pbconnectca.WatchRootsResponse {

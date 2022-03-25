@@ -27,6 +27,7 @@ type StateStore interface {
 	CAConfig(memdb.WatchSet) (uint64, *structs.CAConfiguration, error)
 }
 
+//go:generate mockery -name ACLResolver -inpkg
 type ACLResolver interface {
 	ResolveTokenAndDefaultMeta(string, *structs.EnterpriseMeta, *acl.AuthorizerContext) (acl.Authorizer, error)
 }

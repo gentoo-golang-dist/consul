@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/agent/connect"
@@ -43,14 +44,49 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 		return status.Error(codes.FailedPrecondition, "Connect CA is not yet initialized")
 	}
 
+	token := getACLToken(serverStream.Context())
+
+	// Serve the roots from an EventPublisher subscription. If the subscription is
+	// closed due to an ACL change, we'll attempt to re-authorize and resume it to
+	// prevent unnecessarily terminating the stream.
+	var idx uint64
+	for {
+		var err error
+		idx, err = s.serveRoots(token, idx, serverStream, cfg, logger)
+		if errors.Is(err, stream.ErrSubForceClosed) {
+			logger.Trace("subscription force-closed due to an ACL change, will attempt to re-auth and resume")
+		} else {
+			return err
+		}
+	}
+}
+
+func (s *Server) serveRoots(
+	token string,
+	idx uint64,
+	serverStream pbconnectca.ConnectCAService_WatchRootsServer,
+	cfg *structs.CAConfiguration,
+	logger hclog.Logger,
+) (uint64, error) {
+	// Require the given ACL token to have `service:write` on any service.
+	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, nil, nil)
+	if err != nil {
+		return 0, status.Error(codes.Unauthenticated, err.Error())
+	}
+	if err := authz.ToAllowAuthorizer().ServiceWriteAnyAllowed(nil); err != nil {
+		return 0, status.Error(codes.PermissionDenied, err.Error())
+	}
+
 	// Start the subscription.
 	sub, err := s.Store.EventPublisher().Subscribe(&stream.SubscribeRequest{
 		Topic:   state.EventTopicCARoots,
 		Subject: stream.SubjectNone,
+		Token:   token,
+		Index:   idx,
 	})
 	if err != nil {
 		logger.Error("failed to subscribe to CA Roots events", "error", err)
-		return status.Error(codes.Internal, "failed to subscribe to CA Roots events")
+		return 0, status.Error(codes.Internal, "failed to subscribe to CA Roots events")
 	}
 	defer sub.Unsubscribe()
 
@@ -58,12 +94,22 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 		event, err := sub.Next(serverStream.Context())
 		switch {
 		case errors.Is(err, stream.ErrSubForceClosed):
-			logger.Trace("subscription force closed")
-			return status.Error(codes.Aborted, err.Error())
+			return idx, err
 		case err != nil:
 			logger.Error("failed to read next event", "error", err)
-			return status.Error(codes.Internal, err.Error())
+			return idx, status.Error(codes.Internal, err.Error())
 		}
+
+		// Note: this check isn't strictly necessary because the event publishing
+		// machinery will ensure the index increases monotonically, but it can be
+		// tricky to faithfully reproduce this in tests (e.g. the EventPublisher
+		// garbage collects topic buffers and snapshots aggressively when streams
+		// disconnect) so this avoids a bunch of confusing setup code.
+		if event.Index <= idx {
+			continue
+		}
+
+		idx = event.Index
 
 		// We do not send framing events (e.g. EndOfSnapshot, NewSnapshotToFollow)
 		// because we send a full list of roots on every event, rather than expecting
@@ -75,12 +121,11 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 		rsp, err := eventToResponse(cfg, event)
 		if err != nil {
 			logger.Error("failed to convert event to response", "error", err)
-			return status.Error(codes.Internal, err.Error())
+			return idx, status.Error(codes.Internal, err.Error())
 		}
-
 		if err := serverStream.Send(rsp); err != nil {
 			logger.Error("failed to send response", "error", err)
-			return err
+			return idx, err
 		}
 	}
 }
