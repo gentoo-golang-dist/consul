@@ -1,6 +1,7 @@
 package connectca
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -89,6 +90,8 @@ func (s *Server) serveRoots(
 			default:
 			}
 			return idx, err
+		case errors.Is(err, context.Canceled):
+			return 0, nil
 		case err != nil:
 			logger.Error("failed to read next event", "error", err)
 			return idx, status.Error(codes.Internal, err.Error())
