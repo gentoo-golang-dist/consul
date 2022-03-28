@@ -46,6 +46,8 @@ message Partition {
 
 // PartitionWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Partition.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 message PartitionWriteRequest {
    // Partition definition
    Partition Partition = 1;
@@ -59,6 +61,8 @@ message PartitionWriteRequest {
 
 // PartitionReadRequest is the RPC request struct to be passed to the
 // Read method.
+//
+// @consul-rpc-glue: ReadRequest,TargetDatacenter
 message PartitionReadRequest {
    // Name of the Partition to read
    string Name = 1;
@@ -72,6 +76,8 @@ message PartitionReadRequest {
 
 // PartitionDeleteRequest is the RPC request struct to be passed to the
 // Delete method.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 message PartitionDeleteRequest {
    // Name of the Partition to delete
    string Name = 1;
@@ -85,6 +91,8 @@ message PartitionDeleteRequest {
 
 // PartitionListRequest is the RPC request struct to be passed to the
 // List method.
+//
+// @consul-rpc-glue: ReadRequest,TargetDatacenter
 message PartitionListRequest {
    // ReadRequest is a container for fields used to perform read operations.
    common.ReadRequest ReadRequest = 1;

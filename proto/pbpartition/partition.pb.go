@@ -115,6 +115,8 @@ func (m *Partition) GetModifyIndex() uint64 {
 
 // PartitionWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Partition.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 type PartitionWriteRequest struct {
 	// Partition definition
 	Partition *Partition `protobuf:"bytes,1,opt,name=Partition,proto3" json:"Partition,omitempty"`
@@ -175,6 +177,8 @@ func (m *PartitionWriteRequest) GetTargetDatacenter() *pbcommon.TargetDatacenter
 
 // PartitionReadRequest is the RPC request struct to be passed to the
 // Read method.
+//
+// @consul-rpc-glue: ReadRequest,TargetDatacenter
 type PartitionReadRequest struct {
 	// Name of the Partition to read
 	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
@@ -235,6 +239,8 @@ func (m *PartitionReadRequest) GetTargetDatacenter() *pbcommon.TargetDatacenter 
 
 // PartitionDeleteRequest is the RPC request struct to be passed to the
 // Delete method.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 type PartitionDeleteRequest struct {
 	// Name of the Partition to delete
 	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
@@ -295,6 +301,8 @@ func (m *PartitionDeleteRequest) GetTargetDatacenter() *pbcommon.TargetDatacente
 
 // PartitionListRequest is the RPC request struct to be passed to the
 // List method.
+//
+// @consul-rpc-glue: ReadRequest,TargetDatacenter
 type PartitionListRequest struct {
 	// ReadRequest is a container for fields used to perform read operations.
 	ReadRequest *pbcommon.ReadRequest `protobuf:"bytes,1,opt,name=ReadRequest,proto3" json:"ReadRequest,omitempty"`
