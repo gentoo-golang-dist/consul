@@ -30,7 +30,7 @@ func (s *Server) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bo
 	if err != nil {
 		return true, nil, err
 	} else if ns != nil {
-		if ns.DeletedAt != nil && !ns.DeletedAt.IsZero() {
+		if !ns.IsActive() {
 			return true, nil, acl.ErrNotFound
 		}
 		return true, ns, nil

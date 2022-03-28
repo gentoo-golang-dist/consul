@@ -291,14 +291,14 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 
 	if existing != nil {
 		// prevent modifications to a Namespace marked for deletion
-		if existing.DeletedAt != nil && !existing.DeletedAt.IsZero() {
+		if !existing.IsActive() {
 			return fmt.Errorf("cannot write to namespace %q that is marked for deletion", existing.Name)
 		}
 
 		ns.CreateIndex = existing.CreateIndex
 	} else {
 		// cannot create a policy while simultaneously marking for deletion
-		if ns.DeletedAt != nil && !ns.DeletedAt.IsZero() {
+		if !ns.IsActive() {
 			return fmt.Errorf("Cannot create namespace that is marked for deletion")
 		}
 
@@ -458,7 +458,7 @@ func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req pbnamespace.N
 	for dc, dcStatus := range existing.Statuses {
 		newStatus.Statuses[dc] = dcStatus
 	}
-	newStatus.Statuses[req.UpdatedDatacenter] = &req.Status
+	newStatus.Statuses[req.UpdatedDatacenter] = req.Status
 
 	if err := tx.Insert(tableNamespaceDeletions, newStatus); err != nil {
 		return fmt.Errorf("failed inserting namespace deletion status: %v", err)
@@ -557,7 +557,7 @@ func validateNamespaceExistenceInPartition(tx ReadTxn, entMeta structs.Enterpris
 			return err
 		}
 
-		if ns == nil || (ns.DeletedAt != nil && !ns.DeletedAt.IsZero()) {
+		if ns == nil || !ns.IsActive() {
 			return &NamespaceExistenceError{
 				Namespace:          entMeta.NamespaceOrDefault(),
 				Partition:          entMeta.PartitionOrDefault(),
@@ -587,7 +587,7 @@ func validatePartitionExistence(tx ReadTxn, name string) error {
 }
 
 func allowNamespaceDelete(ns *pbnamespace.Namespace) error {
-	if ns.DeletedAt == nil || ns.DeletedAt.IsZero() {
+	if ns.IsActive() {
 		return fmt.Errorf("Cannot delete a namespace without first marking for deletion")
 	}
 

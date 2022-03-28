@@ -2628,7 +2628,7 @@ func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 	ca1 := connect.TestCAConfigSet(t, a, nil)
 
 	nsReq := pbnamespace.NamespaceWriteRequest{
-		Namespace: pbnamespace.Namespace{
+		Namespace: &pbnamespace.Namespace{
 			Name:        "foo",
 			Description: "foo",
 		},

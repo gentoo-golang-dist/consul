@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -35,6 +36,13 @@ var (
 )
 
 func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
+	if req.QueryOptions == nil {
+		req.QueryOptions = &pbcommon.QueryOptions{}
+	}
+	if reply.QueryMeta == nil {
+		reply.QueryMeta = &pbcommon.QueryMeta{}
+	}
+
 	// Only warn on read, and only for non-default namespaces because the
 	// default namespace must exist.
 	if req.Name != "" && !strings.EqualFold(req.Name, pbnamespace.DefaultName) {
@@ -54,7 +62,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	// all namespace names are case-insensitive so coerce to lower case
 	nsName := strings.ToLower(req.Name)
 
-	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.QueryOptions.Token)
 	if err != nil {
 		return err
 	}
@@ -89,7 +97,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 				return err
 			}
 
-			reply.Index = index
+			reply.QueryMeta.Index = index
 			if ns == nil {
 				return nil
 			}
@@ -100,13 +108,19 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 }
 
 func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnamespace.Namespace) error {
+	if req.TargetDatacenter == nil {
+		req.TargetDatacenter = &pbcommon.TargetDatacenter{}
+	}
+	if req.WriteRequest == nil {
+		req.WriteRequest = &pbcommon.WriteRequest{}
+	}
 	// Strict enforcement for write requests - if not licensed then the request will be denied
 	if err := n.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true); err != nil {
 		return err
 	}
 
 	// ensure all namespace writes go to the primary DC
-	req.Datacenter = n.srv.config.PrimaryDatacenter
+	req.TargetDatacenter.Datacenter = n.srv.config.PrimaryDatacenter
 
 	if done, err := n.srv.ForwardRPC("Namespace.Write", req, reply); done {
 		return err
@@ -121,7 +135,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	// ensure all Namespace names are lower case
 	req.Namespace.Name = strings.ToLower(req.Namespace.Name)
 
-	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.WriteRequest.Token)
 	if err != nil {
 		return err
 	}
@@ -161,13 +175,13 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		return err
 	}
 
-	if req.Namespace.DeletedAt != nil && !req.Namespace.DeletedAt.IsZero() {
+	if !req.Namespace.IsActive() {
 		return fmt.Errorf("Cannot set the DeletedAt attribute on namespace %q - use Namespace.Delete", req.Namespace.Name)
 	}
 
 	if existing != nil {
 		// ensure we aren't writing to a deleted namespace that is being cleaned up
-		if existing.DeletedAt != nil && !existing.DeletedAt.IsZero() {
+		if !existing.IsActive() {
 			return fmt.Errorf("Namespace %q has been marked for deletion and cannot be recreated until the deletion has finished.", req.Namespace.Name)
 		}
 	}
@@ -267,7 +281,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	raftReq := pbnamespace.NamespaceRaftWriteRequest{
-		Namespaces:         []*pbnamespace.Namespace{&req.Namespace},
+		Namespaces:         []*pbnamespace.Namespace{req.Namespace},
 		AllowMissingACLIDs: false,
 	}
 
@@ -336,7 +350,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	// ensure all namespace writes go to the primary DC
-	req.Datacenter = n.srv.config.PrimaryDatacenter
+	req.TargetDatacenter.Datacenter = n.srv.config.PrimaryDatacenter
 
 	if done, err := n.srv.ForwardRPC("Namespace.Delete", req, reply); done {
 		return err
@@ -350,7 +364,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 
 	nsName := strings.ToLower(req.Name)
 
-	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.WriteRequest.Token)
 	if err != nil {
 		return err
 	}
@@ -383,7 +397,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return err
 	}
 
-	if existing == nil || (existing.DeletedAt != nil && !existing.DeletedAt.IsZero()) {
+	if existing == nil || !existing.IsActive() {
 		// return early when the Namespace doesn't exist or is already marked for deletion.
 		return nil
 	}
@@ -398,7 +412,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 			{
 				Name:      nsName,
 				Partition: req.Partition,
-				DeletedAt: &deletionTime,
+				DeletedAt: structs.TimeToProto(deletionTime),
 			},
 		},
 	}
@@ -414,6 +428,10 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 }
 
 func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespace.NamespacesResponse) error {
+	if reply.QueryMeta == nil {
+		reply.QueryMeta = &pbcommon.QueryMeta{}
+	}
+
 	// Only warn for expiration of a read request
 	_ = n.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
 
@@ -427,7 +445,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	defer metrics.MeasureSince([]string{"namespace", "list"}, time.Now())
 
-	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.QueryOptions.Token)
 	if err != nil {
 		return err
 	}
@@ -458,7 +476,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 				return err
 			}
 
-			reply.Index = index
+			reply.QueryMeta.Index = index
 
 			filtered := make([]*pbnamespace.Namespace, 0, len(namespaces))
 			for _, ns := range namespaces {
@@ -476,7 +494,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatusUpdate, reply *struct{}) error {
 	// ensure all namespace deletion status updates go to the primary DC
-	req.Datacenter = n.srv.config.PrimaryDatacenter
+	req.TargetDatacenter.Datacenter = n.srv.config.PrimaryDatacenter
 
 	if done, err := n.srv.ForwardRPC("Namespace.UpdateDeletionStatus", req, reply); done {
 		return err
@@ -486,7 +504,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 
 	nsName := strings.ToLower(req.Name)
 
-	authz, err := n.srv.ACLResolver.ResolveToken(req.Token)
+	authz, err := n.srv.ACLResolver.ResolveToken(req.WriteRequest.Token)
 	if err != nil {
 		return err
 	}
@@ -535,8 +553,8 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	return nil
 }
 
-func (n *Namespace) resolveACLLinks(links []pbacl.ACLLink, getID func(name string) (string, error)) ([]pbacl.ACLLink, error) {
-	var resolved []pbacl.ACLLink
+func (n *Namespace) resolveACLLinks(links []*pbacl.ACLLink, getID func(name string) (string, error)) ([]*pbacl.ACLLink, error) {
+	var resolved []*pbacl.ACLLink
 	linkIDs := make(map[string]struct{})
 
 	// Validate all the link names and convert them to IDs

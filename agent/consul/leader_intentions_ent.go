@@ -51,7 +51,7 @@ func (s *Server) filterMigratedLegacyIntentions(entries []structs.ConfigEntry) (
 	validNS[pbnamespace.DefaultName] = struct{}{}
 	validNS[pbnamespace.WildcardName] = struct{}{}
 	for _, ns := range namespaces {
-		if ns.DeletedAt == nil || ns.DeletedAt.IsZero() {
+		if ns.IsActive() {
 			validNS[ns.Name] = struct{}{}
 		}
 	}

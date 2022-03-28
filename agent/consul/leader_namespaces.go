@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
+	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 
@@ -223,8 +223,8 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 
 	req := pbnamespace.NamespaceListRequest{
 		Partition:        pbpartition.DefaultName,
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: r.srv.config.PrimaryDatacenter},
-		QueryOptions: pbcommongogo.QueryOptions{
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: r.srv.config.PrimaryDatacenter},
+		QueryOptions: &pbcommon.QueryOptions{
 			AllowStale:    true,
 			MinQueryIndex: lastRemoteIndex,
 			Token:         r.srv.tokens.ReplicationToken(),
@@ -367,7 +367,7 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 
 		deletionTime := time.Now().UTC()
 		for _, ns := range batch {
-			ns.DeletedAt = &deletionTime
+			ns.DeletedAt = structs.TimeToProto(deletionTime)
 		}
 
 		req := pbnamespace.NamespaceRaftWriteRequest{
@@ -712,11 +712,11 @@ func (s *Server) sendNamespaceDeletionCompletion(name string, partition string) 
 		Name:              name,
 		Partition:         partition,
 		UpdatedDatacenter: s.config.Datacenter,
-		Status: pbnamespace.NamespaceDatacenterDeletionStatus{
+		Status: &pbnamespace.NamespaceDatacenterDeletionStatus{
 			Complete: true,
 		},
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: s.config.PrimaryDatacenter},
-		WriteRequest:     pbcommongogo.WriteRequest{Token: s.tokens.ReplicationToken()},
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: s.config.PrimaryDatacenter},
+		WriteRequest:     &pbcommon.WriteRequest{Token: s.tokens.ReplicationToken()},
 	}
 
 	var out struct{}

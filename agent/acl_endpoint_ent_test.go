@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
-	"github.com/hashicorp/consul/proto/pbcommongogo"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -139,16 +138,16 @@ func upsertTestNamespace(rpc rpcFn, secret, datacenter, name string, modify func
 
 func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partition string, modify func(ns *pbnamespace.Namespace)) (*pbnamespace.Namespace, error) {
 	arg := pbnamespace.NamespaceWriteRequest{
-		Namespace: pbnamespace.Namespace{
+		Namespace: &pbnamespace.Namespace{
 			Name:      name,
 			Partition: partition,
 		},
-		TargetDatacenter: pbcommongogo.TargetDatacenter{Datacenter: datacenter},
-		WriteRequest:     pbcommongogo.WriteRequest{Token: secret},
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: datacenter},
+		WriteRequest:     &pbcommon.WriteRequest{Token: secret},
 	}
 
 	if modify != nil {
-		modify(&arg.Namespace)
+		modify(arg.Namespace)
 	}
 
 	var out pbnamespace.Namespace

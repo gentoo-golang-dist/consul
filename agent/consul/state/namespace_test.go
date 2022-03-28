@@ -25,7 +25,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 	obj := &pbnamespace.Namespace{
 		Name:      "TheName",
 		Partition: "PartItioN",
-		DeletedAt: &now,
+		DeletedAt: structs.TimeToProto(now),
 	}
 	return map[string]indexerTestCase{
 		indexID: {
@@ -126,7 +126,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name:        "deleted",
-		DeletedAt:   &testDeletedAt,
+		DeletedAt:   structs.TimeToProto(testDeletedAt),
 		CreateIndex: 5,
 		ModifyIndex: 5,
 	})
@@ -135,7 +135,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-policy-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
-			PolicyDefaults: []pbacl.ACLLink{
+			PolicyDefaults: []*pbacl.ACLLink{
 				{ID: testPolicyID_A},
 				{ID: testPolicyID_C},
 			},
@@ -148,7 +148,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-role-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
-			RoleDefaults: []pbacl.ACLLink{
+			RoleDefaults: []*pbacl.ACLLink{
 				{ID: testRoleID_A},
 				{ID: testRoleID_B},
 			},
@@ -161,11 +161,11 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-role-and-policy-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
-			PolicyDefaults: []pbacl.ACLLink{
+			PolicyDefaults: []*pbacl.ACLLink{
 				{ID: testPolicyID_A},
 				{ID: testPolicyID_C},
 			},
-			RoleDefaults: []pbacl.ACLLink{
+			RoleDefaults: []*pbacl.ACLLink{
 				{ID: testRoleID_A},
 				{ID: testRoleID_B},
 			},
@@ -201,7 +201,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name:        "deleted-foo-partition",
-		DeletedAt:   &testDeletedAt,
+		DeletedAt:   structs.TimeToProto(testDeletedAt),
 		CreateIndex: 12,
 		ModifyIndex: 12,
 		Partition:   "foo",
@@ -242,7 +242,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 		require.Equal(t, uint64(5), idx)
 		require.Equal(t, "deleted", ns.Name)
 		require.Nil(t, ns.ACLs)
-		require.Equal(t, &testDeletedAt, ns.DeletedAt)
+		require.Equal(t, testDeletedAt, structs.TimeFromProto(ns.DeletedAt))
 		require.Equal(t, uint64(5), ns.CreateIndex)
 		require.Equal(t, uint64(5), ns.ModifyIndex)
 	})
@@ -421,7 +421,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:      "foo",
-			DeletedAt: &testDeletedAt,
+			DeletedAt: structs.TimeToProto(testDeletedAt),
 		}, false)
 
 		require.Error(t, err)
@@ -503,10 +503,10 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
+				PolicyDefaults: []*pbacl.ACLLink{
 					{ID: testPolicyID_A},
 				},
-				RoleDefaults: []pbacl.ACLLink{
+				RoleDefaults: []*pbacl.ACLLink{
 					{ID: testRoleID_A},
 				},
 			},
@@ -535,7 +535,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
+				PolicyDefaults: []*pbacl.ACLLink{
 					{Name: "node-read"},
 				},
 			},
@@ -550,7 +550,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
+				PolicyDefaults: []*pbacl.ACLLink{
 					{
 						ID:   "a5c167c9-e245-42f0-8f68-ed9bc29312ac",
 						Name: "some-policy",
@@ -570,7 +570,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
+				PolicyDefaults: []*pbacl.ACLLink{
 					{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
 				},
 			},
@@ -585,7 +585,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				RoleDefaults: []pbacl.ACLLink{
+				RoleDefaults: []*pbacl.ACLLink{
 					{Name: "node-read-role"},
 				},
 			},
@@ -600,7 +600,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				RoleDefaults: []pbacl.ACLLink{
+				RoleDefaults: []*pbacl.ACLLink{
 					{
 						ID:   "82830a01-ccea-4b9a-aa14-60d03bd1bd57",
 						Name: "node-read-role",
@@ -620,7 +620,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name: "foo",
 			ACLs: &pbnamespace.NamespaceACLConfig{
-				RoleDefaults: []pbacl.ACLLink{
+				RoleDefaults: []*pbacl.ACLLink{
 					{ID: "9a9eeabd-69d9-4db9-9b4d-828fdba45b75"},
 				},
 			},
@@ -634,7 +634,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:      "no-acls",
-			DeletedAt: &testDeletedAt,
+			DeletedAt: structs.TimeToProto(testDeletedAt),
 		}, false)
 		require.NoError(t, err)
 
@@ -644,7 +644,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, ns)
 		require.Equal(t, "no-acls", ns.Name)
-		require.Equal(t, &testDeletedAt, ns.DeletedAt)
+		require.Equal(t, testDeletedAt, structs.TimeFromProto(ns.DeletedAt))
 		require.Equal(t, uint64(4), ns.CreateIndex)
 		require.Equal(t, uint64(42), ns.ModifyIndex)
 	})

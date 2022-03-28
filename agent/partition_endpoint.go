@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -132,11 +131,4 @@ func (s *HTTPHandlers) partitionDelete(resp http.ResponseWriter, req *http.Reque
 
 	_, err := s.agent.rpcClientPartitions.Delete(req.Context(), &args)
 	return nil, err
-}
-
-// TODO Move this to a shared file once gogo is gone.
-func setMetaProtobuf(resp http.ResponseWriter, queryMeta *pbcommon.QueryMeta) {
-	qm := new(structs.QueryMeta)
-	pbcommon.QueryMetaToStructs(queryMeta, qm)
-	setMeta(resp, qm)
 }

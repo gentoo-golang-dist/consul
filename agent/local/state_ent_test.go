@@ -51,13 +51,14 @@ func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token stri
 
 	var out pbnamespace.Namespace
 	req := pbnamespace.NamespaceWriteRequest{
-		Namespace: pbnamespace.Namespace{
+		Namespace: &pbnamespace.Namespace{
 			Name:        ns,
 			Description: ns,
 		},
+		WriteRequest: &pbcommon.WriteRequest{},
 	}
 	if token != "" {
-		req.Token = token
+		req.WriteRequest.Token = token
 	}
 
 	if err := a.RPC("Namespace.Write", req, &out); err != nil {
