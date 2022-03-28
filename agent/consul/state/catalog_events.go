@@ -27,12 +27,12 @@ type EventSubjectService struct {
 func (s EventSubjectService) String() string {
 	partition := s.EnterpriseMeta.PartitionOrDefault()
 	if v := s.overridePartition; v != "" {
-		partition = v
+		partition = strings.ToLower(v)
 	}
 
 	namespace := s.EnterpriseMeta.NamespaceOrDefault()
 	if v := s.overrideNamespace; v != "" {
-		namespace = v
+		namespace = strings.ToLower(v)
 	}
 
 	key := s.Key
