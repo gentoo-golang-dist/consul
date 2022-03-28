@@ -46,12 +46,9 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 		TargetDatacenter: &pbcommon.TargetDatacenter{},
 		QueryOptions:     &pbcommon.QueryOptions{},
 	}
-	queryOptions := &structs.QueryOptions{}
-	pbcommon.QueryOptionsToStructs(args.QueryOptions, queryOptions)
-	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, queryOptions); done {
+	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, args.QueryOptions); done {
 		return nil, nil
 	}
-	pbcommon.QueryOptionsFromStructs(queryOptions, args.QueryOptions)
 	var entMeta structs.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
@@ -100,12 +97,9 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 		TargetDatacenter: &pbcommon.TargetDatacenter{},
 		QueryOptions:     &pbcommon.QueryOptions{},
 	}
-	queryOptions := &structs.QueryOptions{}
-	pbcommon.QueryOptionsToStructs(args.QueryOptions, queryOptions)
-	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, queryOptions); done {
+	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, args.QueryOptions); done {
 		return nil, nil
 	}
-	pbcommon.QueryOptionsFromStructs(queryOptions, args.QueryOptions)
 	var entMeta structs.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
