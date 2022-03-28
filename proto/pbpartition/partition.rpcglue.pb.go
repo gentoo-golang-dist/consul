@@ -7,12 +7,19 @@ package pbpartition
 
 import (
 	"time"
+
+	"github.com/hashicorp/consul/agent/structs"
 )
 
+// Reference imports to suppress errors if they are not otherwise used.
+var _ structs.RPCInfo
+
+// AllowStaleRead implements structs.RPCInfo
 func (msg *PartitionWriteRequest) AllowStaleRead() bool {
 	return false
 }
 
+// HasTimedOut implements structs.RPCInfo
 func (msg *PartitionWriteRequest) HasTimedOut(start time.Time, rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) (bool, error) {
 	if msg == nil || msg.WriteRequest == nil {
 		return false, nil
@@ -20,14 +27,18 @@ func (msg *PartitionWriteRequest) HasTimedOut(start time.Time, rpcHoldTimeout ti
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
+// IsRead implements structs.RPCInfo
 func (msg *PartitionWriteRequest) IsRead() bool {
 	return false
 }
 
+// SetTokenSecret implements structs.RPCInfo
 func (msg *PartitionWriteRequest) SetTokenSecret(s string) {
+	// TODO: initialize if nil
 	msg.WriteRequest.SetTokenSecret(s)
 }
 
+// TokenSecret implements structs.RPCInfo
 func (msg *PartitionWriteRequest) TokenSecret() string {
 	if msg == nil || msg.WriteRequest == nil {
 		return ""
@@ -35,6 +46,7 @@ func (msg *PartitionWriteRequest) TokenSecret() string {
 	return msg.WriteRequest.TokenSecret()
 }
 
+// Token implements structs.RPCInfo
 func (msg *PartitionWriteRequest) Token() string {
 	if msg.WriteRequest == nil {
 		return ""
@@ -42,6 +54,7 @@ func (msg *PartitionWriteRequest) Token() string {
 	return msg.WriteRequest.Token
 }
 
+// RequestDatacenter implements structs.RPCInfo
 func (msg *PartitionWriteRequest) RequestDatacenter() string {
 	if msg == nil || msg.TargetDatacenter == nil {
 		return ""
@@ -49,14 +62,18 @@ func (msg *PartitionWriteRequest) RequestDatacenter() string {
 	return msg.TargetDatacenter.GetDatacenter()
 }
 
+// IsRead implements structs.RPCInfo
 func (msg *PartitionReadRequest) IsRead() bool {
 	return true
 }
 
+// AllowStaleRead implements structs.RPCInfo
 func (msg *PartitionReadRequest) AllowStaleRead() bool {
+	// TODO: initialize if nil
 	return msg.ReadRequest.AllowStaleRead()
 }
 
+// HasTimedOut implements structs.RPCInfo
 func (msg *PartitionReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) (bool, error) {
 	if msg == nil || msg.ReadRequest == nil {
 		return false, nil
@@ -64,10 +81,13 @@ func (msg *PartitionReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout tim
 	return msg.ReadRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
+// SetTokenSecret implements structs.RPCInfo
 func (msg *PartitionReadRequest) SetTokenSecret(s string) {
+	// TODO: initialize if nil
 	msg.ReadRequest.SetTokenSecret(s)
 }
 
+// TokenSecret implements structs.RPCInfo
 func (msg *PartitionReadRequest) TokenSecret() string {
 	if msg == nil || msg.ReadRequest == nil {
 		return ""
@@ -75,6 +95,7 @@ func (msg *PartitionReadRequest) TokenSecret() string {
 	return msg.ReadRequest.TokenSecret()
 }
 
+// Token implements structs.RPCInfo
 func (msg *PartitionReadRequest) Token() string {
 	if msg.ReadRequest == nil {
 		return ""
@@ -82,6 +103,7 @@ func (msg *PartitionReadRequest) Token() string {
 	return msg.ReadRequest.Token
 }
 
+// RequestDatacenter implements structs.RPCInfo
 func (msg *PartitionReadRequest) RequestDatacenter() string {
 	if msg == nil || msg.TargetDatacenter == nil {
 		return ""
@@ -89,10 +111,12 @@ func (msg *PartitionReadRequest) RequestDatacenter() string {
 	return msg.TargetDatacenter.GetDatacenter()
 }
 
+// AllowStaleRead implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) AllowStaleRead() bool {
 	return false
 }
 
+// HasTimedOut implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) HasTimedOut(start time.Time, rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) (bool, error) {
 	if msg == nil || msg.WriteRequest == nil {
 		return false, nil
@@ -100,14 +124,18 @@ func (msg *PartitionDeleteRequest) HasTimedOut(start time.Time, rpcHoldTimeout t
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
+// IsRead implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) IsRead() bool {
 	return false
 }
 
+// SetTokenSecret implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) SetTokenSecret(s string) {
+	// TODO: initialize if nil
 	msg.WriteRequest.SetTokenSecret(s)
 }
 
+// TokenSecret implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) TokenSecret() string {
 	if msg == nil || msg.WriteRequest == nil {
 		return ""
@@ -115,6 +143,7 @@ func (msg *PartitionDeleteRequest) TokenSecret() string {
 	return msg.WriteRequest.TokenSecret()
 }
 
+// Token implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) Token() string {
 	if msg.WriteRequest == nil {
 		return ""
@@ -122,6 +151,7 @@ func (msg *PartitionDeleteRequest) Token() string {
 	return msg.WriteRequest.Token
 }
 
+// RequestDatacenter implements structs.RPCInfo
 func (msg *PartitionDeleteRequest) RequestDatacenter() string {
 	if msg == nil || msg.TargetDatacenter == nil {
 		return ""
@@ -129,14 +159,18 @@ func (msg *PartitionDeleteRequest) RequestDatacenter() string {
 	return msg.TargetDatacenter.GetDatacenter()
 }
 
+// IsRead implements structs.RPCInfo
 func (msg *PartitionListRequest) IsRead() bool {
 	return true
 }
 
+// AllowStaleRead implements structs.RPCInfo
 func (msg *PartitionListRequest) AllowStaleRead() bool {
+	// TODO: initialize if nil
 	return msg.ReadRequest.AllowStaleRead()
 }
 
+// HasTimedOut implements structs.RPCInfo
 func (msg *PartitionListRequest) HasTimedOut(start time.Time, rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) (bool, error) {
 	if msg == nil || msg.ReadRequest == nil {
 		return false, nil
@@ -144,10 +178,13 @@ func (msg *PartitionListRequest) HasTimedOut(start time.Time, rpcHoldTimeout tim
 	return msg.ReadRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
+// SetTokenSecret implements structs.RPCInfo
 func (msg *PartitionListRequest) SetTokenSecret(s string) {
+	// TODO: initialize if nil
 	msg.ReadRequest.SetTokenSecret(s)
 }
 
+// TokenSecret implements structs.RPCInfo
 func (msg *PartitionListRequest) TokenSecret() string {
 	if msg == nil || msg.ReadRequest == nil {
 		return ""
@@ -155,6 +192,7 @@ func (msg *PartitionListRequest) TokenSecret() string {
 	return msg.ReadRequest.TokenSecret()
 }
 
+// Token implements structs.RPCInfo
 func (msg *PartitionListRequest) Token() string {
 	if msg.ReadRequest == nil {
 		return ""
@@ -162,6 +200,7 @@ func (msg *PartitionListRequest) Token() string {
 	return msg.ReadRequest.Token
 }
 
+// RequestDatacenter implements structs.RPCInfo
 func (msg *PartitionListRequest) RequestDatacenter() string {
 	if msg == nil || msg.TargetDatacenter == nil {
 		return ""
