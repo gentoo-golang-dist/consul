@@ -15,7 +15,6 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/grpc/public"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
@@ -23,30 +22,10 @@ import (
 // Connect CA roots. Current roots are sent immediately at the start of the
 // stream, and new lists will be sent whenever the roots are rotated.
 func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCAService_WatchRootsServer) error {
-	// Tag logs with a unique identifier to ease debugging. In the future this
-	// should probably be an Open Telemetry trace ID.
-	streamID, err := uuid.GenerateUUID()
-	if err != nil {
-		s.Logger.Error("failed to generate stream ID", "error", err)
-		return status.Error(codes.Internal, "failed to generate stream ID")
-	}
-	logger := s.Logger.Named("watch-roots").With("stream_id", streamID)
+	logger := s.Logger.Named("watch-roots").With("stream_id", streamID())
 
 	logger.Trace("starting stream")
 	defer logger.Trace("stream closed")
-
-	// Read the CA Configuration up front for the ClusterID (which is used to
-	// derive the TrustDomain) - we do not allow users to change the ClusterID
-	// so reading it once at the beginning of the stream is sufficient.
-	_, cfg, err := s.Store.CAConfig(nil)
-	switch {
-	case err != nil:
-		logger.Error("failed to read Connect CA Config", "error", err)
-		return status.Error(codes.Internal, "failed to read Connect CA Config")
-	case cfg == nil:
-		logger.Warn("cannot begin stream because Connect CA is not yet initialized")
-		return status.Error(codes.FailedPrecondition, "Connect CA is not yet initialized")
-	}
 
 	token := public.TokenFromContext(serverStream.Context())
 
@@ -56,9 +35,9 @@ func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCASe
 	var idx uint64
 	for {
 		var err error
-		idx, err = s.serveRoots(token, idx, serverStream, cfg, logger)
+		idx, err = s.serveRoots(token, idx, serverStream, logger)
 		if errors.Is(err, stream.ErrSubForceClosed) {
-			logger.Trace("subscription force-closed due to an ACL change, will attempt to re-auth and resume")
+			logger.Trace("subscription force-closed due to an ACL change or snapshot restore, will attempt to re-auth and resume")
 		} else {
 			return err
 		}
@@ -69,20 +48,23 @@ func (s *Server) serveRoots(
 	token string,
 	idx uint64,
 	serverStream pbconnectca.ConnectCAService_WatchRootsServer,
-	cfg *structs.CAConfiguration,
 	logger hclog.Logger,
 ) (uint64, error) {
-	// Require the given ACL token to have `service:write` on any service.
-	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, nil, nil)
-	if err != nil {
-		return 0, status.Error(codes.Unauthenticated, err.Error())
+	if err := s.authorize(token); err != nil {
+		return 0, err
 	}
-	if err := authz.ToAllowAuthorizer().ServiceWriteAnyAllowed(nil); err != nil {
-		return 0, status.Error(codes.PermissionDenied, err.Error())
+
+	store := s.GetStore()
+
+	// Read the TrustDomain up front - we do not allow users to change the ClusterID
+	// so reading it once at the beginning of the stream is sufficient.
+	trustDomain, err := getTrustDomain(store, logger)
+	if err != nil {
+		return 0, err
 	}
 
 	// Start the subscription.
-	sub, err := s.Store.EventPublisher().Subscribe(&stream.SubscribeRequest{
+	sub, err := store.EventPublisher().Subscribe(&stream.SubscribeRequest{
 		Topic:   state.EventTopicCARoots,
 		Subject: stream.SubjectNone,
 		Token:   token,
@@ -98,6 +80,14 @@ func (s *Server) serveRoots(
 		event, err := sub.Next(serverStream.Context())
 		switch {
 		case errors.Is(err, stream.ErrSubForceClosed):
+			// If the subscription was closed because the state store was abandoned (e.g.
+			// following a snapshot restore) reset idx to ensure we don't skip over the
+			// new store's events.
+			select {
+			case <-store.AbandonCh():
+				idx = 0
+			default:
+			}
 			return idx, err
 		case err != nil:
 			logger.Error("failed to read next event", "error", err)
@@ -122,7 +112,7 @@ func (s *Server) serveRoots(
 			continue
 		}
 
-		rsp, err := eventToResponse(cfg, event)
+		rsp, err := eventToResponse(event, trustDomain)
 		if err != nil {
 			logger.Error("failed to convert event to response", "error", err)
 			return idx, status.Error(codes.Internal, err.Error())
@@ -134,7 +124,7 @@ func (s *Server) serveRoots(
 	}
 }
 
-func eventToResponse(cfg *structs.CAConfiguration, event stream.Event) (*pbconnectca.WatchRootsResponse, error) {
+func eventToResponse(event stream.Event, trustDomain string) (*pbconnectca.WatchRootsResponse, error) {
 	payload, ok := event.Payload.(state.EventPayloadCARoots)
 	if !ok {
 		return nil, fmt.Errorf("unexpected event payload type: %T", payload)
@@ -166,8 +156,43 @@ func eventToResponse(cfg *structs.CAConfiguration, event stream.Event) (*pbconne
 	}
 
 	return &pbconnectca.WatchRootsResponse{
-		TrustDomain:  connect.SpiffeIDSigningForCluster(cfg.ClusterID).Host(),
+		TrustDomain:  trustDomain,
 		ActiveRootId: active,
 		Roots:        roots,
 	}, nil
+}
+
+func (s *Server) authorize(token string) error {
+	// Require the given ACL token to have `service:write` on any service.
+	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, nil, nil)
+	if err != nil {
+		return status.Error(codes.Unauthenticated, err.Error())
+	}
+	if err := authz.ToAllowAuthorizer().ServiceWriteAnyAllowed(nil); err != nil {
+		return status.Error(codes.PermissionDenied, err.Error())
+	}
+	return nil
+}
+
+// We tag logs with a unique identifier to ease debugging. In the future this
+// should probably be an Open Telemetry trace ID.
+func streamID() string {
+	id, err := uuid.GenerateUUID()
+	if err != nil {
+		return ""
+	}
+	return id
+}
+
+func getTrustDomain(store StateStore, logger hclog.Logger) (string, error) {
+	_, cfg, err := store.CAConfig(nil)
+	switch {
+	case err != nil:
+		logger.Error("failed to read Connect CA Config", "error", err)
+		return "", status.Error(codes.Internal, "failed to read Connect CA Config")
+	case cfg == nil:
+		logger.Warn("cannot begin stream because Connect CA is not yet initialized")
+		return "", status.Error(codes.FailedPrecondition, "Connect CA is not yet initialized")
+	}
+	return connect.SpiffeIDSigningForCluster(cfg.ClusterID).Host(), nil
 }

@@ -17,7 +17,7 @@ type Server struct {
 }
 
 type Config struct {
-	Store       StateStore
+	GetStore    func() StateStore
 	Logger      hclog.Logger
 	ACLResolver ACLResolver
 }
@@ -25,6 +25,7 @@ type Config struct {
 type StateStore interface {
 	EventPublisher() state.EventPublisher
 	CAConfig(memdb.WatchSet) (uint64, *structs.CAConfiguration, error)
+	AbandonCh() <-chan struct{}
 }
 
 //go:generate mockery -name ACLResolver -inpkg

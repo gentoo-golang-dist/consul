@@ -635,7 +635,7 @@ func NewServer(config *Config, flat Deps, publicGRPCServer *grpc.Server) (*Serve
 
 	// Initialize public gRPC server.
 	connectca.NewServer(connectca.Config{
-		Store:       s.FSM().State(),
+		GetStore:    func() connectca.StateStore { return s.FSM().State() },
 		Logger:      logger.Named("grpc-api.connect-ca"),
 		ACLResolver: plainACLResolver{s.ACLResolver},
 	}).Register(s.publicGRPCServer)

@@ -44,7 +44,7 @@ func TestWatchRoots_Success(t *testing.T) {
 	ctx := public.ContextWithToken(context.Background(), testACLToken)
 
 	server := NewServer(Config{
-		Store:       store,
+		GetStore:    func() StateStore { return store },
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 	})
@@ -90,7 +90,7 @@ func TestWatchRoots_InvalidACLToken(t *testing.T) {
 	ctx := public.ContextWithToken(context.Background(), testACLToken)
 
 	server := NewServer(Config{
-		Store:       store,
+		GetStore:    func() StateStore { return store },
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 	})
@@ -126,7 +126,7 @@ func TestWatchRoots_ACLTokenInvalidated(t *testing.T) {
 	ctx := public.ContextWithToken(context.Background(), testACLToken)
 
 	server := NewServer(Config{
-		Store:       store,
+		GetStore:    func() StateStore { return store },
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 	})
@@ -171,6 +171,60 @@ func TestWatchRoots_ACLTokenInvalidated(t *testing.T) {
 	// Expect the stream to be terminated.
 	err = mustGetError(t, rspCh)
 	require.Equal(t, codes.PermissionDenied.String(), status.Code(err).String())
+}
+
+func TestWatchRoots_StateStoreAbandoned(t *testing.T) {
+	storeA := testStateStore(t)
+
+	// Set the initial roots and CA configuration.
+	rootA := connect.TestCA(t, nil)
+	_, err := storeA.CARootSetCAS(1, 0, structs.CARoots{rootA})
+	require.NoError(t, err)
+
+	err = storeA.CASetConfig(0, &structs.CAConfiguration{ClusterID: "cluster-a"})
+	require.NoError(t, err)
+
+	// Mock the ACL Resolver to return an authorizer with `service:write`.
+	aclResolver := &MockACLResolver{}
+	aclResolver.On("ResolveTokenAndDefaultMeta", testACLToken, mock.Anything, mock.Anything).
+		Return(testAuthorizer(t), nil)
+
+	ctx := public.ContextWithToken(context.Background(), testACLToken)
+
+	server := NewServer(Config{
+		GetStore:    func() StateStore { return storeA },
+		Logger:      hclog.NewNullLogger(),
+		ACLResolver: aclResolver,
+	})
+
+	// Begin the stream.
+	client := testClient(t, server)
+	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	require.NoError(t, err)
+	rspCh := handleRootsStream(t, stream)
+
+	// Consume the initial roots.
+	mustGetRoots(t, rspCh)
+
+	// Simulate a snapshot restore.
+	storeB := testStateStore(t)
+
+	rootB := connect.TestCA(t, nil)
+	_, err = storeB.CARootSetCAS(1, 0, structs.CARoots{rootB})
+	require.NoError(t, err)
+
+	err = storeB.CASetConfig(0, &structs.CAConfiguration{ClusterID: "cluster-b"})
+	require.NoError(t, err)
+
+	server.GetStore = func() StateStore { return storeB }
+
+	storeA.Abandon()
+
+	// Expect to get the new store's roots.
+	newRoots := mustGetRoots(t, rspCh)
+	require.Equal(t, "cluster-b.consul", newRoots.TrustDomain)
+	require.Len(t, newRoots.Roots, 1)
+	require.Equal(t, rootB.ID, newRoots.ActiveRootId)
 }
 
 func mustGetRoots(t *testing.T, ch <-chan rootsOrError) *pbconnectca.WatchRootsResponse {
