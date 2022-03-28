@@ -22,7 +22,6 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 
-	"github.com/google/go-cmp/cmp/cmpopts"
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/assert"
@@ -711,8 +710,6 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 			"east": testPolicyEastID,
 		}
 
-		ignoreFields := cmpopts.IgnoreFields(pbacl.ACLLink{}, "XXX_sizecache")
-
 		for _, meta := range metas {
 			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: meta.Namespace, EnterpriseMeta: meta})
 			require.NoError(t, err)
@@ -725,7 +722,7 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 					ID:   policyMap[meta.Partition],
 				},
 			}
-			prototest.AssertDeepEqual(t, expectPolicies, ns.ACLs.PolicyDefaults, ignoreFields)
+			prototest.AssertDeepEqual(t, expectPolicies, ns.ACLs.PolicyDefaults)
 
 			expectRoles := []*pbacl.ACLLink{
 				{
@@ -733,7 +730,7 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 					ID:   roleMap[meta.Partition],
 				},
 			}
-			prototest.AssertDeepEqual(t, expectRoles, ns.ACLs.RoleDefaults, ignoreFields)
+			prototest.AssertDeepEqual(t, expectRoles, ns.ACLs.RoleDefaults)
 		}
 	})
 

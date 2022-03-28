@@ -10,7 +10,6 @@ import (
 	"github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -19,54 +18,6 @@ const (
 	DefaultName  string = "default"
 	WildcardName string = "*"
 )
-
-func (msg *Namespace) UnmarshalJSON(data []byte) error {
-	type Alias Namespace
-	aux := struct {
-		DeletedAtSnake *time.Time `json:"deleted_at"`
-		*Alias
-	}{
-		Alias: (*Alias)(msg),
-	}
-
-	if err := lib.UnmarshalJSON(data, &aux); err != nil {
-		return err
-	}
-
-	// override with the snake case version when the canonical version is unset
-	if msg.DeletedAt == nil && aux.DeletedAtSnake != nil {
-		msg.DeletedAt = structs.TimeToProto(*aux.DeletedAtSnake)
-	}
-	return nil
-}
-
-func (msg *NamespaceACLConfig) UnmarshalJSON(data []byte) error {
-	type Alias NamespaceACLConfig
-	aux := struct {
-		PolicyDefaultsSnake []pbacl.ACLLink `json:"policy_defaults"`
-		RoleDefaultsSnake   []pbacl.ACLLink `json:"role_defaults"`
-		*Alias
-	}{
-		Alias: (*Alias)(msg),
-	}
-
-	if err := lib.UnmarshalJSON(data, &aux); err != nil {
-		return err
-	}
-
-	// override with the snake case versions when the canonical versions are unset
-	if msg.PolicyDefaults == nil {
-		for _, pd := range aux.PolicyDefaultsSnake {
-			msg.PolicyDefaults = append(msg.PolicyDefaults, &pd)
-		}
-	}
-	if msg.RoleDefaults == nil {
-		for _, pd := range aux.RoleDefaultsSnake {
-			msg.RoleDefaults = append(msg.RoleDefaults, &pd)
-		}
-	}
-	return nil
-}
 
 func (msg *Namespace) IsActive() bool {
 	if msg == nil || msg.DeletedAt == nil {
