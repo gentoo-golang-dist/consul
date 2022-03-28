@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/ptypes/timestamp"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
@@ -42,86 +43,6 @@ func (msg *NamespaceDeletionStatus) PartitionOrDefault() string {
 	}
 
 	return strings.ToLower(msg.Partition)
-}
-
-// SetLastContact is required to implement blockingQueryResponseMeta
-func (msg *NamespaceResponse) SetLastContact(d time.Duration) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetLastContact(d)
-}
-
-// SetKnownLeader is required to implement blockingQueryResponseMeta
-func (msg *NamespaceResponse) SetKnownLeader(b bool) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetKnownLeader(b)
-}
-
-// GetIndex is required to implement blockingQueryResponseMeta
-func (msg *NamespaceResponse) GetIndex() uint64 {
-	if msg == nil || msg.QueryMeta == nil {
-		return 0
-	}
-	return msg.QueryMeta.GetIndex()
-}
-
-// SetIndex is required to implement blockingQueryResponseMeta
-func (msg *NamespaceResponse) SetIndex(i uint64) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetIndex(i)
-}
-
-// SetResultsFilteredByACLs is required to implement blockingQueryResponseMeta
-func (msg *NamespaceResponse) SetResultsFilteredByACLs(b bool) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetResultsFilteredByACLs(b)
-}
-
-// SetLastContact is required to implement blockingQueryResponseMeta
-func (msg *NamespacesResponse) SetLastContact(d time.Duration) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetLastContact(d)
-}
-
-// SetKnownLeader is required to implement blockingQueryResponseMeta
-func (msg *NamespacesResponse) SetKnownLeader(b bool) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetKnownLeader(b)
-}
-
-// GetIndex is required to implement blockingQueryResponseMeta
-func (msg *NamespacesResponse) GetIndex() uint64 {
-	if msg == nil || msg.QueryMeta == nil {
-		return 0
-	}
-	return msg.QueryMeta.GetIndex()
-}
-
-// SetIndex is required to implement blockingQueryResponseMeta
-func (msg *NamespacesResponse) SetIndex(i uint64) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetIndex(i)
-}
-
-// SetResultsFilteredByACLs is required to implement blockingQueryResponseMeta
-func (msg *NamespacesResponse) SetResultsFilteredByACLs(b bool) {
-	if msg == nil || msg.QueryMeta == nil {
-		return
-	}
-	msg.QueryMeta.SetResultsFilteredByACLs(b)
 }
 
 func (n *Namespace) ToAPI() *api.Namespace {

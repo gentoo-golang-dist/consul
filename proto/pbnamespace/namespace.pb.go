@@ -299,6 +299,8 @@ func (m *NamespaceListRequest) GetPartition() string {
 // NamespaceResponse is the type to return from the Read RPC. It
 // carries the Namespace definition as well as metadata about
 // how the query was serviced.
+//
+// @consul-rpc-glue: QueryMeta
 type NamespaceResponse struct {
 	// Namespace is the defintion of the Namespace.
 	Namespace *Namespace `protobuf:"bytes,1,opt,name=Namespace,proto3" json:"Namespace,omitempty"`
@@ -351,6 +353,8 @@ func (m *NamespaceResponse) GetQueryMeta() *pbcommon.QueryMeta {
 
 // NamespacesResponse is the multi-namespace form of NamespaceResponse.
 // It is meant to be used as the return for the List method.
+//
+// @consul-rpc-glue: QueryMeta
 type NamespacesResponse struct {
 	// Namespaces is a list of Namespace definitions.
 	Namespaces []*Namespace `protobuf:"bytes,1,rep,name=Namespaces,proto3" json:"Namespaces,omitempty"`

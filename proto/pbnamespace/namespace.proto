@@ -94,6 +94,8 @@ message NamespaceListRequest {
 // NamespaceResponse is the type to return from the Read RPC. It
 // carries the Namespace definition as well as metadata about
 // how the query was serviced.
+//
+// @consul-rpc-glue: QueryMeta
 message NamespaceResponse {
    // Namespace is the defintion of the Namespace.
    Namespace Namespace = 1;
@@ -105,6 +107,8 @@ message NamespaceResponse {
 
 // NamespacesResponse is the multi-namespace form of NamespaceResponse.
 // It is meant to be used as the return for the List method.
+//
+// @consul-rpc-glue: QueryMeta
 message NamespacesResponse {
    // Namespaces is a list of Namespace definitions.
    repeated Namespace Namespaces = 1;
