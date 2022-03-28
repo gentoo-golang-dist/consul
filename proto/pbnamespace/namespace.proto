@@ -23,6 +23,8 @@ import "proto/pbacl/acl.proto";
 
 // NamespaceWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Namespace.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 message NamespaceWriteRequest {
    // Namespace definition
    Namespace Namespace = 1;
@@ -38,6 +40,8 @@ message NamespaceWriteRequest {
 
 // NamespaceReadRequest is the RPC request struct to be passed to the
 // Read method.
+//
+// @consul-rpc-glue: QueryOptions,TargetDatacenter
 message NamespaceReadRequest {
    // Name of the Namespace to read
    string Name = 1;
@@ -57,6 +61,8 @@ message NamespaceReadRequest {
 
 // NamespaceDeleteRequest is the RPC request struct to be passed to the
 // Delete method.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 message NamespaceDeleteRequest {
    // Name of the Namespace to delete
    string Name = 1;
@@ -75,6 +81,8 @@ message NamespaceDeleteRequest {
 
 // NamespaceListRequest is the RPC request struct to be passed to the
 // List method.
+//
+// @consul-rpc-glue: QueryOptions,TargetDatacenter
 message NamespaceListRequest {
    common.TargetDatacenter TargetDatacenter = 1;
    common.QueryOptions QueryOptions = 2;
@@ -106,6 +114,7 @@ message NamespacesResponse {
    common.QueryMeta QueryMeta = 2;
 }
 
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 message NamespaceDeletionStatusUpdate {
    // Name is the namespace name this update is for
    string Name = 1;

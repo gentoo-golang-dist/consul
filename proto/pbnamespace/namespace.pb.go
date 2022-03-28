@@ -27,6 +27,8 @@ const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 // NamespaceWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Namespace.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 type NamespaceWriteRequest struct {
 	// Namespace definition
 	Namespace *Namespace `protobuf:"bytes,1,opt,name=Namespace,proto3" json:"Namespace,omitempty"`
@@ -89,6 +91,8 @@ func (m *NamespaceWriteRequest) GetWriteRequest() *pbcommon.WriteRequest {
 
 // NamespaceReadRequest is the RPC request struct to be passed to the
 // Read method.
+//
+// @consul-rpc-glue: QueryOptions,TargetDatacenter
 type NamespaceReadRequest struct {
 	// Name of the Namespace to read
 	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
@@ -161,6 +165,8 @@ func (m *NamespaceReadRequest) GetPartition() string {
 
 // NamespaceDeleteRequest is the RPC request struct to be passed to the
 // Delete method.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 type NamespaceDeleteRequest struct {
 	// Name of the Namespace to delete
 	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
@@ -232,6 +238,8 @@ func (m *NamespaceDeleteRequest) GetPartition() string {
 
 // NamespaceListRequest is the RPC request struct to be passed to the
 // List method.
+//
+// @consul-rpc-glue: QueryOptions,TargetDatacenter
 type NamespaceListRequest struct {
 	TargetDatacenter *pbcommon.TargetDatacenter `protobuf:"bytes,1,opt,name=TargetDatacenter,proto3" json:"TargetDatacenter,omitempty"`
 	QueryOptions     *pbcommon.QueryOptions     `protobuf:"bytes,2,opt,name=QueryOptions,proto3" json:"QueryOptions,omitempty"`
@@ -393,6 +401,7 @@ func (m *NamespacesResponse) GetQueryMeta() *pbcommon.QueryMeta {
 	return nil
 }
 
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
 type NamespaceDeletionStatusUpdate struct {
 	// Name is the namespace name this update is for
 	Name string `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
