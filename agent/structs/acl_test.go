@@ -73,12 +73,12 @@ func TestStructs_ACLServiceIdentity_SyntheticPolicy(t *testing.T) {
 			}
 
 			got := svcid.SyntheticPolicy(nil)
-			expect.Description = got.Description
 			require.NotEmpty(t, got.ID)
 			require.True(t, strings.HasPrefix(got.Name, "synthetic-policy-"))
 			// strip irrelevant fields before equality
 			got.ID = ""
 			got.Name = ""
+			got.Description = ""
 			got.Hash = nil
 			require.Equal(t, expect, got)
 		})
