@@ -4,7 +4,7 @@
             "ID": "beb04680-815b-4d7c-9e33-3d707c24672c",
             "Name": "foo",
             "Description": "user policy on token",
-            "Rules": "service_prefix \"\" {\npolicy = \"read\"\n}",
+            "Rules": "service_prefix \"\" {\n  policy = \"read\"\n}",
             "Datacenters": null,
             "Hash": null,
             "CreateIndex": 0,

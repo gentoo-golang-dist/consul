@@ -273,7 +273,7 @@ var expandedTokenTestCases = map[string]testCase{
 					Name:        "foo",
 					Description: "user policy on token",
 					Rules: `service_prefix "" {
-policy = "read"
+  policy = "read"
 }`,
 				},
 				{
@@ -313,7 +313,7 @@ policy = "read"
 					Name:        "hobbiton",
 					Description: "user policy on token",
 					Rules: `service_prefix "" {
-policy = "read"
+  policy = "read"
 }`,
 				},
 				{
@@ -333,7 +333,7 @@ policy = "read"
 					Name:        "west-farthing-policy",
 					Description: "policy for west-farthing role",
 					Rules: `service "foo" {
-policy = "read"
+  policy = "read"
 }`,
 				},
 				{
