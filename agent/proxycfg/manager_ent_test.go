@@ -117,6 +117,13 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			},
 		},
 	})
+	meshCacheKey := testGenCacheKey(&structs.ConfigEntryQuery{
+		Datacenter:     "dc1",
+		QueryOptions:   structs.QueryOptions{Token: "my-token"},
+		Kind:           structs.MeshConfig,
+		Name:           structs.MeshConfigMesh,
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+	})
 
 	dbChainCacheKey := testGenCacheKey(&structs.DiscoveryChainRequest{
 		Name:                 "db",
@@ -190,7 +197,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				Roots:           roots,
 				ConnectProxy: configSnapshotConnectProxy{
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
-						Leaf: leaf,
+						Leaf:          leaf,
+						MeshConfigSet: true,
 						DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
 							UID("default/bar/db"): dbDefaultChain(),
 						},
@@ -244,7 +252,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				Roots:           roots,
 				ConnectProxy: configSnapshotConnectProxy{
 					ConfigSnapshotUpstreams: ConfigSnapshotUpstreams{
-						Leaf: leaf,
+						Leaf:          leaf,
+						MeshConfigSet: true,
 						DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
 							UID("default/bar/db"): dbSplitChain(),
 						},
@@ -287,6 +296,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			types.roots.Set(rootsCacheKey, roots)
 			types.leaf.Set(leafCacheKey, leaf)
 			types.intentions.Set(intentionCacheKey, TestIntentions())
+			types.configEntry.Set(meshCacheKey, &structs.ConfigEntryResponse{Entry: nil})
 			tt.setup(t, types)
 
 			expectSnapCopy, err := copystructure.Copy(tt.expectSnap)

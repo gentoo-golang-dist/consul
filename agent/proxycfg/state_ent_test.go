@@ -246,6 +246,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				rootsWatchID:      genVerifyRootsWatch("dc1"),
 				leafWatchID:       genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
 				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
+				meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
 				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
 				"discovery-chain:default/bar/api": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api",
@@ -331,6 +332,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Err:           nil,
 				},
 				{
+					CorrelationID: meshConfigEntryID,
+					Result:        &structs.ConfigEntryResponse{},
+				},
+				{
 					CorrelationID: "discovery-chain:default/bar/api",
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
@@ -405,7 +410,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
-				require.True(t, snap.MeshGateway.IsEmpty())
+				require.True(t, snap.MeshGateway.isEmpty())
 				require.Equal(t, indexedRoots, snap.Roots)
 
 				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
@@ -437,7 +442,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
-				require.True(t, snap.MeshGateway.IsEmpty())
+				require.True(t, snap.MeshGateway.isEmpty())
 				require.Equal(t, indexedRoots, snap.Roots)
 
 				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
@@ -488,7 +493,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "gateway without root is not valid")
-						require.True(t, snap.ConnectProxy.IsEmpty())
+						require.True(t, snap.ConnectProxy.isEmpty())
 					},
 				},
 			},
@@ -513,7 +518,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "gateway without root is not valid")
-						require.True(t, snap.ConnectProxy.IsEmpty())
+						require.True(t, snap.ConnectProxy.isEmpty())
 					},
 				},
 				{
@@ -529,7 +534,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.True(t, snap.Valid(), "gateway with roots and empty services is valid")
-						require.True(t, snap.ConnectProxy.IsEmpty())
+						require.True(t, snap.ConnectProxy.isEmpty())
 						require.Equal(t, indexedRoots, snap.Roots)
 						require.Empty(t, snap.MeshGateway.WatchedServices)
 						require.True(t, snap.MeshGateway.WatchedServicesSet)
@@ -681,9 +686,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "proxy without roots/leaf/intentions is not valid")
-						require.True(t, snap.MeshGateway.IsEmpty())
-						require.True(t, snap.IngressGateway.IsEmpty())
-						require.True(t, snap.TerminatingGateway.IsEmpty())
+						require.True(t, snap.MeshGateway.isEmpty())
+						require.True(t, snap.IngressGateway.isEmpty())
+						require.True(t, snap.TerminatingGateway.isEmpty())
 
 						// Centrally configured upstream defaults should be stored so that upstreams from intentions can inherit them
 						require.Len(t, snap.ConnectProxy.UpstreamConfig, 1)
@@ -722,9 +727,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.Equal(t, indexedRoots, snap.Roots)
 						require.Equal(t, issuedCert, snap.Leaf())
 						require.Equal(t, TestIntentions().Matches[0], snap.ConnectProxy.Intentions)
-						require.True(t, snap.MeshGateway.IsEmpty())
-						require.True(t, snap.IngressGateway.IsEmpty())
-						require.True(t, snap.TerminatingGateway.IsEmpty())
+						require.True(t, snap.MeshGateway.isEmpty())
+						require.True(t, snap.IngressGateway.isEmpty())
+						require.True(t, snap.TerminatingGateway.isEmpty())
 						require.True(t, snap.ConnectProxy.MeshConfigSet)
 						require.NotNil(t, snap.ConnectProxy.MeshConfig)
 					},
@@ -1179,12 +1184,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID: genVerifyRootsWatch("dc1"),
+						rootsWatchID:      genVerifyRootsWatch("dc1"),
+						meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
 							"terminating-gateway", "", "dc1", barMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
+						{
+							CorrelationID: meshConfigEntryID,
+							Result:        &structs.ConfigEntryResponse{},
+						},
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -1471,12 +1481,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				{
 					requiredWatches: map[string]verifyWatchRequest{
 						rootsWatchID:         genVerifyRootsWatch("dc1"),
+						meshConfigEntryID:    genVerifyMeshConfigWatch("dc1"),
 						gatewayConfigWatchID: genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "foo", "dc1"),
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
 							"ingress-gateway", "", "dc1", fooMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
+						{
+							CorrelationID: meshConfigEntryID,
+							Result:        &structs.ConfigEntryResponse{},
+						},
 						ingressConfigWatchEvent(true, false),
 						{
 							CorrelationID: gatewayServicesWatchID,
