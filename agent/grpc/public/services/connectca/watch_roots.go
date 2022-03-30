@@ -12,10 +12,12 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/grpc/public"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
@@ -166,12 +168,15 @@ func eventToResponse(event stream.Event, trustDomain string) (*pbconnectca.Watch
 }
 
 func (s *Server) authorize(token string) error {
-	// Require the given ACL token to have `service:write` on any service.
-	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, nil, nil)
+	// Require the given ACL token to have `service:write` on any service (in any
+	// partition and namespace).
+	var authzContext acl.AuthorizerContext
+	entMeta := structs.WildcardEnterpriseMetaInPartition(structs.WildcardSpecifier)
+	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, entMeta, &authzContext)
 	if err != nil {
 		return status.Error(codes.Unauthenticated, err.Error())
 	}
-	if err := authz.ToAllowAuthorizer().ServiceWriteAnyAllowed(nil); err != nil {
+	if err := authz.ToAllowAuthorizer().ServiceWriteAnyAllowed(&authzContext); err != nil {
 		return status.Error(codes.PermissionDenied, err.Error())
 	}
 	return nil
