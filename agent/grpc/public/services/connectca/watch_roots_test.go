@@ -60,7 +60,7 @@ func TestWatchRoots_Success(t *testing.T) {
 	require.Equal(t, "cluster-id.consul", roots.TrustDomain)
 	require.Equal(t, rootA.ID, roots.ActiveRootId)
 	require.Len(t, roots.Roots, 1)
-	require.Equal(t, rootA.ID, roots.Roots[0].ID)
+	require.Equal(t, rootA.ID, roots.Roots[0].Id)
 
 	// Rotate the roots.
 	rootB := connect.TestCA(t, nil)
@@ -72,7 +72,7 @@ func TestWatchRoots_Success(t *testing.T) {
 	require.Equal(t, "cluster-id.consul", roots.TrustDomain)
 	require.Equal(t, rootB.ID, roots.ActiveRootId)
 	require.Len(t, roots.Roots, 1)
-	require.Equal(t, rootB.ID, roots.Roots[0].ID)
+	require.Equal(t, rootB.ID, roots.Roots[0].Id)
 }
 
 func TestWatchRoots_InvalidACLToken(t *testing.T) {

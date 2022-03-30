@@ -35,7 +35,7 @@ message WatchRootsResponse {
 
 message CARoot {
    // id is a globally unique ID (UUID) representing this CA root.
-   string ID = 1;
+   string id = 1;
 
    // name is a human-friendly name for this CA root. This value is opaque to
    // Consul and is not used for anything internally.

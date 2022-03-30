@@ -149,7 +149,7 @@ func eventToResponse(event stream.Event, trustDomain string) (*pbconnectca.Watch
 		}
 
 		roots = append(roots, &pbconnectca.CARoot{
-			ID:                root.ID,
+			Id:                root.ID,
 			Name:              root.Name,
 			SerialNumber:      root.SerialNumber,
 			SigningKeyId:      root.SigningKeyID,
