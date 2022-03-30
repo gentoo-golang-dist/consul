@@ -83,7 +83,6 @@ func TestCompile_Enterprise(t *testing.T) {
 				}
 
 				require.Equal(t, tc.expect, res)
-				require.Equal(t, tc.expectIsDefault, res.IsDefault())
 			}
 		})
 	}
@@ -94,6 +93,7 @@ func testcase_DefaultChainEnterprise() compileTestCase {
 
 	expect := &structs.CompiledDiscoveryChain{
 		Protocol:  "tcp",
+		Default:   true,
 		StartNode: "resolver:main.foo.zip.dc1",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
 			"resolver:main.foo.zip.dc1": {
@@ -110,7 +110,7 @@ func testcase_DefaultChainEnterprise() compileTestCase {
 			"main.foo.zip.dc1": newTarget("main", "", "foo", "zip", "dc1", nil),
 		},
 	}
-	return compileTestCase{entries: entries, expect: expect, expectIsDefault: true}
+	return compileTestCase{entries: entries, expect: expect}
 }
 
 func testcase_RouteEnterprise() compileTestCase {
