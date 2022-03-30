@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/golang/protobuf/proto"
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -236,7 +237,7 @@ func (s *Store) NamespaceDelete(idx uint64, q Query) error {
 	return tx.Commit()
 }
 
-func (s *Store) NamespaceBatchDelete(idx uint64, req pbnamespace.NamespaceRaftDeleteRequest) error {
+func (s *Store) NamespaceBatchDelete(idx uint64, req *pbnamespace.NamespaceRaftDeleteRequest) error {
 	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
@@ -264,7 +265,7 @@ func (s *Store) NamespaceDeletionStatus(ws memdb.WatchSet, q Query) (uint64, *pb
 	return namespaceDeletionStatusTxn(tx, ws, q)
 }
 
-func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, req pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
+func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, req *pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
 	tx := s.db.WriteTxn(idx)
 	defer tx.Abort()
 
@@ -434,7 +435,7 @@ func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64,
 	return status.ModifyIndex, status, nil
 }
 
-func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
+func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req *pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
 	_, existing, err := namespaceDeletionStatusTxn(tx, nil, Query{
 		Value:          req.Name,
 		EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition},
@@ -685,11 +686,11 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 		return ns, nil
 	}
 
-	clone := *ns
+	clone := proto.Clone(ns).(*pbnamespace.Namespace)
 	clone.ACLs = &pbnamespace.NamespaceACLConfig{
 		PolicyDefaults: fixedPolicies,
 		RoleDefaults:   fixedRoles,
 	}
 
-	return &clone, nil
+	return clone, nil
 }

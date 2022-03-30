@@ -6,6 +6,7 @@ package state
 import (
 	"fmt"
 
+	"github.com/golang/protobuf/proto"
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -135,11 +136,10 @@ func partitionWriteTxn(tx WriteTxn, idx uint64, partition *pbpartition.Partition
 			// If this partition is being deleted, mark any namespaces within the partition for deletion as well.
 			for _, ns := range namespaces {
 				if ns.IsActive() {
-					var deletedNs pbnamespace.Namespace
-					deletedNs = *ns
+					deletedNs := proto.Clone(ns).(*pbnamespace.Namespace)
 					deletedAt := structs.TimeFromProto(partition.DeletedAt)
 					deletedNs.DeletedAt = structs.TimeToProto(deletedAt)
-					if err := namespaceWriteTxn(tx, idx, &deletedNs, false); err != nil {
+					if err := namespaceWriteTxn(tx, idx, deletedNs, false); err != nil {
 						return fmt.Errorf("failed deleting namespace within partition: %v", err)
 					}
 				}

@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 
+	"github.com/golang/protobuf/proto"
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/assert"
@@ -351,7 +352,7 @@ func insertTestNamespaces(t *testing.T, srv *Server, partition string) {
 func insertTestPartitions(t *testing.T, srv *Server) {
 	t.Helper()
 
-	apReqs := []pbpartition.PartitionWriteRequest{
+	apReqs := []*pbpartition.PartitionWriteRequest{
 		{
 			Partition: &pbpartition.Partition{
 				Name:        "east",
@@ -369,7 +370,7 @@ func insertTestPartitions(t *testing.T, srv *Server) {
 	}
 
 	for _, req := range apReqs {
-		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, &req)
+		respRaw, err := srv.raftApplyProtobuf(structs.PartitionWriteRequestType, req)
 		require.NoError(t, err)
 		require.Nil(t, respRaw)
 	}
@@ -380,7 +381,7 @@ func insertTestPartitions(t *testing.T, srv *Server) {
 func insertTestPartitionedNamespaces(t *testing.T, codec rpc.ClientCodec) {
 	t.Helper()
 
-	nsReqs := []pbnamespace.NamespaceWriteRequest{
+	nsReqs := []*pbnamespace.NamespaceWriteRequest{
 		{
 			Namespace: &pbnamespace.Namespace{
 				Name:        "foo",
@@ -608,7 +609,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 				require.NoError(t, err)
 				require.NotNil(t, ns)
 
-				var out pbnamespace.NamespaceResponse
+				out := &pbnamespace.NamespaceResponse{}
 				args := pbnamespace.NamespaceReadRequest{
 					Name:             tc.readNamespace,
 					Partition:        tc.partition,
@@ -644,7 +645,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 						},
 					})
 				})
-				require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, &out))
+				require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Read", &args, out))
 				require.NotNil(t, out)
 				require.Equal(t, "Updated", out.Namespace.Description, "Namespace.Read became unblocked too early")
 			})
@@ -1805,7 +1806,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 		suffix := nextSuffix()
 
-		args := pbnamespace.NamespaceWriteRequest{
+		args := &pbnamespace.NamespaceWriteRequest{
 			Namespace: &pbnamespace.Namespace{
 				Name:        "CrEaTeD" + suffix,
 				Partition:   "part1",
@@ -1814,7 +1815,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     &pbcommon.WriteRequest{Token: tokenSecret},
 		}
-		args2 := args
+		args2 := proto.Clone(args).(*pbnamespace.NamespaceWriteRequest)
 		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
 			PolicyDefaults: []*pbacl.ACLLink{{Name: "kv-read-all"}},
 			RoleDefaults:   []*pbacl.ACLLink{{Name: "node-read-some"}},
@@ -1844,7 +1845,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 		suffix := nextSuffix()
 
-		args := pbnamespace.NamespaceWriteRequest{
+		args := &pbnamespace.NamespaceWriteRequest{
 			Namespace: &pbnamespace.Namespace{
 				Name:        "CrEaTeD" + suffix,
 				Partition:   "part1",
@@ -1853,7 +1854,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     &pbcommon.WriteRequest{Token: tokenSecret},
 		}
-		args2 := args
+		args2 := proto.Clone(args).(*pbnamespace.NamespaceWriteRequest)
 		args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
 			PolicyDefaults: []*pbacl.ACLLink{{Name: "kv-read-all"}},
 			RoleDefaults:   []*pbacl.ACLLink{{Name: "node-read-some"}},
@@ -1882,7 +1883,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 		suffix := nextSuffix()
 
-		args := pbnamespace.NamespaceWriteRequest{
+		args := &pbnamespace.NamespaceWriteRequest{
 			Namespace: &pbnamespace.Namespace{
 				Name:        "CrEaTeD" + suffix,
 				Partition:   "part1",
@@ -1893,20 +1894,20 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		}
 		t.Run("Create in partition ACL allowed", func(t *testing.T) {
 			var out pbnamespace.Namespace
-			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", args, &out)
 			require.NoError(t, err)
 			// NOTE: only doing the extensive verification on the full-acl-grant testcase below
 		})
 
 		t.Run("Create in partition ACL denied with ACLs block", func(t *testing.T) {
-			args2 := args
+			args2 := proto.Clone(args).(*pbnamespace.NamespaceWriteRequest)
 			args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
 				PolicyDefaults: []*pbacl.ACLLink{{Name: "kv-read-all"}},
 				RoleDefaults:   []*pbacl.ACLLink{{Name: "node-read-some"}},
 			}
 
 			var out pbnamespace.Namespace
-			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", args2, &out)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Permission denied")
 		})
@@ -1921,7 +1922,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 		suffix := nextSuffix()
 
-		args := pbnamespace.NamespaceWriteRequest{
+		args := &pbnamespace.NamespaceWriteRequest{
 			Namespace: &pbnamespace.Namespace{
 				Name:        "CrEaTeD" + suffix,
 				Partition:   "part1",
@@ -1939,13 +1940,13 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		})
 
 		t.Run("Create in partition ACL denied with ACLs block", func(t *testing.T) {
-			args2 := args
+			args2 := proto.Clone(args).(*pbnamespace.NamespaceWriteRequest)
 			args2.Namespace.ACLs = &pbnamespace.NamespaceACLConfig{
 				PolicyDefaults: []*pbacl.ACLLink{{Name: "kv-read-all"}},
 				RoleDefaults:   []*pbacl.ACLLink{{Name: "node-read-some"}},
 			}
 			var out pbnamespace.Namespace
-			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args2, &out)
+			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", args2, &out)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Permission denied")
 		})
@@ -1959,35 +1960,35 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			}`)
 
 		suffix1 := nextSuffix()
-		ns := pbnamespace.Namespace{
+		ns := &pbnamespace.Namespace{
 			Name:        "CrEaTeD" + suffix1,
 			Partition:   "part1",
 			Description: "created",
 		}
 		dc := pbcommon.TargetDatacenter{Datacenter: "dc1"}
 		writeRequest := pbcommon.WriteRequest{Token: tokenSecret}
-		args := pbnamespace.NamespaceWriteRequest{
-			Namespace:        &ns,
+		args := &pbnamespace.NamespaceWriteRequest{
+			Namespace:        ns,
 			TargetDatacenter: &dc,
 			WriteRequest:     &writeRequest,
 		}
 
 		suffix2 := nextSuffix()
-		args2 := args
-		ns2 := ns
+		args2 := proto.Clone(args).(*pbnamespace.NamespaceWriteRequest)
+		ns2 := proto.Clone(ns).(*pbnamespace.Namespace)
 		ns2.Name = "CrEaTeD" + suffix2
 		ns2.ACLs = &pbnamespace.NamespaceACLConfig{
 			PolicyDefaults: []*pbacl.ACLLink{{Name: "kv-read-all"}},
 			RoleDefaults:   []*pbacl.ACLLink{{Name: "node-read-some"}},
 		}
-		args2.Namespace = &ns2
+		args2.Namespace = ns2
 
 		suffix3 := nextSuffix()
 		args3 := args
-		ns3 := ns
+		ns3 := proto.Clone(ns).(*pbnamespace.Namespace)
 		ns3.Name = "CrEaTeD" + suffix3
 		ns3.Partition = ""
-		args3.Namespace = &ns3
+		args3.Namespace = ns3
 
 		t.Run("Create in partition ACL allowed", func(t *testing.T) {
 			var out pbnamespace.Namespace

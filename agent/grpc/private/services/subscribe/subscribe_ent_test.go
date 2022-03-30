@@ -5,10 +5,12 @@ package subscribe
 
 import (
 	"context"
-	"github.com/golang/protobuf/ptypes/duration"
-	"github.com/hashicorp/consul/proto/pbcommon"
 	"testing"
 	"time"
+
+	"github.com/golang/protobuf/ptypes/duration"
+	"github.com/hashicorp/consul/proto/pbcommon"
+	"github.com/hashicorp/consul/proto/prototest"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
@@ -182,7 +184,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 				Payload: &pbsubscribe.Event_EndOfSnapshot{EndOfSnapshot: true},
 			},
 		}
-		assertDeepEqual(t, expected, snapshotEvents)
+		prototest.AssertDeepEqual(t, expected, snapshotEvents)
 	})
 
 	runStep(t, "update the registration by adding a check", func(t *testing.T) {
@@ -253,6 +255,6 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 				},
 			},
 		}
-		assertDeepEqual(t, expectedEvent, event)
+		prototest.AssertDeepEqual(t, expectedEvent, event)
 	})
 }

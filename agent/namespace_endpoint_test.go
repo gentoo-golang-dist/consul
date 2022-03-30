@@ -396,7 +396,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 		resp := httptest.NewRecorder()
 		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)
-		require.NotNil(t, ns)
+		require.NotNil(t, nsRaw)
 		ns, ok := nsRaw.(*api.Namespace)
 		require.True(t, ok)
 		require.Equal(t, "foo", ns.Name)

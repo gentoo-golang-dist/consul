@@ -10,6 +10,7 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
+	"github.com/golang/protobuf/proto"
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul-licensing/license"
@@ -337,7 +338,8 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	}
 
 	if ns != nil {
-		*reply = *ns
+		reply.Reset()
+		proto.Merge(reply, ns)
 	}
 
 	return nil

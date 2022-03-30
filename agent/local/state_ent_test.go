@@ -50,7 +50,7 @@ func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token stri
 	t.Helper()
 
 	var out pbnamespace.Namespace
-	req := pbnamespace.NamespaceWriteRequest{
+	req := &pbnamespace.NamespaceWriteRequest{
 		Namespace: &pbnamespace.Namespace{
 			Name:        ns,
 			Description: ns,
