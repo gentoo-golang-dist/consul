@@ -27,10 +27,12 @@ type EventPayloadCARoots struct {
 func (e EventPayloadCARoots) Subject() stream.Subject { return stream.SubjectNone }
 
 func (e EventPayloadCARoots) HasReadPermission(authz acl.Authorizer) bool {
-	// This event is currently only used by the WatchRoots gRPC endpoint which
-	// performs authorization up-front (and whenever the subscription is closed
-	// by an ACL event).
-	panic("EventPayloadCARoots does not implement HasReadPermission")
+	// Require `service:write` on any service in any partition and namespace.
+	var authzContext acl.AuthorizerContext
+	structs.WildcardEnterpriseMetaInPartition(structs.WildcardSpecifier).
+		FillAuthzContext(&authzContext)
+
+	return authz.ServiceWriteAny(&authzContext) == acl.Allow
 }
 
 // caRootsChangeEvents returns an event on EventTopicCARoots whenever the list
