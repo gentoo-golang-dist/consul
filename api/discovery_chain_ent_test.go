@@ -36,6 +36,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Namespace:   "foo",
 				Datacenter:  "dc1",
 				Protocol:    "tcp",
+				Default:     true,
 				StartNode:   "resolver:web.foo.default.dc1",
 				Nodes: map[string]*DiscoveryGraphNode{
 					"resolver:web.foo.default.dc1": {
@@ -76,6 +77,7 @@ func TestAPI_DiscoveryChain_Get_Enterprise(t *testing.T) {
 				Namespace:   "foo",
 				Datacenter:  "dc2",
 				Protocol:    "tcp",
+				Default:     true,
 				StartNode:   "resolver:web.foo.default.dc2",
 				Nodes: map[string]*DiscoveryGraphNode{
 					"resolver:web.foo.default.dc2": {

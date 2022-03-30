@@ -71,6 +71,7 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 			Partition:   "default",
 			Datacenter:  "dc1",
 			Protocol:    "tcp",
+			Default:     true,
 			StartNode:   "resolver:web.foo.default.dc1",
 			Nodes: map[string]*structs.DiscoveryGraphNode{
 				"resolver:web.foo.default.dc1": {

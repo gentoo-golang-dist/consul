@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/require"
 )
 
 // the only enterprise specific behavior in this endpoint is parsing the
@@ -78,6 +79,7 @@ func TestDiscoveryChainRead_Enterprise(t *testing.T) {
 			Partition:   "default",
 			Datacenter:  "dc1",
 			Protocol:    "tcp",
+			Default:     true,
 			StartNode:   "resolver:web.foo.default.dc1",
 			Nodes: map[string]*structs.DiscoveryGraphNode{
 				"resolver:web.foo.default.dc1": {
@@ -114,6 +116,7 @@ func TestDiscoveryChainRead_Enterprise(t *testing.T) {
 			Partition:   "foo-part",
 			Datacenter:  "dc1",
 			Protocol:    "tcp",
+			Default:     true,
 			StartNode:   "resolver:web.foo.foo-part.dc1",
 			Nodes: map[string]*structs.DiscoveryGraphNode{
 				"resolver:web.foo.foo-part.dc1": {
