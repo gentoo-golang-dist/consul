@@ -246,6 +246,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				rootsWatchID:      genVerifyRootsWatch("dc1"),
 				leafWatchID:       genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
 				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
+				meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
 				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
 				"discovery-chain:default/bar/api": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api",
@@ -329,6 +330,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					CorrelationID: intentionsWatchID,
 					Result:        TestIntentions(),
 					Err:           nil,
+				},
+				{
+					CorrelationID: meshConfigEntryID,
+					Result:        &structs.ConfigEntryResponse{},
 				},
 				{
 					CorrelationID: "discovery-chain:default/bar/api",
@@ -1179,12 +1184,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID: genVerifyRootsWatch("dc1"),
+						rootsWatchID:      genVerifyRootsWatch("dc1"),
+						meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
 							"terminating-gateway", "", "dc1", barMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
+						{
+							CorrelationID: meshConfigEntryID,
+							Result:        &structs.ConfigEntryResponse{},
+						},
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -1471,12 +1481,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				{
 					requiredWatches: map[string]verifyWatchRequest{
 						rootsWatchID:         genVerifyRootsWatch("dc1"),
+						meshConfigEntryID:    genVerifyMeshConfigWatch("dc1"),
 						gatewayConfigWatchID: genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "foo", "dc1"),
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
 							"ingress-gateway", "", "dc1", fooMeta, false),
 					},
 					events: []cache.UpdateEvent{
 						rootWatchEvent(),
+						{
+							CorrelationID: meshConfigEntryID,
+							Result:        &structs.ConfigEntryResponse{},
+						},
 						ingressConfigWatchEvent(true, false),
 						{
 							CorrelationID: gatewayServicesWatchID,
