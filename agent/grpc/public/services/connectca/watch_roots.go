@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gogo/protobuf/types"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
@@ -24,7 +25,7 @@ import (
 // WatchRoots provides a stream on which you can receive the list of active
 // Connect CA roots. Current roots are sent immediately at the start of the
 // stream, and new lists will be sent whenever the roots are rotated.
-func (s *Server) WatchRoots(_ *types.Empty, serverStream pbconnectca.ConnectCAService_WatchRootsServer) error {
+func (s *Server) WatchRoots(_ *emptypb.Empty, serverStream pbconnectca.ConnectCAService_WatchRootsServer) error {
 	logger := s.Logger.Named("watch-roots").With("stream_id", streamID())
 
 	logger.Trace("starting stream")
@@ -143,11 +144,6 @@ func eventToResponse(event stream.Event, trustDomain string) (*pbconnectca.Watch
 			active = root.ID
 		}
 
-		rotated, err := types.TimestampProto(root.RotatedOutAt)
-		if err != nil {
-			return nil, err
-		}
-
 		roots = append(roots, &pbconnectca.CARoot{
 			Id:                root.ID,
 			Name:              root.Name,
@@ -156,7 +152,7 @@ func eventToResponse(event stream.Event, trustDomain string) (*pbconnectca.Watch
 			RootCert:          root.RootCert,
 			IntermediateCerts: root.IntermediateCerts,
 			Active:            root.Active,
-			RotatedOutAt:      rotated,
+			RotatedOutAt:      timestamppb.New(root.RotatedOutAt),
 		})
 	}
 

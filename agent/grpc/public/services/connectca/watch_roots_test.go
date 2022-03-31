@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gogo/protobuf/types"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
@@ -51,7 +51,7 @@ func TestWatchRoots_Success(t *testing.T) {
 
 	// Begin the stream.
 	client := testClient(t, server)
-	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	stream, err := client.WatchRoots(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 	rspCh := handleRootsStream(t, stream)
 
@@ -97,7 +97,7 @@ func TestWatchRoots_InvalidACLToken(t *testing.T) {
 
 	// Start the stream.
 	client := testClient(t, server)
-	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	stream, err := client.WatchRoots(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 	rspCh := handleRootsStream(t, stream)
 
@@ -133,7 +133,7 @@ func TestWatchRoots_ACLTokenInvalidated(t *testing.T) {
 
 	// Start the stream.
 	client := testClient(t, server)
-	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	stream, err := client.WatchRoots(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 	rspCh := handleRootsStream(t, stream)
 
@@ -199,7 +199,7 @@ func TestWatchRoots_StateStoreAbandoned(t *testing.T) {
 
 	// Begin the stream.
 	client := testClient(t, server)
-	stream, err := client.WatchRoots(ctx, &types.Empty{})
+	stream, err := client.WatchRoots(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 	rspCh := handleRootsStream(t, stream)
 
