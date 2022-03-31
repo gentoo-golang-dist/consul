@@ -1051,12 +1051,12 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 
 		_, err = upsertTestCustomizedNamespaceInPartition(s.codec, TestDefaultInitialManagementToken, "dc1", "foo", "alpha", func(ns *pbnamespace.Namespace) {
 			ns.ACLs = &pbnamespace.NamespaceACLConfig{
-				PolicyDefaults: []pbacl.ACLLink{
+				PolicyDefaults: []*pbacl.ACLLink{
 					{
 						ID: p1.ID,
 					},
 				},
-				RoleDefaults: []pbacl.ACLLink{
+				RoleDefaults: []*pbacl.ACLLink{
 					{
 						ID: r1.ID,
 					},
