@@ -21,11 +21,11 @@ Policies:
 === End of Authorizer Layer 0: Token ===
 === Start of Authorizer Layer 2: Agent Configuration Defaults (Inherited) ===
 Description: Defined at request-time by the agent that resolves the ACL token; other agents may have different configuration defaults
-Resolved By Agent: ""
+Resolved By Agent: "leader"
 
-Default Policy: 
-	Description: Backstop rule used if no preceding layer has a matching rule
+Default Policy: allow
+	Description: Backstop rule used if no preceding layer has a matching rule (refer to default_policy option in agent configuration)
 
-Down Policy: 
-	Description: Defines what to do if this Token's information cannot be read from the primary_datacenter
+Down Policy: deny
+	Description: Defines what to do if this Token's information cannot be read from the primary_datacenter (refer to down_policy option in agent configuration)
 

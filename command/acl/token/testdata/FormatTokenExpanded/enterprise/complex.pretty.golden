@@ -192,8 +192,8 @@ Description: Defined at request-time by the agent that resolves the ACL token; o
 Resolved By Agent: "server-1"
 
 Default Policy: deny
-	Description: Backstop rule used if no preceding layer has a matching rule
+	Description: Backstop rule used if no preceding layer has a matching rule (refer to default_policy option in agent configuration)
 
 Down Policy: extend-cache
-	Description: Defines what to do if this Token's information cannot be read from the primary_datacenter
+	Description: Defines what to do if this Token's information cannot be read from the primary_datacenter (refer to down_policy option in agent configuration)
 

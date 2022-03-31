@@ -283,6 +283,9 @@ var expandedTokenTestCases = map[string]testCase{
 					Rules:       `operator = "read"`,
 				},
 			},
+			AgentACLDefaultPolicy: "allow",
+			AgentACLDownPolicy:    "deny",
+			ResolvedByAgent:       "leader",
 			ACLToken: api.ACLToken{
 				AccessorID:  "fbd2447f-7479-4329-ad13-b021d74f86ba",
 				SecretID:    "869c6e91-4de9-4dab-b56e-87548435f9c6",
