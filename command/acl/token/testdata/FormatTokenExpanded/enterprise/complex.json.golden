@@ -139,6 +139,9 @@
     "NamespaceDefaultRoles": [
         "56033f2b-e1a6-4905-b71d-e011c862bc65"
     ],
+    "AgentACLDefaultPolicy": "deny",
+    "AgentACLDownPolicy": "extend-cache",
+    "ResolvedByAgent": "server-1",
     "CreateIndex": 5,
     "ModifyIndex": 10,
     "AccessorID": "fbd2447f-7479-4329-ad13-b021d74f86ba",

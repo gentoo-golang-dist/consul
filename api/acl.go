@@ -69,6 +69,10 @@ type ACLTokenExpanded struct {
 	NamespaceDefaultPolicies []string
 	NamespaceDefaultRoles    []string
 
+	AgentACLDefaultPolicy string
+	AgentACLDownPolicy    string
+	ResolvedByAgent       string
+
 	ACLToken
 }
 

@@ -1326,6 +1326,10 @@ type ExpandedTokenInfo struct {
 
 	NamespaceDefaultPolicyIDs []string
 	NamespaceDefaultRoleIDs   []string
+
+	AgentACLDefaultPolicy string
+	AgentACLDownPolicy    string
+	ResolvedByAgent       string
 }
 
 type ACLTokenExpanded struct {
