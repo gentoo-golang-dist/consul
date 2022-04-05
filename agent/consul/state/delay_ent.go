@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -42,7 +42,7 @@ func NewDelay() *Delay {
 // GetExpiration returns the expiration time of a key lock delay. This must be
 // checked on the leader node, and not in KVSLock due to the variability of
 // clocks.
-func (d *Delay) GetExpiration(key string, entMeta *structs.EnterpriseMeta) time.Time {
+func (d *Delay) GetExpiration(key string, entMeta *acl.EnterpriseMeta) time.Time {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 
@@ -54,7 +54,7 @@ func (d *Delay) GetExpiration(key string, entMeta *structs.EnterpriseMeta) time.
 
 // SetExpiration sets the expiration time for the lock delay to the given
 // delay from the given now time.
-func (d *Delay) SetExpiration(key string, now time.Time, delay time.Duration, entMeta *structs.EnterpriseMeta) {
+func (d *Delay) SetExpiration(key string, now time.Time, delay time.Duration, entMeta *acl.EnterpriseMeta) {
 	ns := entMeta.NamespaceOrDefault()
 	ns = strings.ToLower(ns)
 

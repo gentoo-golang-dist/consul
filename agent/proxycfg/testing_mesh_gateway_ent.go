@@ -6,6 +6,7 @@ package proxycfg
 import (
 	"github.com/mitchellh/go-testing-interface"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/structs"
 )
@@ -14,10 +15,10 @@ func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 	roots, _ := TestCerts_Enterprise(t)
 
 	var (
-		fooMeta = structs.EnterpriseMeta{Namespace: "foo"}
+		fooMeta = acl.EnterpriseMeta{Namespace: "foo"}
 		web     = structs.NewServiceName("web", &fooMeta)
 
-		barMeta = structs.EnterpriseMeta{Namespace: "bar"}
+		barMeta = acl.EnterpriseMeta{Namespace: "bar"}
 		api     = structs.NewServiceName("api", &barMeta)
 	)
 

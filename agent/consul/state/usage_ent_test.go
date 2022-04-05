@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -170,7 +171,7 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
-	barMeta := &structs.EnterpriseMeta{Namespace: "bar"}
+	barMeta := &acl.EnterpriseMeta{Namespace: "bar"}
 
 	testRegisterNode(t, s, 0, "node1")
 	testRegisterNode(t, s, 1, "node2")
@@ -362,7 +363,7 @@ func registerNodeAndNamepacedService(
 			ID:             serviceID,
 			Service:        serviceName,
 			Port:           8080,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 		},
 	}
 
@@ -377,7 +378,7 @@ func registerNodeAndNamepacedService(
 				ID:             fmt.Sprintf("%s-connect-proxy", serviceID),
 				Service:        fmt.Sprintf("%s-connect-proxy", serviceName),
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 				Kind:           structs.ServiceKindConnectProxy,
 				Connect:        structs.ServiceConnect{},
 			},
@@ -402,13 +403,13 @@ func TestStateStore_Usage_KV_Enterprise(t *testing.T) {
 	testSetKey(t, s, 3, "a", "", nil)
 	testSetKey(t, s, 4, "b", "", nil)
 	testSetKey(t, s, 5, "c", "", nil)
-	testSetKey(t, s, 6, "foo-a", "", &structs.EnterpriseMeta{Namespace: "foo"})
-	testSetKey(t, s, 7, "foo-b", "", &structs.EnterpriseMeta{Namespace: "foo"})
-	testSetKey(t, s, 8, "p1-a", "", &structs.EnterpriseMeta{Partition: "p1"})
-	testSetKey(t, s, 9, "p1-b", "", &structs.EnterpriseMeta{Partition: "p1"})
-	testSetKey(t, s, 10, "p1-foo-a", "", &structs.EnterpriseMeta{Partition: "p1", Namespace: "foo"})
-	testSetKey(t, s, 11, "p1-foo-b", "", &structs.EnterpriseMeta{Partition: "p1", Namespace: "foo"})
-	require.NoError(t, s.KVSDelete(12, "foo", &structs.EnterpriseMeta{Namespace: "bar"}))
+	testSetKey(t, s, 6, "foo-a", "", &acl.EnterpriseMeta{Namespace: "foo"})
+	testSetKey(t, s, 7, "foo-b", "", &acl.EnterpriseMeta{Namespace: "foo"})
+	testSetKey(t, s, 8, "p1-a", "", &acl.EnterpriseMeta{Partition: "p1"})
+	testSetKey(t, s, 9, "p1-b", "", &acl.EnterpriseMeta{Partition: "p1"})
+	testSetKey(t, s, 10, "p1-foo-a", "", &acl.EnterpriseMeta{Partition: "p1", Namespace: "foo"})
+	testSetKey(t, s, 11, "p1-foo-b", "", &acl.EnterpriseMeta{Partition: "p1", Namespace: "foo"})
+	require.NoError(t, s.KVSDelete(12, "foo", &acl.EnterpriseMeta{Namespace: "bar"}))
 
 	idx, usage, err := s.KVUsage()
 	require.NoError(t, err)
@@ -612,7 +613,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				ID:             "cache",
 				Service:        "cache2",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 				Kind:           structs.ServiceKindConnectProxy,
 			},
 		}))
@@ -624,7 +625,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				ID:             "cache",
 				Service:        "cache2",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		}))
 		idx, usage, err := s.ServiceUsage()
@@ -777,7 +778,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 	t.Run("several config entries foo namespace", func(t *testing.T) {
 		// Create a new connect service "new-redis"
 
-		fooEntMeta := structs.NewEnterpriseMetaWithPartition("default", "foo")
+		fooEntMeta := acl.NewEnterpriseMetaWithPartition("default", "foo")
 		barEntMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
 		// 3 foo, 4 bar, 2 default
 		// foo

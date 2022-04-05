@@ -6,7 +6,7 @@ package state
 import (
 	"github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 )
 
 func (s *Store) DeleteLockDelayNamespace(ns string) {
@@ -14,7 +14,7 @@ func (s *Store) DeleteLockDelayNamespace(ns string) {
 }
 
 func getCompoundWithTxn(tx ReadTxn, table, index string,
-	entMeta *structs.EnterpriseMeta, idxVals ...interface{}) (memdb.ResultIterator, error) {
+	entMeta *acl.EnterpriseMeta, idxVals ...interface{}) (memdb.ResultIterator, error) {
 	args := []interface{}{entMeta.NamespaceOrDefault()}
 	args = append(args, idxVals...)
 	return tx.Get(table, index, args...)

@@ -7,9 +7,11 @@ import (
 	"os"
 	"testing"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
 
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -45,7 +47,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 		Service: &structs.NodeService{
 			Service:        "web",
 			Port:           80,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 	}
 	var registrationReply struct{}
@@ -59,7 +61,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 		Service: &structs.NodeService{
 			Service:        "web",
 			Port:           80,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		},
 	}
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", registration, &registrationReply))
@@ -72,7 +74,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			Name: "test",
 			Service: structs.ServiceQuery{
 				Service:        "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			DNS: structs.QueryDNSOptions{
 				TTL: "10s",

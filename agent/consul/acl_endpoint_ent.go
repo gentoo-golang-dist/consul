@@ -296,8 +296,8 @@ func validateNamespaceRuleBindNamespace(bindNamespace string, availableFields []
 func computeTargetEnterpriseMeta(
 	method *structs.ACLAuthMethod,
 	verifiedIdentity *authmethod.Identity,
-) (*structs.EnterpriseMeta, error) {
-	var desiredMeta structs.EnterpriseMeta
+) (*acl.EnterpriseMeta, error) {
+	var desiredMeta acl.EnterpriseMeta
 	if method.NamespaceOrDefault() == acl.DefaultNamespaceName {
 		// The default namespace in each partition is blessed with letting
 		// namespace rules function.
@@ -349,7 +349,7 @@ func computeTargetEnterpriseMeta(
 		return &desiredMeta, nil
 	}
 
-	return &structs.EnterpriseMeta{
+	return &acl.EnterpriseMeta{
 		Partition: method.PartitionOrDefault(),
 		Namespace: bindNamespace,
 	}, nil
@@ -372,7 +372,7 @@ func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[s
 	return bindNamespace, valid, nil
 }
 
-func getTokenNamespaceDefaults(ws memdb.WatchSet, s *state.Store, entMeta *structs.EnterpriseMeta) ([]string, []string, error) {
+func getTokenNamespaceDefaults(ws memdb.WatchSet, s *state.Store, entMeta *acl.EnterpriseMeta) ([]string, []string, error) {
 	_, ns, err := s.NamespaceRead(ws, state.Query{
 		Value:          entMeta.NamespaceOrDefault(),
 		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(entMeta.PartitionOrDefault()),

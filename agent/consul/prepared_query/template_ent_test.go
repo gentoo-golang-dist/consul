@@ -6,8 +6,10 @@ package prepared_query
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestTemplate_Enterprise_Compile(t *testing.T) {
@@ -32,7 +34,7 @@ func TestTemplate_Enterprise_Compile(t *testing.T) {
 		},
 		Service: structs.ServiceQuery{
 			Service:        "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 		},
 	}
 

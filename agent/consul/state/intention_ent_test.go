@@ -62,7 +62,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 			conf := &structs.ServiceIntentionsConfigEntry{
 				Kind: structs.ServiceIntentions,
 				Name: dst.name,
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: dst.ns,
 					Partition: dst.part,
 				},
@@ -71,7 +71,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 				conf.Sources = append(conf.Sources, &structs.SourceIntention{
 					LegacyID: testUUID(),
 					Name:     src.name,
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: src.ns,
 						Partition: src.part,
 					},
@@ -94,7 +94,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 			}
 		}
 
-		listAndCompare := func(t *testing.T, entMeta *structs.EnterpriseMeta, expected structs.Intentions) {
+		listAndCompare := func(t *testing.T, entMeta *acl.EnterpriseMeta, expected structs.Intentions) {
 			t.Helper()
 			idx, actual, fromConfig, err := s.Intentions(nil, entMeta)
 			require.NoError(t, err)
@@ -314,7 +314,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
-			entMeta := &structs.EnterpriseMeta{Namespace: "default"}
+			entMeta := &acl.EnterpriseMeta{Namespace: "default"}
 			listAndCompare(t, entMeta, expected)
 		})
 
@@ -344,7 +344,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
-			entMeta := &structs.EnterpriseMeta{Namespace: "alpha"}
+			entMeta := &acl.EnterpriseMeta{Namespace: "alpha"}
 			listAndCompare(t, entMeta, expected)
 		})
 
@@ -374,7 +374,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "*", name: "*"})),
 			}
 
-			entMeta := &structs.EnterpriseMeta{Namespace: "wacky"}
+			entMeta := &acl.EnterpriseMeta{Namespace: "wacky"}
 			listAndCompare(t, entMeta, expected)
 		})
 	})
@@ -834,7 +834,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 		Address:   "127.0.0.2",
 		Partition: "with-namespaces",
 	}
-	remoteMeta := structs.NewEnterpriseMetaWithPartition("with-namespaces", "namespace-1")
+	remoteMeta := acl.NewEnterpriseMetaWithPartition("with-namespaces", "namespace-1")
 
 	// Setup services:
 	// - consul
@@ -1060,7 +1060,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 		Address:   "127.0.0.2",
 		Partition: "with-namespaces",
 	}
-	remoteMeta := structs.NewEnterpriseMetaWithPartition("with-namespaces", "namespace-1")
+	remoteMeta := acl.NewEnterpriseMetaWithPartition("with-namespaces", "namespace-1")
 
 	// Setup services:
 	// - mysql in "with-namespaces" partition, "namespace-1" ns

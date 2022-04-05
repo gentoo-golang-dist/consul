@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	pbacl "github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -32,7 +33,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "TheNAME",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "partITION"},
 				},
 				expected: []byte("partition\x00thename\x00"),
 			},
@@ -51,7 +52,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 			read: indexValue{
 				source: BoolQuery{
 					Value:          true,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "partITION"},
 				},
 				expected: []byte("\x01"),
 			},
@@ -64,7 +65,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 					read: indexValue{
 						source: BoolQuery{
 							Value:          false,
-							EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "partITION"},
 						},
 						expected: []byte("\x00"),
 					},
@@ -91,7 +92,7 @@ func testIndexerTableNamespaceDeletions() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "TheNAME",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "partITION"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "partITION"},
 				},
 				expected: []byte("partition\x00thename\x00"),
 			},
@@ -327,7 +328,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 
 	t.Run("no-acls-foo-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
-		q := Query{Value: "no-acls-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
+		q := Query{Value: "no-acls-foo-partition", EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(10), idx)
@@ -340,7 +341,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 
 	t.Run("not-found-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
-		q := Query{Value: "not-found-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
+		q := Query{Value: "not-found-foo-partition", EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
@@ -474,7 +475,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		}, false)
 		require.NoError(t, err)
 
-		q := Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Partition: "first"}}
+		q := Query{Value: "foo", EnterpriseMeta: acl.EnterpriseMeta{Partition: "first"}}
 		idx, ns, err := s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(42), idx)
@@ -485,7 +486,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.Equal(t, uint64(42), ns.CreateIndex)
 		require.Equal(t, uint64(42), ns.ModifyIndex)
 
-		q = Query{Value: "foo", EnterpriseMeta: structs.EnterpriseMeta{Partition: "second"}}
+		q = Query{Value: "foo", EnterpriseMeta: acl.EnterpriseMeta{Partition: "second"}}
 		idx, ns, err = s.NamespaceRead(nil, q)
 		require.NoError(t, err)
 		require.Equal(t, uint64(43), idx)
@@ -680,12 +681,12 @@ func TestStateStore_Namespace_Delete(t *testing.T) {
 	t.Run("foo-partition", func(t *testing.T) {
 		s := testNamespaceStore(t)
 
-		q := Query{Value: "no-acls-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
+		q := Query{Value: "no-acls-foo-partition", EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"}}
 		err := s.NamespaceDelete(12, q)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot delete a namespace without first marking for deletion")
 
-		q = Query{Value: "deleted-foo-partition", EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"}}
+		q = Query{Value: "deleted-foo-partition", EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"}}
 		err = s.NamespaceDelete(12, q)
 		require.NoError(t, err)
 

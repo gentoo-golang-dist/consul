@@ -13,13 +13,15 @@ import (
 	"testing"
 	"time"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/time/rate"
 
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -299,7 +301,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 		// ensure that all namespaced resources were deleted
 		store := s1.fsm.State()
-		fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+		fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 		// ensure that the token was deleted
 		_, rtoken, err := store.ACLTokenGetByAccessor(nil, token.AccessorID, &fooMeta)
@@ -470,7 +472,7 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 	require.NoError(t, err)
 
 	waitForEntries := func(t *testing.T, srv *Server) {
-		ns1Meta := structs.EnterpriseMeta{Namespace: "ns1"}
+		ns1Meta := acl.EnterpriseMeta{Namespace: "ns1"}
 
 		store := srv.fsm.State()
 		retry.Run(t, func(r *retry.R) {
@@ -513,7 +515,7 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 				require.Nil(r, ns)
 			})
 
-			ns1Meta := structs.EnterpriseMeta{Namespace: "ns1"}
+			ns1Meta := acl.EnterpriseMeta{Namespace: "ns1"}
 
 			store := srv.fsm.State()
 			// ensure that the config entries were removed
@@ -672,7 +674,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 			require.NotEmpty(r, rcoord)
 		}
 		{
-			_, rcoord, err := store.Coordinate(nil, svcNode, &structs.EnterpriseMeta{Partition: "part1"})
+			_, rcoord, err := store.Coordinate(nil, svcNode, &acl.EnterpriseMeta{Partition: "part1"})
 			require.NoError(r, err)
 			require.NotEmpty(r, rcoord)
 		}
@@ -743,7 +745,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 
 		// ensure that all namespaced resources were deleted
 		store := s1.fsm.State()
-		fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+		fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 		// ensure that the token was deleted
 		_, rtoken, err := store.ACLTokenGetByAccessor(nil, token.AccessorID, &fooMeta)
@@ -825,7 +827,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
 				Value:          "default",
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"},
 			})
 			require.NoError(r, err)
 			require.Nil(r, ns)
@@ -833,7 +835,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 
 		// ensure that all namespaced resources were deleted
 		store := s1.fsm.State()
-		partMeta := structs.EnterpriseMeta{Partition: "part1", Namespace: "default"}
+		partMeta := acl.EnterpriseMeta{Partition: "part1", Namespace: "default"}
 
 		// ensure that the token was deleted
 		_, rtoken, err := store.ACLTokenGetByAccessor(nil, tokenPart.AccessorID, &partMeta)
@@ -1200,7 +1202,7 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	entries := []structs.DirEntry{
 		{

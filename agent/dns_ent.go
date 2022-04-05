@@ -6,8 +6,8 @@ package agent
 import (
 	"fmt"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
-	"github.com/hashicorp/consul/agent/structs"
 )
 
 type enterpriseDNSConfig struct {
@@ -18,7 +18,7 @@ func getEnterpriseDNSConfig(conf *config.RuntimeConfig) enterpriseDNSConfig {
 	return enterpriseDNSConfig{PreferNamespace: conf.EnterpriseRuntimeConfig.DNSPreferNamespace}
 }
 
-func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsConfig, datacenter *string, entMeta *structs.EnterpriseMeta) bool {
+func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsConfig, datacenter *string, entMeta *acl.EnterpriseMeta) bool {
 	switch len(labels) {
 	case 6:
 		for i := 0; i < 6; i += 2 {
@@ -52,6 +52,6 @@ func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsCo
 	return false
 }
 
-func serviceCanonicalDNSName(name, kind, datacenter, domain string, entMeta *structs.EnterpriseMeta) string {
+func serviceCanonicalDNSName(name, kind, datacenter, domain string, entMeta *acl.EnterpriseMeta) string {
 	return fmt.Sprintf("%s.%s.%s.%s.%s", name, kind, entMeta.NamespaceOrDefault(), datacenter, domain)
 }

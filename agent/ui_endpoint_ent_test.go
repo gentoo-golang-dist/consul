@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -92,33 +93,33 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 		"default": {
 			Nodes: map[string][]structs.ServiceID{
 				"test-node": {
-					structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-					structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-					structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-					structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
+					structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+					structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+					structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
+					structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "bar"}),
 				},
 				a.Config.NodeName: {
 					structs.NewServiceID(structs.ConsulServiceID, nil),
 				},
 			},
 			Services: []structs.ServiceID{
-				structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-				structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-				structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
-				structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}),
+				structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+				structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+				structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
+				structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "bar"}),
 				structs.NewServiceID("consul", nil),
 			},
 		},
 		"a": {
 			Nodes: map[string][]structs.ServiceID{
 				"test-node-two": {
-					structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
-					structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+					structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+					structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
 				},
 			},
 			Services: []structs.ServiceID{
-				structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
-				structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+				structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
+				structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
 			},
 		},
 	}

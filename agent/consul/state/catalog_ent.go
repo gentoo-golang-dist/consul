@@ -9,6 +9,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -187,11 +188,11 @@ func indexMetaFromNodeEnterprise(raw interface{}) ([][]byte, error) {
 	return vals, nil
 }
 
-func serviceIndexName(name string, entMeta *structs.EnterpriseMeta) string {
+func serviceIndexName(name string, entMeta *acl.EnterpriseMeta) string {
 	return partitionedAndNamespacedIndexEntryName(fmt.Sprintf("service.%s", name), entMeta)
 }
 
-func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) string {
+func serviceKindIndexName(kind structs.ServiceKind, entMeta *acl.EnterpriseMeta) string {
 	base := "service_kind." + kind.Normalized()
 
 	if ns := entMeta.NamespaceOrDefault(); ns == pbnamespace.WildcardName {
@@ -201,7 +202,7 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *structs.EnterpriseM
 	return partitionedAndNamespacedIndexEntryName(base, entMeta)
 }
 
-func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	ap := entMeta.PartitionOrDefault()
 
 	// overall nodes index
@@ -217,7 +218,7 @@ func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 	return nil
 }
 
-func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	// overall services index
 	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -236,7 +237,7 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Ente
 	return nil
 }
 
-func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	// service-kind index
 	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, entMeta.WithWildcardNamespace())); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -250,7 +251,7 @@ func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx 
 	return nil
 }
 
-func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	// per-service index
 	if err := indexUpdateMaxTxn(tx, idx, serviceIndexName(serviceName, entMeta)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -259,7 +260,7 @@ func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, en
 	return nil
 }
 
-func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	if err := indexUpdateMaxTxn(tx, idx, indexServiceExtinction); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
@@ -278,7 +279,7 @@ func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *struc
 
 func catalogInsertNode(tx WriteTxn, node *structs.Node) error {
 	// ensure that the Partition is always non-empty within the state store
-	node.Partition = structs.PartitionOrDefault(node.Partition)
+	node.Partition = acl.PartitionOrDefault(node.Partition)
 
 	// Insert the node and update the index.
 	if err := tx.Insert(tableNodes, node); err != nil {
@@ -322,11 +323,11 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 	return nil
 }
 
-func catalogNodesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogNodesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
 	return maxIndexTxn(tx, partitionedIndexEntryName(tableNodes, entMeta.PartitionOrDefault()))
 }
 
-func catalogServicesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogServicesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, partitionedIndexEntryName(tableServices, entMeta.PartitionOrDefault()))
 	}
@@ -334,7 +335,7 @@ func catalogServicesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64
 	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableServices, entMeta))
 }
 
-func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
 		return nil, nil, fmt.Errorf("Must provide a Namespace to lookup the services index entry")
@@ -343,11 +344,11 @@ func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *structs.Ent
 	return tx.FirstWatch(tableIndex, "id", serviceIndexName(serviceName, entMeta))
 }
 
-func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *acl.EnterpriseMeta) uint64 {
 	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta))
 }
 
-func catalogServiceListNoWildcard(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogServiceListNoWildcard(tx ReadTxn, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
 		return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
@@ -355,7 +356,7 @@ func catalogServiceListNoWildcard(tx ReadTxn, entMeta *structs.EnterpriseMeta) (
 	return tx.Get(tableServices, indexID+"_prefix", entMeta)
 }
 
-func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceListByNode(tx ReadTxn, node string, entMeta *acl.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	// TODO: accept non-pointer value for entMeta
@@ -373,7 +374,7 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *structs.Enterpri
 	}
 }
 
-func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) (interface{}, error) {
+func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) (interface{}, error) {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
 		return tx.First(tableIndex, "id", partitionedIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault()))
 	}
@@ -381,11 +382,11 @@ func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *structs.EnterpriseMe
 	return tx.First(tableIndex, "id", partitionedAndNamespacedIndexEntryName(indexServiceExtinction, entMeta))
 }
 
-func catalogMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+func catalogMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, checks bool) uint64 {
 	return catalogMaxIndexWatch(tx, nil, entMeta, checks)
 }
 
-func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.EnterpriseMeta, checks bool) uint64 {
+func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *acl.EnterpriseMeta, checks bool) uint64 {
 	ap := entMeta.PartitionOrDefault()
 	ns := entMeta.NamespaceOrDefault()
 
@@ -421,7 +422,7 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *structs.Enterp
 	)
 }
 
-func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	// update the universal index entry
 	if err := indexUpdateMaxTxn(tx, idx, tableChecks); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
@@ -440,7 +441,7 @@ func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpr
 	return nil
 }
 
-func catalogChecksMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
+func catalogChecksMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
 		return maxIndexTxn(tx, partitionedIndexEntryName(tableChecks, entMeta.PartitionOrDefault()))
 	}
@@ -485,12 +486,12 @@ func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error
 	return nil
 }
 
-func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, restore bool) (*structs.EnterpriseMeta, error) {
+func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, restore bool) (*acl.EnterpriseMeta, error) {
 	args.EnterpriseMeta.Normalize()
 
 	var (
 		partitions = make(map[string]struct{})
-		namespaces = make(map[string]*structs.EnterpriseMeta)
+		namespaces = make(map[string]*acl.EnterpriseMeta)
 	)
 	if args.Service != nil {
 		args.Service.Merge(&args.EnterpriseMeta)
@@ -595,7 +596,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 	}
 }
 
-func (s *Store) ValidateRegisterRequest(args *structs.RegisterRequest) (*structs.EnterpriseMeta, error) {
+func (s *Store) ValidateRegisterRequest(args *structs.RegisterRequest) (*acl.EnterpriseMeta, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 

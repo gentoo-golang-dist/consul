@@ -4,8 +4,9 @@
 package structs
 
 import (
-	"github.com/hashicorp/consul/acl"
 	"github.com/mitchellh/go-testing-interface"
+
+	"github.com/hashicorp/consul/acl"
 )
 
 // TestNodeService_Enterprise returns a *NodeService representing a valid regular service.

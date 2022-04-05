@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/cache"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/cache"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestExportingPartitions(t *testing.T) {
@@ -41,7 +43,7 @@ func TestExportingPartitions(t *testing.T) {
 	}, &structs.ServiceSpecificRequest{
 		Datacenter:     "dc1",
 		ServiceName:    "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "bar"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar"},
 	})
 	require.NoError(t, err)
 	require.Equal(t, cache.FetchResult{

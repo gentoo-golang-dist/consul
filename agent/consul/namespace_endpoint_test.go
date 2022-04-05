@@ -23,10 +23,11 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 
 	"github.com/golang/protobuf/proto"
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
 )
 
 const (
@@ -256,14 +257,14 @@ func insertTestPartitionACLResources(t *testing.T, srv *Server) {
 				Name:           testAmbiguousPolicy,
 				Rules:          `acl = "write"`,
 				Syntax:         acl.SyntaxCurrent,
-				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", acl.DefaultNamespaceName),
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("west", acl.DefaultNamespaceName),
 			},
 			&structs.ACLPolicy{
 				ID:             testPolicyEastID,
 				Name:           testAmbiguousPolicy,
 				Rules:          `acl = "write"`,
 				Syntax:         acl.SyntaxCurrent,
-				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", acl.DefaultNamespaceName),
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("east", acl.DefaultNamespaceName),
 			},
 		},
 	}
@@ -283,7 +284,7 @@ func insertTestPartitionACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyWestID,
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", acl.DefaultNamespaceName),
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("west", acl.DefaultNamespaceName),
 			},
 			&structs.ACLRole{
 				ID:   testRoleEastID,
@@ -293,7 +294,7 @@ func insertTestPartitionACLResources(t *testing.T, srv *Server) {
 						ID: testPolicyEastID,
 					},
 				},
-				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", acl.DefaultNamespaceName),
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("east", acl.DefaultNamespaceName),
 			},
 		},
 	}
@@ -692,9 +693,9 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 	insertTestPartitionedNamespaces(t, codec)
 
 	t.Run("Valid ACL Links", func(t *testing.T) {
-		metas := []structs.EnterpriseMeta{
-			structs.NewEnterpriseMetaWithPartition("west", "foo"),
-			structs.NewEnterpriseMetaWithPartition("east", "foo"),
+		metas := []acl.EnterpriseMeta{
+			acl.NewEnterpriseMetaWithPartition("west", "foo"),
+			acl.NewEnterpriseMetaWithPartition("east", "foo"),
 		}
 
 		// Each role and policy has a distinct ID but overlapping name.
@@ -742,7 +743,7 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 					ID:             testPolicyACLWriteID,
 					Name:           "test-policy",
 					Rules:          `acl = "write"`,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "west", Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "west", Namespace: "foo"},
 				},
 			},
 		}
@@ -782,7 +783,7 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 							ID: testPolicyACLWriteID,
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "west", Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "west", Namespace: "foo"},
 				},
 			},
 		}
@@ -863,13 +864,13 @@ func TestNamespaceRPC_Partitions(t *testing.T) {
 		require.NoError(t, err)
 
 		// Namespace in west partition should be gone
-		westMeta := structs.NewEnterpriseMetaWithPartition("west", "foo")
+		westMeta := acl.NewEnterpriseMetaWithPartition("west", "foo")
 		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo", EnterpriseMeta: westMeta})
 		require.NoError(t, err)
 		require.True(t, ns == nil || !ns.IsActive())
 
 		// Namespace in east partition should remain
-		eastMeta := structs.NewEnterpriseMetaWithPartition("east", "foo")
+		eastMeta := acl.NewEnterpriseMetaWithPartition("east", "foo")
 		_, ns, err = s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo", EnterpriseMeta: eastMeta})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
@@ -1497,7 +1498,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		p, err := upsertTestCustomizedPolicy(codec, testNamespaceRootToken, "dc1", func(policy *structs.ACLPolicy) {
 			policy.Name = name
 			policy.Rules = rules
-			policy.EnterpriseMeta = structs.EnterpriseMeta{
+			policy.EnterpriseMeta = acl.EnterpriseMeta{
 				Partition: partition,
 				Namespace: namespace,
 			}
@@ -1513,7 +1514,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 				role.Policies = append(role.Policies, structs.ACLRolePolicyLink{
 					ID: id,
 				})
-				role.EnterpriseMeta = structs.EnterpriseMeta{
+				role.EnterpriseMeta = acl.EnterpriseMeta{
 					Partition: partition,
 					Namespace: namespace,
 				}
@@ -1691,7 +1692,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 		require.Nil(t, ns.DeletedAt)
 
-		_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{
+		_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &acl.EnterpriseMeta{
 			Namespace: "created" + suffix,
 		})
 		require.NoError(t, err)
@@ -1757,7 +1758,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 				_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
 					Value:          "created" + suffix,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
 				})
 				require.NoError(t, err)
 				require.NotNil(t, ns)
@@ -2012,7 +2013,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
 				Value:          "created" + suffix2,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"},
 			})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
@@ -2023,7 +2024,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 			require.Nil(t, ns.DeletedAt)
 
-			_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{
+			_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &acl.EnterpriseMeta{
 				Namespace: "created" + suffix2,
 				Partition: "part1",
 			})
@@ -2049,7 +2050,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 			_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
 				Value:          "created" + suffix3,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"},
 			})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
@@ -2057,7 +2058,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			// not bothering checking that the links as those are managed in the FSM and tested elsewhere
 			require.Nil(t, ns.DeletedAt)
 
-			_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &structs.EnterpriseMeta{
+			_, policy, err := s1.fsm.State().ACLPolicyGetByName(nil, "namespace-management", &acl.EnterpriseMeta{
 				Namespace: "created" + suffix3,
 				Partition: "part1",
 			})
@@ -2344,7 +2345,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		//
 		// Just for our own tracking purposes, verify that.
 		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{Value: "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "deleted"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "deleted"},
 		})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
@@ -2479,7 +2480,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		require.NoError(t, err)
 		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
 			Value:          "foo" + suffix,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"},
 		})
 		require.NoError(t, err)
 		require.True(t, ns == nil || !ns.IsActive())
@@ -2508,7 +2509,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		require.NoError(t, err)
 		_, ns, err := s1.fsm.State().NamespaceRead(nil, state.Query{
 			Value:          "foo" + suffix,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "part1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"},
 		})
 		require.NoError(t, err)
 		require.True(t, ns == nil || !ns.IsActive())
@@ -2779,7 +2780,7 @@ func createPartitionedToken(t *testing.T, srv *Server, partition, namespace, rul
 	codec := rpcClient(t, srv)
 	defer codec.Close()
 	tok, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1", rules,
-		&structs.EnterpriseMeta{
+		&acl.EnterpriseMeta{
 			Partition: partition,
 			Namespace: namespace,
 		})

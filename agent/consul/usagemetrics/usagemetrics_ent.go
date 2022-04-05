@@ -7,8 +7,8 @@ import (
 	"github.com/armon/go-metrics"
 	"github.com/hashicorp/serf/serf"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/structs"
 )
 
 func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
@@ -39,7 +39,7 @@ func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 	for _, m := range members {
 		switch m.Tags["role"] {
 		case "node":
-			partition := structs.PartitionOrDefault(m.Tags["ap"])
+			partition := acl.PartitionOrDefault(m.Tags["ap"])
 			clients[partAndSeg{partition: partition, segment: m.Tags["segment"]}]++
 			totalClients++
 		case "consul":

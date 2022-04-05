@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -27,7 +28,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 		ServiceName:    "ServiceName",
 		CheckID:        "CheckID",
 		Status:         "PASSING",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 
 	return map[string]indexerTestCase{
@@ -36,7 +37,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				source: NodeCheckQuery{
 					Node:           "NoDe",
 					CheckID:        "CheckId",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00node\x00checkid\x00"),
 			},
@@ -46,17 +47,17 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 			},
 			prefix: []indexValue{
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00ns1\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
 					expected: []byte("ap1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "nOdE",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: []byte("ap1\x00ns1\x00node\x00"),
 				},
@@ -66,7 +67,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "PASSING",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00passing\x00"),
 			},
@@ -82,7 +83,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "ServiceName",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00servicename\x00"),
 			},
@@ -96,7 +97,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 				source: NodeServiceQuery{
 					Node:           "NoDe",
 					Service:        "SeRvIcE",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00node\x00service\x00"),
 			},
@@ -112,7 +113,7 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "NoDe",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00node\x00"),
 			},
@@ -128,11 +129,11 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 	obj := upstreamDownstream{
 		Upstream: structs.ServiceName{
 			Name:           "UpStReAm",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		},
 		Downstream: structs.ServiceName{
 			Name:           "DownStream",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 		},
 	}
 
@@ -142,11 +143,11 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 				source: []interface{}{
 					structs.ServiceName{
 						Name:           "UpStReAm",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					structs.ServiceName{
 						Name:           "DownStream",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 					},
 				},
 				expected: []byte("ap1/ns1/upstream\x00ap2/ns2/downstream\x00"),
@@ -160,7 +161,7 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "UpStReAm",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1/ns1/upstream\x00"),
 			},
@@ -173,7 +174,7 @@ func testIndexerTableMeshTopology() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "DownStream",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 				},
 				expected: []byte("ap2/ns2/downstream\x00"),
 			},
@@ -189,11 +190,11 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 	obj := &structs.GatewayService{
 		Gateway: structs.ServiceName{
 			Name:           "GateWay",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		},
 		Service: structs.ServiceName{
 			Name:           "SerVice",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 		},
 		Port: 50123,
 	}
@@ -204,11 +205,11 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 				source: []interface{}{
 					structs.ServiceName{
 						Name:           "GateWay",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					structs.ServiceName{
 						Name:           "SerVice",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 					},
 					50123,
 				},
@@ -223,7 +224,7 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "GateWay",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1/ns1/gateway\x00"),
 			},
@@ -236,7 +237,7 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "SerVice",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap2", Namespace: "Ns2"},
 				},
 				expected: []byte("ap2/ns2/service\x00"),
 			},
@@ -256,7 +257,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "NoDeId",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
 				expected: []byte("ap1\x00nodeid\x00"),
 			},
@@ -269,17 +270,17 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 			},
 			prefix: []indexValue{
 				{
-					source:   (*structs.EnterpriseMeta)(nil),
+					source:   (*acl.EnterpriseMeta)(nil),
 					expected: []byte("default\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: []byte("ap1\x00nodeid\x00"),
 				},
@@ -289,7 +290,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          uuid,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
 				expected: append([]byte("ap1\x00"), uuidBuf...),
 			},
@@ -303,24 +304,24 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 			},
 			prefix: []indexValue{
 				{
-					source:   (*structs.EnterpriseMeta)(nil),
+					source:   (*acl.EnterpriseMeta)(nil),
 					expected: []byte("default\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00"),
 				},
 				{ // partial length
 					source: Query{
 						Value:          uuid[:6],
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: append([]byte("ap1\x00"), uuidBuf[:3]...),
 				},
 				{ // full length
 					source: Query{
 						Value:          uuid,
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: append([]byte("ap1\x00"), uuidBuf...),
 				},
@@ -331,7 +332,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 				source: KeyValueQuery{
 					Key:            "KeY",
 					Value:          "VaLuE",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
 				expected: []byte("ap1\x00KeY\x00VaLuE\x00"),
 			},
@@ -360,7 +361,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 		Node:           "NoDeId",
 		ServiceID:      "SeRviCe",
 		ServiceName:    "ServiceName",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 
 	return map[string]indexerTestCase{
@@ -369,7 +370,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				source: NodeServiceQuery{
 					Node:           "NoDeId",
 					Service:        "SeRvIcE",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00nodeid\x00service\x00"),
 			},
@@ -379,21 +380,21 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			},
 			prefix: []indexValue{
 				{
-					source:   (*structs.EnterpriseMeta)(nil),
+					source:   (*acl.EnterpriseMeta)(nil),
 					expected: []byte("default\x00default\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
 					expected: []byte("ap1\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00ns1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: []byte("ap1\x00ns1\x00nodeid\x00"),
 				},
@@ -403,7 +404,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "NoDeId",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00nodeid\x00"),
 			},
@@ -416,7 +417,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "ServiceName",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00servicename\x00"),
 			},
@@ -429,7 +430,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "ConnectName",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00connectname\x00"),
 			},
@@ -437,7 +438,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 				source: &structs.ServiceNode{
 					ServiceName:    "ConnectName",
 					ServiceConnect: structs.ServiceConnect{Native: true},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00connectname\x00"),
 			},
@@ -450,7 +451,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 							ServiceProxy: structs.ConnectProxyConfig{
 								DestinationServiceName: "ConnectName",
 							},
-							EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
 						expected: []byte("ap1\x00ns1\x00connectname\x00"),
 					},
@@ -459,7 +460,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					write: indexValue{
 						source: &structs.ServiceNode{
 							ServiceName:    "ServiceName",
-							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1"},
 						},
 						expectedIndexMissing: true,
 					},
@@ -469,7 +470,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 						source: &structs.ServiceNode{
 							ServiceName:    "ServiceName",
 							ServiceKind:    structs.ServiceKindTerminatingGateway,
-							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1"},
 						},
 						expectedIndexMissing: true,
 					},
@@ -480,14 +481,14 @@ func testIndexerTableServices() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "connect-proxy",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00connect-proxy\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.ServiceNode{
 					ServiceKind:    structs.ServiceKindConnectProxy,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: [][]byte{
 					[]byte("ap1\x00ns1\x00connect-proxy\x00"),
@@ -500,7 +501,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 						source: &structs.ServiceNode{
 							ServiceName:    "ServiceName",
 							ServiceKind:    structs.ServiceKindTypical,
-							EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
 						expected: [][]byte{
 							[]byte("ap1\x00ns1\x00\x00"),
@@ -517,7 +518,7 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 	obj := ServiceVirtualIP{
 		Service: structs.ServiceName{
 			Name:           "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		},
 		IP: net.ParseIP("127.0.0.1"),
 	}
@@ -527,7 +528,7 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 			read: indexValue{
 				source: structs.ServiceName{
 					Name:           "foo",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1/ns1/foo\x00"),
 			},
@@ -543,7 +544,7 @@ func testIndexerTableKindServiceNames() map[string]indexerTestCase {
 	obj := &KindServiceName{
 		Service: structs.ServiceName{
 			Name:           "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		},
 		Kind: structs.ServiceKindTypical,
 	}
@@ -554,7 +555,7 @@ func testIndexerTableKindServiceNames() map[string]indexerTestCase {
 				source: &KindServiceName{
 					Service: structs.ServiceName{
 						Name:           "web",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					Kind: structs.ServiceKindTypical,
 				},
@@ -765,58 +766,58 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 	type testcase struct {
 		setupFn func(t *testing.T, s *Store)
 
-		requestMeta          *structs.EnterpriseMeta
-		serviceMeta          *structs.EnterpriseMeta
+		requestMeta          *acl.EnterpriseMeta
+		serviceMeta          *acl.EnterpriseMeta
 		serviceIsMeshGateway bool
-		nodeCheckMeta        *structs.EnterpriseMeta
-		serviceCheckMeta     *structs.EnterpriseMeta
-		serviceChecksMeta    *structs.EnterpriseMeta
+		nodeCheckMeta        *acl.EnterpriseMeta
+		serviceCheckMeta     *acl.EnterpriseMeta
+		serviceChecksMeta    *acl.EnterpriseMeta
 
-		expectMeta              *structs.EnterpriseMeta
+		expectMeta              *acl.EnterpriseMeta
 		expectErr               string
-		expectRequestMeta       *structs.EnterpriseMeta
-		expectServiceMeta       *structs.EnterpriseMeta
-		expectNodeCheckMeta     *structs.EnterpriseMeta
-		expectServiceCheckMeta  *structs.EnterpriseMeta
-		expectServiceChecksMeta *structs.EnterpriseMeta
+		expectRequestMeta       *acl.EnterpriseMeta
+		expectServiceMeta       *acl.EnterpriseMeta
+		expectNodeCheckMeta     *acl.EnterpriseMeta
+		expectServiceCheckMeta  *acl.EnterpriseMeta
+		expectServiceChecksMeta *acl.EnterpriseMeta
 	}
 
 	cases := map[string]testcase{
 		// ================== INVALID PARTITION ===================
 		"node-invalid-partition": {
-			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
+			requestMeta: &acl.EnterpriseMeta{Partition: "foo"},
 			expectErr:   `Partition "foo" does not exist`,
 		},
 		"service-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta: &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:   `Partition "bar" does not exist`,
 		},
 		"node-check-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
-			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:   &acl.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:     `Partition "bar" does not exist`,
 		},
 		"service-check-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
-			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:      &acl.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:        `Partition "bar" does not exist`,
 		},
 		"service-checks-invalid-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:         `Partition "bar" does not exist`,
 		},
 
@@ -826,8 +827,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta: &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta: &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:   `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"node-and-node-check-mixed-partitions": {
@@ -835,8 +836,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
-			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:   &acl.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:     `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"node-and-service-check-mixed-partitions": {
@@ -844,8 +845,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
-			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:      &acl.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:        `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"node-and-service-checks-mixed-partitions": {
@@ -853,8 +854,8 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:         `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"service-and-node-check-mixed-partitions": {
@@ -862,9 +863,9 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:   &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta:   &structs.EnterpriseMeta{Partition: "foo"},
-			nodeCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:   &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:   &acl.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:     `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"service-and-service-check-mixed-partitions": {
@@ -872,9 +873,9 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:      &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta:      &structs.EnterpriseMeta{Partition: "foo"},
-			serviceCheckMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:      &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:      &acl.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:        `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"service-and-service-checks-mixed-partitions": {
@@ -882,9 +883,9 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:         `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 		"service-checks-mixed-partitions": {
@@ -892,40 +893,40 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "bar"}))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceCheckMeta:  &structs.EnterpriseMeta{Partition: "foo"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "bar"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta:  &acl.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Partition: "bar"},
 			expectErr:         `Cannot register services and checks for multiple partitions in one registration request`,
 		},
 
 		// ================== INVALID NAMESPACE ===================
 		"node-invalid-namespace-doesnt-matter": {
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectRequestMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
 		},
 		"service-invalid-namespace": {
-			requestMeta: &structs.EnterpriseMeta{Namespace: "default"},
-			serviceMeta: &structs.EnterpriseMeta{Namespace: "foo"},
+			requestMeta: &acl.EnterpriseMeta{Namespace: "default"},
+			serviceMeta: &acl.EnterpriseMeta{Namespace: "foo"},
 			expectErr:   `Namespace "foo" does not exist`,
 		},
 		"node-check-invalid-wrong-namespace": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:   &structs.EnterpriseMeta{Namespace: "default"},
-			nodeCheckMeta: &structs.EnterpriseMeta{Namespace: "foo"},
+			requestMeta:   &acl.EnterpriseMeta{Namespace: "default"},
+			nodeCheckMeta: &acl.EnterpriseMeta{Namespace: "foo"},
 			expectErr:     `Node level checks cannot exist outside of the default namespace`,
 		},
 		"service-check-invalid-namespace": {
-			requestMeta:      &structs.EnterpriseMeta{Namespace: "default"},
-			serviceCheckMeta: &structs.EnterpriseMeta{Namespace: "bar"},
+			requestMeta:      &acl.EnterpriseMeta{Namespace: "default"},
+			serviceCheckMeta: &acl.EnterpriseMeta{Namespace: "bar"},
 			expectErr:        `Namespace "bar" does not exist`,
 		},
 		"service-checks-invalid-namespace": {
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "default"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Namespace: "bar"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "default"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Namespace: "bar"},
 			expectErr:         `Namespace "bar" does not exist`,
 		},
 
@@ -935,41 +936,41 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "foo"},
-			serviceMeta:       &structs.EnterpriseMeta{},
-			expectMeta:        &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectRequestMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectServiceMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "foo"},
+			serviceMeta:       &acl.EnterpriseMeta{},
+			expectMeta:        &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta: &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectServiceMeta: &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
 		},
 		"node-check-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:         &structs.EnterpriseMeta{Partition: "foo"},
-			nodeCheckMeta:       &structs.EnterpriseMeta{},
-			expectMeta:          &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectRequestMeta:   &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectNodeCheckMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			requestMeta:         &acl.EnterpriseMeta{Partition: "foo"},
+			nodeCheckMeta:       &acl.EnterpriseMeta{},
+			expectMeta:          &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta:   &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectNodeCheckMeta: &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
 		},
 		"service-check-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:            &structs.EnterpriseMeta{Partition: "foo"},
-			serviceCheckMeta:       &structs.EnterpriseMeta{},
-			expectMeta:             &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectRequestMeta:      &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectServiceCheckMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			requestMeta:            &acl.EnterpriseMeta{Partition: "foo"},
+			serviceCheckMeta:       &acl.EnterpriseMeta{},
+			expectMeta:             &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta:      &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectServiceCheckMeta: &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
 		},
 		"service-checks-partition-precedence": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "foo"}))
 			},
-			requestMeta:             &structs.EnterpriseMeta{Partition: "foo"},
-			serviceChecksMeta:       &structs.EnterpriseMeta{},
-			expectMeta:              &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
-			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			requestMeta:             &acl.EnterpriseMeta{Partition: "foo"},
+			serviceChecksMeta:       &acl.EnterpriseMeta{},
+			expectMeta:              &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectRequestMeta:       &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
+			expectServiceChecksMeta: &acl.EnterpriseMeta{Partition: "foo", Namespace: "default"},
 		},
 
 		// ================== NAMESPACE PRECEDENCE ===================
@@ -978,64 +979,64 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "default"},
-			serviceMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectServiceMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "default"},
+			serviceMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		},
 		"service-ns-precedence-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
-			serviceMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:        &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
-			expectRequestMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
-			expectServiceMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			serviceMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &acl.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			expectRequestMeta: &acl.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			expectServiceMeta: &acl.EnterpriseMeta{Partition: "some", Namespace: "foo"},
 		},
 		"service-check-ns-precedence-default-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:            &structs.EnterpriseMeta{Namespace: "default"},
-			serviceCheckMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:             &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectRequestMeta:      &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectServiceCheckMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			requestMeta:            &acl.EnterpriseMeta{Namespace: "default"},
+			serviceCheckMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:             &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:      &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceCheckMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		},
 		"service-check-ns-precedence-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
-			requestMeta:            &structs.EnterpriseMeta{Namespace: "default", Partition: "some"},
-			serviceCheckMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectRequestMeta:      &structs.EnterpriseMeta{Namespace: "default", Partition: "some"},
-			expectServiceCheckMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			requestMeta:            &acl.EnterpriseMeta{Namespace: "default", Partition: "some"},
+			serviceCheckMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:             &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta:      &acl.EnterpriseMeta{Namespace: "default", Partition: "some"},
+			expectServiceCheckMeta: &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
 		},
 		"service-checks-ns-precedence-default-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:             &structs.EnterpriseMeta{Namespace: "default"},
-			serviceChecksMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:              &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			requestMeta:             &acl.EnterpriseMeta{Namespace: "default"},
+			serviceChecksMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:              &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:       &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceChecksMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		},
 		"service-checks-ns-precedence-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
-			requestMeta:             &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
-			serviceChecksMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:              &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
-			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "default"},
-			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			requestMeta:             &acl.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			serviceChecksMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:              &acl.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			expectRequestMeta:       &acl.EnterpriseMeta{Partition: "some", Namespace: "default"},
+			expectServiceChecksMeta: &acl.EnterpriseMeta{Partition: "some", Namespace: "foo"},
 		},
 
 		// ================== NAMESPACE DEFAULTED ===================
@@ -1044,64 +1045,64 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			serviceMeta:       &structs.EnterpriseMeta{},
-			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectServiceMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			serviceMeta:       &acl.EnterpriseMeta{},
+			expectMeta:        &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectServiceMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		},
 		"service-ns-defaulted-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			serviceMeta:       &structs.EnterpriseMeta{},
-			expectMeta:        &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectRequestMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectServiceMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			serviceMeta:       &acl.EnterpriseMeta{},
+			expectMeta:        &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta: &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectServiceMeta: &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
 		},
 		"service-check-ns-defaulted-default-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:            &structs.EnterpriseMeta{Namespace: "foo"},
-			serviceCheckMeta:       &structs.EnterpriseMeta{},
-			expectMeta:             &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectRequestMeta:      &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectServiceCheckMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			requestMeta:            &acl.EnterpriseMeta{Namespace: "foo"},
+			serviceCheckMeta:       &acl.EnterpriseMeta{},
+			expectMeta:             &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:      &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectServiceCheckMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		},
 		"service-check-ns-defaulted-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
-			requestMeta:            &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			serviceCheckMeta:       &structs.EnterpriseMeta{},
-			expectMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectRequestMeta:      &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectServiceCheckMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			requestMeta:            &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			serviceCheckMeta:       &acl.EnterpriseMeta{},
+			expectMeta:             &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta:      &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectServiceCheckMeta: &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
 		},
 		"service-checks-ns-defaulted-default-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:             &structs.EnterpriseMeta{Namespace: "foo"},
-			serviceChecksMeta:       &structs.EnterpriseMeta{},
-			expectMeta:              &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectRequestMeta:       &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
-			expectServiceChecksMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			requestMeta:             &acl.EnterpriseMeta{Namespace: "foo"},
+			serviceChecksMeta:       &acl.EnterpriseMeta{},
+			expectMeta:              &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectRequestMeta:       &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			expectServiceChecksMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		},
 		"service-checks-ns-defaulted-some-partition": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "some"}))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 			},
-			requestMeta:             &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			serviceChecksMeta:       &structs.EnterpriseMeta{},
-			expectMeta:              &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectRequestMeta:       &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
-			expectServiceChecksMeta: &structs.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			requestMeta:             &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			serviceChecksMeta:       &acl.EnterpriseMeta{},
+			expectMeta:              &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectRequestMeta:       &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
+			expectServiceChecksMeta: &acl.EnterpriseMeta{Namespace: "foo", Partition: "some"},
 		},
 		// ================== MISC ===================
 		"multi-ns-default-partition": {
@@ -1109,9 +1110,9 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			serviceMeta:       &structs.EnterpriseMeta{Namespace: "bar"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Namespace: "foo"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			serviceMeta:       &acl.EnterpriseMeta{Namespace: "bar"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Namespace: "foo"},
 			expectErr:         `Cannot register services and checks for multiple namespaces in one registration request`,
 		},
 		"multi-ns-some-partition": {
@@ -1120,33 +1121,33 @@ func TestStateStore_Enterprise_Catalog_ValidateRegisterRequest(t *testing.T) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "some"}, true))
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "some"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
-			serviceMeta:       &structs.EnterpriseMeta{Partition: "some", Namespace: "bar"},
-			serviceChecksMeta: &structs.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			requestMeta:       &acl.EnterpriseMeta{Partition: "some", Namespace: "foo"},
+			serviceMeta:       &acl.EnterpriseMeta{Partition: "some", Namespace: "bar"},
+			serviceChecksMeta: &acl.EnterpriseMeta{Partition: "some", Namespace: "foo"},
 			expectErr:         `Cannot register services and checks for multiple namespaces in one registration request`,
 		},
 		"node-register-default": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:       &structs.EnterpriseMeta{Namespace: "foo"},
-			expectMeta:        &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectRequestMeta: &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			requestMeta:       &acl.EnterpriseMeta{Namespace: "foo"},
+			expectMeta:        &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectRequestMeta: &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
 		},
 		"mesh-gateway-valid-in-default-namespace": {
-			requestMeta:          &structs.EnterpriseMeta{},
-			serviceMeta:          &structs.EnterpriseMeta{},
+			requestMeta:          &acl.EnterpriseMeta{},
+			serviceMeta:          &acl.EnterpriseMeta{},
 			serviceIsMeshGateway: true,
-			expectMeta:           &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectRequestMeta:    &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
-			expectServiceMeta:    &structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectMeta:           &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectRequestMeta:    &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+			expectServiceMeta:    &acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
 		},
 		"mesh-gateway-invalid-in-non-default-namespace": {
 			setupFn: func(t *testing.T, s *Store) {
 				require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 			},
-			requestMeta:          &structs.EnterpriseMeta{Namespace: "foo"},
-			serviceMeta:          &structs.EnterpriseMeta{},
+			requestMeta:          &acl.EnterpriseMeta{Namespace: "foo"},
+			serviceMeta:          &acl.EnterpriseMeta{},
 			serviceIsMeshGateway: true,
 			expectErr:            `Services with kind "mesh-gateway" can only be registered in the "default" namespace`,
 		},
@@ -1268,7 +1269,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
@@ -1291,7 +1292,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"},
 			},
 		}
 
@@ -1316,7 +1317,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 					ID:             "redis1",
 					Service:        "redis",
 					Port:           8080,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				},
 			}
 		}
@@ -1326,7 +1327,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		// make sure we have it in the store
 		validateService := func(t *testing.T) {
 			t.Helper()
-			idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			require.Equal(t, "foo", ns.Namespace)
@@ -1360,9 +1361,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 					ID:             "redis1",
 					Service:        "redis",
 					Port:           8080,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 			}
 		}
 
@@ -1371,7 +1372,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		// make sure we have it in the store
 		validateService := func(t *testing.T) {
 			t.Helper()
-			idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			require.Equal(t, "gamma", ns.Partition)
@@ -1404,14 +1405,14 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Namespace)
@@ -1458,15 +1459,15 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 		}
 
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "gamma", ns.Partition)
@@ -1515,7 +1516,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
@@ -1529,14 +1530,14 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8081,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		}
 
 		require.NoError(t, s.EnsureRegistration(10, req2))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8080, ns.Port)
@@ -1545,7 +1546,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.Equal(t, "redis", ns.Service)
 		require.Equal(t, uint64(9), idx)
 
-		idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "bar"})
+		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8081, ns.Port)
@@ -1572,12 +1573,12 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "some"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "some"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"},
 		}))
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "foo", Namespace: "some"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8080, ns.Port)
@@ -1595,14 +1596,14 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8081,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "some"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "some"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar"},
 		}))
 
 		// make sure we have it in the store where we expect
 
-		for _, entMeta := range []*structs.EnterpriseMeta{ // not here!
+		for _, entMeta := range []*acl.EnterpriseMeta{
 			{},
 			{Namespace: "some"},
 			{Partition: "foo"},
@@ -1613,7 +1614,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		}
 
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "foo", Namespace: "some"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8080, ns.Port)
@@ -1624,7 +1625,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		}
 
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "bar", Namespace: "some"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "bar", Namespace: "some"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8081, ns.Port)
@@ -1651,7 +1652,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "web",
 				Service:        "web",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
@@ -1666,7 +1667,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				CheckID:        "check",
 				ServiceID:      "web",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		}
 
@@ -1692,7 +1693,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "web",
 				Service:        "web",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
@@ -1707,7 +1708,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				CheckID:        "check",
 				ServiceID:      "web",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			SkipNodeUpdate: true,
 		}
@@ -1716,7 +1717,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, err)
 
 		// Ensure the check was registered
-		idx, check, err := s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, check, err := s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
@@ -1758,7 +1759,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				CheckID:        "check",
 				ServiceID:      "web",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			SkipNodeUpdate: true,
 		}
@@ -1770,7 +1771,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		defer tx.Abort()
 
 		// Ensure the check was registered
-		idx, check, err = s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, check, err = s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
@@ -1816,9 +1817,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				ID:             "web",
 				Service:        "web",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 		}
 
 		require.NoError(t, s.EnsureRegistration(9, svcReq))
@@ -1832,9 +1833,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				CheckID:        "check",
 				ServiceID:      "web",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 			SkipNodeUpdate: true,
 		}
 
@@ -1842,7 +1843,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, err)
 
 		// Ensure the check was registered
-		idx, check, err := s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, check, err := s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
@@ -1885,9 +1886,9 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 				CheckID:        "check",
 				ServiceID:      "web",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 			SkipNodeUpdate: true,
 		}
 
@@ -1898,7 +1899,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		defer tx.Abort()
 
 		// Ensure the check was registered
-		idx, check, err = s.NodeCheck("node1", "check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, check, err = s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
@@ -1948,14 +1949,14 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "default", ns.Partition)
@@ -1990,7 +1991,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		require.NoError(t, s.DeleteNode(20, "node1", nil))
 
-		idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, ns)
 		require.Equal(t, uint64(20), idx)
@@ -2040,15 +2041,15 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 		}
 
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "gamma", ns.Partition)
@@ -2082,9 +2083,9 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		tx.Abort()
 
-		require.NoError(t, s.DeleteNode(20, "node1", &structs.EnterpriseMeta{Partition: "gamma"}))
+		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}))
 
-		idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, ns)
 		require.Equal(t, uint64(20), idx)
@@ -2137,14 +2138,14 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			Check: &structs.HealthCheck{
 				Node:           "node1",
 				CheckID:        "redis-check",
 				ServiceID:      "redis1",
 				ServiceName:    "redis",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
@@ -2158,52 +2159,52 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 			Check: &structs.HealthCheck{
 				Node:           "node1",
 				CheckID:        "redis-check",
 				ServiceID:      "redis1",
 				ServiceName:    "redis",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		}
 
 		require.NoError(t, s.EnsureRegistration(10, req))
 
 		// make sure we have it in the store
-		_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
-		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "bar"})
+		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"})
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
-		_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, hc)
 
-		_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Namespace: "bar"})
+		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "bar"})
 		require.NoError(t, err)
 		require.NotNil(t, hc)
 
 		require.NoError(t, s.DeleteNode(20, "node1", nil))
 
 		// make sure we have it in the store
-		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, ns)
 
-		_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Namespace: "bar"})
+		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"})
 		require.NoError(t, err)
 		require.Nil(t, ns)
 
-		_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, hc)
 
-		_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Namespace: "bar"})
+		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "bar"})
 		require.NoError(t, err)
 		require.Nil(t, hc)
 	})
@@ -2237,16 +2238,16 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			Check: &structs.HealthCheck{
 				Node:           "node1",
 				CheckID:        "redis-check",
 				ServiceID:      "redis1",
 				ServiceName:    "redis",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 		}
 
 		require.NoError(t, s.EnsureRegistration(9, req))
@@ -2259,34 +2260,34 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 				ID:             "redis1",
 				Service:        "redis",
 				Port:           8080,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 			Check: &structs.HealthCheck{
 				Node:           "node1",
 				CheckID:        "redis-check",
 				ServiceID:      "redis1",
 				ServiceName:    "redis",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "gamma"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "gamma"},
 		}
 
 		require.NoError(t, s.EnsureRegistration(10, req))
 
 		runStep(t, "make sure we have it in the store", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 
-			_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 		})
@@ -2295,40 +2296,40 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.DeleteNode(20, "node1", nil))
 
 		runStep(t, "make sure it did not clean up the node in all partitions", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 
-			_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 		})
 
 		// Delete the node in the gamma partition
-		require.NoError(t, s.DeleteNode(20, "node1", &structs.EnterpriseMeta{Partition: "gamma"}))
+		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}))
 
 		runStep(t, "make sure it is gone", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.Nil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
 			require.NoError(t, err)
 			require.Nil(t, ns)
 
-			_, hc, err := s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
 			require.NoError(t, err)
 			require.Nil(t, hc)
 
-			_, hc, err = s.NodeCheck("node1", "redis-check", &structs.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
 			require.NoError(t, err)
 			require.Nil(t, hc)
 		})
@@ -2351,12 +2352,12 @@ func TestStateStore_Enterprise_Catalog_DeleteService(t *testing.T) {
 func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition string) {
 	s := testStateStore(t)
 
-	var nodeEntMeta structs.EnterpriseMeta
+	var nodeEntMeta acl.EnterpriseMeta
 	if partition == "gamma" {
 		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
-		nodeEntMeta = structs.EnterpriseMeta{Partition: "gamma"}
+		nodeEntMeta = acl.EnterpriseMeta{Partition: "gamma"}
 	} else {
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
@@ -2371,7 +2372,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 			ID:             "redis1",
 			Service:        "redis",
 			Port:           8080,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		Check: &structs.HealthCheck{
 			CheckID:        "redis-chk",
@@ -2379,7 +2380,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 			ServiceID:      "redis1",
 			Type:           "ttl",
 			Node:           "node1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		EnterpriseMeta: nodeEntMeta,
 	}
@@ -2387,7 +2388,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, partition, ns.Partition)
@@ -2436,28 +2437,28 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 			ID:             "redis1",
 			Service:        "redis",
 			Port:           8080,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		},
 		Check: &structs.HealthCheck{
 			Node:           "node1",
 			CheckID:        "redis-chk",
 			ServiceID:      "redis1",
 			ServiceName:    "redis",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		},
 		EnterpriseMeta: nodeEntMeta,
 	}
 
 	require.NoError(t, s.EnsureRegistration(10, req))
 
-	require.NoError(t, s.DeleteService(20, "node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
+	require.NoError(t, s.DeleteService(20, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
 
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.Nil(t, ns)
 	require.Equal(t, uint64(20), idx)
 
-	idx, hc, err := s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, hc, err := s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.Nil(t, hc)
 	require.EqualValues(t, 20, idx)
@@ -2498,14 +2499,14 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
 	// affect it
 	require.EqualValues(t, 10, idx)
 
-	idx, hc, err = s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, hc, err = s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, hc)
 	require.EqualValues(t, 10, idx)
@@ -2527,12 +2528,12 @@ func TestStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T) {
 func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition string) {
 	s := testStateStore(t)
 
-	var nodeEntMeta structs.EnterpriseMeta
+	var nodeEntMeta acl.EnterpriseMeta
 	if partition == "gamma" {
 		require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "gamma"}))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "gamma"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "gamma"}, true))
-		nodeEntMeta = structs.EnterpriseMeta{Partition: "gamma"}
+		nodeEntMeta = acl.EnterpriseMeta{Partition: "gamma"}
 	} else {
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
 		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
@@ -2547,7 +2548,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 			ID:             "redis1",
 			Service:        "redis",
 			Port:           8080,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		Check: &structs.HealthCheck{
 			CheckID:        "redis-chk",
@@ -2555,7 +2556,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 			ServiceID:      "redis1",
 			Type:           "ttl",
 			Node:           "node1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		EnterpriseMeta: nodeEntMeta,
 	}
@@ -2563,7 +2564,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, partition, ns.Partition)
@@ -2612,24 +2613,24 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 			ID:             "redis1",
 			Service:        "redis",
 			Port:           8080,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		},
 		Check: &structs.HealthCheck{
 			Node:           "node1",
 			CheckID:        "redis-chk",
 			ServiceID:      "redis1",
 			ServiceName:    "redis",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		},
 		EnterpriseMeta: nodeEntMeta,
 	}
 
 	require.NoError(t, s.EnsureRegistration(10, req))
 
-	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
+	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
 
 	// ensure the service is still there
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this call only uses the overall indices and ignores most of the per-service indexes. It seems odd
@@ -2637,7 +2638,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.Equal(t, uint64(9), idx)
 
 	// ensure the check is gone.
-	idx, hc, err := s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, hc, err := s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
 	require.NoError(t, err)
 	require.Nil(t, hc)
 	require.EqualValues(t, 20, idx)
@@ -2675,7 +2676,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
@@ -2683,7 +2684,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.EqualValues(t, 10, idx)
 
 	// ensure the check in bar wasn't touched.
-	idx, hc, err = s.NodeCheck("node1", "redis-chk", &structs.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, hc, err = s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
 	require.NoError(t, err)
 	require.NotNil(t, hc)
 	require.EqualValues(t, 10, idx)
@@ -3807,10 +3808,10 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo", Partition: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar", Partition: "bar"}, true))
 
-	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
 
-	barMeta := structs.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
+	barMeta := acl.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
 	wsBar := memdb.NewWatchSet()
 
 	t.Run("namespaced access to gateways", func(t *testing.T) {
@@ -4046,10 +4047,10 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo", Partition: "foo"}, true))
 	require.NoError(t, s.NamespaceWrite(3, &pbnamespace.Namespace{Name: "bar", Partition: "bar"}, true))
 
-	fooMeta := structs.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: "foo", Namespace: "foo"}
 	wsFoo := memdb.NewWatchSet()
 
-	barMeta := structs.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
+	barMeta := acl.EnterpriseMeta{Partition: "bar", Namespace: "bar"}
 	wsBar := memdb.NewWatchSet()
 
 	t.Run("namespaced access to gateways", func(t *testing.T) {
@@ -4301,8 +4302,8 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 
 	// Register east terminating gateway nodes
 	// East gateway is associated with mysql in foo namespace
@@ -4467,8 +4468,8 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 
 	// Register east terminating gateway nodes
 	// East gateway is associated with mysql in foo namespace
@@ -4629,8 +4630,8 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
 
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 
 	// Register east ingress gateway nodes
 	// East gateway is associated with mysql in foo namespace

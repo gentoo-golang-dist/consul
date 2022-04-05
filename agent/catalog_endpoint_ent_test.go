@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/types"
@@ -176,7 +177,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 		req := structs.NodeSpecificRequest{
 			Datacenter:     "dc1",
 			Node:           "test-node",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		var reply structs.IndexedNodeServices
@@ -199,7 +200,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 		req := structs.NodeSpecificRequest{
 			Datacenter:     "dc1",
 			Node:           "test-node",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		var reply structs.IndexedHealthChecks
@@ -248,7 +249,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 				ID:             "api",
 				Service:        "api",
 				Port:           2,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			}
 		}, nil))
 
@@ -302,7 +303,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 					ServiceID:      "api",
 					ServiceName:    "api",
 					Type:           "ttl",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				},
 			}
 		}, nil))
@@ -577,9 +578,9 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -602,10 +603,10 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"}):               {},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "bar"}):               {},
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -642,8 +643,8 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
-			structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
+			structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+			structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -665,9 +666,9 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}):               {},
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}):               {},
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -709,12 +710,12 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 					require.Empty(t, serviceIDs)
 				case "foo":
 					expected := map[structs.ServiceID]struct{}{
-						structs.NewServiceID("billing", &structs.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+						structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
 					}
 					require.Equal(t, expected, serviceIDs)
 				case "bar":
 					expected := map[structs.ServiceID]struct{}{
-						structs.NewServiceID("login", &structs.EnterpriseMeta{Namespace: "bar", Partition: "a"}): {},
+						structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}): {},
 					}
 					require.Equal(t, expected, serviceIDs)
 				}

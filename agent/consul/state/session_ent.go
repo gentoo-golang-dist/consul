@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbpartition"
 
 	"github.com/hashicorp/consul/types"
@@ -119,7 +120,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             id,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: session.Partition},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: session.Partition},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -135,7 +136,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(id),
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: session.Partition},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.DefaultName, Partition: session.Partition},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -156,7 +157,7 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 			Node: session.Node,
 			CheckID: structs.CheckID{
 				ID:             types.CheckID(check.ID),
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: ns, Partition: session.Partition},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: ns, Partition: session.Partition},
 			},
 			Session:        session.ID,
 			EnterpriseMeta: session.EnterpriseMeta,
@@ -199,11 +200,11 @@ func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateM
 // This wrapper is so that from catalog.go we can fetch all sessions in a node across all namespaces
 // without referencing the ent-only pbnamespace.WildcardName
 func allNodeSessionsTxn(tx ReadTxn, node string, partition string) (structs.Sessions, error) {
-	return nodeSessionsTxn(tx, nil, node, &structs.EnterpriseMeta{Partition: partition, Namespace: pbnamespace.WildcardName})
+	return nodeSessionsTxn(tx, nil, node, &acl.EnterpriseMeta{Partition: partition, Namespace: pbnamespace.WildcardName})
 }
 
 func nodeSessionsTxn(tx ReadTxn,
-	ws memdb.WatchSet, node string, entMeta *structs.EnterpriseMeta) (structs.Sessions, error) {
+	ws memdb.WatchSet, node string, entMeta *acl.EnterpriseMeta) (structs.Sessions, error) {
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
@@ -261,7 +262,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 			ns = session.Namespace
 		}
 
-		entMeta := structs.EnterpriseMeta{Partition: session.Partition, Namespace: ns}
+		entMeta := acl.EnterpriseMeta{Partition: session.Partition, Namespace: ns}
 
 		check, err := tx.First(tableChecks, indexID, NodeCheckQuery{EnterpriseMeta: entMeta, Node: session.Node, CheckID: serviceCheck.ID})
 		if err != nil {
@@ -372,7 +373,7 @@ func (index *CheckNamespaceIndex) PrefixFromArgs(args ...interface{}) ([]byte, e
 }
 
 // SessionList returns a slice containing all of the active sessions.
-func (s *Store) SessionList(ws memdb.WatchSet, entMeta *structs.EnterpriseMeta) (uint64, structs.Sessions, error) {
+func (s *Store) SessionList(ws memdb.WatchSet, entMeta *acl.EnterpriseMeta) (uint64, structs.Sessions, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -445,7 +446,7 @@ func (s *Store) SessionListAll(ws memdb.WatchSet) (uint64, structs.Sessions, err
 	return idx, result, nil
 }
 
-func maxIndexTxnSessions(tx *memdb.Txn, entMeta *structs.EnterpriseMeta) uint64 {
+func maxIndexTxnSessions(tx *memdb.Txn, entMeta *acl.EnterpriseMeta) uint64 {
 	var idx uint64
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {

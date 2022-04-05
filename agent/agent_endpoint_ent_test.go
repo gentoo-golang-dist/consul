@@ -44,7 +44,7 @@ func TestAgent_Enterprise_InferNamespace(t *testing.T) {
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	_, err := upsertTestNamespace(a.RPC, TestDefaultInitialManagementToken, "dc1", "foo", nil)
 	require.NoError(t, err)
@@ -250,33 +250,33 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 	{
 		fooWeb := &structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		fooApi := &structs.NodeService{
 			Service:        "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, defaultAgent.State.AddService(fooWeb, TestDefaultInitialManagementToken))
 		require.NoError(t, defaultAgent.State.AddService(fooApi, TestDefaultInitialManagementToken))
 
 		ap1Web := &structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 		}
 		ap1Api := &structs.NodeService{
 			Service:        "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 		}
 		require.NoError(t, ap1Agent.State.AddService(ap1Web, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddService(ap1Api, TestDefaultInitialManagementToken))
 
 		ap1FooWeb := &structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
 		ap1FooApi := &structs.NodeService{
 			Service:        "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
 		require.NoError(t, ap1Agent.State.AddService(ap1FooWeb, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddService(ap1FooApi, TestDefaultInitialManagementToken))
@@ -529,7 +529,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			}
  		`, TestDefaultAgentRecoveryToken))
 	part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", ap1Agent.Config.SerfPortLAN)
-	_, err = defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
+	_, err = defaultAgent.JoinLAN([]string{part1AgentLAN}, &acl.EnterpriseMeta{Partition: "ap1"})
 	require.NoError(t, err)
 	testrpc.WaitForLeader(t, ap1Agent.RPC, "dc1")
 
@@ -729,7 +729,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		expectErr  string
 	}
 	run := func(t *testing.T, tc testcase) {
-		entMeta := &structs.EnterpriseMeta{Partition: tc.ap, Namespace: tc.ns}
+		entMeta := &acl.EnterpriseMeta{Partition: tc.ap, Namespace: tc.ns}
 
 		webID := structs.NewServiceID("web", entMeta)
 		sidecarID := structs.NewServiceID("web-sidecar-proxy", entMeta)
@@ -969,19 +969,19 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 	populateServices := func() {
 		svcFoo := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		svcBar := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 		svcAp1 := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "default"},
 		}
 		svcAp1Foo := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
 		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
 		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultInitialManagementToken))
@@ -1003,7 +1003,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 	run := func(t *testing.T, tc testcase) {
 		t.Helper()
 
-		entMeta := &structs.EnterpriseMeta{Namespace: tc.ns, Partition: tc.ap}
+		entMeta := &acl.EnterpriseMeta{Namespace: tc.ns, Partition: tc.ap}
 
 		webID := structs.NewServiceID("web", entMeta)
 
@@ -1181,19 +1181,19 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	{
 		svcFoo := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		svcBar := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 		svcAp1 := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 		}
 		svcAp1Foo := structs.NodeService{
 			Service:        "web",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
 
 		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
@@ -1214,7 +1214,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	run := func(t *testing.T, tc testcase) {
 		t.Helper()
 
-		webID := structs.NewServiceID("web", &structs.EnterpriseMeta{
+		webID := structs.NewServiceID("web", &acl.EnterpriseMeta{
 			Partition: tc.ap,
 			Namespace: tc.ns,
 		})
@@ -1432,7 +1432,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 
 	// Insert some services and checks
 	{
-		fooMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "foo"}
+		fooMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "foo"}
 		fooSvc1 := structs.NodeService{
 			ID:             "web",
 			Service:        "web",
@@ -1464,7 +1464,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		require.NoError(t, defaultAgent.State.AddCheck(&fooChk1, TestDefaultInitialManagementToken))
 		require.NoError(t, defaultAgent.State.AddCheck(&fooChk2, TestDefaultInitialManagementToken))
 
-		ap1Meta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "default"}
+		ap1Meta := acl.EnterpriseMeta{Partition: "ap1", Namespace: "default"}
 		ap1Svc1 := structs.NodeService{
 			ID:             "web",
 			Service:        "web",
@@ -1496,7 +1496,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk1, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk2, TestDefaultInitialManagementToken))
 
-		ap1FooMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
+		ap1FooMeta := acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
 		ap1FooSvc1 := structs.NodeService{
 			ID:             "web",
 			Service:        "web",
@@ -1731,17 +1731,17 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 	svcFoo := structs.NodeService{
 		ID:             "api",
 		Service:        "api",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	svcAp1 := structs.NodeService{
 		ID:             "api",
 		Service:        "api",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 	}
 	svcAp1Foo := structs.NodeService{
 		ID:             "api",
 		Service:        "api",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 	}
 
 	// initialize some services for registering checks with
@@ -1793,8 +1793,8 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 		require.Empty(t, resp.Body.String())
 
 		// request-level meta has higher precedence over body meta
-		entMeta := &structs.EnterpriseMeta{Namespace: tc.ns, Partition: tc.ap}
-		entMeta.Merge(&structs.EnterpriseMeta{Namespace: tc.body.Namespace, Partition: tc.body.Partition})
+		entMeta := &acl.EnterpriseMeta{Namespace: tc.ns, Partition: tc.ap}
+		entMeta.Merge(&acl.EnterpriseMeta{Namespace: tc.body.Namespace, Partition: tc.body.Partition})
 
 		// NewCheckID normalizes entMeta
 		checkId := structs.NewCheckID(types.CheckID(tc.body.ID), entMeta)
@@ -2015,17 +2015,17 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 	svcFoo := structs.NodeService{
 		ID:             "api",
 		Service:        "api",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	svcAp1 := structs.NodeService{
 		ID:             "api",
 		Service:        "api",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 	}
 	svcAp1Foo := structs.NodeService{
 		ID:             "api",
 		Service:        "api",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 	}
 
 	// initialize some services for registering checks with
@@ -2039,7 +2039,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			Name:        "api:health",
 			ServiceID:   "api",
 			ServiceName: "api",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "foo",
 			},
 		}, TestDefaultInitialManagementToken))
@@ -2054,7 +2054,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			Name:        "api:health",
 			ServiceID:   "api",
 			ServiceName: "api",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: "ap1",
 			},
 		}, TestDefaultInitialManagementToken))
@@ -2064,7 +2064,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			Name:        "api:health",
 			ServiceID:   "api",
 			ServiceName: "api",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: "ap1",
 				Namespace: "foo",
 			},
@@ -2073,7 +2073,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		require.NoError(t, ap1Agent.State.AddCheck(&structs.HealthCheck{
 			CheckID: "node:health",
 			Name:    "node:health",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: "ap1",
 			},
 		}, TestDefaultInitialManagementToken))
@@ -2117,7 +2117,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		require.Empty(t, resp.Body.String())
 
 		// request-level meta has higher precedence over body meta
-		entMeta := &structs.EnterpriseMeta{Namespace: tc.ns, Partition: tc.ap}
+		entMeta := &acl.EnterpriseMeta{Namespace: tc.ns, Partition: tc.ap}
 
 		// NewCheckID normalizes entMeta here
 		checkId := structs.NewCheckID(types.CheckID(tc.id), entMeta)
@@ -2282,17 +2282,17 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	svcFoo := structs.NodeService{
 		ID:             "web",
 		Service:        "web",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	svcAp1 := structs.NodeService{
 		ID:             "web",
 		Service:        "web",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 	}
 	svcAp1Foo := structs.NodeService{
 		ID:             "web",
 		Service:        "web",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 	}
 
 	// initialize some services for registering checks with
@@ -2379,7 +2379,7 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 					return
 				}
 
-				chk := tc.agent.State.Check(structs.NewCheckID("web:health", &structs.EnterpriseMeta{
+				chk := tc.agent.State.Check(structs.NewCheckID("web:health", &acl.EnterpriseMeta{
 					Partition: tc.ap,
 					Namespace: tc.ns,
 				}))
@@ -2547,7 +2547,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 
 	args := &structs.ConnectAuthorizeRequest{
 		Target:         target,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: targetNS},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: targetNS},
 		ClientCertURI:  spiffeID.URI().String(),
 	}
 	req, _ := http.NewRequest("POST", "/v1/agent/connect/authorize", jsonReader(args))
@@ -2645,7 +2645,7 @@ func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 		Check: structs.CheckType{
 			TTL: 15 * time.Second,
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	req, _ := http.NewRequest("PUT", "/v1/agent/service/register", jsonReader(args))
 	resp := httptest.NewRecorder()
@@ -2714,7 +2714,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 			}
  		`, TestDefaultAgentRecoveryToken))
 		part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", a.Config.SerfPortLAN)
-		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
+		_, err := defaultAgent.JoinLAN([]string{part1AgentLAN}, &acl.EnterpriseMeta{Partition: "ap1"})
 		require.NoError(t, err)
 		testrpc.WaitForLeader(t, a.RPC, "dc1")
 		return a
@@ -2739,7 +2739,7 @@ func TestAgent_Enterprise_Partitioned_ACL(t *testing.T) {
 		tokenBag[tk] = makePolicyToken(t, defaultAgent, &structs.ACLPolicy{
 			Name:  fmt.Sprintf("%s-%s", tk.resource, tk.policy),
 			Rules: fmt.Sprintf(`%s_prefix "" { policy = "%s" }`, tk.resource, tk.policy),
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: tk.partition,
 			},
 		}).SecretID
@@ -3025,7 +3025,7 @@ func makeDefaultAndAP1Agent(t *testing.T) (defaultAgent *TestAgent, ap1Agent *Te
 			}
  		`, TestDefaultAgentRecoveryToken))
 	part1AgentLAN := fmt.Sprintf("127.0.0.1:%d", ap1Agent.Config.SerfPortLAN)
-	_, err = defaultAgent.JoinLAN([]string{part1AgentLAN}, &structs.EnterpriseMeta{Partition: "ap1"})
+	_, err = defaultAgent.JoinLAN([]string{part1AgentLAN}, &acl.EnterpriseMeta{Partition: "ap1"})
 	require.NoError(t, err)
 	testrpc.WaitForLeader(t, ap1Agent.RPC, "dc1")
 	return defaultAgent, ap1Agent

@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/checks"
@@ -35,7 +36,7 @@ func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
 	service := structs.NodeService{
 		ID:             "web",
 		Service:        "web",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -46,7 +47,7 @@ func TestAgent_ServiceHTTPChecksNotification_Enterprise(t *testing.T) {
 	// Watch for service check updates
 	err := a.cache.Notify(ctx, cachetype.ServiceHTTPChecksName, &cachetype.ServiceHTTPChecksRequest{
 		ServiceID:      service.ID,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}, "service-checks:"+service.ID, ch)
 	if err != nil {
 		t.Fatalf("failed to set cache notification: %v", err)

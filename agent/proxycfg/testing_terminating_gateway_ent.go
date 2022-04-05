@@ -6,15 +6,16 @@ package proxycfg
 import (
 	"github.com/mitchellh/go-testing-interface"
 
+	"github.com/hashicorp/consul/acl"
 	agentcache "github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T) *ConfigSnapshot {
 	var (
-		web   = structs.NewServiceName("web", &structs.EnterpriseMeta{Namespace: "web-ns", Partition: "web-part"})
-		api   = structs.NewServiceName("api", &structs.EnterpriseMeta{Namespace: "api-ns"})
-		db    = structs.NewServiceName("db", &structs.EnterpriseMeta{Partition: "db-part"})
+		web   = structs.NewServiceName("web", &acl.EnterpriseMeta{Namespace: "web-ns", Partition: "web-part"})
+		api   = structs.NewServiceName("api", &acl.EnterpriseMeta{Namespace: "api-ns"})
+		db    = structs.NewServiceName("db", &acl.EnterpriseMeta{Partition: "db-part"})
 		cache = structs.NewServiceName("cache", nil)
 	)
 

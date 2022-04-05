@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -21,7 +22,7 @@ func TestReplication_ConfigSort_Namespaced(t *testing.T) {
 	newDefaults := func(ns, name, protocol string) *structs.ServiceConfigEntry {
 		return &structs.ServiceConfigEntry{
 			Kind:           structs.ServiceDefaults,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: ns},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: ns},
 			Name:           name,
 			Protocol:       protocol,
 		}
@@ -29,7 +30,7 @@ func TestReplication_ConfigSort_Namespaced(t *testing.T) {
 	newResolver := func(ns, name string, timeout time.Duration) *structs.ServiceResolverConfigEntry {
 		return &structs.ServiceResolverConfigEntry{
 			Kind:           structs.ServiceResolver,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: ns},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: ns},
 			Name:           name,
 			ConnectTimeout: timeout,
 		}
@@ -167,7 +168,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 				Op:         structs.ConfigEntryUpsert,
 				Entry: &structs.ServiceConfigEntry{
 					Kind: structs.ServiceDefaults,
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: ns,
 					},
 					Name:     fmt.Sprintf("svc-%d", i),
@@ -255,7 +256,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 				Op:         structs.ConfigEntryUpsert,
 				Entry: &structs.ServiceConfigEntry{
 					Kind: structs.ServiceDefaults,
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: ns,
 					},
 					Name:     fmt.Sprintf("svc-%d", i),
@@ -349,7 +350,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 	// Create 2 config entries with overlapping names in different namespaces.
 	barEntry := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "bar",
 		},
 		Name:     "web",
@@ -368,7 +369,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 
 	fooEntry := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "foo",
 		},
 		Name:     "web",

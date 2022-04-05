@@ -7,8 +7,9 @@ import (
 	"os"
 	"testing"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -97,7 +98,7 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 	require.NoError(t, err)
 
 	defaultEntMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
-	fooEntMeta := structs.EnterpriseMeta{Namespace: "fOo"}
+	fooEntMeta := acl.EnterpriseMeta{Namespace: "fOo"}
 
 	// Wait for it to replicate
 	retry.Run(t, func(r *retry.R) {

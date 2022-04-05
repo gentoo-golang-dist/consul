@@ -3,16 +3,16 @@
 
 package testauth
 
-import "github.com/hashicorp/consul/agent/structs"
+import "github.com/hashicorp/consul/acl"
 
 type enterpriseConfig struct {
 	// whether to map the namespace to a Consul namespace
 	MapNamespace bool
 }
 
-func (v *Validator) testAuthEntMetaFromFields(fields map[string]string) *structs.EnterpriseMeta {
+func (v *Validator) testAuthEntMetaFromFields(fields map[string]string) *acl.EnterpriseMeta {
 	if v.config.MapNamespace {
-		return &structs.EnterpriseMeta{Namespace: fields[serviceAccountNamespaceField]}
+		return &acl.EnterpriseMeta{Namespace: fields[serviceAccountNamespaceField]}
 	}
 	return nil
 }

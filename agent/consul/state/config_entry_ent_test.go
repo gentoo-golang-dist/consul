@@ -11,6 +11,7 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -33,7 +34,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		entry := &structs.ServiceConfigEntry{
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "invalid"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "invalid"},
 		}
 		err := s.EnsureConfigEntry(0, entry)
 		testutil.RequireErrorContains(t, err, "cannot insert config entry into invalid namespace")
@@ -63,7 +64,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		entry := &structs.ServiceConfigEntry{
 			Kind:           structs.ServiceDefaults,
 			Name:           "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 		}
 		err = s.EnsureConfigEntry(0, entry)
 		require.NoError(t, err)
@@ -74,7 +75,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		expected := &structs.ServiceConfigEntry{
 			Kind: structs.ServiceDefaults,
 			Name: "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "ns1",
 			},
 		}
@@ -85,7 +86,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		entry := &structs.ProxyConfigEntry{
 			Kind: structs.ProxyDefaults,
 			Name: structs.ProxyConfigGlobal,
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "ns1",
 				Partition: pbpartition.DefaultName,
 			},
@@ -96,7 +97,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 
 	t.Run("insert MeshConfig into non-default namespace", func(t *testing.T) {
 		entry := &structs.MeshConfigEntry{
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "ns1",
 				Partition: pbpartition.DefaultName,
 			},
@@ -108,7 +109,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 	t.Run("insert ExportedServices into non-default namespace", func(t *testing.T) {
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: pbpartition.DefaultName,
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "ns1",
 				Partition: pbpartition.DefaultName,
 			},
@@ -121,7 +122,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		entry := &structs.ServiceConfigEntry{
 			Kind: structs.ServiceDefaults,
 			Name: "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: "ap1",
 				Namespace: "ns1",
 			},
@@ -135,7 +136,7 @@ func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 		expected := &structs.ServiceConfigEntry{
 			Kind: structs.ServiceDefaults,
 			Name: "foo",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: "ap1",
 				Namespace: "ns1",
 			},
@@ -297,14 +298,14 @@ func TestStore_ConfigEntryCreateGetDelete_NamespacesAndPartitions(t *testing.T) 
 	expected := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 	require.NoError(t, s.EnsureConfigEntry(c.Next(), expected))
 
 	entry2 := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
 		Name: "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "product",
 			Partition: "ap1",
 		},
@@ -364,20 +365,20 @@ func TestStore_ConfigEntry_ProxyDefaults_CreateGetDelete(t *testing.T) {
 	entry := &structs.ProxyConfigEntry{
 		Kind:           structs.ProxyDefaults,
 		Name:           structs.ProxyConfigGlobal,
-		EnterpriseMeta: structs.EnterpriseMeta{},
+		EnterpriseMeta: acl.EnterpriseMeta{},
 	}
 	require.NoError(t, s.EnsureConfigEntry(c.Next(), entry))
 
 	entry2 := &structs.ProxyConfigEntry{
 		Kind:           structs.ProxyDefaults,
 		Name:           structs.ProxyConfigGlobal,
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 	}
 	require.NoError(t, s.EnsureConfigEntry(c.Next(), entry2))
 
 	// Get using a non-default namespace should return the proxy-default from
 	// the default namespace
-	em := &structs.EnterpriseMeta{Namespace: "product"}
+	em := &acl.EnterpriseMeta{Namespace: "product"}
 
 	t.Run("get the config entry", func(t *testing.T) {
 		idx, result, err := s.ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, em)
@@ -396,7 +397,7 @@ func TestStore_ConfigEntry_ProxyDefaults_CreateGetDelete(t *testing.T) {
 		require.Nil(t, result)
 	})
 
-	ap1 := &structs.EnterpriseMeta{Partition: "ap1", Namespace: "product"}
+	ap1 := &acl.EnterpriseMeta{Partition: "ap1", Namespace: "product"}
 
 	t.Run("get the config entry in partition ap1", func(t *testing.T) {
 		idx, result, err := s.ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, ap1)
@@ -429,7 +430,7 @@ func TestStore_ConfigEntryCreateGet_Full_Namespaced(t *testing.T) {
 	serviceConf := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 	require.NoError(t, s.EnsureConfigEntry(1, serviceConf))
 
@@ -470,17 +471,17 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 	entry1 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 	entry2 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 	entry3 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test3",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 
 	require.NoError(t, s.EnsureConfigEntry(1, entry1))
@@ -489,7 +490,7 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 
 	// Get all entries from the custom namespace.
 	ws := memdb.NewWatchSet()
-	idx, entries, err := s.ConfigEntries(ws, &structs.EnterpriseMeta{Namespace: "product"})
+	idx, entries, err := s.ConfigEntries(ws, &acl.EnterpriseMeta{Namespace: "product"})
 	require.NoError(t, err)
 	require.Equal(t, uint64(3), idx)
 	require.Equal(t, []structs.ConfigEntry{entry1, entry2, entry3}, entries)
@@ -502,7 +503,7 @@ func TestStore_ConfigEntries_SingleNamespace(t *testing.T) {
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
 		Protocol:       "tcp",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}))
 	require.True(t, watchFired(ws))
 
@@ -531,12 +532,12 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	entry2 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamA"},
 	}
 	entry3 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test3",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamB"},
 	}
 	entry4 := &structs.ProxyConfigEntry{
 		Kind:           structs.ProxyDefaults,
@@ -546,7 +547,7 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	entry5 := &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
 		Name: structs.ProxyConfigGlobal,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: pbnamespace.DefaultName,
 			Partition: "ap1",
 		},
@@ -554,7 +555,7 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	entry6 := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
 		Name: "test1",
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: pbnamespace.DefaultName,
 			Partition: "ap1",
 		},
@@ -568,7 +569,7 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	require.NoError(t, s.EnsureConfigEntry(c.Next(), entry6))
 
 	t.Run("all entries using wildcard namespace", func(t *testing.T) {
-		idx, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "*"})
+		idx, entries, err := s.ConfigEntries(nil, &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.Equal(t, c.Last(), idx)
 		require.Equal(t, []structs.ConfigEntry{entry4, entry1, entry2, entry3}, entries)
@@ -582,21 +583,21 @@ func TestStore_ConfigEntries_AllNamespacesAndPartitions(t *testing.T) {
 	})
 
 	t.Run("entries in teamA namespace", func(t *testing.T) {
-		idx, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "teamA"})
+		idx, entries, err := s.ConfigEntries(nil, &acl.EnterpriseMeta{Namespace: "teamA"})
 		require.NoError(t, err)
 		require.Equal(t, c.Last(), idx)
 		require.Equal(t, []structs.ConfigEntry{entry2}, entries)
 	})
 
 	t.Run("entries in the teamB namespace", func(t *testing.T) {
-		idx, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "teamB"})
+		idx, entries, err := s.ConfigEntries(nil, &acl.EnterpriseMeta{Namespace: "teamB"})
 		require.NoError(t, err)
 		require.Equal(t, c.Last(), idx)
 		require.Equal(t, []structs.ConfigEntry{entry3}, entries)
 	})
 
 	t.Run("entries in ap1 partition", func(t *testing.T) {
-		em := &structs.EnterpriseMeta{Partition: "ap1", Namespace: "*"}
+		em := &acl.EnterpriseMeta{Partition: "ap1", Namespace: "*"}
 		idx, entries, err := s.ConfigEntries(nil, em)
 		require.NoError(t, err)
 		require.Equal(t, c.Last(), idx)
@@ -617,17 +618,17 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 	entry1 := &structs.ProxyConfigEntry{
 		Kind:           structs.ProxyDefaults,
 		Name:           "global",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 	}
 	entry2 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 	entry3 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test3",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 
 	require.NoError(t, s.EnsureConfigEntry(1, entry1))
@@ -636,12 +637,12 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 
 	// Get all entries from the custom namespace.
 	ws := memdb.NewWatchSet()
-	idx, entries, err := s.ConfigEntriesByKind(ws, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "product"})
+	idx, entries, err := s.ConfigEntriesByKind(ws, structs.ServiceDefaults, &acl.EnterpriseMeta{Namespace: "product"})
 	require.NoError(t, err)
 	require.Equal(t, uint64(3), idx)
 	require.Equal(t, []structs.ConfigEntry{entry2, entry3}, entries)
 
-	idx, entries, err = s.ConfigEntriesByKind(ws, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "product"})
+	idx, entries, err = s.ConfigEntriesByKind(ws, structs.ProxyDefaults, &acl.EnterpriseMeta{Namespace: "product"})
 	require.NoError(t, err)
 	require.Equal(t, uint64(3), idx)
 	require.Equal(t, []structs.ConfigEntry{entry1}, entries)
@@ -654,7 +655,7 @@ func TestStore_ConfigEntriesByKind_SingleNamespace(t *testing.T) {
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
 		Protocol:       "tcp",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}))
 	require.True(t, watchFired(ws))
 
@@ -686,23 +687,23 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 	entry4 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test2",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamA"},
 	}
 	entry5 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "test3",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamB"},
 	}
 	entry6 := &structs.ServiceResolverConfigEntry{
 		Kind:           structs.ServiceResolver,
 		Name:           "test4",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamA"},
 		ConnectTimeout: 33 * time.Second,
 	}
 	entry7 := &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
 		Name: structs.ProxyConfigGlobal,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: pbnamespace.DefaultName,
 			Partition: "ap1",
 		},
@@ -710,7 +711,7 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 	entry8 := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
 		Name: "test1",
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: pbnamespace.DefaultName,
 			Partition: "ap1",
 		},
@@ -726,12 +727,12 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 
 	t.Run("get with wildcard namespace", func(t *testing.T) {
 		// Proxies
-		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "*"})
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.ElementsMatch(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
-		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "*"})
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.ElementsMatch(t, []structs.ConfigEntry{entry3, entry4, entry5}, entries)
 
@@ -755,24 +756,24 @@ func TestStore_ConfigEntriesByKind_AllNamespacesAndPartitions(t *testing.T) {
 
 	t.Run("get with teamA namespace", func(t *testing.T) {
 		// ProxyDefaults is always in the default namespace
-		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "teamA"})
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &acl.EnterpriseMeta{Namespace: "teamA"})
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
-		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "teamA"})
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &acl.EnterpriseMeta{Namespace: "teamA"})
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry4}, entries)
 	})
 
 	t.Run("get with teamB namespace", func(t *testing.T) {
 		// ProxyDefaults is always in the default namespace
-		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &structs.EnterpriseMeta{Namespace: "teamB"})
+		_, entries, err := s.ConfigEntriesByKind(nil, structs.ProxyDefaults, &acl.EnterpriseMeta{Namespace: "teamB"})
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Services
-		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &structs.EnterpriseMeta{Namespace: "teamB"})
+		_, entries, err = s.ConfigEntriesByKind(nil, structs.ServiceDefaults, &acl.EnterpriseMeta{Namespace: "teamB"})
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry5}, entries)
 	})
@@ -796,7 +797,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 	entry2 := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 
 	// Should be able to register.
@@ -843,7 +844,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 		}
 
 		// Get all entries using the wildcard namespace.
-		_, entries, err := s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "*"})
+		_, entries, err := s.ConfigEntries(nil, &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry1, entry2}, entries)
 
@@ -853,7 +854,7 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 		require.Equal(t, []structs.ConfigEntry{entry1}, entries)
 
 		// Get the entry in the teamA namespace.
-		_, entries, err = s.ConfigEntries(nil, &structs.EnterpriseMeta{Namespace: "product"})
+		_, entries, err = s.ConfigEntries(nil, &acl.EnterpriseMeta{Namespace: "product"})
 		require.NoError(t, err)
 		require.Equal(t, []structs.ConfigEntry{entry2}, entries)
 	}
@@ -868,7 +869,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 	}
 
 	// defaultMeta := structs.EnterpriseMeta{Namespace: "default"}
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	// barMeta := structs.EnterpriseMeta{Namespace: "bar"}
 
 	type resolverOpt func(res *structs.ServiceResolverConfigEntry)
@@ -877,7 +878,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		entry := &structs.ServiceResolverConfigEntry{
 			Kind:           structs.ServiceResolver,
 			Name:           service,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 			ConnectTimeout: 33 * time.Second,
 		}
 
@@ -940,7 +941,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		return &structs.ServiceConfigEntry{
 			Kind:           structs.ServiceDefaults,
 			Name:           service,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 			Protocol:       protocol,
 		}
 	}
@@ -949,7 +950,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		splitter := &structs.ServiceSplitterConfigEntry{
 			Kind:           structs.ServiceSplitter,
 			Name:           service,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 		}
 
 		if mod != nil {
@@ -980,7 +981,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		entry := &structs.ServiceRouterConfigEntry{
 			Kind:           structs.ServiceRouter,
 			Name:           service,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace},
 			Routes:         routes,
 		}
 		return entry
@@ -1023,7 +1024,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			op: func(t *testing.T, s *Store) error {
 				// deleting bar/web's resolver should be fine
 				return s.DeleteConfigEntry(0, structs.ServiceResolver, "main",
-					&structs.EnterpriseMeta{Namespace: "bar"})
+					&acl.EnterpriseMeta{Namespace: "bar"})
 			},
 		},
 		// ensures we don't pickup the default proto for the same named
@@ -1326,7 +1327,7 @@ func TestStore_EnsureConfigEntry_ValidateGatewayNamesCannotBeShared_Enterprise(t
 	s := testConfigStateStore(t)
 
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: fooMeta.Namespace}, true))
 	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "ap1"}))
 
@@ -1409,7 +1410,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					Config: map[string]interface{}{
 						"protocol": "tcp",
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "default"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "default"},
 				},
 				&structs.ProxyConfigEntry{
 					Kind: structs.ProxyDefaults,
@@ -1417,7 +1418,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					Config: map[string]interface{}{
 						"protocol": "tcp",
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "vms"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "vms"},
 				},
 				&structs.ProxyConfigEntry{
 					Kind: structs.ProxyDefaults,
@@ -1425,31 +1426,31 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					Config: map[string]interface{}{
 						"protocol": "tcp",
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "k8s"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "k8s"},
 				},
 				&structs.ServiceConfigEntry{
 					Kind:           structs.ServiceDefaults,
 					Name:           "main",
 					Protocol:       "http",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "default"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "default"},
 				},
 				&structs.ServiceConfigEntry{
 					Kind:           structs.ServiceDefaults,
 					Name:           "main",
 					Protocol:       "http",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "vms"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "vms"},
 				},
 				&structs.ServiceConfigEntry{
 					Kind:           structs.ServiceDefaults,
 					Name:           "main",
 					Protocol:       "http",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "k8s"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "k8s"},
 				},
 				&structs.ServiceConfigEntry{
 					Kind:           structs.ServiceDefaults,
 					Name:           "main",
 					Protocol:       "http",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "nomad"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "nomad"},
 				},
 				&structs.ServiceRouterConfigEntry{
 					Kind: structs.ServiceRouter,
@@ -1471,7 +1472,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				&structs.ServiceSplitterConfigEntry{
 					Kind:           structs.ServiceSplitter,
 					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "vms"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "vms"},
 					Splits: []structs.ServiceSplit{
 						{
 							Service: "main",
@@ -1487,7 +1488,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				&structs.ServiceResolverConfigEntry{
 					Kind:           structs.ServiceResolver,
 					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "k8s"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "k8s"},
 					Redirect: &structs.ServiceResolverRedirect{
 						Service:   "main",
 						Partition: "nomad",
@@ -1496,7 +1497,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				&structs.ServiceResolverConfigEntry{
 					Kind:           structs.ServiceResolver,
 					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "nomad"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "nomad"},
 				},
 
 				// Some ambiguously named decoys in another partition.
@@ -1507,23 +1508,23 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 					Config: map[string]interface{}{
 						"protocol": "http",
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "elsewhere"},
 				},
 				&structs.ServiceConfigEntry{
 					Kind:           structs.ServiceDefaults,
 					Name:           "main",
 					Protocol:       "http",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "elsewhere"},
 				},
 				&structs.ServiceRouterConfigEntry{
 					Kind:           structs.ServiceRouter,
 					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "elsewhere"},
 				},
 				&structs.ServiceResolverConfigEntry{
 					Kind:           structs.ServiceResolver,
 					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "elsewhere"},
 					Subsets: map[string]structs.ServiceResolverSubset{
 						"v2": {Filter: "Service.Meta.version == v2"},
 					},
@@ -1531,7 +1532,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 				&structs.ServiceSplitterConfigEntry{
 					Kind:           structs.ServiceSplitter,
 					Name:           "main",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "elsewhere"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "elsewhere"},
 					Splits: []structs.ServiceSplit{
 						{Weight: 100},
 					},
@@ -1540,16 +1541,16 @@ func TestStore_ReadDiscoveryChainConfigEntries_Enterprise(t *testing.T) {
 			idx: uint64(20), // 4 partitions, 16 non-decoy entries
 			expect: []configentry.KindName{
 				configentry.NewKindName(structs.ProxyDefaults, "global", nil),
-				configentry.NewKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "vms"}),
-				configentry.NewKindName(structs.ProxyDefaults, "global", &structs.EnterpriseMeta{Partition: "k8s"}),
+				configentry.NewKindName(structs.ProxyDefaults, "global", &acl.EnterpriseMeta{Partition: "vms"}),
+				configentry.NewKindName(structs.ProxyDefaults, "global", &acl.EnterpriseMeta{Partition: "k8s"}),
 				configentry.NewKindName(structs.ServiceDefaults, "main", nil),
-				configentry.NewKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "vms"}),
-				configentry.NewKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
-				configentry.NewKindName(structs.ServiceDefaults, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
+				configentry.NewKindName(structs.ServiceDefaults, "main", &acl.EnterpriseMeta{Partition: "vms"}),
+				configentry.NewKindName(structs.ServiceDefaults, "main", &acl.EnterpriseMeta{Partition: "k8s"}),
+				configentry.NewKindName(structs.ServiceDefaults, "main", &acl.EnterpriseMeta{Partition: "nomad"}),
 				configentry.NewKindName(structs.ServiceRouter, "main", nil),
-				configentry.NewKindName(structs.ServiceSplitter, "main", &structs.EnterpriseMeta{Partition: "vms"}),
-				configentry.NewKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "k8s"}),
-				configentry.NewKindName(structs.ServiceResolver, "main", &structs.EnterpriseMeta{Partition: "nomad"}),
+				configentry.NewKindName(structs.ServiceSplitter, "main", &acl.EnterpriseMeta{Partition: "vms"}),
+				configentry.NewKindName(structs.ServiceResolver, "main", &acl.EnterpriseMeta{Partition: "k8s"}),
+				configentry.NewKindName(structs.ServiceResolver, "main", &acl.EnterpriseMeta{Partition: "nomad"}),
 			},
 		},
 	}
@@ -1568,14 +1569,14 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 				source: configentry.KindName{
 					Kind:           "Proxy-Defaults",
 					Name:           "NaMe",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00proxy-defaults\x00name\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceConfigEntry{
 					Name:           "NaMe",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00service-defaults\x00name\x00"),
 			},
@@ -1585,13 +1586,13 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 					expected: []byte("ap1\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00ns1\x00"),
 				},
 				{
 					source: ConfigEntryKindQuery{
 						Kind:           "Service-Defaults",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: []byte("ap1\x00ns1\x00service-defaults\x00"),
 				},
@@ -1601,13 +1602,13 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 			read: indexValue{
 				source: ConfigEntryKindQuery{
 					Kind:           "Service-Defaults",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00service-defaults\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.ServiceConfigEntry{
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: [][]byte{
 					[]byte("ap1\x00ns1\x00service-defaults\x00"),

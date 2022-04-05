@@ -14,17 +14,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/mock"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
-	"github.com/stretchr/testify/require"
 )
 
 func entCheckID(id types.CheckID) structs.CheckID {
-	return structs.NewCheckID(id, &structs.EnterpriseMeta{Namespace: "ns1"})
+	return structs.NewCheckID(id, &acl.EnterpriseMeta{Namespace: "ns1"})
 }
 func TestCheckMonitor_Script_Enterprise(t *testing.T) {
 	tests := []struct {

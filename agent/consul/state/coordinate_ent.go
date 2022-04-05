@@ -9,6 +9,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -85,10 +86,10 @@ func prefixIndexFromCoordinateQueryEnterprise(arg interface{}) ([]byte, error) {
 		}
 		b.String(strings.ToLower(v))
 		return b.Bytes(), nil
-	case *structs.EnterpriseMeta:
+	case *acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		return b.Bytes(), nil
-	case structs.EnterpriseMeta:
+	case acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		return b.Bytes(), nil
 	case CoordinateQuery:
@@ -102,11 +103,11 @@ func prefixIndexFromCoordinateQueryEnterprise(arg interface{}) ([]byte, error) {
 	return nil, fmt.Errorf("unexpected type %T for CoordinateQuery prefix index", arg)
 }
 
-func coordinatesMaxIndex(tx ReadTxn, entMeta *structs.EnterpriseMeta) uint64 {
+func coordinatesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
 	return maxIndexTxn(tx, partitionedIndexEntryName(tableCoordinates, entMeta.PartitionOrDefault()))
 }
 
-func updateCoordinatesIndexes(tx WriteTxn, idx uint64, entMeta *structs.EnterpriseMeta) error {
+func updateCoordinatesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
 	ap := entMeta.PartitionOrDefault()
 
 	// overall coordinates index
@@ -124,7 +125,7 @@ func updateCoordinatesIndexes(tx WriteTxn, idx uint64, entMeta *structs.Enterpri
 
 func ensureCoordinateTxn(tx WriteTxn, idx uint64, coord *structs.Coordinate) error {
 	// ensure that the Partition is always non-empty within the state store
-	coord.Partition = structs.PartitionOrDefault(coord.Partition)
+	coord.Partition = acl.PartitionOrDefault(coord.Partition)
 
 	if err := tx.Insert(tableCoordinates, coord); err != nil {
 		return fmt.Errorf("failed inserting coordinate: %s", err)

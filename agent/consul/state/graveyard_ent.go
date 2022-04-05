@@ -6,6 +6,7 @@ package state
 import (
 	"fmt"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -44,14 +45,14 @@ func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
 
 // GetMaxIndexTxn returns the highest index tombstone whose key matches the
 // given context, using a prefix match.
-func (g *Graveyard) GetMaxIndexTxn(tx ReadTxn, prefix string, entMeta *structs.EnterpriseMeta) (uint64, error) {
+func (g *Graveyard) GetMaxIndexTxn(tx ReadTxn, prefix string, entMeta *acl.EnterpriseMeta) (uint64, error) {
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 	ns := entMeta.NamespaceOrDefault()
-	var metas []structs.EnterpriseMeta
+	var metas []acl.EnterpriseMeta
 	if ns != pbnamespace.WildcardName {
-		metas = []structs.EnterpriseMeta{*entMeta}
+		metas = []acl.EnterpriseMeta{*entMeta}
 	} else {
 		var err error
 		_, nsRaw, err := namespaceListTxn(tx, nil, entMeta.PartitionOrDefault())

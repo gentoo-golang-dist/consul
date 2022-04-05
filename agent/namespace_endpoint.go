@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/pbacl"
@@ -49,7 +49,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, args.QueryOptions); done {
 		return nil, nil
 	}
-	var entMeta structs.EnterpriseMeta
+	var entMeta acl.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	if done := s.parse(resp, req, &args.TargetDatacenter.Datacenter, args.QueryOptions); done {
 		return nil, nil
 	}
-	var entMeta structs.EnterpriseMeta
+	var entMeta acl.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 	}
 	args.Namespace = pbnamespace.NamespaceFromAPI(apiNamespace)
 
-	var entMeta structs.EnterpriseMeta
+	var entMeta acl.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 		WriteRequest:     &pbcommon.WriteRequest{},
 	}
 	s.parseToken(req, &args.WriteRequest.Token)
-	var entMeta structs.EnterpriseMeta
+	var entMeta acl.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}

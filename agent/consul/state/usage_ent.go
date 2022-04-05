@@ -8,6 +8,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -158,7 +159,7 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 		}
 
 		for _, ns := range namespaces {
-			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+			entMeta := acl.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
 
 			namespaceInstanceUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(tableServices, &entMeta))
 			if err != nil {
@@ -219,7 +220,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 				// we've already looked up this namespace so skip it
 				continue
 			}
-			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+			entMeta := acl.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
 
 			namespaceKVUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(entMeta.Namespace, "kvs"))
 			if err != nil {
@@ -257,7 +258,7 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 
 		for _, ns := range namespaces {
 			configByKind := make(map[string]int)
-			entMeta := structs.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+			entMeta := acl.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
 
 			for _, kind := range structs.AllConfigEntryKinds {
 				configEntryUsageTable := fmt.Sprintf("%s-%s", tableConfigEntries, kind)

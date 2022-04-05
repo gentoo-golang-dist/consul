@@ -8,7 +8,7 @@ import (
 
 	"github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 )
 
 func withEnterpriseSchema(db *memdb.DBSchema) {
@@ -59,7 +59,7 @@ func namespacedIndexEntryName(namespace string, entry string) string {
 	return fmt.Sprintf("namespace.%s:%s", namespace, entry)
 }
 
-func partitionedAndNamespacedIndexEntryName(entry string, entMeta *structs.EnterpriseMeta) string {
+func partitionedAndNamespacedIndexEntryName(entry string, entMeta *acl.EnterpriseMeta) string {
 	return fmt.Sprintf("partition.%s:namespace.%s:%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), entry)
 }
 

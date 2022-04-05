@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -406,7 +407,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						Tags:           nil,
 						Address:        "",
 						Port:           5000,
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 					},
 				))
 				next++
@@ -419,7 +420,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						Tags:           nil,
 						Address:        "",
 						Port:           5000,
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 					},
 				))
 				next++
@@ -432,7 +433,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						Tags:           nil,
 						Address:        "",
 						Port:           5000,
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 					},
 				))
 
@@ -446,7 +447,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						Tags:           nil,
 						Address:        "",
 						Port:           5000,
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "goo", Partition: "alpha"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "goo", Partition: "alpha"},
 					},
 				))
 				next++
@@ -459,7 +460,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						Tags:           nil,
 						Address:        "",
 						Port:           5000,
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "goo", Partition: "alpha"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "goo", Partition: "alpha"},
 					},
 				))
 				next++
@@ -472,7 +473,7 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						Tags:           nil,
 						Address:        "",
 						Port:           5000,
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "car", Partition: "alpha"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "car", Partition: "alpha"},
 					},
 				))
 			},
@@ -662,17 +663,17 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 				require.NoError(t, s.KVSSet(5, &structs.DirEntry{
 					Key:            "a",
 					Value:          []byte{},
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				}))
 				require.NoError(t, s.KVSSet(6, &structs.DirEntry{
 					Key:            "b",
 					Value:          []byte{},
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				}))
 				require.NoError(t, s.KVSSet(7, &structs.DirEntry{
 					Key:            "c",
 					Value:          []byte{},
-					EnterpriseMeta: structs.EnterpriseMeta{},
+					EnterpriseMeta: acl.EnterpriseMeta{},
 				}))
 			},
 			expectedGauges: map[string]metrics.GaugeValue{
@@ -939,22 +940,22 @@ func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
 				require.NoError(t, s.EnsureConfigEntry(12, &structs.IngressGatewayConfigEntry{
 					Kind:           structs.IngressGateway,
 					Name:           "boo",
-					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 				require.NoError(t, s.EnsureConfigEntry(13, &structs.IngressGatewayConfigEntry{
 					Kind:           structs.IngressGateway,
 					Name:           "booo",
-					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 				require.NoError(t, s.EnsureConfigEntry(14, &structs.IngressGatewayConfigEntry{
 					Kind:           structs.IngressGateway,
 					Name:           "boooo",
-					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 				require.NoError(t, s.EnsureConfigEntry(14, &structs.IngressGatewayConfigEntry{
 					Kind:           structs.IngressGateway,
 					Name:           "booooo",
-					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("config-alpha", "default"),
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("config-alpha", "default"),
 				}))
 			},
 			expectedGauges: zeroFillGauges(t, map[string][]string{

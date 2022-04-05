@@ -6,16 +6,17 @@ package consul
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCatalogOverview_Enterprise(t *testing.T) {
-	defaultFooMeta := structs.NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, "foo")
-	aFooMeta := structs.NewEnterpriseMetaWithPartition("a", "foo")
-	aDefaultMeta := structs.EnterpriseMeta{Partition: "a"}
+	defaultFooMeta := acl.NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, "foo")
+	aFooMeta := acl.NewEnterpriseMetaWithPartition("a", "foo")
+	aDefaultMeta := acl.EnterpriseMeta{Partition: "a"}
 
 	cases := []struct {
 		name     string

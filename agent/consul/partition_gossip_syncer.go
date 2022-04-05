@@ -14,9 +14,9 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/serf/serf"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/metadata"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
@@ -121,7 +121,7 @@ func (s *Server) syncGossipPartitions(ws memdb.WatchSet, state *state.Store) (xe
 
 func (s *Server) setupPartitionedSerf(config *serf.Config, partition string) (*serf.Serf, error) {
 	var snapshotPath string
-	if structs.IsDefaultPartition(partition) {
+	if acl.IsDefaultPartition(partition) {
 		snapshotPath = serfLANSnapshot
 	} else {
 		snapshotPath = fmt.Sprintf(serfLANPartitionSnapshot, partition)

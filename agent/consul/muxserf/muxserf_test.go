@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/ipaddr"
 	"github.com/hashicorp/consul/lib"
 	libserf "github.com/hashicorp/consul/lib/serf"
@@ -91,7 +91,7 @@ func newTestSerfMuxServer(t *testing.T, logger hclog.InterceptLogger, partitions
 	// Ensure there is always a default partition.
 	hasDefault := false
 	for i, name := range partitions {
-		if structs.IsDefaultPartition(name) {
+		if acl.IsDefaultPartition(name) {
 			partitions[i] = "default"
 			hasDefault = true
 		}
@@ -202,7 +202,7 @@ func testSerfConfig(
 	conf.Tags["dc"] = DefaultDatacenter
 	conf.Tags["segment"] = DefaultSegment
 	conf.Tags["port"] = fmt.Sprintf("%d", bindPort)
-	if !structs.IsDefaultPartition(partition) {
+	if !acl.IsDefaultPartition(partition) {
 		conf.Tags["ap"] = partition
 	}
 

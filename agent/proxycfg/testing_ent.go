@@ -9,6 +9,7 @@ import (
 	"github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 )
@@ -43,7 +44,7 @@ func TestLeafForCA_Enterprise(t testing.T, ca *structs.CARoot) *structs.IssuedCe
 		ServiceURI:     leafCert.URIs[0].String(),
 		ValidAfter:     leafCert.NotBefore,
 		ValidBefore:    leafCert.NotAfter,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 }
 
@@ -175,7 +176,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "web",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		},
 		structs.CheckServiceNode{
@@ -197,7 +198,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "web",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		},
 		structs.CheckServiceNode{
@@ -219,7 +220,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "web",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		},
 		structs.CheckServiceNode{
@@ -241,7 +242,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "web",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			Checks: structs.HealthChecks{
 				&structs.HealthCheck{
@@ -249,7 +250,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 					ServiceName:    "web-sidecar-proxy",
 					Name:           "proxy-alive",
 					Status:         "warning",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				},
 			},
 		},
@@ -277,7 +278,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "bar",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		},
 		structs.CheckServiceNode{
@@ -299,7 +300,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "bar",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		},
 		structs.CheckServiceNode{
@@ -321,7 +322,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 					DestinationServiceName: "bar",
 					Upstreams:              structs.TestUpstreams(t),
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		},
 	}

@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 )
 
 func TestUpstreamIDFromTargetID_Enterprise(t *testing.T) {
@@ -29,7 +29,7 @@ func TestUpstreamIDFromTargetID_Enterprise(t *testing.T) {
 			expect: UpstreamID{
 				Name:       "foo",
 				Datacenter: "dc2",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "my-partition",
 					Namespace: "my-ns",
 				},
@@ -40,7 +40,7 @@ func TestUpstreamIDFromTargetID_Enterprise(t *testing.T) {
 			expect: UpstreamID{
 				Name:       "foo",
 				Datacenter: "dc2",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "my-partition",
 					Namespace: "my-ns",
 				},
@@ -71,7 +71,7 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 		"normal oss": {
 			"foo",
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -81,7 +81,7 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 		"normal dc oss": {
 			"foo?dc=dc2",
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -92,7 +92,7 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 		"normal": {
 			"default/default/foo",
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -102,7 +102,7 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 		"normal dc": {
 			"default/default/foo?dc=dc2",
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -113,7 +113,7 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 		"tenanted": {
 			"ugh/blah/foo",
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "ugh",
 					Namespace: "blah",
 				},
@@ -123,7 +123,7 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 		"tenanted dc": {
 			"ugh/blah/foo?dc=dc2",
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "ugh",
 					Namespace: "blah",
 				},
@@ -155,7 +155,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 	cases := map[string]testcase{
 		"empty ap empty ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 					Namespace: "",
 				},
@@ -165,7 +165,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 		},
 		"default ap empty ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "",
 				},
@@ -175,7 +175,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 		},
 		"empty ap default ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 					Namespace: "default",
 				},
@@ -185,7 +185,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 		},
 		"default ap default ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -195,7 +195,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 		},
 		"default ap chosen ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "blah",
 				},
@@ -205,7 +205,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 		},
 		"chosen ap default ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "ugh",
 					Namespace: "default",
 				},
@@ -215,7 +215,7 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 		},
 		"chosen ap chosen ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "ugh",
 					Namespace: "blah",
 				},
@@ -247,7 +247,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 	cases := map[string]testcase{
 		"empty ap empty ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 					Namespace: "",
 				},
@@ -257,7 +257,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 		},
 		"default ap empty ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "",
 				},
@@ -267,7 +267,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 		},
 		"empty ap default ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 					Namespace: "default",
 				},
@@ -277,7 +277,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 		},
 		"default ap default ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -287,7 +287,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 		},
 		"default ap chosen ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "blah",
 				},
@@ -297,7 +297,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 		},
 		"chosen ap default ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "ugh",
 					Namespace: "default",
 				},
@@ -307,7 +307,7 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 		},
 		"chosen ap chosen ns": {
 			UpstreamID{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "ugh",
 					Namespace: "blah",
 				},

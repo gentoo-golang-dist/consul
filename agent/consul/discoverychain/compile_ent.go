@@ -3,9 +3,9 @@
 
 package discoverychain
 
-import "github.com/hashicorp/consul/agent/structs"
+import "github.com/hashicorp/consul/acl"
 
-func (c *compiler) GetEnterpriseMeta() *structs.EnterpriseMeta {
-	entMeta := structs.NewEnterpriseMetaWithPartition(c.evaluateInPartition, c.evaluateInNamespace)
+func (c *compiler) GetEnterpriseMeta() *acl.EnterpriseMeta {
+	entMeta := acl.NewEnterpriseMetaWithPartition(c.evaluateInPartition, c.evaluateInNamespace)
 	return &entMeta
 }

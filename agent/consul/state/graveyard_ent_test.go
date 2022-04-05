@@ -7,9 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/stretchr/testify/require"
 )
 
 func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
@@ -24,7 +26,7 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Create some tombstones.
 	func() {
@@ -64,10 +66,10 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 		if idx, err := g.GetMaxIndexTxn(tx, "foo/bar/zoo", nil); idx != 8 || err != nil {
 			t.Fatalf("bad index: %d (err: %v)", idx, err)
 		}
-		if idx, err := g.GetMaxIndexTxn(tx, "", &structs.EnterpriseMeta{Namespace: "*"}); idx != 8 || err != nil {
+		if idx, err := g.GetMaxIndexTxn(tx, "", &acl.EnterpriseMeta{Namespace: "*"}); idx != 8 || err != nil {
 			t.Fatalf("bad index: %d (err: %v)", idx, err)
 		}
-		if idx, err := g.GetMaxIndexTxn(tx, "nope", &structs.EnterpriseMeta{Namespace: "*"}); idx != 0 || err != nil {
+		if idx, err := g.GetMaxIndexTxn(tx, "nope", &acl.EnterpriseMeta{Namespace: "*"}); idx != 0 || err != nil {
 			t.Fatalf("bad index: %d (err: %v)", idx, err)
 		}
 	}()
@@ -107,10 +109,10 @@ func TestGraveyard_Lifecycle_Namespaced(t *testing.T) {
 		if idx, err := g.GetMaxIndexTxn(tx, "foo/bar/zoo", nil); idx != 8 || err != nil {
 			t.Fatalf("bad index: %d (err: %v)", idx, err)
 		}
-		if idx, err := g.GetMaxIndexTxn(tx, "", &structs.EnterpriseMeta{Namespace: "*"}); idx != 8 || err != nil {
+		if idx, err := g.GetMaxIndexTxn(tx, "", &acl.EnterpriseMeta{Namespace: "*"}); idx != 8 || err != nil {
 			t.Fatalf("bad index: %d (err: %v)", idx, err)
 		}
-		if idx, err := g.GetMaxIndexTxn(tx, "nope", &structs.EnterpriseMeta{Namespace: "*"}); idx != 0 || err != nil {
+		if idx, err := g.GetMaxIndexTxn(tx, "nope", &acl.EnterpriseMeta{Namespace: "*"}); idx != 0 || err != nil {
 			t.Fatalf("bad index: %d (err: %v)", idx, err)
 		}
 	}()
@@ -139,7 +141,7 @@ func TestGraveyard_GC_Trigger_Namespaced(t *testing.T) {
 	if err := s.writeTestEntMeta(); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	func() {
 		tx := s.db.WriteTxn(2)
@@ -193,7 +195,7 @@ func TestGraveyard_Snapshot_Restore_Namespaced(t *testing.T) {
 	if err := s.writeTestEntMeta(); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: pbpartition.DefaultName}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: pbpartition.DefaultName}
 
 	// Create some tombstones.
 	func() {

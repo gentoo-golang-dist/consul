@@ -79,7 +79,7 @@ func TestParseEntMeta(t *testing.T) {
 			URL:    url,
 			Header: tc.header,
 		}
-		meta := structs.EnterpriseMeta{}
+		meta := acl.EnterpriseMeta{}
 
 		srv.parseEntMeta(&req, &meta)
 
@@ -212,7 +212,7 @@ func TestHTTPHandlers_AuditReq_LogHeaderExtraction(t *testing.T) {
 			require.NoError(t, err)
 
 			m := &delegateMock{}
-			m.On("ResolveTokenAndDefaultMeta", "test-token", (*structs.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
+			m.On("ResolveTokenAndDefaultMeta", "test-token", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
 				Once().
 				Return(consul.ACLResolveResult{
 					ACLIdentity: structs.ACLIdentity(&structs.ACLToken{
@@ -258,7 +258,7 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 	run := func(t *testing.T, tc testCase) {
 
 		d := &delegateMock{}
-		d.On("ResolveTokenAndDefaultMeta", "the-token", (*structs.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
+		d.On("ResolveTokenAndDefaultMeta", "the-token", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
 			Once().
 			Return(consul.ACLResolveResult{ACLIdentity: tc.identity}, nil)
 		h := HTTPHandlers{

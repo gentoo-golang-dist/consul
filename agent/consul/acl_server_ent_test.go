@@ -79,7 +79,7 @@ func TestMSPTokenResolution_DefaultMeta(t *testing.T) {
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
 	var authzContext acl.AuthorizerContext
-	var entMeta structs.EnterpriseMeta
+	var entMeta acl.EnterpriseMeta
 
 	authz, err := s1.ResolveTokenAndDefaultMeta(tokens[0].SecretID, &entMeta, &authzContext)
 	if err != nil {
@@ -167,9 +167,9 @@ func TestResolveEnterpriseNamespace_Partitioned(t *testing.T) {
 	// - Namespace "foo" in each partition that links to ambiguously named roles and policies
 	insertTestPartitionedNamespaces(t, codec)
 
-	metas := []structs.EnterpriseMeta{
-		structs.NewEnterpriseMetaWithPartition("west", "foo"),
-		structs.NewEnterpriseMetaWithPartition("east", "foo"),
+	metas := []acl.EnterpriseMeta{
+		acl.NewEnterpriseMetaWithPartition("west", "foo"),
+		acl.NewEnterpriseMetaWithPartition("east", "foo"),
 	}
 
 	// Verify that resolved namespace is in the expected partition

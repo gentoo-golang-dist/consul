@@ -74,7 +74,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta := acl.EnterpriseMeta{Partition: req.Partition}
 	entMeta.Normalize()
 
 	var authzContext acl.AuthorizerContext
@@ -92,7 +92,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 
 	return n.srv.blockingQuery(req, reply,
 		func(ws memdb.WatchSet, store *state.Store) error {
-			q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
+			q := state.Query{Value: nsName, EnterpriseMeta: acl.EnterpriseMeta{Partition: req.Partition}}
 			index, ns, err := store.NamespaceRead(ws, q)
 			if err != nil {
 				return err
@@ -148,7 +148,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 		req.Namespace.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: req.Namespace.PartitionOrDefault()}
+	entMeta := acl.EnterpriseMeta{Partition: req.Namespace.PartitionOrDefault()}
 	entMeta.Normalize()
 
 	var authzContext acl.AuthorizerContext
@@ -169,7 +169,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 	store := n.srv.fsm.State()
 	q := state.Query{
 		Value:          req.Namespace.Name,
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Namespace.Partition},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: req.Namespace.Partition},
 	}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
@@ -218,7 +218,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			if existing == nil {
 				return fmt.Errorf("ACL Policy ID %q does not exist", policy.ID)
 			}
-			if !structs.EqualPartitions(existing.Partition, req.Namespace.Partition) {
+			if !acl.EqualPartitions(existing.Partition, req.Namespace.Partition) {
 				return fmt.Errorf(
 					`Namespace "%s/%s" cannot reference ACL Policy ID %q in distinct partition/namespace: "%s/%s"`,
 					req.Namespace.Partition, req.Namespace.Name,
@@ -263,7 +263,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 			if existing == nil {
 				return fmt.Errorf("ACL Role ID %q does not exist", role.ID)
 			}
-			if !structs.EqualPartitions(existing.Partition, req.Namespace.Partition) {
+			if !acl.EqualPartitions(existing.Partition, req.Namespace.Partition) {
 				return fmt.Errorf(
 					`Namespace "%s/%s" cannot reference ACL Role ID %q in distinct partition/namespace: "%s/%s"`,
 					req.Namespace.Partition, req.Namespace.Name,
@@ -304,7 +304,7 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 					Description:    "Default policy that grants all available privileges within a single namespace",
 					Rules:          structs.ACLPolicyNamespaceManagement,
 					Syntax:         acl.SyntaxCurrent,
-					EnterpriseMeta: structs.NewEnterpriseMetaWithPartition(req.Namespace.Partition, req.Namespace.Name),
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(req.Namespace.Partition, req.Namespace.Name),
 				},
 			},
 		}
@@ -378,7 +378,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		req.Partition = identity.EnterpriseMetadata().PartitionOrDefault()
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta := acl.EnterpriseMeta{Partition: req.Partition}
 	entMeta.Normalize()
 
 	var authzContext acl.AuthorizerContext
@@ -393,7 +393,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 	}
 
 	store := n.srv.fsm.State()
-	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
+	q := state.Query{Value: nsName, EnterpriseMeta: acl.EnterpriseMeta{Partition: req.Partition}}
 	_, existing, err := store.NamespaceRead(nil, q)
 	if err != nil {
 		return err
@@ -424,7 +424,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 		return fmt.Errorf("Failed to apply Namespace delete request: %v", err)
 	}
 
-	part := structs.PartitionOrDefault(req.Partition)
+	part := acl.PartitionOrDefault(req.Partition)
 	n.srv.ACLResolver.cache.RemoveIdentity(namespaceIdentityID(req.Name, part))
 	return nil
 }
@@ -465,7 +465,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 		identityNS = identity.EnterpriseMetadata().NamespaceOrDefault()
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta := acl.EnterpriseMeta{Partition: req.Partition}
 	entMeta.Normalize()
 
 	var authzContext acl.AuthorizerContext
@@ -512,7 +512,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	}
 
 	identity := authz.ACLIdentity
-	entMeta := structs.EnterpriseMeta{Partition: req.Partition}
+	entMeta := acl.EnterpriseMeta{Partition: req.Partition}
 	entMeta.Normalize()
 
 	var authzContext acl.AuthorizerContext
@@ -528,7 +528,7 @@ func (n *Namespace) UpdateDeletionStatus(req *pbnamespace.NamespaceDeletionStatu
 	}
 
 	store := n.srv.fsm.State()
-	q := state.Query{Value: nsName, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
+	q := state.Query{Value: nsName, EnterpriseMeta: acl.EnterpriseMeta{Partition: req.Partition}}
 	_, existing, err := store.NamespaceDeletionStatus(nil, q)
 	if err != nil {
 		return err

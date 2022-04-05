@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/hashicorp/go-hclog"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth"
-	"github.com/hashicorp/go-hclog"
 )
 
 func init() {
@@ -36,7 +38,7 @@ func validateType(typ string) error {
 type statePayload struct {
 	clientNonce string
 	meta        map[string]string
-	entMeta     *structs.EnterpriseMeta
+	entMeta     *acl.EnterpriseMeta
 }
 
 // authURL returns a URL used for redirection to receive an
@@ -49,7 +51,7 @@ func (v *Validator) OIDCAuthURL(
 	redirectURI string,
 	clientNonce string,
 	meta map[string]string,
-	entMeta *structs.EnterpriseMeta,
+	entMeta *acl.EnterpriseMeta,
 ) (string, error) {
 	return v.oa.GetAuthCodeURL(ctx, redirectURI, statePayload{
 		clientNonce: clientNonce,
@@ -61,7 +63,7 @@ func (v *Validator) OIDCAuthURL(
 func (v *Validator) OIDCCallback(ctx context.Context, state, code, clientNonce string) (
 	*authmethod.Identity,
 	map[string]string,
-	*structs.EnterpriseMeta,
+	*acl.EnterpriseMeta,
 	error,
 ) {
 	c, rawPayload, err := v.oa.ClaimsFromAuthCode(ctx, state, code)
@@ -84,7 +86,7 @@ func (v *Validator) OIDCCallback(ctx context.Context, state, code, clientNonce s
 	return v.identityFromClaims(c), payload.meta, payload.entMeta, nil
 }
 
-func (v *Validator) ssoEntMetaFromClaims(_ *oidcauth.Claims) *structs.EnterpriseMeta {
+func (v *Validator) ssoEntMetaFromClaims(_ *oidcauth.Claims) *acl.EnterpriseMeta {
 	return nil
 }
 

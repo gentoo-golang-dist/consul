@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	libserf "github.com/hashicorp/consul/lib/serf"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
@@ -102,7 +102,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 			require.NoError(r, err)
 			require.NotNil(r, segNode, "segment client not registered")
 
-			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &structs.EnterpriseMeta{Partition: "foo"})
+			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"})
 			require.NoError(r, err)
 			require.NotNil(r, partNode, "partition client not registered")
 		})
@@ -118,7 +118,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 			require.NoError(r, err)
 			require.Nil(r, segNode, "segment client still registered")
 
-			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &structs.EnterpriseMeta{Partition: "foo"})
+			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"})
 			require.NoError(r, err)
 			require.Nil(r, partNode, "partition client still registered")
 		})
@@ -156,7 +156,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 			require.NoError(r, err)
 			require.NotNil(r, segNode, "partition client not registered")
 
-			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &structs.EnterpriseMeta{Partition: "foo"})
+			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"})
 			require.NoError(r, err)
 			require.Nil(r, partNode, "partition client still registered")
 

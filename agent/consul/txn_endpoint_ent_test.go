@@ -8,8 +8,9 @@ import (
 	"os"
 	"testing"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -508,7 +509,7 @@ func TestTxn_Apply_Enterprise_ACL(t *testing.T) {
 						CheckID:     types.CheckID("check-foo"),
 						Name:        "test",
 						Status:      "passing",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "east",
 						},
 					},
@@ -534,7 +535,7 @@ func TestTxn_Apply_Enterprise_ACL(t *testing.T) {
 						CheckID:   types.CheckID("check-foo"),
 						Name:      "test",
 						Status:    "passing",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "east",
 						},
 					},
@@ -560,7 +561,7 @@ func TestTxn_Apply_Enterprise_ACL(t *testing.T) {
 						CheckID:   types.CheckID("check-foo"),
 						Name:      "test",
 						Status:    "passing",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "east",
 						},
 					},
@@ -586,7 +587,7 @@ func TestTxn_Apply_Enterprise_ACL(t *testing.T) {
 						CheckID:   types.CheckID("check-foo"),
 						Name:      "test",
 						Status:    "passing",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "east",
 						},
 					},

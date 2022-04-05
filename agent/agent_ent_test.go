@@ -30,6 +30,7 @@ import (
 	"gopkg.in/square/go-jose.v2/jwt"
 	"gotest.tools/v3/env"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul"
@@ -1045,7 +1046,7 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	defer alpha2.Shutdown()
 
 	// just join the twos
-	_, err = foo2.JoinLAN([]string{serverAddrLAN}, &structs.EnterpriseMeta{Partition: "foo"})
+	_, err = foo2.JoinLAN([]string{serverAddrLAN}, &acl.EnterpriseMeta{Partition: "foo"})
 	require.NoError(t, err)
 	_, err = alpha2.JoinLAN([]string{serverAddrAlphaSegment}, nil)
 	require.NoError(t, err)
@@ -1059,7 +1060,7 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	)
 
 	serfMemberPartitionOrDefault := func(member serf.Member) string {
-		return structs.PartitionOrDefault(member.Tags["ap"])
+		return acl.PartitionOrDefault(member.Tags["ap"])
 	}
 	serfMembersToStringSlice := func(members []serf.Member) []string {
 		var out []string
@@ -1077,7 +1078,7 @@ func TestServer_Enterprise_JoinLAN_SerfAllowedCIDRs(t *testing.T) {
 	// Try to join the two stragglers
 	t.Run("partition join should be blocked", func(t *testing.T) {
 		// Joining should be fine
-		_, err := foo1.JoinLAN([]string{serverAddrLAN}, &structs.EnterpriseMeta{Partition: "foo"})
+		_, err := foo1.JoinLAN([]string{serverAddrLAN}, &acl.EnterpriseMeta{Partition: "foo"})
 		require.NoError(t, err)
 		// But membership is blocked if you go and take a peek on the server.
 		t.Run("membership from the server", func(t *testing.T) {
@@ -1160,13 +1161,13 @@ func TestAgent_loadServices_purgePersistedFromWrongPartition(t *testing.T) {
 
 		_, err = a.JoinLAN([]string{
 			fmt.Sprintf("127.0.0.1:%d", srv.Config.SerfPortLAN),
-		}, &structs.EnterpriseMeta{Partition: "foo"})
+		}, &acl.EnterpriseMeta{Partition: "foo"})
 		require.NoError(t, err)
 
 		testrpc.WaitForLeader(t, a.RPC, "dc1")
 		testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-		entMeta := &structs.EnterpriseMeta{
+		entMeta := &acl.EnterpriseMeta{
 			Partition: "foo",
 			Namespace: pbnamespace.DefaultName,
 		}
@@ -1235,7 +1236,7 @@ func TestAgent_loadServices_purgePersistedFromWrongPartition(t *testing.T) {
 
 		_, err = a2.JoinLAN([]string{
 			fmt.Sprintf("127.0.0.1:%d", srv.Config.SerfPortLAN),
-		}, &structs.EnterpriseMeta{Partition: "bar"})
+		}, &acl.EnterpriseMeta{Partition: "bar"})
 		require.NoError(t, err)
 
 		testrpc.WaitForLeader(t, a2.RPC, "dc1")

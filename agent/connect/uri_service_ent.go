@@ -6,15 +6,15 @@ package connect
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 // GetEnterpriseMeta will synthesize an EnterpriseMeta struct from the SpiffeIDService
 // In enterprise this maps the spiffe id's Namespace and Partition into the EnterpriseMeta struct.
 // This function will never return nil.
-func (id SpiffeIDService) GetEnterpriseMeta() *structs.EnterpriseMeta {
-	return &structs.EnterpriseMeta{
+func (id SpiffeIDService) GetEnterpriseMeta() *acl.EnterpriseMeta {
+	return &acl.EnterpriseMeta{
 		Namespace: id.Namespace,
 		Partition: id.Partition,
 	}

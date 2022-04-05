@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/square/go-jose.v2/jwt"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
@@ -113,7 +114,7 @@ func setupOIDC(t *testing.T) (*Validator, *oidcauthtest.Server) {
 }
 
 func TestOIDC_OIDCAuthURL_Enterprise(t *testing.T) {
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	t.Run("normal case", func(t *testing.T) {
 		v, oidcServer := setupOIDC(t)
@@ -176,7 +177,7 @@ func TestOIDC_OIDCAuthURL_Enterprise(t *testing.T) {
 }
 
 func TestOIDC_OIDCCallback_Enterprise(t *testing.T) {
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	sampleClaims := func(nonce string) map[string]interface{} {
 		return map[string]interface{}{
@@ -520,7 +521,7 @@ func TestJWT_OIDC_Functions_Fail_Enterprise(t *testing.T) {
 					"https://example.com",
 					"client_nonce",
 					map[string]string{"foo": "bar"},
-					&structs.EnterpriseMeta{},
+					&acl.EnterpriseMeta{},
 				)
 				testutil.RequireErrorContains(t, err, `GetAuthCodeURL is incompatible with type "jwt"`)
 			})

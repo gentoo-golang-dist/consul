@@ -41,17 +41,17 @@ type EnterpriseACLResolverTestDelegate struct {
 	namespaceResolveFn func(*pbnamespace.NamespaceReadRequest, *pbnamespace.NamespaceResponse) error
 
 	// testNamespaces is used by plainNamespaceReadFn if not nil
-	testNamespaces map[structs.EnterpriseMeta]*pbnamespace.Namespace
+	testNamespaces map[acl.EnterpriseMeta]*pbnamespace.Namespace
 }
 
 func (d *EnterpriseACLResolverTestDelegate) UseTestLocalData(data []interface{}) {
-	d.testNamespaces = make(map[structs.EnterpriseMeta]*pbnamespace.Namespace)
+	d.testNamespaces = make(map[acl.EnterpriseMeta]*pbnamespace.Namespace)
 
 	insertedDoubleDefault := false
 	for _, item := range data {
 		switch x := item.(type) {
 		case *pbnamespace.Namespace:
-			em := structs.NewEnterpriseMetaWithPartition(x.Partition, x.Name)
+			em := acl.NewEnterpriseMetaWithPartition(x.Partition, x.Name)
 			em.Normalize()
 			d.testNamespaces[em] = x
 			if em.PartitionOrDefault() == pbpartition.DefaultName &&
@@ -62,7 +62,7 @@ func (d *EnterpriseACLResolverTestDelegate) UseTestLocalData(data []interface{})
 			parts := strings.SplitN(x, ":", 3)
 			switch parts[0] {
 			case "namespace-not-found":
-				em := structs.NewEnterpriseMetaWithPartition(parts[1], parts[2])
+				em := acl.NewEnterpriseMetaWithPartition(parts[1], parts[2])
 				em.Normalize()
 				d.testNamespaces[em] = nil
 			default:
@@ -74,7 +74,7 @@ func (d *EnterpriseACLResolverTestDelegate) UseTestLocalData(data []interface{})
 	}
 
 	if !insertedDoubleDefault {
-		em := structs.NewEnterpriseMetaWithPartition("default", "default")
+		em := acl.NewEnterpriseMetaWithPartition("default", "default")
 		em.Normalize()
 		d.testNamespaces[em] = &pbnamespace.Namespace{
 			Partition:   "default",
@@ -89,7 +89,7 @@ func (d *EnterpriseACLResolverTestDelegate) UseDefaultData() {
 	d.testNamespaces = nil
 }
 
-func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
+func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(entMeta *acl.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
 	if !d.localNamespaces {
 		return false, nil, nil
 	}
@@ -158,7 +158,7 @@ func (d *EnterpriseACLResolverTestDelegate) defaultNamespaceReadFn(errAfterCache
 
 func (d *EnterpriseACLResolverTestDelegate) plainNamespaceReadFn(args *pbnamespace.NamespaceReadRequest, reply *pbnamespace.NamespaceResponse) error {
 	if d.testNamespaces != nil {
-		entMeta := structs.NewEnterpriseMetaWithPartition(args.Partition, args.Name)
+		entMeta := acl.NewEnterpriseMetaWithPartition(args.Partition, args.Name)
 		entMeta.Normalize()
 		if ns := d.testNamespaces[entMeta]; ns != nil {
 			reply.Namespace = ns
@@ -250,7 +250,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				ServiceIdentities: []*structs.ACLServiceIdentity{
 					{ServiceName: "bar"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 		})
 		_, err := r.ResolveToken("bar-token")
@@ -266,7 +266,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				ServiceIdentities: []*structs.ACLServiceIdentity{
 					{ServiceName: "bar"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "bar", Namespace: "default"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar", Namespace: "default"},
 			},
 		})
 		_, err := r.ResolveToken("bar-token")
@@ -282,7 +282,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Policies: []structs.ACLTokenPolicyLink{
 					{ID: "foo-policy"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&structs.ACLPolicy{
 				ID:             "foo-policy",
@@ -291,7 +291,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Rules:          `key_prefix "foo" { policy = "write" }`,
 				Syntax:         acl.SyntaxCurrent,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&pbnamespace.Namespace{
 				Partition:   "default",
@@ -315,7 +315,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Policies: []structs.ACLTokenPolicyLink{
 					{ID: "foo-policy"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
 			},
 			&structs.ACLPolicy{
 				ID:             "foo-policy",
@@ -324,7 +324,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Rules:          `key_prefix "foo" { policy = "write" }`,
 				Syntax:         acl.SyntaxCurrent,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
 			},
 			&pbnamespace.Namespace{
 				Partition:   "blah",
@@ -351,7 +351,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				ServiceIdentities: []*structs.ACLServiceIdentity{
 					{ServiceName: "baz"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "baz"},
 			},
 			&structs.ACLPolicy{
 				ID:          "ns-discovery-policy",
@@ -391,7 +391,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				ServiceIdentities: []*structs.ACLServiceIdentity{
 					{ServiceName: "baz"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "baz"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "baz"},
 			},
 			&structs.ACLPolicy{
 				ID:             "ns-discovery-policy",
@@ -399,7 +399,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Description:    "ns-discovery-policy",
 				Rules:          `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
 				Syntax:         acl.SyntaxCurrent,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "default"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "default"},
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
 			&pbnamespace.Namespace{
@@ -438,7 +438,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				ServiceIdentities: []*structs.ACLServiceIdentity{
 					{ServiceName: "bazrole"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "baz"},
 			},
 			&structs.ACLRole{
 				ID:          "ns-discovery-role",
@@ -487,7 +487,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				ServiceIdentities: []*structs.ACLServiceIdentity{
 					{ServiceName: "bazrole"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "baz"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "baz"},
 			},
 			&structs.ACLRole{
 				ID:          "ns-discovery-role",
@@ -496,7 +496,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Policies: []structs.ACLRolePolicyLink{
 					{ID: "ns-discovery-policy"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "default"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "default"},
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
 			&structs.ACLPolicy{
@@ -505,7 +505,7 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Description:    "ns-discovery-policy",
 				Rules:          `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
 				Syntax:         acl.SyntaxCurrent,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "default"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "default"},
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
 			&pbnamespace.Namespace{
@@ -576,14 +576,14 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Policies: []structs.ACLTokenPolicyLink{
 					{ID: "namespace-management"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&structs.ACLPolicy{
 				ID:             "namespace-management",
 				Name:           "namespace-management",
 				Rules:          structs.ACLPolicyNamespaceManagement,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&pbnamespace.Namespace{
 				Partition:   "default",
@@ -611,14 +611,14 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Policies: []structs.ACLTokenPolicyLink{
 					{ID: "namespace-management"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "foo"},
 			},
 			&structs.ACLPolicy{
 				ID:             "namespace-management",
 				Name:           "namespace-management",
 				Rules:          structs.ACLPolicyNamespaceManagement,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "blah", Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "foo"},
 			},
 			&pbnamespace.Namespace{
 				Partition:   "blah",
@@ -665,7 +665,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 				Policies: []structs.ACLTokenPolicyLink{
 					{ID: "foo-policy"},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&structs.ACLPolicy{
 				ID:             "foo-policy",
@@ -674,7 +674,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 				Rules:          `key_prefix "foo" { policy = "write" }`,
 				Syntax:         acl.SyntaxCurrent,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&pbnamespace.Namespace{
 				Partition:   "default",
@@ -974,7 +974,7 @@ func TestACL_Enterprise_filterHealthChecks(t *testing.T) {
 				Node:           "node1",
 				CheckID:        "check1",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 	}
@@ -1068,7 +1068,7 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 		}
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Try permissive filtering.
 	t.Run("AllowAll", func(t *testing.T) {
@@ -1154,7 +1154,7 @@ func TestACL_Enterprise_filterServiceNodes(t *testing.T) {
 			&structs.ServiceNode{
 				Node:           "node1",
 				ServiceName:    "web",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 	}
@@ -1249,7 +1249,7 @@ func TestACL_Enterprise_filterNodeServices(t *testing.T) {
 				"web": {
 					ID:             "web",
 					Service:        "web",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				},
 			},
 		}
@@ -1351,14 +1351,14 @@ func TestACL_Enterprise_filterCheckServiceNodes(t *testing.T) {
 				Service: &structs.NodeService{
 					ID:             "web",
 					Service:        "web",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 				},
 				Checks: structs.HealthChecks{
 					&structs.HealthCheck{
 						Node:           "node1",
 						CheckID:        "check1",
 						ServiceName:    "web",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 					},
 				},
 			},
@@ -1597,7 +1597,7 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 					{
 						ID:             "web",
 						Service:        "web",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 					},
 				},
 				Checks: []*structs.HealthCheck{
@@ -1605,7 +1605,7 @@ func TestACL_Enterprise_filterNodeDump(t *testing.T) {
 						Node:           "node1",
 						CheckID:        "check1",
 						ServiceName:    "web",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 					},
 				},
 			},
@@ -1730,7 +1730,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 			Service: &structs.NodeService{
 				ID:             testServiceID,
 				Service:        testServiceName,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: testGoodNS},
 			},
 			Checks: []*structs.HealthCheck{
 				{
@@ -1739,7 +1739,7 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 					Name:           "some-check",
 					ServiceID:      testCheckServiceID,
 					ServiceName:    testCheckServiceName,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: testGoodNS},
 				},
 			},
 		}
@@ -1763,12 +1763,12 @@ func TestACL_Enterprise_vetRegisterWithACL(t *testing.T) {
 				testServiceID: {
 					ID:             testServiceID,
 					Service:        testOtherServiceName,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: testGoodNS},
 				},
 				testCheckServiceID: {
 					ID:             testCheckServiceID,
 					Service:        testCheckServiceName,
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: testGoodNS},
 				},
 			},
 		}
@@ -2029,7 +2029,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 	fill := func(typ deregType) (*structs.DeregisterRequest, *structs.NodeService, *structs.HealthCheck) {
 		reg := structs.DeregisterRequest{
 			Node:           testNodeName,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: testGoodNS},
 		}
 
 		if typ == deregService {
@@ -2041,7 +2041,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 		ns := structs.NodeService{
 			ID:             testServiceID,
 			Service:        testServiceName,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: testGoodNS},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: testGoodNS},
 		}
 
 		hc := structs.HealthCheck{
@@ -2336,13 +2336,13 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 		{
 			id: testPolicyEastID,
 			token: structs.ACLToken{
-				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("east", "foo"),
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("east", "foo"),
 			},
 		},
 		{
 			id: testPolicyWestID,
 			token: structs.ACLToken{
-				EnterpriseMeta: structs.NewEnterpriseMetaWithPartition("west", "foo"),
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("west", "foo"),
 			},
 		},
 	}
@@ -2398,8 +2398,8 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 		return t.Run(name, f)
 	}
 
-	entMeta := func(partition, namespace string) structs.EnterpriseMeta {
-		return structs.EnterpriseMeta{
+	entMeta := func(partition, namespace string) acl.EnterpriseMeta {
+		return acl.EnterpriseMeta{
 			Partition: partition,
 			Namespace: namespace,
 		}
@@ -2422,7 +2422,7 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 		return structs.ACLAuthorizationRequest{
 			Resource: acl.Resource(res),
 			Access:   access,
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: parts[0],
 				Namespace: parts[1],
 			},

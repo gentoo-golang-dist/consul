@@ -198,7 +198,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	t.Run("normal case", func(t *testing.T) {
 		method, oidcServer := setupOIDC(t, a.RPC)
@@ -297,7 +297,7 @@ func TestACLEndpoint_Enterprise_OIDCCallback(t *testing.T) {
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	sampleClaims := func(nonce string) map[string]interface{} {
 		return map[string]interface{}{
@@ -579,7 +579,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURLInPartition(t *testing.T) {
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	t.Run("normal case", func(t *testing.T) {
 
@@ -689,7 +689,7 @@ func TestACLEndpoint_Enterprise_OIDCCallbackInPartition(t *testing.T) {
 	oidcServer := oidcauthtest.Start(t)
 	oidcServer.SetClientCreds("abc", "def")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: partition}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: partition}
 
 	sampleClaims := func(nonce string) map[string]interface{} {
 		return map[string]interface{}{

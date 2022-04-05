@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func UpstreamIDString(typ, dc, name string, entMeta *structs.EnterpriseMeta) string {
+func UpstreamIDString(typ, dc, name string, entMeta *acl.EnterpriseMeta) string {
 	ret := fmt.Sprintf("%s/%s/%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), name)
 
 	if dc != "" {
@@ -25,14 +25,14 @@ func UpstreamIDString(typ, dc, name string, entMeta *structs.EnterpriseMeta) str
 	return typ + ":" + ret
 }
 
-func parseInnerUpstreamIDString(input string) (string, *structs.EnterpriseMeta) {
+func parseInnerUpstreamIDString(input string) (string, *acl.EnterpriseMeta) {
 	parts := strings.SplitN(input, "/", 3)
 
 	if len(parts) == 1 { // OSS
 		return input, structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 
-	entMeta := structs.NewEnterpriseMetaWithPartition(parts[0], parts[1])
+	entMeta := acl.NewEnterpriseMetaWithPartition(parts[0], parts[1])
 	entMeta.Normalize()
 	return parts[2], &entMeta
 }
@@ -44,7 +44,7 @@ func (u UpstreamID) enterpriseIdentifierPrefix() string {
 	case u.Namespace != "" && u.Namespace != acl.DefaultNamespaceName:
 		fallthrough
 	case u.Partition != "" && u.Partition != acl.DefaultPartitionName:
-		return structs.PartitionOrDefault(u.Partition) + "/" + structs.NamespaceOrDefault(u.Namespace) + "/"
+		return acl.PartitionOrDefault(u.Partition) + "/" + acl.NamespaceOrDefault(u.Namespace) + "/"
 	default:
 		return ""
 	}

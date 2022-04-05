@@ -6,6 +6,7 @@ package kubeauth
 import (
 	"fmt"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -45,7 +46,7 @@ func enterpriseValidation(method *structs.ACLAuthMethod, config *Config) error {
 	return nil
 }
 
-func (v *Validator) k8sEntMetaFromFields(fields map[string]string) *structs.EnterpriseMeta {
+func (v *Validator) k8sEntMetaFromFields(fields map[string]string) *acl.EnterpriseMeta {
 	if v.config.MapNamespaces {
 		k8sNamespace := fields[serviceAccountNamespaceField]
 
@@ -55,7 +56,7 @@ func (v *Validator) k8sEntMetaFromFields(fields map[string]string) *structs.Ente
 		}
 
 		if consulNamespace != "" {
-			return &structs.EnterpriseMeta{Namespace: consulNamespace}
+			return &acl.EnterpriseMeta{Namespace: consulNamespace}
 		}
 	}
 	return nil

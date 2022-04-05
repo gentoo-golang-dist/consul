@@ -6,6 +6,7 @@ package proxycfg
 import (
 	"github.com/mitchellh/go-testing-interface"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -14,7 +15,7 @@ import (
 
 func TestConfigSnapshotIngress_Enterprise(t testing.T) *ConfigSnapshot {
 	var (
-		dbMeta  = structs.EnterpriseMeta{Partition: "ap2", Namespace: "ns3"}
+		dbMeta  = acl.EnterpriseMeta{Partition: "ap2", Namespace: "ns3"}
 		db      = structs.NewServiceName("db", &dbMeta)
 		dbUID   = NewUpstreamIDFromServiceName(db)
 		dbChain = discoverychain.TestCompileConfigEntries(t, "db", dbMeta.Namespace, dbMeta.Partition, "dc1", connect.TestClusterID+".consul", nil)
@@ -65,7 +66,7 @@ func TestConfigSnapshotIngressGatewaySDS_NamespaceKitchenSink_Enterprise(t testi
 	// Verify the SDS configuration for ingress actually handles namespaces
 	// properly.
 	var (
-		ns1Meta    = &structs.EnterpriseMeta{Partition: "default", Namespace: "ns1"}
+		ns1Meta    = &acl.EnterpriseMeta{Partition: "default", Namespace: "ns1"}
 		s1ns1      = structs.NewServiceName("s1", ns1Meta)
 		s1ns1UID   = NewUpstreamIDFromServiceName(s1ns1)
 		s1ns1Chain = discoverychain.TestCompileConfigEntries(t, "s1", "ns1", "default", "dc1", connect.TestClusterID+".consul", nil)
@@ -74,7 +75,7 @@ func TestConfigSnapshotIngressGatewaySDS_NamespaceKitchenSink_Enterprise(t testi
 		s1UID   = NewUpstreamIDFromServiceName(s1)
 		s1Chain = discoverychain.TestCompileConfigEntries(t, "s1", "default", "default", "dc1", connect.TestClusterID+".consul", nil)
 
-		ns2Meta    = &structs.EnterpriseMeta{Partition: "default", Namespace: "ns2"}
+		ns2Meta    = &acl.EnterpriseMeta{Partition: "default", Namespace: "ns2"}
 		s2ns2      = structs.NewServiceName("s2", ns2Meta)
 		s2ns2UID   = NewUpstreamIDFromServiceName(s2ns2)
 		s2ns2Chain = discoverychain.TestCompileConfigEntries(t, "s2", "ns2", "default", "dc1", connect.TestClusterID+".consul", nil)

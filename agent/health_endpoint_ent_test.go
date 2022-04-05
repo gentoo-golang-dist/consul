@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -131,9 +132,9 @@ func TestHealth_Enterprise(t *testing.T) {
 		}
 
 		expected := map[structs.CheckID]struct{}{
-			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewCheckID("api-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewCheckID("api-proxy-chk", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewCheckID("web-chk", &acl.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewCheckID("api-chk", &acl.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewCheckID("api-proxy-chk", &acl.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 
 		require.Equal(t, expected, checkIDs)
@@ -158,11 +159,11 @@ func TestHealth_Enterprise(t *testing.T) {
 		}
 
 		expected := map[structs.CheckID]struct{}{
-			structs.NewCheckID(structs.SerfCheckID, nil):                                   {},
-			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "bar"}):       {},
-			structs.NewCheckID("api-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewCheckID("api-proxy-chk", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewCheckID(structs.SerfCheckID, nil):                               {},
+			structs.NewCheckID("web-chk", &acl.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewCheckID("web-chk", &acl.EnterpriseMeta{Namespace: "bar"}):       {},
+			structs.NewCheckID("api-chk", &acl.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewCheckID("api-proxy-chk", &acl.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 
 		require.Equal(t, expected, checkIDs)
@@ -201,10 +202,10 @@ func TestHealth_Enterprise(t *testing.T) {
 		}
 
 		expected := map[structs.CheckID]struct{}{
-			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewCheckID("web-chk", &structs.EnterpriseMeta{Namespace: "bar"}):       {},
-			structs.NewCheckID("api-chk", &structs.EnterpriseMeta{Namespace: "foo"}):       {},
-			structs.NewCheckID("api-proxy-chk", &structs.EnterpriseMeta{Namespace: "foo"}): {},
+			structs.NewCheckID("web-chk", &acl.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewCheckID("web-chk", &acl.EnterpriseMeta{Namespace: "bar"}):       {},
+			structs.NewCheckID("api-chk", &acl.EnterpriseMeta{Namespace: "foo"}):       {},
+			structs.NewCheckID("api-proxy-chk", &acl.EnterpriseMeta{Namespace: "foo"}): {},
 		}
 
 		require.Equal(t, expected, checkIDs)
