@@ -675,6 +675,7 @@ func NewServer(config *Config, flat Deps, publicGRPCServer *grpc.Server) (*Serve
 		GetStore:    func() connectca.StateStore { return s.FSM().State() },
 		Logger:      logger.Named("grpc-api.connect-ca"),
 		ACLResolver: plainACLResolver{s.ACLResolver},
+		CAManager:   s.caManager,
 	}).Register(s.publicGRPCServer)
 	dataplane.NewServer(dataplane.Config{
 		Logger:      logger.Named("grpc-api.dataplane"),

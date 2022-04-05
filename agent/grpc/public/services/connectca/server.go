@@ -1,6 +1,8 @@
 package connectca
 
 import (
+	"crypto/x509"
+
 	"google.golang.org/grpc"
 
 	"github.com/hashicorp/go-hclog"
@@ -21,6 +23,7 @@ type Config struct {
 	GetStore    func() StateStore
 	Logger      hclog.Logger
 	ACLResolver ACLResolver
+	CAManager   CAManager
 }
 
 type EventPublisher interface {
@@ -35,6 +38,11 @@ type StateStore interface {
 //go:generate mockery -name ACLResolver -inpkg
 type ACLResolver interface {
 	ResolveTokenAndDefaultMeta(token string, entMeta *acl.EnterpriseMeta, authzContext *acl.AuthorizerContext) (acl.Authorizer, error)
+}
+
+//go:generate mockery -name CAManager -inpkg
+type CAManager interface {
+	AuthorizeAndSignCertificate(csr *x509.CertificateRequest, authz acl.Authorizer) (*structs.IssuedCert, error)
 }
 
 func NewServer(cfg Config) *Server {
