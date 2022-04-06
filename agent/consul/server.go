@@ -672,6 +672,7 @@ func NewServer(config *Config, flat Deps, publicGRPCServer *grpc.Server) (*Serve
 		ForwardRPC: func(info structs.RPCInfo, fn func(*grpc.ClientConn) error) (bool, error) {
 			return s.ForwardGRPC(s.grpcConnPool, info, fn)
 		},
+		ConnectEnabled: s.config.ConnectEnabled,
 	})
 	s.publicConnectCAServer.Register(s.publicGRPCServer)
 

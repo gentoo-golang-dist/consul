@@ -19,15 +19,25 @@ import (
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
+func TestSign_ConnectDisabled(t *testing.T) {
+	server := NewServer(Config{ConnectEnabled: false})
+
+	_, err := server.Sign(context.Background(), &pbconnectca.SignRequest{})
+	require.Error(t, err)
+	require.Equal(t, codes.FailedPrecondition.String(), status.Code(err).String())
+	require.Contains(t, status.Convert(err).Message(), "Connect")
+}
+
 func TestSign_Validation(t *testing.T) {
 	aclResolver := &MockACLResolver{}
 	aclResolver.On("ResolveTokenAndDefaultMeta", mock.Anything, mock.Anything, mock.Anything).
 		Return(acl.AllowAll(), nil)
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	testCases := map[string]struct {
@@ -60,9 +70,10 @@ func TestSign_Unauthenticated(t *testing.T) {
 		Return(nil, acl.ErrNotFound)
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -84,10 +95,11 @@ func TestSign_PermissionDenied(t *testing.T) {
 		Return(nil, acl.ErrPermissionDenied)
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		CAManager:   caManager,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		CAManager:      caManager,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -109,10 +121,11 @@ func TestSign_InvalidCSR(t *testing.T) {
 		Return(nil, connect.InvalidCSRError("nope"))
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		CAManager:   caManager,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		CAManager:      caManager,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -134,10 +147,11 @@ func TestSign_RateLimited(t *testing.T) {
 		Return(nil, errors.New("Rate limit reached, try again later"))
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		CAManager:   caManager,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		CAManager:      caManager,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -159,10 +173,11 @@ func TestSign_InternalError(t *testing.T) {
 		Return(nil, errors.New("something went very wrong"))
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		CAManager:   caManager,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		CAManager:      caManager,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -184,10 +199,11 @@ func TestSign_Success(t *testing.T) {
 		Return(&structs.IssuedCert{CertPEM: "this is the PEM"}, nil)
 
 	server := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		CAManager:   caManager,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		CAManager:      caManager,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -209,10 +225,11 @@ func TestSign_RPCForwarding(t *testing.T) {
 		Return(&structs.IssuedCert{CertPEM: "leader response"}, nil)
 
 	leader := NewServer(Config{
-		Logger:      hclog.NewNullLogger(),
-		ACLResolver: aclResolver,
-		CAManager:   caManager,
-		ForwardRPC:  noopForwardRPC,
+		Logger:         hclog.NewNullLogger(),
+		ACLResolver:    aclResolver,
+		CAManager:      caManager,
+		ForwardRPC:     noopForwardRPC,
+		ConnectEnabled: true,
 	})
 	leaderConn, err := grpc.Dial(runTestServer(t, leader).String(), grpc.WithInsecure())
 	require.NoError(t, err)
@@ -222,6 +239,7 @@ func TestSign_RPCForwarding(t *testing.T) {
 		ForwardRPC: func(_ structs.RPCInfo, fn func(*grpc.ClientConn) error) (bool, error) {
 			return true, fn(leaderConn)
 		},
+		ConnectEnabled: true,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))

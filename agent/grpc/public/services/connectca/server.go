@@ -4,6 +4,8 @@ import (
 	"crypto/x509"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
@@ -19,12 +21,13 @@ type Server struct {
 }
 
 type Config struct {
-	Publisher   EventPublisher
-	GetStore    func() StateStore
-	Logger      hclog.Logger
-	ACLResolver ACLResolver
-	CAManager   CAManager
-	ForwardRPC  func(structs.RPCInfo, func(*grpc.ClientConn) error) (bool, error)
+	Publisher      EventPublisher
+	GetStore       func() StateStore
+	Logger         hclog.Logger
+	ACLResolver    ACLResolver
+	CAManager      CAManager
+	ForwardRPC     func(structs.RPCInfo, func(*grpc.ClientConn) error) (bool, error)
+	ConnectEnabled bool
 }
 
 type EventPublisher interface {
@@ -52,4 +55,11 @@ func NewServer(cfg Config) *Server {
 
 func (s *Server) Register(grpcServer *grpc.Server) {
 	pbconnectca.RegisterConnectCAServiceServer(grpcServer, s)
+}
+
+func (s *Server) requireConnect() error {
+	if s.ConnectEnabled {
+		return nil
+	}
+	return status.Error(codes.FailedPrecondition, "Connect must be enabled in order to use this endpoint")
 }

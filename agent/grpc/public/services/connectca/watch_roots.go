@@ -26,8 +26,11 @@ import (
 // Connect CA roots. Current roots are sent immediately at the start of the
 // stream, and new lists will be sent whenever the roots are rotated.
 func (s *Server) WatchRoots(_ *emptypb.Empty, serverStream pbconnectca.ConnectCAService_WatchRootsServer) error {
-	logger := s.Logger.Named("watch-roots").With("stream_id", traceID())
+	if err := s.requireConnect(); err != nil {
+		return err
+	}
 
+	logger := s.Logger.Named("watch-roots").With("stream_id", traceID())
 	logger.Trace("starting stream")
 	defer logger.Trace("stream closed")
 
