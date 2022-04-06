@@ -9,6 +9,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -111,7 +112,7 @@ func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
 	}
 }
 
-func maxIndexWithPartition(tx ReadTxn, tableName string, entMeta *structs.EnterpriseMeta) uint64 {
+func maxIndexWithPartition(tx ReadTxn, tableName string, entMeta *acl.EnterpriseMeta) uint64 {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -129,7 +130,7 @@ func maxIndexWithPartition(tx ReadTxn, tableName string, entMeta *structs.Enterp
 //     <entMeta.Partition>.<entMeta.Namespace>.<table>
 //
 // Use maxIndexWatchTxn and maxIndexTxn to retrieve the value from this table.
-func updateTableIndexEntries(tx WriteTxn, table string, modifyIndex uint64, entMeta *structs.EnterpriseMeta) error {
+func updateTableIndexEntries(tx WriteTxn, table string, modifyIndex uint64, entMeta *acl.EnterpriseMeta) error {
 
 	// update the overall table index
 	if err := indexUpdateMaxTxn(tx, modifyIndex, table); err != nil {
@@ -153,7 +154,7 @@ func updateTableIndexEntries(tx WriteTxn, table string, modifyIndex uint64, entM
 ///////////////////////////////////////////////////////////////////////////////
 
 // Some paths into here can have nil for enterprise meta, (for example see acl_endpoint.go usage of ACLBindingRuleGetByID)
-func aclPolicyGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclPolicyGetByID(tx ReadTxn, id string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLPolicies, indexID, id)
 	if err != nil {
 		return nil, nil, err
@@ -184,7 +185,7 @@ func aclPolicyDeleteWithPolicy(tx WriteTxn, policy *structs.ACLPolicy, idx uint6
 	return updateTableIndexEntries(tx, tableACLPolicies, idx, &policy.EnterpriseMeta)
 }
 
-func aclPolicyMaxIndex(tx ReadTxn, policy *structs.ACLPolicy, entMeta *structs.EnterpriseMeta) uint64 {
+func aclPolicyMaxIndex(tx ReadTxn, policy *structs.ACLPolicy, entMeta *acl.EnterpriseMeta) uint64 {
 	meta := entMeta
 	if policy != nil {
 		meta = &policy.EnterpriseMeta
@@ -217,7 +218,7 @@ func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, exi
 /////                        ACL Token Functions                          /////
 ///////////////////////////////////////////////////////////////////////////////
 
-func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLTokens, index, id)
 	if err != nil {
 		return nil, nil, err
@@ -242,11 +243,11 @@ func aclTokenGetFromIndex(tx ReadTxn, id string, index string, entMeta *structs.
 	return nil, nil, nil
 }
 
-func aclTokenListAll(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListAll(tx ReadTxn, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	return tx.Get(tableACLTokens, indexNamespace, entMeta)
 }
 
-func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// TODO: accept non-pointer value
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -270,7 +271,7 @@ func aclTokenListByPolicy(tx ReadTxn, policy string, entMeta *structs.Enterprise
 	return tx.Get(tableACLTokens, indexPolicies, q)
 }
 
-func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByRole(tx ReadTxn, role string, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// TODO: accept non-pointer value
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -289,7 +290,7 @@ func aclTokenListByRole(tx ReadTxn, role string, entMeta *structs.EnterpriseMeta
 	return tx.Get(tableACLTokens, indexRoles, Query{Value: role, EnterpriseMeta: *entMeta})
 }
 
-func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	methodNS := authMethodMeta.NamespaceOrDefault()
 
 	if methodNS == pbnamespace.WildcardName {
@@ -318,7 +319,7 @@ func aclTokenDeleteWithToken(tx WriteTxn, token *structs.ACLToken, idx uint64) e
 	return updateTableIndexEntries(tx, tableACLTokens, idx, token.EnterpriseMetadata())
 }
 
-func aclTokenMaxIndex(tx ReadTxn, token *structs.ACLToken, entMeta *structs.EnterpriseMeta) uint64 {
+func aclTokenMaxIndex(tx ReadTxn, token *structs.ACLToken, entMeta *acl.EnterpriseMeta) uint64 {
 	meta := entMeta
 	if token != nil {
 		meta = &token.EnterpriseMeta
@@ -354,7 +355,7 @@ func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existi
 /////                         ACL Role Functions                          /////
 ///////////////////////////////////////////////////////////////////////////////
 
-func aclRoleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclRoleGetByID(tx ReadTxn, id string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLRoles, indexID, id)
 	if err != nil {
 		return nil, nil, err
@@ -389,7 +390,7 @@ func aclRoleDeleteWithRole(tx WriteTxn, role *structs.ACLRole, idx uint64) error
 	return updateTableIndexEntries(tx, tableACLRoles, idx, &role.EnterpriseMeta)
 }
 
-func aclRoleMaxIndex(tx ReadTxn, role *structs.ACLRole, entMeta *structs.EnterpriseMeta) uint64 {
+func aclRoleMaxIndex(tx ReadTxn, role *structs.ACLRole, entMeta *acl.EnterpriseMeta) uint64 {
 	meta := entMeta
 	if role != nil {
 		meta = &role.EnterpriseMeta
@@ -421,7 +422,7 @@ func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing 
 /////                     ACL Binding Rule Functions                      /////
 ///////////////////////////////////////////////////////////////////////////////
 
-func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	watchCh, raw, err := tx.FirstWatch(tableACLBindingRules, indexID, id)
 	if err != nil {
 		return nil, nil, err
@@ -448,11 +449,11 @@ func aclBindingRuleGetByID(tx ReadTxn, id string, entMeta *structs.EnterpriseMet
 	return nil, nil, nil
 }
 
-func aclBindingRuleList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclBindingRuleList(tx ReadTxn, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	return tx.Get(tableACLBindingRules, indexNamespace, entMeta)
 }
 
-func aclBindingRuleListByAuthMethod(tx ReadTxn, method string, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclBindingRuleListByAuthMethod(tx ReadTxn, method string, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	if ns == pbnamespace.WildcardName {
@@ -483,7 +484,7 @@ func aclBindingRuleDeleteWithRule(tx WriteTxn, rule *structs.ACLBindingRule, idx
 	return updateTableIndexEntries(tx, tableACLBindingRules, idx, &rule.EnterpriseMeta)
 }
 
-func aclBindingRuleMaxIndex(tx ReadTxn, rule *structs.ACLBindingRule, entMeta *structs.EnterpriseMeta) uint64 {
+func aclBindingRuleMaxIndex(tx ReadTxn, rule *structs.ACLBindingRule, entMeta *acl.EnterpriseMeta) uint64 {
 	meta := entMeta
 	if rule != nil {
 		meta = &rule.EnterpriseMeta
@@ -525,14 +526,14 @@ func authMethodNamespaceIndexName(ns string) string {
 	return fmt.Sprintf("%s.%s", tableACLAuthMethods, ns)
 }
 
-func aclAuthMethodGetByName(tx ReadTxn, method string, entMeta *structs.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func aclAuthMethodGetByName(tx ReadTxn, method string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 	return tx.FirstWatch(tableACLAuthMethods, indexID, Query{Value: method, EnterpriseMeta: *entMeta})
 }
 
-func aclAuthMethodList(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func aclAuthMethodList(tx ReadTxn, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	return tx.Get(tableACLAuthMethods, indexNamespace, entMeta)
 }
 
@@ -546,7 +547,7 @@ func aclAuthMethodDeleteWithMethod(tx WriteTxn, method *structs.ACLAuthMethod, i
 	return updateTableIndexEntries(tx, tableACLAuthMethods, idx, &method.EnterpriseMeta)
 }
 
-func aclAuthMethodMaxIndex(tx ReadTxn, method *structs.ACLAuthMethod, entMeta *structs.EnterpriseMeta) uint64 {
+func aclAuthMethodMaxIndex(tx ReadTxn, method *structs.ACLAuthMethod, entMeta *acl.EnterpriseMeta) uint64 {
 	meta := entMeta
 	if method != nil {
 		meta = &method.EnterpriseMeta

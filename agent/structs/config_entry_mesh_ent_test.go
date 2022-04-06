@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 )
 
 func TestMeshConfigEntry_Normalize_Namespaces(t *testing.T) {
@@ -46,7 +48,7 @@ func TestMeshConfigEntry_Validate_Namespaces(t *testing.T) {
 		{
 			name: "namespace is wrong",
 			entry: MeshConfigEntry{
-				EnterpriseMeta: EnterpriseMeta{Namespace: "custom"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "custom"},
 			},
 			expectErr: `invalid namespace "custom", cluster can only be set globally through the default namespace`,
 		},

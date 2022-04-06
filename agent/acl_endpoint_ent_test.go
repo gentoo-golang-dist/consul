@@ -363,7 +363,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 	t.Run("namespace-copy", func(t *testing.T) {
 		body := &structs.ACLToken{
 			AccessorID:     nsToken.AccessorID,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		// setup the request
@@ -417,7 +417,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "baz"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "baz"},
 		}
 
 		// setup the request
@@ -467,7 +467,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		// setup the request
@@ -764,7 +764,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 		policy := &structs.ACLPolicy{
 			Name:           "more-policy",
 			Rules:          `namespace "foo" {acl = "read"}`,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		// setup the request
@@ -1061,7 +1061,7 @@ func TestACLEndpoint_Enterprise_RoleSet(t *testing.T) {
 	t.Run("ns-in-body", func(t *testing.T) {
 		role := &structs.ACLRole{
 			Name:           "role2",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		// setup the request
@@ -1330,7 +1330,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 		method := &structs.ACLAuthMethod{
 			Name:           "foo2",
 			Type:           "testing",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		// setup the request
@@ -1610,7 +1610,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet(t *testing.T) {
 			BindName:       "foo2",
 			BindType:       structs.BindingRuleBindTypeService,
 			AuthMethod:     fooMethod.Name,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		// setup the request
@@ -2134,8 +2134,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.True(t, ok)
 		require.NotNil(t, token)
 
-		require.Equal(t, structs.PartitionOrDefault(ap), token.Partition)
-		require.Equal(t, structs.NamespaceOrDefault(expectNamespace), token.Namespace)
+		require.Equal(t, acl.PartitionOrDefault(ap), token.Partition)
+		require.Equal(t, acl.NamespaceOrDefault(expectNamespace), token.Namespace)
 	}
 
 	request := func(t *testing.T, reqAP, reqNS, amNS, amName string) (structs.ACLTokenListStubs, error) {
@@ -2510,25 +2510,25 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 			{
 				Resource: "namespace",
@@ -2575,25 +2575,25 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "read",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			{
 				Resource:       "key",
 				Segment:        "foo",
 				Access:         "write",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
 			{
 				Resource: "namespace",

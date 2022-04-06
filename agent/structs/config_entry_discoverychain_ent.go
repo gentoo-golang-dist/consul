@@ -3,18 +3,20 @@
 
 package structs
 
-func mergeMeta(ns string, partition string, base *EnterpriseMeta) *EnterpriseMeta {
+import "github.com/hashicorp/consul/acl"
+
+func mergeMeta(ns string, partition string, base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
 	if ns == "" && partition == "" {
 		return base
 	}
-	entMeta := NewEnterpriseMetaWithPartition(partition, ns)
+	entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns)
 	entMeta.Merge(base)
 	return &entMeta
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceRouteDestination.
-func (dest *ServiceRouteDestination) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
+func (dest *ServiceRouteDestination) GetEnterpriseMeta(base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
 	if dest == nil {
 		return base
 	}
@@ -24,7 +26,7 @@ func (dest *ServiceRouteDestination) GetEnterpriseMeta(base *EnterpriseMeta) *En
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceSplit.
-func (split *ServiceSplit) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
+func (split *ServiceSplit) GetEnterpriseMeta(base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
 	if split == nil {
 		return base
 	}
@@ -34,7 +36,7 @@ func (split *ServiceSplit) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMe
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverRedirect.
-func (redir *ServiceResolverRedirect) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
+func (redir *ServiceResolverRedirect) GetEnterpriseMeta(base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
 	if redir == nil {
 		return base
 	}
@@ -44,7 +46,7 @@ func (redir *ServiceResolverRedirect) GetEnterpriseMeta(base *EnterpriseMeta) *E
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverFailover.
-func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *EnterpriseMeta) *EnterpriseMeta {
+func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
 	if failover == nil {
 		return base
 	}
@@ -54,22 +56,22 @@ func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *EnterpriseMeta)
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the DiscoveryChainRequest.
-func (req *DiscoveryChainRequest) GetEnterpriseMeta() *EnterpriseMeta {
+func (req *DiscoveryChainRequest) GetEnterpriseMeta() *acl.EnterpriseMeta {
 	if req == nil {
 		// we are purposefully not returning DefaultEnterpriseMetaInDefaultPartition() here because
 		// this will be defaulted for us in the RPC request based off the token
 		// or lack thereof. If we returned the default meta here it would
 		// prevent all that other logic from working properly
-		return &EnterpriseMeta{}
+		return &acl.EnterpriseMeta{}
 	}
 
-	entMeta := NewEnterpriseMetaWithPartition(req.EvaluateInPartition, req.EvaluateInNamespace)
+	entMeta := acl.NewEnterpriseMetaWithPartition(req.EvaluateInPartition, req.EvaluateInNamespace)
 	return &entMeta
 }
 
 // WithEnterpriseMeta is used to populate the EvaluateInNamespace field
 // in the request from an EnterpriseMeta structure.
-func (req *DiscoveryChainRequest) WithEnterpriseMeta(entMeta *EnterpriseMeta) {
+func (req *DiscoveryChainRequest) WithEnterpriseMeta(entMeta *acl.EnterpriseMeta) {
 	if req != nil && entMeta != nil {
 		// this will mainly be used coming from the HTTP API and we don't want to
 		// default it there.

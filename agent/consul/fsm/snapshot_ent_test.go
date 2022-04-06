@@ -10,9 +10,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
 	"github.com/hashicorp/raft"
 
+	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -33,8 +35,8 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 		Name: "bar",
 	}, true))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 
 	// insert acl tokens
 	require.NoError(t, fsm.state.ACLTokenSet(26, &structs.ACLToken{

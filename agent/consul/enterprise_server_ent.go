@@ -244,7 +244,7 @@ func (s *Server) handleEnterpriseLeave() {
 	}
 
 	for _, name := range s.gossipPartitions.ListSerfPartitions() {
-		if structs.IsDefaultPartition(name) {
+		if acl.IsDefaultPartition(name) {
 			// Already handled by serfLAN.Leave()
 			continue
 		}
@@ -358,7 +358,7 @@ func (s *Server) revokeEnterpriseLeadership() error {
 	return nil
 }
 
-func (s *Server) validateEnterpriseRequest(entMeta *structs.EnterpriseMeta, write bool) error {
+func (s *Server) validateEnterpriseRequest(entMeta *acl.EnterpriseMeta, write bool) error {
 	if entMeta.PartitionOrDefault() == pbpartition.WildcardName {
 		return acl.ErrPartitionWildCardDisallowed
 	}
@@ -412,7 +412,7 @@ func (s *Server) validateEnterpriseIntentionNamespace(ns string, wildOK bool) er
 	return s.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
 }
 
-func addEnterpriseSerfTags(tags map[string]string, entMeta *structs.EnterpriseMeta) {
+func addEnterpriseSerfTags(tags map[string]string, entMeta *acl.EnterpriseMeta) {
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagNamespaces)
 	metadata.AddFeatureFlags(tags, gossipFeatureFlagAdminPartitions)
 

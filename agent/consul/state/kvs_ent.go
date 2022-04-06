@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -45,7 +46,7 @@ func kvsListEntriesTxn(
 	tx ReadTxn,
 	ws memdb.WatchSet,
 	prefix string,
-	entMeta structs.EnterpriseMeta,
+	entMeta acl.EnterpriseMeta,
 ) (uint64, structs.DirEntries, error) {
 	ns := entMeta.NamespaceOrDefault()
 
@@ -54,9 +55,9 @@ func kvsListEntriesTxn(
 	// To use a CompoundMultiIndex we would need to move all operations to a different index like "keys"
 	// and the "id" index (required by memdb) would be unused.
 	// That deviates from how we typically use the state store, so the change wasn't made.
-	var metas []structs.EnterpriseMeta
+	var metas []acl.EnterpriseMeta
 	if ns != pbnamespace.WildcardName {
-		metas = []structs.EnterpriseMeta{entMeta}
+		metas = []acl.EnterpriseMeta{entMeta}
 	} else {
 		var err error
 		_, nsRaw, err := namespaceListTxn(tx, nil, entMeta.PartitionOrDefault())
@@ -158,7 +159,7 @@ func kvsDeleteWithEntry(tx WriteTxn, entry *structs.DirEntry, idx uint64) error 
 
 // kvsDeleteTreeTxn is the inner method that does a recursive delete inside an
 // existing transaction.
-func (s *Store) kvsDeleteTreeTxn(tx WriteTxn, idx uint64, prefix string, entMeta *structs.EnterpriseMeta) error {
+func (s *Store) kvsDeleteTreeTxn(tx WriteTxn, idx uint64, prefix string, entMeta *acl.EnterpriseMeta) error {
 	key := prefixKey(entMeta, prefix)
 
 	// For prefix deletes, only insert one tombstone and delete the entire subtree
@@ -189,7 +190,7 @@ func (s *Store) kvsDeleteTreeTxn(tx WriteTxn, idx uint64, prefix string, entMeta
 	return nil
 }
 
-func prefixKey(entMeta *structs.EnterpriseMeta, prefix string) string {
+func prefixKey(entMeta *acl.EnterpriseMeta, prefix string) string {
 	// DeletePrefix requires building the index ourselves.
 	var b indexBuilder
 	b.String(entMeta.PartitionOrDefault())
@@ -200,7 +201,7 @@ func prefixKey(entMeta *structs.EnterpriseMeta, prefix string) string {
 	return key
 }
 
-func kvsMaxIndex(tx ReadTxn, entMeta structs.EnterpriseMeta) uint64 {
+func kvsMaxIndex(tx ReadTxn, entMeta acl.EnterpriseMeta) uint64 {
 	ap := entMeta.PartitionOrDefault()
 	ns := entMeta.NamespaceOrDefault()
 

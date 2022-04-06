@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/consul/sentinel"
 )
 
-func (s *Server) replicationEnterpriseMeta() *structs.EnterpriseMeta {
+func (s *Server) replicationEnterpriseMeta() *acl.EnterpriseMeta {
 	if s.DatacenterSupportsNamespaces() {
 		return structs.ReplicationEnterpriseMeta()
 	} else {
@@ -57,7 +57,7 @@ func IsNamespaceRPCMissingError(err error) bool {
 
 // EnterpriseACLResolverDelegate stub
 type EnterpriseACLResolverDelegate interface {
-	ResolveEnterpriseNamespace(*structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error)
+	ResolveEnterpriseNamespace(*acl.EnterpriseMeta) (bool, *pbnamespace.Namespace, error)
 	DatacenterSupportsNamespaces() bool
 }
 
@@ -86,7 +86,7 @@ func (p *partitionInfo) ExportsForPartition(partition string) acl.ExportedServic
 			sidecarMappings[exportedService.Namespace] = make(map[string]map[string]struct{})
 		}
 
-		entMeta := structs.NewEnterpriseMetaWithPartition(partition, exportedService.Namespace)
+		entMeta := acl.NewEnterpriseMetaWithPartition(partition, exportedService.Namespace)
 		_, nodes, err := p.stateFunc().ConnectServiceNodes(nil, exportedService.Name, &entMeta)
 		if err != nil {
 			return acl.ExportedServices{}
@@ -193,8 +193,8 @@ func (n *namespaceACLIdentity) IsLocal() bool {
 	return false
 }
 
-func (n *namespaceACLIdentity) EnterpriseMetadata() *structs.EnterpriseMeta {
-	return &structs.EnterpriseMeta{Partition: n.Namespace.Partition, Namespace: n.Namespace.Name}
+func (n *namespaceACLIdentity) EnterpriseMetadata() *acl.EnterpriseMeta {
+	return &acl.EnterpriseMeta{Partition: n.Namespace.Partition, Namespace: n.Namespace.Name}
 }
 
 func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {
@@ -323,7 +323,7 @@ func cachedNamespaceOrNotFound(nsName string, partition string, cached *structs.
 	return nil, NamespaceNotFoundError{Name: nsName, Partition: partition}
 }
 
-func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.EnterpriseMeta, token string) (structs.ACLIdentity, error) {
+func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *acl.EnterpriseMeta, token string) (structs.ACLIdentity, error) {
 	namespace := entMeta.NamespaceOrDefault()
 	partition := entMeta.PartitionOrDefault()
 
@@ -378,7 +378,7 @@ func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *structs.Enterpr
 	return identity, res.Err
 }
 
-func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *structs.EnterpriseMeta, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *acl.EnterpriseMeta, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
 	var (
 		namespace = entMeta.NamespaceOrDefault()
 		partition = entMeta.PartitionOrDefault()
@@ -446,6 +446,6 @@ func (r *ACLResolver) resolveLocallyManagedEnterpriseToken(token string) (struct
 	return nil, nil, false
 }
 
-func setEnterpriseConf(entMeta *structs.EnterpriseMeta, conf *acl.Config) {
+func setEnterpriseConf(entMeta *acl.EnterpriseMeta, conf *acl.Config) {
 	conf.LocalPartition = entMeta.PartitionOrDefault()
 }

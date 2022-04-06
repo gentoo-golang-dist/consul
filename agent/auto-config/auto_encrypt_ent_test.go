@@ -4,13 +4,15 @@
 package autoconf
 
 import (
-	"github.com/hashicorp/consul/acl"
 	"net/url"
 	"testing"
 
+	"github.com/hashicorp/consul/acl"
+
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/connect"
-	"github.com/stretchr/testify/require"
 )
 
 func TestAutoEncrypt_generateCSR_Partitions(t *testing.T) {

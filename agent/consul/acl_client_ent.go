@@ -4,10 +4,10 @@
 package consul
 
 import (
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func (c *Client) ResolveEnterpriseNamespace(_ *structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
+func (c *Client) ResolveEnterpriseNamespace(_ *acl.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
 	return false, nil, nil
 }

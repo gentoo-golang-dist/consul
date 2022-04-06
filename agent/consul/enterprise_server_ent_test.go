@@ -12,8 +12,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
+	licensing "github.com/hashicorp/go-licensing/v2"
+	"github.com/hashicorp/serf/coordinate"
+	"github.com/hashicorp/serf/serf"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul-licensing/license"
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
@@ -21,11 +28,6 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-hclog"
-	licensing "github.com/hashicorp/go-licensing/v2"
-	"github.com/hashicorp/serf/coordinate"
-	"github.com/hashicorp/serf/serf"
-	"github.com/stretchr/testify/require"
 )
 
 func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) EnterpriseDeps {
@@ -240,9 +242,9 @@ func TestValidateEnterpriseRequest(t *testing.T) {
 		require.Zero(r, mgr.Features()&license.FeatureNamespaces)
 	})
 
-	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName}, true))
-	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName}, true))
-	require.Error(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: "foo"}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&acl.EnterpriseMeta{Namespace: pbnamespace.DefaultName}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName}, true))
+	require.Error(t, srv.validateEnterpriseRequest(&acl.EnterpriseMeta{Namespace: "foo"}, true))
 
 	_, err = mgr.SetLicense(withNamespacesSigned)
 	require.NoError(t, err)
@@ -250,7 +252,7 @@ func TestValidateEnterpriseRequest(t *testing.T) {
 		require.Equal(r, license.FeatureNamespaces, mgr.Features()&license.FeatureNamespaces)
 	})
 
-	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.DefaultName}, true))
-	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName}, true))
-	require.NoError(t, srv.validateEnterpriseRequest(&structs.EnterpriseMeta{Namespace: "foo"}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&acl.EnterpriseMeta{Namespace: pbnamespace.DefaultName}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName}, true))
+	require.NoError(t, srv.validateEnterpriseRequest(&acl.EnterpriseMeta{Namespace: "foo"}, true))
 }

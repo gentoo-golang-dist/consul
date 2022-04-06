@@ -4,14 +4,16 @@
 package state
 
 import (
-	"github.com/hashicorp/consul/agent/structs"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestDelay_Namespaced(t *testing.T) {
 	d := NewDelay()
-	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	entMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// An unknown key should have a time in the past.
 	if exp := d.GetExpiration("nope", &entMeta); !exp.Before(time.Now()) {

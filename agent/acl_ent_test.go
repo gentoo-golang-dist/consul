@@ -172,7 +172,7 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 	err := a.vetServiceRegister(serviceRWFooSecret, &structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	})
 	require.NoError(t, err)
 
@@ -180,7 +180,7 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 	err = a.vetServiceRegister(serviceRWBarSecret, &structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	})
 	require.True(t, acl.IsErrPermissionDenied(err))
 
@@ -188,7 +188,7 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 	err = a.vetServiceRegister(serviceROFooSecret, &structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	})
 	require.True(t, acl.IsErrPermissionDenied(err))
 
@@ -197,12 +197,12 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 	a.State.AddService(&structs.NodeService{
 		ID:             "my-service",
 		Service:        "other",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}, "")
 	err = a.vetServiceRegister(serviceRWFooSecret, &structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	})
 	require.True(t, acl.IsErrPermissionDenied(err))
 }
@@ -221,7 +221,7 @@ func TestACL_Enterprise_vetServiceUpdateWithAuthorizer(t *testing.T) {
 		return a.vetServiceUpdateWithAuthorizer(authz, serviceID)
 	}
 
-	fooID := structs.NewServiceID("my-service", &structs.EnterpriseMeta{Namespace: "foo"})
+	fooID := structs.NewServiceID("my-service", &acl.EnterpriseMeta{Namespace: "foo"})
 	// Update a service that doesn't exist
 	err := vetServiceUpdate(serviceRWFooSecret, fooID)
 	require.Error(t, err)
@@ -231,7 +231,7 @@ func TestACL_Enterprise_vetServiceUpdateWithAuthorizer(t *testing.T) {
 	a.State.AddService(&structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}, "")
 
 	// Should be able to update in the namespace
@@ -254,7 +254,7 @@ func TestACL_Enterprise_vetCheckRegisterWithAuthorizer(t *testing.T) {
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	vetCheckRegister := func(token string, check *structs.HealthCheck) error {
 		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
@@ -345,7 +345,7 @@ func TestACL_Enterprise_vetCheckUpdateWithAuthorizer(t *testing.T) {
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	vetCheckUpdate := func(token string, checkID structs.CheckID) error {
 		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
@@ -434,7 +434,7 @@ func TestACL_Enterprise_filterChecksWithAuthorizer(t *testing.T) {
 	t.Parallel()
 	a := NewTestACLAgent(t, t.Name(), TestACLConfig(), genEnterprisePolicyProvider(t), nil)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	filterChecks := func(token string, checks map[types.CheckID]*structs.HealthCheck) error {
 		authz, err := a.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)

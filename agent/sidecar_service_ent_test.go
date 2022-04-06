@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -40,12 +41,12 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 						},
 					},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "test-ns",
 				},
 			},
 			wantNS: &structs.NodeService{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: pbpartition.DefaultName,
 					Namespace: "test-ns",
 				},
@@ -91,12 +92,12 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 						},
 					},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "test-ns",
 				},
 			},
 			wantNS: &structs.NodeService{
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: pbpartition.DefaultName,
 					Namespace: "test-ns",
 				},

@@ -11,8 +11,9 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbpartition"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
@@ -41,14 +42,14 @@ func makeConfigAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, testPar
 			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"write\"")
 			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
-				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+				&acl.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeServiceRuleHelper(ap, ns, resource, resourceName, "policy = \"read\"")
 			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
-				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+				&acl.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			readTokenMap[ap][ns] = readToken
 		}
@@ -67,14 +68,14 @@ func makeConfigPrefixAccessTokenMatrix(t *testing.T, s *entTestEndpointServer, t
 			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"write\"")
 			writeToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
-				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+				&acl.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			writeTokenMap[ap][ns] = writeToken
 
 			rules = makeServiceRuleHelper(ap, ns, resource, prefix, "policy = \"read\"")
 			readToken, err := upsertTestTokenWithPolicyRulesInEntMeta(s.codec, TestDefaultInitialManagementToken, "dc1",
 				rules,
-				&structs.EnterpriseMeta{Namespace: ns, Partition: ap})
+				&acl.EnterpriseMeta{Namespace: ns, Partition: ap})
 			require.NoError(t, err)
 			readTokenMap[ap][ns] = readToken
 		}
@@ -89,7 +90,7 @@ func makeServiceConfigEntry(t *testing.T, s *entTestEndpointServer, name string,
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           name,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: partition, Namespace: namespace},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: partition, Namespace: namespace},
 			},
 			WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 		}
@@ -117,7 +118,7 @@ func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 	// Create a service config entry through an RPC.
 	updated := &structs.ServiceConfigEntry{
 		Name:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	args := structs.ConfigEntryRequest{
 		Datacenter: "dc1",
@@ -143,7 +144,7 @@ func TestConfigEntry_Apply_Namespaced(t *testing.T) {
 		MeshGateway: structs.MeshGatewayConfig{
 			Mode: structs.MeshGatewayModeLocal,
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	args = structs.ConfigEntryRequest{
 		Datacenter: "dc1",
@@ -188,7 +189,7 @@ func TestConfigEntry_Apply_ACLDeny_Partitioned(t *testing.T) {
 	_, writeTokenMap := makeConfigAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "write-test")
 
 	defaultMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
-	otherPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+	otherPartMeta := acl.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
 
 	// Try to write to default ap/ns, where our token is valid
 	{
@@ -286,7 +287,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Try a write to default ns, where our token is valid
 	{
@@ -353,7 +354,7 @@ func TestConfigEntry_Get_Namespaced(t *testing.T) {
 	entry := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	state := s1.fsm.State()
 	require.NoError(t, state.EnsureConfigEntry(2, entry))
@@ -384,8 +385,8 @@ func TestConfigEntry_Get_ACLDeny_Partitioned(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	readTokenMap, _ := makeConfigAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "GetACLDeny")
 
-	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
-	otherPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+	defaultMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	otherPartMeta := acl.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
 
 	serviceName := makeResourceName("GetACLDeny", "default", "default")
 	makeServiceConfigEntry(t, s, serviceName, "default", "default")
@@ -455,7 +456,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Write to default ns, where our token is valid
 	{
@@ -533,12 +534,12 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 			&structs.ServiceConfigEntry{
 				Kind:           structs.ServiceDefaults,
 				Name:           "c",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 			&structs.ServiceConfigEntry{
 				Kind:           structs.ServiceDefaults,
 				Name:           "d",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		},
 	}
@@ -552,7 +553,7 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 		args := structs.ConfigEntryQuery{
 			Kind:           structs.ServiceDefaults,
 			Datacenter:     "dc1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 		}
 		var out structs.IndexedConfigEntries
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
@@ -587,7 +588,7 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 		args := structs.ConfigEntryQuery{
 			Kind:           structs.ServiceDefaults,
 			Datacenter:     "dc1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		var out structs.IndexedConfigEntries
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
@@ -612,8 +613,8 @@ func TestConfigEntry_List_ACLDeny_Partitioned(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	readTokenMap, _ := makeConfigPrefixAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "*")
 
-	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
-	alphaPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+	defaultMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	alphaPartMeta := acl.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
 
 	makeServiceConfigEntry(t, s, "foo", "default", "default")
 	makeServiceConfigEntry(t, s, "bar", "default", "default")
@@ -689,7 +690,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Create some config entries.
 	{
@@ -791,7 +792,7 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 			&structs.ServiceConfigEntry{
 				Kind:           structs.ServiceDefaults,
 				Name:           "d",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		},
 	}
@@ -804,7 +805,7 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
 			Kinds:          structs.AllConfigEntryKinds,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 		}
 		var out structs.IndexedGenericConfigEntries
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
@@ -837,7 +838,7 @@ func TestConfigEntry_ListAll_Namespaced(t *testing.T) {
 		args := structs.ConfigEntryListAllRequest{
 			Datacenter:     "dc1",
 			Kinds:          structs.AllConfigEntryKinds,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		var out structs.IndexedGenericConfigEntries
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ListAll", &args, &out))
@@ -861,8 +862,8 @@ func TestConfigEntry_ListAll_ACLDeny_Partitioned(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	readTokenMap, _ := makeConfigPrefixAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "*")
 
-	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
-	alphaPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+	defaultMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	alphaPartMeta := acl.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
 
 	makeServiceConfigEntry(t, s, "foo", "default", "default")
 	makeServiceConfigEntry(t, s, "bar", "default", "default")
@@ -948,7 +949,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Create some config entries.
 	{
@@ -1039,7 +1040,7 @@ func TestConfigEntry_Delete_Namespaced(t *testing.T) {
 	entry := &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	state := s1.fsm.State()
 	require.NoError(t, state.EnsureConfigEntry(1, entry))
@@ -1078,11 +1079,11 @@ func TestConfigEntry_Delete_ACLDeny_Partitioned(t *testing.T) {
 	makePartitionMatrix(t, s, testPartitionsExt(), testNamespacesExt())
 	_, writeTokenMap := makeConfigAccessTokenMatrix(t, s, testPartitions(), testNamespaces(), "service", "DeleteACLDeny")
 
-	defaultMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "default"}
+	defaultMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "default"}
 	defaultServiceName := makeResourceName("DeleteACLDeny", "default", "default")
 	makeServiceConfigEntry(t, s, defaultServiceName, "default", "default")
 
-	alphaPartMeta := structs.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
+	alphaPartMeta := acl.EnterpriseMeta{Partition: "alpha", Namespace: "default"}
 	alphaServiceName := makeResourceName("DeleteACLDeny", "alpha", "default")
 	makeServiceConfigEntry(t, s, alphaServiceName, "alpha", "default")
 
@@ -1180,7 +1181,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Try a write to default ns, where our token is valid
 	{
@@ -1285,13 +1286,13 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
 	}))
 	require.NoError(t, state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
 	}))
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
@@ -1299,7 +1300,7 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 		Name:           "bar",
 		Datacenter:     s.srv.config.Datacenter,
 		Upstreams:      []string{"foo", "baz"},
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
 		QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
 	}
 	var out structs.ServiceConfigResponse
@@ -1362,13 +1363,13 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}))
 	require.NoError(t, state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}))
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
@@ -1376,7 +1377,7 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 		Name:           "bar",
 		Datacenter:     s1.config.Datacenter,
 		Upstreams:      []string{"foo", "baz"},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	var out structs.ServiceConfigResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
@@ -1439,23 +1440,23 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 		Kind:           structs.ServiceDefaults,
 		Name:           "bar",
 		Protocol:       "http",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}))
 	require.NoError(t, state.EnsureConfigEntry(4, &structs.ServiceConfigEntry{
 		Kind:           structs.ServiceDefaults,
 		Name:           "baz",
 		Protocol:       "grpc",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 	}))
 
-	upstreamSid := structs.NewServiceID("baz", &structs.EnterpriseMeta{Namespace: "bar"})
+	upstreamSid := structs.NewServiceID("baz", &acl.EnterpriseMeta{Namespace: "bar"})
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
 	args := structs.ServiceConfigRequest{
 		Name:           "bar",
 		Datacenter:     s1.config.Datacenter,
 		UpstreamIDs:    []structs.ServiceID{upstreamSid},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	var out structs.ServiceConfigResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
@@ -1525,7 +1526,7 @@ func TestConfigEntry_Enterprise_InferNamespace(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	t.Run("Apply", func(t *testing.T) {
 		args := structs.ConfigEntryRequest{
@@ -1689,7 +1690,7 @@ func TestConfigEntry_ExportsACLs(t *testing.T) {
 			t.ServiceIdentities = []*structs.ACLServiceIdentity{
 				{ServiceName: "api"},
 			}
-			t.EnterpriseMeta = structs.EnterpriseMeta{Partition: "frontend"}
+			t.EnterpriseMeta = acl.EnterpriseMeta{Partition: "frontend"}
 		})
 		require.NoError(t, err)
 		token = tt.SecretID

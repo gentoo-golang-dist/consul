@@ -13,6 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -20,8 +24,6 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func insertTestNamespace(t *testing.T, a *TestAgent, ns string) {
@@ -57,7 +59,7 @@ func verifyNamespacedSession(t *testing.T, r *retry.R, a *TestAgent, want struct
 	args := &structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
 		SessionID:      want.ID,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: want.Namespace},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: want.Namespace},
 	}
 	var out structs.IndexedSessions
 	if err := a.RPC("Session.Get", args, &out); err != nil {
@@ -87,7 +89,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
 	insertTestNamespace(t, a, "foo")
-	entMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	entMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 
 	node := &structs.RegisterRequest{
 		Datacenter: "dc1",

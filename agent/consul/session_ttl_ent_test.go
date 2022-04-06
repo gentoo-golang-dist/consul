@@ -7,8 +7,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/proto/pbpartition"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
@@ -48,7 +50,7 @@ func TestInitializeSessionTimersInPartitions(t *testing.T) {
 		ID:   generateUUID(),
 		Node: "foo",
 		TTL:  "10s",
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Partition: "teamA",
 			Namespace: "default",
 		},
@@ -57,7 +59,7 @@ func TestInitializeSessionTimersInPartitions(t *testing.T) {
 		ID:   generateUUID(),
 		Node: "foo",
 		TTL:  "10s",
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Partition: "teamB",
 			Namespace: "default",
 		},

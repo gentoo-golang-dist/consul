@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
@@ -21,14 +22,14 @@ func testIndexerTableKVs() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "TheKey",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
 				},
 				expected: []byte("ap1\x00ns1\x00TheKey\x00"),
 			},
 			write: indexValue{
 				source: &structs.DirEntry{
 					Key:            "TheKey",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
 				},
 				expected: []byte("ap1\u0000ns1\x00TheKey\x00"),
 			},
@@ -40,7 +41,7 @@ func testIndexerTableKVs() map[string]indexerTestCase {
 				{
 					source: Query{
 						Value:          "TheKey",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1"},
 					},
 					expected: []byte("default\u0000ns1\x00TheKey"),
 				},
@@ -55,14 +56,14 @@ func testIndexerTableTombstones() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "TheKey",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap2"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap2"},
 				},
 				expected: []byte("ap2\u0000ns1\x00TheKey\x00"),
 			},
 			write: indexValue{
 				source: &Tombstone{
 					Key:            "TheKey",
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap1"},
 				},
 				expected: []byte("ap1\u0000ns1\x00TheKey\x00"),
 			},
@@ -74,7 +75,7 @@ func testIndexerTableTombstones() map[string]indexerTestCase {
 				{
 					source: Query{
 						Value:          "TheKey",
-						EnterpriseMeta: structs.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap3"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "Ns1", Partition: "Ap3"},
 					},
 					expected: []byte("ap3\u0000ns1\x00TheKey"),
 				},
@@ -92,7 +93,7 @@ func TestStateStore_GC_Namespaced(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Enable it and attach it to the state store.
 	gc.SetEnabled(true)
@@ -158,7 +159,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Get on an nonexistent key returns nil.
 	ws := memdb.NewWatchSet()
@@ -188,7 +189,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	}
 
 	// Get on a nonexistent namespace returns nil
-	idx, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "dne"})
+	idx, result, err = s.KVSGet(nil, "foo", &acl.EnterpriseMeta{Namespace: "dne"})
 	if result != nil || err != nil || idx != 0 {
 		t.Fatalf("expected (0, nil, nil), got : (%#v, %#v, %#v)", idx, result, err)
 	}
@@ -370,7 +371,7 @@ func TestStateStore_KVSSet_KVSGet_Namespaced(t *testing.T) {
 	}
 
 	// Getting a key with wildcard namespace should yield an error
-	_, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	_, result, err = s.KVSGet(nil, "foo", &acl.EnterpriseMeta{Namespace: "*"})
 	if result != nil {
 		t.Fatalf("should not be able to get a KV with wildcard namespace: %v", err)
 	}
@@ -382,11 +383,11 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Listing an empty KVS returns nothing
 	ws := memdb.NewWatchSet()
-	idx, entries, err := s.KVSList(ws, "", &structs.EnterpriseMeta{Namespace: "*"})
+	idx, entries, err := s.KVSList(ws, "", &acl.EnterpriseMeta{Namespace: "*"})
 	if idx != 0 || entries != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, entries, err)
 	}
@@ -402,7 +403,7 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 	}
 
 	// List keys across all namespaces
-	idx, entries, err = s.KVSList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+	idx, entries, err = s.KVSList(nil, "", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -414,7 +415,7 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 	}
 
 	// List keys with a prefix across all namespaces
-	idx, entries, err = s.KVSList(nil, "foo/bar", &structs.EnterpriseMeta{Namespace: "*"})
+	idx, entries, err = s.KVSList(nil, "foo/bar", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -521,7 +522,7 @@ func TestStateStore_KVSList_Namespaced(t *testing.T) {
 	}
 
 	// List all the keys to make sure that index is also correct.
-	idx, _, err = s.KVSList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+	idx, _, err = s.KVSList(nil, "", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -536,7 +537,7 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Create some KV pairs
 	testSetKey(t, s, 1, "foo/bar", "bar", &fooMeta)
@@ -544,10 +545,10 @@ func TestStateStore_KVSDelete_Namespaced(t *testing.T) {
 	testSetKey(t, s, 3, "foo", "not foo", nil)
 
 	// Should not be able to delete with wildcard namespace
-	if err := s.KVSDelete(4, "foo", &structs.EnterpriseMeta{Namespace: "*"}); err != nil {
+	if err := s.KVSDelete(4, "foo", &acl.EnterpriseMeta{Namespace: "*"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	_, entries, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	_, entries, err := s.KVSList(nil, "foo", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -619,7 +620,7 @@ func TestStateStore_KVSDeleteCAS_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Create some KV keys
 	testSetKey(t, s, 1, "bar", "foo", nil)
@@ -711,7 +712,7 @@ func TestStateStore_KVSSetCAS_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Doing a CAS with a ModifyIndex of zero when no entry exists
 	// performs the set and saves into the state store.
@@ -901,7 +902,7 @@ func TestStateStore_KVSDeleteTree_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Create kvs entries in the state store.
 	testSetKey(t, s, 1, "foo/bar", "bar", &fooMeta)
@@ -994,7 +995,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Make a session.
 	testRegisterNode(t, s, 2, "node1")
@@ -1022,7 +1023,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 		Key:            "foo",
 		Value:          []byte("foo"),
 		Session:        session1,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 	})
 	if ok || err == nil || !strings.Contains(err.Error(), "cannot query using wildcard namespace") {
 		t.Fatalf("didn't get the lock: %v %s", ok, err)
@@ -1075,7 +1076,7 @@ func TestStateStore_KVSLock_Namespaced(t *testing.T) {
 		Key:            "foo",
 		Value:          []byte("baz"),
 		Session:        session1,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 	})
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -1095,7 +1096,7 @@ func TestStateStore_KVS_Snapshot_Restore_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Build up some entries to seed.
 	entries := structs.DirEntries{
@@ -1182,7 +1183,7 @@ func TestStateStore_KVS_Snapshot_Restore_Namespaced(t *testing.T) {
 		restore.Commit()
 
 		// Read the restored keys back out and verify they match.
-		idx, res, err := s.KVSList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+		idx, res, err := s.KVSList(nil, "", &acl.EnterpriseMeta{Namespace: "*"})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -1204,7 +1205,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Insert a key and then delete it to create a tombstone.
 	testSetKey(t, s, 1, "foo/bar", "bar", nil)
@@ -1228,7 +1229,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 	if err := s.ReapTombstones(7, 6); err != nil {
 		t.Fatalf("err: %s", err)
 	}
-	idx, _, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	idx, _, err := s.KVSList(nil, "foo", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1272,7 +1273,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 		restore.Commit()
 
 		// See if the stone works properly in a list query.
-		idx, _, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+		idx, _, err := s.KVSList(nil, "foo", &acl.EnterpriseMeta{Namespace: "*"})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -1286,7 +1287,7 @@ func TestStateStore_Tombstone_Snapshot_Restore_Namespaced(t *testing.T) {
 		if err := s.ReapTombstones(7, 6); err != nil {
 			t.Fatalf("err: %s", err)
 		}
-		idx, _, err = s.KVSList(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+		idx, _, err = s.KVSList(nil, "foo", &acl.EnterpriseMeta{Namespace: "*"})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -1316,7 +1317,7 @@ func TestStateStore_GC_Partitioned(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "foo-part"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "foo-part"}
 
 	// Enable it and attach it to the state store.
 	gc.SetEnabled(true)
@@ -1382,7 +1383,7 @@ func TestStateStore_KVSSet_KVSGet_Partitioned(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "foo-part"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "foo-part"}
 
 	// Get on an nonexistent key returns nil.
 	ws := memdb.NewWatchSet()
@@ -1412,7 +1413,7 @@ func TestStateStore_KVSSet_KVSGet_Partitioned(t *testing.T) {
 	}
 
 	// Get on a nonexistent namespace returns nil
-	idx, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "dne"})
+	idx, result, err = s.KVSGet(nil, "foo", &acl.EnterpriseMeta{Namespace: "dne"})
 	if result != nil || err != nil || idx != 0 {
 		t.Fatalf("expected (0, nil, nil), got : (%#v, %#v, %#v)", idx, result, err)
 	}
@@ -1594,7 +1595,7 @@ func TestStateStore_KVSSet_KVSGet_Partitioned(t *testing.T) {
 	}
 
 	// Getting a key with wildcard namespace should yield an error
-	_, result, err = s.KVSGet(nil, "foo", &structs.EnterpriseMeta{Namespace: "*"})
+	_, result, err = s.KVSGet(nil, "foo", &acl.EnterpriseMeta{Namespace: "*"})
 	if result != nil {
 		t.Fatalf("should not be able to get a KV with wildcard namespace: %v", err)
 	}
@@ -1606,11 +1607,11 @@ func TestStateStore_KVSList_Partitioned(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Partition: "foo-part"}
+	fooMeta := acl.EnterpriseMeta{Partition: "foo-part"}
 
 	// Listing an empty KVS returns nothing
 	ws := memdb.NewWatchSet()
-	idx, entries, err := s.KVSList(ws, "", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	idx, entries, err := s.KVSList(ws, "", &acl.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
 	if idx != 0 || entries != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, entries, err)
 	}
@@ -1626,7 +1627,7 @@ func TestStateStore_KVSList_Partitioned(t *testing.T) {
 	}
 
 	// List keys across all namespaces
-	idx, entries, err = s.KVSList(nil, "", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	idx, entries, err = s.KVSList(nil, "", &acl.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1638,7 +1639,7 @@ func TestStateStore_KVSList_Partitioned(t *testing.T) {
 	}
 
 	// List keys with a prefix across all namespaces
-	idx, entries, err = s.KVSList(nil, "foo/bar", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	idx, entries, err = s.KVSList(nil, "foo/bar", &acl.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1745,7 +1746,7 @@ func TestStateStore_KVSList_Partitioned(t *testing.T) {
 	}
 
 	// List all the keys to make sure that index is also correct.
-	idx, _, err = s.KVSList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+	idx, _, err = s.KVSList(nil, "", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1760,7 +1761,7 @@ func TestStateStore_KVSDelete_Partitioned(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Partition: "foo-part"}
+	fooMeta := acl.EnterpriseMeta{Partition: "foo-part"}
 
 	// Create some KV pairs
 	testSetKey(t, s, 1, "foo/bar", "bar", &fooMeta)
@@ -1768,10 +1769,10 @@ func TestStateStore_KVSDelete_Partitioned(t *testing.T) {
 	testSetKey(t, s, 3, "foo", "not foo", nil)
 
 	// Should not be able to delete with wildcard namespace
-	if err := s.KVSDelete(4, "foo", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"}); err != nil {
+	if err := s.KVSDelete(4, "foo", &acl.EnterpriseMeta{Partition: "foo-part", Namespace: "*"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	_, entries, err := s.KVSList(nil, "foo", &structs.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
+	_, entries, err := s.KVSList(nil, "foo", &acl.EnterpriseMeta{Partition: "foo-part", Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1843,7 +1844,7 @@ func TestStateStore_KVSDeleteCAS_Partitioned(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Partition: "foo-part"}
+	fooMeta := acl.EnterpriseMeta{Partition: "foo-part"}
 
 	// Create some KV keys
 	testSetKey(t, s, 1, "bar", "foo", nil)

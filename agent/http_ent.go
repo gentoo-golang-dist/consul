@@ -15,6 +15,7 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -111,7 +112,7 @@ func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
 	return ns
 }
 
-func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *structs.EnterpriseMeta) error {
+func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.EnterpriseMeta) error {
 	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
 		meta.Partition = headerPartition
 	}
@@ -124,7 +125,7 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *structs.En
 	return nil
 }
 
-func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.EnterpriseMeta) error {
 	ns := s.parseEntMetaNS(req)
 	if ns == pbnamespace.WildcardName {
 		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
@@ -133,7 +134,7 @@ func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *struct
 	return s.parseEntMetaPartition(req, entMeta)
 }
 
-func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *structs.EnterpriseMeta) error {
+func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMeta) error {
 	entMeta.Namespace = s.parseEntMetaNS(req)
 	return s.parseEntMetaPartition(req, entMeta)
 

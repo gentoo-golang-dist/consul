@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"google.golang.org/grpc"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/grpc/private/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
@@ -46,7 +47,7 @@ func (s *Server) enterpriseValidateJoinWAN() error {
 
 // JoinLAN is used to have Consul join the inner-DC pool The target address
 // should be another node inside the DC listening on the Serf LAN address
-func (s *Server) JoinLAN(addrs []string, entMeta *structs.EnterpriseMeta) (int, error) {
+func (s *Server) JoinLAN(addrs []string, entMeta *acl.EnterpriseMeta) (int, error) {
 	cluster, ok := s.gossipPartitions.GetSerfPartition(entMeta.PartitionOrDefault())
 	if !ok {
 		return 0, fmt.Errorf("partition %q not found", entMeta.PartitionOrDefault())
@@ -60,10 +61,10 @@ func (s *Server) JoinLAN(addrs []string, entMeta *structs.EnterpriseMeta) (int, 
 func (s *Server) removeFailedNode(
 	removeFn func(*serf.Serf, string) error,
 	node, wanNode string,
-	entMeta *structs.EnterpriseMeta,
+	entMeta *acl.EnterpriseMeta,
 ) error {
 	partition := entMeta.PartitionOrDefault()
-	isDefaultPartition := structs.IsDefaultPartition(partition)
+	isDefaultPartition := acl.IsDefaultPartition(partition)
 
 	maybeRemove := func(s *serf.Serf, node string) (bool, error) {
 		if !isSerfMember(s, node) {
@@ -151,7 +152,7 @@ func (s *Server) lanPoolAllMembers() ([]serf.Member, error) {
 	}
 
 	for _, name := range s.gossipPartitions.ListSerfPartitions() {
-		if structs.IsDefaultPartition(name) {
+		if acl.IsDefaultPartition(name) {
 			continue // ignore
 		}
 		cluster, ok := s.gossipPartitions.GetSerfPartition(name)
@@ -420,7 +421,7 @@ func (s *Server) addEnterpriseStats(stats map[string]map[string]string) {
 	}
 
 	for _, name := range s.gossipPartitions.ListSerfPartitions() {
-		if structs.IsDefaultPartition(name) {
+		if acl.IsDefaultPartition(name) {
 			continue // already present as "serf_lan"
 		}
 		cluster, ok := s.gossipPartitions.GetSerfPartition(name)
@@ -432,10 +433,10 @@ func (s *Server) addEnterpriseStats(stats map[string]map[string]string) {
 }
 
 func serfMemberPartitionOrDefault(member serf.Member) string {
-	return structs.PartitionOrDefault(member.Tags["ap"])
+	return acl.PartitionOrDefault(member.Tags["ap"])
 }
 
-func getSerfMemberEnterpriseMeta(member serf.Member) *structs.EnterpriseMeta {
+func getSerfMemberEnterpriseMeta(member serf.Member) *acl.EnterpriseMeta {
 	return structs.NodeEnterpriseMetaInPartition(
 		serfMemberPartitionOrDefault(member),
 	)

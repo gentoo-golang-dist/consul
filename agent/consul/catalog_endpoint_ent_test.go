@@ -7,9 +7,10 @@ import (
 	"os"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -29,7 +30,7 @@ func upsertTestCoordinate(codec rpc.ClientCodec, secret, datacenter, name, parti
 	req := structs.CoordinateUpdateRequest{
 		Datacenter:     datacenter,
 		Node:           name,
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
 		Coord:          generateRandomCoordinate(),
 		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
@@ -115,7 +116,7 @@ func catalogDeregister(codec rpc.ClientCodec, secret, datacenter, node, partitio
 	req := structs.DeregisterRequest{
 		Datacenter:     datacenter,
 		Node:           node,
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
 		WriteRequest:   structs.WriteRequest{Token: secret},
 	}
 
@@ -382,7 +383,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 	var out struct{}
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &nodeRegistration, &out))
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	svcRegistered := t.Run("Register", func(t *testing.T) {
 		request := structs.RegisterRequest{
@@ -584,7 +585,7 @@ func TestCatalog_Register_Enterprise_ACLs(t *testing.T) {
 						Status:  "passing",
 						Type:    "ttl",
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						// can only define node checks in default partition
 						Namespace: "default",
 						Partition: partition,
@@ -661,7 +662,7 @@ func TestCatalog_Register_Enterprise_ACLs(t *testing.T) {
 						Service: "test-svc",
 						Port:    8080,
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: tc.svcNamespace,
 						Partition: partition,
 					},
@@ -692,7 +693,7 @@ func TestCatalog_Register_Enterprise_ACLs(t *testing.T) {
 						ServiceID:   "web",
 						ServiceName: "web",
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: partition,
 						Namespace: tc.svcNamespace,
 					},
@@ -796,7 +797,7 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 		req := structs.DCSpecificRequest{
 			Datacenter:   "dc1",
 			QueryOptions: structs.QueryOptions{Token: tc.token},
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: tc.reqPartition,
 				Namespace: tc.reqNamespace,
 			},
@@ -915,7 +916,7 @@ func TestCatalog_ServiceList_Enterprise_ACLs(t *testing.T) {
 		req := structs.DCSpecificRequest{
 			Datacenter:   "dc1",
 			QueryOptions: structs.QueryOptions{Token: tc.token},
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: tc.reqPartition,
 				Namespace: tc.reqNamespace,
 			},
@@ -1035,7 +1036,7 @@ func TestCatalog_ServiceNodes_Enterprise_ACLs(t *testing.T) {
 			Datacenter:   "dc1",
 			ServiceName:  "api",
 			QueryOptions: structs.QueryOptions{Token: tc.token},
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: tc.reqPartition,
 				Namespace: tc.reqNamespace,
 			},
@@ -1060,7 +1061,7 @@ func TestCatalog_ServiceNodes_Enterprise_ACLs(t *testing.T) {
 			if tc.connect {
 				expectedName = "api-sidecar-proxy"
 			}
-			expected := structs.NewServiceID(expectedName, &structs.EnterpriseMeta{
+			expected := structs.NewServiceID(expectedName, &acl.EnterpriseMeta{
 				Namespace: tc.reqNamespace,
 				Partition: tc.reqPartition,
 			})
@@ -1225,7 +1226,7 @@ func TestCatalog_NodeServices_Enterprise_ACLs(t *testing.T) {
 			Datacenter:   "dc1",
 			Node:         "test-node",
 			QueryOptions: structs.QueryOptions{Token: tc.token},
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: tc.reqPartition,
 				Namespace: tc.reqNamespace,
 			},
@@ -1387,7 +1388,7 @@ func TestCatalog_NodeServiceList_Enterprise_ACLs(t *testing.T) {
 			Datacenter:   "dc1",
 			Node:         "test-node",
 			QueryOptions: structs.QueryOptions{Token: tc.token},
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: tc.reqPartition,
 				Namespace: "bar", // namespace bar has service "web" only
 			},
@@ -1564,7 +1565,7 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 					CheckID:    "web-chk",
 					Datacenter: "dc1",
 					Node:       "test-node",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: partition,
 						Namespace: tc.svcNamespace,
 					},
@@ -1587,7 +1588,7 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 					ServiceID:  "web",
 					Datacenter: "dc1",
 					Node:       "test-node",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: partition,
 						Namespace: tc.svcNamespace,
 					},
@@ -1667,7 +1668,7 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 				req := structs.DeregisterRequest{
 					Datacenter:     "dc1",
 					Node:           "test-node",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
 					WriteRequest:   structs.WriteRequest{Token: tc.token},
 				}
 
@@ -1686,7 +1687,7 @@ func TestCatalog_Deregister_Enterprise_ACLs(t *testing.T) {
 					CheckID:        "test-node-chk",
 					Datacenter:     "dc1",
 					Node:           "test-node",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: partition},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
 					WriteRequest:   structs.WriteRequest{Token: tc.token},
 				}
 

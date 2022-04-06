@@ -20,7 +20,7 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 	obj := &structs.ACLPolicy{
 		ID:             "123e4567-e89b-12d3-a456-426614174abc",
 		Name:           "PoLiCyNaMe",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 	encodedID := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x4a, 0xbc}
 	return map[string]indexerTestCase{
@@ -38,7 +38,7 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "PolicyName",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"}},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"}},
 				expected: []byte("ap1\x00ns1\x00policyname\x00"),
 			},
 			write: indexValue{
@@ -58,7 +58,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 	obj := &structs.ACLToken{
 		AccessorID:     "123e4567-e89a-12d7-a456-426614174abc",
 		SecretID:       "123e4567-e89a-12d7-a456-426614174abd",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		Policies: []structs.ACLTokenPolicyLink{
 			{ID: policyID1}, {ID: policyID2},
 		},
@@ -80,7 +80,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          policyID1,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: append([]byte("ap1\x00ns1\x00"), encodedPID1...),
 			},
@@ -96,7 +96,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          roleID1,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: append([]byte("ap1\x00ns1\x00"), encodedRID1...),
 			},
@@ -112,8 +112,8 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 			read: indexValue{
 				source: AuthMethodQuery{
 					Value:             "test-Auth-Method",
-					EnterpriseMeta:    structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					AuthMethodEntMeta: structs.EnterpriseMeta{Namespace: "Ns2"},
+					EnterpriseMeta:    acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					AuthMethodEntMeta: acl.EnterpriseMeta{Namespace: "Ns2"},
 				},
 				expected: append(append([]byte("ap1\x00ns1\x00"), []byte("test-auth-method")...), []byte("\x00ns2\x00")...),
 			},
@@ -129,7 +129,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 			read: indexValue{
 				source: BoolQuery{
 					Value:          true,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: append([]byte("ap1\x00ns1\x00"), []byte{0x01}...),
 			},
@@ -145,7 +145,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 			read: indexValue{
 				source: &TimeQuery{
 					Value:          date,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: dateBytes,
 			},
@@ -158,7 +158,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 			read: indexValue{
 				source: &TimeQuery{
 					Value:          date,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: dateBytes,
 			},
@@ -175,7 +175,7 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 	obj := &structs.ACLRole{
 		ID:             "123e4567-e89a-12d7-a456-426614174abc",
 		Name:           "RoLe",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 		Policies: []structs.ACLRolePolicyLink{
 			{ID: policyID1}, {ID: policyID2},
 		},
@@ -198,7 +198,7 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "RoLe",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00role\x00"),
 			},
@@ -211,7 +211,7 @@ func testIndexerTableACLRoles() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          policyID1,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: append([]byte("ap1\x00ns1\x00"), encodedPID1...),
 			},
@@ -230,7 +230,7 @@ func testIndexerTableACLBindingRules() map[string]indexerTestCase {
 	obj := &structs.ACLBindingRule{
 		ID:             "123e4567-e89a-12d7-a456-426614174abc",
 		AuthMethod:     "BinDingRuLe",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 	encodedID := []byte{0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9a, 0x12, 0xd7, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x4a, 0xbc}
 
@@ -250,7 +250,7 @@ func testIndexerTableACLBindingRules() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "BinDingRuLe",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: []byte("ap1\x00ns1\x00bindingrule\x00"),
 			},
@@ -265,7 +265,7 @@ func testIndexerTableACLBindingRules() map[string]indexerTestCase {
 func testIndexerTableACLAuthMethods() map[string]indexerTestCase {
 	obj := &structs.ACLAuthMethod{
 		Name:           "ThEAuthMethod",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
 	encodedName := []byte{0x61, 0x70, 0x31, 0x0, 0x6e, 0x73, 0x31, 0x0, 0x74, 0x68, 0x65, 0x61, 0x75, 0x74, 0x68, 0x6d, 0x65, 0x74, 0x68, 0x6f, 0x64, 0x0}
 	return map[string]indexerTestCase{
@@ -273,7 +273,7 @@ func testIndexerTableACLAuthMethods() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          obj.Name,
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: encodedName,
 			},
@@ -327,7 +327,7 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Description:    "Allows reading all node information",
 			Rules:          `node_prefix "" { policy = "read" }`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		&structs.ACLPolicy{
 			ID:             testPolicyID_B,
@@ -335,7 +335,7 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Description:    "Allows reading all node information",
 			Rules:          `agent_prefix "" { policy = "read" }`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		&structs.ACLPolicy{
 			ID:             testPolicyID_C,
@@ -343,7 +343,7 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Description:    "Allows acl read",
 			Rules:          `acl = "read"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 		&structs.ACLPolicy{
 			ID:             testPolicyID_D,
@@ -351,7 +351,7 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Description:    "Allows acl write",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 		&structs.ACLPolicy{
 			ID:             testPolicyID_E,
@@ -359,7 +359,7 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Description:    "Allows kv read",
 			Rules:          `key_prefix "" { policy = "read" }`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 	}
 
@@ -375,17 +375,17 @@ func setupExtraEntAuthMethods(t *testing.T, s *Store) {
 		&structs.ACLAuthMethod{
 			Name:           "test",
 			Type:           "testing",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		&structs.ACLAuthMethod{
 			Name:           "test",
 			Type:           "testing",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 		&structs.ACLAuthMethod{
 			Name:           "test2",
 			Type:           "testing",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 	}
 	require.NoError(t, s.ACLAuthMethodBatchSet(2, methods))
@@ -404,7 +404,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 
 		err := s.ACLPolicySet(200, &policy)
@@ -422,7 +422,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLPolicySet(200, policy))
 
@@ -431,7 +431,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		err := s.ACLPolicySet(200, policy)
@@ -449,7 +449,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLPolicySet(200, &policy))
@@ -468,7 +468,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		require.Nil(t, rpolicy)
 
 		// use actual namespace - should be found
-		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, rpolicy)
 		require.Equal(t, testPolicyID_A, rpolicy.ID)
@@ -485,7 +485,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLPolicySet(200, policy))
@@ -495,7 +495,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		// This shouldn't error even with the same policy name because policy names
@@ -519,8 +519,8 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), aclPolicyMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), aclPolicyMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclPolicyMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclPolicyMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by id and name work for namespaced policies
@@ -534,7 +534,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLPolicySet(200, policy))
@@ -544,7 +544,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		// This shouldn't error even with the same policy name because policy names
@@ -552,9 +552,9 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		require.NoError(t, s.ACLPolicySet(300, policy))
 
 		// Delete from the foo namespace (should not delete the one in the default namespace)
-		require.NoError(t, s.ACLPolicyDeleteByName(400, "test-policy", &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.NoError(t, s.ACLPolicyDeleteByName(400, "test-policy", &acl.EnterpriseMeta{Namespace: "foo"}))
 		// ensure the policy is gone
-		_, rpolicy, err := s.ACLPolicyGetByName(nil, "test-policy", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rpolicy, err := s.ACLPolicyGetByName(nil, "test-policy", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, rpolicy)
 		// ensure we cannot get it by id either
@@ -562,7 +562,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, rpolicy)
 		// ensure the one in the default ns is still here
-		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", &structs.EnterpriseMeta{Namespace: "default"})
+		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.NotNil(t, rpolicy)
 		require.Equal(t, "default", rpolicy.Namespace)
@@ -570,7 +570,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		// delete by id in the default ns
 		require.NoError(t, s.ACLPolicyDeleteByID(500, testPolicyID_B, nil))
 		// ensure we cannot retrieve by name
-		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", &structs.EnterpriseMeta{Namespace: "default"})
+		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.Nil(t, rpolicy)
 		// ensure we cannot retrieve by id
@@ -590,7 +590,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLPolicySet(200, policy))
 
@@ -599,7 +599,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLPolicySet(201, policy))
 
@@ -608,7 +608,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy2",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLPolicySet(202, policy))
 
@@ -617,7 +617,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy-in-food",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "food"},
 		}
 		require.NoError(t, s.ACLPolicySet(203, policy))
 
@@ -626,7 +626,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			Name:           "test-policy2",
 			Rules:          `acl = "write"`,
 			Syntax:         acl.SyntaxCurrent,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLPolicySet(204, policy))
 
@@ -641,7 +641,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in the foo namespace
-		idx, policies, err = s.ACLPolicyList(nil, &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, policies, err = s.ACLPolicyList(nil, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
 		// this should NOT return the namespace from the "food" namespace
@@ -651,7 +651,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in all namespaces
-		idx, policies, err = s.ACLPolicyList(nil, &structs.EnterpriseMeta{Namespace: "*"})
+		idx, policies, err = s.ACLPolicyList(nil, &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(204), idx)
 		require.Len(t, policies, 6)
@@ -684,7 +684,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 
 		err := s.ACLRoleSet(200, role)
@@ -705,7 +705,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(200, role))
@@ -718,7 +718,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		err := s.ACLRoleSet(200, role)
@@ -739,7 +739,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(200, role))
@@ -758,7 +758,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		require.Nil(t, rrole)
 
 		// use actual namespace - should be found
-		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, rrole)
 		require.Equal(t, testRoleID_A, rrole.ID)
@@ -778,7 +778,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(200, role))
@@ -791,7 +791,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		// This shouldn't error because names must only be unique within a namespace
@@ -814,8 +814,8 @@ func TestACLRole_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), aclRoleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), aclRoleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclRoleMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclRoleMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by id and name work for namespaced roles
@@ -832,7 +832,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(200, role))
@@ -845,16 +845,16 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		// This shouldn't error because names must only be unique within a namespace
 		require.NoError(t, s.ACLRoleSet(300, role))
 
 		// Delete from the foo namespace (should not delete the one in the default namespace)
-		require.NoError(t, s.ACLRoleDeleteByName(400, "test-role", &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.NoError(t, s.ACLRoleDeleteByName(400, "test-role", &acl.EnterpriseMeta{Namespace: "foo"}))
 		// ensure the role is gone
-		_, rrole, err := s.ACLRoleGetByName(nil, "test-role", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rrole, err := s.ACLRoleGetByName(nil, "test-role", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, rrole)
 		// ensure we cannot get it by id either
@@ -862,7 +862,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, rrole)
 		// ensure the one in the default ns is still here
-		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", &structs.EnterpriseMeta{Namespace: "default"})
+		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.NotNil(t, rrole)
 		require.Equal(t, "default", rrole.Namespace)
@@ -870,7 +870,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		// delete by id in the default ns
 		require.NoError(t, s.ACLRoleDeleteByID(500, testRoleID_B, nil))
 		// ensure we cannot retrieve by name
-		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", &structs.EnterpriseMeta{Namespace: "default"})
+		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.Nil(t, rrole)
 		// ensure we cannot retrieve by id
@@ -893,7 +893,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(200, role))
@@ -906,7 +906,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		// This shouldn't error because names must only be unique within a namespace
@@ -920,7 +920,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(202, role))
@@ -933,7 +933,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "food",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "food"},
 		}
 
 		require.NoError(t, s.ACLRoleSet(203, role))
@@ -946,7 +946,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ServiceName: "foo",
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		// This shouldn't error because names must only be unique within a namespace
@@ -962,7 +962,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in the foo namespace
-		idx, roles, err = s.ACLRoleList(nil, "", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, roles, err = s.ACLRoleList(nil, "", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
 		// this should NOT include the role in the "food" namespace
@@ -972,7 +972,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in all namespaces
-		idx, roles, err = s.ACLRoleList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+		idx, roles, err = s.ACLRoleList(nil, "", &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(204), idx)
 		require.Len(t, roles, 5)
@@ -1001,7 +1001,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: structs.ACLPolicyGlobalManagementID,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		err := s.ACLRoleSet(200, role)
@@ -1016,7 +1016,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: structs.ACLPolicyGlobalManagementID,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		err = s.ACLRoleSet(200, role)
@@ -1037,7 +1037,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: testPolicyID_A,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLRoleSet(200, role))
 
@@ -1049,7 +1049,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: testPolicyID_A,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLRoleSet(201, role))
 
@@ -1061,7 +1061,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: testPolicyID_B,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLRoleSet(202, role))
 
@@ -1073,7 +1073,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: testPolicyID_C,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLRoleSet(203, role))
 
@@ -1085,7 +1085,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: testPolicyID_C,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLRoleSet(204, role))
 
@@ -1097,17 +1097,17 @@ func TestACLRole_Enterprise(t *testing.T) {
 					ID: testPolicyID_D,
 				},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLRoleSet(205, role))
 
 		// Should not be able to list by policy with wildcard
-		_, _, err := s.ACLRoleList(nil, testPolicyID_A, &structs.EnterpriseMeta{Namespace: "*"})
+		_, _, err := s.ACLRoleList(nil, testPolicyID_A, &acl.EnterpriseMeta{Namespace: "*"})
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 
 		// list the entries in the default namespace
-		idx, roles, err := s.ACLRoleList(nil, testPolicyID_C, &structs.EnterpriseMeta{Namespace: "default"})
+		idx, roles, err := s.ACLRoleList(nil, testPolicyID_C, &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(205), idx)
 		require.Len(t, roles, 2)
@@ -1116,7 +1116,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in the foo namespace
-		idx, roles, err = s.ACLRoleList(nil, testPolicyID_A, &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, roles, err = s.ACLRoleList(nil, testPolicyID_A, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
 		require.Len(t, roles, 2)
@@ -1137,7 +1137,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method := structs.ACLAuthMethod{
 			Name:           "test",
 			Type:           "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 
 		err := s.ACLAuthMethodSet(200, &method)
@@ -1153,7 +1153,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method := &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(200, method))
@@ -1164,7 +1164,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		require.Nil(t, rmethod)
 
 		// use actual namespace - should be found
-		_, rmethod, err = s.ACLAuthMethodGetByName(nil, "test-auth", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rmethod, err = s.ACLAuthMethodGetByName(nil, "test-auth", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, rmethod)
 		require.Equal(t, "test-auth", rmethod.Name)
@@ -1179,7 +1179,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method := &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(200, method))
@@ -1187,17 +1187,17 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method = &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(300, method))
 
-		idx, rmethod, err := s.ACLAuthMethodGetByName(nil, "test-auth", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, rmethod, err := s.ACLAuthMethodGetByName(nil, "test-auth", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, rmethod)
 		require.Equal(t, uint64(200), idx)
 
-		idx, rmethod, err = s.ACLAuthMethodGetByName(nil, "test-auth", &structs.EnterpriseMeta{Namespace: "default"})
+		idx, rmethod, err = s.ACLAuthMethodGetByName(nil, "test-auth", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.NotNil(t, rmethod)
 		require.Equal(t, uint64(300), idx)
@@ -1209,8 +1209,8 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), aclAuthMethodMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), aclAuthMethodMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclAuthMethodMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclAuthMethodMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by name works for namespaced auth methods
@@ -1222,7 +1222,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method := &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(200, method))
@@ -1230,19 +1230,19 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method = &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(300, method))
 
 		// Delete from the foo namespace (should not delete the one in the default namespace)
-		require.NoError(t, s.ACLAuthMethodDeleteByName(400, "test-auth", &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.NoError(t, s.ACLAuthMethodDeleteByName(400, "test-auth", &acl.EnterpriseMeta{Namespace: "foo"}))
 		// ensure the auth method is gone
-		_, rmethod, err := s.ACLAuthMethodGetByName(nil, "test-auth", &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rmethod, err := s.ACLAuthMethodGetByName(nil, "test-auth", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, rmethod)
 		// ensure the one in the default ns is still here
-		_, rmethod, err = s.ACLAuthMethodGetByName(nil, "test-auth", &structs.EnterpriseMeta{Namespace: "default"})
+		_, rmethod, err = s.ACLAuthMethodGetByName(nil, "test-auth", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.NotNil(t, rmethod)
 		require.Equal(t, "default", rmethod.Namespace)
@@ -1257,7 +1257,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method := &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(200, method))
@@ -1265,7 +1265,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method = &structs.ACLAuthMethod{
 			Name:           "test-auth",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(201, method))
@@ -1273,7 +1273,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method = &structs.ACLAuthMethod{
 			Name:           "test-auth2",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(202, method))
@@ -1281,7 +1281,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method = &structs.ACLAuthMethod{
 			Name:           "test-auth2",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(203, method))
@@ -1289,7 +1289,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		method = &structs.ACLAuthMethod{
 			Name:           "test-auth2",
 			Type:           "jwt",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "food"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "food"},
 		}
 
 		require.NoError(t, s.ACLAuthMethodSet(204, method))
@@ -1304,7 +1304,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in the foo namespace
-		idx, methods, err = s.ACLAuthMethodList(nil, &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, methods, err = s.ACLAuthMethodList(nil, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(202), idx)
 		// this should NOT return the auth method in namespace "food"
@@ -1314,7 +1314,7 @@ func TestACLAuthMethod_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in all namespaces
-		idx, methods, err = s.ACLAuthMethodList(nil, &structs.EnterpriseMeta{Namespace: "*"})
+		idx, methods, err = s.ACLAuthMethodList(nil, &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(204), idx)
 		require.Len(t, methods, 5)
@@ -1343,7 +1343,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 
 		err := s.ACLBindingRuleSet(200, rule)
@@ -1360,14 +1360,14 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
 
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		err := s.ACLBindingRuleSet(200, rule)
@@ -1384,7 +1384,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "default", Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "default", Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
@@ -1399,12 +1399,12 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		require.Equal(t, "default", rrule.EnterpriseMeta.Partition)
 
 		// use default namespace - shouldn't be found
-		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &structs.EnterpriseMeta{Namespace: "default"})
+		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.Nil(t, rrule)
 
 		// use actual namespace - should be found
-		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.NotNil(t, rrule)
 		require.Equal(t, testBindingRuleID_A, rrule.ID)
@@ -1421,7 +1421,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
@@ -1429,15 +1429,15 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_B,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(300, rule))
 
 		tx := s.db.Txn(false)
 		defer tx.Abort()
-		require.Equal(t, uint64(200), aclBindingRuleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "foo"}))
-		require.Equal(t, uint64(300), aclBindingRuleMaxIndex(tx, nil, &structs.EnterpriseMeta{Namespace: "default"}))
+		require.Equal(t, uint64(200), aclBindingRuleMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "foo"}))
+		require.Equal(t, uint64(300), aclBindingRuleMaxIndex(tx, nil, &acl.EnterpriseMeta{Namespace: "default"}))
 	})
 
 	// this test ensures deletions by id work for namespaced binding rules
@@ -1449,7 +1449,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
@@ -1457,7 +1457,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_B,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(300, rule))
@@ -1465,26 +1465,26 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_C,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(400, rule))
 
 		// Delete from the foo namespace (should not delete the one in the default namespace)
-		require.NoError(t, s.ACLBindingRuleDeleteByID(400, testBindingRuleID_A, &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.NoError(t, s.ACLBindingRuleDeleteByID(400, testBindingRuleID_A, &acl.EnterpriseMeta{Namespace: "foo"}))
 		// ensure the role is gone
-		_, rrule, err := s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rrule, err := s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, rrule)
 
 		// ensure all the rules are deleted when the linked auth method is deleted
-		require.NoError(t, s.ACLAuthMethodDeleteByName(500, "test", &structs.EnterpriseMeta{Namespace: "foo"}))
+		require.NoError(t, s.ACLAuthMethodDeleteByName(500, "test", &acl.EnterpriseMeta{Namespace: "foo"}))
 
 		// ensure all the rules is gone
-		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_B, &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_B, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, rrule)
-		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_C, &structs.EnterpriseMeta{Namespace: "foo"})
+		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_C, &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Nil(t, rrule)
 	})
@@ -1499,7 +1499,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
@@ -1507,7 +1507,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_B,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(300, rule))
@@ -1515,7 +1515,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_C,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(400, rule))
@@ -1530,7 +1530,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in the foo namespace
-		idx, rules, err = s.ACLBindingRuleList(nil, "", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, rules, err = s.ACLBindingRuleList(nil, "", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(300), idx)
 		require.Len(t, rules, 2)
@@ -1539,7 +1539,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in all namespaces
-		idx, rules, err = s.ACLBindingRuleList(nil, "", &structs.EnterpriseMeta{Namespace: "*"})
+		idx, rules, err = s.ACLBindingRuleList(nil, "", &acl.EnterpriseMeta{Namespace: "*"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(400), idx)
 		require.Len(t, rules, 3)
@@ -1563,7 +1563,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test2",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		err := s.ACLBindingRuleSet(200, rule)
@@ -1573,7 +1573,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test2",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		err = s.ACLBindingRuleSet(200, rule)
@@ -1589,7 +1589,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule := &structs.ACLBindingRule{
 			ID:             testBindingRuleID_A,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(200, rule))
@@ -1597,7 +1597,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_B,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(300, rule))
@@ -1605,18 +1605,18 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		rule = &structs.ACLBindingRule{
 			ID:             testBindingRuleID_C,
 			AuthMethod:     "test",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
 		require.NoError(t, s.ACLBindingRuleSet(400, rule))
 
 		// Should not be able to list by policy with wildcard
-		_, _, err := s.ACLBindingRuleList(nil, "test", &structs.EnterpriseMeta{Namespace: "*"})
+		_, _, err := s.ACLBindingRuleList(nil, "test", &acl.EnterpriseMeta{Namespace: "*"})
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot list binding rules by linked auth method with the wildcard namespace specifier")
 
 		// list the entries in the default namespace
-		idx, rules, err := s.ACLBindingRuleList(nil, "test", &structs.EnterpriseMeta{Namespace: "default"})
+		idx, rules, err := s.ACLBindingRuleList(nil, "test", &acl.EnterpriseMeta{Namespace: "default"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(400), idx)
 		require.Len(t, rules, 1)
@@ -1625,7 +1625,7 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		}
 
 		// list the entries in the foo namespace
-		idx, rules, err = s.ACLBindingRuleList(nil, "test", &structs.EnterpriseMeta{Namespace: "foo"})
+		idx, rules, err = s.ACLBindingRuleList(nil, "test", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.NoError(t, err)
 		require.Equal(t, uint64(300), idx)
 		require.Len(t, rules, 2)
@@ -1638,8 +1638,8 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 func TestACLToken_Enterprise(t *testing.T) {
 	t.Parallel()
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	wildcardMeta := *structs.WildcardEnterpriseMetaInDefaultPartition()
 
@@ -2209,8 +2209,8 @@ func testEntACLStateStorePartition(t *testing.T) *Store {
 func TestACLToken_Enterprise_partition(t *testing.T) {
 	t.Parallel()
 
-	fooMeta := structs.EnterpriseMeta{Partition: "team-foo"}
-	barMeta := structs.EnterpriseMeta{Partition: "team-bar"}
+	fooMeta := acl.EnterpriseMeta{Partition: "team-foo"}
+	barMeta := acl.EnterpriseMeta{Partition: "team-bar"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	wildcardMeta := *structs.WildcardEnterpriseMetaInDefaultPartition()
 	wildcardMeta.Partition = "team-foo"
@@ -2425,12 +2425,12 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			{
 				Name:           "A",
 				Type:           "test",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"},
 			},
 			{
 				Name:           "B",
 				Type:           "test",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"},
 			},
 			{
 				Name:           "A-def",
@@ -2585,7 +2585,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests listing tokens by an authmethod within a namespace
 		t.Run("authmethod-foo", func(t *testing.T) {
 			t.Parallel()
-			meta := structs.EnterpriseMeta{
+			meta := acl.EnterpriseMeta{
 				Partition: "team-foo",
 				Namespace: "foo",
 			}
@@ -2615,8 +2615,8 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// Note that we still will not allow using a wildcard for the authmethods ent meta
 		t.Run("method-wildcard", func(t *testing.T) {
 			t.Parallel()
-			authmeta := structs.EnterpriseMeta{Partition: "team-foo", Namespace: "foo"}
-			meta := structs.EnterpriseMeta{Partition: "team-foo", Namespace: "*"}
+			authmeta := acl.EnterpriseMeta{Partition: "team-foo", Namespace: "foo"}
+			meta := acl.EnterpriseMeta{Partition: "team-foo", Namespace: "*"}
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &authmeta, &meta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)

@@ -23,7 +23,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				Name: "web",
 				UpstreamConfig: &UpstreamConfiguration{
 					Defaults: &UpstreamConfig{
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 						},
 						Protocol: "http2",
@@ -35,14 +35,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"normalize: empty config entry partition or upstream config partitions are normalized to the default": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: "",
 							},
 							Protocol: "grpc",
@@ -68,14 +68,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"normalize: upstream config partitions are normalized to the config entry's partition": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: "",
 							},
 							Protocol: "grpc",
@@ -86,7 +86,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 			expected: &ServiceConfigEntry{
 				Name: "web",
 				Kind: ServiceDefaults,
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 					Namespace: acl.DefaultNamespaceName,
 				},
@@ -94,7 +94,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: "other",
 								Namespace: acl.DefaultNamespaceName,
 							},
@@ -107,14 +107,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"default partition can have upstream configs in that partition": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 							},
 							Protocol: "grpc",
@@ -126,14 +126,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"default partition can have upstream configs in other partitions": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: "other",
 							},
 							Protocol: "grpc",
@@ -145,14 +145,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"named partition can have upstream configs in that partition": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: "other",
 							},
 							Protocol: "grpc",
@@ -164,14 +164,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"named partition can have upstream configs in other partitions": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: "random",
 							},
 							Protocol: "grpc",
@@ -186,7 +186,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 				Name: "web",
 				UpstreamConfig: &UpstreamConfiguration{
 					Defaults: &UpstreamConfig{
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "other",
 						},
 						Protocol: "http2",
@@ -226,7 +226,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"normalize: empty upstream config namespace defaults to entry namespace": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
@@ -241,7 +241,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 			expected: &ServiceConfigEntry{
 				Name: "web",
 				Kind: ServiceDefaults,
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 					Namespace: "other",
 				},
@@ -249,7 +249,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: "other",
 							},
@@ -263,14 +263,14 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 		"normalize: upstream config namespace and entry namespace can differ": {
 			entry: &ServiceConfigEntry{
 				Name: "web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "other",
 				},
 				UpstreamConfig: &UpstreamConfiguration{
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Namespace: "custom",
 							},
 							Protocol: "grpc",
@@ -281,7 +281,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 			expected: &ServiceConfigEntry{
 				Name: "web",
 				Kind: ServiceDefaults,
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 					Namespace: "other",
 				},
@@ -289,7 +289,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: "custom",
 							},
@@ -307,7 +307,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					Overrides: []*UpstreamConfig{
 						{
 							Name:           "random",
-							EnterpriseMeta: EnterpriseMeta{Namespace: "LoWeRcAse"},
+							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "LoWeRcAse"},
 							Protocol:       "grpc",
 						},
 					},
@@ -321,7 +321,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					Overrides: []*UpstreamConfig{
 						{
 							Name: "random",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: "lowercase",
 							},
@@ -339,7 +339,7 @@ func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 					Overrides: []*UpstreamConfig{
 						{
 							Name:           "random",
-							EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
+							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 							Protocol:       "grpc",
 						},
 					},
@@ -370,14 +370,14 @@ func TestConfigEntryQuery_CacheKey_NamespacedServices(t *testing.T) {
 		Kind:           ServiceDefaults,
 		Name:           "web",
 		Datacenter:     "dc1",
-		EnterpriseMeta: EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
 
 	barWeb := ConfigEntryQuery{
 		Kind:           ServiceDefaults,
 		Name:           "web",
 		Datacenter:     "dc1",
-		EnterpriseMeta: EnterpriseMeta{Namespace: "bar"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 	}
 
 	fooWebInfo := fooWeb.CacheInfo()
@@ -490,7 +490,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "web",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Namespace: "frontend",
 									Partition: "west",
 								},
@@ -506,7 +506,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "mysql",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Namespace: "ops",
 									Partition: "central",
 								},
@@ -579,7 +579,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 						CertFile:       "/etc/payments/cert.pem",
 						KeyFile:        "/etc/payments/tls.key",
 						SNI:            "mydomain",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "finance"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "finance"},
 					},
 					{
 						Name:     "*",
@@ -668,36 +668,36 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			expect: &ServiceIntentionsConfigEntry{
 				Kind:           "service-intentions",
 				Name:           "web",
-				EnterpriseMeta: EnterpriseMeta{Namespace: "bizdev"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bizdev"},
 				Sources: []*SourceIntention{
 					{
 						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "default"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 						Action:         "deny",
 						Type:           "consul",
 						Description:    "foo desc",
 					},
 					{
 						Name:           "bar",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "search"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "search"},
 						Action:         "allow",
 						Description:    "bar desc",
 					},
 					{
 						Name:           "gir",
-						EnterpriseMeta: EnterpriseMeta{Namespace: ""},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: ""},
 						Action:         "allow",
 						Description:    "gir desc",
 					},
 					{
 						Name:           "*",
-						EnterpriseMeta: EnterpriseMeta{Namespace: ""},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: ""},
 						Action:         "deny",
 						Description:    "wild desc",
 					},
 					{
 						Name:           "*",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 						Action:         "allow",
 						Description:    "double wild desc",
 					},
@@ -727,7 +727,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			expect: &ServiceIntentionsConfigEntry{
 				Kind:           "service-intentions",
 				Name:           "*",
-				EnterpriseMeta: EnterpriseMeta{Namespace: "bizdev"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bizdev"},
 				Sources: []*SourceIntention{
 					{
 						Name:   "foo",
@@ -759,7 +759,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			expect: &ServiceIntentionsConfigEntry{
 				Kind:           "service-intentions",
 				Name:           "*",
-				EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 				Sources: []*SourceIntention{
 					{
 						Name:   "foo",
@@ -815,7 +815,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 						},
 					},
 				},
-				EnterpriseMeta: EnterpriseMeta{Partition: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"},
 			},
 		},
 		{

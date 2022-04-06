@@ -88,7 +88,7 @@ func genVerifyResolvedConfigWatch_Enterprise(expectedService string, expectedNam
 	}
 }
 
-func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedDatacenter string, entMeta structs.EnterpriseMeta, connect bool) verifyWatchRequest {
+func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedDatacenter string, entMeta acl.EnterpriseMeta, connect bool) verifyWatchRequest {
 	return func(t testing.TB, cacheType string, request cache.Request) {
 		require.Equal(t, expectedCacheType, cacheType)
 
@@ -128,7 +128,7 @@ func genVerifyConfigEntryWatch_Enterprise(expectedKind, expectedName, expectedNa
 	}
 }
 
-func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedDatacenter string, entMeta structs.EnterpriseMeta, connect bool) verifyWatchRequest {
+func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedDatacenter string, entMeta acl.EnterpriseMeta, connect bool) verifyWatchRequest {
 	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedDatacenter, entMeta, connect)
 }
 
@@ -166,7 +166,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			Kind:           structs.ServiceKindConnectProxy,
 			ID:             "web-sidecar-proxy",
 			Service:        "web-sidecar-proxy",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			Address:        "10.0.1.1",
 			Port:           443,
 			Proxy: structs.ConnectProxyConfig{
@@ -384,7 +384,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 								Namespace:  "bar",
 								Datacenter: "dc2",
 							},
-							EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 						}),
 					},
 					Err: nil,
@@ -425,9 +425,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 		}
 
-		barMeta := structs.EnterpriseMeta{Partition: "default", Namespace: "bar"}
-		westMeta := structs.EnterpriseMeta{Partition: "west", Namespace: "default"}
-		eastMeta := structs.EnterpriseMeta{Partition: "east", Namespace: "default"}
+		barMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "bar"}
+		westMeta := acl.EnterpriseMeta{Partition: "west", Namespace: "default"}
+		eastMeta := acl.EnterpriseMeta{Partition: "east", Namespace: "default"}
 
 		stage1 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
@@ -748,7 +748,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 							CorrelationID: intentionUpstreamsID,
 							Result: &structs.IndexedServiceList{
 								Services: structs.ServiceList{
-									structs.NewServiceName("db", &structs.EnterpriseMeta{
+									structs.NewServiceName("db", &acl.EnterpriseMeta{
 										Partition: "ap1",
 										Namespace: "default",
 									}),
@@ -760,7 +760,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.True(t, snap.Valid(), "should still be valid")
 
-						dbAp1 := structs.NewServiceName("db", &structs.EnterpriseMeta{
+						dbAp1 := structs.NewServiceName("db", &acl.EnterpriseMeta{
 							Partition: "ap1",
 							Namespace: "default",
 						})
@@ -828,7 +828,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 											ID:      "db-sidecar-proxy",
 											Service: "db-sidecar-proxy",
 											Address: "10.10.10.10",
-											EnterpriseMeta: structs.EnterpriseMeta{
+											EnterpriseMeta: acl.EnterpriseMeta{
 												Partition: "ap1",
 											},
 											TaggedAddresses: map[string]structs.ServiceAddress{
@@ -853,7 +853,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 											Kind:    structs.ServiceKindConnectProxy,
 											ID:      "db-sidecar-proxy2",
 											Service: "db-sidecar-proxy",
-											EnterpriseMeta: structs.EnterpriseMeta{
+											EnterpriseMeta: acl.EnterpriseMeta{
 												Partition: "ap1",
 											},
 											Proxy: structs.ConnectProxyConfig{
@@ -887,7 +887,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 										ID:      "db-sidecar-proxy",
 										Service: "db-sidecar-proxy",
 										Address: "10.10.10.10",
-										EnterpriseMeta: structs.EnterpriseMeta{
+										EnterpriseMeta: acl.EnterpriseMeta{
 											Partition: "ap1",
 										},
 										TaggedAddresses: map[string]structs.ServiceAddress{
@@ -912,7 +912,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 										Kind:    structs.ServiceKindConnectProxy,
 										ID:      "db-sidecar-proxy2",
 										Service: "db-sidecar-proxy",
-										EnterpriseMeta: structs.EnterpriseMeta{
+										EnterpriseMeta: acl.EnterpriseMeta{
 											Partition: "ap1",
 										},
 										Proxy: structs.ConnectProxyConfig{
@@ -955,7 +955,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 								Chain: discoverychain.TestCompileConfigEntries(t, "db", "default", "ap1", "dc1", "trustdomain.consul", nil, &structs.ServiceResolverConfigEntry{
 									Kind: structs.ServiceResolver,
 									Name: "db",
-									EnterpriseMeta: structs.EnterpriseMeta{
+									EnterpriseMeta: acl.EnterpriseMeta{
 										Partition: "ap1",
 									},
 									Redirect: &structs.ServiceResolverRedirect{
@@ -1089,9 +1089,9 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 		}
 	}
 
-	fooMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Partition: "ap1", Namespace: "bar"}
-	bazMeta := structs.EnterpriseMeta{Partition: "ap2", Namespace: "baz"}
+	fooMeta := acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Partition: "ap1", Namespace: "bar"}
+	bazMeta := acl.EnterpriseMeta{Partition: "ap2", Namespace: "baz"}
 
 	fooDB := structs.NewServiceName("db", &fooMeta)
 	barDB := structs.NewServiceName("db", &barMeta)

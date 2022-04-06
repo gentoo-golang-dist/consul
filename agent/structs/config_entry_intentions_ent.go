@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/consul/agent/dns"
 )
 
-func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *EnterpriseMeta) error {
+func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *acl.EnterpriseMeta) error {
 	var (
 		ns           = entMeta.NamespaceOrEmpty()
 		srcPartition = entMeta.PartitionOrDefault()

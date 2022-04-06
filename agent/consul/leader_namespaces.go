@@ -74,7 +74,7 @@ func (s *Server) initLeaderNamespaces() error {
 	// Namespaces for non-default partitions are initialized elsewhere.
 	_, ns, err := s.fsm.State().NamespaceRead(nil, state.Query{
 		Value:          pbnamespace.DefaultName,
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: acl.DefaultPartitionName},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: acl.DefaultPartitionName},
 	})
 	if err != nil {
 		return fmt.Errorf("failed to lookup the builtin %q namespace: %v", pbnamespace.DefaultName, err)
@@ -437,7 +437,7 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 
 // removeNamespaceAndData returns true if the the contents of the namespace and
 // the namespace itself was deleted.
-func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) bool {
+func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) bool {
 	// The primary datacenter can delete whatever it likes within any namespace
 	// (global or non-global) while secondary datacenters need to wait until
 	// the deletes are replicated to them through existing mechanisms.
@@ -615,7 +615,7 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 		}
 
 		for _, ns := range namespaces {
-			entMeta := structs.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
+			entMeta := acl.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
 			_ = s.removeNamespaceAndData(ctx, raftLimiter, entMeta)
 		}
 	}
@@ -674,7 +674,7 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 
 	// Clean up namespaces
 	for _, ns := range namespaces {
-		entMeta := structs.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
+		entMeta := acl.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
 		if !s.removeNamespaceAndData(ctx, limiter, entMeta) {
 			canDelete = false
 		}
@@ -686,7 +686,7 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete partitioned nodes only after anything that might reference them in a namespace is gone
-	if err := s.deleteAllNodesInPartition(ctx, limiter, structs.EnterpriseMeta{Partition: partition}); err != nil {
+	if err := s.deleteAllNodesInPartition(ctx, limiter, acl.EnterpriseMeta{Partition: partition}); err != nil {
 		partitionLogger.Error("Failed to remove Nodes for partition", "error", err)
 		canDelete = false
 	}
@@ -725,7 +725,7 @@ func (s *Server) sendNamespaceDeletionCompletion(name string, partition string) 
 	}
 }
 
-func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, global bool) (bool, error) {
+func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta, global bool) (bool, error) {
 	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", nil, &entMeta)
 	if err != nil {
 		return false, err
@@ -770,7 +770,7 @@ func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rat
 	}
 }
 
-func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, global bool) (bool, error) {
+func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta, global bool) (bool, error) {
 	_, policies, err := s.fsm.State().ACLPolicyList(nil, &entMeta)
 	if err != nil {
 		return false, err
@@ -809,7 +809,7 @@ func (s *Server) deleteAllACLPoliciesInNamespace(ctx context.Context, limiter *r
 	}
 }
 
-func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta, global bool) (bool, error) {
+func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta, global bool) (bool, error) {
 	_, roles, err := s.fsm.State().ACLRoleList(nil, "", &entMeta)
 	if err != nil {
 		return false, err
@@ -848,7 +848,7 @@ func (s *Server) deleteAllACLRolesInNamespace(ctx context.Context, limiter *rate
 	}
 }
 
-func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	_, rules, err := s.fsm.State().ACLBindingRuleList(nil, "", &entMeta)
 	if err != nil {
 		return err
@@ -884,7 +884,7 @@ func (s *Server) deleteAllACLBindingRulesInNamespace(ctx context.Context, limite
 	}
 }
 
-func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	_, methods, err := s.fsm.State().ACLAuthMethodList(nil, &entMeta)
 	if err != nil {
 		return err
@@ -921,7 +921,7 @@ func (s *Server) deleteAllACLAuthMethodsInNamespace(ctx context.Context, limiter
 	}
 }
 
-func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	kvBatchSizeBytes := 256 * 1024
 
@@ -975,7 +975,7 @@ func (s *Server) deleteAllKVSInNamespace(ctx context.Context, limiter *rate.Limi
 	return nil
 }
 
-func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	// Same as ACL batch size
 	sessionBatchDeleteSize := 4096
 
@@ -1028,7 +1028,7 @@ func (s *Server) deleteAllSessionsInNamespace(ctx context.Context, limiter *rate
 	return nil
 }
 
-func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	_, entries, err := s.fsm.State().ConfigEntries(nil, &entMeta)
 	if err != nil {
 		return err
@@ -1058,7 +1058,7 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 	return merr
 }
 
-func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	nodeBatchSizeBytes := 256 * 1024
 
@@ -1113,7 +1113,7 @@ func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Li
 	return nil
 }
 
-func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	serviceBatchSizeBytes := 256 * 1024
 
@@ -1166,7 +1166,7 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 	return nil
 }
 
-func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta structs.EnterpriseMeta) error {
+func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
 	// Same as ACL batch upsert size
 	checkBatchSizeBytes := 256 * 1024
 

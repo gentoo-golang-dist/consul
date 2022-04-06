@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/eventlogger"
 
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/acl"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/consul"
@@ -62,13 +63,13 @@ type enterpriseAgent struct {
 }
 
 // fillAgentServiceEnterpriseMeta adds the Namespace to the API response
-func fillAgentServiceEnterpriseMeta(as *api.AgentService, entMeta *structs.EnterpriseMeta) {
+func fillAgentServiceEnterpriseMeta(as *api.AgentService, entMeta *acl.EnterpriseMeta) {
 	as.Namespace = entMeta.NamespaceOrDefault()
 	as.Partition = entMeta.PartitionOrDefault()
 }
 
 // fillHealtchCheckEnterpriseMeta adds the Namespace to the API response
-func fillHealthCheckEnterpriseMeta(hc *api.HealthCheck, entMeta *structs.EnterpriseMeta) {
+func fillHealthCheckEnterpriseMeta(hc *api.HealthCheck, entMeta *acl.EnterpriseMeta) {
 	hc.Namespace = entMeta.NamespaceOrDefault()
 	hc.Partition = entMeta.PartitionOrDefault()
 }
@@ -462,8 +463,8 @@ func (a *Agent) reloadLicense(conf *config.RuntimeConfig) error {
 	return a.startLicenseSync()
 }
 
-func (a *Agent) AgentEnterpriseMeta() *structs.EnterpriseMeta {
-	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(a.config.Partition))
+func (a *Agent) AgentEnterpriseMeta() *acl.EnterpriseMeta {
+	return structs.NodeEnterpriseMetaInPartition(acl.PartitionOrDefault(a.config.Partition))
 }
 
 func (a *Agent) ListSerfPartitions() ([]string, error) {

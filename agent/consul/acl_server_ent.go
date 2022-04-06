@@ -22,7 +22,7 @@ var (
 	ACLBootstrapMSPDisabledError = errors.New(ACLBootstrapMSPDisabledErrorMsg)
 )
 
-func (s *Server) ResolveEnterpriseNamespace(entMeta *structs.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
+func (s *Server) ResolveEnterpriseNamespace(entMeta *acl.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {
 	name := entMeta.NamespaceOrDefault()
 	q := state.Query{Value: name, EnterpriseMeta: *entMeta}
 

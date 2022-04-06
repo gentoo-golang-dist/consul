@@ -6,6 +6,7 @@ package proxycfg
 import (
 	"github.com/mitchellh/go-testing-interface"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -26,7 +27,7 @@ func TestConfigSnapshot_Partitions(
 
 	dbConfigEntry := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Partition: "zip",
 			Namespace: "bar",
 		},
@@ -37,7 +38,7 @@ func TestConfigSnapshot_Partitions(
 	}
 	cacheConfigEntry := &structs.ServiceConfigEntry{
 		Kind: structs.ServiceDefaults,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Partition: "zap",
 			Namespace: "foo",
 		},
@@ -187,7 +188,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 		dbChain = discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", nil,
 			&structs.ServiceConfigEntry{
 				Kind: structs.ServiceDefaults,
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "bar",
 				},
@@ -240,7 +241,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 	return testConfigSnapshotFixture(t, &structs.NodeService{
 		Kind:           structs.ServiceKindConnectProxy,
 		Service:        "web-sidecar-proxy",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		Address:        "0.0.0.0",
 		Port:           9999,
 		Proxy: structs.ConnectProxyConfig{

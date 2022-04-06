@@ -5,14 +5,17 @@ package authmethod
 
 import (
 	"context"
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
 )
 
 type fakeValidator struct {
 	name    string
-	entMeta structs.EnterpriseMeta
+	entMeta acl.EnterpriseMeta
 }
 
 func newFakeValidator(method *structs.ACLAuthMethod) fakeValidator {
@@ -77,7 +80,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "default",
 						Namespace: "default",
 					},
@@ -87,7 +90,7 @@ func TestEntCache_Partitions(t *testing.T) {
 			target: structs.ACLAuthMethod{
 				Name: "my-method",
 				Type: "kubernetes",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -101,7 +104,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "default",
 						Namespace: "default",
 					},
@@ -111,7 +114,7 @@ func TestEntCache_Partitions(t *testing.T) {
 			target: structs.ACLAuthMethod{
 				Name: "my-method",
 				Type: "kubernetes",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "not-default",
 					Namespace: "default",
 				},
@@ -125,7 +128,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "default",
 						Namespace: "default",
 					},
@@ -135,7 +138,7 @@ func TestEntCache_Partitions(t *testing.T) {
 			target: structs.ACLAuthMethod{
 				Name: "my-method",
 				Type: "kubernetes",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "not-default",
 				},
@@ -149,7 +152,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "default",
 						Namespace: "default",
 					},
@@ -159,7 +162,7 @@ func TestEntCache_Partitions(t *testing.T) {
 			target: structs.ACLAuthMethod{
 				Name: "my-other-method",
 				Type: "kubernetes",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},
@@ -175,7 +178,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "default",
 						Namespace: "default",
 					},
@@ -184,7 +187,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "not-default",
 						Namespace: "default",
 					},
@@ -193,7 +196,7 @@ func TestEntCache_Partitions(t *testing.T) {
 				{
 					Name: "my-method",
 					Type: "kubernetes",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "default",
 						Namespace: "not-default",
 					},
@@ -203,7 +206,7 @@ func TestEntCache_Partitions(t *testing.T) {
 			target: structs.ACLAuthMethod{
 				Name: "my-method",
 				Type: "kubernetes",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default",
 					Namespace: "default",
 				},

@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -35,7 +36,7 @@ func TestKVS_Apply_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Apply a key to a custom namespace
 	arg := structs.KVSRequest{
@@ -142,7 +143,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	// Try a write to default ns, where our token is valid
 	arg := structs.KVSRequest{
@@ -236,7 +237,7 @@ func TestKVS_Get_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 	insertTestNamespaces(t, s1, "")
-	entMeta := structs.EnterpriseMeta{
+	entMeta := acl.EnterpriseMeta{
 		Namespace: "foo",
 	}
 
@@ -300,7 +301,7 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 	insertTestNamespaces(t, s1, "")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	entries := []structs.DirEntry{
@@ -347,7 +348,7 @@ func TestKVSEndpoint_List_Namespaced(t *testing.T) {
 	getR := structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var allEntries structs.IndexedDirEntries
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &allEntries); err != nil {
@@ -442,7 +443,7 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 	insertTestNamespaces(t, s1, "")
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	entries := []structs.DirEntry{
@@ -489,7 +490,7 @@ func TestKVSEndpoint_KeyList_Namespaced(t *testing.T) {
 	getR := structs.KeyListRequest{
 		Datacenter:     "dc1",
 		Prefix:         "",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var allEntries structs.IndexedKeyList
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.ListKeys", &getR, &allEntries); err != nil {
@@ -584,7 +585,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	kvArg := structs.KVSRequest{
 		Datacenter: "dc1",
@@ -735,7 +736,7 @@ namespace "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	kvArg := structs.KVSRequest{
 		Datacenter: "dc1",
@@ -898,7 +899,7 @@ func TestKVS_Apply_LockDelay_Namespaced(t *testing.T) {
 	validID := session.ID
 
 	// Create session and key with same ID/key in different ns
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	session.EnterpriseMeta = fooMeta
 	d.EnterpriseMeta = fooMeta
 
@@ -994,7 +995,7 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	t.Run("Apply", func(t *testing.T) {
 		request := structs.KVSRequest{
@@ -1076,7 +1077,7 @@ func TestKVS_Apply_Partitioned(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: "east"}
+	fooMeta := acl.EnterpriseMeta{Partition: "east"}
 
 	// Apply a key to a custom partition
 	arg := structs.KVSRequest{
@@ -1185,7 +1186,7 @@ partition "default" {
 		t.Fatalf("err: %v", err)
 	}
 
-	fooMeta := structs.EnterpriseMeta{Partition: "east"}
+	fooMeta := acl.EnterpriseMeta{Partition: "east"}
 
 	// Try a write to default ns, where our token is valid
 	arg := structs.KVSRequest{
@@ -1280,7 +1281,7 @@ func TestKVS_Get_Partitioned(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 	insertTestPartitions(t, s1)
 
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	eastMeta := acl.EnterpriseMeta{Partition: "east"}
 	arg := structs.KVSRequest{
 		Datacenter: "dc1",
 		Op:         api.KVSet,
@@ -1341,7 +1342,7 @@ func TestKVSEndpoint_List_Partitioned(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 	insertTestPartitions(t, s1)
 
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	eastMeta := acl.EnterpriseMeta{Partition: "east"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	entries := []structs.DirEntry{
@@ -1388,7 +1389,7 @@ func TestKVSEndpoint_List_Partitioned(t *testing.T) {
 	getR := structs.KeyRequest{
 		Datacenter:     "dc1",
 		Key:            "",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var defaultEntries structs.IndexedDirEntries
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.List", &getR, &defaultEntries); err != nil {
@@ -1483,7 +1484,7 @@ func TestKVSEndpoint_KeyList_Partitioned(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1")
 	insertTestPartitions(t, s1)
 
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	eastMeta := acl.EnterpriseMeta{Partition: "east"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 
 	entries := []structs.DirEntry{
@@ -1530,7 +1531,7 @@ func TestKVSEndpoint_KeyList_Partitioned(t *testing.T) {
 	getR := structs.KeyListRequest{
 		Datacenter:     "dc1",
 		Prefix:         "",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var defaultEntries structs.IndexedKeyList
 	if err := msgpackrpc.CallWithCodec(codec, "KVS.ListKeys", &getR, &defaultEntries); err != nil {
@@ -1621,7 +1622,7 @@ partition "east" {
 	}
 }
 `
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	eastMeta := acl.EnterpriseMeta{Partition: "east"}
 	token, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, "root", "dc1", testAPRule, &eastMeta)
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -1767,7 +1768,7 @@ func TestKVS_Apply_LockDelay_Partitioned(t *testing.T) {
 	validID := session.ID
 
 	// Create session and key with same ID/key in different ns
-	westMeta := structs.EnterpriseMeta{Partition: "west"}
+	westMeta := acl.EnterpriseMeta{Partition: "west"}
 	session.EnterpriseMeta = westMeta
 	d.EnterpriseMeta = westMeta
 
@@ -1835,7 +1836,7 @@ partition "east" {
 }
 `
 
-	eastMeta := structs.EnterpriseMeta{Partition: "east"}
+	eastMeta := acl.EnterpriseMeta{Partition: "east"}
 	eastToken, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, initialManagementToken, "dc1", testAPRule, &eastMeta)
 	require.NoError(t, err)
 

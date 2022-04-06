@@ -6,10 +6,12 @@ package agent
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/testrpc"
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
@@ -50,7 +52,7 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 				Service:        "db",
 				Address:        "198.18.1.3",
 				Port:           54321,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 
@@ -158,9 +160,9 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 				Service:        "db",
 				Address:        "198.18.1.3",
 				Port:           54321,
-				EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha", Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha", Namespace: "foo"},
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "alpha"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
 		}
 
 		var out struct{}
@@ -250,7 +252,7 @@ func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 				Service:        "db",
 				Address:        "198.18.1.3",
 				Port:           54321,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
 		}
 

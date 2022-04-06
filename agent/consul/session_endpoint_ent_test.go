@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
+
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -44,7 +45,7 @@ func TestSession_ApplyGet_Namespaced(t *testing.T) {
 	}
 
 	// Register node and service checks to attach to session
-	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	entMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	svcReq := structs.RegisterRequest{
 		Datacenter: "dc1",
 		Node:       "foo",
@@ -137,7 +138,7 @@ func TestSession_DeleteApply_Namespaced(t *testing.T) {
 	// Just add a node
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "foo", Address: "127.0.0.1"})
 
-	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	entMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	arg := structs.SessionRequest{
 		Datacenter: "dc1",
 		Op:         structs.SessionCreate,
@@ -211,8 +212,8 @@ func TestSession_List_Namespaced(t *testing.T) {
 
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "bar", Address: "127.0.0.1"})
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
-	barMeta := structs.EnterpriseMeta{Namespace: "bar"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
+	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
 
 	ids := []string{}
 	for i := 0; i < 5; i++ {
@@ -266,7 +267,7 @@ func TestSession_List_Namespaced(t *testing.T) {
 	// List all sessions across all namespaces
 	allReq := structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "Session.List", &allReq, &sessions); err != nil {
 		t.Fatalf("err: %v", err)
@@ -313,7 +314,7 @@ func TestSession_Renew_Namespaced(t *testing.T) {
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "bar", Address: "127.0.0.1"})
 
 	ids := []string{}
-	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	entMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	for i := 0; i < 3; i++ {
 		arg := structs.SessionRequest{
 			Datacenter: "dc1",
@@ -391,7 +392,7 @@ func TestSession_Renew_Namespaced(t *testing.T) {
 
 	allReq := structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 	}
 	var all structs.IndexedSessions
 	if err := msgpackrpc.CallWithCodec(codec, "Session.List", &allReq, &all); err != nil {
@@ -437,7 +438,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 	s1.fsm.State().EnsureNode(1, &structs.Node{Node: "bar", Address: "127.0.0.1"})
 
 	ids := []string{}
-	entMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	entMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	for i := 0; i < 10; i++ {
 		arg := structs.SessionRequest{
 			Datacenter: "dc1",
@@ -489,7 +490,7 @@ func TestSession_NodeSessions_Namespaced(t *testing.T) {
 	req = structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           "bar",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "Session.NodeSessions", &req, &sessions); err != nil {
 		t.Fatalf("err: %v", err)
@@ -568,7 +569,7 @@ namespace "foo" {
 		Session: structs.Session{
 			Node: "foo",
 			Name: "my-session",
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "foo",
 			},
 		},
@@ -657,7 +658,7 @@ namespace "foo" {
 	}
 
 	var fooID string
-	arg.Session.EnterpriseMeta = structs.EnterpriseMeta{Namespace: "foo"}
+	arg.Session.EnterpriseMeta = acl.EnterpriseMeta{Namespace: "foo"}
 	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &fooID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -666,7 +667,7 @@ namespace "foo" {
 	getR := structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
 		SessionID:      fooID,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
 	}
 	{
@@ -688,7 +689,7 @@ namespace "foo" {
 	//  Session and node list operations with wildcard namespace should only return session in foo ns
 	listR := structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 		QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
 	}
 	{
@@ -709,7 +710,7 @@ namespace "foo" {
 	nodeR := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           "foo",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 		QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
 	}
 	{
@@ -771,14 +772,14 @@ namespace "foo" {
 		Session: structs.Session{
 			Node:           "foo",
 			Name:           "my-session",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		WriteRequest: structs.WriteRequest{Token: "root"},
 	}
 
 	// Create a session in foo ns
 	var fooID string
-	arg.Session.EnterpriseMeta = structs.EnterpriseMeta{Namespace: "foo"}
+	arg.Session.EnterpriseMeta = acl.EnterpriseMeta{Namespace: "foo"}
 	if err := msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &fooID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -838,7 +839,7 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	fooMeta := structs.EnterpriseMeta{Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 
 	var sessionID string
 

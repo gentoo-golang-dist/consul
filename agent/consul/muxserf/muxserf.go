@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 )
 
 // Transport handles doing the primary listening for multiplexed gossip
@@ -168,7 +168,7 @@ func (t *Transport) ListSerfPartitions() []string {
 }
 
 func (t *Transport) GetSerfPartition(name string) (*serf.Serf, bool) {
-	name = structs.PartitionOrDefault(name)
+	name = acl.PartitionOrDefault(name)
 
 	t.serfMapLock.Lock()
 	defer t.serfMapLock.Unlock()
@@ -180,7 +180,7 @@ func (t *Transport) GetSerfPartition(name string) (*serf.Serf, bool) {
 }
 
 func (t *Transport) serfForPartition(name string) *serfPartition {
-	name = structs.PartitionOrDefault(name)
+	name = acl.PartitionOrDefault(name)
 
 	t.serfMapLock.Lock()
 	defer t.serfMapLock.Unlock()
@@ -201,9 +201,9 @@ func (t *Transport) RemoveSerfPartition(name string) error {
 		return errAlreadyShutdown
 	}
 
-	name = structs.PartitionOrDefault(name)
+	name = acl.PartitionOrDefault(name)
 
-	if structs.IsDefaultPartition(name) {
+	if acl.IsDefaultPartition(name) {
 		return fmt.Errorf("serf partition %q cannot be removed", name)
 	}
 
@@ -234,7 +234,7 @@ func (t *Transport) AddSerfPartition(
 	t.serfMapLock.Lock()
 	defer t.serfMapLock.Unlock()
 
-	name = structs.PartitionOrDefault(name)
+	name = acl.PartitionOrDefault(name)
 
 	// Ensure this doesn't blow away an existing partition.
 	if _, ok := t.serfMap[name]; ok {
@@ -315,7 +315,7 @@ func (t *partitionTransport) Shutdown() error {
 }
 
 func PartitionToGossipLabel(partition string) string {
-	if structs.IsDefaultPartition(partition) {
+	if acl.IsDefaultPartition(partition) {
 		return ""
 	}
 	return partition

@@ -9,6 +9,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -74,11 +75,11 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 		}
 		b.String(strings.ToLower(n))
 		return b.Bytes(), nil
-	case *structs.EnterpriseMeta:
+	case *acl.EnterpriseMeta:
 		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		return b.Bytes(), nil
-	case structs.EnterpriseMeta:
+	case acl.EnterpriseMeta:
 		b.String(n.PartitionOrDefault())
 		b.String(n.NamespaceOrDefault())
 		return b.Bytes(), nil
@@ -185,7 +186,7 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 	return nil
 }
 
-func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *structs.EnterpriseMeta) (memdb.ResultIterator, error) {
+func getAllConfigEntriesWithTxn(tx ReadTxn, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
 	// TODO: accept non-pointer value
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
@@ -204,7 +205,7 @@ func getAllConfigEntriesByKindWithTxn(tx ReadTxn, kind string) (memdb.ResultIter
 func getConfigEntryKindsWithTxn(
 	tx ReadTxn,
 	kind string,
-	entMeta *structs.EnterpriseMeta,
+	entMeta *acl.EnterpriseMeta,
 ) (memdb.ResultIterator, error) {
 	// TODO: accept non-pointer value
 	if entMeta == nil {
@@ -214,7 +215,7 @@ func getConfigEntryKindsWithTxn(
 	return tx.Get(tableConfigEntries, indexKind, q)
 }
 
-func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *structs.EnterpriseMeta) structs.Intentions {
+func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *acl.EnterpriseMeta) structs.Intentions {
 	ns := entMeta.NamespaceOrDefault()
 	nsWild := ns == structs.WildcardSpecifier
 	ap := entMeta.PartitionOrDefault()
@@ -262,7 +263,7 @@ func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (ui
 			continue
 		}
 
-		entMeta := structs.EnterpriseMeta{Partition: part.Name}
+		entMeta := acl.EnterpriseMeta{Partition: part.Name}
 		_, raw, err := configEntryTxn(tx, ws, structs.ExportedServices, part.Name, &entMeta)
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed to get service exports for partition %q: %v", part.Name, err)

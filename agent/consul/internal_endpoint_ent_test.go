@@ -11,9 +11,10 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -72,9 +73,9 @@ func TestInternal_InferNamespace(t *testing.T) {
 		require.Len(t, nodeMap["test-node"].Services, 3)
 
 		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
 		}
 
 		var actual []structs.ServiceID
@@ -105,9 +106,9 @@ func TestInternal_InferNamespace(t *testing.T) {
 		require.Len(t, testNode.Services, 3)
 
 		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
 		}
 
 		var actual []structs.ServiceID
@@ -131,9 +132,9 @@ func TestInternal_InferNamespace(t *testing.T) {
 		require.Len(t, reply.Nodes, 3)
 
 		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
 		}
 
 		var actual []structs.ServiceID
@@ -169,7 +170,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 	t.Run("no name", func(t *testing.T) {
 		req := structs.ServiceSpecificRequest{
 			ServiceName:    "",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 
@@ -181,7 +182,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 	t.Run("no partition", func(t *testing.T) {
 		req := structs.ServiceSpecificRequest{
 			ServiceName:    "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: ""},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: ""},
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 
@@ -193,7 +194,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 	t.Run("unauthenticated", func(t *testing.T) {
 		req := structs.ServiceSpecificRequest{
 			ServiceName:    "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 			QueryOptions:   structs.QueryOptions{Token: ""},
 		}
 
@@ -217,7 +218,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 
 		req := structs.ServiceSpecificRequest{
 			ServiceName:    "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 			QueryOptions:   structs.QueryOptions{Token: defaultToken.SecretID},
 		}
 
@@ -251,7 +252,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 							},
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Namespace: "default", Partition: "ap2"},
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default", Partition: "ap2"},
 				},
 				{
 					Name: "default",
@@ -276,7 +277,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 							},
 						},
 					},
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "default"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "default"},
 				},
 			}
 
@@ -294,7 +295,7 @@ func TestInternal_ExportingPartitions(t *testing.T) {
 
 		req := structs.ServiceSpecificRequest{
 			ServiceName:    "api",
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "ap1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 			QueryOptions:   structs.QueryOptions{Token: token.SecretID},
 		}
 		var reply structs.IndexedPartitionNames
@@ -330,7 +331,7 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 	t.Run("node-dump", func(t *testing.T) {
 		req := structs.DCSpecificRequest{
 			Datacenter:     "dc1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 			QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
 		}
 
@@ -359,9 +360,9 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 		require.Len(t, nodeMap["test-node"].Services, 3)
 
 		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
 		}
 
 		var actual []structs.ServiceID
@@ -376,7 +377,7 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 		req := structs.NodeSpecificRequest{
 			Datacenter:     "dc1",
 			Node:           "test-node",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 			QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
 		}
 
@@ -394,9 +395,9 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 		require.Len(t, testNode.Services, 3)
 
 		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
 		}
 
 		var actual []structs.ServiceID
@@ -410,7 +411,7 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 	t.Run("service-dump", func(t *testing.T) {
 		req := structs.ServiceDumpRequest{
 			Datacenter:     "dc1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "*"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 			QueryOptions:   structs.QueryOptions{Token: fooToken.SecretID},
 		}
 
@@ -422,9 +423,9 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 		require.Len(t, reply.Nodes, 3)
 
 		expected := []structs.ServiceID{
-			structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api", &structs.EnterpriseMeta{Namespace: "foo"}),
-			structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api", &acl.EnterpriseMeta{Namespace: "foo"}),
+			structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"}),
 		}
 
 		var actual []structs.ServiceID

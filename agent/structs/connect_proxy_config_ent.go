@@ -5,18 +5,18 @@ package structs
 
 import "github.com/hashicorp/consul/acl"
 
-func (us *Upstream) GetEnterpriseMeta() *EnterpriseMeta {
+func (us *Upstream) GetEnterpriseMeta() *acl.EnterpriseMeta {
 	if us == nil {
 		return DefaultEnterpriseMetaInDefaultPartition()
 	}
-	entMeta := NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace)
+	entMeta := acl.NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace)
 	return &entMeta
 }
 
 func (us *Upstream) DestinationID() ServiceID {
 	return ServiceID{
 		ID:             us.DestinationName,
-		EnterpriseMeta: NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace),
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace),
 	}
 }
 
@@ -25,8 +25,8 @@ func (us *Upstream) enterpriseStringPrefix() string {
 		return ""
 	}
 
-	ap := PartitionOrDefault(us.DestinationPartition)
-	ns := NamespaceOrDefault(us.DestinationNamespace)
+	ap := acl.PartitionOrDefault(us.DestinationPartition)
+	ns := acl.NamespaceOrDefault(us.DestinationNamespace)
 
 	if ap == acl.DefaultPartitionName && ns == acl.DefaultNamespaceName {
 		return ""

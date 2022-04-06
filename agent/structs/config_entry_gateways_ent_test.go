@@ -11,8 +11,8 @@ import (
 
 func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
-	customMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "custom"}
-	otherMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "other"}
+	customMeta := acl.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "custom"}
+	otherMeta := acl.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "other"}
 
 	cases := map[string]configEntryTestcase{
 		// ===== PARTITIONS =====
@@ -20,7 +20,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 				},
 				Listeners: []IngressListener{
@@ -30,7 +30,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: "",
 								},
 							},
@@ -61,7 +61,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				Listeners: []IngressListener{
@@ -71,7 +71,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: "",
 								},
 							},
@@ -82,7 +82,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			expected: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 					Namespace: acl.DefaultNamespaceName,
 				},
@@ -93,7 +93,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: "other",
 									Namespace: acl.DefaultNamespaceName,
 								},
@@ -108,7 +108,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 					Namespace: acl.DefaultNamespaceName,
 				},
@@ -119,7 +119,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: acl.DefaultPartitionName,
 									Namespace: acl.DefaultNamespaceName,
 								},
@@ -133,7 +133,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 					Namespace: acl.DefaultNamespaceName,
 				},
@@ -144,7 +144,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: "other",
 									Namespace: acl.DefaultNamespaceName,
 								},
@@ -158,7 +158,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 					Namespace: acl.DefaultNamespaceName,
 				},
@@ -169,7 +169,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: "other",
 									Namespace: acl.DefaultNamespaceName,
 								},
@@ -183,7 +183,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 			entry: &IngressGatewayConfigEntry{
 				Kind: "ingress-gateway",
 				Name: "ingress-web",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 					Namespace: acl.DefaultNamespaceName,
 				},
@@ -194,7 +194,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: "random",
 									Namespace: acl.DefaultNamespaceName,
 								},
@@ -324,7 +324,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name:           "foo",
-								EnterpriseMeta: EnterpriseMeta{Namespace: "LoWeRcAse"},
+								EnterpriseMeta: acl.EnterpriseMeta{Namespace: "LoWeRcAse"},
 							},
 						},
 					},
@@ -340,7 +340,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name: "foo",
-								EnterpriseMeta: EnterpriseMeta{
+								EnterpriseMeta: acl.EnterpriseMeta{
 									Partition: acl.DefaultPartitionName,
 									Namespace: "lowercase",
 								},
@@ -363,7 +363,7 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 						Services: []IngressService{
 							{
 								Name:           "db",
-								EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
+								EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 							},
 						},
 					},
@@ -378,8 +378,8 @@ func TestEnterprise_IngressGatewayConfigEntry(t *testing.T) {
 
 func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
-	customMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "custom"}
-	otherMeta := EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "other"}
+	customMeta := acl.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "custom"}
+	otherMeta := acl.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "other"}
 
 	cases := map[string]configEntryTestcase{
 		// ===== PARTITIONS =====
@@ -387,13 +387,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "",
 						},
 					},
@@ -415,13 +415,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "",
 						},
 					},
@@ -430,14 +430,14 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			expected: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 					Namespace: acl.DefaultNamespaceName,
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 							Namespace: acl.DefaultNamespaceName,
 						},
@@ -449,13 +449,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 						},
 					},
@@ -466,13 +466,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 						},
 					},
@@ -484,13 +484,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 						},
 					},
@@ -501,13 +501,13 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 			entry: &TerminatingGatewayConfigEntry{
 				Kind: "terminating-gateway",
 				Name: "terminating-gw",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "random",
 						},
 					},
@@ -595,7 +595,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 							Namespace: "LoWeRcAse",
 						},
@@ -608,7 +608,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Services: []LinkedService{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 							Namespace: "lowercase",
 						},
@@ -625,7 +625,7 @@ func TestEnterprise_TerminatingGatewayConfigEntry(t *testing.T) {
 				Services: []LinkedService{
 					{
 						Name:           "foo",
-						EnterpriseMeta: EnterpriseMeta{Namespace: "*"},
+						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "*"},
 					},
 					{
 						Name: "foo",

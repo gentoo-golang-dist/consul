@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
@@ -1796,7 +1797,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 	cases := []struct {
 		TestName     string
 		Input        string
-		EntMeta      *structs.EnterpriseMeta
+		EntMeta      *acl.EnterpriseMeta
 		ExpectedAP   string
 		ExpectedNS   string
 		ExpectedName string
@@ -1805,7 +1806,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "single name",
 			Input:        "foo",
-			EntMeta:      &structs.EnterpriseMeta{},
+			EntMeta:      &acl.EnterpriseMeta{},
 			ExpectedAP:   "",
 			ExpectedNS:   "",
 			ExpectedName: "foo",
@@ -1813,7 +1814,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "namespace and name",
 			Input:        "foo/bar",
-			EntMeta:      &structs.EnterpriseMeta{},
+			EntMeta:      &acl.EnterpriseMeta{},
 			ExpectedAP:   "",
 			ExpectedNS:   "foo",
 			ExpectedName: "bar",
@@ -1821,7 +1822,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "partition, namespace, and name",
 			Input:        "foo/bar/baz",
-			EntMeta:      &structs.EnterpriseMeta{},
+			EntMeta:      &acl.EnterpriseMeta{},
 			ExpectedAP:   "foo",
 			ExpectedNS:   "bar",
 			ExpectedName: "baz",
@@ -1829,7 +1830,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "infer AP and NS from EntMeta",
 			Input:        "foo",
-			EntMeta:      &structs.EnterpriseMeta{Partition: "part1", Namespace: "ns1"},
+			EntMeta:      &acl.EnterpriseMeta{Partition: "part1", Namespace: "ns1"},
 			ExpectedAP:   "part1",
 			ExpectedNS:   "ns1",
 			ExpectedName: "foo",
@@ -1837,7 +1838,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "infer AP from EntMeta",
 			Input:        "blah/foo",
-			EntMeta:      &structs.EnterpriseMeta{Partition: "part1"},
+			EntMeta:      &acl.EnterpriseMeta{Partition: "part1"},
 			ExpectedAP:   "part1",
 			ExpectedNS:   "blah",
 			ExpectedName: "foo",
@@ -1845,7 +1846,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "ignore EntMeta if input declares ns",
 			Input:        "foo/bar",
-			EntMeta:      &structs.EnterpriseMeta{Partition: "part1", Namespace: "default"},
+			EntMeta:      &acl.EnterpriseMeta{Partition: "part1", Namespace: "default"},
 			ExpectedAP:   "part1",
 			ExpectedNS:   "foo",
 			ExpectedName: "bar",
@@ -1853,7 +1854,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName:     "ignore EntMeta if input declares ap and ns",
 			Input:        "blah/foo/bar",
-			EntMeta:      &structs.EnterpriseMeta{Partition: "part1", Namespace: "default"},
+			EntMeta:      &acl.EnterpriseMeta{Partition: "part1", Namespace: "default"},
 			ExpectedAP:   "blah",
 			ExpectedNS:   "foo",
 			ExpectedName: "bar",
@@ -1861,7 +1862,7 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		{
 			TestName: "invalid input",
 			Input:    "uhoh/blah/foo/bar",
-			EntMeta:  &structs.EnterpriseMeta{Partition: "part1", Namespace: "default"},
+			EntMeta:  &acl.EnterpriseMeta{Partition: "part1", Namespace: "default"},
 			Err:      true,
 		},
 	}

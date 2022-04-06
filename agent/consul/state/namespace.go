@@ -10,7 +10,7 @@ import (
 	"github.com/golang/protobuf/proto"
 	memdb "github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
@@ -242,7 +242,7 @@ func (s *Store) NamespaceBatchDelete(idx uint64, req *pbnamespace.NamespaceRaftD
 	defer tx.Abort()
 
 	for _, name := range req.Names {
-		q := Query{Value: name, EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition}}
+		q := Query{Value: name, EnterpriseMeta: acl.EnterpriseMeta{Partition: req.Partition}}
 		if err := namespaceDeleteTxn(tx, idx, q); err != nil {
 			return err
 		}
@@ -278,7 +278,7 @@ func (s *Store) NamespaceDeletionStatusUpdate(idx uint64, req *pbnamespace.Names
 
 // namespaceWriteTxn is the inner method used to create or update a single Namespace in the store.
 func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allowMissingPolicyAndRoleIDs bool) error {
-	q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Partition: ns.PartitionOrDefault()}}
+	q := Query{Value: ns.Name, EnterpriseMeta: acl.EnterpriseMeta{Partition: ns.PartitionOrDefault()}}
 	existingRaw, err := tx.First(tableNamespace, indexID, q)
 	if err != nil {
 		return fmt.Errorf("failed namespace lookup: %v", err)
@@ -321,7 +321,7 @@ func namespaceWriteTxn(tx WriteTxn, idx uint64, ns *pbnamespace.Namespace, allow
 
 	if !ns.IsActive() {
 		// ensure we are tracking deletion progress
-		q := Query{Value: ns.Name, EnterpriseMeta: structs.EnterpriseMeta{Partition: ns.Partition}}
+		q := Query{Value: ns.Name, EnterpriseMeta: acl.EnterpriseMeta{Partition: ns.Partition}}
 		_, existingStatus, err := namespaceDeletionStatusTxn(tx, nil, q)
 		if err != nil {
 			return err
@@ -438,7 +438,7 @@ func namespaceDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet, q Query) (uint64,
 func namespaceDeletionStatusUpdateTxn(tx WriteTxn, idx uint64, req *pbnamespace.NamespaceRaftDeletionStatusUpdate) error {
 	_, existing, err := namespaceDeletionStatusTxn(tx, nil, Query{
 		Value:          req.Name,
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: req.Partition},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: req.Partition},
 	})
 	if err != nil {
 		return err
@@ -531,7 +531,7 @@ func namespaceDeleteTxn(tx WriteTxn, idx uint64, q Query) error {
 	return nil
 }
 
-func validateNamespaceExistenceInPartition(tx ReadTxn, entMeta structs.EnterpriseMeta, restore bool) error {
+func validateNamespaceExistenceInPartition(tx ReadTxn, entMeta acl.EnterpriseMeta, restore bool) error {
 
 	// In case partition is non default and namespace is default we still need to check to that the partition exist.
 	if entMeta.NamespaceOrDefault() == pbnamespace.DefaultName && entMeta.PartitionOrDefault() == pbnamespace.DefaultName {
@@ -604,7 +604,7 @@ func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissin
 				return "", err
 			}
 
-			if policy != nil && structs.EqualPartitions(ns.Partition, policy.PartitionOrDefault()) {
+			if policy != nil && acl.EqualPartitions(ns.Partition, policy.PartitionOrDefault()) {
 				return policy.Name, nil
 			}
 
@@ -625,7 +625,7 @@ func resolveNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace, allowMissin
 				return "", err
 			}
 
-			if role != nil && structs.EqualPartitions(ns.Partition, role.PartitionOrDefault()) {
+			if role != nil && acl.EqualPartitions(ns.Partition, role.PartitionOrDefault()) {
 				return role.Name, nil
 			}
 
@@ -655,7 +655,7 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 			return "", err
 		}
 
-		if policy != nil && structs.EqualPartitions(ns.Partition, policy.PartitionOrDefault()) {
+		if policy != nil && acl.EqualPartitions(ns.Partition, policy.PartitionOrDefault()) {
 			return policy.Name, nil
 		}
 
@@ -672,7 +672,7 @@ func fixupNamespaceACLLinks(tx ReadTxn, ns *pbnamespace.Namespace) (*pbnamespace
 			return "", err
 		}
 
-		if role != nil && structs.EqualPartitions(ns.Partition, role.PartitionOrDefault()) {
+		if role != nil && acl.EqualPartitions(ns.Partition, role.PartitionOrDefault()) {
 			return role.Name, nil
 		}
 

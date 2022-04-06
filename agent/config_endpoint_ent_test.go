@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbpartition"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -54,14 +55,14 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "bar",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 		{
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "baz",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 		{
@@ -72,14 +73,14 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 				Sources: []*structs.SourceIntention{
 					{
 						Name: "bar",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "", // normalize to default partition
 						},
 						Action: structs.IntentionActionAllow,
 					},
 					{
 						Name: "baz",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "part2",
 						},
 						Action: structs.IntentionActionAllow,
@@ -95,20 +96,20 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 				Sources: []*structs.SourceIntention{
 					{
 						Name: "bar",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "", // normalize to partition part1
 						},
 						Action: structs.IntentionActionAllow,
 					},
 					{
 						Name: "baz",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "part2",
 						},
 						Action: structs.IntentionActionAllow,
 					},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part1",
 				},
 			},
@@ -187,7 +188,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			{
 				Name: "bar",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default", // normalized to default
 					Namespace: "default",
 				},
@@ -197,7 +198,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			{
 				Name: "baz",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part2",
 					Namespace: "default",
 				},
@@ -222,7 +223,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			{
 				Name: "bar",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part1", // normalized to part1
 					Namespace: "default",
 				},
@@ -232,7 +233,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			{
 				Name: "baz",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part2",
 					Namespace: "default",
 				},
@@ -256,7 +257,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			{
 				Name: "bar",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part1", // normalized to part1
 					Namespace: "default",
 				},
@@ -266,7 +267,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 			{
 				Name: "baz",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part2",
 					Namespace: "default",
 				},
@@ -312,14 +313,14 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "bar",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 		{
 			Datacenter: "dc1",
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "baz",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 		{
@@ -330,14 +331,14 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 				Sources: []*structs.SourceIntention{
 					{
 						Name: "bar",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "", // normalize to default partition
 						},
 						Action: structs.IntentionActionAllow,
 					},
 					{
 						Name: "baz",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "part2",
 						},
 						Action: structs.IntentionActionAllow,
@@ -353,20 +354,20 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 				Sources: []*structs.SourceIntention{
 					{
 						Name: "bar",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "", // normalize to partition part1
 						},
 						Action: structs.IntentionActionAllow,
 					},
 					{
 						Name: "baz",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "part2",
 						},
 						Action: structs.IntentionActionAllow,
 					},
 				},
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part1",
 				},
 			},
@@ -408,7 +409,7 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 		args := structs.ConfigEntryQuery{
 			Kind:           structs.ServiceDefaults,
 			Datacenter:     "dc1",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 		}
 		var out structs.IndexedConfigEntries
 		require.NoError(t, a.RPC("ConfigEntry.List", &args, &out))
@@ -490,7 +491,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 			Entry: &structs.ServiceConfigEntry{
 				Name:           "bar",
 				Protocol:       "http",
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 		{
@@ -501,14 +502,14 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 				Sources: []*structs.SourceIntention{
 					{
 						Name: "bar",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "", // normalize to default partition
 						},
 						Action: structs.IntentionActionAllow,
 					},
 					{
 						Name: "baz",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "part2",
 						},
 						Action: structs.IntentionActionAllow,
@@ -609,7 +610,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 			{
 				Name: "bar",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part1", // normalized to part1
 					Namespace: "default",
 				},
@@ -619,7 +620,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 			{
 				Name: "baz",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part2",
 					Namespace: "default",
 				},
@@ -644,7 +645,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 			{
 				Name: "bar",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "default", // normalized to default
 					Namespace: "default",
 				},
@@ -654,7 +655,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 			{
 				Name: "baz",
 				Type: "consul",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "part2",
 					Namespace: "default",
 				},

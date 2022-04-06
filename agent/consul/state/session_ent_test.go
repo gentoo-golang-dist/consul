@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -33,7 +34,7 @@ func TestStateStore_SessionCreate_DefaultNamespace(t *testing.T) {
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "dne"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "dne"},
 	}
 	err := s.SessionCreate(2, sess)
 	if err == nil || !strings.Contains(err.Error(), "failed inserting session") {
@@ -88,7 +89,7 @@ func TestStateStore_SessionCreateGet_Namespaced(t *testing.T) {
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product"},
 	}
 	err = s.SessionCreate(2, sess)
 	if err != nil {
@@ -96,7 +97,7 @@ func TestStateStore_SessionCreateGet_Namespaced(t *testing.T) {
 	}
 
 	// Retrieve the session again
-	idx, session, err := s.SessionGet(nil, sess.ID, &structs.EnterpriseMeta{Namespace: "product"})
+	idx, session, err := s.SessionGet(nil, sess.ID, &acl.EnterpriseMeta{Namespace: "product"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -113,7 +114,7 @@ func TestStateStore_SessionCreateGet_Namespaced(t *testing.T) {
 			CreateIndex: 2,
 			ModifyIndex: 2,
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName},
 	}
 	assert.Equal(t, session, expect)
 }
@@ -130,7 +131,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 	}, false)
 	require.NoError(t, err)
 
-	prodMeta := structs.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName}
+	prodMeta := acl.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName}
 
 	// SessionGet returns nil if the session doesn't exist
 	ws := memdb.NewWatchSet()
@@ -277,7 +278,7 @@ func TestStateStore_SessionList_SingleNamespace(t *testing.T) {
 
 	// Listing when no sessions exist returns nil
 	ws := memdb.NewWatchSet()
-	idx, res, err := s.SessionList(ws, &structs.EnterpriseMeta{Namespace: "product"})
+	idx, res, err := s.SessionList(ws, &acl.EnterpriseMeta{Namespace: "product"})
 	if idx != 0 || res != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, res, err)
 	}
@@ -287,7 +288,7 @@ func TestStateStore_SessionList_SingleNamespace(t *testing.T) {
 	testRegisterNode(t, s, 2, "node2")
 	testRegisterNode(t, s, 3, "node3")
 
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 
 	// Create some sessions in the state store
 	sessions := structs.Sessions{
@@ -374,13 +375,13 @@ func TestStateStore_SessionList_AllNamespaces(t *testing.T) {
 			ID:             testUUID(),
 			Node:           "node1",
 			Behavior:       structs.SessionKeysDelete,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamA"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamA"},
 		},
 		&structs.Session{
 			ID:             testUUID(),
 			Node:           "node2",
 			Behavior:       structs.SessionKeysRelease,
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "teamB"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "teamB"},
 		},
 		&structs.Session{
 			ID:       testUUID(),
@@ -395,7 +396,7 @@ func TestStateStore_SessionList_AllNamespaces(t *testing.T) {
 	}
 
 	// List out all of the sessions within all namespaces
-	idx, sessionList, err := s.SessionList(nil, &structs.EnterpriseMeta{Namespace: "*"})
+	idx, sessionList, err := s.SessionList(nil, &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -419,7 +420,7 @@ func TestStateStore_NodeSessions_SingleNamespace(t *testing.T) {
 	}
 
 	// Create custom namespaces before associating new sessions
-	entMeta := structs.EnterpriseMeta{Namespace: "ops"}
+	entMeta := acl.EnterpriseMeta{Namespace: "ops"}
 	err := s.NamespaceWrite(3, &pbnamespace.Namespace{
 		Name: entMeta.Namespace,
 	}, false)
@@ -428,7 +429,7 @@ func TestStateStore_NodeSessions_SingleNamespace(t *testing.T) {
 	// Listing sessions with no results returns nil
 	ws := memdb.NewWatchSet()
 
-	idx, res, err := s.NodeSessions(ws, "node1", &structs.EnterpriseMeta{Namespace: "empty"})
+	idx, res, err := s.NodeSessions(ws, "node1", &acl.EnterpriseMeta{Namespace: "empty"})
 	if idx != 0 || res != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, res, err)
 	}
@@ -512,7 +513,7 @@ func TestStateStore_NodeSessions_AllNamespaces(t *testing.T) {
 	// Listing sessions with no results returns nil
 	ws := memdb.NewWatchSet()
 
-	idx, res, err := s.NodeSessions(ws, "node1", &structs.EnterpriseMeta{Namespace: "empty"})
+	idx, res, err := s.NodeSessions(ws, "node1", &acl.EnterpriseMeta{Namespace: "empty"})
 	if idx != 0 || res != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, res, err)
 	}
@@ -520,8 +521,8 @@ func TestStateStore_NodeSessions_AllNamespaces(t *testing.T) {
 	// Create the nodes
 	testRegisterNode(t, s, 1, "node1")
 
-	entMetaTeamA := structs.EnterpriseMeta{Namespace: "teamA"}
-	entMetaTeamB := structs.EnterpriseMeta{Namespace: "teamB"}
+	entMetaTeamA := acl.EnterpriseMeta{Namespace: "teamA"}
+	entMetaTeamB := acl.EnterpriseMeta{Namespace: "teamB"}
 
 	// Register some sessions with the nodes
 	sessions1 := structs.Sessions{
@@ -563,7 +564,7 @@ func TestStateStore_NodeSessions_AllNamespaces(t *testing.T) {
 	}
 
 	// Query all of the sessions within all namespaces
-	_, res, err = s.NodeSessions(nil, "node1", &structs.EnterpriseMeta{Namespace: "*"})
+	_, res, err = s.NodeSessions(nil, "node1", &acl.EnterpriseMeta{Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -588,7 +589,7 @@ func TestStateStore_SessionDestroy_Namespaced(t *testing.T) {
 	testRegisterNode(t, s, 1, "node1")
 
 	// Register a new session
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
@@ -646,7 +647,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 
 	// Create some sessions in the state store.
 	session1 := testUUID()
-	entMeta := structs.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName}
+	entMeta := acl.EnterpriseMeta{Namespace: "product", Partition: pbpartition.DefaultName}
 	sessions := structs.Sessions{
 		&structs.Session{
 			ID:             session1,
@@ -805,7 +806,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -851,7 +852,7 @@ func TestStateStore_SessionChecks_Namespaced(t *testing.T) {
 	require.NoError(t, err)
 
 	// Set up our test node with a node check
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	if err := s.EnsureNode(12, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -921,7 +922,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	}, false)
 	require.NoError(t, err)
 	// Set up our test node.
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	if err := s.EnsureNode(11, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1046,7 +1047,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 	require.NoError(t, err)
 
 	// Set up our test node with a node check
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	if err := s.EnsureNode(12, &structs.Node{Node: "foo", Address: "127.0.0.1"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1171,7 +1172,7 @@ func TestStateStore_Session_Invalidate_Critical_NodeCheck_Namespaced(t *testing.
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -1247,7 +1248,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Namespaced(t *testi
 	}
 
 	// Create session in different namespace
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:   testUUID(),
 		Node: "foo",
@@ -1328,7 +1329,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 	}
 
 	// Create session in different namespace
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:   testUUID(),
 		Node: "foo",
@@ -1420,7 +1421,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 	}
 
 	// Create session in different namespace
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:   testUUID(),
 		Node: "foo",
@@ -1491,7 +1492,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -1585,7 +1586,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -1674,7 +1675,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Namespaced(t *testin
 	testRegisterService(t, s, 2, "foo", "redis")
 
 	// Should not be able to attach a session outside of the default namespace to a prepared query
-	entMeta := structs.EnterpriseMeta{Namespace: "product"}
+	entMeta := acl.EnterpriseMeta{Namespace: "product"}
 	badSession := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -1764,7 +1765,7 @@ func TestStateStore_SessionCreate_DefaultPartition(t *testing.T) {
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "dne"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "dne"},
 	}
 	err = s.SessionCreate(2, sess)
 	require.Errorf(t, err, "failed inserting session")
@@ -1817,7 +1818,7 @@ func TestStateStore_SessionCreateGet_Partitioned(t *testing.T) {
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "product"},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "product"},
 	}
 	err = s.SessionCreate(2, sess)
 	if err != nil {
@@ -1825,7 +1826,7 @@ func TestStateStore_SessionCreateGet_Partitioned(t *testing.T) {
 	}
 
 	// Retrieve the session again
-	idx, session, err := s.SessionGet(nil, sess.ID, &structs.EnterpriseMeta{Partition: "product"})
+	idx, session, err := s.SessionGet(nil, sess.ID, &acl.EnterpriseMeta{Partition: "product"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1842,7 +1843,7 @@ func TestStateStore_SessionCreateGet_Partitioned(t *testing.T) {
 			CreateIndex: 2,
 			ModifyIndex: 2,
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Partition: "product", Namespace: pbnamespace.DefaultName},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "product", Namespace: pbnamespace.DefaultName},
 	}
 	assert.Equal(t, expect, session)
 }
@@ -1859,7 +1860,7 @@ func TestStateStore_SessionCreateGet_Full_Partitioned(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	prodMeta := structs.EnterpriseMeta{Partition: "product", Namespace: pbnamespace.DefaultName}
+	prodMeta := acl.EnterpriseMeta{Partition: "product", Namespace: pbnamespace.DefaultName}
 
 	// SessionGet returns nil if the session doesn't exist
 	ws := memdb.NewWatchSet()
@@ -2006,7 +2007,7 @@ func TestStateStore_SessionList_SinglePartition(t *testing.T) {
 
 	// Listing when no sessions exist returns nil
 	ws := memdb.NewWatchSet()
-	idx, res, err := s.SessionList(ws, &structs.EnterpriseMeta{Partition: "product"})
+	idx, res, err := s.SessionList(ws, &acl.EnterpriseMeta{Partition: "product"})
 	if idx != 0 || res != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, res, err)
 	}
@@ -2016,7 +2017,7 @@ func TestStateStore_SessionList_SinglePartition(t *testing.T) {
 	testRegisterNodeWithPartition(t, s, 2, "node2", "product")
 	testRegisterNodeWithPartition(t, s, 3, "node3", "product")
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 
 	// Create some sessions in the state store
 	sessions := structs.Sessions{
@@ -2105,19 +2106,19 @@ func TestStateStore_SessionList_AllPartitions(t *testing.T) {
 			ID:             testUUID(),
 			Node:           "node1",
 			Behavior:       structs.SessionKeysDelete,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamA"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "teamA"},
 		},
 		&structs.Session{
 			ID:             testUUID(),
 			Node:           "node2",
 			Behavior:       structs.SessionKeysDelete,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamB"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "teamB"},
 		},
 		&structs.Session{
 			ID:             testUUID(),
 			Node:           "node2",
 			Behavior:       structs.SessionKeysRelease,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamA"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "teamA"},
 		},
 		&structs.Session{
 			ID:       testUUID(),
@@ -2131,7 +2132,7 @@ func TestStateStore_SessionList_AllPartitions(t *testing.T) {
 		}
 	}
 
-	_, sessionList, err := s.SessionList(nil, &structs.EnterpriseMeta{Partition: "teamA"})
+	_, sessionList, err := s.SessionList(nil, &acl.EnterpriseMeta{Partition: "teamA"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -2176,19 +2177,19 @@ func TestStateStore_SessionListAll_Partitioned(t *testing.T) {
 			ID:             testUUID(),
 			Node:           "node1",
 			Behavior:       structs.SessionKeysDelete,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamA"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "teamA"},
 		},
 		&structs.Session{
 			ID:             testUUID(),
 			Node:           "node2",
 			Behavior:       structs.SessionKeysDelete,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamB"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "teamB"},
 		},
 		&structs.Session{
 			ID:             testUUID(),
 			Node:           "node2",
 			Behavior:       structs.SessionKeysRelease,
-			EnterpriseMeta: structs.EnterpriseMeta{Partition: "teamA"},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "teamA"},
 		},
 		&structs.Session{
 			ID:       testUUID(),
@@ -2228,7 +2229,7 @@ func TestStateStore_NodeSessions_SinglePartition(t *testing.T) {
 	}
 
 	// Create custom partitions before associating new sessions
-	entMeta := structs.EnterpriseMeta{Partition: "ops"}
+	entMeta := acl.EnterpriseMeta{Partition: "ops"}
 	err := s.PartitionWrite(3, &pbpartition.Partition{
 		Name: entMeta.Partition,
 	})
@@ -2237,7 +2238,7 @@ func TestStateStore_NodeSessions_SinglePartition(t *testing.T) {
 	// Listing sessions with no results returns nil
 	ws := memdb.NewWatchSet()
 
-	idx, res, err := s.NodeSessions(ws, "node1", &structs.EnterpriseMeta{Partition: "empty"})
+	idx, res, err := s.NodeSessions(ws, "node1", &acl.EnterpriseMeta{Partition: "empty"})
 	if idx != 0 || res != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, res, err)
 	}
@@ -2328,7 +2329,7 @@ func TestStateStore_NodeSessions_AllNamespaces_Partitioned(t *testing.T) {
 	// Listing sessions with no results returns nil
 	ws := memdb.NewWatchSet()
 
-	idx, res, err := s.NodeSessions(ws, "node1", &structs.EnterpriseMeta{Partition: "empty"})
+	idx, res, err := s.NodeSessions(ws, "node1", &acl.EnterpriseMeta{Partition: "empty"})
 	if idx != 0 || res != nil || err != nil {
 		t.Fatalf("expected (0, nil, nil), got: (%d, %#v, %#v)", idx, res, err)
 	}
@@ -2336,8 +2337,8 @@ func TestStateStore_NodeSessions_AllNamespaces_Partitioned(t *testing.T) {
 	// Create the nodes
 	testRegisterNodeWithPartition(t, s, 1, "node1", "team-part")
 
-	entMetaTeamA := structs.EnterpriseMeta{Partition: "team-part", Namespace: "teamA"}
-	entMetaTeamB := structs.EnterpriseMeta{Partition: "team-part", Namespace: "teamB"}
+	entMetaTeamA := acl.EnterpriseMeta{Partition: "team-part", Namespace: "teamA"}
+	entMetaTeamB := acl.EnterpriseMeta{Partition: "team-part", Namespace: "teamB"}
 
 	// Register some sessions with the nodes
 	sessions1 := structs.Sessions{
@@ -2379,7 +2380,7 @@ func TestStateStore_NodeSessions_AllNamespaces_Partitioned(t *testing.T) {
 	}
 
 	// Query all of the sessions within all partitions
-	_, res, err = s.NodeSessions(nil, "node1", &structs.EnterpriseMeta{Partition: "team-part", Namespace: "*"})
+	_, res, err = s.NodeSessions(nil, "node1", &acl.EnterpriseMeta{Partition: "team-part", Namespace: "*"})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -2404,7 +2405,7 @@ func TestStateStore_SessionDestroy_Partitioned(t *testing.T) {
 	testRegisterNodeWithPartition(t, s, 1, "node1", "product")
 
 	// Register a new session
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	sess := &structs.Session{
 		ID:             testUUID(),
 		Node:           "node1",
@@ -2462,8 +2463,8 @@ func TestStateStore_Session_Snapshot_Restore_Partitioned(t *testing.T) {
 
 	// Create some sessions in the state store.
 	session1 := testUUID()
-	entMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: pbnamespace.DefaultName}
-	prodMeta := structs.EnterpriseMeta{Partition: "product", Namespace: pbnamespace.DefaultName}
+	entMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: pbnamespace.DefaultName}
+	prodMeta := acl.EnterpriseMeta{Partition: "product", Namespace: pbnamespace.DefaultName}
 	sessions := structs.Sessions{
 		&structs.Session{
 			ID:             session1,
@@ -2622,7 +2623,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Partitioned(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -2667,7 +2668,7 @@ func TestStateStore_SessionChecks_Partitioned(t *testing.T) {
 	require.NoError(t, err)
 
 	// Set up our test node with a node check
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	if err := s.EnsureNode(12, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "product"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -2741,7 +2742,7 @@ func TestStateStore_Session_Invalidate_Critical_NodeCheck_Partitioned(t *testing
 	if err := s.EnsureNode(3, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "product"}); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	check := &structs.HealthCheck{
 		Node:           "foo",
 		CheckID:        "bar",
@@ -2803,7 +2804,7 @@ func TestStateStore_Session_Invalidate_Critical_ServiceCheck_Partitioned(t *test
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	svc := &structs.NodeService{
 		ID:             "api",
 		Service:        "api",
@@ -2883,7 +2884,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Partitioned(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	svc := &structs.NodeService{
 		ID:             "api",
 		Service:        "api",
@@ -2976,7 +2977,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Partitioned(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	svc := &structs.NodeService{
 		ID:             "api",
 		Service:        "api",
@@ -3069,7 +3070,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Partitioned(t *testin
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -3163,7 +3164,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Partitioned(t *testin
 		t.Fatalf("err: %v", err)
 	}
 
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	session := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",
@@ -3252,7 +3253,7 @@ func TestStateStore_Session_Invalidate_PreparedQuery_Delete_Partitioned(t *testi
 	testRegisterNodeWithPartition(t, s, 1, "foo", "")
 
 	// Should not be able to attach a session outside of the default partition to a prepared query
-	entMeta := structs.EnterpriseMeta{Partition: "product"}
+	entMeta := acl.EnterpriseMeta{Partition: "product"}
 	badSession := &structs.Session{
 		ID:             testUUID(),
 		Node:           "foo",

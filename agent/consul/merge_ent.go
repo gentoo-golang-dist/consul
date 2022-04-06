@@ -8,15 +8,15 @@ import (
 
 	"github.com/hashicorp/serf/serf"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/metadata"
-	"github.com/hashicorp/consul/agent/structs"
 )
 
 func (md *lanMergeDelegate) enterpriseNotifyMergeMember(m *serf.Member) error {
 	memberPartition := m.Tags["ap"]
 
 	memberIsServer, _ := metadata.IsConsulServer(*m)
-	if memberIsServer && !structs.IsDefaultPartition(memberPartition) {
+	if memberIsServer && !acl.IsDefaultPartition(memberPartition) {
 		return fmt.Errorf("Server member '%s' part of wrong partition '%s'", m.Name, memberPartition)
 	}
 
@@ -26,14 +26,14 @@ func (md *lanMergeDelegate) enterpriseNotifyMergeMember(m *serf.Member) error {
 		// This node is a client, so it only cares about nodes in its
 		// current partition and the servers in the default partition.
 		switch {
-		case structs.EqualPartitions(md.partition, memberPartition):
+		case acl.EqualPartitions(md.partition, memberPartition):
 		case memberIsServer:
 		default:
 			return fmt.Errorf("Member '%s' part of wrong partition '%s'", m.Name, memberPartition)
 		}
 	}
 
-	if m.Tags["segment"] != "" && !structs.IsDefaultPartition(memberPartition) {
+	if m.Tags["segment"] != "" && !acl.IsDefaultPartition(memberPartition) {
 		return fmt.Errorf("Member '%s' cannot be part of both a segment '%s' and a partition '%s'", m.Name, m.Tags["segment"], memberPartition)
 	}
 

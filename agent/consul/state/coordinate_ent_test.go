@@ -3,7 +3,10 @@
 
 package state
 
-import "github.com/hashicorp/consul/agent/structs"
+import (
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+)
 
 func testIndexerTableCoordinates() map[string]indexerTestCase {
 	return map[string]indexerTestCase{
@@ -26,17 +29,17 @@ func testIndexerTableCoordinates() map[string]indexerTestCase {
 			},
 			prefix: []indexValue{
 				{
-					source:   (*structs.EnterpriseMeta)(nil),
+					source:   (*acl.EnterpriseMeta)(nil),
 					expected: []byte("default\x00"),
 				},
 				{
-					source:   structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					expected: []byte("ap1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
-						EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 					expected: []byte("ap1\x00nodeid\x00"),
 				},
@@ -46,7 +49,7 @@ func testIndexerTableCoordinates() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "NoDeId",
-					EnterpriseMeta: structs.EnterpriseMeta{Partition: "Ap1"},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
 				expected: []byte("ap1\x00nodeid\x00"),
 			},

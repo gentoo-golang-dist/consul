@@ -33,13 +33,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "",
 						},
 						Action: IntentionActionAllow,
@@ -63,13 +63,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "",
 						},
 						Action: IntentionActionAllow,
@@ -81,7 +81,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				assert.Equal(t, []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 							Namespace: acl.DefaultNamespaceName,
 						},
@@ -96,13 +96,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 						},
 						Action: IntentionActionAllow,
@@ -114,13 +114,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: acl.DefaultPartitionName,
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 						},
 						Action: IntentionActionAllow,
@@ -132,13 +132,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "other",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "other",
 						},
 						Action: IntentionActionAllow,
@@ -150,13 +150,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "foo",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "default",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "bar",
 						},
 						Action: IntentionActionAllow,
@@ -168,13 +168,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "*",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "default",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "*",
 						},
 						Action: IntentionActionAllow,
@@ -187,13 +187,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "*dev",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "default",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "*dev",
 						},
 						Action: IntentionActionAllow,
@@ -208,7 +208,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "foo*",
 				},
 			},
@@ -229,7 +229,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				Sources: []*SourceIntention{
 					{
 						Name: "foo*",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "foo*",
 						},
 						Action: IntentionActionAllow,
@@ -280,13 +280,13 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "BAR",
 				},
 				Sources: []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "BAZ",
 						},
 						Action: IntentionActionAllow,
@@ -294,11 +294,11 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
-				assert.Equal(t, EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, acl.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "bar"}, entry.EnterpriseMeta)
 				assert.Equal(t, []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 							Namespace: "baz",
 						},
@@ -313,7 +313,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "bar",
 				},
 				Sources: []*SourceIntention{
@@ -324,7 +324,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 					},
 					{
 						Name: "gir",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "default", // explicitly default
 						},
 						Action: IntentionActionAllow,
@@ -332,11 +332,11 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
-				assert.Equal(t, EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, acl.EnterpriseMeta{Partition: acl.DefaultPartitionName, Namespace: "bar"}, entry.EnterpriseMeta)
 				assert.Equal(t, []*SourceIntention{
 					{
 						Name: "foo",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 							Namespace: "bar",
 						},
@@ -346,7 +346,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 					},
 					{
 						Name: "gir",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: acl.DefaultPartitionName,
 							Namespace: "default",
 						},
@@ -361,7 +361,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: "test",
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "bar",
 				},
 				Sources: []*SourceIntention{
@@ -372,7 +372,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 					},
 					{
 						Name: "gir",
-						EnterpriseMeta: EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "bad.ns",
 						},
 						Action: IntentionActionAllow,
@@ -385,7 +385,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: WildcardSpecifier,
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "bar",
 				},
 				Sources: []*SourceIntention{
@@ -408,7 +408,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			entry: &ServiceIntentionsConfigEntry{
 				Kind: ServiceIntentions,
 				Name: WildcardSpecifier,
-				EnterpriseMeta: EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: WildcardSpecifier,
 				},
 				Sources: []*SourceIntention{
@@ -506,7 +506,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 				{
 					Kind: ServiceIntentions,
 					Name: "bar",
-					EnterpriseMeta: EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: acl.DefaultPartitionName,
 						Namespace: "zim",
 					},
@@ -515,7 +515,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 							LegacyID:    legacyIDs[0],
 							Description: "desc",
 							Name:        "foo",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: "gir",
 							},
@@ -570,7 +570,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 				{
 					Kind: ServiceIntentions,
 					Name: "bar",
-					EnterpriseMeta: EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: acl.DefaultPartitionName,
 						Namespace: "zim",
 					},
@@ -579,7 +579,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 							LegacyID:    legacyIDs[0],
 							Description: "desc",
 							Name:        "foo",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: "gir",
 							},
@@ -595,7 +595,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 							LegacyID:    legacyIDs[1],
 							Description: "desc2",
 							Name:        "*",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: "dib",
 							},
@@ -648,7 +648,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 				{
 					Kind: ServiceIntentions,
 					Name: "bar",
-					EnterpriseMeta: EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: acl.DefaultPartitionName,
 						Namespace: "gir",
 					},
@@ -657,7 +657,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 							LegacyID:    legacyIDs[0],
 							Description: "desc",
 							Name:        "foo",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: acl.DefaultNamespaceName,
 							},
@@ -674,7 +674,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 				{
 					Kind: ServiceIntentions,
 					Name: "bar",
-					EnterpriseMeta: EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: acl.DefaultPartitionName,
 						Namespace: "zim",
 					},
@@ -683,7 +683,7 @@ func TestEnterprise_MigrateIntentions(t *testing.T) {
 							LegacyID:    legacyIDs[1],
 							Description: "desc2",
 							Name:        "*",
-							EnterpriseMeta: EnterpriseMeta{
+							EnterpriseMeta: acl.EnterpriseMeta{
 								Partition: acl.DefaultPartitionName,
 								Namespace: acl.DefaultNamespaceName,
 							},

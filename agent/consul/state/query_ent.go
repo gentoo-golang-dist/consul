@@ -7,14 +7,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
 func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
 	var b indexBuilder
 	switch v := arg.(type) {
-	case *structs.EnterpriseMeta:
+	case *acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		if v != nil && v.Namespace == pbnamespace.WildcardName {
 			return b.Bytes(), nil
@@ -22,7 +22,7 @@ func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
 
 		b.String(v.NamespaceOrDefault())
 		return b.Bytes(), nil
-	case structs.EnterpriseMeta:
+	case acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		if v.Namespace == pbnamespace.WildcardName {
 			return b.Bytes(), nil
@@ -48,10 +48,10 @@ func prefixIndexFromQuery(arg interface{}) ([]byte, error) {
 func prefixIndexFromQueryNoNamespace(arg interface{}) ([]byte, error) {
 	var b indexBuilder
 	switch v := arg.(type) {
-	case *structs.EnterpriseMeta:
+	case *acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		return b.Bytes(), nil
-	case structs.EnterpriseMeta:
+	case acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		return b.Bytes(), nil
 	case Query:
@@ -66,10 +66,10 @@ func prefixIndexFromQueryNoNamespace(arg interface{}) ([]byte, error) {
 func prefixIndexFromUUIDQueryNoNamespace(arg interface{}) ([]byte, error) {
 	var b indexBuilder
 	switch v := arg.(type) {
-	case *structs.EnterpriseMeta:
+	case *acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		return b.Bytes(), nil
-	case structs.EnterpriseMeta:
+	case acl.EnterpriseMeta:
 		b.String(v.PartitionOrDefault())
 		return b.Bytes(), nil
 	case Query:

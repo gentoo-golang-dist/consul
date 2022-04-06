@@ -6,6 +6,7 @@ package consul
 import (
 	"golang.org/x/time/rate"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -69,6 +70,6 @@ func DefaultEnterpriseConfig() *EnterpriseConfig {
 	}
 }
 
-func (c *Config) AgentEnterpriseMeta() *structs.EnterpriseMeta {
-	return structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(c.AgentPartition))
+func (c *Config) AgentEnterpriseMeta() *acl.EnterpriseMeta {
+	return structs.NodeEnterpriseMetaInPartition(acl.PartitionOrDefault(c.AgentPartition))
 }

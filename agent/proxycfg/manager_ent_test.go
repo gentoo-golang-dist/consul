@@ -31,7 +31,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		}, &structs.ServiceResolverConfigEntry{
 			Kind:           structs.ServiceResolver,
 			Name:           "db",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		})
 	}
 	dbSplitChain := func() *structs.CompiledDiscoveryChain {
@@ -48,7 +48,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		}, &structs.ServiceResolverConfigEntry{
 			Kind:           structs.ServiceResolver,
 			Name:           "db",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			Subsets: map[string]structs.ServiceResolverSubset{
 				"v1": {
 					Filter: "Service.Meta.version == v1",
@@ -60,7 +60,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		}, &structs.ServiceSplitterConfigEntry{
 			Kind:           structs.ServiceSplitter,
 			Name:           "db",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			Splits: []structs.ServiceSplit{
 				{Weight: 60, ServiceSubset: "v1"},
 				{Weight: 40, ServiceSubset: "v2"},
@@ -77,7 +77,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		Service: "web-sidecar-proxy",
 		Port:    9999,
 		Meta:    map[string]string{},
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "foo",
 			Partition: acl.DefaultPartitionName,
 		},
@@ -101,7 +101,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		Datacenter:     "dc1",
 		Token:          "my-token",
 		Service:        "web",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "foo"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	})
 	intentionCacheKey := testGenCacheKey(&structs.IntentionQueryRequest{
 		Datacenter:   "dc1",
@@ -141,7 +141,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		Datacenter:   "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token", Filter: ""},
 		ServiceName:  "db",
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "bar",
 			Partition: acl.DefaultPartitionName,
 		},
@@ -154,7 +154,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		},
 		ServiceName: "db",
 		Connect:     true,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "bar",
 			Partition: acl.DefaultPartitionName,
 		},
@@ -166,7 +166,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		},
 		ServiceName: "db",
 		Connect:     true,
-		EnterpriseMeta: structs.EnterpriseMeta{
+		EnterpriseMeta: acl.EnterpriseMeta{
 			Namespace: "bar",
 			Partition: acl.DefaultPartitionName,
 		},

@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/go-uuid"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
@@ -32,7 +33,7 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		Partition:              partition,
 	}
 
-	rt.ACLResolverSettings.EnterpriseMeta = *structs.NodeEnterpriseMetaInPartition(structs.PartitionOrDefault(partition))
+	rt.ACLResolverSettings.EnterpriseMeta = *structs.NodeEnterpriseMetaInPartition(acl.PartitionOrDefault(partition))
 
 	for k, v := range c.Audit.Sinks {
 		// Match the string "type" to a SinkType

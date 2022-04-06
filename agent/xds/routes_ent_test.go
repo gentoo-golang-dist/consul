@@ -13,6 +13,7 @@ import (
 	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
@@ -31,8 +32,8 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 			name: "enterprise-ingress-with-sds-service-level-mixed-tls",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotIngressGatewayWithChain(t, "sds-service-level-mixed-tls",
-					&structs.EnterpriseMeta{Namespace: "ns1"}, // web
-					&structs.EnterpriseMeta{},                 // foo
+					&acl.EnterpriseMeta{Namespace: "ns1"}, // web
+					&acl.EnterpriseMeta{},
 				)
 			},
 		},
@@ -105,19 +106,19 @@ func TestFindIngressServiceMatchingUpstream(t *testing.T) {
 				Services: []structs.IngressService{
 					{
 						Name: "foo",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "n1",
 						},
 					},
 					{
 						Name: "*",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "n2",
 						},
 					},
 					{
 						Name: "foo",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "n3",
 						},
 					},
@@ -131,7 +132,7 @@ func TestFindIngressServiceMatchingUpstream(t *testing.T) {
 			},
 			want: &structs.IngressService{
 				Name: "*",
-				EnterpriseMeta: structs.EnterpriseMeta{
+				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "n2",
 				},
 			},

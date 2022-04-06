@@ -962,9 +962,9 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 	}
 
 	var (
-		nameWildWildWest = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "west", Namespace: "*"})
-		nameWildWildEast = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "east", Namespace: "*"})
-		nameWildFooWest  = structs.NewServiceName("*", &structs.EnterpriseMeta{Partition: "west", Namespace: "foo"})
+		nameWildWildWest = structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "*"})
+		nameWildWildEast = structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "east", Namespace: "*"})
+		nameWildFooWest  = structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "foo"})
 	)
 
 	// NOTE: these default=(allow|deny) wild=(allow|deny) path=(allow|deny)

@@ -3,7 +3,7 @@
 
 package config
 
-import "github.com/hashicorp/consul/agent/structs"
+import "github.com/hashicorp/consul/acl"
 
 // EnterpriseMeta embeds fields we only use in consul-enterprise on service and check definitions
 type EnterpriseMeta struct {
@@ -11,8 +11,8 @@ type EnterpriseMeta struct {
 	Partition *string `mapstructure:"partition"`
 }
 
-func (entMeta *EnterpriseMeta) ToStructs() structs.EnterpriseMeta {
-	base := structs.EnterpriseMeta{}
+func (entMeta *EnterpriseMeta) ToStructs() acl.EnterpriseMeta {
+	base := acl.EnterpriseMeta{}
 
 	if entMeta != nil {
 		if entMeta.Namespace != nil {

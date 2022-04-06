@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/acl"
 )
 
-func (s *HTTPHandlers) validateRequestPartition(resp http.ResponseWriter, entMeta *structs.EnterpriseMeta) bool {
+func (s *HTTPHandlers) validateRequestPartition(resp http.ResponseWriter, entMeta *acl.EnterpriseMeta) bool {
 	if s.agent.config.PartitionOrDefault() == entMeta.PartitionOrDefault() {
 		return true
 	}

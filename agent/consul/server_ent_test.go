@@ -13,11 +13,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 
-	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
@@ -207,7 +208,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 	})
 
 	runStep(t, "crossing default and non-default partitions in a join fails", func(t *testing.T) {
-		_, err := default1.JoinLAN([]string{addrFoo1}, &structs.EnterpriseMeta{Partition: "foo"})
+		_, err := default1.JoinLAN([]string{addrFoo1}, &acl.EnterpriseMeta{Partition: "foo"})
 		testutil.RequireErrorContains(t, err, `target partition "foo" must match client agent partition "default"`)
 
 		_, err = default1.JoinLAN([]string{addrFoo1}, nil)
@@ -215,7 +216,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 	})
 
 	runStep(t, "crossing different non-default partitions in a join fails", func(t *testing.T) {
-		_, err := bar1.JoinLAN([]string{addrFoo1}, &structs.EnterpriseMeta{Partition: "bar"})
+		_, err := bar1.JoinLAN([]string{addrFoo1}, &acl.EnterpriseMeta{Partition: "bar"})
 		testutil.RequireErrorContains(t, err, `Failed to join`)
 
 		_, err = bar1.JoinLAN([]string{addrFoo1}, nil)
@@ -232,7 +233,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 
 	runStep(t, "crossing partitions and segments in a join fails", func(t *testing.T) {
 		// partition -> segment
-		_, err := foo1.JoinLAN([]string{addrBeta1}, &structs.EnterpriseMeta{Partition: "foo"})
+		_, err := foo1.JoinLAN([]string{addrBeta1}, &acl.EnterpriseMeta{Partition: "foo"})
 		testutil.RequireErrorContains(t, err, `Failed to join`)
 
 		// partition -> segment
@@ -240,7 +241,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 		testutil.RequireErrorContains(t, err, `target partition "default" must match client agent partition "foo"`)
 
 		// partition -> segment@server
-		_, err = foo1.JoinLAN([]string{addrServer1SegmentAlpha}, &structs.EnterpriseMeta{Partition: "foo"})
+		_, err = foo1.JoinLAN([]string{addrServer1SegmentAlpha}, &acl.EnterpriseMeta{Partition: "foo"})
 		testutil.RequireErrorContains(t, err, `Failed to join`)
 
 		// segment -> partition
@@ -318,7 +319,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 
 			// default1 == foo1
 			// default2 == foo2
-			if partition == "foo" || (structs.IsDefaultPartition(partition) && segment == "") {
+			if partition == "foo" || (acl.IsDefaultPartition(partition) && segment == "") {
 				return fmt.Sprintf("client-abc%d", idx)
 			}
 
@@ -899,7 +900,7 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 			return fmt.Sprintf("server%d", idx)
 		case segment != "":
 			return fmt.Sprintf("client-segment-%s%d", segment, idx)
-		case !structs.IsDefaultPartition(partition):
+		case !acl.IsDefaultPartition(partition):
 			return fmt.Sprintf("client-partition-%s%d", partition, idx)
 		default:
 			return fmt.Sprintf("client-default%d", idx)

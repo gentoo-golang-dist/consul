@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -23,7 +24,7 @@ func TestEventPayloadCheckServiceNode_Subject_Enterprise(t *testing.T) {
 				Value: &structs.CheckServiceNode{
 					Service: &structs.NodeService{
 						Service: "foo",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "bar",
 							Namespace: "baz",
 						},
@@ -37,7 +38,7 @@ func TestEventPayloadCheckServiceNode_Subject_Enterprise(t *testing.T) {
 				Value: &structs.CheckServiceNode{
 					Service: &structs.NodeService{
 						Service: "FoO",
-						EnterpriseMeta: structs.EnterpriseMeta{
+						EnterpriseMeta: acl.EnterpriseMeta{
 							Partition: "bAr",
 							Namespace: "baZ",
 						},

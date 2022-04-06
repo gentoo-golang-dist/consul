@@ -7,10 +7,12 @@ import (
 	"os"
 	"testing"
 
-	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/stretchr/testify/require"
 
+	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -427,7 +429,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 		require.NotNil(t, serviceNodes)
 		require.Len(t, serviceNodes.Nodes, 1)
 		require.NotNil(t, serviceNodes.Nodes[0].Service)
-		expected := structs.NewServiceID("web", &structs.EnterpriseMeta{Namespace: "bar"})
+		expected := structs.NewServiceID("web", &acl.EnterpriseMeta{Namespace: "bar"})
 		require.Equal(t, expected, serviceNodes.Nodes[0].Service.CompoundServiceID())
 	})
 
@@ -456,7 +458,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 		require.NotNil(t, serviceNodes)
 		require.Len(t, serviceNodes.Nodes, 1)
 		require.NotNil(t, serviceNodes.Nodes[0].Service)
-		expected := structs.NewServiceID("api-sidecar-proxy", &structs.EnterpriseMeta{Namespace: "foo"})
+		expected := structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.Equal(t, expected, serviceNodes.Nodes[0].Service.CompoundServiceID())
 	})
 

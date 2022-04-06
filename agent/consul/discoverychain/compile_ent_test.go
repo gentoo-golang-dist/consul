@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 )
@@ -123,7 +124,7 @@ func testcase_RouteEnterprise() compileTestCase {
 	setServiceProtocol_Enterprise(entries, "main", "default", "default", "tcp")
 	setServiceProtocol_Enterprise(entries, "other", "default", "default", "tcp")
 
-	fooZipMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
 
 	entries.AddRouters(
 		&structs.ServiceRouterConfigEntry{
@@ -142,7 +143,7 @@ func testcase_RouteEnterprise() compileTestCase {
 		},
 	)
 
-	router := entries.GetRouter(structs.NewServiceID("main", &structs.EnterpriseMeta{Namespace: "foo", Partition: "zip"}))
+	router := entries.GetRouter(structs.NewServiceID("main", &acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}))
 
 	expect := &structs.CompiledDiscoveryChain{
 		Protocol:  "http",
@@ -217,7 +218,7 @@ func testcase_SplitEnterprise() compileTestCase {
 	setServiceProtocol_Enterprise(entries, "main", "default", "default", "tcp")
 	setServiceProtocol_Enterprise(entries, "other", "default", "default", "tcp")
 
-	fooZipMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
 
 	entries.AddSplitters(
 		&structs.ServiceSplitterConfigEntry{
@@ -332,7 +333,7 @@ func testcase_ResolverEnterprise() compileTestCase {
 	setServiceProtocol_Enterprise(entries, "other", "default", "default", "tcp")
 	setServiceProtocol_Enterprise(entries, "backup", "default", "default", "tcp")
 
-	fooZipMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
 
 	entries.AddResolvers(
 		&structs.ServiceResolverConfigEntry{
@@ -358,7 +359,7 @@ func testcase_ResolverEnterprise() compileTestCase {
 		&structs.ServiceResolverConfigEntry{
 			Kind:           "service-resolver",
 			Name:           "other",
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "bar", Partition: "zap"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar", Partition: "zap"},
 			Failover: map[string]structs.ServiceResolverFailover{
 				"*": {
 					Service:   "backup",
@@ -409,9 +410,9 @@ func testcase_RouterSplitterResolver() compileTestCase {
 	setServiceProtocol_Enterprise(entries, "other", "default", "default", "tcp")
 	setServiceProtocol_Enterprise(entries, "tertiary", "default", "default", "tcp")
 
-	fooZipMeta := structs.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
-	barZapMeta := structs.EnterpriseMeta{Namespace: "bar", Partition: "zap"}
-	bazZopMeta := structs.EnterpriseMeta{Namespace: "baz", Partition: "zop"}
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	barZapMeta := acl.EnterpriseMeta{Namespace: "bar", Partition: "zap"}
+	bazZopMeta := acl.EnterpriseMeta{Namespace: "baz", Partition: "zop"}
 
 	// only a single router will ever be used for the request
 	entries.AddRouters(
@@ -748,6 +749,6 @@ func setServiceProtocol_Enterprise(entries *configentry.DiscoveryChainSet, name,
 		Kind:           structs.ServiceDefaults,
 		Name:           name,
 		Protocol:       protocol,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: namespace, Partition: partition},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace, Partition: partition},
 	})
 }

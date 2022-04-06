@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/ptypes/duration"
+
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/prototest"
 
@@ -47,7 +49,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 				Address: "3.4.5.7",
 				Port:    8080,
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 		}
 		require.NoError(t, backend.store.EnsureRegistration(ids.Next("other"), req))
 
@@ -61,7 +63,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 				Address: "3.4.5.6",
 				Port:    8080,
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns2"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns2"},
 		}
 		require.NoError(t, backend.store.EnsureRegistration(ids.Next("reg2"), req))
 
@@ -75,7 +77,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 				Address: "1.1.1.1",
 				Port:    8080,
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns2"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns2"},
 		}
 		require.NoError(t, backend.store.EnsureRegistration(ids.Next("reg3"), req))
 	})

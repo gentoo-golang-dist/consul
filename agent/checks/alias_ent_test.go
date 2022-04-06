@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -16,7 +17,7 @@ import (
 )
 
 func entServiceID(service string) structs.ServiceID {
-	return structs.NewServiceID(service, &structs.EnterpriseMeta{Namespace: "ns1"})
+	return structs.NewServiceID(service, &acl.EnterpriseMeta{Namespace: "ns1"})
 }
 
 // Test that we do a backoff on error.
@@ -99,7 +100,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Node failure
@@ -107,7 +108,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Match
@@ -115,7 +116,7 @@ func TestCheckAlias_remoteNodeFailure_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 	})
@@ -151,7 +152,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore non-matching service
@@ -159,7 +160,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Match
@@ -167,7 +168,7 @@ func TestCheckAlias_remotePassing_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 	})
@@ -203,7 +204,7 @@ func TestCheckAlias_remotePassingWithoutChecksButWithService_Enterprise(t *testi
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore non-matching service
@@ -211,7 +212,7 @@ func TestCheckAlias_remotePassingWithoutChecksButWithService_Enterprise(t *testi
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 	})
@@ -228,7 +229,7 @@ func TestCheckAlias_remotePassingWithoutChecksButWithService_Enterprise(t *testi
 	injected.NodeServices.Services["web"] = &structs.NodeService{
 		Service:        "web",
 		ID:             "web",
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 	}
 	rpc.AddReply("Catalog.NodeServices", injected)
 
@@ -263,7 +264,7 @@ func TestCheckAlias_remotePassingWithoutChecksAndWithoutService_Enterprise(t *te
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore non-matching service
@@ -271,7 +272,7 @@ func TestCheckAlias_remotePassingWithoutChecksAndWithoutService_Enterprise(t *te
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 	})
@@ -318,7 +319,7 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore non-matching service
@@ -326,7 +327,7 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Match
@@ -334,14 +335,14 @@ func TestCheckAlias_remoteCritical_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 	})
@@ -377,7 +378,7 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore non-matching service
@@ -385,7 +386,7 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Match
@@ -393,14 +394,14 @@ func TestCheckAlias_remoteWarning_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthPassing,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			{
 				Node:           "remote",
 				ServiceID:      "web",
 				Status:         api.HealthWarning,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 		},
 	})
@@ -435,7 +436,7 @@ func TestCheckAlias_remoteNodeOnlyPassing_Enterprise(t *testing.T) {
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore any services
@@ -443,7 +444,7 @@ func TestCheckAlias_remoteNodeOnlyPassing_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Match
@@ -484,7 +485,7 @@ func TestCheckAlias_remoteNodeOnlyCritical_Enterprise(t *testing.T) {
 				Node:           "A",
 				ServiceID:      "web",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Should ignore any services
@@ -492,7 +493,7 @@ func TestCheckAlias_remoteNodeOnlyCritical_Enterprise(t *testing.T) {
 				Node:           "remote",
 				ServiceID:      "db",
 				Status:         api.HealthCritical,
-				EnterpriseMeta: structs.EnterpriseMeta{Namespace: "ns1"},
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 			},
 
 			// Match

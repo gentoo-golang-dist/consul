@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -107,7 +108,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				Verb: api.KVGet,
 				DirEnt: structs.DirEntry{
 					Key: "test",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: "foo",
 					},
 				},
@@ -120,7 +121,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				Service: structs.NodeService{
 					Service: "web",
 					Weights: &structs.Weights{},
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: "bar",
 					},
 				},
@@ -135,7 +136,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 					Name:        "bazcheck",
 					ServiceID:   "baz-svc",
 					ServiceName: "baz-svc",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Namespace: "baz",
 					},
 				},
@@ -146,7 +147,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				Verb: api.KVGet,
 				DirEnt: structs.DirEntry{
 					Key: "test-2",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "alpha",
 						Namespace: "foo",
 					},
@@ -160,7 +161,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 				Service: structs.NodeService{
 					Service: "web-2",
 					Weights: &structs.Weights{},
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "beta",
 						Namespace: "bar",
 					},
@@ -176,7 +177,7 @@ func TestTxnEndpoint_convertOps_Namespaced(t *testing.T) {
 					Name:        "bazcheck",
 					ServiceID:   "baz-svc",
 					ServiceName: "baz-svc",
-					EnterpriseMeta: structs.EnterpriseMeta{
+					EnterpriseMeta: acl.EnterpriseMeta{
 						Partition: "gamma",
 						Namespace: "baz",
 					},

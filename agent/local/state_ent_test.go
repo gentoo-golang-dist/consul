@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/agent/local"
 	"github.com/hashicorp/consul/agent/structs"
@@ -124,7 +125,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register info
@@ -254,7 +255,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	req := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           a.Config.NodeName,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 
 	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -345,7 +346,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	clone := func(ns *structs.NodeService) *structs.NodeService {
@@ -461,7 +462,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	req := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           a.Config.NodeName,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	assert.Nil(t, a.RPC("Catalog.NodeServiceList", &req, &services))
 
@@ -562,7 +563,7 @@ func TestAgent_ServiceWatchCh_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// register a local service
@@ -647,7 +648,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	args := &structs.RegisterRequest{
@@ -785,7 +786,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	{
@@ -915,7 +916,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
 	// Create the ACL
@@ -968,7 +969,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 			QueryOptions: structs.QueryOptions{
 				Token: "root",
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
 		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1014,7 +1015,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 			QueryOptions: structs.QueryOptions{
 				Token: "root",
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
 		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1059,7 +1060,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register info
@@ -1266,7 +1267,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register node info
@@ -1316,7 +1317,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	req := structs.NodeSpecificRequest{
 		Datacenter:     "dc1",
 		Node:           a.Config.NodeName,
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 
 	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1364,7 +1365,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, dc, testrpc.WithToken("root"))
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
 	// Create the ACL
@@ -1411,7 +1412,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 			QueryOptions: structs.QueryOptions{
 				Token: "root",
 			},
-			EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
 		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
@@ -1484,7 +1485,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		QueryOptions: structs.QueryOptions{
 			Token: "root",
 		},
-		EnterpriseMeta: structs.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var checks structs.IndexedHealthChecks
 	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
@@ -1575,7 +1576,7 @@ func TestAgent_UpdateCheck_DiscardOutput_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	inSync := func(id string) bool {
@@ -1631,7 +1632,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Create a check
@@ -1844,7 +1845,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register info
@@ -1910,7 +1911,7 @@ func TestState_ServiceTokens_Namespaced(t *testing.T) {
 	l := local.NewState(agent.LocalConfig(cfg), nil, tokens)
 	l.TriggerSyncChanges = func() {}
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	id := structs.NewServiceID("redis", &fooMeta)
 
 	t.Run("defaults to empty string", func(t *testing.T) {
@@ -1945,7 +1946,7 @@ func TestState_CheckTokens_Namespaced(t *testing.T) {
 	l := local.NewState(agent.LocalConfig(cfg), nil, tokens)
 	l.TriggerSyncChanges = func() {}
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	id := structs.NewCheckID("mem", &fooMeta)
 
 	t.Run("defaults to empty string", func(t *testing.T) {
@@ -1980,7 +1981,7 @@ func TestAgent_CheckCriticalTime_Namespaced(t *testing.T) {
 	l := local.NewState(agent.LocalConfig(cfg), nil, new(token.Store))
 	l.TriggerSyncChanges = func() {}
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	svc := &structs.NodeService{ID: "redis", Service: "redis", Port: 8000, EnterpriseMeta: fooMeta}
 	l.AddService(svc, "")
 
@@ -2134,7 +2135,7 @@ func TestAgent_sendCoordinate_Partitioned(t *testing.T) {
 	defer a1.Shutdown()
 	testrpc.WaitForLeader(t, a1.RPC, "dc1")
 
-	part1Meta := structs.EnterpriseMeta{Partition: "part1"}
+	part1Meta := acl.EnterpriseMeta{Partition: "part1"}
 	insertTestPartition(t, a1, part1Meta.Partition, "")
 
 	// need to wait until server spins up the partitioned serf instance
@@ -2173,7 +2174,7 @@ func TestAgent_sendCoordinate_Partitioned(t *testing.T) {
 		var reply structs.IndexedCoordinates
 		err := a2.RPC("Coordinate.ListNodes", &structs.DCSpecificRequest{
 			Datacenter: a2.Config.Datacenter,
-			EnterpriseMeta: structs.EnterpriseMeta{
+			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: partition,
 			},
 		}, &reply)
@@ -2273,7 +2274,7 @@ func TestAliasNotifications_local_Namespaced(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	fooMeta := structs.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
+	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "")
 
 	// Register service with a failing TCP check
