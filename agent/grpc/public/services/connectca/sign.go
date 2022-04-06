@@ -18,7 +18,7 @@ import (
 // Sign a leaf certificate for the service or agent identified by the SPIFFE
 // ID in the given CSR's SAN.
 func (s *Server) Sign(ctx context.Context, req *pbconnectca.SignRequest) (*pbconnectca.SignResponse, error) {
-	logger := s.Logger.Named("sign").With("request_id", streamID())
+	logger := s.Logger.Named("sign").With("request_id", traceID())
 	logger.Trace("request received")
 
 	token := public.TokenFromContext(ctx)
