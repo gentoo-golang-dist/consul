@@ -24,6 +24,7 @@ type Config struct {
 	Logger      hclog.Logger
 	ACLResolver ACLResolver
 	CAManager   CAManager
+	ForwardRPC  func(structs.RPCInfo, func(*grpc.ClientConn) error) (bool, error)
 }
 
 type EventPublisher interface {

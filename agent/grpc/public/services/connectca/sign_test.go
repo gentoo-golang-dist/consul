@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -26,6 +27,7 @@ func TestSign_Validation(t *testing.T) {
 	server := NewServer(Config{
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	testCases := map[string]struct {
@@ -60,6 +62,7 @@ func TestSign_Unauthenticated(t *testing.T) {
 	server := NewServer(Config{
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -84,6 +87,7 @@ func TestSign_PermissionDenied(t *testing.T) {
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 		CAManager:   caManager,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -108,6 +112,7 @@ func TestSign_InvalidCSR(t *testing.T) {
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 		CAManager:   caManager,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -132,6 +137,7 @@ func TestSign_RateLimited(t *testing.T) {
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 		CAManager:   caManager,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -156,6 +162,7 @@ func TestSign_InternalError(t *testing.T) {
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 		CAManager:   caManager,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -180,6 +187,7 @@ func TestSign_Success(t *testing.T) {
 		Logger:      hclog.NewNullLogger(),
 		ACLResolver: aclResolver,
 		CAManager:   caManager,
+		ForwardRPC:  noopForwardRPC,
 	})
 
 	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
@@ -189,4 +197,38 @@ func TestSign_Success(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "this is the PEM", rsp.CertPem)
+}
+
+func TestSign_RPCForwarding(t *testing.T) {
+	aclResolver := &MockACLResolver{}
+	aclResolver.On("ResolveTokenAndDefaultMeta", mock.Anything, mock.Anything, mock.Anything).
+		Return(acl.AllowAll(), nil)
+
+	caManager := &MockCAManager{}
+	caManager.On("AuthorizeAndSignCertificate", mock.Anything, mock.Anything).
+		Return(&structs.IssuedCert{CertPEM: "leader response"}, nil)
+
+	leader := NewServer(Config{
+		Logger:      hclog.NewNullLogger(),
+		ACLResolver: aclResolver,
+		CAManager:   caManager,
+		ForwardRPC:  noopForwardRPC,
+	})
+	leaderConn, err := grpc.Dial(runTestServer(t, leader).String(), grpc.WithInsecure())
+	require.NoError(t, err)
+
+	follower := NewServer(Config{
+		Logger: hclog.NewNullLogger(),
+		ForwardRPC: func(_ structs.RPCInfo, fn func(*grpc.ClientConn) error) (bool, error) {
+			return true, fn(leaderConn)
+		},
+	})
+
+	csr, _ := connect.TestCSR(t, connect.TestSpiffeIDService(t, "web"))
+
+	rsp, err := follower.Sign(context.Background(), &pbconnectca.SignRequest{
+		Csr: csr,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "leader response", rsp.CertPem)
 }

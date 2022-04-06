@@ -180,6 +180,8 @@ func (s *Server) authorize(token string) error {
 
 // We tag logs with a unique identifier to ease debugging. In the future this
 // should probably be an Open Telemetry trace ID.
+//
+// TODO: Rename this.
 func streamID() string {
 	id, err := uuid.GenerateUUID()
 	if err != nil {

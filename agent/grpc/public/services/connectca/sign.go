@@ -4,19 +4,49 @@ import (
 	"context"
 	"strings"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/grpc/public"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbconnectca"
 )
 
 // Sign a leaf certificate for the service or agent identified by the SPIFFE
 // ID in the given CSR's SAN.
 func (s *Server) Sign(ctx context.Context, req *pbconnectca.SignRequest) (*pbconnectca.SignResponse, error) {
-	logger := s.Logger.Named("sign")
+	logger := s.Logger.Named("sign").With("request_id", streamID())
+	logger.Trace("request received")
+
+	token := public.TokenFromContext(ctx)
+
+	// For private/internal gRPC handlers, protoc-gen-rpc-glue generates the
+	// requisite methods to satisfy the structs.RPCInfo interface using fields
+	// from the pbcommon package. This service is public, so we can't use those
+	// fields in our proto definition. Instead, we construct our RPCInfo manually.
+	//
+	// Embedding WriteRequest ensures RPCs are forwarded to the leader, embedding
+	// DCSpecificRequest adds the RequestDatacenter method (but as we're setting
+	// Datacenter it has the effect of *not* doing DC forwarding).
+	var rpcInfo struct {
+		structs.WriteRequest
+		structs.DCSpecificRequest
+	}
+	rpcInfo.Token = token
+
+	var rsp *pbconnectca.SignResponse
+	handled, err := s.ForwardRPC(&rpcInfo, func(conn *grpc.ClientConn) error {
+		logger.Trace("forwarding RPC")
+		var err error
+		rsp, err = pbconnectca.NewConnectCAServiceClient(conn).Sign(ctx, req)
+		return err
+	})
+	if handled || err != nil {
+		return rsp, err
+	}
 
 	if req.Csr == "" {
 		return nil, status.Error(codes.InvalidArgument, "CSR is required")
@@ -27,7 +57,6 @@ func (s *Server) Sign(ctx context.Context, req *pbconnectca.SignRequest) (*pbcon
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	token := public.TokenFromContext(ctx)
 	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, nil, nil)
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
