@@ -27,6 +27,10 @@ func (s *Server) Sign(ctx context.Context, req *pbconnectca.SignRequest) (*pbcon
 
 	token := public.TokenFromContext(ctx)
 
+	if req.Csr == "" {
+		return nil, status.Error(codes.InvalidArgument, "CSR is required")
+	}
+
 	// For private/internal gRPC handlers, protoc-gen-rpc-glue generates the
 	// requisite methods to satisfy the structs.RPCInfo interface using fields
 	// from the pbcommon package. This service is public, so we can't use those
@@ -50,10 +54,6 @@ func (s *Server) Sign(ctx context.Context, req *pbconnectca.SignRequest) (*pbcon
 	})
 	if handled || err != nil {
 		return rsp, err
-	}
-
-	if req.Csr == "" {
-		return nil, status.Error(codes.InvalidArgument, "CSR is required")
 	}
 
 	csr, err := connect.ParseCSR(req.Csr)
