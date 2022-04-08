@@ -19,9 +19,13 @@ func getEnterpriseDNSConfig(conf *config.RuntimeConfig) enterpriseDNSConfig {
 }
 
 func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsConfig, datacenter *string, entMeta *acl.EnterpriseMeta) bool {
-	switch len(labels) {
-	case 6:
-		for i := 0; i < 6; i += 2 {
+	n := len(labels)
+
+	switch n {
+	// 6: covers service lookups with <namespace>.ns.<partition>.ap.<datacenter>.dc
+	// 4: covers node lookups with                   <partition>.ap.<datacenter>.dc
+	case 6, 4:
+		for i := 0; i < n; i += 2 {
 			switch labels[i+1] {
 			case "ns":
 				entMeta.Namespace = labels[i]

@@ -5,6 +5,9 @@ package agent
 
 import (
 	"testing"
+	// "fmt"
+	// "net/http"
+	// "net/http/httptest"
 
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/require"
@@ -212,6 +215,128 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 		require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
 		require.Equal(t, "198.18.1.3", aRec.A.String())
 	})
+}
+
+func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	_, err := upsertTestPartition(a.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, "", "dc1", "ns1", "alpha", nil)
+	require.NoError(t, err)
+
+	// Register a node.
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "node1",
+			Address:    "127.0.0.5",
+			NodeMeta: map[string]string{
+				"key": "value",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		}
+
+		var out struct{}
+		if err := a.RPC("Catalog.Register", args, &out); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	t.Run("alpha-partition-specified", func(t *testing.T) {
+		m := new(dns.Msg)
+		m.SetQuestion("node1.node.alpha.ap.dc1.dc.consul.", dns.TypeANY)
+
+		c := new(dns.Client)
+		in, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, in.Answer, 2)
+		require.Len(t, in.Extra, 0)
+
+		aRec, ok := in.Answer[0].(*dns.A)
+		require.True(t, ok, "First answer is not an A record")
+		require.Equal(t, "127.0.0.5", aRec.A.String())
+		require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+		txt, ok := in.Answer[1].(*dns.TXT)
+		require.True(t, ok, "Second answer is not a TXT record")
+		require.Len(t, txt.Txt, 1)
+		require.Equal(t, "key=value", txt.Txt[0])
+	})
+
+	// Query ignores a namespace included in the path (since nodes aren't namespace scoped)
+	t.Run("alpha-partition-specified-and-irrelevant-namespace", func(t *testing.T) {
+		m := new(dns.Msg)
+		m.SetQuestion("node1.node.ns1.ns.alpha.ap.dc1.dc.consul.", dns.TypeANY)
+
+		c := new(dns.Client)
+		in, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, in.Answer, 2)
+		require.Len(t, in.Extra, 0)
+
+		aRec, ok := in.Answer[0].(*dns.A)
+		require.True(t, ok, "First answer is not an A record")
+		require.Equal(t, "127.0.0.5", aRec.A.String())
+		require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+		txt, ok := in.Answer[1].(*dns.TXT)
+		require.True(t, ok, "Second answer is not a TXT record")
+		require.Len(t, txt.Txt, 1)
+		require.Equal(t, "key=value", txt.Txt[0])
+	})
+}
+
+func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
+	// Somehow set up:
+	// - A server agent, joined with
+	// - A client agent in a non-default partition called "clientAgentInNonDefaultPartition"
+	//
+	// If a query is made against clientAgentInNonDefaultPartition, it should automatically
+	// return nodes in the same partition (without an ACL token) for a node lookup that doesn't
+	// explicitly specify the admin partition.
+
+	// Register a node0.
+	// {
+	// 	args := &structs.RegisterRequest{
+	// 		Datacenter: "dc1",
+	// 		Node:       "node1",
+	// 		Address:    "127.0.0.1",
+	// 		EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+	// 	}
+
+	// 	var out struct{}
+	// 	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	// 		t.Fatalf("err: %v", err)
+	// 	}
+	// }
+
+	// m := new(dns.Msg)
+	// m.SetQuestion("node1.node.consul.", dns.TypeANY)
+
+	// c := new(dns.Client)
+	// in, _, err := c.Exchange(m, clientAgentInNonDefaultPartition.DNSAddr())
+	// require.NoError(t, err)
+	// require.Len(t, in.Answer, 2)
+	// require.Len(t, in.Extra, 0)
+
+	// aRec, ok := in.Answer[0].(*dns.A)
+	// require.True(t, ok, "First answer is not an A record")
+	// require.Equal(t, "127.0.0.1", aRec.A.String())
+	// require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+	// txt, ok := in.Answer[1].(*dns.TXT)
+	// require.True(t, ok, "Second answer is not a TXT record")
+	// require.Len(t, txt.Txt, 1)
+	// require.Equal(t, "key=value", txt.Txt[0])
 }
 
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
