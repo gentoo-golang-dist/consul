@@ -101,6 +101,7 @@
             "AliasService": "",
             "Body": "",
             "DeregisterCriticalServiceAfter": "0s",
+            "DisableRedirects": false,
             "DockerContainerID": "",
             "EnterpriseMeta": {
                 "Namespace": "",
@@ -322,6 +323,7 @@
                 "Body": "",
                 "CheckID": "",
                 "DeregisterCriticalServiceAfter": "0s",
+                "DisableRedirects": false,
                 "DockerContainerID": "",
                 "FailuresBeforeCritical": 0,
                 "FailuresBeforeWarning": 0,
