@@ -230,6 +230,7 @@ jobs:
         default: ""
     docker:
       - image: *GOLANG_IMAGE
+    resource_class: large
     environment:
       <<: *ENVIRONMENT
       GOTAGS: "" # No tags for OSS but there are for enterprise
@@ -308,7 +309,7 @@ jobs:
   go-test-arm64:
     machine:
       image: ubuntu-2004:202101-01
-    resource_class: arm.medium
+    resource_class: arm.large
     parallelism: 4
     environment:
       <<: *ENVIRONMENT
@@ -343,8 +344,8 @@ jobs:
         type: string
     docker:
       - image: *GOLANG_IMAGE
-    parallelism: 12
     resource_class: large
+    parallelism: 12
     environment:
       <<: *ENVIRONMENT
       GOTAGS: "<<parameters.go-tags>>" # No tags for OSS but there are for enterprise
@@ -402,6 +403,7 @@ jobs:
   go-test-32bit:
     docker:
       - image: *GOLANG_IMAGE
+    resource_class: large
     environment:
       <<: *ENVIRONMENT
       GOTAGS: "consulent consulprem consuldev"
@@ -485,6 +487,7 @@ jobs:
   build-distros: &build-distros
     docker:
       - image: *GOLANG_IMAGE
+    resource_class: large
     environment: &build-env
       GOTAGS: consulent # default distro builds 'ent'
     steps:
@@ -522,6 +525,7 @@ jobs:
   build-arm: &build-arm
     docker:
       - image: *GOLANG_IMAGE
+    resource_class: large
     environment: &env-arm
       <<: *ENVIRONMENT
       CGO_ENABLED: 1
@@ -559,6 +563,7 @@ jobs:
   dev-build:
     docker:
       - image: *GOLANG_IMAGE
+    resource_class: large
     environment:
       <<: *ENVIRONMENT
     steps:
