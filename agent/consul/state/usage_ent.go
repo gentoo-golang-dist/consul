@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 type EnterpriseServiceUsage struct {
@@ -114,20 +115,20 @@ func addEnterpriseConfigEntryUsage(usageDeltas map[string]int, change memdb.Chan
 }
 
 func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) {
-	_, partitions, err := partitionListTxn(tx, nil)
+	partitionNames, err := listPartitionNamesIncludeDefault(tx)
 	if err != nil {
 		return NodeUsage{}, err
 	}
 
 	partitionNodes := make(map[string]int)
 
-	for _, partition := range partitions {
-		nodes, err := firstUsageEntry(tx, partitionedIndexEntryName(tableNodes, partition.Name))
+	for _, partition := range partitionNames {
+		nodes, err := firstUsageEntry(tx, partitionedIndexEntryName(tableNodes, partition))
 		if err != nil {
-			return NodeUsage{}, fmt.Errorf("failed partition %q nodes lookup: %s", partition.Name, err)
+			return NodeUsage{}, fmt.Errorf("failed partition %q nodes lookup: %s", partition, err)
 		}
 
-		partitionNodes[partition.Name] = nodes.Count
+		partitionNodes[partition] = nodes.Count
 	}
 
 	usage.EnterpriseNodeUsage = EnterpriseNodeUsage{
@@ -137,7 +138,7 @@ func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) 
 }
 
 func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error) {
-	_, partitions, err := partitionListTxn(tx, nil)
+	partitionNames, err := listPartitionNamesIncludeDefault(tx)
 	if err != nil {
 		return ServiceUsage{}, err
 	}
@@ -148,27 +149,27 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 		partitionConnectInstances = make(map[string]map[string]map[string]int)
 	)
 
-	for _, partition := range partitions {
+	for _, partition := range partitionNames {
 		namespaceInstances := make(map[string]int)
 		namespaceServices := make(map[string]int)
 		namespaceConnectKindInstances := make(map[string]map[string]int)
 
-		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
+		_, namespaces, err := namespaceListTxn(tx, nil, partition)
 		if err != nil {
-			return ServiceUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition.Name, err)
+			return ServiceUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
 		}
 
 		for _, ns := range namespaces {
-			entMeta := acl.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+			entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns.Name)
 
 			namespaceInstanceUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(tableServices, &entMeta))
 			if err != nil {
-				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition.Name, ns.Name, err)
+				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
 			namespaceNamesUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &entMeta))
 			if err != nil {
-				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition.Name, ns.Name, err)
+				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
 			serviceKindInstances := make(map[string]int)
@@ -186,9 +187,9 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 
 		}
 
-		partitionInstances[partition.Name] = namespaceInstances
-		partitionServices[partition.Name] = namespaceServices
-		partitionConnectInstances[partition.Name] = namespaceConnectKindInstances
+		partitionInstances[partition] = namespaceInstances
+		partitionServices[partition] = namespaceServices
+		partitionConnectInstances[partition] = namespaceConnectKindInstances
 	}
 
 	usage.EnterpriseServiceUsage = EnterpriseServiceUsage{
@@ -200,7 +201,7 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 }
 
 func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
-	_, partitions, err := partitionListTxn(tx, nil)
+	partitionNames, err := listPartitionNamesIncludeDefault(tx)
 	if err != nil {
 		return KVUsage{}, err
 	}
@@ -209,10 +210,10 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 	// goes so we're only going to track the entries per namespace
 	namespaceKV := make(map[string]int)
 
-	for _, partition := range partitions {
-		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
+	for _, partition := range partitionNames {
+		_, namespaces, err := namespaceListTxn(tx, nil, partition)
 		if err != nil {
-			return KVUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition.Name, err)
+			return KVUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
 		}
 
 		for _, ns := range namespaces {
@@ -220,11 +221,11 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 				// we've already looked up this namespace so skip it
 				continue
 			}
-			entMeta := acl.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+			entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns.Name)
 
 			namespaceKVUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(entMeta.Namespace, "kvs"))
 			if err != nil {
-				return KVUsage{}, fmt.Errorf("failed namespace lookup %q in partition %q kvs lookup: %w", ns.Name, partition.Name, err)
+				return KVUsage{}, fmt.Errorf("failed namespace lookup %q in partition %q kvs lookup: %w", ns.Name, partition, err)
 			}
 
 			namespaceKV[ns.Name] += namespaceKVUsage.Count
@@ -238,7 +239,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 }
 
 func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (ConfigEntryUsage, error) {
-	_, partitions, err := partitionListTxn(tx, nil)
+	partitionNames, err := listPartitionNamesIncludeDefault(tx)
 	if err != nil {
 		return ConfigEntryUsage{}, err
 	}
@@ -247,18 +248,18 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 		partitionConfigByKind = make(map[string]map[string]map[string]int)
 	)
 
-	for _, partition := range partitions {
+	for _, partition := range partitionNames {
 
 		namespaceConfigByKind := make(map[string]map[string]int)
 
-		_, namespaces, err := namespaceListTxn(tx, nil, partition.Name)
+		_, namespaces, err := namespaceListTxn(tx, nil, partition)
 		if err != nil {
-			return ConfigEntryUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition.Name, err)
+			return ConfigEntryUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
 		}
 
 		for _, ns := range namespaces {
 			configByKind := make(map[string]int)
-			entMeta := acl.NewEnterpriseMetaWithPartition(partition.Name, ns.Name)
+			entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns.Name)
 
 			for _, kind := range structs.AllConfigEntryKinds {
 				configEntryUsageTable := fmt.Sprintf("%s-%s", tableConfigEntries, kind)
@@ -272,11 +273,30 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 			namespaceConfigByKind[ns.Name] = configByKind
 		}
 
-		partitionConfigByKind[partition.Name] = namespaceConfigByKind
+		partitionConfigByKind[partition] = namespaceConfigByKind
 	}
 
 	usage.EnterpriseConfigEntryUsage = EnterpriseConfigEntryUsage{
 		PartitionNamespaceConfigByKind: partitionConfigByKind,
 	}
 	return usage, nil
+}
+
+func listPartitionNamesIncludeDefault(tx ReadTxn) ([]string, error) {
+	_, partitions, err := partitionListTxn(tx, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(partitions) > 0 {
+		partitionNames := make([]string, 0, len(partitions))
+		for _, partition := range partitions {
+			partitionNames = append(partitionNames, partition.Name)
+		}
+		return partitionNames, nil
+	}
+
+	// This will happen when running mixed >=1.11+ and <1.11 servers.
+	// see: https://github.com/hashicorp/consul-enterprise/issues/1728
+	return []string{pbpartition.DefaultName}, nil
 }

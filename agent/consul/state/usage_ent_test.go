@@ -19,35 +19,71 @@ import (
 // TODO(partitions): add node usage split
 
 func TestStateStore_Usage_NodeUsage_Enterprise(t *testing.T) {
-	s := testStateStore(t)
+	maybeSkipEntTest(t)
+	t.Parallel()
 
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: pbpartition.DefaultName}))
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "foo"}))
-	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
+	type testcase struct {
+		createAnyPartitions bool
+		expectEmpty         map[string]int
+		expectFull          map[string]int
+	}
 
-	// No nodes have been registered, and thus no usage entry exists
-	idx, usage, err := s.NodeUsage()
-	require.NoError(t, err)
-	require.Equal(t, uint64(0), idx)
-	require.Equal(t, 0, usage.Nodes)
-	require.Equal(t, map[string]int{
-		"default": 0,
-		"foo":     0,
-		"bar":     0,
-	}, usage.PartitionNodes)
+	run := func(t *testing.T, tc testcase) {
+		s := testStateStore(t)
 
-	testRegisterNode(t, s, 0, "node1")
-	testRegisterNode(t, s, 1, "node2")
+		if tc.createAnyPartitions {
+			require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: pbpartition.DefaultName}))
+			require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "foo"}))
+			require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
+		}
 
-	idx, usage, err = s.NodeUsage()
-	require.NoError(t, err)
-	require.Equal(t, uint64(1), idx)
-	require.Equal(t, 2, usage.Nodes, 2)
-	require.Equal(t, map[string]int{
-		"default": 2,
-		"foo":     0,
-		"bar":     0,
-	}, usage.PartitionNodes)
+		// No nodes have been registered, and thus no usage entry exists
+		idx, usage, err := s.NodeUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(0), idx)
+		require.Equal(t, 0, usage.Nodes)
+		require.Equal(t, tc.expectEmpty, usage.PartitionNodes)
+
+		testRegisterNode(t, s, 0, "node1")
+		testRegisterNode(t, s, 1, "node2")
+
+		idx, usage, err = s.NodeUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(1), idx)
+		require.Equal(t, 2, usage.Nodes, 2)
+		require.Equal(t, tc.expectFull, usage.PartitionNodes)
+	}
+
+	cases := map[string]testcase{
+		"no partitions": {
+			createAnyPartitions: false,
+			expectEmpty: map[string]int{
+				"default": 0,
+			},
+			expectFull: map[string]int{
+				"default": 2,
+			},
+		},
+		"with partitions": {
+			createAnyPartitions: true,
+			expectEmpty: map[string]int{
+				"default": 0,
+				"foo":     0,
+				"bar":     0,
+			},
+			expectFull: map[string]int{
+				"default": 2,
+				"foo":     0,
+				"bar":     0,
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
 
 func TestStateStore_Usage_NodeUsage_Delete_Enterprise(t *testing.T) {
@@ -72,51 +108,96 @@ func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	s := testStateStore(t)
+	type testcase struct {
+		createAnyPartitions bool
+		expectServices      map[string]map[string]int
+		expectInstances     map[string]map[string]int
+	}
 
-	require.NoError(t, s.writeTestEntMeta())
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "baz"}, true))
+	run := func(t *testing.T, tc testcase) {
+		s := testStateStore(t)
 
-	testRegisterNode(t, s, 0, "node1")
-	testRegisterNode(t, s, 1, "node2")
-	testRegisterService(t, s, 2, "node1", "service1")
-	testRegisterService(t, s, 3, "node2", "service1")
-	testRegisterService(t, s, 4, "node2", "service2")
+		if tc.createAnyPartitions {
+			require.NoError(t, s.writeTestEntMeta())
+		} else {
+			require.NoError(t, s.writeTestEntMetaNoPartitions())
+		}
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "baz"}, true))
 
-	registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1", false)
-	registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "db", "db1", false)
+		testRegisterNode(t, s, 0, "node1")
+		testRegisterNode(t, s, 1, "node2")
+		testRegisterService(t, s, 2, "node1", "service1")
+		testRegisterService(t, s, 3, "node2", "service1")
+		testRegisterService(t, s, 4, "node2", "service2")
 
-	idx, usage, err := s.ServiceUsage()
-	require.NoError(t, err)
-	require.Equal(t, uint64(6), idx)
-	require.Equal(t, 4, usage.Services)
-	require.Equal(t, 5, usage.ServiceInstances)
-	require.Equal(t, map[string]map[string]int{
-		"default": {
-			"foo":     1,
-			"bar":     1,
-			"baz":     0,
-			"default": 2,
+		registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1", false)
+		registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "db", "db1", false)
+
+		idx, usage, err := s.ServiceUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(6), idx)
+		require.Equal(t, 4, usage.Services)
+		require.Equal(t, 5, usage.ServiceInstances)
+		require.Equal(t, tc.expectServices, usage.PartitionNamespaceServices)
+		require.Equal(t, tc.expectInstances, usage.PartitionNamespaceServiceInstances)
+	}
+
+	cases := map[string]testcase{
+		"no partitions": {
+			createAnyPartitions: false,
+			expectServices: map[string]map[string]int{
+				"default": {
+					"foo":     1,
+					"bar":     1,
+					"baz":     0,
+					"default": 2,
+				},
+			},
+			expectInstances: map[string]map[string]int{
+				"default": {
+					"foo":     1,
+					"bar":     1,
+					"baz":     0,
+					"default": 3,
+				},
+			},
 		},
-		"foo-part": {
-			"default": 0,
-			"foo":     0,
+		"with partitions": {
+			createAnyPartitions: true,
+			expectServices: map[string]map[string]int{
+				"default": {
+					"foo":     1,
+					"bar":     1,
+					"baz":     0,
+					"default": 2,
+				},
+				"foo-part": {
+					"default": 0,
+					"foo":     0,
+				},
+			},
+			expectInstances: map[string]map[string]int{
+				"default": {
+					"foo":     1,
+					"bar":     1,
+					"baz":     0,
+					"default": 3,
+				},
+				"foo-part": {
+					"default": 0,
+					"foo":     0,
+				},
+			},
 		},
-	}, usage.PartitionNamespaceServices)
-	require.Equal(t, map[string]map[string]int{
-		"default": {
-			"foo":     1,
-			"bar":     1,
-			"baz":     0,
-			"default": 3,
-		},
-		"foo-part": {
-			"default": 0,
-			"foo":     0,
-		},
-	}, usage.PartitionNamespaceServiceInstances)
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
 
 func TestStateStore_Usage_Restore_Enterprise(t *testing.T) {
@@ -426,492 +507,560 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	s := testStateStore(t)
+	type testcase struct {
+		createAnyPartitions bool
+	}
 
-	require.NoError(t, s.writeTestEntMeta())
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	dropKeys := func(onlyKeepDefault bool, m map[string]map[string]map[string]int) map[string]map[string]map[string]int {
+		if onlyKeepDefault {
+			return map[string]map[string]map[string]int{
+				pbpartition.DefaultName: m[pbpartition.DefaultName],
+			}
+		}
+		return m
+	}
 
-	registerNodeAndNamepacedService(t, s, 5, "node1", "foo", "redis", "redis", false)
-	registerNodeAndNamepacedService(t, s, 6, "node1", "bar", "cache", "cache1", false)
-	registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2", false)
+	run := func(t *testing.T, tc testcase) {
+		s := testStateStore(t)
 
-	t.Run("no connect entries", func(t *testing.T) {
-		idx, usage, err := s.ServiceUsage()
-		require.NoError(t, err)
-		require.Equal(t, uint64(7), idx)
-		require.Equal(t, map[string]int{
-			"connect-native":      0,
-			"connect-proxy":       0,
-			"ingress-gateway":     0,
-			"mesh-gateway":        0,
-			"terminating-gateway": 0,
-		}, usage.ConnectServiceInstances)
-		require.Equal(t, map[string]map[string]map[string]int{
-			"default": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"bar": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
+		if tc.createAnyPartitions {
+			require.NoError(t, s.writeTestEntMeta())
+		} else {
+			require.NoError(t, s.writeTestEntMetaNoPartitions())
+		}
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+		registerNodeAndNamepacedService(t, s, 5, "node1", "foo", "redis", "redis", false)
+		registerNodeAndNamepacedService(t, s, 6, "node1", "bar", "cache", "cache1", false)
+		registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2", false)
+
+		t.Run("no connect entries", func(t *testing.T) {
+			idx, usage, err := s.ServiceUsage()
+			require.NoError(t, err)
+			require.Equal(t, uint64(7), idx)
+			require.Equal(t, map[string]int{
+				"connect-native":      0,
+				"connect-proxy":       0,
+				"ingress-gateway":     0,
+				"mesh-gateway":        0,
+				"terminating-gateway": 0,
+			}, usage.ConnectServiceInstances)
+			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"bar": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
 				},
-			},
-			"foo-part": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
+				"foo-part": {
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
 				},
+			}), usage.PartitionNamespaceConnectServiceInstances)
+		})
+
+		t.Run("1 connect service in foo namespace", func(t *testing.T) {
+			// Create a new connect service "new-redis"
+			registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis", true)
+			idx, usage, err := s.ServiceUsage()
+			require.NoError(t, err)
+			require.Equal(t, uint64(8), idx)
+			require.Equal(t, map[string]int{
+				"connect-native":      0,
+				"connect-proxy":       1,
+				"ingress-gateway":     0,
+				"mesh-gateway":        0,
+				"terminating-gateway": 0,
+			}, usage.ConnectServiceInstances)
+			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       1,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"bar": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
 				},
-			},
+				"foo-part": {
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+				},
+			}), usage.PartitionNamespaceConnectServiceInstances)
+		})
+
+		t.Run("1 new connect service in bar namespace", func(t *testing.T) {
+			// Create a new service "new-cache"
+			registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2", true)
+			idx, usage, err := s.ServiceUsage()
+			require.NoError(t, err)
+			require.Equal(t, uint64(9), idx)
+			require.Equal(t, map[string]int{
+				"connect-native":      0,
+				"connect-proxy":       2,
+				"ingress-gateway":     0,
+				"mesh-gateway":        0,
+				"terminating-gateway": 0,
+			}, usage.ConnectServiceInstances)
+			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
+				"default": {
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       1,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"bar": {
+						"connect-native":      0,
+						"connect-proxy":       1,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+				},
+				"foo-part": {
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+				},
+			}), usage.PartitionNamespaceConnectServiceInstances)
+		})
+
+		t.Run("update service in bar namespace", func(t *testing.T) {
+			nodeID := makeRandomNodeID(t)
+			require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
+				ID:      nodeID,
+				Node:    "node1",
+				Address: "1.2.3.4",
+				Service: &structs.NodeService{
+					ID:             "cache",
+					Service:        "cache2",
+					Port:           8080,
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
+					Kind:           structs.ServiceKindConnectProxy,
+				},
+			}))
+			require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
+				ID:      nodeID,
+				Node:    "node1",
+				Address: "1.2.3.4",
+				Service: &structs.NodeService{
+					ID:             "cache",
+					Service:        "cache2",
+					Port:           8080,
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
+				},
+			}))
+			idx, usage, err := s.ServiceUsage()
+			require.NoError(t, err)
+			require.Equal(t, uint64(10), idx)
+			require.Equal(t, map[string]int{
+				"connect-native":      0,
+				"connect-proxy":       2,
+				"ingress-gateway":     0,
+				"mesh-gateway":        0,
+				"terminating-gateway": 0,
+			}, usage.ConnectServiceInstances)
+			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
+				"default": {
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       1,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"bar": {
+						"connect-native":      0,
+						"connect-proxy":       1,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+				},
+				"foo-part": {
+					"foo": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+					"default": {
+						"connect-native":      0,
+						"connect-proxy":       0,
+						"ingress-gateway":     0,
+						"mesh-gateway":        0,
+						"terminating-gateway": 0,
+					},
+				},
+			}), usage.PartitionNamespaceConnectServiceInstances)
+		})
+	}
+
+	cases := map[string]testcase{
+		"no partitions": {
+			createAnyPartitions: false,
 		},
-			usage.PartitionNamespaceConnectServiceInstances)
-	})
+		"with partitions": {
+			createAnyPartitions: true,
+		},
+	}
 
-	t.Run("1 connect service in foo namespace", func(t *testing.T) {
-		// Create a new connect service "new-redis"
-		registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis", true)
-		idx, usage, err := s.ServiceUsage()
-		require.NoError(t, err)
-		require.Equal(t, uint64(8), idx)
-		require.Equal(t, map[string]int{
-			"connect-native":      0,
-			"connect-proxy":       1,
-			"ingress-gateway":     0,
-			"mesh-gateway":        0,
-			"terminating-gateway": 0,
-		}, usage.ConnectServiceInstances)
-		require.Equal(t, map[string]map[string]map[string]int{
-			"default": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       1,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"bar": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-			},
-			"foo-part": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-			},
-		}, usage.PartitionNamespaceConnectServiceInstances)
-	})
-
-	t.Run("1 new connect service in bar namespace", func(t *testing.T) {
-		// Create a new service "new-cache"
-		registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2", true)
-		idx, usage, err := s.ServiceUsage()
-		require.NoError(t, err)
-		require.Equal(t, uint64(9), idx)
-		require.Equal(t, map[string]int{
-			"connect-native":      0,
-			"connect-proxy":       2,
-			"ingress-gateway":     0,
-			"mesh-gateway":        0,
-			"terminating-gateway": 0,
-		}, usage.ConnectServiceInstances)
-		require.Equal(t, map[string]map[string]map[string]int{
-			"default": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       1,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"bar": {
-					"connect-native":      0,
-					"connect-proxy":       1,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-			},
-			"foo-part": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-			},
-		}, usage.PartitionNamespaceConnectServiceInstances)
-	})
-
-	t.Run("update service in bar namespace", func(t *testing.T) {
-		nodeID := makeRandomNodeID(t)
-		require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Service: &structs.NodeService{
-				ID:             "cache",
-				Service:        "cache2",
-				Port:           8080,
-				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
-				Kind:           structs.ServiceKindConnectProxy,
-			},
-		}))
-		require.NoError(t, s.EnsureRegistration(10, &structs.RegisterRequest{
-			ID:      nodeID,
-			Node:    "node1",
-			Address: "1.2.3.4",
-			Service: &structs.NodeService{
-				ID:             "cache",
-				Service:        "cache2",
-				Port:           8080,
-				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
-			},
-		}))
-		idx, usage, err := s.ServiceUsage()
-		require.NoError(t, err)
-		require.Equal(t, uint64(10), idx)
-		require.Equal(t, map[string]int{
-			"connect-native":      0,
-			"connect-proxy":       2,
-			"ingress-gateway":     0,
-			"mesh-gateway":        0,
-			"terminating-gateway": 0,
-		}, usage.ConnectServiceInstances)
-		require.Equal(t, map[string]map[string]map[string]int{
-			"default": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       1,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"bar": {
-					"connect-native":      0,
-					"connect-proxy":       1,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-			},
-			"foo-part": {
-				"foo": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-				"default": {
-					"connect-native":      0,
-					"connect-proxy":       0,
-					"ingress-gateway":     0,
-					"mesh-gateway":        0,
-					"terminating-gateway": 0,
-				},
-			},
-		}, usage.PartitionNamespaceConnectServiceInstances)
-	})
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
+
 func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()
 
-	s := testStateStore(t)
+	type testcase struct {
+		createAnyPartitions bool
+	}
 
-	require.NoError(t, s.writeTestEntMeta())
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
-	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+	dropKeys := func(onlyKeepDefault bool, m map[string]map[string]map[string]int) map[string]map[string]map[string]int {
+		if onlyKeepDefault {
+			return map[string]map[string]map[string]int{
+				pbpartition.DefaultName: m[pbpartition.DefaultName],
+			}
+		}
+		return m
+	}
 
-	t.Run("no config entries", func(t *testing.T) {
-		idx, usage, err := s.ConfigEntryUsage()
-		require.NoError(t, err)
-		require.Equal(t, uint64(0), idx)
-		require.Equal(t, map[string]int{
-			structs.ServiceDefaults:    0,
-			structs.MeshConfig:         0,
-			structs.IngressGateway:     0,
-			structs.ServiceRouter:      0,
-			structs.ServiceSplitter:    0,
-			structs.ServiceResolver:    0,
-			structs.TerminatingGateway: 0,
-			structs.ServiceIntentions:  0,
-			structs.ProxyDefaults:      0,
-			structs.ExportedServices:   0,
-		}, usage.ConfigByKind)
-		require.Equal(t, map[string]map[string]map[string]int{
-			"default": {
-				"foo": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
-				},
-				"bar": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
-				},
+	run := func(t *testing.T, tc testcase) {
+		s := testStateStore(t)
+
+		if tc.createAnyPartitions {
+			require.NoError(t, s.writeTestEntMeta())
+		} else {
+			require.NoError(t, s.writeTestEntMetaNoPartitions())
+		}
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "foo"}, true))
+		require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "bar"}, true))
+
+		t.Run("no config entries", func(t *testing.T) {
+			idx, usage, err := s.ConfigEntryUsage()
+			require.NoError(t, err)
+			require.Equal(t, uint64(0), idx)
+			require.Equal(t, map[string]int{
+				structs.ServiceDefaults:    0,
+				structs.MeshConfig:         0,
+				structs.IngressGateway:     0,
+				structs.ServiceRouter:      0,
+				structs.ServiceSplitter:    0,
+				structs.ServiceResolver:    0,
+				structs.TerminatingGateway: 0,
+				structs.ServiceIntentions:  0,
+				structs.ProxyDefaults:      0,
+				structs.ExportedServices:   0,
+			}, usage.ConfigByKind)
+			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
+					"foo": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
+					"bar": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
+					"default": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
 				},
-			},
-			"foo-part": {
-				"foo": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
+				"foo-part": {
+					"foo": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
+					"default": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
 				},
+			}), usage.PartitionNamespaceConfigByKind)
+		})
+
+		t.Run("several config entries foo namespace", func(t *testing.T) {
+			// Create a new connect service "new-redis"
+
+			fooEntMeta := acl.NewEnterpriseMetaWithPartition("default", "foo")
+			barEntMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
+			// 3 foo, 4 bar, 2 default
+			// foo
+			require.NoError(t, s.EnsureConfigEntry(3, &structs.IngressGatewayConfigEntry{
+				Kind:           structs.IngressGateway,
+				Name:           "foo-boo",
+				EnterpriseMeta: fooEntMeta,
+			}))
+			require.NoError(t, s.EnsureConfigEntry(4, &structs.IngressGatewayConfigEntry{
+				Kind:           structs.IngressGateway,
+				Name:           "foo-booo-bar",
+				EnterpriseMeta: fooEntMeta,
+			}))
+			require.NoError(t, s.EnsureConfigEntry(5, &structs.IngressGatewayConfigEntry{
+				Kind:           structs.IngressGateway,
+				Name:           "foo-boo-baz",
+				EnterpriseMeta: fooEntMeta,
+			}))
+			// bar
+			require.NoError(t, s.EnsureConfigEntry(6, &structs.TerminatingGatewayConfigEntry{
+				Kind:           structs.TerminatingGateway,
+				Name:           "bar-booo-fej",
+				EnterpriseMeta: barEntMeta,
+			}))
+			require.NoError(t, s.EnsureConfigEntry(7, &structs.TerminatingGatewayConfigEntry{
+				Kind:           structs.TerminatingGateway,
+				Name:           "bar-boo-fehfewfewf",
+				EnterpriseMeta: barEntMeta,
+			}))
+			require.NoError(t, s.EnsureConfigEntry(8, &structs.TerminatingGatewayConfigEntry{
+				Kind:           structs.TerminatingGateway,
+				Name:           "bar-fewfjieowjfoiewbooo",
+				EnterpriseMeta: barEntMeta,
+			}))
+			require.NoError(t, s.EnsureConfigEntry(9, &structs.TerminatingGatewayConfigEntry{
+				Kind:           structs.TerminatingGateway,
+				Name:           "bar-fewfewfboo",
+				EnterpriseMeta: barEntMeta,
+			}))
+			// default
+			require.NoError(t, s.EnsureConfigEntry(10, &structs.ProxyConfigEntry{
+				Kind: structs.ProxyDefaults,
+				Name: "default-ewfewfbooo",
+			}))
+			require.NoError(t, s.EnsureConfigEntry(11, &structs.ProxyConfigEntry{
+				Kind: structs.ProxyDefaults,
+				Name: "default-fewfewfsboo",
+			}))
+			require.NoError(t, s.EnsureConfigEntry(12, &structs.ExportedServicesConfigEntry{
+				Name: "default",
+			}))
+
+			idx, usage, err := s.ConfigEntryUsage()
+			require.NoError(t, err)
+			require.Equal(t, uint64(12), idx)
+			require.Equal(t, map[string]int{
+				structs.ServiceDefaults:    0,
+				structs.MeshConfig:         0,
+				structs.IngressGateway:     3,
+				structs.ServiceRouter:      0,
+				structs.ServiceSplitter:    0,
+				structs.ServiceResolver:    0,
+				structs.TerminatingGateway: 4,
+				structs.ProxyDefaults:      2,
+				structs.ServiceIntentions:  0,
+				structs.ExportedServices:   1,
+			}, usage.ConfigByKind)
+			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
+					"foo": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     3,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ProxyDefaults:      0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ExportedServices:   0,
+					},
+					"bar": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ProxyDefaults:      0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 4,
+						structs.ServiceIntentions:  0,
+						structs.ExportedServices:   0,
+					},
+					"default": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ProxyDefaults:      2,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ExportedServices:   1,
+					},
 				},
-			},
-		}, usage.PartitionNamespaceConfigByKind)
-	})
 
-	t.Run("several config entries foo namespace", func(t *testing.T) {
-		// Create a new connect service "new-redis"
+				"foo-part": {
+					"foo": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
+					"default": {
+						structs.ServiceDefaults:    0,
+						structs.MeshConfig:         0,
+						structs.IngressGateway:     0,
+						structs.ServiceRouter:      0,
+						structs.ServiceSplitter:    0,
+						structs.ServiceResolver:    0,
+						structs.TerminatingGateway: 0,
+						structs.ServiceIntentions:  0,
+						structs.ProxyDefaults:      0,
+						structs.ExportedServices:   0,
+					},
+				},
+			}), usage.PartitionNamespaceConfigByKind)
+		})
+	}
 
-		fooEntMeta := acl.NewEnterpriseMetaWithPartition("default", "foo")
-		barEntMeta := structs.NewEnterpriseMetaInDefaultPartition("bar")
-		// 3 foo, 4 bar, 2 default
-		// foo
-		require.NoError(t, s.EnsureConfigEntry(3, &structs.IngressGatewayConfigEntry{
-			Kind:           structs.IngressGateway,
-			Name:           "foo-boo",
-			EnterpriseMeta: fooEntMeta,
-		}))
-		require.NoError(t, s.EnsureConfigEntry(4, &structs.IngressGatewayConfigEntry{
-			Kind:           structs.IngressGateway,
-			Name:           "foo-booo-bar",
-			EnterpriseMeta: fooEntMeta,
-		}))
-		require.NoError(t, s.EnsureConfigEntry(5, &structs.IngressGatewayConfigEntry{
-			Kind:           structs.IngressGateway,
-			Name:           "foo-boo-baz",
-			EnterpriseMeta: fooEntMeta,
-		}))
-		// bar
-		require.NoError(t, s.EnsureConfigEntry(6, &structs.TerminatingGatewayConfigEntry{
-			Kind:           structs.TerminatingGateway,
-			Name:           "bar-booo-fej",
-			EnterpriseMeta: barEntMeta,
-		}))
-		require.NoError(t, s.EnsureConfigEntry(7, &structs.TerminatingGatewayConfigEntry{
-			Kind:           structs.TerminatingGateway,
-			Name:           "bar-boo-fehfewfewf",
-			EnterpriseMeta: barEntMeta,
-		}))
-		require.NoError(t, s.EnsureConfigEntry(8, &structs.TerminatingGatewayConfigEntry{
-			Kind:           structs.TerminatingGateway,
-			Name:           "bar-fewfjieowjfoiewbooo",
-			EnterpriseMeta: barEntMeta,
-		}))
-		require.NoError(t, s.EnsureConfigEntry(9, &structs.TerminatingGatewayConfigEntry{
-			Kind:           structs.TerminatingGateway,
-			Name:           "bar-fewfewfboo",
-			EnterpriseMeta: barEntMeta,
-		}))
-		// default
-		require.NoError(t, s.EnsureConfigEntry(10, &structs.ProxyConfigEntry{
-			Kind: structs.ProxyDefaults,
-			Name: "default-ewfewfbooo",
-		}))
-		require.NoError(t, s.EnsureConfigEntry(11, &structs.ProxyConfigEntry{
-			Kind: structs.ProxyDefaults,
-			Name: "default-fewfewfsboo",
-		}))
-		require.NoError(t, s.EnsureConfigEntry(12, &structs.ExportedServicesConfigEntry{
-			Name: "default",
-		}))
+	cases := map[string]testcase{
+		"no partitions": {
+			createAnyPartitions: false,
+		},
+		"with partitions": {
+			createAnyPartitions: true,
+		},
+	}
 
-		idx, usage, err := s.ConfigEntryUsage()
-		require.NoError(t, err)
-		require.Equal(t, uint64(12), idx)
-		require.Equal(t, map[string]int{
-			structs.ServiceDefaults:    0,
-			structs.MeshConfig:         0,
-			structs.IngressGateway:     3,
-			structs.ServiceRouter:      0,
-			structs.ServiceSplitter:    0,
-			structs.ServiceResolver:    0,
-			structs.TerminatingGateway: 4,
-			structs.ProxyDefaults:      2,
-			structs.ServiceIntentions:  0,
-			structs.ExportedServices:   1,
-		}, usage.ConfigByKind)
-		require.Equal(t, map[string]map[string]map[string]int{
-			"default": {
-				"foo": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     3,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ProxyDefaults:      0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ExportedServices:   0,
-				},
-				"bar": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ProxyDefaults:      0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 4,
-					structs.ServiceIntentions:  0,
-					structs.ExportedServices:   0,
-				},
-				"default": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ProxyDefaults:      2,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ExportedServices:   1,
-				},
-			},
-
-			"foo-part": {
-				"foo": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
-				},
-				"default": {
-					structs.ServiceDefaults:    0,
-					structs.MeshConfig:         0,
-					structs.IngressGateway:     0,
-					structs.ServiceRouter:      0,
-					structs.ServiceSplitter:    0,
-					structs.ServiceResolver:    0,
-					structs.TerminatingGateway: 0,
-					structs.ServiceIntentions:  0,
-					structs.ProxyDefaults:      0,
-					structs.ExportedServices:   0,
-				},
-			},
-		}, usage.PartitionNamespaceConfigByKind)
-	})
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
