@@ -422,7 +422,7 @@ func evServiceNamespace(namespace string) func(e *stream.Event) error {
 // evOverrideNamespace alters the expected override namespace for the event
 func evOverrideNamespace(namespace string) func(e *stream.Event) error {
 	return func(e *stream.Event) error {
-		if e.Topic == topicServiceHealthConnect {
+		if e.Topic == EventTopicServiceHealthConnect {
 			payload := e.Payload.(EventPayloadCheckServiceNode)
 			payload.overrideNamespace = namespace
 			e.Payload = payload
@@ -435,7 +435,7 @@ func evOverrideNamespace(namespace string) func(e *stream.Event) error {
 // evOverridePartition alters the expected override partition for the event
 func evOverridePartition(partition string) func(e *stream.Event) error {
 	return func(e *stream.Event) error {
-		if e.Topic == topicServiceHealthConnect {
+		if e.Topic == EventTopicServiceHealthConnect {
 			payload := e.Payload.(EventPayloadCheckServiceNode)
 			payload.overridePartition = partition
 			e.Payload = payload
