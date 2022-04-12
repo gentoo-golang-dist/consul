@@ -27,8 +27,7 @@ import (
 
 // TODO(partitions): add a WithPartitions variant
 func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
-	backend, err := newTestBackend()
-	require.NoError(t, err)
+	backend := newTestBackend(t)
 	addr := runTestServer(t, NewServer(backend, hclog.New(nil)))
 	ids := newCounter()
 
