@@ -299,11 +299,16 @@ func computeTargetEnterpriseMeta(
 ) (*acl.EnterpriseMeta, error) {
 	var desiredMeta acl.EnterpriseMeta
 	if method.NamespaceOrDefault() == acl.DefaultNamespaceName {
-		// The default namespace in each partition is blessed with letting
-		// namespace rules function.
-
-		// If the Consul 1.7.x kube auth method approach to namespace mapping
-		// did something, respect that.
+		// In Consul >= 1.7.x, the k8s auth method could be configured to map k8s
+		// namespaces to Consul namespaces when creating tokens, which would fill
+		// verifiedIdentity.EnterpriseMeta.
+		//
+		// This was deprecated in Consul 1.8.x in favor of NamespaceRules.
+		//
+		// Both should only work in the default namespace. This check only affects
+		// the k8s mapping though - NamespaceRules are bound below (and we validate
+		// that they can only be set in the default namespace in the AuthMethodSet
+		// handler).
 		desiredMeta.Merge(verifiedIdentity.EnterpriseMeta)
 	}
 
