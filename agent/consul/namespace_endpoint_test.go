@@ -1611,7 +1611,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Reserved Namespaces", func(t *testing.T) {
-		for _, reservedName := range []string{"system", "universal", "consul", "operator", "root"} {
+		for _, reservedName := range []string{"system", "universal", "operator", "root"} {
 			t.Run(reservedName, func(t *testing.T) {
 				var out pbnamespace.Namespace
 				args := pbnamespace.NamespaceWriteRequest{
@@ -1642,6 +1642,31 @@ func TestNamespaceRPC_Write(t *testing.T) {
 
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "is not a valid DNS hostname")
+	})
+
+	t.Run("consul Namespace", func(t *testing.T) {
+		var out pbnamespace.Namespace
+		args := pbnamespace.NamespaceWriteRequest{
+			Namespace: &pbnamespace.Namespace{
+				Name: "consul",
+			},
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
+
+		require.NoError(t, err)
+		require.Equal(t, "default", out.Partition)
+		require.Equal(t, "consul", out.Name)
+
+		// now delete it
+		var deleteOut struct{}
+		deleteArgs := pbnamespace.NamespaceDeleteRequest{
+			Name:             "consul",
+			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
+			WriteRequest:     &pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
+		}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteArgs, &deleteOut))
 	})
 
 	t.Run("Invalid Namespace Name With Spaces", func(t *testing.T) {
@@ -2583,7 +2608,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Reserved Namespaces", func(t *testing.T) {
-		for _, reservedName := range []string{"system", "universal", "consul", "operator"} {
+		for _, reservedName := range []string{"system", "universal", "operator"} {
 			t.Run(reservedName, func(t *testing.T) {
 				var out struct{}
 				args := pbnamespace.NamespaceDeleteRequest{

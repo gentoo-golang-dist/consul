@@ -13,7 +13,7 @@ import (
 
 func ValidateNameForWrite(entity, name string) error {
 	switch name {
-	case "system", "universal", "consul", "operator", "root":
+	case "system", "universal", "operator", "root":
 		return fmt.Errorf("%s %q is reserved for future internal use", entity, name)
 	default:
 		if !dns.IsValidLabel(name) {
