@@ -2608,7 +2608,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	})
 
 	t.Run("Reserved Namespaces", func(t *testing.T) {
-		for _, reservedName := range []string{"system", "universal", "consul", "operator"} {
+		for _, reservedName := range []string{"system", "universal", "operator"} {
 			t.Run(reservedName, func(t *testing.T) {
 				var out struct{}
 				args := pbnamespace.NamespaceDeleteRequest{
