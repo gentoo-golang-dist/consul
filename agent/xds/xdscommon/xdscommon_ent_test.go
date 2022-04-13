@@ -13,7 +13,7 @@ import (
 )
 
 func TestMakePluginConfiguration_TerminatingGateway(t *testing.T) {
-	snap := proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t)
+	snap := proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceResolvers(t)
 
 	var (
 		webService = api.CompoundServiceName{
@@ -62,10 +62,12 @@ func TestMakePluginConfiguration_TerminatingGateway(t *testing.T) {
 			},
 		},
 		SNIToServiceName: map[string]api.CompoundServiceName{
-			"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul":             apiService,
-			"cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul":          cacheService,
-			"db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":  dbService,
-			"web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": webService,
+			"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul":                     apiService,
+			"cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul":                  cacheService,
+			"db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":          dbService,
+			"web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":         webService,
+			"canary1.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": webService,
+			"canary2.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": webService,
 		},
 		EnvoyIDToServiceName: map[string]api.CompoundServiceName{
 			"web-part/web-ns/web": webService,
