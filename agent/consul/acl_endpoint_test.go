@@ -478,7 +478,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 	}, false)
 	waitForLeaderEstablishment(t, srv)
 
-	acl := ACL{srv: srv}
+	a := ACL{srv: srv}
 
 	var tokenID string
 
@@ -501,7 +501,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -532,7 +532,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -572,7 +572,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err = acl.TokenSet(&req, &resp)
+		err = a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Delete both policies to ensure that we skip resolving ID->Name
@@ -618,7 +618,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err = acl.TokenSet(&req, &resp)
+		err = a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Delete both roles to ensure that we skip resolving ID->Name
@@ -651,7 +651,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "AuthMethod field is disallowed outside of Login")
 	})
 
@@ -767,12 +767,12 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Service identity is missing the service name field")
 	})
 
 	t.Run("Create it with invalid service identity (too large)", func(t *testing.T) {
-		long := strings.Repeat("x", serviceIdentityNameMaxLength+1)
+		long := strings.Repeat("x", acl.ServiceIdentityNameMaxLength+1)
 		req := structs.ACLTokenSetRequest{
 			Datacenter: "dc1",
 			ACLToken: structs.ACLToken{
@@ -788,7 +788,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NotNil(t, err)
 	})
 
@@ -834,7 +834,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 			resp := structs.ACLToken{}
 
-			err := acl.TokenSet(&req, &resp)
+			err := a.TokenSet(&req, &resp)
 			if test.ok {
 				require.NoError(t, err)
 
@@ -867,7 +867,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -901,7 +901,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -931,7 +931,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "cannot specify a list of datacenters on a local token")
 	})
 
@@ -959,7 +959,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 			resp := structs.ACLToken{}
 
-			err := acl.TokenSet(&req, &resp)
+			err := a.TokenSet(&req, &resp)
 			if test.errString != "" {
 				testutil.RequireErrorContains(t, err, test.errString)
 			} else {
@@ -981,7 +981,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 			resp := structs.ACLToken{}
 
-			err := acl.TokenSet(&req, &resp)
+			err := a.TokenSet(&req, &resp)
 			if test.errString != "" {
 				testutil.RequireErrorContains(t, err, test.errStringTTL)
 			} else {
@@ -1005,7 +1005,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Expiration TTL and Expiration Time cannot both be set")
 	})
 
@@ -1023,7 +1023,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -1058,7 +1058,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -1090,7 +1090,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Cannot change expiration time")
 	})
 
@@ -1108,7 +1108,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -1136,7 +1136,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the token directly to validate that it exists
@@ -1172,7 +1172,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err = acl.TokenSet(&req, &resp)
+		err = a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Cannot find token")
 	})
 
@@ -1191,7 +1191,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Node identity is missing the node name field on this token")
 	})
 
@@ -1211,7 +1211,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Node identity has an invalid name.")
 	})
 	t.Run("invalid node identity - no datacenter", func(t *testing.T) {
@@ -1229,7 +1229,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		err := acl.TokenSet(&req, &resp)
+		err := a.TokenSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Node identity is missing the datacenter field on this token")
 	})
 }
@@ -2389,7 +2389,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 	_, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
 
-	acl := ACL{srv: srv}
+	a := ACL{srv: srv}
 	var roleID string
 
 	testPolicy1, err := upsertTestPolicy(codec, TestDefaultInitialManagementToken, "dc1")
@@ -2419,7 +2419,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 		}
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.ID)
 
@@ -2457,7 +2457,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 		}
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.ID)
 
@@ -2498,7 +2498,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 		}
 		resp := structs.ACLRole{}
 
-		err = acl.RoleSet(&req, &resp)
+		err = a.RoleSet(&req, &resp)
 		require.NoError(t, err)
 		require.NotNil(t, resp.ID)
 
@@ -2540,12 +2540,12 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 		}
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Service identity is missing the service name field")
 	})
 
 	t.Run("Create it with invalid service identity (too large)", func(t *testing.T) {
-		long := strings.Repeat("x", serviceIdentityNameMaxLength+1)
+		long := strings.Repeat("x", acl.ServiceIdentityNameMaxLength+1)
 		req := structs.ACLRoleSetRequest{
 			Datacenter: "dc1",
 			Role: structs.ACLRole{
@@ -2559,7 +2559,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 		}
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		require.NotNil(t, err)
 	})
 
@@ -2604,7 +2604,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 
 			resp := structs.ACLRole{}
 
-			err := acl.RoleSet(&req, &resp)
+			err := a.RoleSet(&req, &resp)
 			if test.ok {
 				require.NoError(t, err)
 
@@ -2635,7 +2635,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the role directly to validate that it exists
@@ -2667,7 +2667,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		require.NoError(t, err)
 
 		// Get the role directly to validate that it exists
@@ -2696,7 +2696,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Node identity is missing the node name field on this role")
 	})
 
@@ -2717,7 +2717,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Node identity has an invalid name.")
 	})
 	t.Run("invalid node identity - no datacenter", func(t *testing.T) {
@@ -2736,7 +2736,7 @@ func TestACLEndpoint_RoleSet(t *testing.T) {
 
 		resp := structs.ACLRole{}
 
-		err := acl.RoleSet(&req, &resp)
+		err := a.RoleSet(&req, &resp)
 		testutil.RequireErrorContains(t, err, "Node identity is missing the datacenter field on this role")
 	})
 }

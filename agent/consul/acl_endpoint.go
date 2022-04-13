@@ -8,7 +8,6 @@ import (
 	"io/ioutil"
 	"os"
 	"path/filepath"
-	"regexp"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -98,17 +97,6 @@ var ACLEndpointSummaries = []prometheus.SummaryDefinition{
 		Help: "",
 	},
 }
-
-// Regex for matching
-var (
-	validPolicyName              = regexp.MustCompile(`^[A-Za-z0-9\-_]{1,128}$`)
-	validServiceIdentityName     = regexp.MustCompile(`^[a-z0-9]([a-z0-9\-_]*[a-z0-9])?$`)
-	serviceIdentityNameMaxLength = 256
-	validNodeIdentityName        = regexp.MustCompile(`^[a-z0-9]([a-z0-9\-_]*[a-z0-9])?$`)
-	nodeIdentityNameMaxLength    = 256
-	validRoleName                = regexp.MustCompile(`^[A-Za-z0-9\-_]{1,256}$`)
-	validAuthMethod              = regexp.MustCompile(`^[A-Za-z0-9\-_]{1,128}$`)
-)
 
 // ACL endpoint is used to manipulate ACLs
 type ACL struct {
@@ -769,7 +757,7 @@ func (a *ACL) tokenSetInternal(args *structs.ACLTokenSetRequest, reply *structs.
 		if token.Local && len(svcid.Datacenters) > 0 {
 			return fmt.Errorf("Service identity %q cannot specify a list of datacenters on a local token", svcid.ServiceName)
 		}
-		if !isValidServiceIdentityName(svcid.ServiceName) {
+		if !acl.IsValidServiceIdentityName(svcid.ServiceName) {
 			return fmt.Errorf("Service identity %q has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed", svcid.ServiceName)
 		}
 	}
@@ -782,7 +770,7 @@ func (a *ACL) tokenSetInternal(args *structs.ACLTokenSetRequest, reply *structs.
 		if nodeid.Datacenter == "" {
 			return fmt.Errorf("Node identity is missing the datacenter field on this token")
 		}
-		if !isValidNodeIdentityName(nodeid.NodeName) {
+		if !acl.IsValidNodeIdentityName(nodeid.NodeName) {
 			return fmt.Errorf("Node identity has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed")
 		}
 	}
@@ -867,39 +855,17 @@ func computeBindingRuleBindName(bindType, bindName string, projectedVars map[str
 
 	switch bindType {
 	case structs.BindingRuleBindTypeService:
-		valid = isValidServiceIdentityName(bindName)
+		valid = acl.IsValidServiceIdentityName(bindName)
 	case structs.BindingRuleBindTypeNode:
-		valid = isValidNodeIdentityName(bindName)
+		valid = acl.IsValidNodeIdentityName(bindName)
 	case structs.BindingRuleBindTypeRole:
-		valid = validRoleName.MatchString(bindName)
+		valid = acl.IsValidRoleName(bindName)
 
 	default:
 		return "", false, fmt.Errorf("unknown binding rule bind type: %s", bindType)
 	}
 
 	return bindName, valid, nil
-}
-
-// isValidServiceIdentityName returns true if the provided name can be used as
-// an ACLServiceIdentity ServiceName. This is more restrictive than standard
-// catalog registration, which basically takes the view that "everything is
-// valid".
-func isValidServiceIdentityName(name string) bool {
-	if len(name) < 1 || len(name) > serviceIdentityNameMaxLength {
-		return false
-	}
-	return validServiceIdentityName.MatchString(name)
-}
-
-// isValidNodeIdentityName returns true if the provided name can be used as
-// an ACLNodeIdentity NodeName. This is more restrictive than standard
-// catalog registration, which basically takes the view that "everything is
-// valid".
-func isValidNodeIdentityName(name string) bool {
-	if len(name) < 1 || len(name) > nodeIdentityNameMaxLength {
-		return false
-	}
-	return validNodeIdentityName.MatchString(name)
 }
 
 func (a *ACL) TokenDelete(args *structs.ACLTokenDeleteRequest, reply *string) error {
@@ -1218,7 +1184,7 @@ func (a *ACL) PolicySet(args *structs.ACLPolicySetRequest, reply *structs.ACLPol
 		return fmt.Errorf("Invalid Policy: no Name is set")
 	}
 
-	if !validPolicyName.MatchString(policy.Name) {
+	if !acl.IsValidPolicyName(policy.Name) {
 		return fmt.Errorf("Invalid Policy: invalid Name. Only alphanumeric characters, '-' and '_' are allowed")
 	}
 
@@ -1604,7 +1570,7 @@ func (a *ACL) RoleSet(args *structs.ACLRoleSetRequest, reply *structs.ACLRole) e
 		return fmt.Errorf("Invalid Role: no Name is set")
 	}
 
-	if !validRoleName.MatchString(role.Name) {
+	if !acl.IsValidRoleName(role.Name) {
 		return fmt.Errorf("Invalid Role: invalid Name. Only alphanumeric characters, '-' and '_' are allowed")
 	}
 
@@ -1681,7 +1647,7 @@ func (a *ACL) RoleSet(args *structs.ACLRoleSetRequest, reply *structs.ACLRole) e
 		if svcid.ServiceName == "" {
 			return fmt.Errorf("Service identity is missing the service name field on this role")
 		}
-		if !isValidServiceIdentityName(svcid.ServiceName) {
+		if !acl.IsValidServiceIdentityName(svcid.ServiceName) {
 			return fmt.Errorf("Service identity %q has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed", svcid.ServiceName)
 		}
 	}
@@ -1694,7 +1660,7 @@ func (a *ACL) RoleSet(args *structs.ACLRoleSetRequest, reply *structs.ACLRole) e
 		if nodeid.Datacenter == "" {
 			return fmt.Errorf("Node identity is missing the datacenter field on this role")
 		}
-		if !isValidNodeIdentityName(nodeid.NodeName) {
+		if !acl.IsValidNodeIdentityName(nodeid.NodeName) {
 			return fmt.Errorf("Node identity has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed")
 		}
 	}
@@ -2207,7 +2173,7 @@ func (a *ACL) AuthMethodSet(args *structs.ACLAuthMethodSetRequest, reply *struct
 	if method.Name == "" {
 		return fmt.Errorf("Invalid Auth Method: no Name is set")
 	}
-	if !validAuthMethod.MatchString(method.Name) {
+	if !acl.IsValidAuthMethodName(method.Name) {
 		return fmt.Errorf("Invalid Auth Method: invalid Name. Only alphanumeric characters, '-' and '_' are allowed")
 	}
 
