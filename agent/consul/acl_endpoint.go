@@ -18,11 +18,11 @@ import (
 	uuid "github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/auth"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/consul/lib/template"
 )
 
 const (
@@ -820,52 +820,6 @@ func (a *ACL) tokenSetInternal(args *structs.ACLTokenSetRequest, reply *structs.
 	}
 
 	return nil
-}
-
-func validateBindingRuleBindName(bindType, bindName string, availableFields []string) (bool, error) {
-	if bindType == "" || bindName == "" {
-		return false, nil
-	}
-
-	fakeVarMap := make(map[string]string)
-	for _, v := range availableFields {
-		fakeVarMap[v] = "fake"
-	}
-
-	_, valid, err := computeBindingRuleBindName(bindType, bindName, fakeVarMap)
-	if err != nil {
-		return false, err
-	}
-	return valid, nil
-}
-
-// computeBindingRuleBindName processes the HIL for the provided bind type+name
-// using the projected variables.
-//
-// - If the HIL is invalid ("", false, AN_ERROR) is returned.
-// - If the computed name is not valid for the type ("INVALID_NAME", false, nil) is returned.
-// - If the computed name is valid for the type ("VALID_NAME", true, nil) is returned.
-func computeBindingRuleBindName(bindType, bindName string, projectedVars map[string]string) (string, bool, error) {
-	bindName, err := template.InterpolateHIL(bindName, projectedVars, true)
-	if err != nil {
-		return "", false, err
-	}
-
-	valid := false
-
-	switch bindType {
-	case structs.BindingRuleBindTypeService:
-		valid = acl.IsValidServiceIdentityName(bindName)
-	case structs.BindingRuleBindTypeNode:
-		valid = acl.IsValidNodeIdentityName(bindName)
-	case structs.BindingRuleBindTypeRole:
-		valid = acl.IsValidRoleName(bindName)
-
-	default:
-		return "", false, fmt.Errorf("unknown binding rule bind type: %s", bindType)
-	}
-
-	return bindName, valid, nil
 }
 
 func (a *ACL) TokenDelete(args *structs.ACLTokenDeleteRequest, reply *string) error {
@@ -1984,7 +1938,7 @@ func (a *ACL) BindingRuleSet(args *structs.ACLBindingRuleSetRequest, reply *stru
 		return fmt.Errorf("Invalid Binding Rule: unknown BindType %q", rule.BindType)
 	}
 
-	if valid, err := validateBindingRuleBindName(rule.BindType, rule.BindName, blankID.ProjectedVarNames()); err != nil {
+	if valid, err := auth.IsValidBindName(rule.BindType, rule.BindName, blankID.ProjectedVarNames()); err != nil {
 		return fmt.Errorf("Invalid Binding Rule: invalid BindName: %v", err)
 	} else if !valid {
 		return fmt.Errorf("Invalid Binding Rule: invalid BindName")
@@ -2429,21 +2383,15 @@ func (a *ACL) tokenSetFromAuthMethod(
 	createReq *structs.ACLTokenSetRequest, // this should be prepopulated with datacenter+writerequest
 	reply *structs.ACLToken,
 ) error {
-	// This always will return a valid pointer
-	targetMeta, err := computeTargetEnterpriseMeta(method, verifiedIdentity)
-	if err != nil {
-		return err
-	}
-
-	// 3. send map through role bindings
-	bindings, err := a.srv.evaluateRoleBindings(validator, verifiedIdentity, entMeta, targetMeta)
+	bindings, err := auth.NewBinder(a.srv.fsm.State(), a.srv.config.Datacenter).
+		Bind(method, verifiedIdentity)
 	if err != nil {
 		return err
 	}
 
 	// We try to prevent the creation of a useless token without taking a trip
 	// through the state store if we can.
-	if bindings == nil || (len(bindings.serviceIdentities) == 0 && len(bindings.nodeIdentities) == 0 && len(bindings.roles) == 0) {
+	if bindings.None() {
 		return acl.ErrPermissionDenied
 	}
 
@@ -2463,11 +2411,11 @@ func (a *ACL) tokenSetFromAuthMethod(
 		Description:       description,
 		Local:             true,
 		AuthMethod:        method.Name,
-		ServiceIdentities: bindings.serviceIdentities,
-		NodeIdentities:    bindings.nodeIdentities,
-		Roles:             bindings.roles,
+		ServiceIdentities: bindings.ServiceIdentities,
+		NodeIdentities:    bindings.NodeIdentities,
+		Roles:             bindings.Roles,
 		ExpirationTTL:     method.MaxTokenTTL,
-		EnterpriseMeta:    *targetMeta,
+		EnterpriseMeta:    bindings.EnterpriseMeta,
 	}
 
 	if method.TokenLocality == "global" {

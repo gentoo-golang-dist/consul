@@ -15,12 +15,11 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/auth"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/lib/template"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
@@ -266,7 +265,7 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 			}
 		}
 
-		if valid, err := validateNamespaceRuleBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
+		if valid, err := auth.IsValidBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
 			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace: %v", i, err)
 		} else if !valid {
 			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace", i)
@@ -274,107 +273,6 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 	}
 
 	return nil
-}
-
-func validateNamespaceRuleBindNamespace(bindNamespace string, availableFields []string) (bool, error) {
-	if bindNamespace == "" {
-		return false, nil
-	}
-
-	fakeVarMap := make(map[string]string)
-	for _, v := range availableFields {
-		fakeVarMap[v] = "fake"
-	}
-
-	_, valid, err := computeNamespaceRuleBindNamespace(bindNamespace, fakeVarMap)
-	if err != nil {
-		return false, err
-	}
-	return valid, nil
-}
-
-func computeTargetEnterpriseMeta(
-	method *structs.ACLAuthMethod,
-	verifiedIdentity *authmethod.Identity,
-) (*acl.EnterpriseMeta, error) {
-	var desiredMeta acl.EnterpriseMeta
-	if method.NamespaceOrDefault() == acl.DefaultNamespaceName {
-		// In Consul >= 1.7.x, the k8s auth method could be configured to map k8s
-		// namespaces to Consul namespaces when creating tokens, which would fill
-		// verifiedIdentity.EnterpriseMeta.
-		//
-		// This was deprecated in Consul 1.8.x in favor of NamespaceRules.
-		//
-		// Both should only work in the default namespace. This check only affects
-		// the k8s mapping though - NamespaceRules are bound below (and we validate
-		// that they can only be set in the default namespace in the AuthMethodSet
-		// handler).
-		desiredMeta.Merge(verifiedIdentity.EnterpriseMeta)
-	}
-
-	// Fill in the rest off of the method itself.
-	desiredMeta.Merge(&method.EnterpriseMeta)
-
-	// Tokens are always bound to share the same partition of their auth method
-	// that created them.
-	desiredMeta.Partition = method.PartitionOrDefault()
-
-	if len(method.NamespaceRules) == 0 {
-		return &desiredMeta, nil
-	}
-
-	if !method.EnterpriseMeta.IsSame(&desiredMeta) {
-		// If the kube integration overrides, then use that.
-		return &desiredMeta, nil
-	}
-
-	// Did the auth method higher level config express a desire to change
-	// anything?
-
-	// First one that matches wins.
-	var matchingRule *structs.ACLAuthMethodNamespaceRule
-	for _, rule := range method.NamespaceRules {
-		if doesSelectorMatch(rule.Selector, verifiedIdentity.SelectableFields) {
-			matchingRule = rule
-			break
-		}
-	}
-	if matchingRule == nil {
-		return &desiredMeta, nil
-	}
-
-	bindNamespace, valid, err := computeNamespaceRuleBindNamespace(matchingRule.BindNamespace, verifiedIdentity.ProjectedVars)
-	if err != nil {
-		return nil, fmt.Errorf("cannot compute bind namespace from rule %q: %v", matchingRule.BindNamespace, err)
-	} else if !valid {
-		return nil, fmt.Errorf("computed bind namespace from rule %q is invalid: %q", matchingRule.BindNamespace, bindNamespace)
-	}
-
-	if bindNamespace == "" {
-		return &desiredMeta, nil
-	}
-
-	return &acl.EnterpriseMeta{
-		Partition: method.PartitionOrDefault(),
-		Namespace: bindNamespace,
-	}, nil
-}
-
-// computeNamespaceRuleBindNamespace processes the HIL for the provided bind
-// namespace using the verified fields.
-//
-// - If the HIL is invalid ("", false, AN_ERROR) is returned.
-// - If the computed name is not valid ("INVALID_NAME", false, nil) is returned.
-// - If the computed name is valid ("VALID_NAME", true, nil) is returned.
-func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[string]string) (string, bool, error) {
-	bindNamespace, err := template.InterpolateHIL(bindNamespace, projectedVars, true)
-	if err != nil {
-		return "", false, err
-	}
-
-	valid := dns.IsValidLabel(bindNamespace)
-
-	return bindNamespace, valid, nil
 }
 
 func getTokenNamespaceDefaults(ws memdb.WatchSet, s *state.Store, entMeta *acl.EnterpriseMeta) ([]string, []string, error) {

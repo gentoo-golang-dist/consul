@@ -35,13 +35,6 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 	return nil
 }
 
-func computeTargetEnterpriseMeta(
-	method *structs.ACLAuthMethod,
-	verifiedIdentity *authmethod.Identity,
-) (*acl.EnterpriseMeta, error) {
-	return &acl.EnterpriseMeta{}, nil
-}
-
 func getTokenNamespaceDefaults(ws memdb.WatchSet, state *state.Store, entMeta *acl.EnterpriseMeta) ([]string, []string, error) {
 	return nil, nil, nil
 }
