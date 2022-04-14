@@ -291,6 +291,8 @@ jobs:
       - image: *GOLANG_IMAGE
     environment:
       <<: *ENVIRONMENT
+      # tput complains if this isn't set to something.
+      TERM: ansi
     steps:
       - *add-private-ssh-key
       - checkout
