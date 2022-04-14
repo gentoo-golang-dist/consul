@@ -652,7 +652,7 @@ func TestACLEndpoint_TokenSet(t *testing.T) {
 		resp := structs.ACLToken{}
 
 		err := a.TokenSet(&req, &resp)
-		testutil.RequireErrorContains(t, err, "AuthMethod field is disallowed outside of Login")
+		testutil.RequireErrorContains(t, err, "AuthMethod field is disallowed outside of login")
 	})
 
 	t.Run("Update auth method linked token and try to change auth method", func(t *testing.T) {

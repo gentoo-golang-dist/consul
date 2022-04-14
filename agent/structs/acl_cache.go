@@ -264,3 +264,7 @@ func (c *ACLCaches) Purge() {
 		}
 	}
 }
+
+func TokenSecretCacheID(token string) string {
+	return "token-secret:" + token
+}

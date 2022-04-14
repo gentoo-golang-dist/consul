@@ -23,24 +23,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func (a *ACL) tokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
-	state := a.srv.fsm.State()
-
-	for _, svcid := range token.ServiceIdentities {
-		// partitions can be only in primary datacenter.
-		if !structs.PartitionIsAllowedInDatacenter(token.EnterpriseMeta, svcid.Datacenters, a.srv.config.PrimaryDatacenter) {
-			return fmt.Errorf("Service identity %q is in a non-default partition, which is only supported in the primary datacenter", svcid.ServiceName)
-		}
-	}
-	for _, nodeid := range token.NodeIdentities {
-		if !structs.PartitionIsAllowedInDatacenter(token.EnterpriseMeta, []string{nodeid.Datacenter}, a.srv.config.PrimaryDatacenter) {
-			return fmt.Errorf("Node identity %q is in a non-default partition, which is only supported in the primary datacenter", nodeid.NodeName)
-		}
-	}
-
-	return state.ACLTokenUpsertValidateEnterprise(token, existing)
-}
-
 func (a *ACL) policyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
 	state := a.srv.fsm.State()
 

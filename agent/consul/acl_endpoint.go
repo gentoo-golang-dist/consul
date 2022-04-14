@@ -518,308 +518,32 @@ func (a *ACL) TokenSet(args *structs.ACLTokenSetRequest, reply *structs.ACLToken
 func (a *ACL) tokenSetInternal(args *structs.ACLTokenSetRequest, reply *structs.ACLToken, fromLogin bool) error {
 	token := &args.ACLToken
 
-	if !a.srv.LocalTokensEnabled() {
-		// local token operations
-		return fmt.Errorf("Cannot upsert tokens within this datacenter")
-	} else if !a.srv.InPrimaryDatacenter() && !token.Local {
-		return fmt.Errorf("Cannot upsert global tokens within this datacenter")
-	}
+	writer := auth.NewTokenWriter(auth.TokenWriterConfig{
+		RaftApply:           a.srv.raftApply,
+		ACLCache:            a.srv.ACLResolver.cache,
+		Store:               a.srv.fsm.State(),
+		CheckUUID:           a.srv.checkTokenUUID,
+		MaxExpirationTTL:    a.srv.config.ACLTokenMaxExpirationTTL,
+		MinExpirationTTL:    a.srv.config.ACLTokenMinExpirationTTL,
+		PrimaryDatacenter:   a.srv.config.PrimaryDatacenter,
+		InPrimaryDatacenter: a.srv.InPrimaryDatacenter(),
+		LocalTokensEnabled:  a.srv.LocalTokensEnabled(),
+	})
 
-	state := a.srv.fsm.State()
-
-	var accessorMatch *structs.ACLToken
-	var secretMatch *structs.ACLToken
-	var err error
-
-	if token.AccessorID != "" {
-		_, accessorMatch, err = state.ACLTokenGetByAccessor(nil, token.AccessorID, nil)
-		if err != nil {
-			return fmt.Errorf("Failed acl token lookup by accessor: %v", err)
-		}
-	}
-	if token.SecretID != "" {
-		_, secretMatch, err = state.ACLTokenGetBySecret(nil, token.SecretID, nil)
-		if err != nil {
-			return fmt.Errorf("Failed acl token lookup by secret: %v", err)
-		}
-	}
-
+	var (
+		updated *structs.ACLToken
+		err     error
+	)
 	if token.AccessorID == "" || args.Create {
-		// Token Create
-
-		// Generate the AccessorID if not specified
-		if token.AccessorID == "" {
-			token.AccessorID, err = lib.GenerateUUID(a.srv.checkTokenUUID)
-			if err != nil {
-				return err
-			}
-		} else if _, err := uuid.ParseUUID(token.AccessorID); err != nil {
-			return fmt.Errorf("Invalid Token: AccessorID is not a valid UUID")
-		} else if accessorMatch != nil {
-			return fmt.Errorf("Invalid Token: AccessorID is already in use")
-		} else if _, match, err := state.ACLTokenGetBySecret(nil, token.AccessorID, nil); err != nil || match != nil {
-			if err != nil {
-				return fmt.Errorf("Failed to lookup the acl token: %v", err)
-			}
-			return fmt.Errorf("Invalid Token: AccessorID is already in use")
-		} else if structs.ACLIDReserved(token.AccessorID) {
-			return fmt.Errorf("Invalid Token: UUIDs with the prefix %q are reserved", structs.ACLReservedPrefix)
-		}
-
-		// Generate the SecretID if not specified
-		if token.SecretID == "" {
-			token.SecretID, err = lib.GenerateUUID(a.srv.checkTokenUUID)
-			if err != nil {
-				return err
-			}
-		} else if _, err := uuid.ParseUUID(token.SecretID); err != nil {
-			return fmt.Errorf("Invalid Token: SecretID is not a valid UUID")
-		} else if secretMatch != nil {
-			return fmt.Errorf("Invalid Token: SecretID is already in use")
-		} else if _, match, err := state.ACLTokenGetByAccessor(nil, token.SecretID, nil); err != nil || match != nil {
-			if err != nil {
-				return fmt.Errorf("Failed to lookup the acl token: %v", err)
-			}
-			return fmt.Errorf("Invalid Token: SecretID is already in use")
-		} else if structs.ACLIDReserved(token.SecretID) {
-			return fmt.Errorf("Invalid Token: UUIDs with the prefix %q are reserved", structs.ACLReservedPrefix)
-		}
-
-		token.CreateTime = time.Now()
-
-		if fromLogin {
-			if token.AuthMethod == "" {
-				return fmt.Errorf("AuthMethod field is required during Login")
-			}
-		} else {
-			if token.AuthMethod != "" {
-				return fmt.Errorf("AuthMethod field is disallowed outside of Login")
-			}
-		}
-
-		// Ensure an ExpirationTTL is valid if provided.
-		if token.ExpirationTTL != 0 {
-			if token.ExpirationTTL < 0 {
-				return fmt.Errorf("Token Expiration TTL '%s' should be > 0", token.ExpirationTTL)
-			}
-			if token.HasExpirationTime() {
-				return fmt.Errorf("Token Expiration TTL and Expiration Time cannot both be set")
-			}
-
-			token.ExpirationTime = timePointer(token.CreateTime.Add(token.ExpirationTTL))
-			token.ExpirationTTL = 0
-		}
-
-		if token.HasExpirationTime() {
-			if token.CreateTime.After(*token.ExpirationTime) {
-				return fmt.Errorf("ExpirationTime cannot be before CreateTime")
-			}
-
-			expiresIn := token.ExpirationTime.Sub(token.CreateTime)
-			if expiresIn > a.srv.config.ACLTokenMaxExpirationTTL {
-				return fmt.Errorf("ExpirationTime cannot be more than %s in the future (was %s)",
-					a.srv.config.ACLTokenMaxExpirationTTL, expiresIn)
-			} else if expiresIn < a.srv.config.ACLTokenMinExpirationTTL {
-				return fmt.Errorf("ExpirationTime cannot be less than %s in the future (was %s)",
-					a.srv.config.ACLTokenMinExpirationTTL, expiresIn)
-			}
-		}
+		updated, err = writer.Create(token, fromLogin)
 	} else {
-		// Token Update
-		if _, err := uuid.ParseUUID(token.AccessorID); err != nil {
-			return fmt.Errorf("AccessorID is not a valid UUID")
-		}
-
-		// DEPRECATED (ACL-Legacy-Compat) - maybe get rid of this in the future
-		//   and instead do a ParseUUID check. New tokens will not have
-		//   secrets generated by users but rather they will always be UUIDs.
-		//   However if users just continue the upgrade cycle they may still
-		//   have tokens using secrets that are not UUIDS
-		// The RootAuthorizer checks that the SecretID is not "allow", "deny"
-		// or "manage" as a precaution against something accidentally using
-		// one of these root policies by setting the secret to it.
-		if acl.RootAuthorizer(token.SecretID) != nil {
-			return acl.PermissionDeniedError{Cause: "Cannot modify root ACL"}
-		}
-
-		// Verify the token exists
-		if accessorMatch == nil || accessorMatch.IsExpired(time.Now()) {
-			return fmt.Errorf("Cannot find token %q", token.AccessorID)
-		}
-		if token.SecretID == "" {
-			token.SecretID = accessorMatch.SecretID
-		} else if accessorMatch.SecretID != token.SecretID {
-			return fmt.Errorf("Changing a tokens SecretID is not permitted")
-		}
-
-		// Cannot toggle the "Global" mode
-		if token.Local != accessorMatch.Local {
-			return fmt.Errorf("cannot toggle local mode of %s", token.AccessorID)
-		}
-
-		if token.AuthMethod == "" {
-			token.AuthMethod = accessorMatch.AuthMethod
-		} else if token.AuthMethod != accessorMatch.AuthMethod {
-			return fmt.Errorf("Cannot change AuthMethod of %s", token.AccessorID)
-		}
-
-		if token.ExpirationTTL != 0 {
-			return fmt.Errorf("Cannot change expiration time of %s", token.AccessorID)
-		}
-
-		if !token.HasExpirationTime() {
-			token.ExpirationTime = accessorMatch.ExpirationTime
-		} else if !accessorMatch.HasExpirationTime() {
-			return fmt.Errorf("Cannot change expiration time of %s", token.AccessorID)
-		} else if !token.ExpirationTime.Equal(*accessorMatch.ExpirationTime) {
-			return fmt.Errorf("Cannot change expiration time of %s", token.AccessorID)
-		}
-
-		token.CreateTime = accessorMatch.CreateTime
+		updated, err = writer.Update(token)
 	}
 
-	policyIDs := make(map[string]struct{})
-	var policies []structs.ACLTokenPolicyLink
-
-	// Validate all the policy names and convert them to policy IDs
-	for _, link := range token.Policies {
-		if link.ID == "" {
-			_, policy, err := state.ACLPolicyGetByName(nil, link.Name, &token.EnterpriseMeta)
-			if err != nil {
-				return fmt.Errorf("Error looking up policy for name %q: %v", link.Name, err)
-			}
-			if policy == nil {
-				return fmt.Errorf("No such ACL policy with name %q", link.Name)
-			}
-			link.ID = policy.ID
-		} else {
-			_, policy, err := state.ACLPolicyGetByID(nil, link.ID, &token.EnterpriseMeta)
-			if err != nil {
-				return fmt.Errorf("Error looking up policy for id %q: %v", link.ID, err)
-			}
-
-			if policy == nil {
-				return fmt.Errorf("No such ACL policy with ID %q", link.ID)
-			}
-		}
-
-		// Do not store the policy name within raft/memdb as the policy could be renamed in the future.
-		link.Name = ""
-
-		// dedup policy links by id
-		if _, ok := policyIDs[link.ID]; !ok {
-			policies = append(policies, link)
-			policyIDs[link.ID] = struct{}{}
-		}
+	if err == nil {
+		*reply = *updated
 	}
-	token.Policies = policies
-
-	roleIDs := make(map[string]struct{})
-	var roles []structs.ACLTokenRoleLink
-
-	// Validate all the role names and convert them to role IDs.
-	for _, link := range token.Roles {
-		if link.ID == "" {
-			_, role, err := state.ACLRoleGetByName(nil, link.Name, &token.EnterpriseMeta)
-			if err != nil {
-				return fmt.Errorf("Error looking up role for name %q: %v", link.Name, err)
-			}
-			if role == nil {
-				return fmt.Errorf("No such ACL role with name %q", link.Name)
-			}
-			link.ID = role.ID
-		} else {
-			_, role, err := state.ACLRoleGetByID(nil, link.ID, &token.EnterpriseMeta)
-			if err != nil {
-				return fmt.Errorf("Error looking up role for id %q: %v", link.ID, err)
-			}
-
-			if role == nil {
-				return fmt.Errorf("No such ACL role with ID %q", link.ID)
-			}
-		}
-
-		// Do not store the role name within raft/memdb as the role could be renamed in the future.
-		link.Name = ""
-
-		// dedup role links by id
-		if _, ok := roleIDs[link.ID]; !ok {
-			roles = append(roles, link)
-			roleIDs[link.ID] = struct{}{}
-		}
-	}
-	token.Roles = roles
-
-	for _, svcid := range token.ServiceIdentities {
-		if svcid.ServiceName == "" {
-			return fmt.Errorf("Service identity is missing the service name field on this token")
-		}
-		if token.Local && len(svcid.Datacenters) > 0 {
-			return fmt.Errorf("Service identity %q cannot specify a list of datacenters on a local token", svcid.ServiceName)
-		}
-		if !acl.IsValidServiceIdentityName(svcid.ServiceName) {
-			return fmt.Errorf("Service identity %q has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed", svcid.ServiceName)
-		}
-	}
-	token.ServiceIdentities = dedupeServiceIdentities(token.ServiceIdentities)
-
-	for _, nodeid := range token.NodeIdentities {
-		if nodeid.NodeName == "" {
-			return fmt.Errorf("Node identity is missing the node name field on this token")
-		}
-		if nodeid.Datacenter == "" {
-			return fmt.Errorf("Node identity is missing the datacenter field on this token")
-		}
-		if !acl.IsValidNodeIdentityName(nodeid.NodeName) {
-			return fmt.Errorf("Node identity has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed")
-		}
-	}
-	token.NodeIdentities = dedupeNodeIdentities(token.NodeIdentities)
-
-	if token.Rules != "" {
-		return fmt.Errorf("Rules cannot be specified for this token")
-	}
-
-	if token.Type != "" {
-		return fmt.Errorf("Type cannot be specified for this token")
-	}
-
-	token.SetHash(true)
-
-	// validate the enterprise specific fields
-	if err = a.tokenUpsertValidateEnterprise(token, accessorMatch); err != nil {
-		return err
-	}
-
-	req := &structs.ACLTokenBatchSetRequest{
-		Tokens: structs.ACLTokens{token},
-		CAS:    false,
-	}
-
-	if fromLogin {
-		// Logins may attempt to link to roles that do not exist. These
-		// may be persisted, but don't allow tokens to be created that
-		// have no privileges (i.e. role links that point nowhere).
-		req.AllowMissingLinks = true
-		req.ProhibitUnprivileged = true
-	}
-
-	_, err = a.srv.raftApply(structs.ACLTokenSetRequestType, req)
-	if err != nil {
-		return fmt.Errorf("Failed to apply token write request: %v", err)
-	}
-
-	// Purge the identity from the cache to prevent using the previous definition of the identity
-	a.srv.ACLResolver.cache.RemoveIdentity(tokenSecretCacheID(token.SecretID))
-
-	// Don't check expiration times here as it doesn't really matter.
-	if _, updatedToken, err := a.srv.fsm.State().ACLTokenGetByAccessor(nil, token.AccessorID, nil); err == nil && updatedToken != nil {
-		*reply = *updatedToken
-	} else {
-		return fmt.Errorf("Failed to retrieve the token after insertion")
-	}
-
-	return nil
+	return err
 }
 
 func (a *ACL) TokenDelete(args *structs.ACLTokenDeleteRequest, reply *string) error {
@@ -894,7 +618,7 @@ func (a *ACL) TokenDelete(args *structs.ACLTokenDeleteRequest, reply *string) er
 	}
 
 	// Purge the identity from the cache to prevent using the previous definition of the identity
-	a.srv.ACLResolver.cache.RemoveIdentity(tokenSecretCacheID(token.SecretID))
+	a.srv.ACLResolver.cache.RemoveIdentity(structs.TokenSecretCacheID(token.SecretID))
 
 	if reply != nil {
 		*reply = token.AccessorID
@@ -1605,7 +1329,7 @@ func (a *ACL) RoleSet(args *structs.ACLRoleSetRequest, reply *structs.ACLRole) e
 			return fmt.Errorf("Service identity %q has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed", svcid.ServiceName)
 		}
 	}
-	role.ServiceIdentities = dedupeServiceIdentities(role.ServiceIdentities)
+	role.ServiceIdentities = role.ServiceIdentities.Deduplicate()
 
 	for _, nodeid := range role.NodeIdentities {
 		if nodeid.NodeName == "" {
@@ -1618,7 +1342,7 @@ func (a *ACL) RoleSet(args *structs.ACLRoleSetRequest, reply *structs.ACLRole) e
 			return fmt.Errorf("Node identity has an invalid name. Only lowercase alphanumeric characters, '-' and '_' are allowed")
 		}
 	}
-	role.NodeIdentities = dedupeNodeIdentities(role.NodeIdentities)
+	role.NodeIdentities = role.NodeIdentities.Deduplicate()
 
 	// calculate the hash for this role
 	role.SetHash(true)
@@ -2501,7 +2225,7 @@ func (a *ACL) Logout(args *structs.ACLLogoutRequest, reply *bool) error {
 	}
 
 	// Purge the identity from the cache to prevent using the previous definition of the identity
-	a.srv.ACLResolver.cache.RemoveIdentity(tokenSecretCacheID(token.SecretID))
+	a.srv.ACLResolver.cache.RemoveIdentity(structs.TokenSecretCacheID(token.SecretID))
 
 	*reply = true
 
