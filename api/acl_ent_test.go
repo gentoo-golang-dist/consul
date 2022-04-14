@@ -85,6 +85,65 @@ func TestAPI_ACLToken_CreateReadDelete_InPartition(t *testing.T) {
 	}
 }
 
+func TestAPI_ACLToken_TokenReadExpanded_NamespaceDefaults(t *testing.T) {
+	t.Parallel()
+	c, s := makeACLClient(t)
+	defer s.Stop()
+
+	_, _, err := c.Namespaces().Create(&Namespace{
+		Name:        "acls",
+		Description: "This namespace has ACL config attached",
+	}, nil)
+
+	acl := c.ACL()
+	nsWrite := &WriteOptions{Namespace: "acls"}
+	nsPolicy, _, err := acl.PolicyCreate(&ACLPolicy{
+		Name:  "ns-policy",
+		Rules: `key "foo" { policy = "read" }`,
+	}, nsWrite)
+	require.NoError(t, err)
+
+	nsRole, _, err := acl.RoleCreate(&ACLRole{
+		Name: "ns-role",
+		Policies: []*ACLRolePolicyLink{
+			{
+				ID: nsPolicy.ID,
+			},
+		},
+	}, nsWrite)
+
+	_, _, err = c.Namespaces().Update(&Namespace{
+		Name:        "acls",
+		Description: "This namespace has ACL config attached",
+		ACLs: &NamespaceACLConfig{
+			PolicyDefaults: []ACLLink{
+				{ID: nsPolicy.ID},
+			},
+			RoleDefaults: []ACLLink{
+				{ID: nsRole.ID},
+			},
+		},
+	}, nil)
+
+	created, wm, err := acl.TokenCreate(&ACLToken{
+		Description: "token created",
+	}, nsWrite)
+
+	require.NoError(t, err)
+	require.NotNil(t, created)
+	require.NotEqual(t, "", created.AccessorID)
+	require.NotEqual(t, "", created.SecretID)
+	require.NotEqual(t, 0, wm.RequestTime)
+
+	read, qm, err := acl.TokenReadExpanded(created.AccessorID, &QueryOptions{Namespace: "acls"})
+	require.NoError(t, err)
+	require.Equal(t, created, &read.ACLToken)
+	require.NotEqual(t, 0, qm.LastIndex)
+	require.True(t, qm.KnownLeader)
+	require.Equal(t, []string{nsPolicy.ID}, read.NamespaceDefaultPolicyIDs)
+	require.Equal(t, []string{nsRole.ID}, read.NamespaceDefaultRoleIDs)
+}
+
 func TestAPI_ACLToken_CreateUpdate_InPartition(t *testing.T) {
 	t.Parallel()
 	c, s := makeACLClient(t)
