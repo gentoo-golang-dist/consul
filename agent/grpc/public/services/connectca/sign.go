@@ -37,8 +37,8 @@ func (s *Server) Sign(ctx context.Context, req *pbconnectca.SignRequest) (*pbcon
 	// fields in our proto definition. Instead, we construct our RPCInfo manually.
 	//
 	// Embedding WriteRequest ensures RPCs are forwarded to the leader, embedding
-	// DCSpecificRequest adds the RequestDatacenter method (but as we're setting
-	// Datacenter it has the effect of *not* doing DC forwarding).
+	// DCSpecificRequest adds the RequestDatacenter method (but as we're not
+	// setting Datacenter it has the effect of *not* doing DC forwarding).
 	var rpcInfo struct {
 		structs.WriteRequest
 		structs.DCSpecificRequest
