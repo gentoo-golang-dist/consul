@@ -938,7 +938,6 @@ jobs:
           command: make test-coverage-ci
       - run: *notify-slack-failure
 
-<<<<<<< HEAD
   # merge oss->ent
   # BRANCH can be passed in if this job is triggered from the API
   # ex: curl -X POST --header "Content-Type: application/json" -u "${CIRCLE_TOKEN}:" -d '{"build_parmeters": {"CIRCLE_JOB":"oss-merge", "BRANCH": "main"}}'
@@ -1126,12 +1125,7 @@ jobs:
               hadolint $file || true
             done
 
-  envoy-integration-test-1_17_4: &ENVOY_TESTS
-||||||| 68ccf93b8d
-  envoy-integration-test-1_17_4: &ENVOY_TESTS
-=======
   envoy-integration-test-1_18_6: &ENVOY_TESTS
->>>>>>> upstream/main
     machine:
       image: ubuntu-2004:202101-01
     parallelism: 4
@@ -1529,17 +1523,6 @@ workflows:
           context: *consul_exec_contexts
           requires:
             - dev-build
-<<<<<<< HEAD
-      - envoy-integration-test-1_17_4:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
-||||||| 68ccf93b8d
-      - envoy-integration-test-1_17_4:
-          requires:
-            - dev-build
-=======
->>>>>>> upstream/main
       - envoy-integration-test-1_18_6:
           context: *consul_exec_contexts
           requires:
@@ -1553,6 +1536,7 @@ workflows:
           requires:
             - dev-build
       - envoy-integration-test-1_21_1:
+          context: *consul_exec_contexts
           requires:
             - dev-build
 
