@@ -65,15 +65,15 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17.5", goos: "linux", goarch: "386", gotags: "consulent"}
-          - {go: "1.17.5", goos: "linux", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm", gotags: "consulent"}
-          - {go: "1.17.5", goos: "linux", goarch: "arm64", gotags: "consulent"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "386", gotags: "consulent"}
-          - {go: "1.17.5", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.17.5", goos: "windows", goarch: "386", gotags: "consulent"}
-          - {go: "1.17.5", goos: "windows", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.17.5", goos: "solaris", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.18.1", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.18.1", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "solaris", goarch: "amd64", gotags: "consulent"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
@@ -178,8 +178,11 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.17.5", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
-          - {go: "1.17.5", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
+          - {go: "1.18.1", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
+          - {go: "1.18.1", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
+        goos: [ darwin ]
+        goarch: [ "amd64", "arm64" ]
+        go: [ "1.18.1" ]
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
