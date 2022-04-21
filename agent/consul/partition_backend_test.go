@@ -5,14 +5,12 @@ package consul
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 	gogrpc "google.golang.org/grpc"
 
-	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
@@ -146,22 +144,4 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, partition.IsActive())
 	})
-}
-
-func newServerDialer(serverAddr string) func(context.Context, string) (net.Conn, error) {
-	return func(ctx context.Context, addr string) (net.Conn, error) {
-		d := net.Dialer{}
-		conn, err := d.DialContext(ctx, "tcp", serverAddr)
-		if err != nil {
-			return nil, err
-		}
-
-		_, err = conn.Write([]byte{byte(pool.RPCGRPC)})
-		if err != nil {
-			conn.Close()
-			return nil, err
-		}
-
-		return conn, nil
-	}
 }

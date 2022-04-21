@@ -19,6 +19,16 @@ func TestEventPayloadCheckServiceNode_Subject_Enterprise(t *testing.T) {
 		evt EventPayloadCheckServiceNode
 		sub string
 	}{
+		"default partition and namespace": {
+			EventPayloadCheckServiceNode{
+				Value: &structs.CheckServiceNode{
+					Service: &structs.NodeService{
+						Service: "foo",
+					},
+				},
+			},
+			"default/default/foo",
+		},
 		"normalized casing": {
 			EventPayloadCheckServiceNode{
 				Value: &structs.CheckServiceNode{
@@ -191,10 +201,10 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 		},
 		Mutate: func(s *Store, tx *txn) error {
 			entMeta := structs.NewEnterpriseMetaInDefaultPartition("ns-tgate")
-			if err := s.deleteServiceTxn(tx, tx.Index, "node1", "tgate1", &entMeta); err != nil {
+			if err := s.deleteServiceTxn(tx, tx.Index, "node1", "tgate1", &entMeta, ""); err != nil {
 				return err
 			}
-			return s.deleteServiceTxn(tx, tx.Index, "node2", "tgate1", &entMeta)
+			return s.deleteServiceTxn(tx, tx.Index, "node2", "tgate1", &entMeta, "")
 		},
 		WantEvents: []stream.Event{
 			testServiceHealthDeregistrationEvent(nil,

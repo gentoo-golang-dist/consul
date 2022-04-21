@@ -37,15 +37,15 @@ func nodeSessionsIndexer() indexerMulti {
 
 func nodeChecksIndexer() indexerSingle {
 	return indexerSingle{
-		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromMultiValueID),
-		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeCheckID),
+		readIndex:  indexWithPartition(indexFromMultiValueID),
+		writeIndex: indexWithPartition(indexFromNodeCheckID),
 	}
 }
 
 func idCheckIndexer() indexerSingle {
 	return indexerSingle{
-		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromNodeCheckIDSession),
-		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeCheckIDSession),
+		readIndex:  indexWithPartition(indexFromNodeCheckIDSession),
+		writeIndex: indexWithPartition(indexFromNodeCheckIDSession),
 	}
 }
 

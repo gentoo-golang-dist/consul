@@ -402,7 +402,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 		var out struct{}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &request, &out))
 
-		_, services, err := srv.fsm.State().ServiceNodes(nil, "db", &fooMeta)
+		_, services, err := srv.fsm.State().ServiceNodes(nil, "db", &fooMeta, "")
 		require.NoError(t, err)
 		require.Len(t, services, 1)
 		require.Equal(t, "foo", services[0].Namespace)
@@ -494,7 +494,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 		var out struct{}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &request, &out))
 
-		_, services, err := srv.fsm.State().ServiceNodes(nil, "db", &fooMeta)
+		_, services, err := srv.fsm.State().ServiceNodes(nil, "db", &fooMeta, "")
 		require.NoError(t, err)
 		require.Len(t, services, 0)
 	})

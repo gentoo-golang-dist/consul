@@ -30,6 +30,15 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 		Status:         "PASSING",
 		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
+	objWPeer := &structs.HealthCheck{
+		Node:           "NoDe",
+		ServiceID:      "SeRvIcE",
+		ServiceName:    "ServiceName",
+		CheckID:        "CheckID",
+		Status:         "PASSING",
+		PeerName:       "Peer1",
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+	}
 
 	return map[string]indexerTestCase{
 		indexID: {
@@ -39,27 +48,54 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					CheckID:        "CheckId",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00node\x00checkid\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00node\x00checkid\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00ns1\x00node\x00checkid\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00node\x00checkid\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00ns1\x00"),
+					expected: []byte("ap1\x00internal\x00ns1\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
-					expected: []byte("ap1\x00"),
+					expected: []byte("ap1\x00internal\x00"),
 				},
 				{
 					source: Query{
 						Value:          "nOdE",
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00ns1\x00node\x00"),
+					expected: []byte("ap1\x00internal\x00ns1\x00node\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: NodeCheckQuery{
+							Node:           "NoDe",
+							CheckID:        "CheckId",
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00node\x00checkid\x00"),
+					},
+					write: indexValue{
+						source:   objWPeer,
+						expected: []byte("ap1\x00peer1\x00ns1\x00node\x00checkid\x00"),
+					},
+					prefix: []indexValue{
+						{
+							source: Query{
+								Value:          "nOdE",
+								PeerName:       "Peer1",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+							expected: []byte("ap1\x00peer1\x00ns1\x00node\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -69,13 +105,32 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "PASSING",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00passing\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00passing\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ap1\x00ns1\x00passing\x00"),
-					[]byte("ap1\x00*\x00passing\x00"),
+					[]byte("ap1\x00internal\x00ns1\x00passing\x00"),
+					[]byte("ap1\x00internal\x00*\x00passing\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "PASSING",
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00passing\x00"),
+					},
+					writeMulti: indexValueMulti{
+						source: objWPeer,
+						expected: [][]byte{
+							[]byte("ap1\x00peer1\x00ns1\x00passing\x00"),
+							[]byte("ap1\x00peer1\x00*\x00passing\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -85,11 +140,27 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "ServiceName",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "ServiceName",
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00servicename\x00"),
+					},
+					write: indexValue{
+						source:   objWPeer,
+						expected: []byte("ap1\x00peer1\x00ns1\x00servicename\x00"),
+					},
+				},
 			},
 		},
 		indexNodeService: {
@@ -99,13 +170,33 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Service:        "SeRvIcE",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00node\x00service\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00node\x00service\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ap1\x00ns1\x00node\x00service\x00"),
-					[]byte("ap1\x00*\x00node\x00service\x00"),
+					[]byte("ap1\x00internal\x00ns1\x00node\x00service\x00"),
+					[]byte("ap1\x00internal\x00*\x00node\x00service\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: NodeServiceQuery{
+							Node:           "NoDe",
+							PeerName:       "Peer1",
+							Service:        "SeRvIcE",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00node\x00service\x00"),
+					},
+					writeMulti: indexValueMulti{
+						source: objWPeer,
+						expected: [][]byte{
+							[]byte("ap1\x00peer1\x00ns1\x00node\x00service\x00"),
+							[]byte("ap1\x00peer1\x00*\x00node\x00service\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -115,11 +206,27 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "NoDe",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00node\x00"),
+				expected: []byte("ap1\x00internal\x00node\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00node\x00"),
+				expected: []byte("ap1\x00internal\x00node\x00"),
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "NoDe",
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						},
+						expected: []byte("ap1\x00peer1\x00node\x00"),
+					},
+					write: indexValue{
+						source:   objWPeer,
+						expected: []byte("ap1\x00peer1\x00node\x00"),
+					},
+				},
 			},
 		},
 	}
@@ -259,30 +366,73 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Value:          "NoDeId",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: []byte("ap1\x00nodeid\x00"),
+				expected: []byte("ap1\x00internal\x00nodeid\x00"),
 			},
 			write: indexValue{
 				source: &structs.Node{
 					Node:      "NoDeId",
 					Partition: "Ap1",
 				},
-				expected: []byte("ap1\x00nodeid\x00"),
+				expected: []byte("ap1\x00internal\x00nodeid\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*acl.EnterpriseMeta)(nil),
-					expected: []byte("default\x00"),
+					expected: []byte("default\x00internal\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00"),
+					expected: []byte("ap1\x00internal\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00nodeid\x00"),
+					expected: []byte("ap1\x00internal\x00nodeid\x00"),
+				},
+				{
+					source: Query{
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					},
+					expected: []byte("ap1\x00internal\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "NoDeId",
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
+						},
+						expected: []byte("ap1\x00peer1\x00nodeid\x00"),
+					},
+					write: indexValue{
+						source: &structs.Node{
+							Node:      "NoDeId",
+							PeerName:  "Peer1",
+							Partition: "Ap1",
+						},
+						expected: []byte("ap1\x00peer1\x00nodeid\x00"),
+					},
+					prefix: []indexValue{
+						{
+							source: Query{
+								Value:          "NoDeId",
+								PeerName:       "Peer1",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+							expected: []byte("ap1\x00peer1\x00nodeid\x00"),
+						},
+						{
+							source: Query{
+								PeerName:       "Peer1",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+							expected: []byte("ap1\x00peer1\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -292,7 +442,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Value:          uuid,
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: append([]byte("ap1\x00"), uuidBuf...),
+				expected: append([]byte("ap1\x00internal\x00"), uuidBuf...),
 			},
 			write: indexValue{
 				source: &structs.Node{
@@ -300,30 +450,82 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Node:      "NoDeId",
 					Partition: "Ap1",
 				},
-				expected: append([]byte("ap1\x00"), uuidBuf...),
+				expected: append([]byte("ap1\x00internal\x00"), uuidBuf...),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*acl.EnterpriseMeta)(nil),
-					expected: []byte("default\x00"),
+					expected: []byte("default\x00internal\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00"),
+					expected: []byte("ap1\x00internal\x00"),
+				},
+				{
+					source: Query{
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					},
+					expected: []byte("ap1\x00internal\x00"),
 				},
 				{ // partial length
 					source: Query{
 						Value:          uuid[:6],
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: append([]byte("ap1\x00"), uuidBuf[:3]...),
+					expected: append([]byte("ap1\x00internal\x00"), uuidBuf[:3]...),
 				},
 				{ // full length
 					source: Query{
 						Value:          uuid,
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: append([]byte("ap1\x00"), uuidBuf...),
+					expected: append([]byte("ap1\x00internal\x00"), uuidBuf...),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          uuid,
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
+						},
+						expected: append([]byte("ap1\x00peer1\x00"), uuidBuf...),
+					},
+					write: indexValue{
+						source: &structs.Node{
+							ID:        types.NodeID(uuid),
+							Node:      "NoDeId",
+							Partition: "Ap1",
+							PeerName:  "Peer1",
+						},
+						expected: append([]byte("ap1\x00peer1\x00"), uuidBuf...),
+					},
+					prefix: []indexValue{
+						{ // partial length
+							source: Query{
+								Value:          uuid[:6],
+								PeerName:       "Peer1",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+							expected: append([]byte("ap1\x00peer1\x00"), uuidBuf[:3]...),
+						},
+						{ // full length
+							source: Query{
+								Value:          uuid,
+								PeerName:       "Peer1",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+							expected: append([]byte("ap1\x00peer1\x00"), uuidBuf...),
+						},
+						{
+							source: Query{
+								PeerName:       "Peer1",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+							expected: []byte("ap1\x00peer1\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -334,7 +536,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Value:          "VaLuE",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: []byte("ap1\x00KeY\x00VaLuE\x00"),
+				expected: []byte("ap1\x00internal\x00KeY\x00VaLuE\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.Node{
@@ -346,8 +548,36 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					},
 				},
 				expected: [][]byte{
-					[]byte("ap1\x00MaP-kEy-1\x00mAp-VaL-1\x00"),
-					[]byte("ap1\x00mAp-KeY-2\x00MaP-vAl-2\x00"),
+					[]byte("ap1\x00internal\x00MaP-kEy-1\x00mAp-VaL-1\x00"),
+					[]byte("ap1\x00internal\x00mAp-KeY-2\x00MaP-vAl-2\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: KeyValueQuery{
+							Key:            "KeY",
+							Value:          "VaLuE",
+							PeerName:       "Peer1",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
+						},
+						expected: []byte("ap1\x00peer1\x00KeY\x00VaLuE\x00"),
+					},
+					writeMulti: indexValueMulti{
+						source: &structs.Node{
+							Node:      "NoDeId",
+							Partition: "Ap1",
+							PeerName:  "Peer1",
+							Meta: map[string]string{
+								"MaP-kEy-1": "mAp-VaL-1",
+								"mAp-KeY-2": "MaP-vAl-2",
+							},
+						},
+						expected: [][]byte{
+							[]byte("ap1\x00peer1\x00MaP-kEy-1\x00mAp-VaL-1\x00"),
+							[]byte("ap1\x00peer1\x00mAp-KeY-2\x00MaP-vAl-2\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -363,6 +593,13 @@ func testIndexerTableServices() map[string]indexerTestCase {
 		ServiceName:    "ServiceName",
 		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 	}
+	objWPeer := &structs.ServiceNode{
+		Node:           "NoDeId",
+		ServiceID:      "SeRviCe",
+		ServiceName:    "ServiceName",
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		PeerName:       "Peer1",
+	}
 
 	return map[string]indexerTestCase{
 		indexID: {
@@ -372,31 +609,71 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Service:        "SeRvIcE",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00nodeid\x00service\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00nodeid\x00service\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00ns1\x00nodeid\x00service\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00nodeid\x00service\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*acl.EnterpriseMeta)(nil),
-					expected: []byte("default\x00default\x00"),
+					expected: []byte("default\x00internal\x00default\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
-					expected: []byte("ap1\x00"),
+					expected: []byte("ap1\x00internal\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00ns1\x00"),
+					expected: []byte("ap1\x00internal\x00ns1\x00"),
+				},
+				{
+					source: Query{
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					},
+					expected: []byte("ap1\x00internal\x00ns1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00ns1\x00nodeid\x00"),
+					expected: []byte("ap1\x00internal\x00ns1\x00nodeid\x00"),
+				},
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: NodeServiceQuery{
+							Node:           "NoDeId",
+							Service:        "SeRvIcE",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00nodeid\x00service\x00"),
+					},
+					write: indexValue{
+						source:   objWPeer,
+						expected: []byte("ap1\x00peer1\x00ns1\x00nodeid\x00service\x00"),
+					},
+					prefix: []indexValue{
+						{
+							source: Query{
+								Value:          "NoDeId",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+								PeerName:       "Peer1",
+							},
+							expected: []byte("ap1\x00peer1\x00ns1\x00nodeid\x00"),
+						},
+						{
+							source: Query{
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+								PeerName:       "Peer1",
+							},
+							expected: []byte("ap1\x00peer1\x00ns1\x00"),
+						},
+					},
 				},
 			},
 		},
@@ -406,11 +683,27 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "NoDeId",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00nodeid\x00"),
+				expected: []byte("ap1\x00internal\x00nodeid\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00nodeid\x00"),
+				expected: []byte("ap1\x00internal\x00nodeid\x00"),
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "NoDeId",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00nodeid\x00"),
+					},
+					write: indexValue{
+						source:   objWPeer,
+						expected: []byte("ap1\x00peer1\x00nodeid\x00"),
+					},
+				},
 			},
 		},
 		indexService: {
@@ -419,11 +712,27 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "ServiceName",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "ServiceName",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00servicename\x00"),
+					},
+					write: indexValue{
+						source:   objWPeer,
+						expected: []byte("ap1\x00peer1\x00ns1\x00servicename\x00"),
+					},
+				},
 			},
 		},
 		indexConnect: {
@@ -432,7 +741,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "ConnectName",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00connectname\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00connectname\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceNode{
@@ -440,7 +749,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					ServiceConnect: structs.ServiceConnect{Native: true},
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00connectname\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00connectname\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -453,7 +762,21 @@ func testIndexerTableServices() map[string]indexerTestCase {
 							},
 							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
-						expected: []byte("ap1\x00ns1\x00connectname\x00"),
+						expected: []byte("ap1\x00internal\x00ns1\x00connectname\x00"),
+					},
+				},
+				{
+					write: indexValue{
+						source: &structs.ServiceNode{
+							ServiceName: "ServiceName",
+							ServiceKind: structs.ServiceKindConnectProxy,
+							ServiceProxy: structs.ConnectProxyConfig{
+								DestinationServiceName: "ConnectName",
+							},
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00connectname\x00"),
 					},
 				},
 				{
@@ -475,6 +798,25 @@ func testIndexerTableServices() map[string]indexerTestCase {
 						expectedIndexMissing: true,
 					},
 				},
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "ConnectName",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00connectname\x00"),
+					},
+					write: indexValue{
+						source: &structs.ServiceNode{
+							ServiceName:    "ConnectName",
+							ServiceConnect: structs.ServiceConnect{Native: true},
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00connectname\x00"),
+					},
+				},
 			},
 		},
 		indexKind: {
@@ -483,7 +825,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "connect-proxy",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00ns1\x00connect-proxy\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00connect-proxy\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.ServiceNode{
@@ -491,8 +833,8 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: [][]byte{
-					[]byte("ap1\x00ns1\x00connect-proxy\x00"),
-					[]byte("ap1\x00*\x00connect-proxy\x00"),
+					[]byte("ap1\x00internal\x00ns1\x00connect-proxy\x00"),
+					[]byte("ap1\x00internal\x00*\x00connect-proxy\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -504,8 +846,43 @@ func testIndexerTableServices() map[string]indexerTestCase {
 							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
 						expected: [][]byte{
-							[]byte("ap1\x00ns1\x00\x00"),
-							[]byte("ap1\x00*\x00\x00"),
+							[]byte("ap1\x00internal\x00ns1\x00\x00"),
+							[]byte("ap1\x00internal\x00*\x00\x00"),
+						},
+					},
+				},
+				{
+					writeMulti: indexValueMulti{
+						source: &structs.ServiceNode{
+							ServiceName:    "ServiceName",
+							ServiceKind:    structs.ServiceKindTypical,
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: [][]byte{
+							[]byte("ap1\x00peer1\x00ns1\x00\x00"),
+							[]byte("ap1\x00peer1\x00*\x00\x00"),
+						},
+					},
+				},
+				{
+					read: indexValue{
+						source: Query{
+							Value:          "connect-proxy",
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: []byte("ap1\x00peer1\x00ns1\x00connect-proxy\x00"),
+					},
+					writeMulti: indexValueMulti{
+						source: &structs.ServiceNode{
+							ServiceKind:    structs.ServiceKindConnectProxy,
+							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							PeerName:       "Peer1",
+						},
+						expected: [][]byte{
+							[]byte("ap1\x00peer1\x00ns1\x00connect-proxy\x00"),
+							[]byte("ap1\x00peer1\x00*\x00connect-proxy\x00"),
 						},
 					},
 				},
@@ -566,14 +943,21 @@ func testIndexerTableKindServiceNames() map[string]indexerTestCase {
 				expected: []byte("ap1\x00ns1\x00\x00web\x00"),
 			},
 		},
-		indexKindOnly: {
+		indexKind: {
 			read: indexValue{
-				source:   structs.ServiceKindTypical,
-				expected: []byte("\x00"),
+				source: Query{
+					Value:          string(structs.ServiceKindTypical),
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("Ap1", "Ns1"),
+				},
+				expected: []byte("ap1\x00ns1\x00\x00"),
 			},
-			write: indexValue{
-				source:   obj,
-				expected: []byte("\x00"),
+			writeMulti: indexValueMulti{
+				source: obj,
+				expected: [][]byte{
+					[]byte("ap1\x00ns1\x00\x00"),
+					[]byte("ap1\x00*\x00\x00"),
+					[]byte("*\x00*\x00\x00"),
+				},
 			},
 		},
 	}
@@ -589,7 +973,7 @@ func TestStateStore_Enterprise_GetNode(t *testing.T) {
 
 	// initially does not exist in any partition
 	for _, partition := range []string{pbpartition.DefaultName, "gamma"} {
-		idx, out, err := s.GetNode("node1", structs.NodeEnterpriseMetaInPartition(partition))
+		idx, out, err := s.GetNode("node1", structs.NodeEnterpriseMetaInPartition(partition), "")
 		require.NoError(t, err)
 		require.Nil(t, out)
 		require.Equal(t, uint64(0), idx)
@@ -601,13 +985,13 @@ func TestStateStore_Enterprise_GetNode(t *testing.T) {
 	gammaEntMeta := structs.NodeEnterpriseMetaInPartition("gamma")
 
 	// does not exist in the default partition
-	idx, out, err := s.GetNode("node1", nil)
+	idx, out, err := s.GetNode("node1", nil, "")
 	require.NoError(t, err)
 	require.Nil(t, out)
 	require.Equal(t, uint64(0), idx)
 
 	// exists in the gamma partition
-	idx, out, err = s.GetNode("node1", gammaEntMeta)
+	idx, out, err = s.GetNode("node1", gammaEntMeta, "")
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Equal(t, uint64(3), idx)
@@ -615,7 +999,7 @@ func TestStateStore_Enterprise_GetNode(t *testing.T) {
 	require.Equal(t, "node1", out.Node)
 
 	// Case insensitive lookup should work as well
-	idx, out, err = s.GetNode("NoDe1", gammaEntMeta)
+	idx, out, err = s.GetNode("NoDe1", gammaEntMeta, "")
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Equal(t, uint64(3), idx)
@@ -633,7 +1017,7 @@ func TestStateStore_Enterprise_Nodes(t *testing.T) {
 
 	// initially does not exist in any partition
 	for _, partition := range []string{pbpartition.DefaultName, "gamma"} {
-		idx, out, err := s.GetNode("node1", structs.NodeEnterpriseMetaInPartition(partition))
+		idx, out, err := s.GetNode("node1", structs.NodeEnterpriseMetaInPartition(partition), "")
 		require.NoError(t, err)
 		require.Nil(t, out)
 		require.Equal(t, uint64(0), idx)
@@ -645,13 +1029,13 @@ func TestStateStore_Enterprise_Nodes(t *testing.T) {
 	gammaEntMeta := structs.NodeEnterpriseMetaInPartition("gamma")
 
 	// does not exist in the default partition
-	idx, nodes, err := s.Nodes(nil, nil)
+	idx, nodes, err := s.Nodes(nil, nil, "")
 	require.NoError(t, err)
 	require.Empty(t, nodes)
 	require.Equal(t, uint64(0), idx)
 
 	// exists in the gamma partition
-	idx, nodes, err = s.Nodes(nil, gammaEntMeta)
+	idx, nodes, err = s.Nodes(nil, gammaEntMeta, "")
 	require.NoError(t, err)
 	require.Len(t, nodes, 1)
 	require.Equal(t, uint64(3), idx)
@@ -1327,7 +1711,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		// make sure we have it in the store
 		validateService := func(t *testing.T) {
 			t.Helper()
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			require.Equal(t, "foo", ns.Namespace)
@@ -1372,7 +1756,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		// make sure we have it in the store
 		validateService := func(t *testing.T) {
 			t.Helper()
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			require.Equal(t, "gamma", ns.Partition)
@@ -1412,7 +1796,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Namespace)
@@ -1424,20 +1808,22 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 
 		// all of these indexes should have been set
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                   9,
-			"partition.default:nodes": 9,
-
-			"services":                   9,
-			"partition.default:services": 9,
-			"partition.default:namespace.foo:services": 9,
-
-			"partition.default:namespace.foo:service.redis": 9,
-
 			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"services":                   9,
 			"kind_service_names.typical": 9,
 
-			"partition.default:service_kind.typical":               9,
-			"partition.default:namespace.foo:service_kind.typical": 9,
+			// partition+peering specific
+			"kind_service_names.partition.default:typical":         9,
+			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:services":             9,
+			"partition.default:peer.internal:service_kind.typical": 9,
+
+			// partition+peering+namespace
+			"kind_service_names.partition.default:namespace.foo:typical":         9,
+			"partition.default:peer.internal:namespace.foo:services":             9,
+			"partition.default:peer.internal:namespace.foo:service.redis":        9,
+			"partition.default:peer.internal:namespace.foo:service_kind.typical": 9,
 		},
 			"partition.default:namespace",
 		)
@@ -1467,7 +1853,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "gamma", ns.Partition)
@@ -1480,20 +1866,22 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 
 		// all of these indexes should have been set
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                 9,
-			"partition.gamma:nodes": 9,
-
-			"services":                               9,
-			"partition.gamma:services":               9,
-			"partition.gamma:namespace.foo:services": 9,
-
-			"partition.gamma:namespace.foo:service.redis": 9,
-
-			"partition.gamma:service_kind.typical":               9,
-			"partition.gamma:namespace.foo:service_kind.typical": 9,
-
 			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"services":                   9,
 			"kind_service_names.typical": 9,
+
+			// partition+peering
+			"kind_service_names.partition.gamma:typical":         9,
+			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:services":             9,
+			"partition.gamma:peer.internal:service_kind.typical": 9,
+
+			// partition+peering+namespace
+			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
+			"partition.gamma:peer.internal:namespace.foo:services":             9,
+			"partition.gamma:peer.internal:namespace.foo:service.redis":        9,
+			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 9,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -1537,7 +1925,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(10, req2))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8080, ns.Port)
@@ -1546,7 +1934,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.Equal(t, "redis", ns.Service)
 		require.Equal(t, uint64(9), idx)
 
-		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"})
+		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8081, ns.Port)
@@ -1578,7 +1966,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"},
 		}))
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8080, ns.Port)
@@ -1608,13 +1996,13 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			{Namespace: "some"},
 			{Partition: "foo"},
 		} {
-			_, ns, err := s.NodeService("node1", "redis1", entMeta)
+			_, ns, err := s.NodeService("node1", "redis1", entMeta, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)
 		}
 
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8080, ns.Port)
@@ -1625,7 +2013,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		}
 
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "bar", Namespace: "some"})
+			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "bar", Namespace: "some"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8081, ns.Port)
@@ -1717,7 +2105,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, err)
 
 		// Ensure the check was registered
-		idx, check, err := s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Namespace: "foo"})
+		idx, check, err := s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
@@ -1727,24 +2115,25 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 
 		// all of these indexes should have been set - but not updated by the check registration
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                   9,
-			"partition.default:nodes": 9,
-
-			"services":                   9,
-			"partition.default:services": 9,
-			"partition.default:namespace.foo:services": 9,
-
 			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"services":                   9,
+			"checks":                     10,
 			"kind_service_names.typical": 9,
 
-			"partition.default:namespace.foo:service.web": 10,
+			// partition+peering
+			"kind_service_names.partition.default:typical":         9,
+			"partition.default:peer.internal:checks":               10,
+			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:services":             9,
+			"partition.default:peer.internal:service_kind.typical": 10,
 
-			"partition.default:service_kind.typical":               10,
-			"partition.default:namespace.foo:service_kind.typical": 10,
-
-			"checks":                                 10,
-			"partition.default:checks":               10,
-			"partition.default:namespace.foo:checks": 10,
+			// partition+peering+namespace
+			"kind_service_names.partition.default:namespace.foo:typical":         9,
+			"partition.default:peer.internal:namespace.foo:checks":               10,
+			"partition.default:peer.internal:namespace.foo:services":             9,
+			"partition.default:peer.internal:namespace.foo:service.web":          10,
+			"partition.default:peer.internal:namespace.foo:service_kind.typical": 10,
 		},
 			"partition.default:namespace",
 		)
@@ -1771,30 +2160,31 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		defer tx.Abort()
 
 		// Ensure the check was registered
-		idx, check, err = s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Namespace: "foo"})
+		idx, check, err = s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
 
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                   9,
-			"partition.default:nodes": 9,
-
-			"services":                   9,
-			"partition.default:services": 9,
-			"partition.default:namespace.foo:services": 9,
-
 			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"services":                   9,
+			"checks":                     10,
 			"kind_service_names.typical": 9,
 
-			"partition.default:namespace.foo:service.web": 10,
+			// partition+peering specific
+			"kind_service_names.partition.default:typical":         9,
+			"partition.default:peer.internal:checks":               10,
+			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:service_kind.typical": 10,
+			"partition.default:peer.internal:services":             9,
 
-			"partition.default:service_kind.typical":               10,
-			"partition.default:namespace.foo:service_kind.typical": 10,
-
-			"checks":                                 10,
-			"partition.default:checks":               10,
-			"partition.default:namespace.foo:checks": 10,
+			// partition+peering+namespace
+			"kind_service_names.partition.default:namespace.foo:typical":         9,
+			"partition.default:peer.internal:namespace.foo:checks":               10,
+			"partition.default:peer.internal:namespace.foo:services":             9,
+			"partition.default:peer.internal:namespace.foo:service.web":          10,
+			"partition.default:peer.internal:namespace.foo:service_kind.typical": 10,
 		},
 			"partition.default:namespace",
 		)
@@ -1843,7 +2233,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, err)
 
 		// Ensure the check was registered
-		idx, check, err := s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, check, err := s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
@@ -1853,24 +2243,25 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 
 		// all of these indexes should have been set - but not updated by the check registration
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                 9,
-			"partition.gamma:nodes": 9,
-
-			"services":                               9,
-			"partition.gamma:services":               9,
-			"partition.gamma:namespace.foo:services": 9,
-
 			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"checks":                     10,
+			"services":                   9,
 			"kind_service_names.typical": 9,
 
-			"partition.gamma:namespace.foo:service.web": 10,
+			// partition+peering
+			"kind_service_names.partition.gamma:typical":         9,
+			"partition.gamma:peer.internal:checks":               10,
+			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:services":             9,
+			"partition.gamma:peer.internal:service_kind.typical": 10,
 
-			"partition.gamma:service_kind.typical":               10,
-			"partition.gamma:namespace.foo:service_kind.typical": 10,
-
-			"checks":                               10,
-			"partition.gamma:checks":               10,
-			"partition.gamma:namespace.foo:checks": 10,
+			// partition+peering+namespace
+			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
+			"partition.gamma:peer.internal:namespace.foo:checks":               10,
+			"partition.gamma:peer.internal:namespace.foo:services":             9,
+			"partition.gamma:peer.internal:namespace.foo:service.web":          10,
+			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 10,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -1899,30 +2290,31 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		defer tx.Abort()
 
 		// Ensure the check was registered
-		idx, check, err = s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, check, err = s.NodeCheck("node1", "check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, check)
 		require.Equal(t, uint64(10), idx)
 
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                 9,
-			"partition.gamma:nodes": 9,
-
-			"services":                               9,
-			"partition.gamma:services":               9,
-			"partition.gamma:namespace.foo:services": 9,
-
 			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"checks":                     10,
+			"services":                   9,
 			"kind_service_names.typical": 9,
 
-			"partition.gamma:namespace.foo:service.web": 10,
+			// partition+peering
+			"kind_service_names.partition.gamma:typical":         9,
+			"partition.gamma:peer.internal:checks":               10,
+			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:services":             9,
+			"partition.gamma:peer.internal:service_kind.typical": 10,
 
-			"partition.gamma:service_kind.typical":               10,
-			"partition.gamma:namespace.foo:service_kind.typical": 10,
-
-			"checks":                               10,
-			"partition.gamma:checks":               10,
-			"partition.gamma:namespace.foo:checks": 10,
+			// partition+peering+namespace
+			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
+			"partition.gamma:peer.internal:namespace.foo:checks":               10,
+			"partition.gamma:peer.internal:namespace.foo:services":             9,
+			"partition.gamma:peer.internal:namespace.foo:service.web":          10,
+			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 10,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -1956,7 +2348,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "default", ns.Partition)
@@ -1969,29 +2361,30 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		// all of these indexes should have been set
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                   9,
-			"partition.default:nodes": 9,
-
+			"nodes":                      9,
 			"services":                   9,
-			"partition.default:services": 9,
-			"partition.default:namespace.foo:services": 9,
-
-			// Spans across partitions/namespaces
 			"kind_service_names.typical": 9,
 
-			"partition.default:namespace.foo:service.redis": 9,
+			// Partition+peering specific
+			"kind_service_names.partition.default:typical":         9,
+			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:service_kind.typical": 9,
+			"partition.default:peer.internal:services":             9,
 
-			"partition.default:service_kind.typical":               9,
-			"partition.default:namespace.foo:service_kind.typical": 9,
+			// Partition+peering+namespace specific
+			"kind_service_names.partition.default:namespace.foo:typical":         9,
+			"partition.default:peer.internal:namespace.foo:services":             9,
+			"partition.default:peer.internal:namespace.foo:service.redis":        9,
+			"partition.default:peer.internal:namespace.foo:service_kind.typical": 9,
 		},
 			"partition.default:namespace",
 		)
 
 		tx.Abort()
 
-		require.NoError(t, s.DeleteNode(20, "node1", nil))
+		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
-		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 		require.Equal(t, uint64(20), idx)
@@ -2000,26 +2393,26 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		defer tx.Abort()
 
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                   20,
-			"partition.default:nodes": 20,
-
+			"nodes":                      20,
+			"checks":                     20,
 			"services":                   20,
-			"partition.default:services": 20,
-			"partition.default:namespace.foo:services": 20,
-
-			// Spans across partitions/namespaces
 			"kind_service_names.typical": 20,
+			"service_last_extinction":    20,
 
-			"partition.default:service_kind.typical":               20,
-			"partition.default:namespace.foo:service_kind.typical": 20,
+			// partition+peered
+			"kind_service_names.partition.default:typical":            20,
+			"partition.default:peer.internal:checks":                  20,
+			"partition.default:peer.internal:nodes":                   20,
+			"partition.default:peer.internal:services":                20,
+			"partition.default:peer.internal:service_kind.typical":    20,
+			"partition.default:peer.internal:service_last_extinction": 20,
 
-			"checks":                                 20,
-			"partition.default:checks":               20,
-			"partition.default:namespace.foo:checks": 20,
-
-			"service_last_extinction":                                 20,
-			"partition.default:service_last_extinction":               20,
-			"partition.default:namespace.foo:service_last_extinction": 20,
+			// partition+peer+namespaced
+			"kind_service_names.partition.default:namespace.foo:typical":            20,
+			"partition.default:peer.internal:namespace.foo:checks":                  20,
+			"partition.default:peer.internal:namespace.foo:services":                20,
+			"partition.default:peer.internal:namespace.foo:service_kind.typical":    20,
+			"partition.default:peer.internal:namespace.foo:service_last_extinction": 20,
 		},
 			"partition.default:namespace",
 		)
@@ -2049,7 +2442,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "gamma", ns.Partition)
@@ -2062,20 +2455,21 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		// all of these indexes should have been set
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                 9,
-			"partition.gamma:nodes": 9,
-
-			"services":                               9,
-			"partition.gamma:services":               9,
-			"partition.gamma:namespace.foo:services": 9,
-
-			"partition.gamma:namespace.foo:service.redis": 9,
-
-			"partition.gamma:service_kind.typical":               9,
-			"partition.gamma:namespace.foo:service_kind.typical": 9,
-
-			// Spans across partitions/namespaces
+			"nodes":                      9,
+			"services":                   9,
 			"kind_service_names.typical": 9,
+
+			// partitioned+peered
+			"kind_service_names.partition.gamma:typical":         9,
+			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:services":             9,
+			"partition.gamma:peer.internal:service_kind.typical": 9,
+
+			// partitioned+peered+namespaced
+			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
+			"partition.gamma:peer.internal:namespace.foo:services":             9,
+			"partition.gamma:peer.internal:namespace.foo:service.redis":        9,
+			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 9,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2083,9 +2477,9 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		tx.Abort()
 
-		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}))
+		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}, ""))
 
-		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 		require.Equal(t, uint64(20), idx)
@@ -2094,26 +2488,26 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		defer tx.Abort()
 
 		assertMaxIndexes(t, tx, map[string]uint64{
-			"nodes":                 20,
-			"partition.gamma:nodes": 20,
-
-			"services":                               20,
-			"partition.gamma:services":               20,
-			"partition.gamma:namespace.foo:services": 20,
-
-			"partition.gamma:service_kind.typical":               20,
-			"partition.gamma:namespace.foo:service_kind.typical": 20,
-
-			// Spans across partitions/namespaces
+			"checks":                     20,
+			"nodes":                      20,
+			"services":                   20,
 			"kind_service_names.typical": 20,
+			"service_last_extinction":    20,
 
-			"checks":                               20,
-			"partition.gamma:checks":               20,
-			"partition.gamma:namespace.foo:checks": 20,
+			// partitioned+peered
+			"kind_service_names.partition.gamma:typical":            20,
+			"partition.gamma:peer.internal:checks":                  20,
+			"partition.gamma:peer.internal:nodes":                   20,
+			"partition.gamma:peer.internal:services":                20,
+			"partition.gamma:peer.internal:namespace.foo:services":  20,
+			"partition.gamma:peer.internal:service_kind.typical":    20,
+			"partition.gamma:peer.internal:service_last_extinction": 20,
 
-			"service_last_extinction":                               20,
-			"partition.gamma:service_last_extinction":               20,
-			"partition.gamma:namespace.foo:service_last_extinction": 20,
+			// partitioned+peered+namespaced
+			"kind_service_names.partition.gamma:namespace.foo:typical":            20,
+			"partition.gamma:peer.internal:namespace.foo:checks":                  20,
+			"partition.gamma:peer.internal:namespace.foo:service_kind.typical":    20,
+			"partition.gamma:peer.internal:namespace.foo:service_last_extinction": 20,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2173,38 +2567,38 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(10, req))
 
 		// make sure we have it in the store
-		_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+		_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
-		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"})
+		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
-		_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "foo"})
+		_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, hc)
 
-		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "bar"})
+		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, hc)
 
-		require.NoError(t, s.DeleteNode(20, "node1", nil))
+		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
 		// make sure we have it in the store
-		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"})
+		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 
-		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"})
+		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 
-		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "foo"})
+		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, hc)
 
-		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "bar"})
+		_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.Nil(t, hc)
 	})
@@ -2275,61 +2669,61 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(10, req))
 
 		runStep(t, "make sure we have it in the store", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 
-			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 		})
 
 		// Delete a shadow node in the default partition
-		require.NoError(t, s.DeleteNode(20, "node1", nil))
+		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
 		runStep(t, "make sure it did not clean up the node in all partitions", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 
-			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, hc)
 		})
 
 		// Delete the node in the gamma partition
-		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}))
+		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}, ""))
 
 		runStep(t, "make sure it is gone", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)
 
-			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"})
+			_, hc, err := s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.Nil(t, hc)
 
-			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"})
+			_, hc, err = s.NodeCheck("node1", "redis-check", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.Nil(t, hc)
 		})
@@ -2388,7 +2782,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, partition, ns.Partition)
@@ -2400,27 +2794,30 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	defer tx.Abort()
 
 	partitionPrefix := "partition." + partition + ":"
+	// TODO(peering) should test for peering combinations
+	peeringPrefix := "peer." + structs.LocalPeerKeyword + ":"
 
 	// all of these indexes should have been set
 	assertMaxIndexes(t, tx, map[string]uint64{
-		"nodes":                   9,
-		partitionPrefix + "nodes": 9,
-
+		"checks":                     9,
+		"nodes":                      9,
 		"services":                   9,
-		partitionPrefix + "services": 9,
-		partitionPrefix + "namespace.foo:services": 9,
-
-		// Spans across partitions/namespaces
 		"kind_service_names.typical": 9,
 
-		partitionPrefix + "namespace.foo:service.redis": 9,
+		// partitioned+peered
+		partitionPrefix + peeringPrefix + "checks":               9,
+		partitionPrefix + peeringPrefix + "nodes":                9,
+		partitionPrefix + peeringPrefix + "services":             9,
+		partitionPrefix + peeringPrefix + "service_kind.typical": 9,
 
-		partitionPrefix + "service_kind.typical":               9,
-		partitionPrefix + "namespace.foo:service_kind.typical": 9,
+		// partitioned+peered+namespaced
+		"kind_service_names." + partitionPrefix + "namespace.foo:typical": 9,
+		"kind_service_names." + partitionPrefix + "typical":               9,
 
-		"checks":                                 9,
-		partitionPrefix + "checks":               9,
-		partitionPrefix + "namespace.foo:checks": 9,
+		partitionPrefix + peeringPrefix + "namespace.foo:checks":               9,
+		partitionPrefix + peeringPrefix + "namespace.foo:services":             9,
+		partitionPrefix + peeringPrefix + "namespace.foo:service.redis":        9,
+		partitionPrefix + peeringPrefix + "namespace.foo:service_kind.typical": 9,
 	},
 		"partition",
 		partitionPrefix+"namespace",
@@ -2451,14 +2848,14 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 
 	require.NoError(t, s.EnsureRegistration(10, req))
 
-	require.NoError(t, s.DeleteService(20, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
+	require.NoError(t, s.DeleteService(20, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, ""))
 
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.Nil(t, ns)
 	require.Equal(t, uint64(20), idx)
 
-	idx, hc, err := s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, hc, err := s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.Nil(t, hc)
 	require.EqualValues(t, 20, idx)
@@ -2468,45 +2865,45 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 
 	// all of these indexes should have been set
 	assertMaxIndexes(t, tx, map[string]uint64{
-		"nodes":                   9,
-		partitionPrefix + "nodes": 9,
-
+		"checks":                     20,
+		"nodes":                      9,
 		"services":                   20,
-		partitionPrefix + "services": 20,
-		partitionPrefix + "namespace.foo:services": 20,
-		partitionPrefix + "namespace.bar:services": 10,
-
-		// Spans across partitions/namespaces
 		"kind_service_names.typical": 20,
+		"service_last_extinction":    20,
 
-		partitionPrefix + "service_kind.typical":               20,
-		partitionPrefix + "namespace.foo:service_kind.typical": 20,
-		partitionPrefix + "namespace.bar:service_kind.typical": 10,
+		partitionPrefix + peeringPrefix + "checks":                  20,
+		partitionPrefix + peeringPrefix + "nodes":                   9,
+		partitionPrefix + peeringPrefix + "services":                20,
+		partitionPrefix + peeringPrefix + "service_kind.typical":    20,
+		partitionPrefix + peeringPrefix + "service_last_extinction": 20,
 
-		partitionPrefix + "namespace.bar:service.redis": 10,
+		// partitioned+peered+namespaced
+		partitionPrefix + peeringPrefix + "namespace.foo:services":                20,
+		partitionPrefix + peeringPrefix + "namespace.bar:services":                10,
+		partitionPrefix + peeringPrefix + "namespace.bar:service.redis":           10,
+		partitionPrefix + peeringPrefix + "namespace.foo:service_kind.typical":    20,
+		partitionPrefix + peeringPrefix + "namespace.bar:service_kind.typical":    10,
+		partitionPrefix + peeringPrefix + "namespace.foo:service_last_extinction": 20,
+		partitionPrefix + peeringPrefix + "namespace.foo:checks":                  20,
+		partitionPrefix + peeringPrefix + "namespace.bar:checks":                  10,
 
-		"checks":                                 20,
-		partitionPrefix + "checks":               20,
-		partitionPrefix + "namespace.foo:checks": 20,
-		partitionPrefix + "namespace.bar:checks": 10,
-
-		"service_last_extinction":                                 20,
-		partitionPrefix + "service_last_extinction":               20,
-		partitionPrefix + "namespace.foo:service_last_extinction": 20,
+		"kind_service_names." + partitionPrefix + "namespace.foo:typical": 20,
+		"kind_service_names." + partitionPrefix + "namespace.bar:typical": 10,
+		"kind_service_names." + partitionPrefix + "typical":               20,
 	},
 		"partition",
 		partitionPrefix+"namespace",
 	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
 	// affect it
 	require.EqualValues(t, 10, idx)
 
-	idx, hc, err = s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, hc, err = s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, hc)
 	require.EqualValues(t, 10, idx)
@@ -2564,7 +2961,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, partition, ns.Partition)
@@ -2576,27 +2973,31 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	defer tx.Abort()
 
 	partitionPrefix := "partition." + partition + ":"
+	// TODO(peering) should test for peering combinations
+	peeringPrefix := "peer." + structs.LocalPeerKeyword + ":"
 
 	// all of these indexes should have been set
 	assertMaxIndexes(t, tx, map[string]uint64{
-		"nodes":                   9,
-		partitionPrefix + "nodes": 9,
-
+		"nodes":                      9,
 		"services":                   9,
-		partitionPrefix + "services": 9,
-		partitionPrefix + "namespace.foo:services": 9,
-
-		partitionPrefix + "namespace.foo:service.redis": 9,
-
-		partitionPrefix + "service_kind.typical":               9,
-		partitionPrefix + "namespace.foo:service_kind.typical": 9,
-
-		// Spans across partitions/namespaces
+		"checks":                     9,
 		"kind_service_names.typical": 9,
 
-		"checks":                                 9,
-		partitionPrefix + "checks":               9,
-		partitionPrefix + "namespace.foo:checks": 9,
+		// partitioned+peered
+		partitionPrefix + peeringPrefix + "nodes":                9,
+		partitionPrefix + peeringPrefix + "services":             9,
+		partitionPrefix + peeringPrefix + "checks":               9,
+		partitionPrefix + peeringPrefix + "service_kind.typical": 9,
+
+		"kind_service_names." + partitionPrefix + "typical": 9,
+
+		// partitioned+peered+namespaced
+		partitionPrefix + peeringPrefix + "namespace.foo:services":             9,
+		partitionPrefix + peeringPrefix + "namespace.foo:service.redis":        9,
+		partitionPrefix + peeringPrefix + "namespace.foo:service_kind.typical": 9,
+		partitionPrefix + peeringPrefix + "namespace.foo:checks":               9,
+
+		"kind_service_names." + partitionPrefix + "namespace.foo:typical": 9,
 	},
 		"partition",
 		partitionPrefix+"namespace",
@@ -2627,10 +3028,10 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 
 	require.NoError(t, s.EnsureRegistration(10, req))
 
-	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}))
+	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, ""))
 
 	// ensure the service is still there
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this call only uses the overall indices and ignores most of the per-service indexes. It seems odd
@@ -2638,7 +3039,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.Equal(t, uint64(9), idx)
 
 	// ensure the check is gone.
-	idx, hc, err := s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"})
+	idx, hc, err := s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.Nil(t, hc)
 	require.EqualValues(t, 20, idx)
@@ -2648,35 +3049,40 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 
 	// all of these indexes should have been set
 	assertMaxIndexes(t, tx, map[string]uint64{
-		"nodes":                   9,
-		partitionPrefix + "nodes": 9,
-
+		"checks":                     20,
+		"nodes":                      9,
 		"services":                   10,
-		partitionPrefix + "services": 10,
-		partitionPrefix + "namespace.foo:services": 9,
-		partitionPrefix + "namespace.bar:services": 10,
-
-		partitionPrefix + "namespace.bar:service.redis": 10,
-		partitionPrefix + "namespace.foo:service.redis": 20,
-
-		partitionPrefix + "service_kind.typical":               20,
-		partitionPrefix + "namespace.foo:service_kind.typical": 20,
-		partitionPrefix + "namespace.bar:service_kind.typical": 10,
-
-		// Spans across partitions/namespaces
 		"kind_service_names.typical": 10,
 
-		"checks":                                 20,
-		partitionPrefix + "checks":               20,
-		partitionPrefix + "namespace.foo:checks": 20,
-		partitionPrefix + "namespace.bar:checks": 10,
+		// partitioned+peered
+		partitionPrefix + peeringPrefix + "nodes":                9,
+		partitionPrefix + peeringPrefix + "services":             10,
+		partitionPrefix + peeringPrefix + "service_kind.typical": 20,
+
+		// partitioned+peered+namespaced
+		partitionPrefix + peeringPrefix + "namespace.foo:services":             9,
+		partitionPrefix + peeringPrefix + "namespace.bar:services":             10,
+		partitionPrefix + peeringPrefix + "namespace.foo:service.redis":        20,
+		partitionPrefix + peeringPrefix + "namespace.bar:service.redis":        10,
+		partitionPrefix + peeringPrefix + "namespace.foo:service_kind.typical": 20,
+		partitionPrefix + peeringPrefix + "namespace.bar:service_kind.typical": 10,
+
+		// Deleting a check at index 20 does not influence the kind_service_names index
+		// because it tracks service names coming and going, not changes to related objects.
+		"kind_service_names." + partitionPrefix + "namespace.foo:typical": 9,
+		"kind_service_names." + partitionPrefix + "namespace.bar:typical": 10,
+		"kind_service_names." + partitionPrefix + "typical":               10,
+
+		partitionPrefix + peeringPrefix + "checks":               20,
+		partitionPrefix + peeringPrefix + "namespace.foo:checks": 20,
+		partitionPrefix + peeringPrefix + "namespace.bar:checks": 10,
 	},
 		"partition",
 		partitionPrefix+"namespace",
 	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
@@ -2684,7 +3090,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.EqualValues(t, 10, idx)
 
 	// ensure the check in bar wasn't touched.
-	idx, hc, err = s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"})
+	idx, hc, err = s.NodeCheck("node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, hc)
 	require.EqualValues(t, 10, idx)
@@ -3001,13 +3407,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("Services", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.Services(nil, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.Services(nil, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list all services with the wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.Services(nil, &fooMeta)
+			_, services, err := s.Services(nil, &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 4)
 			require.Contains(t, services, "redis")
@@ -3019,13 +3425,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServicesByNodeMeta", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServicesByNodeMeta(nil, testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.ServicesByNodeMeta(nil, testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list all services with the wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.ServicesByNodeMeta(nil, testMetaFilter, &barMeta)
+			_, services, err := s.ServicesByNodeMeta(nil, testMetaFilter, &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Contains(t, services, "redis")
@@ -3038,21 +3444,21 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 		// foo/redis index should be <index> + 4 and we used a beginning index of 1
 		// when setting up the data
-		require.EqualValues(t, 5, maxIndexForService(tx, "redis", true, false, &fooMeta))
+		require.EqualValues(t, 5, maxIndexForService(tx, "redis", true, false, &fooMeta, ""))
 		// bar/redis index should be <index> + 5 and we used a beginning index of 1
 		// when setting up the data
-		require.EqualValues(t, 6, maxIndexForService(tx, "redis", true, false, &barMeta))
+		require.EqualValues(t, 6, maxIndexForService(tx, "redis", true, false, &barMeta, ""))
 	})
 
 	t.Run("ConnectServiceNodes", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ConnectServiceNodes(nil, "api", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.ConnectServiceNodes(nil, "api", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.ConnectServiceNodes(nil, "api", &fooMeta)
+			_, services, err := s.ConnectServiceNodes(nil, "api", &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Equal(t, "api-sidecar-proxy", services[0].ServiceName)
@@ -3062,13 +3468,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceNodes", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceNodes(nil, "api", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.ServiceNodes(nil, "api", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.ServiceNodes(nil, "api", &fooMeta)
+			_, services, err := s.ServiceNodes(nil, "api", &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Equal(t, "api", services[0].ServiceName)
@@ -3078,13 +3484,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceTagNodes", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, &fooMeta)
+			_, services, err := s.ServiceTagNodes(nil, "api", []string{"connect"}, &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Equal(t, "api", services[0].ServiceName)
@@ -3094,7 +3500,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceAddressNodes", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, services, 3)
 
@@ -3113,7 +3519,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns", func(t *testing.T) {
-			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", &fooMeta)
+			_, services, err := s.ServiceAddressNodes(nil, "198.18.0.2", &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 
@@ -3133,12 +3539,12 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeService", func(t *testing.T) {
 		t.Run("wildcard-no-service-found", func(t *testing.T) {
-			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 		t.Run("found", func(t *testing.T) {
-			_, service, err := s.NodeService("test-node", "redis", &fooMeta)
+			_, service, err := s.NodeService("test-node", "redis", &fooMeta, "")
 			require.NoError(t, err)
 			require.NotNil(t, service)
 			require.Equal(t, "foo", service.EnterpriseMeta.Namespace)
@@ -3148,13 +3554,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeServices", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.NodeServices(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.NodeServices(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list services by node with the wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.NodeServices(nil, "test-node", &barMeta)
+			_, services, err := s.NodeServices(nil, "test-node", &barMeta, "")
 			require.NoError(t, err)
 			require.NotNil(t, services)
 			// should NOT contain bar/db as that lives on test-node2
@@ -3166,7 +3572,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeServiceList", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, services, err := s.NodeServiceList(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, services, err := s.NodeServiceList(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.NotNil(t, services)
 			require.Len(t, services.Services, 6)
@@ -3190,7 +3596,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.NodeServiceList(nil, "test-node", &fooMeta)
+			_, services, err := s.NodeServiceList(nil, "test-node", &fooMeta, "")
 			require.NoError(t, err)
 			require.NotNil(t, services)
 			require.Len(t, services.Services, 3)
@@ -3214,13 +3620,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeCheck", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, check, err := s.NodeCheck("test-node", "redis-chk", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, check, err := s.NodeCheck("test-node", "redis-chk", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Nil(t, check)
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, check, err := s.NodeCheck("test-node", "redis-chk", &barMeta)
+			_, check, err := s.NodeCheck("test-node", "redis-chk", &barMeta, "")
 			require.NoError(t, err)
 			require.NotNil(t, check)
 			require.Equal(t, types.CheckID("redis-chk"), check.CheckID)
@@ -3230,7 +3636,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeChecks", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, checks, err := s.NodeChecks(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, checks, err := s.NodeChecks(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, checks, 7)
 
@@ -3253,7 +3659,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-namespace", func(t *testing.T) {
-			_, checks, err := s.NodeChecks(nil, "test-node", &fooMeta)
+			_, checks, err := s.NodeChecks(nil, "test-node", &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, checks, 4)
 
@@ -3279,13 +3685,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceChecks", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceChecks(nil, "redis", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.ServiceChecks(nil, "redis", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, checks, err := s.ServiceChecks(nil, "redis", &fooMeta)
+			_, checks, err := s.ServiceChecks(nil, "redis", &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, checks, 1)
 			require.Equal(t, "redis-chk", checks[0].Name)
@@ -3295,13 +3701,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceChecksByNodeMeta", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, checks, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, &fooMeta)
+			_, checks, err := s.ServiceChecksByNodeMeta(nil, "redis", testMetaFilter, &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, checks, 1)
 			require.Equal(t, "redis-chk", checks[0].Name)
@@ -3311,7 +3717,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ChecksInState", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, checks, err := s.ChecksInState(nil, "any", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, checks, err := s.ChecksInState(nil, "any", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, checks, 10)
 
@@ -3337,7 +3743,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns", func(t *testing.T) {
-			_, checks, err := s.ChecksInState(nil, "any", &barMeta)
+			_, checks, err := s.ChecksInState(nil, "any", &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, checks, 2)
 
@@ -3355,7 +3761,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("no-namespace-prefixing", func(t *testing.T) {
-			_, checks, err := s.ChecksInState(nil, "any", &fooMeta)
+			_, checks, err := s.ChecksInState(nil, "any", &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, checks, 4)
 
@@ -3378,7 +3784,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ChecksInStateByNodeMeta", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, checks, 7)
 
@@ -3401,7 +3807,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns", func(t *testing.T) {
-			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, &barMeta)
+			_, checks, err := s.ChecksInStateByNodeMeta(nil, "any", testMetaFilter, &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, checks, 1)
 
@@ -3420,13 +3826,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("CheckServiceNodes", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, _, err := s.CheckServiceNodes(nil, "redis", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.CheckServiceNodes(nil, "redis", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, nodes, err := s.CheckServiceNodes(nil, "redis", &barMeta)
+			_, nodes, err := s.CheckServiceNodes(nil, "redis", &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, nodes, 1)
 			require.NotNil(t, nodes[0].Service)
@@ -3449,13 +3855,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("CheckServiceTagNodes", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, _, err := s.CheckServiceTagNodes(nil, "redis", []string{"connect"}, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, _, err := s.CheckServiceTagNodes(nil, "redis", []string{"connect"}, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, nodes, err := s.CheckServiceTagNodes(nil, "api", []string{"connect"}, &fooMeta)
+			_, nodes, err := s.CheckServiceTagNodes(nil, "api", []string{"connect"}, &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, nodes, 1)
 			require.NotNil(t, nodes[0].Service)
@@ -3478,7 +3884,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeInfo", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, infos, 1)
 			info := infos[0]
@@ -3518,7 +3924,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns", func(t *testing.T) {
-			_, infos, err := s.NodeInfo(nil, "test-node", &barMeta)
+			_, infos, err := s.NodeInfo(nil, "test-node", &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, infos, 1)
 			info := infos[0]
@@ -3549,7 +3955,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeDump", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, infos, err := s.NodeInfo(nil, "test-node", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, infos, 1)
 			info := infos[0]
@@ -3588,7 +3994,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns", func(t *testing.T) {
-			_, infos, err := s.NodeInfo(nil, "test-node", &barMeta)
+			_, infos, err := s.NodeInfo(nil, "test-node", &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, infos, 1)
 			info := infos[0]
@@ -3619,7 +4025,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("ServiceDump", func(t *testing.T) {
 		t.Run("wildcard", func(t *testing.T) {
-			_, nodes, err := s.ServiceDump(nil, "", false, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, nodes, err := s.ServiceDump(nil, "", false, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, nodes, 8)
 
@@ -3675,7 +4081,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("wildcard-kind", func(t *testing.T) {
-			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindTypical, true, structs.WildcardEnterpriseMetaInDefaultPartition())
+			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindTypical, true, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.NoError(t, err)
 			require.Len(t, nodes, 7)
 
@@ -3729,7 +4135,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns", func(t *testing.T) {
-			_, nodes, err := s.ServiceDump(nil, "", false, &barMeta)
+			_, nodes, err := s.ServiceDump(nil, "", false, &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, nodes, 2)
 
@@ -3773,7 +4179,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 		})
 
 		t.Run("single-ns-kind", func(t *testing.T) {
-			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindConnectProxy, true, &fooMeta)
+			_, nodes, err := s.ServiceDump(nil, structs.ServiceKindConnectProxy, true, &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, nodes, 1)
 			require.NotNil(t, nodes[0].Service)
@@ -4005,7 +4411,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 		require.Equal(t, expect, gs)
 
 		// delete service covered by wildcard
-		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
+		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta, ""))
 
 		// only gateway in namespace foo was updated
 		require.True(t, watchFired(wsFoo))
@@ -4260,7 +4666,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 		require.Equal(t, expect, gs)
 
 		// delete service covered by wildcard
-		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta))
+		require.NoError(t, s.DeleteService(9, "test-node", "redis", &fooMeta, ""))
 
 		// only gateway in namespace foo was updated
 		require.True(t, watchFired(wsFoo))
@@ -4380,7 +4786,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 
 	t.Run("namespaced service query", func(t *testing.T) {
 		wsFoo = memdb.NewWatchSet()
-		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(6), idx)
 
@@ -4390,7 +4796,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 		require.Equal(t, types.CheckID("east-gw-check"), nodes[0].Checks[0].CheckID)
 
 		wsBar = memdb.NewWatchSet()
-		idx, nodes, err = s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta)
+		idx, nodes, err = s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
 		require.Len(t, nodes, 0)
@@ -4413,7 +4819,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 
 		// bar namespace should contain new gateway
 		wsBar = memdb.NewWatchSet()
-		idx, nodes, err := s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta)
+		idx, nodes, err := s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
 
@@ -4423,7 +4829,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 		require.Equal(t, types.CheckID("west-gw-check"), nodes[0].Checks[0].CheckID)
 
 		// foo namespace should not have been affected
-		idx, nodes, err = s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		idx, nodes, err = s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(6), idx)
 
@@ -4434,7 +4840,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 	})
 
 	t.Run("namespaced gateway deletion", func(t *testing.T) {
-		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta))
+		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta, ""))
 
 		// only service in ns foo was associated with deleted gateway
 		require.True(t, watchFired(wsFoo))
@@ -4442,13 +4848,13 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 
 		// no connect nodes should be available for foo/mysql after gateway deregistration
 		wsFoo = memdb.NewWatchSet()
-		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(13), idx)
 		require.Len(t, nodes, 0)
 
 		// bar namespace should not have been affected
-		idx, nodes, err = s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta)
+		idx, nodes, err = s.CheckConnectServiceNodes(wsBar, "mysql", &barMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
 
@@ -4546,7 +4952,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 
 	t.Run("namespaced service query", func(t *testing.T) {
 		wsFoo = memdb.NewWatchSet()
-		idx, nodes, err := s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		idx, nodes, err := s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(8), idx)
 
@@ -4555,7 +4961,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 		require.Equal(t, "gateway-east", nodes[0].ServiceID)
 
 		wsBar = memdb.NewWatchSet()
-		idx, nodes, err = s.ConnectServiceNodes(wsBar, "mysql", &barMeta)
+		idx, nodes, err = s.ConnectServiceNodes(wsBar, "mysql", &barMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(9), idx)
 		require.Len(t, nodes, 0)
@@ -4578,7 +4984,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 
 		// bar namespace should contain new gateway
 		wsBar = memdb.NewWatchSet()
-		idx, nodes, err := s.ConnectServiceNodes(wsBar, "mysql", &barMeta)
+		idx, nodes, err := s.ConnectServiceNodes(wsBar, "mysql", &barMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
 
@@ -4587,7 +4993,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 		require.Equal(t, "gateway-west", nodes[0].ServiceID)
 
 		// foo namespace should not have been affected
-		idx, nodes, err = s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		idx, nodes, err = s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(8), idx)
 
@@ -4597,7 +5003,7 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 	})
 
 	t.Run("namespaced gateway deletion", func(t *testing.T) {
-		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta))
+		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta, ""))
 
 		// only service in ns foo was associated with deleted gateway
 		require.True(t, watchFired(wsFoo))
@@ -4605,13 +5011,13 @@ func TestStateStore_Enterprise_Catalog_ServiceNodes_Terminating(t *testing.T) {
 
 		// no connect nodes should be available for foo/mysql after gateway deregistration
 		wsFoo = memdb.NewWatchSet()
-		idx, nodes, err := s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta)
+		idx, nodes, err := s.ConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(13), idx)
 		require.Len(t, nodes, 0)
 
 		// bar namespace should not have been affected
-		idx, nodes, err = s.ConnectServiceNodes(wsBar, "mysql", &barMeta)
+		idx, nodes, err = s.ConnectServiceNodes(wsBar, "mysql", &barMeta, "")
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)
 
@@ -4767,7 +5173,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 	})
 
 	t.Run("namespaced gateway deletion", func(t *testing.T) {
-		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta))
+		require.NoError(t, s.DeleteService(13, "east-node", "gateway-east", &defaultMeta, ""))
 
 		// only service in ns foo was associated with deleted gateway
 		require.True(t, watchFired(wsFoo))

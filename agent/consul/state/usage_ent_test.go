@@ -97,7 +97,7 @@ func TestStateStore_Usage_NodeUsage_Delete_Enterprise(t *testing.T) {
 	require.Equal(t, uint64(1), idx)
 	require.Equal(t, 2, usage.Nodes)
 
-	require.NoError(t, s.DeleteNode(2, "node2", nil))
+	require.NoError(t, s.DeleteNode(2, "node2", nil, ""))
 	idx, usage, err = s.NodeUsage()
 	require.NoError(t, err)
 	require.Equal(t, uint64(2), idx)
@@ -294,10 +294,10 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 	}, usage.PartitionNamespaceServiceInstances)
 
 	// Deregister one instance of db
-	require.NoError(t, s.DeleteService(9, "node3", "db1", barMeta))
+	require.NoError(t, s.DeleteService(9, "node3", "db1", barMeta, ""))
 
 	// Deregister the ONLY instance of service2
-	require.NoError(t, s.DeleteService(10, "node2", "service2", nil))
+	require.NoError(t, s.DeleteService(10, "node2", "service2", nil, ""))
 
 	idx, usage, err = s.ServiceUsage()
 	require.NoError(t, err)

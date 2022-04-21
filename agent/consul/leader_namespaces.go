@@ -1062,7 +1062,7 @@ func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Li
 	// Same as ACL batch upsert size
 	nodeBatchSizeBytes := 256 * 1024
 
-	_, nodes, err := s.fsm.State().NodeDump(nil, &entMeta)
+	_, nodes, err := s.fsm.State().NodeDump(nil, &entMeta, structs.TODOPeerKeyword)
 	if err != nil {
 		return err
 	}
@@ -1117,7 +1117,7 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 	// Same as ACL batch upsert size
 	serviceBatchSizeBytes := 256 * 1024
 
-	_, checkServiceNodes, err := s.fsm.State().ServiceDump(nil, "", false, &entMeta)
+	_, checkServiceNodes, err := s.fsm.State().ServiceDump(nil, "", false, &entMeta, structs.TODOPeerKeyword)
 	if err != nil {
 		return err
 	}
@@ -1170,7 +1170,7 @@ func (s *Server) deleteAllChecksInNamespace(ctx context.Context, limiter *rate.L
 	// Same as ACL batch upsert size
 	checkBatchSizeBytes := 256 * 1024
 
-	_, checks, err := s.fsm.State().ChecksInState(nil, api.HealthAny, &entMeta)
+	_, checks, err := s.fsm.State().ChecksInState(nil, api.HealthAny, &entMeta, structs.TODOPeerKeyword)
 	if err != nil {
 		return err
 	}

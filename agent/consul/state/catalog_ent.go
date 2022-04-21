@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -24,6 +24,15 @@ func addEnterpriseIndexTableServiceVirtualIPs(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableKindServiceNames(table *memdb.TableSchema) {
+	table.Indexes[indexKind] = &memdb.IndexSchema{
+		Name:         indexKind,
+		AllowMissing: false,
+		Unique:       false,
+		Indexer: indexerMulti{
+			readIndex:       indexWithEnterpriseIndexable(indexFromKindServiceNameKindOnly),
+			writeIndexMulti: indexWithWildcardNamespaceAndPartition(indexFromKindServiceNameKindOnly),
+		},
+	}
 }
 
 func indexFromKindServiceName(arg interface{}) ([]byte, error) {
@@ -51,226 +60,174 @@ func indexFromKindServiceName(arg interface{}) ([]byte, error) {
 
 func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
-		readIndex:   indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
-		writeIndex:  indexFromNodeEnterprise,
-		prefixIndex: prefixIndexFromQueryNoNamespace,
+		readIndex:   indexWithPartition(indexWithPeerName(indexFromQuery), validateNotWildcardPartition),
+		writeIndex:  indexWithPartitionNoOps(indexWithPeerName(indexFromNode)),
+		prefixIndex: prefixIndexFromQueryWithPeerNoNamespace,
 	}
 
 	table.Indexes[indexUUID].Indexer = indexerSingleWithPrefix{
-		readIndex:   indexWithEnterpriseIndexableNoNamespace(indexFromUUIDQuery, validateNotWildcardPartition),
-		writeIndex:  indexIDFromNodeEnterprise,
-		prefixIndex: prefixIndexFromUUIDQueryNoNamespace,
+		readIndex:   indexWithPartition(indexWithPeerName(indexFromUUIDQuery), validateNotWildcardPartition),
+		writeIndex:  indexWithPartitionNoOps(indexWithPeerName(indexIDFromNode)),
+		prefixIndex: prefixIndexFromUUIDQueryWithPeerNoNamespace,
 	}
 
 	table.Indexes[indexMeta].Indexer = indexerMulti{
-		readIndex:       indexWithEnterpriseIndexableNoNamespace(indexFromKeyValueQuery, validateNotWildcardPartition),
-		writeIndexMulti: indexMetaFromNodeEnterprise,
+		readIndex:       indexWithPartition(indexWithPeerName(indexFromKeyValueQuery), validateNotWildcardPartition),
+		writeIndexMulti: multiIndexWithPartitionNoOps(multiIndexWithPeerName(indexMetaFromNode)),
 	}
 }
 
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
-		readIndex:   indexWithEnterpriseIndexable(indexFromNodeServiceQuery, validateNotWildcardNamespace),
-		writeIndex:  indexWithEnterpriseIndexable(indexFromServiceNode),
-		prefixIndex: prefixIndexFromQuery,
+		readIndex:   indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromNodeServiceQuery, validateNotWildcardNamespace))),
+		writeIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromServiceNode))),
+		prefixIndex: prefixIndexFromQueryWithPeer,
 	}
 
 	table.Indexes[indexNode].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
-		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeIdentity),
+		readIndex:  indexWithPartition(indexWithPeerName(indexFromQuery), validateNotWildcardPartition),
+		writeIndex: indexWithPartition(indexWithPeerName(indexFromNodeIdentity)),
 	}
 
 	table.Indexes[indexService].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
-		writeIndex: indexWithEnterpriseIndexable(indexServiceNameFromServiceNode),
+		readIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery, validateNotWildcardNamespace))),
+		writeIndex: indexWithPartition(indexWithPeerName(indexWithNamespace(indexServiceNameFromServiceNode))),
 	}
 
 	table.Indexes[indexConnect].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
-		writeIndex: indexWithEnterpriseIndexable(indexConnectNameFromServiceNode),
+		readIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery, validateNotWildcardNamespace))),
+		writeIndex: indexWithPartition(indexWithPeerName(indexWithNamespace(indexConnectNameFromServiceNode))),
 	}
 
 	table.Indexes[indexKind].Indexer = indexerMulti{
-		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
-		writeIndexMulti: indexWithWildcardNamespace(indexKindFromServiceNode),
+		readIndex:       indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery))),
+		writeIndexMulti: multiIndexWithPartition(multiIndexWithPeerName(indexWithWildcardNamespaceOnly(indexKindFromServiceNode))),
 	}
 }
 
 func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
 	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
-		readIndex:   indexWithEnterpriseIndexable(indexFromNodeCheckQuery),
-		writeIndex:  indexWithEnterpriseIndexable(indexFromHealthCheck),
-		prefixIndex: prefixIndexFromQuery,
+		readIndex:   indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromNodeCheckQuery))),
+		writeIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromHealthCheck))),
+		prefixIndex: prefixIndexFromQueryWithPeer,
 	}
 
 	table.Indexes[indexStatus].Indexer = indexerMulti{
-		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
-		writeIndexMulti: indexWithWildcardNamespace(indexStatusFromHealthCheck),
+		readIndex:       indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery))),
+		writeIndexMulti: multiIndexWithPartition(multiIndexWithPeerName(indexWithWildcardNamespaceOnly(indexStatusFromHealthCheck))),
 	}
 
 	table.Indexes[indexService].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
-		writeIndex: indexWithEnterpriseIndexable(indexServiceNameFromHealthCheck),
+		readIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery, validateNotWildcardNamespace))),
+		writeIndex: indexWithPartition(indexWithPeerName(indexWithNamespace(indexServiceNameFromHealthCheck))),
 	}
 
 	table.Indexes[indexNode].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
-		writeIndex: indexWithEnterpriseIndexableNoNamespace(indexFromNodeIdentity),
+		readIndex:  indexWithPartition(indexWithPeerName(indexFromQuery), validateNotWildcardPartition),
+		writeIndex: indexWithPartition(indexWithPeerName(indexFromNodeIdentity)),
 	}
 
 	table.Indexes[indexNodeService].Indexer = indexerMulti{
-		readIndex:       indexWithEnterpriseIndexable(indexFromNodeServiceQuery),
-		writeIndexMulti: indexWithWildcardNamespace(indexNodeServiceFromHealthCheck),
+		readIndex:       indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromNodeServiceQuery))),
+		writeIndexMulti: multiIndexWithPartition(multiIndexWithPeerName(indexWithWildcardNamespaceOnly(indexNodeServiceFromHealthCheck))),
 	}
 }
 
-func indexFromNodeEnterprise(raw interface{}) ([]byte, error) {
-	n, ok := raw.(*structs.Node)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
-	}
-
-	if n.Node == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	var b indexBuilder
-	b.String(n.PartitionOrDefault())
-	b.String(strings.ToLower(n.Node))
-	return b.Bytes(), nil
+func serviceIndexName(name string, entMeta *acl.EnterpriseMeta, peerName string) string {
+	return partitionedPeeredNamespacedIndexEntryName(fmt.Sprintf("service.%s", name), entMeta, peerName)
 }
 
-func indexIDFromNodeEnterprise(raw interface{}) ([]byte, error) {
-	n, ok := raw.(*structs.Node)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
-	}
-
-	if n.ID == "" {
-		return nil, errMissingValueForIndex
-	}
-
-	v, err := uuidStringToBytes(string(n.ID))
-	if err != nil {
-		return nil, err
-	}
-
-	var b indexBuilder
-	b.String(n.PartitionOrDefault())
-	b.Raw(v)
-	return b.Bytes(), nil
-}
-
-func indexMetaFromNodeEnterprise(raw interface{}) ([][]byte, error) {
-	n, ok := raw.(*structs.Node)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.Node index", raw)
-	}
-
-	// NOTE: this is case-sensitive!
-
-	vals := make([][]byte, 0, len(n.Meta))
-	for key, val := range n.Meta {
-		if key == "" {
-			continue
-		}
-
-		var b indexBuilder
-		b.String(n.PartitionOrDefault())
-		b.String(key)
-		b.String(val)
-		vals = append(vals, b.Bytes())
-	}
-	if len(vals) == 0 {
-		return nil, errMissingValueForIndex
-	}
-
-	return vals, nil
-}
-
-func serviceIndexName(name string, entMeta *acl.EnterpriseMeta) string {
-	return partitionedAndNamespacedIndexEntryName(fmt.Sprintf("service.%s", name), entMeta)
-}
-
-func serviceKindIndexName(kind structs.ServiceKind, entMeta *acl.EnterpriseMeta) string {
+// TODO(peering_indexes): remove in favor of direct calls to *IndexEntryName
+func serviceKindIndexName(kind structs.ServiceKind, entMeta *acl.EnterpriseMeta, peerName string) string {
 	base := "service_kind." + kind.Normalized()
 
-	if ns := entMeta.NamespaceOrDefault(); ns == pbnamespace.WildcardName {
-		return partitionedIndexEntryName(base, entMeta.PartitionOrDefault())
+	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return partitionedAndPeeredIndexEntryName(base, entMeta.PartitionOrDefault(), peerName)
 	}
-
-	return partitionedAndNamespacedIndexEntryName(base, entMeta)
+	return partitionedPeeredNamespacedIndexEntryName(base, entMeta, peerName)
 }
 
-func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
+func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
 	ap := entMeta.PartitionOrDefault()
 
 	// overall nodes index
 	if err := indexUpdateMaxTxn(tx, idx, tableNodes); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+		return fmt.Errorf("failed updating index for nodes table: %w", err)
 	}
 
-	// partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableNodes, ap)); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+	// partition+peering index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(tableNodes, ap, peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned+peered index for nodes table: %w", err)
 	}
 
 	return nil
 }
 
-func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
+// catalogUpdateServicesIndexes upserts the max index for the entire services table with varying levels
+// of granularity (no-op if `idx` is lower than what exists for that index key):
+// 	- all services
+// 	- all services in a specified partition and peer (including internal)
+// 	- all services in a specified partition, peer, and namespace
+func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
 	// overall services index
 	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+		return fmt.Errorf("failed updating index for services table: %s", err)
 	}
 
-	// update the per-partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableServices, entMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+	// update the partition/peername index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(tableServices, entMeta.PartitionOrDefault(), peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned and peered index for services table: %w", err)
 	}
 
-	// partition+namespace index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableServices, entMeta)); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
-	}
-
-	return nil
-}
-
-func catalogUpdateServiceKindIndexes(tx WriteTxn, kind structs.ServiceKind, idx uint64, entMeta *acl.EnterpriseMeta) error {
-	// service-kind index
-	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, entMeta.WithWildcardNamespace())); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
-	}
-
-	// namespaced service-kind index
-	if err := indexUpdateMaxTxn(tx, idx, serviceKindIndexName(kind, entMeta)); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+	// update the partition/peername/namespace index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedPeeredNamespacedIndexEntryName(tableServices, entMeta, peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned, peered, and namespaced index for services table: %w", err)
 	}
 
 	return nil
 }
 
-func catalogUpdateServiceIndexes(tx WriteTxn, serviceName string, idx uint64, entMeta *acl.EnterpriseMeta) error {
+// catalogUpdateServiceKindIndexes upserts the max index for the ServiceKind with varying levels
+// of granularity (no-op if `idx` is lower than what exists for that index key):
+// 	- all services of ServiceKind in a specified partition and peer (including internal)
+// 	- all services of ServiceKind in a specified partition, peer, and namespace
+func catalogUpdateServiceKindIndexes(tx WriteTxn, idx uint64, kind structs.ServiceKind, entMeta *acl.EnterpriseMeta, peerName string) error {
+	base := "service_kind." + kind.Normalized()
+
+	// partition/peername index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(base, entMeta.PartitionOrDefault(), peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned and peered index for service kind: %s", err)
+	}
+
+	// partition/peername/namespace index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedPeeredNamespacedIndexEntryName(base, entMeta, peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned, peered, and namespaced index for service kind: %s", err)
+	}
+
+	return nil
+}
+
+func catalogUpdateServiceIndexes(tx WriteTxn, idx uint64, serviceName string, entMeta *acl.EnterpriseMeta, peerName string) error {
 	// per-service index
-	if err := indexUpdateMaxTxn(tx, idx, serviceIndexName(serviceName, entMeta)); err != nil {
+	if err := indexUpdateMaxTxn(tx, idx, serviceIndexName(serviceName, entMeta, peerName)); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
 	return nil
 }
 
-func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
+func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
 	if err := indexUpdateMaxTxn(tx, idx, indexServiceExtinction); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
-	// update the per-partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault())); err != nil {
+	// update the partition+peer index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault(), peerName)); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(indexServiceExtinction, entMeta)); err != nil {
+	// update the partition+peer+namespace index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedPeeredNamespacedIndexEntryName(indexServiceExtinction, entMeta, peerName)); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
 	}
 
@@ -286,14 +243,14 @@ func catalogInsertNode(tx WriteTxn, node *structs.Node) error {
 		return fmt.Errorf("failed inserting node: %s", err)
 	}
 
-	if err := catalogUpdateNodesIndexes(tx, node.ModifyIndex, node.GetEnterpriseMeta()); err != nil {
+	if err := catalogUpdateNodesIndexes(tx, node.ModifyIndex, node.GetEnterpriseMeta(), node.PeerName); err != nil {
 		return err
 	}
 
 	// Update the node's service indexes as the node information is included
 	// in health queries and we would otherwise miss node updates in some cases
 	// for those queries.
-	if err := updateAllServiceIndexesOfNode(tx, node.ModifyIndex, node.Node, node.GetEnterpriseMeta()); err != nil {
+	if err := updateAllServiceIndexesOfNode(tx, node.ModifyIndex, node.Node, node.GetEnterpriseMeta(), node.PeerName); err != nil {
 		return fmt.Errorf("failed updating index: %s", err)
 	}
 
@@ -309,54 +266,61 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 		return fmt.Errorf("failed inserting service: %s", err)
 	}
 
-	if err := catalogUpdateServicesIndexes(tx, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
+	if err := catalogUpdateServicesIndexes(tx, svc.ModifyIndex, &svc.EnterpriseMeta, svc.PeerName); err != nil {
 		return err
 	}
 
-	if err := catalogUpdateServiceIndexes(tx, svc.ServiceName, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
+	if err := catalogUpdateServiceIndexes(tx, svc.ModifyIndex, svc.ServiceName, &svc.EnterpriseMeta, svc.PeerName); err != nil {
 		return err
 	}
 
-	if err := catalogUpdateServiceKindIndexes(tx, svc.ServiceKind, svc.ModifyIndex, &svc.EnterpriseMeta); err != nil {
+	if err := catalogUpdateServiceKindIndexes(tx, svc.ModifyIndex, svc.ServiceKind, &svc.EnterpriseMeta, svc.PeerName); err != nil {
 		return err
 	}
 	return nil
 }
 
-func catalogNodesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
-	return maxIndexTxn(tx, partitionedIndexEntryName(tableNodes, entMeta.PartitionOrDefault()))
+func catalogNodesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
+	return maxIndexTxn(tx, partitionedAndPeeredIndexEntryName(tableNodes, entMeta.PartitionOrDefault(), peerName))
 }
 
-func catalogServicesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
+func catalogServicesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableServices, entMeta.PartitionOrDefault()))
+		return maxIndexTxn(tx, partitionedAndPeeredIndexEntryName(tableServices, entMeta.PartitionOrDefault(), peerName))
 	}
-
-	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableServices, entMeta))
+	return maxIndexTxn(tx, partitionedPeeredNamespacedIndexEntryName(tableServices, entMeta, peerName))
 }
 
-func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *acl.EnterpriseMeta) (<-chan struct{}, interface{}, error) {
+func catalogServiceMaxIndex(tx ReadTxn, serviceName string, entMeta *acl.EnterpriseMeta, peerName string) (<-chan struct{}, interface{}, error) {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
 		return nil, nil, fmt.Errorf("Must provide a Namespace to lookup the services index entry")
 	}
-
-	return tx.FirstWatch(tableIndex, "id", serviceIndexName(serviceName, entMeta))
+	return tx.FirstWatch(tableIndex, "id", serviceIndexName(serviceName, entMeta, peerName))
 }
 
-func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *acl.EnterpriseMeta) uint64 {
-	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta))
+func catalogServiceKindMaxIndex(tx ReadTxn, ws memdb.WatchSet, kind structs.ServiceKind, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
+	return maxIndexWatchTxn(tx, ws, serviceKindIndexName(kind, entMeta, peerName))
 }
 
-func catalogServiceListNoWildcard(tx ReadTxn, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
+func catalogServiceListNoWildcard(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 	if ns == pbnamespace.WildcardName {
 		return nil, fmt.Errorf("Cannot list all services with the wildcard namespace")
 	}
-	return tx.Get(tableServices, indexID+"_prefix", entMeta)
+
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+
+	q := Query{
+		EnterpriseMeta: *entMeta,
+		PeerName:       peerName,
+	}
+	return tx.Get(tableServices, indexID+"_prefix", q)
 }
 
-func catalogServiceListByNode(tx ReadTxn, node string, entMeta *acl.EnterpriseMeta, allowWildcard bool) (memdb.ResultIterator, error) {
+func catalogServiceListByNode(tx ReadTxn, node string, entMeta *acl.EnterpriseMeta, peerName string, allowWildcard bool) (memdb.ResultIterator, error) {
 	ns := entMeta.NamespaceOrDefault()
 
 	// TODO: accept non-pointer value for entMeta
@@ -368,25 +332,25 @@ func catalogServiceListByNode(tx ReadTxn, node string, entMeta *acl.EnterpriseMe
 		if !allowWildcard {
 			return nil, fmt.Errorf("Cannot list services by node with the wildcard namespace")
 		}
-		return tx.Get(tableServices, indexNode, Query{Value: node, EnterpriseMeta: *entMeta})
+		return tx.Get(tableServices, indexNode, Query{Value: node, EnterpriseMeta: *entMeta, PeerName: peerName})
 	} else {
-		return tx.Get(tableServices, indexID+"_prefix", Query{EnterpriseMeta: *entMeta, Value: node})
+		return tx.Get(tableServices, indexID+"_prefix", Query{EnterpriseMeta: *entMeta, Value: node, PeerName: peerName})
 	}
 }
 
-func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) (interface{}, error) {
+func catalogServiceLastExtinctionIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) (interface{}, error) {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		return tx.First(tableIndex, "id", partitionedIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault()))
+		return tx.First(tableIndex, "id", partitionedAndPeeredIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault(), peerName))
 	}
 
-	return tx.First(tableIndex, "id", partitionedAndNamespacedIndexEntryName(indexServiceExtinction, entMeta))
+	return tx.First(tableIndex, "id", partitionedPeeredNamespacedIndexEntryName(indexServiceExtinction, entMeta, peerName))
 }
 
-func catalogMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, checks bool) uint64 {
-	return catalogMaxIndexWatch(tx, nil, entMeta, checks)
+func catalogMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string, checks bool) uint64 {
+	return catalogMaxIndexWatch(tx, nil, entMeta, peerName, checks)
 }
 
-func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *acl.EnterpriseMeta, checks bool) uint64 {
+func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *acl.EnterpriseMeta, peerName string, checks bool) uint64 {
 	ap := entMeta.PartitionOrDefault()
 	ns := entMeta.NamespaceOrDefault()
 
@@ -395,14 +359,14 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *acl.Enterprise
 
 		if checks {
 			return maxIndexWatchTxn(tx, ws,
-				partitionedIndexEntryName(tableNodes, ap),
-				partitionedIndexEntryName(tableServices, ap),
-				partitionedIndexEntryName(tableChecks, ap),
+				partitionedAndPeeredIndexEntryName(tableNodes, ap, peerName),
+				partitionedAndPeeredIndexEntryName(tableServices, ap, peerName),
+				partitionedAndPeeredIndexEntryName(tableChecks, ap, peerName),
 			)
 		}
 		return maxIndexWatchTxn(tx, ws,
-			partitionedIndexEntryName(tableNodes, ap),
-			partitionedIndexEntryName(tableServices, ap),
+			partitionedAndPeeredIndexEntryName(tableNodes, ap, peerName),
+			partitionedAndPeeredIndexEntryName(tableServices, ap, peerName),
 		)
 	}
 
@@ -410,43 +374,43 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *acl.Enterprise
 
 	if checks {
 		return maxIndexWatchTxn(tx, ws,
-			partitionedIndexEntryName(tableNodes, ap),
-			partitionedAndNamespacedIndexEntryName(tableServices, entMeta),
-			partitionedAndNamespacedIndexEntryName(tableChecks, entMeta),
+			partitionedAndPeeredIndexEntryName(tableNodes, ap, peerName),
+			partitionedPeeredNamespacedIndexEntryName(tableServices, entMeta, peerName),
+			partitionedPeeredNamespacedIndexEntryName(tableChecks, entMeta, peerName),
 		)
 	}
 
 	return maxIndexWatchTxn(tx, ws,
-		partitionedIndexEntryName(tableNodes, ap),
-		partitionedAndNamespacedIndexEntryName(tableServices, entMeta),
+		partitionedAndPeeredIndexEntryName(tableNodes, ap, peerName),
+		partitionedPeeredNamespacedIndexEntryName(tableServices, entMeta, peerName),
 	)
 }
 
-func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta) error {
+func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
 	// update the universal index entry
 	if err := indexUpdateMaxTxn(tx, idx, tableChecks); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+		return fmt.Errorf("failed updating index for checks table: %w", err)
 	}
 
-	// update the per-partition index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedIndexEntryName(tableChecks, entMeta.PartitionOrDefault())); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+	// update partitioned+peered index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(tableChecks, entMeta.PartitionOrDefault(), peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned+peered index for checks table: %w", err)
 	}
 
-	// update the per-partition+namespace index
-	if err := indexUpdateMaxTxn(tx, idx, partitionedAndNamespacedIndexEntryName(tableChecks, entMeta)); err != nil {
-		return fmt.Errorf("failed updating index: %s", err)
+	// update partitioned+peered+namespaced index
+	if err := indexUpdateMaxTxn(tx, idx, partitionedPeeredNamespacedIndexEntryName(tableChecks, entMeta, peerName)); err != nil {
+		return fmt.Errorf("failed updating partitioned+peered+namespaced index for checks table: %w", err)
 	}
 
 	return nil
 }
 
-func catalogChecksMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta) uint64 {
+func catalogChecksMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
 	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
-		return maxIndexTxn(tx, partitionedIndexEntryName(tableChecks, entMeta.PartitionOrDefault()))
+		return maxIndexTxn(tx, partitionedAndPeeredIndexEntryName(tableChecks, entMeta.PartitionOrDefault(), peerName))
 	}
 
-	return maxIndexTxn(tx, partitionedAndNamespacedIndexEntryName(tableChecks, entMeta))
+	return maxIndexTxn(tx, partitionedPeeredNamespacedIndexEntryName(tableChecks, entMeta, peerName))
 }
 
 func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) {
@@ -479,7 +443,7 @@ func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error
 		return fmt.Errorf("failed inserting check: %v", err)
 	}
 
-	if err := catalogUpdateCheckIndexes(tx, idx, &chk.EnterpriseMeta); err != nil {
+	if err := catalogUpdateCheckIndexes(tx, idx, &chk.EnterpriseMeta, chk.PeerName); err != nil {
 		return err
 	}
 
@@ -497,6 +461,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		args.Service.Merge(&args.EnterpriseMeta)
 		args.Service.EnterpriseMeta.Normalize()
 
+		// TODO(peering): how to resolve this if imported? namespace will not exist in local partition
 		ns := args.Service.NamespaceOrDefault()
 		// ensure the namespace of the service being registered exists
 		if err := validateNamespaceExistenceInPartition(tx, args.Service.EnterpriseMeta, restore); err != nil {
@@ -522,6 +487,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		chk.Merge(&args.EnterpriseMeta)
 		chk.EnterpriseMeta.Normalize()
 		ns := chk.NamespaceOrDefault()
+		// TODO(peering): how to resolve this if imported? namespace will not exist in local partition
 		// validate the namespace of the check being registered exists
 		if err := validateNamespaceExistenceInPartition(tx, chk.EnterpriseMeta, restore); err != nil {
 			return err
@@ -569,6 +535,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		return nil, fmt.Errorf("No partitions are present on the registration request; this makes no sense")
 	}
 
+	// assign first (and only) partition
 	var partition string
 	for partition = range partitions {
 	}
@@ -601,4 +568,17 @@ func (s *Store) ValidateRegisterRequest(args *structs.RegisterRequest) (*acl.Ent
 	defer tx.Abort()
 
 	return validateRegisterRequestTxn(tx, args, false)
+}
+
+func updateKindServiceNamesIndex(tx WriteTxn, idx uint64, kind structs.ServiceKind, entMeta acl.EnterpriseMeta) error {
+	if err := indexUpdateMaxTxn(tx, idx, kindServiceNameIndexName(kind.Normalized())); err != nil {
+		return fmt.Errorf("failed updating %s table index: %v", tableKindServiceNames, err)
+	}
+	if err := indexUpdateMaxTxn(tx, idx, kindServiceNameIndexName(partitionedIndexEntryName(kind.Normalized(), entMeta.PartitionOrDefault()))); err != nil {
+		return fmt.Errorf("failed updating %s partitioned index: %v", tableKindServiceNames, err)
+	}
+	if err := indexUpdateMaxTxn(tx, idx, kindServiceNameIndexName(partitionedAndNamespacedIndexEntryName(kind.Normalized(), &entMeta))); err != nil {
+		return fmt.Errorf("failed updating %s namespaced index: %v", tableKindServiceNames, err)
+	}
+	return nil
 }

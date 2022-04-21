@@ -22,7 +22,7 @@ func addEnterpriseIndexTableCoordinates(table *memdb.TableSchema) {
 	}
 
 	table.Indexes[indexNode].Indexer = indexerSingle{
-		readIndex:  indexWithEnterpriseIndexableNoNamespace(indexFromQuery, validateNotWildcardPartition),
+		readIndex:  indexWithPartition(indexFromQuery, validateNotWildcardPartition),
 		writeIndex: indexNodeFromCoordinateEnterprise,
 	}
 }

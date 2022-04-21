@@ -98,11 +98,11 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 	runStep(t, "initial client reconcile", func(t *testing.T) {
 		// Make sure the clients get registered by reconcile.
 		retry.Run(t, func(r *retry.R) {
-			_, segNode, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
+			_, segNode, err := s1.fsm.State().GetNode(c1.config.NodeName, nil, "")
 			require.NoError(r, err)
 			require.NotNil(r, segNode, "segment client not registered")
 
-			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"})
+			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"}, "")
 			require.NoError(r, err)
 			require.NotNil(r, partNode, "partition client not registered")
 		})
@@ -114,11 +114,11 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		require.NoError(t, c3.Leave(), "partition")
 
 		retry.Run(t, func(r *retry.R) {
-			_, segNode, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
+			_, segNode, err := s1.fsm.State().GetNode(c1.config.NodeName, nil, "")
 			require.NoError(r, err)
 			require.Nil(r, segNode, "segment client still registered")
 
-			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"})
+			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"}, "")
 			require.NoError(r, err)
 			require.Nil(r, partNode, "partition client still registered")
 		})
@@ -143,7 +143,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 	require.True(t, kicked, "can't reconcile again")
 
 	retry.Run(t, func(r *retry.R) {
-		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil)
+		_, node, err := s1.fsm.State().GetNode(c1.config.NodeName, nil, "")
 		require.NoError(r, err)
 		require.NotNil(r, node, "client not registered")
 	})
@@ -152,15 +152,15 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		// Make sure the clients get registered again.
 		retry.Run(t, func(r *retry.R) {
 			// c1 and c2 have the same name so there's no point in querying it twice
-			_, segNode, err := s1.fsm.State().GetNode(c2.config.NodeName, nil)
+			_, segNode, err := s1.fsm.State().GetNode(c2.config.NodeName, nil, "")
 			require.NoError(r, err)
 			require.NotNil(r, segNode, "partition client not registered")
 
-			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"})
+			_, partNode, err := s1.fsm.State().GetNode(c3.config.NodeName, &acl.EnterpriseMeta{Partition: "foo"}, "")
 			require.NoError(r, err)
 			require.Nil(r, partNode, "partition client still registered")
 
-			_, partNode, err = s1.fsm.State().GetNode(c4.config.NodeName, nil)
+			_, partNode, err = s1.fsm.State().GetNode(c4.config.NodeName, nil, "")
 			require.NoError(r, err)
 			require.NotNil(r, partNode, "partition client not registered")
 		})

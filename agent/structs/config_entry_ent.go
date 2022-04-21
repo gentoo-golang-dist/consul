@@ -49,6 +49,12 @@ func validateInnerEnterpriseMeta(inner, outer *acl.EnterpriseMeta) error {
 	return nil
 }
 
-func requireEnterprise(_ string) error {
+func validateExportedServicesName(name string) error {
+	if name == "" {
+		return fmt.Errorf("Name is required")
+	}
+	if name == WildcardSpecifier {
+		return fmt.Errorf("exported-services Name must be the name of a partition, and not a wildcard")
+	}
 	return nil
 }

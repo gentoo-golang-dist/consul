@@ -148,9 +148,16 @@ func (m *EnterpriseMeta) Merge(other *EnterpriseMeta) {
 	if m.Partition == "" {
 		m.Partition = other.Partition
 	}
+
 	// overwrite the namespace if its empty
 	if m.Namespace == "" {
-		m.Namespace = other.Namespace
+		if m.Partition == other.Partition {
+			m.Namespace = other.Namespace
+		} else {
+			// If the partition was already set, and differs from the token,
+			// use the default namespace.
+			m.Namespace = DefaultNamespaceName
+		}
 	}
 }
 
@@ -165,7 +172,13 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 	}
 	// overwrite the namespace if its empty and the new ns isn't the wildcard
 	if m.Namespace == "" && other.Namespace != WildcardName {
-		m.Namespace = other.Namespace
+		if m.Partition == other.Partition {
+			m.Namespace = other.Namespace
+		} else {
+			// If the partition was already set, and differs from the token,
+			// use the default namespace.
+			m.Namespace = DefaultNamespaceName
+		}
 	}
 }
 
@@ -247,4 +260,11 @@ func (m *EnterpriseMeta) FillAuthzContext(ctx *AuthorizerContext) {
 	}
 	ctx.Namespace = m.NamespaceOrDefault()
 	ctx.Partition = m.PartitionOrDefault()
+}
+
+// NormalizeNamespace is used in cases where we need to default the namespace in enterprise but keep it
+// empty in OSS. Using NamespaceOrEmpty wouldn't work because an empty meta in enterprise would not
+// become "default".
+func NormalizeNamespace(namespace string) string {
+	return NamespaceOrDefault(namespace)
 }

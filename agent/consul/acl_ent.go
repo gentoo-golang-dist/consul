@@ -87,7 +87,7 @@ func (p *partitionInfo) ExportsForPartition(partition string) acl.ExportedServic
 		}
 
 		entMeta := acl.NewEnterpriseMetaWithPartition(partition, exportedService.Namespace)
-		_, nodes, err := p.stateFunc().ConnectServiceNodes(nil, exportedService.Name, &entMeta)
+		_, nodes, err := p.stateFunc().ConnectServiceNodes(nil, exportedService.Name, &entMeta, structs.TODOPeerKeyword)
 		if err != nil {
 			return acl.ExportedServices{}
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -294,20 +295,20 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	require.NotNil(t, entry)
 
 	// check that the services were restored
-	_, svc, err := fsm.state.NodeService("test-node", "test-service", &fooMeta)
+	_, svc, err := fsm.state.NodeService("test-node", "test-service", &fooMeta, "")
 	require.NoError(t, err)
 	require.NotNil(t, svc)
 
-	_, svc, err = fsm.state.NodeService("test-node", "test-service", &barMeta)
+	_, svc, err = fsm.state.NodeService("test-node", "test-service", &barMeta, "")
 	require.NoError(t, err)
 	require.NotNil(t, svc)
 
 	// ensure that the checks were restored
-	_, chks, err := fsm.state.ServiceChecks(nil, "test-service", &fooMeta)
+	_, chks, err := fsm.state.ServiceChecks(nil, "test-service", &fooMeta, "")
 	require.NoError(t, err)
 	require.Len(t, chks, 1)
 
-	_, chks, err = fsm.state.ServiceChecks(nil, "test-service", &barMeta)
+	_, chks, err = fsm.state.ServiceChecks(nil, "test-service", &barMeta, "")
 	require.NoError(t, err)
 	require.Len(t, chks, 1)
 }
@@ -346,6 +347,18 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 			Name: "bar",
 		}))
 	}
+
+	require.NoError(t, fsm.state.PeeringWrite(35, &pbpeering.Peering{
+		Name:      "baz",
+		Partition: "bar",
+	}))
+
+	require.NoError(t, fsm.state.PeeringTrustBundleWrite(36, &pbpeering.PeeringTrustBundle{
+		TrustDomain: "qux.com",
+		PeerName:    "qux",
+		Partition:   "qux",
+		RootPEMs:    []string{"qux certificate bundle"},
+	}))
 
 	// Snapshot
 	snap, err := fsm.Snapshot()
@@ -413,6 +426,29 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 		require.NotNil(t, partitionRestored)
 		require.Equal(t, "bar", partitionRestored.Name)
 	}
+
+	// Verify peering is restored
+	idx, prngRestored, err := fsm2.state.PeeringRead(nil, state.Query{
+		Value:          "baz",
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, uint64(35), idx)
+	require.NotNil(t, prngRestored)
+	require.Equal(t, "baz", prngRestored.Name)
+
+	// Verify peering trust bundle is restored
+	idx, ptbRestored, err := fsm2.state.PeeringTrustBundleRead(nil, state.Query{
+		Value:          "qux",
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "qux"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, uint64(36), idx)
+	require.NotNil(t, ptbRestored)
+	require.Equal(t, "qux.com", ptbRestored.TrustDomain)
+	require.Equal(t, "qux", ptbRestored.PeerName)
+	require.Len(t, ptbRestored.RootPEMs, 1)
+	require.Equal(t, "qux certificate bundle", ptbRestored.RootPEMs[0])
 
 	// Snapshot
 	snap, err = fsm2.Snapshot()

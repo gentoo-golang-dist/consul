@@ -59,10 +59,19 @@ func addNamespaceWildcardIndex(schema *memdb.IndexSchema) {
 }
 
 type enterpriseIndexable interface {
+	partitionIndexable
+	namespaceIndexable
+}
+
+type partitionIndexable interface {
 	PartitionOrDefault() string
+}
+
+type namespaceIndexable interface {
 	NamespaceOrDefault() string
 }
 
+// indexWithEnterpriseIndexable adds partition and namespace to the index.
 func indexWithEnterpriseIndexable(
 	fn func(interface{}) ([]byte, error),
 	ops ...func(enterpriseIndexable) error,
@@ -94,7 +103,38 @@ func indexWithEnterpriseIndexable(
 	}
 }
 
-func indexWithEnterpriseIndexableNoNamespace(
+// indexWithNamespace adds only the namespace to the index.
+func indexWithNamespace(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([]byte, error) {
+	return func(raw interface{}) ([]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		ns := e.NamespaceOrDefault()
+		b := newIndexBuilder(len(v) + len(ns) + 1)
+		b.String(ns)
+		b.Raw(v)
+		return b.Bytes(), nil
+	}
+}
+
+// indexWithPartition adds only the partition to the index.
+func indexWithPartition(
 	fn func(interface{}) ([]byte, error),
 	ops ...func(enterpriseIndexable) error,
 ) func(interface{}) ([]byte, error) {
@@ -123,6 +163,88 @@ func indexWithEnterpriseIndexableNoNamespace(
 	}
 }
 
+// multiIndexWithPartition adds the partition to multiple indices, and returns a list of multiple indices.
+func multiIndexWithPartition(
+	fn func(interface{}) ([][]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		results, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		ap := e.PartitionOrDefault()
+		for i, v := range results {
+			b := newIndexBuilder(len(v) + len(ap) + 1)
+			b.String(ap)
+			b.Raw(v)
+			results[i] = b.Bytes()
+		}
+		return results, nil
+	}
+}
+
+// indexWithPartitionNoOps adds only the partition to the index, and doesn't run validation operations so it doesn't require an enterpriseIndexable input.
+func indexWithPartitionNoOps(
+	fn func(interface{}) ([]byte, error),
+) func(interface{}) ([]byte, error) {
+	return func(raw interface{}) ([]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(partitionIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be partitionIndexable: %T", raw)
+		}
+
+		ap := e.PartitionOrDefault()
+		b := newIndexBuilder(len(v) + len(ap) + 1)
+		b.String(ap)
+		b.Raw(v)
+		return b.Bytes(), nil
+	}
+}
+
+// multiIndexWithPartitionNoOps adds the partition to multiple indices, and returns a list of multiple indices and doesn't run validation operations so it doesn't require an enterpriseIndexable input.
+func multiIndexWithPartitionNoOps(
+	fn func(interface{}) ([][]byte, error),
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		results, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(partitionIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be partitionIndexable: %T", raw)
+		}
+
+		ap := e.PartitionOrDefault()
+		for i, v := range results {
+			b := newIndexBuilder(len(v) + len(ap) + 1)
+			b.String(ap)
+			b.Raw(v)
+			results[i] = b.Bytes()
+		}
+		return results, nil
+	}
+}
+
 func validateNotWildcardNamespace(e enterpriseIndexable) error {
 	if e.NamespaceOrDefault() == pbnamespace.WildcardName {
 		return fmt.Errorf("cannot query using wildcard namespace")
@@ -138,6 +260,7 @@ func validateNotWildcardPartition(e enterpriseIndexable) error {
 	return nil
 }
 
+// multiIndexWithPartition adds the partition and namespace to multiple indices, and returns a list of multiple indices.
 func multiIndexWithEnterpriseIndexable(
 	fn func(interface{}) ([][]byte, error),
 	ops ...func(enterpriseIndexable) error,
@@ -169,6 +292,60 @@ func multiIndexWithEnterpriseIndexable(
 			results[i] = b.Bytes()
 		}
 		return results, nil
+	}
+}
+
+// indexWithWildcardNamespaceAndPartition wraps an single indexer function and returns a
+// multi-indexer function which will produce three indexes: one with the true namespace and partition,
+// one with the wildcard namespace prefixed, and one with both wildcard partition and namespace prefixed.
+func indexWithWildcardNamespaceAndPartition(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		combinations := []struct {
+			ap string
+			ns string
+		}{
+			{
+				ap: pbpartition.WildcardName,
+				ns: pbnamespace.WildcardName,
+			},
+			{
+				ap: e.PartitionOrDefault(),
+				ns: pbnamespace.WildcardName,
+			},
+			{
+				ap: e.PartitionOrDefault(),
+				ns: e.NamespaceOrDefault(),
+			},
+		}
+
+		result := make([][]byte, 0, 3)
+		for _, c := range combinations {
+			b := newIndexBuilder(len(v) + len(c.ns) + len(c.ap) + 2)
+			b.String(c.ap)
+			b.String(c.ns)
+			b.Raw(v)
+			result = append(result, b.Bytes())
+		}
+		return result, nil
 	}
 }
 
@@ -204,6 +381,42 @@ func indexWithWildcardNamespace(
 		} {
 			b := newIndexBuilder(len(v) + len(ns) + len(ap) + 2)
 			b.String(ap)
+			b.String(ns)
+			b.Raw(v)
+			result = append(result, b.Bytes())
+		}
+		return result, nil
+	}
+}
+
+// indexWithWildcardNamespaceOnly is the same as indexWithWildcardNamespace, but does not attach partition.
+func indexWithWildcardNamespaceOnly(
+	fn func(interface{}) ([]byte, error),
+	ops ...func(enterpriseIndexable) error,
+) func(interface{}) ([][]byte, error) {
+	return func(raw interface{}) ([][]byte, error) {
+		v, err := fn(raw)
+		if err != nil {
+			return nil, err
+		}
+
+		e, ok := raw.(enterpriseIndexable)
+		if !ok {
+			return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		}
+
+		for _, op := range ops {
+			if err := op(e); err != nil {
+				return nil, err
+			}
+		}
+
+		result := make([][]byte, 0, 2)
+		for _, ns := range []string{
+			e.NamespaceOrDefault(),
+			pbnamespace.WildcardName,
+		} {
+			b := newIndexBuilder(len(v) + len(ns) + 1)
 			b.String(ns)
 			b.Raw(v)
 			result = append(result, b.Bytes())

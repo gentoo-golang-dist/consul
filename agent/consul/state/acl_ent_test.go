@@ -1963,8 +1963,6 @@ func TestACLToken_Enterprise(t *testing.T) {
 			maxIdx = idx
 		}
 
-		fmt.Printf("Max: %v Indices: %+v\n", maxIdx, maxIndices)
-
 		// tests listing tokens from all namespaces at once.
 		t.Run("all", func(t *testing.T) {
 			t.Parallel()

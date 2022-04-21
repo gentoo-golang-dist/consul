@@ -344,17 +344,17 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		require.Nil(t, rcfg)
 
 		// ensure that the service was removed
-		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta)
+		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rsvc)
 
 		// ensure that the check was removed
-		_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta)
+		_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta, "")
 		require.NoError(t, err)
 		require.Empty(t, checks)
 
 		// ensure the node was not removed
-		_, rnode, err := store.GetNode(svcNode, nil)
+		_, rnode, err := store.GetNode(svcNode, nil, "")
 		require.NoError(t, err)
 		require.NotNil(t, rnode)
 
@@ -788,17 +788,17 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Nil(t, rcfg)
 
 		// ensure that the service was removed
-		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta)
+		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rsvc)
 
 		// ensure that the check was removed
-		_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta)
+		_, checks, err := store.ChecksInState(nil, api.HealthAny, &fooMeta, "")
 		require.NoError(t, err)
 		require.Empty(t, checks)
 
 		// ensure the node was not removed
-		_, rnode, err := store.GetNode(svcNode, nil)
+		_, rnode, err := store.GetNode(svcNode, nil, "")
 		require.NoError(t, err)
 		require.NotNil(t, rnode)
 
@@ -878,17 +878,17 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Nil(t, rcfg)
 
 		// ensure that the service was removed
-		_, rsvc, err := store.NodeService(svcNode, svcName, &partMeta)
+		_, rsvc, err := store.NodeService(svcNode, svcName, &partMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rsvc)
 
 		// ensure that the check was removed
-		_, checks, err := store.ChecksInState(nil, api.HealthAny, &partMeta)
+		_, checks, err := store.ChecksInState(nil, api.HealthAny, &partMeta, "")
 		require.NoError(t, err)
 		require.Empty(t, checks)
 
 		// ensure the node was removed
-		_, rnode, err := store.GetNode(svcNode, &partMeta)
+		_, rnode, err := store.GetNode(svcNode, &partMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rnode)
 

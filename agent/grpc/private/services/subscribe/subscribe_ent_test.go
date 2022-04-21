@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/ptypes/duration"
-
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/prototest"
 
@@ -18,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	gogrpc "google.golang.org/grpc"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"

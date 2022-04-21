@@ -2605,3 +2605,232 @@ func TestACLResolver_AgentRecovery_Partitions(t *testing.T) {
 		require.Equal(t, acl.Deny, authz.NodeWrite("bar", &ctx))
 	})
 }
+
+func TestACLResolver_Enterprise_ResolveTokenAndDefaultMeta(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	// TODO(peering): use a delegate to avoid spinning up a whole server
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	_, srv := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLInitialManagementToken = testNamespaceRootToken
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+		c.Build = "1.7.0"
+	})
+	codec := rpcClient(t, srv)
+
+	waitForLeaderEstablishment(t, srv)
+
+	// Creating:
+	// - Two partitions: east, west
+	insertTestPartitions(t, srv)
+	insertTestNamespaces(t, srv, "east")
+	insertTestNamespaces(t, srv, "west")
+
+	defaultToken, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1",
+		`acl = "read"`,
+		&acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+	)
+	require.NoError(t, err)
+
+	apNsToken, err := upsertTestTokenWithPolicyRulesInEntMeta(codec, testNamespaceRootToken, "dc1",
+		`acl = "read"`,
+		&acl.EnterpriseMeta{Partition: "east", Namespace: "foo"},
+	)
+	require.NoError(t, err)
+
+	type testcase struct {
+		token    string
+		peerName string
+		entMeta  acl.EnterpriseMeta
+		expect   acl.EnterpriseMeta
+	}
+
+	cases := map[string]testcase{
+		// --------------- no peer ---------------
+		"no token with no peer and no request args": {
+			token:    "",
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"no token with no peer and same partition but no namespace arg": {
+			token:    "",
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "default", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"no token with no peer and different partition but no namespace arg": {
+			token:    "",
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "default"},
+		},
+		"default token with no peer and no request args": {
+			token:    defaultToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"default token with no peer and same partition but no namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "default", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"default token with no peer and same partition and some namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "default", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "bar"},
+		},
+		"default token with no peer and different partition but no namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "default"},
+		},
+		"default token with no peer and different partition and some namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+		},
+		"partitioned and namespaced token with no peer and no request args": {
+			token:    apNsToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "east", Namespace: "foo"},
+		},
+		"partitioned and namespaced token with no peer and same partition but no namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "east", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "east", Namespace: "foo"},
+		},
+		"partitioned and namespaced token with no peer and same partition and some namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "east", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "east", Namespace: "bar"},
+		},
+		"partitioned and namespaced token with no peer and different partition but no namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "default"},
+		},
+		"partitioned and namespaced token with no peer and different partition and some namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: structs.DefaultPeerKeyword,
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+		},
+		// --------------- with peer ---------------
+		"no token with some peer and no request args": {
+			token:    "",
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"no token with some peer and same partition but no namespace arg": {
+			token:    "",
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "default", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"no token with some peer and different partition but no namespace arg": {
+			token:    "",
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "default"},
+		},
+		"default token with some peer and no request args": {
+			token:    defaultToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"default token with some peer and same partition but no namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "default", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		},
+		"default token with some peer and same partition but some namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "default", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "default", Namespace: "bar"},
+		},
+		"default token with some peer and different partition but no namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "default"},
+		},
+		"default token with some peer and different partition and some namespace arg": {
+			token:    defaultToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+		},
+		"partitioned and namespaced token with some peer and no request args": {
+			token:    apNsToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "east", Namespace: "default"},
+		},
+		"partitioned and namespaced token with some peer and same partition but no namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "east", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "east", Namespace: "default"},
+		},
+		"partitioned and namespaced token with some peer and same partition and some namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "east", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "east", Namespace: "bar"},
+		},
+		"partitioned and namespaced token with some peer and different partition but no namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: ""},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "default"},
+		},
+		"partitioned and namespaced token with some peer and different partition and some namespace arg": {
+			token:    apNsToken.SecretID,
+			peerName: "my-peer",
+			entMeta:  acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+			expect:   acl.EnterpriseMeta{Partition: "west", Namespace: "bar"},
+		},
+	}
+
+	run := func(t *testing.T, tc testcase) {
+		var got acl.EnterpriseMeta
+		got.Merge(&tc.entMeta)
+
+		var authzContext acl.AuthorizerContext
+		_, err := srv.ACLResolver.ResolveTokenAndDefaultMetaWithPeerName(
+			tc.token,
+			&got,
+			tc.peerName,
+			&authzContext,
+		)
+		require.NoError(t, err)
+		require.Equal(t, tc.expect, got)
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}

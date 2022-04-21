@@ -9,11 +9,11 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
-func TestExportedServicesConfigEntry(t *testing.T) {
+func TestExportedServicesConfigEntry_Enterprise(t *testing.T) {
 	cases := map[string]configEntryTestcase{
 		"normalize: empty namespace and partition": {
 			entry: &ExportedServicesConfigEntry{
-				Name: "foo",
+				Name: "default",
 				Services: []ExportedService{
 					{
 						Name: "web",
@@ -26,7 +26,7 @@ func TestExportedServicesConfigEntry(t *testing.T) {
 				},
 			},
 			expected: &ExportedServicesConfigEntry{
-				Name: "foo",
+				Name: "default",
 				Services: []ExportedService{
 					{
 						Name:      "web",
@@ -38,12 +38,12 @@ func TestExportedServicesConfigEntry(t *testing.T) {
 						},
 					},
 				},
-				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("foo"),
+				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("default"),
 			},
 		},
 		"normalize: overwrite mismatching partition": {
 			entry: &ExportedServicesConfigEntry{
-				Name: "foo",
+				Name: "default",
 				Services: []ExportedService{
 					{
 						Name: "web",
@@ -57,7 +57,7 @@ func TestExportedServicesConfigEntry(t *testing.T) {
 				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("not-foo"),
 			},
 			expected: &ExportedServicesConfigEntry{
-				Name: "foo",
+				Name: "default",
 				Services: []ExportedService{
 					{
 						Name:      "web",
@@ -69,52 +69,32 @@ func TestExportedServicesConfigEntry(t *testing.T) {
 						},
 					},
 				},
-				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("foo"),
+				EnterpriseMeta: *DefaultEnterpriseMetaInPartition("default"),
 			},
 		},
-		"validate: empty service name": {
+		"validate: empty name": {
 			entry: &ExportedServicesConfigEntry{
-				Name: "foo",
+				Name: "",
+			},
+			validateErr: `Name is required`,
+		},
+		"validate: wildcard namespace but exact name": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
 				Services: []ExportedService{
 					{
-						Name: "",
+						Name:      "web",
+						Namespace: WildcardSpecifier,
 					},
 				},
 			},
-			validateErr: `service name cannot be empty`,
+			validateErr: "service name must be wildcard if namespace is wildcard",
 		},
-		"validate: empty consumer list": {
+		"validate: wildcard name": {
 			entry: &ExportedServicesConfigEntry{
-				Name: "foo",
-				Services: []ExportedService{
-					{
-						Name: "web",
-					},
-				},
+				Name: WildcardSpecifier,
 			},
-			validateErr: `must have at least one consumer`,
-		},
-		"validate: no wildcard for partition": {
-			entry: &ExportedServicesConfigEntry{
-				Name: "*",
-			},
-			validateErr: `Name must be the name of a partition, and not a wildcard`,
-		},
-		"validate: no wildcard in consumer partition": {
-			entry: &ExportedServicesConfigEntry{
-				Name: "foo",
-				Services: []ExportedService{
-					{
-						Name: "web",
-						Consumers: []ServiceConsumer{
-							{
-								Partition: "*",
-							},
-						},
-					},
-				},
-			},
-			validateErr: `exporting to all partitions (wildcard) is not yet supported`,
+			validateErr: `exported-services Name must be the name of a partition, and not a wildcard`,
 		},
 	}
 

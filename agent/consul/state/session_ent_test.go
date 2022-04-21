@@ -211,7 +211,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 
 	// Check mappings were inserted
 	{
-		check, err := tx.First(tableSessionChecks, indexSession, Query{sess.ID, prodMeta})
+		check, err := tx.First(tableSessionChecks, indexSession, Query{Value: sess.ID, EnterpriseMeta: prodMeta})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -244,7 +244,7 @@ func TestStateStore_SessionCreateGet_Full_Namespaced(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	checks, err := tx.Get(tableSessionChecks, indexSession, Query{sess2.ID, prodMeta})
+	checks, err := tx.Get(tableSessionChecks, indexSession, Query{Value: sess2.ID, EnterpriseMeta: prodMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -767,7 +767,7 @@ func TestStateStore_Session_Snapshot_Restore_Namespaced(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		check, err := tx.First(tableSessionChecks, indexSession, Query{session1, entMeta})
+		check, err := tx.First(tableSessionChecks, indexSession, Query{Value: session1, EnterpriseMeta: entMeta})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -822,7 +822,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Namespaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(15, "foo", nil); err != nil {
+	if err := s.DeleteNode(15, "foo", nil, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -997,7 +997,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteService(17, "foo", "api", &defaultMeta); err != nil {
+	if err := s.DeleteService(17, "foo", "api", &defaultMeta, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if watchFired(ws) {
@@ -1019,7 +1019,7 @@ func TestStateStore_Session_Invalidate_Duplicate_Namespaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteService(18, "foo", "api", &entMeta); err != nil {
+	if err := s.DeleteService(18, "foo", "api", &entMeta, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1119,7 +1119,7 @@ func TestStateStore_Session_Invalidate_DuplicateSession_Namespaced(t *testing.T)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteService(18, "foo", "api", &entMeta); err != nil {
+	if err := s.DeleteService(18, "foo", "api", &entMeta, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1352,7 +1352,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMetaInDefaultPartition()); err != nil {
+	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMetaInDefaultPartition(), ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1373,7 +1373,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Namespaced(t *testing.T) {
 
 	// Manually make sure the session checks mapping is clear.
 	tx := s.db.Txn(false)
-	mapping, err := tx.First(tableSessionChecks, indexSession, Query{session.ID, entMeta})
+	mapping, err := tx.First(tableSessionChecks, indexSession, Query{Value: session.ID, EnterpriseMeta: entMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1444,7 +1444,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMetaInDefaultPartition()); err != nil {
+	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMetaInDefaultPartition(), ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1465,7 +1465,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Namespaced(t *testing.T) {
 
 	// Manually make sure the session checks mapping is clear.
 	tx := s.db.Txn(false)
-	mapping, err := tx.First(tableSessionChecks, indexSession, Query{session.ID, entMeta})
+	mapping, err := tx.First(tableSessionChecks, indexSession, Query{Value: session.ID, EnterpriseMeta: entMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -1525,7 +1525,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Namespaced(t *testing
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(6, "foo", nil); err != nil {
+	if err := s.DeleteNode(6, "foo", nil, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1620,7 +1620,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Namespaced(t *testing
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(6, "foo", nil); err != nil {
+	if err := s.DeleteNode(6, "foo", nil, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -1940,7 +1940,7 @@ func TestStateStore_SessionCreateGet_Full_Partitioned(t *testing.T) {
 
 	// Check mappings were inserted
 	{
-		check, err := tx.First(tableSessionChecks, indexSession, Query{sess.ID, prodMeta})
+		check, err := tx.First(tableSessionChecks, indexSession, Query{Value: sess.ID, EnterpriseMeta: prodMeta})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -1973,7 +1973,7 @@ func TestStateStore_SessionCreateGet_Full_Partitioned(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	checks, err := tx.Get(tableSessionChecks, indexSession, Query{sess2.ID, prodMeta})
+	checks, err := tx.Get(tableSessionChecks, indexSession, Query{Value: sess2.ID, EnterpriseMeta: prodMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -2584,7 +2584,7 @@ func TestStateStore_Session_Snapshot_Restore_Partitioned(t *testing.T) {
 		tx := s.db.Txn(false)
 		defer tx.Abort()
 
-		check, err := tx.First(tableSessionChecks, indexSession, Query{session1, entMeta})
+		check, err := tx.First(tableSessionChecks, indexSession, Query{Value: session1, EnterpriseMeta: entMeta})
 		if err != nil {
 			t.Fatalf("err: %s", err)
 		}
@@ -2639,7 +2639,7 @@ func TestStateStore_Session_Invalidate_DeleteNode_Partitioned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(15, "foo", &entMeta); err != nil {
+	if err := s.DeleteNode(15, "foo", &entMeta, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -2932,7 +2932,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Partitioned(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMetaInPartition("product")); err != nil {
+	if err := s.DeleteCheck(7, check.Node, check.CheckID, structs.DefaultEnterpriseMetaInPartition("product"), ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -2953,7 +2953,7 @@ func TestStateStore_Session_Invalidate_DeleteCheck_Partitioned(t *testing.T) {
 
 	// Manually make sure the session checks mapping is clear.
 	tx := s.db.Txn(false)
-	mapping, err := tx.First(tableSessionChecks, indexSession, Query{session.ID, entMeta})
+	mapping, err := tx.First(tableSessionChecks, indexSession, Query{Value: session.ID, EnterpriseMeta: entMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -3022,7 +3022,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Partitioned(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMetaInPartition(entMeta.Partition)); err != nil {
+	if err := s.DeleteService(7, "foo", "api", structs.DefaultEnterpriseMetaInPartition(entMeta.Partition), ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -3043,7 +3043,7 @@ func TestStateStore_Session_Invalidate_DeleteService_Partitioned(t *testing.T) {
 
 	// Manually make sure the session checks mapping is clear.
 	tx := s.db.Txn(false)
-	mapping, err := tx.First(tableSessionChecks, indexSession, Query{session.ID, entMeta})
+	mapping, err := tx.First(tableSessionChecks, indexSession, Query{Value: session.ID, EnterpriseMeta: entMeta})
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -3103,7 +3103,7 @@ func TestStateStore_Session_Invalidate_Key_Unlock_Behavior_Partitioned(t *testin
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(6, "foo", structs.DefaultEnterpriseMetaInPartition(entMeta.Partition)); err != nil {
+	if err := s.DeleteNode(6, "foo", structs.DefaultEnterpriseMetaInPartition(entMeta.Partition), ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {
@@ -3198,7 +3198,7 @@ func TestStateStore_Session_Invalidate_Key_Delete_Behavior_Partitioned(t *testin
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if err := s.DeleteNode(6, "foo", structs.DefaultEnterpriseMetaInPartition(entMeta.Partition)); err != nil {
+	if err := s.DeleteNode(6, "foo", structs.DefaultEnterpriseMetaInPartition(entMeta.Partition), ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !watchFired(ws) {

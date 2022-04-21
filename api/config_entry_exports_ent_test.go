@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAPI_ConfigEntries_ExportedServices(t *testing.T) {
+func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 	t.Parallel()
 	c, s := makeClient(t)
 	defer s.Stop()
