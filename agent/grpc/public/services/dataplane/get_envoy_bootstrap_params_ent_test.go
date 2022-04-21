@@ -7,18 +7,19 @@ import (
 	"context"
 	"testing"
 
-	acl "github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/grpc/public"
-	"github.com/hashicorp/consul/agent/grpc/public/testutils"
-	"github.com/hashicorp/consul/proto-public/pbdataplane"
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/go-hclog"
 	mock "github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
+
+	acl "github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/grpc/public"
+	"github.com/hashicorp/consul/agent/grpc/public/testutils"
+	"github.com/hashicorp/consul/proto-public/pbdataplane"
+	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/pbpartition"
 )
 
 const (
@@ -28,7 +29,7 @@ const (
 
 func TestGetEnvoyBootstrapParamsEnt_Success(t *testing.T) {
 
-	store := testStateStore(t)
+	store := testutils.TestStateStore(t, nil)
 	require.NoError(t, store.PartitionWrite(2, &pbpartition.Partition{Name: partition}))
 	require.NoError(t, store.NamespaceWrite(2, &pbnamespace.Namespace{Name: namespace, Partition: partition}, true))
 
@@ -87,7 +88,7 @@ func TestGetEnvoyBootstrapParamsEnt_NotFoundError(t *testing.T) {
 	}
 
 	run := func(t *testing.T, tc testCase) {
-		store := testStateStore(t)
+		store := testutils.TestStateStore(t, nil)
 		require.NoError(t, store.PartitionWrite(2, &pbpartition.Partition{Name: partition}))
 		require.NoError(t, store.NamespaceWrite(2, &pbnamespace.Namespace{Name: namespace, Partition: partition}, true))
 
