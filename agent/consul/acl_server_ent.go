@@ -6,6 +6,7 @@ package consul
 import (
 	"errors"
 
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
@@ -72,4 +73,16 @@ func (s *Server) aclBootstrapAllowed() error {
 	}
 
 	return nil
+}
+
+func (s *Server) enterpriseAuthMethodTypeValidation(authMethodType string) error {
+	if authMethodType != "oidc" {
+		return nil
+	}
+
+	// For OSS call sites we won't include a comment, but you should assume:
+	//
+	// - Strict enforcement for write request - if not licensed the request will be denied
+	// - Only warn for expiration of a read request
+	return s.licenseManager.FeatureCheck(license.FeatureSSO, false, true)
 }

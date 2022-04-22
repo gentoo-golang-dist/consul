@@ -15,7 +15,7 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/consul/auth"
+	consulauth "github.com/hashicorp/consul/agent/consul/auth"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -195,31 +195,16 @@ func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.
 		return acl.ErrPermissionDenied // TODO(sso): bikeshed
 	}
 
-	return a.tokenSetFromAuthMethod(
-		method,
-		&auth.EnterpriseMeta,
-		"token created via OIDC login",
-		authMeta,
-		validator,
-		verifiedIdentity,
-		&structs.ACLTokenSetRequest{
-			Datacenter:   args.Datacenter,
-			WriteRequest: args.WriteRequest,
-		},
-		reply,
-	)
-}
-
-func (a *ACL) enterpriseAuthMethodTypeValidation(authMethodType string) error {
-	if authMethodType != "oidc" {
-		return nil
+	description, err := consulauth.BuildTokenDescription("token created via OIDC login", authMeta)
+	if err != nil {
+		return err
 	}
 
-	// For OSS call sites we won't include a comment, but you should assume:
-	//
-	// - Strict enforcement for write request - if not licensed the request will be denied
-	// - Only warn for expiration of a read request
-	return a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true)
+	token, err := a.srv.aclLogin().TokenForVerifiedIdentity(verifiedIdentity, method, description)
+	if err == nil {
+		*reply = *token
+	}
+	return err
 }
 
 func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator authmethod.Validator) error {
@@ -247,7 +232,7 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 			}
 		}
 
-		if valid, err := auth.IsValidBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
+		if valid, err := consulauth.IsValidBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
 			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace: %v", i, err)
 		} else if !valid {
 			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace", i)

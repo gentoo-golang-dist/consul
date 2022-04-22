@@ -2,7 +2,6 @@ package consul
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/ioutil"
@@ -460,26 +459,26 @@ func (a *ACL) TokenClone(args *structs.ACLTokenSetRequest, reply *structs.ACLTok
 		return fmt.Errorf("Cannot clone a legacy ACL with this endpoint")
 	}
 
-	cloneReq := structs.ACLTokenSetRequest{
-		Datacenter: args.Datacenter,
-		ACLToken: structs.ACLToken{
-			Policies:          token.Policies,
-			Roles:             token.Roles,
-			ServiceIdentities: token.ServiceIdentities,
-			NodeIdentities:    token.NodeIdentities,
-			Local:             token.Local,
-			Description:       token.Description,
-			ExpirationTime:    token.ExpirationTime,
-			EnterpriseMeta:    args.ACLToken.EnterpriseMeta,
-		},
-		WriteRequest: args.WriteRequest,
+	clone := &structs.ACLToken{
+		Policies:          token.Policies,
+		Roles:             token.Roles,
+		ServiceIdentities: token.ServiceIdentities,
+		NodeIdentities:    token.NodeIdentities,
+		Local:             token.Local,
+		Description:       token.Description,
+		ExpirationTime:    token.ExpirationTime,
+		EnterpriseMeta:    args.ACLToken.EnterpriseMeta,
 	}
 
 	if args.ACLToken.Description != "" {
-		cloneReq.ACLToken.Description = args.ACLToken.Description
+		clone.Description = args.ACLToken.Description
 	}
 
-	return a.tokenSetInternal(&cloneReq, reply, false)
+	updated, err := a.srv.aclTokenWriter().Create(clone, false)
+	if err == nil {
+		*reply = *updated
+	}
+	return err
 }
 
 func (a *ACL) TokenSet(args *structs.ACLTokenSetRequest, reply *structs.ACLToken) error {
@@ -512,32 +511,15 @@ func (a *ACL) TokenSet(args *structs.ACLTokenSetRequest, reply *structs.ACLToken
 		return err
 	}
 
-	return a.tokenSetInternal(args, reply, false)
-}
-
-func (a *ACL) tokenSetInternal(args *structs.ACLTokenSetRequest, reply *structs.ACLToken, fromLogin bool) error {
-	token := &args.ACLToken
-
-	writer := auth.NewTokenWriter(auth.TokenWriterConfig{
-		RaftApply:           a.srv.raftApply,
-		ACLCache:            a.srv.ACLResolver.cache,
-		Store:               a.srv.fsm.State(),
-		CheckUUID:           a.srv.checkTokenUUID,
-		MaxExpirationTTL:    a.srv.config.ACLTokenMaxExpirationTTL,
-		MinExpirationTTL:    a.srv.config.ACLTokenMinExpirationTTL,
-		PrimaryDatacenter:   a.srv.config.PrimaryDatacenter,
-		InPrimaryDatacenter: a.srv.InPrimaryDatacenter(),
-		LocalTokensEnabled:  a.srv.LocalTokensEnabled(),
-	})
-
 	var (
 		updated *structs.ACLToken
 		err     error
 	)
-	if token.AccessorID == "" || args.Create {
-		updated, err = writer.Create(token, fromLogin)
+	writer := a.srv.aclTokenWriter()
+	if args.ACLToken.AccessorID == "" || args.Create {
+		updated, err = writer.Create(&args.ACLToken, false)
 	} else {
-		updated, err = writer.Update(token)
+		updated, err = writer.Update(&args.ACLToken)
 	}
 
 	if err == nil {
@@ -1811,7 +1793,7 @@ func (a *ACL) AuthMethodRead(args *structs.ACLAuthMethodGetRequest, reply *struc
 				return errNotFound
 			}
 
-			_ = a.enterpriseAuthMethodTypeValidation(method.Type)
+			_ = a.srv.enterpriseAuthMethodTypeValidation(method.Type)
 			return nil
 		})
 }
@@ -1855,7 +1837,7 @@ func (a *ACL) AuthMethodSet(args *structs.ACLAuthMethodSetRequest, reply *struct
 		return fmt.Errorf("Invalid Auth Method: invalid Name. Only alphanumeric characters, '-' and '_' are allowed")
 	}
 
-	if err := a.enterpriseAuthMethodTypeValidation(method.Type); err != nil {
+	if err := a.srv.enterpriseAuthMethodTypeValidation(method.Type); err != nil {
 		return err
 	}
 
@@ -1965,7 +1947,7 @@ func (a *ACL) AuthMethodDelete(args *structs.ACLAuthMethodDeleteRequest, reply *
 		return nil
 	}
 
-	if err := a.enterpriseAuthMethodTypeValidation(method.Type); err != nil {
+	if err := a.srv.enterpriseAuthMethodTypeValidation(method.Type); err != nil {
 		return err
 	}
 
@@ -2021,7 +2003,7 @@ func (a *ACL) AuthMethodList(args *structs.ACLAuthMethodListRequest, reply *stru
 
 			var stubs structs.ACLAuthMethodListStubs
 			for _, method := range methods {
-				_ = a.enterpriseAuthMethodTypeValidation(method.Type)
+				_ = a.srv.enterpriseAuthMethodTypeValidation(method.Type)
 				stubs = append(stubs, method.Stub())
 			}
 
@@ -2057,124 +2039,26 @@ func (a *ACL) Login(args *structs.ACLLoginRequest, reply *structs.ACLToken) erro
 
 	defer metrics.MeasureSince([]string{"acl", "login"}, time.Now())
 
-	auth := args.Auth
-
-	// 1. take args.Data.AuthMethod to get an AuthMethod Validator
-	idx, method, err := a.srv.fsm.State().ACLAuthMethodGetByName(nil, auth.AuthMethod, &auth.EnterpriseMeta)
-	if err != nil {
-		return err
-	} else if method == nil {
-		return fmt.Errorf("%w: auth method %q not found", acl.ErrNotFound, auth.AuthMethod)
-	}
-
-	if err := a.enterpriseAuthMethodTypeValidation(method.Type); err != nil {
-		return err
-	}
-
-	validator, err := a.srv.loadAuthMethodValidator(idx, method)
+	authMethod, validator, err := a.srv.loadAuthMethod(args.Auth.AuthMethod, &args.Auth.EnterpriseMeta)
 	if err != nil {
 		return err
 	}
 
-	// 2. Send args.Data.BearerToken to method validator and get back a fields map
-	verifiedIdentity, err := validator.ValidateLogin(context.Background(), auth.BearerToken)
+	verifiedIdentity, err := validator.ValidateLogin(context.Background(), args.Auth.BearerToken)
 	if err != nil {
 		return err
 	}
 
-	return a.tokenSetFromAuthMethod(
-		method,
-		&auth.EnterpriseMeta,
-		"token created via login",
-		auth.Meta,
-		validator,
-		verifiedIdentity,
-		&structs.ACLTokenSetRequest{
-			Datacenter:   args.Datacenter,
-			WriteRequest: args.WriteRequest,
-		},
-		reply,
-	)
-}
-
-func (a *ACL) tokenSetFromAuthMethod(
-	method *structs.ACLAuthMethod,
-	entMeta *acl.EnterpriseMeta,
-	tokenDescriptionPrefix string,
-	tokenMetadata map[string]string,
-	validator authmethod.Validator,
-	verifiedIdentity *authmethod.Identity,
-	createReq *structs.ACLTokenSetRequest, // this should be prepopulated with datacenter+writerequest
-	reply *structs.ACLToken,
-) error {
-	bindings, err := auth.NewBinder(a.srv.fsm.State(), a.srv.config.Datacenter).
-		Bind(method, verifiedIdentity)
+	description, err := auth.BuildTokenDescription("token created via login", args.Auth.Meta)
 	if err != nil {
 		return err
 	}
 
-	// We try to prevent the creation of a useless token without taking a trip
-	// through the state store if we can.
-	if bindings.None() {
-		return acl.ErrPermissionDenied
+	token, err := a.srv.aclLogin().TokenForVerifiedIdentity(verifiedIdentity, authMethod, description)
+	if err == nil {
+		*reply = *token
 	}
-
-	// TODO(sso): add a CapturedField to ACLAuthMethod that would pluck fields from the returned identity and stuff into `auth.Meta`.
-
-	description := tokenDescriptionPrefix
-	loginMeta, err := encodeLoginMeta(tokenMetadata)
-	if err != nil {
-		return err
-	}
-	if loginMeta != "" {
-		description += ": " + loginMeta
-	}
-
-	// 4. create token
-	createReq.ACLToken = structs.ACLToken{
-		Description:       description,
-		Local:             true,
-		AuthMethod:        method.Name,
-		ServiceIdentities: bindings.ServiceIdentities,
-		NodeIdentities:    bindings.NodeIdentities,
-		Roles:             bindings.Roles,
-		ExpirationTTL:     method.MaxTokenTTL,
-		EnterpriseMeta:    bindings.EnterpriseMeta,
-	}
-
-	if method.TokenLocality == "global" {
-		if !a.srv.InPrimaryDatacenter() {
-			return errors.New("creating global tokens via auth methods is only permitted in the primary datacenter")
-		}
-		createReq.ACLToken.Local = false
-	}
-
-	createReq.ACLToken.ACLAuthMethodEnterpriseMeta.FillWithEnterpriseMeta(entMeta)
-
-	// 5. return token information like a TokenCreate would
-	err = a.tokenSetInternal(createReq, reply, true)
-
-	// If we were in a slight race with a role delete operation then we may
-	// still end up failing to insert an unprivileged token in the state
-	// machine instead.  Return the same error as earlier so it doesn't
-	// actually matter which one prevents the insertion.
-	if err != nil && err.Error() == state.ErrTokenHasNoPrivileges.Error() {
-		return acl.ErrPermissionDenied
-	}
-
 	return err
-}
-
-func encodeLoginMeta(meta map[string]string) (string, error) {
-	if len(meta) == 0 {
-		return "", nil
-	}
-
-	d, err := json.Marshal(meta)
-	if err != nil {
-		return "", err
-	}
-	return string(d), nil
 }
 
 func (a *ACL) Logout(args *structs.ACLLogoutRequest, reply *bool) error {
