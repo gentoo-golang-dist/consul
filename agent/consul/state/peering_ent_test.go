@@ -908,14 +908,15 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 	var lastIdx uint64
 
 	lastIdx++
-	err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
+	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
 		Name:      "my-peering",
 		Partition: "ap1",
-	})
-	require.NoError(t, err)
+	}))
 
-	q := Query{Value: "my-peering", EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition("ap1")}
-	_, p, err := s.PeeringRead(nil, q)
+	_, p, err := s.PeeringRead(nil, Query{
+		Value:          "my-peering",
+		EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition("ap1"),
+	})
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
@@ -923,16 +924,31 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 
 	ws := memdb.NewWatchSet()
 
+	ensureConfigEntry := func(t *testing.T, entry structs.ConfigEntry) {
+		t.Helper()
+		require.NoError(t, entry.Normalize())
+		require.NoError(t, entry.Validate())
+
+		lastIdx++
+		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
+	}
+
 	testutil.RunStep(t, "no exported services", func(t *testing.T) {
-		idx, exported, err := s.ExportedServicesForPeer(ws, id)
+		expect := &structs.ExportedServiceList{}
+
+		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
-		require.Empty(t, exported)
+		require.Equal(t, expect, got)
 	})
 
 	testutil.RunStep(t, "config entry with exact service names", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "ap1"}))
+		lastIdx++
+		require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Partition: "ap1", Name: "finance"}, false))
+		lastIdx++
+		require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Partition: "ap1", Name: "api"}, false))
 
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1",
@@ -941,53 +957,48 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:      "mysql",
 					Namespace: "db",
 					Consumers: []structs.ServiceConsumer{
-						{
-							PeerName: "my-peering",
-						},
+						{PeerName: "my-peering"},
 					},
 				},
 				{
 					Name:      "redis",
 					Namespace: "cache",
 					Consumers: []structs.ServiceConsumer{
-						{
-							PeerName: "my-peering",
-						},
+						{PeerName: "my-peering"},
 					},
 				},
 				{
 					Name:      "mongo",
 					Namespace: "db",
 					Consumers: []structs.ServiceConsumer{
-						{
-							Partition: "ap2",
-						},
+						{Partition: "ap2"},
 					},
 				},
 			},
 			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
 		}
-		lastIdx++
-		err = s.EnsureConfigEntry(lastIdx, entry)
-		require.NoError(t, err)
+		ensureConfigEntry(t, entry)
 
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
 
-		expect := []structs.ServiceName{
-			{
-				Name:           "redis",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "cache"),
-			},
-			{
-				Name:           "mysql",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "db"),
+		expect := &structs.ExportedServiceList{
+			Services: []structs.ServiceName{
+				{
+					Name:           "redis",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "cache"),
+				},
+				{
+					Name:           "mysql",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "db"),
+				},
 			},
 		}
+
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
-		require.ElementsMatch(t, expect, got)
+		require.Equal(t, expect, got)
 	})
 
 	financeMeta := acl.NewEnterpriseMetaWithPartition("ap1", "finance")
@@ -995,20 +1006,54 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 
 	testutil.RunStep(t, "config entry with wildcard service name picks up service in namespace", func(t *testing.T) {
 		lastIdx++
-		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "ap1"}))
+		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{
+			Node: "foo", Address: "127.0.0.1", Partition: "ap1",
+		}))
 
 		// Service in different namespace to ignore
 		lastIdx++
-		web := structs.NodeService{ID: "web", Service: "web", Port: 6000, EnterpriseMeta: apiMeta}
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &web))
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
+			ID: "web", Service: "web", Port: 6000, EnterpriseMeta: apiMeta,
+		}))
 
 		// Gateway service to ignore
 		lastIdx++
-		mgw := structs.NodeService{Kind: structs.ServiceKindMeshGateway, ID: "mgw", Service: "mgw", Port: 443, EnterpriseMeta: financeMeta}
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &mgw))
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
+			Kind: structs.ServiceKindMeshGateway, ID: "mgw", Service: "mgw", Port: 443, EnterpriseMeta: financeMeta}))
 
 		lastIdx++
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{ID: "billing", Service: "billing", Port: 5000, EnterpriseMeta: financeMeta}))
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
+			ID: "billing", Service: "billing", Port: 5000, EnterpriseMeta: financeMeta,
+		}))
+
+		// Ensure everything is L7-capable in all namespaces.
+		ensureConfigEntry(t, &structs.ProxyConfigEntry{
+			Kind: structs.ProxyDefaults,
+			Name: structs.ProxyConfigGlobal,
+			Config: map[string]interface{}{
+				"protocol": "http",
+			},
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
+		})
+
+		// Add one disco chain to pick up and one to ignore.
+		ensureConfigEntry(t, &structs.ServiceSplitterConfigEntry{
+			Kind:           structs.ServiceSplitter,
+			Name:           "splitter",
+			EnterpriseMeta: financeMeta,
+			Splits:         []structs.ServiceSplit{{Weight: 100}},
+		})
+		ensureConfigEntry(t, &structs.ServiceSplitterConfigEntry{
+			Kind:           structs.ServiceSplitter,
+			Name:           "initially-ignored-splitter",
+			EnterpriseMeta: apiMeta,
+			Splits:         []structs.ServiceSplit{{Weight: 100}},
+		})
+		ensureConfigEntry(t, &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           "resolver",
+			EnterpriseMeta: financeMeta,
+		})
 
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1",
@@ -1017,25 +1062,33 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:      structs.WildcardSpecifier,
 					Namespace: "finance",
 					Consumers: []structs.ServiceConsumer{
-						{
-							PeerName: "my-peering",
-						},
+						{PeerName: "my-peering"},
 					},
 				},
 			},
 			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
 		}
-		lastIdx++
-		err = s.EnsureConfigEntry(lastIdx, entry)
-		require.NoError(t, err)
+		ensureConfigEntry(t, entry)
 
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
 
-		expect := []structs.ServiceName{
-			{
-				Name:           "billing",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+		expect := &structs.ExportedServiceList{
+			Services: []structs.ServiceName{
+				{
+					Name:           "billing",
+					EnterpriseMeta: financeMeta,
+				},
+			},
+			DiscoChains: []structs.ServiceName{
+				{
+					Name:           "resolver",
+					EnterpriseMeta: financeMeta,
+				},
+				{
+					Name:           "splitter",
+					EnterpriseMeta: financeMeta,
+				},
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
@@ -1046,72 +1099,93 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 
 	testutil.RunStep(t, "config entry with wildcard service names picks up new registrations", func(t *testing.T) {
 		lastIdx++
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{ID: "payments", Service: "payments", Port: 5000, EnterpriseMeta: financeMeta}))
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
+			ID: "payments", Service: "payments", Port: 5000, EnterpriseMeta: financeMeta,
+		}))
 
+		// The proxy will be ignored.
 		lastIdx++
-		proxy := structs.NodeService{
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
 			Kind:           structs.ServiceKindConnectProxy,
 			ID:             "payments-proxy",
 			Service:        "payments-proxy",
 			Port:           5000,
 			EnterpriseMeta: financeMeta,
-		}
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &proxy))
-
+		}))
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
 
-		expect := []structs.ServiceName{
-			{
-				Name:           "billing",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+		expect := &structs.ExportedServiceList{
+			Services: []structs.ServiceName{
+				{
+					Name:           "billing",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+				},
+				{
+					Name:           "payments",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+				},
+				// NOTE: no payments-proxy here
 			},
-			{
-				Name:           "payments",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
-			},
-			{
-				Name:           "payments-proxy",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+			DiscoChains: []structs.ServiceName{
+				{
+					Name:           "resolver",
+					EnterpriseMeta: financeMeta,
+				},
+				{
+					Name:           "splitter",
+					EnterpriseMeta: financeMeta,
+				},
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
-		require.Equal(t, lastIdx, idx)
-		require.ElementsMatch(t, expect, got)
+		require.Equal(t, lastIdx-1 /*skip payment proxy write*/, idx)
+		require.Equal(t, expect, got)
 	})
 
 	testutil.RunStep(t, "config entry with wildcard service names picks up service deletions", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.DeleteService(lastIdx, "foo", "billing", &financeMeta, ""))
 
+		lastIdx++
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ServiceSplitter, "splitter", &financeMeta))
+
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
 
-		expect := []structs.ServiceName{
-			{
-				Name:           "payments",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+		expect := &structs.ExportedServiceList{
+			Services: []structs.ServiceName{
+				{
+					Name:           "payments",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+				},
+				// NOTE: no payments-proxy here
 			},
-			{
-				Name:           "payments-proxy",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+			DiscoChains: []structs.ServiceName{
+				{
+					Name:           "resolver",
+					EnterpriseMeta: financeMeta,
+				},
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
-		require.ElementsMatch(t, expect, got)
+		require.Equal(t, expect, got)
 	})
 
 	testutil.RunStep(t, "config entry with wildcard namespaces discovers across all namespaces", func(t *testing.T) {
 		lastIdx++
-		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "ap1"}))
+		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{
+			Node: "foo", Address: "127.0.0.1", Partition: "ap1",
+		}))
 
 		// Service in different namespace to pick up
 		lastIdx++
-		web := structs.NodeService{ID: "web", Service: "web", Port: 6000, EnterpriseMeta: apiMeta}
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &web))
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
+			ID: "web", Service: "web", Port: 6000, EnterpriseMeta: apiMeta,
+		}))
 
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1",
@@ -1120,47 +1194,54 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:      structs.WildcardSpecifier,
 					Namespace: structs.WildcardSpecifier,
 					Consumers: []structs.ServiceConsumer{
-						{
-							PeerName: "my-peering",
-						},
+						{PeerName: "my-peering"},
 					},
 				},
 			},
 			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
 		}
-		lastIdx++
-		err = s.EnsureConfigEntry(lastIdx, entry)
-		require.NoError(t, err)
+		ensureConfigEntry(t, entry)
 
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
 
-		expect := []structs.ServiceName{
-			{
-				Name:           "web",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "api"),
+		expect := &structs.ExportedServiceList{
+			Services: []structs.ServiceName{
+				{
+					Name:           "web",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "api"),
+				},
+				{
+					Name:           "payments",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+				},
+				// NOTE: no payments-proxy here
 			},
-			{
-				Name:           "payments",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
-			},
-			{
-				Name:           "payments-proxy",
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+			DiscoChains: []structs.ServiceName{
+				{
+					Name:           "initially-ignored-splitter",
+					EnterpriseMeta: apiMeta,
+				},
+				{
+					Name:           "resolver",
+					EnterpriseMeta: financeMeta,
+				},
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
-		require.ElementsMatch(t, expect, got)
+		require.Equal(t, expect, got)
 	})
 
 	testutil.RunStep(t, "deleting the config entry clears exported services", func(t *testing.T) {
+		expect := &structs.ExportedServiceList{}
+
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", structs.NodeEnterpriseMetaInPartition("ap1")))
-		idx, exported, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
-		require.Empty(t, exported)
+		require.Equal(t, expect, got)
 	})
 }
 
