@@ -546,10 +546,10 @@ type ACLTokenListStub struct {
 	AccessorID        string
 	SecretID          string
 	Description       string
-	Policies          []ACLTokenPolicyLink  `json:",omitempty"`
-	Roles             []ACLTokenRoleLink    `json:",omitempty"`
-	ServiceIdentities []*ACLServiceIdentity `json:",omitempty"`
-	NodeIdentities    []*ACLNodeIdentity    `json:",omitempty"`
+	Policies          []ACLTokenPolicyLink `json:",omitempty"`
+	Roles             []ACLTokenRoleLink   `json:",omitempty"`
+	ServiceIdentities ACLServiceIdentities `json:",omitempty"`
+	NodeIdentities    ACLNodeIdentities    `json:",omitempty"`
 	Local             bool
 	AuthMethod        string     `json:",omitempty"`
 	ExpirationTime    *time.Time `json:",omitempty"`
