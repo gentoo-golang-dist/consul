@@ -519,7 +519,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 		ixn.DestinationNS = structs.IntentionDefaultNamespace
 		ixn.DestinationName = "beta"
 		_, err := doCreate(structs.WildcardSpecifier, TestDefaultInitialManagementToken, ixn)
-		testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
+		testutil.RequireErrorContains(t, err, "Cannot use a wildcard namespace with this endpoint")
 	})
 
 	t.Run("blank namespaces defaulted to default", func(t *testing.T) {
@@ -669,7 +669,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 			ap:        "",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
-			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+			expectErr: "Cannot use a wildcard namespace with this endpoint",
 		},
 		{
 			tname:     "wildcard namespace fails",
@@ -678,7 +678,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 			ap:        "",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
-			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+			expectErr: "Cannot use a wildcard namespace with this endpoint",
 		},
 		{
 			tname: "blank partition and namespace defaulted",
@@ -1147,7 +1147,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 			ap:        "part1",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
-			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+			expectErr: "Cannot use a wildcard namespace with this endpoint",
 		},
 		{
 			tname:     "wildcard fails even with partition",
@@ -1156,7 +1156,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 			ap:        "part1",
 			ns:        structs.WildcardSpecifier,
 			name:      "beta",
-			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+			expectErr: "Cannot use a wildcard namespace with this endpoint",
 		},
 	}
 	for _, tc := range tcs {
@@ -1260,7 +1260,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 			ns:        structs.WildcardSpecifier,
 			src:       "alpha",
 			dst:       "beta",
-			expectErr: "Bad request: Cannot use a wildcard namespace with this endpoint",
+			expectErr: "Cannot use a wildcard namespace with this endpoint",
 		},
 		{
 			tname:         "defaulted partition and namespace",
@@ -1706,7 +1706,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		ixn2.Action = structs.IntentionActionDeny
 
 		_, err := doUpdate(structs.WildcardSpecifier, TestDefaultInitialManagementToken, ixn, ixn2)
-		testutil.RequireErrorContains(t, err, "Bad request: Cannot use a wildcard namespace with this endpoint")
+		testutil.RequireErrorContains(t, err, "Cannot use a wildcard namespace with this endpoint")
 	})
 
 	t.Run("blank namespaces defaulted to default", func(t *testing.T) {

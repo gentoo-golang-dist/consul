@@ -11,10 +11,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHTTP_Partition_Create(t *testing.T) {
@@ -207,7 +208,7 @@ func TestHTTP_Partition_Read(t *testing.T) {
 		resp := httptest.NewRecorder()
 		partition, err := a.srv.PartitionCRUD(resp, req)
 		require.Error(t, err)
-		_, ok := err.(NotFoundError)
+		_, ok := err.(HTTPError)
 		require.True(t, ok)
 		require.Contains(t, err.Error(), "Partition not found")
 		require.Nil(t, partition)

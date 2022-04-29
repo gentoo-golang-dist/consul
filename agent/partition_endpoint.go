@@ -34,7 +34,7 @@ func (s *HTTPHandlers) PartitionCRUD(resp http.ResponseWriter, req *http.Request
 
 	name := strings.TrimPrefix(req.URL.Path, "/v1/partition/")
 	if name == "" {
-		return nil, BadRequestError{Reason: "Missing partition name"}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "Missing partition name"}
 	}
 
 	return fn(resp, req, name)
@@ -81,7 +81,7 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 	setMetaProtobuf(resp, readResp.QueryMeta)
 
 	if readResp.Partition == nil {
-		return nil, NotFoundError{Reason: fmt.Sprintf("Partition not found for %q", args.Name)}
+		return nil, HTTPError{StatusCode: http.StatusNotFound, Reason: fmt.Sprintf("Partition not found for %q", args.Name)}
 	}
 
 	return readResp.Partition.ToAPI(), nil
@@ -96,12 +96,12 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 	s.parseDC(req, &args.TargetDatacenter.Datacenter)
 
 	if req.Body == nil {
-		return nil, BadRequestError{Reason: "The Partition definition must be provided in the body"}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "The Partition definition must be provided in the body"}
 	}
 
 	apiPartition := &api.Partition{}
 	if err := lib.DecodeJSON(req.Body, apiPartition); err != nil {
-		return nil, BadRequestError{Reason: fmt.Sprintf("Partition decoding failed: %v", err)}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: fmt.Sprintf("Partition decoding failed: %v", err)}
 	}
 	args.Partition = pbpartition.PartitionFromAPI(apiPartition)
 
@@ -110,10 +110,10 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 			// copy the name from the URL when the name is empty within the definition
 			args.Partition.Name = name
 		} else if name != args.Partition.Name {
-			return nil, BadRequestError{Reason: fmt.Sprintf("Partition name in the payload ( %q ) and URL ( %q ) do not match.", args.Partition.Name, name)}
+			return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: fmt.Sprintf("Partition name in the payload ( %q ) and URL ( %q ) do not match.", args.Partition.Name, name)}
 		}
 	} else if args.Partition.Name == "" {
-		return nil, BadRequestError{Reason: "Partition name is required in the payload when creating a new partition."}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "Partition name is required in the payload when creating a new partition."}
 	}
 
 	p, err := s.agent.rpcClientPartitions.Write(req.Context(), &args)

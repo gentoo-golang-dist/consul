@@ -373,7 +373,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 		resp := httptest.NewRecorder()
 		ns, err := a.srv.NamespaceCRUD(resp, req)
 		require.Error(t, err)
-		_, ok := err.(NotFoundError)
+		_, ok := err.(HTTPError)
 		require.True(t, ok)
 		require.Contains(t, err.Error(), "Namespace not found")
 		require.Nil(t, ns)
