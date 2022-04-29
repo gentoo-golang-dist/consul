@@ -11,10 +11,12 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func UpstreamIDString(typ, dc, name string, entMeta *acl.EnterpriseMeta) string {
+func UpstreamIDString(typ, dc, name string, entMeta *acl.EnterpriseMeta, peerName string) string {
 	ret := fmt.Sprintf("%s/%s/%s", entMeta.PartitionOrDefault(), entMeta.NamespaceOrDefault(), name)
 
-	if dc != "" {
+	if peerName != "" {
+		ret += "?peer=" + peerName
+	} else if dc != "" {
 		ret += "?dc=" + dc
 	}
 

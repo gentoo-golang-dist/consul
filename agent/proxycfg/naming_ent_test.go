@@ -131,6 +131,28 @@ func TestUpstreamIDFromString_Enterprise(t *testing.T) {
 				Datacenter: "dc2",
 			},
 		},
+		"normal with peer": {
+			"default/default/foo?peer=billing",
+			UpstreamID{
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "default",
+					Namespace: "default",
+				},
+				Name: "foo",
+				Peer: "billing",
+			},
+		},
+		"normal with peer and partition": {
+			"ugh/blah/foo?peer=billing",
+			UpstreamID{
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "ugh",
+					Namespace: "blah",
+				},
+				Name: "foo",
+				Peer: "billing",
+			},
+		},
 	}
 
 	for name, tc := range cases {
@@ -223,6 +245,25 @@ func TestUpstreamID_String_Enterprise(t *testing.T) {
 			},
 			"ugh/blah/foo",
 		},
+		"empty ap empty ns chosen peer": {
+			UpstreamID{
+				EnterpriseMeta: acl.EnterpriseMeta{},
+				Name:           "foo",
+				Peer:           "billing",
+			},
+			"default/default/foo?peer=billing",
+		},
+		"empty ap chosen ns chosen peer": {
+			UpstreamID{
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "",
+					Namespace: "blah",
+				},
+				Name: "foo",
+				Peer: "billing",
+			},
+			"default/blah/foo?peer=billing",
+		},
 	}
 
 	for name, tc := range cases {
@@ -314,6 +355,25 @@ func TestUpstreamID_EnvoyID_Enterprise(t *testing.T) {
 				Name: "foo",
 			},
 			"ugh/blah/foo",
+		},
+		"empty ap empty ns chosen peer": {
+			UpstreamID{
+				EnterpriseMeta: acl.EnterpriseMeta{},
+				Name:           "foo",
+				Peer:           "billing",
+			},
+			"foo?peer=billing",
+		},
+		"empty ap chosen ns chosen peer": {
+			UpstreamID{
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "",
+					Namespace: "blah",
+				},
+				Name: "foo",
+				Peer: "billing",
+			},
+			"default/blah/foo?peer=billing",
 		},
 	}
 
