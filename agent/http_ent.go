@@ -120,7 +120,7 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.Enterp
 		meta.Partition = queryPartition
 	}
 	if meta.Partition == pbpartition.WildcardName {
-		return BadRequestError{Reason: "Cannot use a wildcard partition with this endpoint"}
+		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard partition with this endpoint"}
 	}
 	return nil
 }
@@ -128,7 +128,7 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.Enterp
 func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.EnterpriseMeta) error {
 	ns := s.parseEntMetaNS(req)
 	if ns == pbnamespace.WildcardName {
-		return BadRequestError{Reason: "Cannot use a wildcard namespace with this endpoint"}
+		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
 	entMeta.Namespace = ns
 	return s.parseEntMetaPartition(req, entMeta)
@@ -142,7 +142,7 @@ func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMe
 
 func (s *HTTPHandlers) validateEnterpriseIntentionPartition(logName, partition string) error {
 	if partition == structs.WildcardSpecifier {
-		return BadRequestError{Reason: "Invalid " + logName + ": Cannot use a wildcard partition with this endpoint"}
+		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Invalid " + logName + ": Cannot use a wildcard partition with this endpoint"}
 	}
 
 	return nil
@@ -153,7 +153,7 @@ func (s *HTTPHandlers) validateEnterpriseIntentionNamespace(logName, ns string, 
 		if wildOK {
 			return nil
 		}
-		return BadRequestError{Reason: "Invalid " + logName + ": Cannot use a wildcard namespace with this endpoint"}
+		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Invalid " + logName + ": Cannot use a wildcard namespace with this endpoint"}
 	}
 
 	return nil

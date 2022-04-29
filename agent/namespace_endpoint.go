@@ -35,7 +35,7 @@ func (s *HTTPHandlers) NamespaceCRUD(resp http.ResponseWriter, req *http.Request
 
 	name := strings.TrimPrefix(req.URL.Path, "/v1/namespace/")
 	if name == "" {
-		return nil, BadRequestError{Reason: "Missing namespace name"}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "Missing namespace name"}
 	}
 
 	return fn(resp, req, name)
@@ -117,7 +117,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	}
 
 	if out.Namespace == nil {
-		return nil, NotFoundError{Reason: fmt.Sprintf("Namespace not found for %q", args.Name)}
+		return nil, HTTPError{StatusCode: http.StatusNotFound, Reason: fmt.Sprintf("Namespace not found for %q", args.Name)}
 	}
 
 	if out.Namespace.ACLs != nil {
@@ -141,12 +141,12 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 	s.parseToken(req, &args.WriteRequest.Token)
 
 	if req.Body == nil {
-		return nil, BadRequestError{Reason: "The Namespace definition must be provided in the body"}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "The Namespace definition must be provided in the body"}
 	}
 
 	apiNamespace := &api.Namespace{}
 	if err := lib.DecodeJSON(req.Body, apiNamespace); err != nil {
-		return nil, BadRequestError{Reason: fmt.Sprintf("Namespace decoding failed: %v", err)}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: fmt.Sprintf("Namespace decoding failed: %v", err)}
 	}
 	args.Namespace = pbnamespace.NamespaceFromAPI(apiNamespace)
 
@@ -161,10 +161,10 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 			// copy the name from the URL when the name is empty within the definition
 			args.Namespace.Name = name
 		} else if name != args.Namespace.Name {
-			return nil, BadRequestError{Reason: fmt.Sprintf("Namespace name in the payload ( %q ) and URL ( %q ) do not match.", args.Namespace.Name, name)}
+			return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: fmt.Sprintf("Namespace name in the payload ( %q ) and URL ( %q ) do not match.", args.Namespace.Name, name)}
 		}
 	} else if args.Namespace.Name == "" {
-		return nil, BadRequestError{Reason: "Namespace name is required in the payload when creating a new namespace."}
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "Namespace name is required in the payload when creating a new namespace."}
 	}
 
 	out := &pbnamespace.Namespace{
