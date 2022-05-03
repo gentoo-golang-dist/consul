@@ -40,9 +40,9 @@ type TokenWriterConfig struct {
 
 type RaftApplyFn func(structs.MessageType, interface{}) (interface{}, error)
 
-//go:generate mockery -name ACLCache -inpkg
+//go:generate mockery --name ACLCache --inpackage
 type ACLCache interface {
-	RemoveIdentity(id string)
+	RemoveIdentityWithSecretToken(secretToken string)
 }
 
 type TokenWriterStore interface {
@@ -304,7 +304,7 @@ func (w *TokenWriter) write(token, existing *structs.ACLToken, fromLogin bool) (
 	}
 
 	// Purge the token from the ACL cache.
-	w.ACLCache.RemoveIdentity(structs.TokenSecretCacheID(token.SecretID))
+	w.ACLCache.RemoveIdentityWithSecretToken(token.SecretID)
 
 	// Refresh the token from the state store.
 	_, updatedToken, err := w.Store.ACLTokenGetByAccessor(nil, token.AccessorID, nil)

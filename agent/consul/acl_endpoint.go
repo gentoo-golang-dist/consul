@@ -600,7 +600,7 @@ func (a *ACL) TokenDelete(args *structs.ACLTokenDeleteRequest, reply *string) er
 	}
 
 	// Purge the identity from the cache to prevent using the previous definition of the identity
-	a.srv.ACLResolver.cache.RemoveIdentity(structs.TokenSecretCacheID(token.SecretID))
+	a.srv.ACLResolver.cache.RemoveIdentityWithSecretToken(token.SecretID)
 
 	if reply != nil {
 		*reply = token.AccessorID
@@ -2109,7 +2109,7 @@ func (a *ACL) Logout(args *structs.ACLLogoutRequest, reply *bool) error {
 	}
 
 	// Purge the identity from the cache to prevent using the previous definition of the identity
-	a.srv.ACLResolver.cache.RemoveIdentity(structs.TokenSecretCacheID(token.SecretID))
+	a.srv.ACLResolver.cache.RemoveIdentityWithSecretToken(token.SecretID)
 
 	*reply = true
 

@@ -14,7 +14,7 @@ import (
 
 func TestTokenWriter_Create_Validation(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -116,7 +116,7 @@ func TestTokenWriter_Create_Validation(t *testing.T) {
 
 func TestTokenWriter_Create_IDGeneration(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -151,7 +151,7 @@ func TestTokenWriter_Create_IDGeneration(t *testing.T) {
 
 func TestTokenWriter_Roles(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -205,7 +205,7 @@ func TestTokenWriter_Roles(t *testing.T) {
 
 func TestTokenWriter_Policies(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -259,7 +259,7 @@ func TestTokenWriter_Policies(t *testing.T) {
 
 func TestTokenWriter_ServiceIdentities(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -311,7 +311,7 @@ func TestTokenWriter_ServiceIdentities(t *testing.T) {
 
 func TestTokenWriter_NodeIdentities(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -362,7 +362,7 @@ func TestTokenWriter_NodeIdentities(t *testing.T) {
 
 func TestTokenWriter_Create_Expiration(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -426,7 +426,7 @@ func TestTokenWriter_Create_Success(t *testing.T) {
 	}
 
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", structs.TokenSecretCacheID(token.SecretID))
+	aclCache.On("RemoveIdentityWithSecretToken", token.SecretID)
 	defer aclCache.AssertExpectations(t)
 
 	writer := buildTokenWriter(store, aclCache)
@@ -438,7 +438,7 @@ func TestTokenWriter_Create_Success(t *testing.T) {
 
 func TestTokenWriter_Update_Validation(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
@@ -533,7 +533,7 @@ func TestTokenWriter_Update_Success(t *testing.T) {
 	require.NoError(t, store.ACLTokenSet(0, token))
 
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", structs.TokenSecretCacheID(token.SecretID))
+	aclCache.On("RemoveIdentityWithSecretToken", token.SecretID)
 	defer aclCache.AssertExpectations(t)
 
 	writer := buildTokenWriter(store, aclCache)

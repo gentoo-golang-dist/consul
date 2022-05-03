@@ -16,7 +16,7 @@ import (
 
 func TestTokenWriter_EnterpriseValidation(t *testing.T) {
 	aclCache := &MockACLCache{}
-	aclCache.On("RemoveIdentity", mock.Anything)
+	aclCache.On("RemoveIdentityWithSecretToken", mock.Anything)
 
 	store := testStateStore(t)
 
