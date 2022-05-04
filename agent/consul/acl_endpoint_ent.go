@@ -15,32 +15,13 @@ import (
 
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
+	consulauth "github.com/hashicorp/consul/agent/consul/auth"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/lib/template"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
-
-func (a *ACL) tokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
-	state := a.srv.fsm.State()
-
-	for _, svcid := range token.ServiceIdentities {
-		// partitions can be only in primary datacenter.
-		if !structs.PartitionIsAllowedInDatacenter(token.EnterpriseMeta, svcid.Datacenters, a.srv.config.PrimaryDatacenter) {
-			return fmt.Errorf("Service identity %q is in a non-default partition, which is only supported in the primary datacenter", svcid.ServiceName)
-		}
-	}
-	for _, nodeid := range token.NodeIdentities {
-		if !structs.PartitionIsAllowedInDatacenter(token.EnterpriseMeta, []string{nodeid.Datacenter}, a.srv.config.PrimaryDatacenter) {
-			return fmt.Errorf("Node identity %q is in a non-default partition, which is only supported in the primary datacenter", nodeid.NodeName)
-		}
-	}
-
-	return state.ACLTokenUpsertValidateEnterprise(token, existing)
-}
 
 func (a *ACL) policyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
 	state := a.srv.fsm.State()
@@ -214,31 +195,16 @@ func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.
 		return acl.ErrPermissionDenied // TODO(sso): bikeshed
 	}
 
-	return a.tokenSetFromAuthMethod(
-		method,
-		&auth.EnterpriseMeta,
-		"token created via OIDC login",
-		authMeta,
-		validator,
-		verifiedIdentity,
-		&structs.ACLTokenSetRequest{
-			Datacenter:   args.Datacenter,
-			WriteRequest: args.WriteRequest,
-		},
-		reply,
-	)
-}
-
-func (a *ACL) enterpriseAuthMethodTypeValidation(authMethodType string) error {
-	if authMethodType != "oidc" {
-		return nil
+	description, err := consulauth.BuildTokenDescription("token created via OIDC login", authMeta)
+	if err != nil {
+		return err
 	}
 
-	// For OSS call sites we won't include a comment, but you should assume:
-	//
-	// - Strict enforcement for write request - if not licensed the request will be denied
-	// - Only warn for expiration of a read request
-	return a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true)
+	token, err := a.srv.aclLogin().TokenForVerifiedIdentity(verifiedIdentity, method, description)
+	if err == nil {
+		*reply = *token
+	}
+	return err
 }
 
 func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator authmethod.Validator) error {
@@ -266,7 +232,7 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 			}
 		}
 
-		if valid, err := validateNamespaceRuleBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
+		if valid, err := consulauth.IsValidBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
 			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace: %v", i, err)
 		} else if !valid {
 			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace", i)
@@ -274,102 +240,6 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 	}
 
 	return nil
-}
-
-func validateNamespaceRuleBindNamespace(bindNamespace string, availableFields []string) (bool, error) {
-	if bindNamespace == "" {
-		return false, nil
-	}
-
-	fakeVarMap := make(map[string]string)
-	for _, v := range availableFields {
-		fakeVarMap[v] = "fake"
-	}
-
-	_, valid, err := computeNamespaceRuleBindNamespace(bindNamespace, fakeVarMap)
-	if err != nil {
-		return false, err
-	}
-	return valid, nil
-}
-
-func computeTargetEnterpriseMeta(
-	method *structs.ACLAuthMethod,
-	verifiedIdentity *authmethod.Identity,
-) (*acl.EnterpriseMeta, error) {
-	var desiredMeta acl.EnterpriseMeta
-	if method.NamespaceOrDefault() == acl.DefaultNamespaceName {
-		// The default namespace in each partition is blessed with letting
-		// namespace rules function.
-
-		// If the Consul 1.7.x kube auth method approach to namespace mapping
-		// did something, respect that.
-		desiredMeta.Merge(verifiedIdentity.EnterpriseMeta)
-	}
-
-	// Fill in the rest off of the method itself.
-	desiredMeta.Merge(&method.EnterpriseMeta)
-
-	// Tokens are always bound to share the same partition of their auth method
-	// that created them.
-	desiredMeta.Partition = method.PartitionOrDefault()
-
-	if len(method.NamespaceRules) == 0 {
-		return &desiredMeta, nil
-	}
-
-	if !method.EnterpriseMeta.IsSame(&desiredMeta) {
-		// If the kube integration overrides, then use that.
-		return &desiredMeta, nil
-	}
-
-	// Did the auth method higher level config express a desire to change
-	// anything?
-
-	// First one that matches wins.
-	var matchingRule *structs.ACLAuthMethodNamespaceRule
-	for _, rule := range method.NamespaceRules {
-		if doesSelectorMatch(rule.Selector, verifiedIdentity.SelectableFields) {
-			matchingRule = rule
-			break
-		}
-	}
-	if matchingRule == nil {
-		return &desiredMeta, nil
-	}
-
-	bindNamespace, valid, err := computeNamespaceRuleBindNamespace(matchingRule.BindNamespace, verifiedIdentity.ProjectedVars)
-	if err != nil {
-		return nil, fmt.Errorf("cannot compute bind namespace from rule %q: %v", matchingRule.BindNamespace, err)
-	} else if !valid {
-		return nil, fmt.Errorf("computed bind namespace from rule %q is invalid: %q", matchingRule.BindNamespace, bindNamespace)
-	}
-
-	if bindNamespace == "" {
-		return &desiredMeta, nil
-	}
-
-	return &acl.EnterpriseMeta{
-		Partition: method.PartitionOrDefault(),
-		Namespace: bindNamespace,
-	}, nil
-}
-
-// computeNamespaceRuleBindNamespace processes the HIL for the provided bind
-// namespace using the verified fields.
-//
-// - If the HIL is invalid ("", false, AN_ERROR) is returned.
-// - If the computed name is not valid ("INVALID_NAME", false, nil) is returned.
-// - If the computed name is valid ("VALID_NAME", true, nil) is returned.
-func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[string]string) (string, bool, error) {
-	bindNamespace, err := template.InterpolateHIL(bindNamespace, projectedVars, true)
-	if err != nil {
-		return "", false, err
-	}
-
-	valid := dns.IsValidLabel(bindNamespace)
-
-	return bindNamespace, valid, nil
 }
 
 func getTokenNamespaceDefaults(ws memdb.WatchSet, s *state.Store, entMeta *acl.EnterpriseMeta) ([]string, []string, error) {
