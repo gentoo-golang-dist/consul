@@ -144,17 +144,16 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "The Namespace definition must be provided in the body"}
 	}
 
-	apiNamespace := &api.Namespace{}
-	if err := lib.DecodeJSON(req.Body, apiNamespace); err != nil {
-		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: fmt.Sprintf("Namespace decoding failed: %v", err)}
-	}
-	args.Namespace = pbnamespace.NamespaceFromAPI(apiNamespace)
-
 	var entMeta acl.EnterpriseMeta
 	if err := s.parseEntMetaPartition(req, &entMeta); err != nil {
 		return nil, err
 	}
-	args.Namespace.Partition = entMeta.Partition
+
+	apiNamespace := &api.Namespace{Partition: entMeta.Partition}
+	if err := lib.DecodeJSON(req.Body, apiNamespace); err != nil {
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: fmt.Sprintf("Namespace decoding failed: %v", err)}
+	}
+	args.Namespace = pbnamespace.NamespaceFromAPI(apiNamespace)
 
 	if name != "" {
 		if args.Namespace.Name == "" {

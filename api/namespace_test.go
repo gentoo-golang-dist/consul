@@ -77,7 +77,27 @@ func TestAPI_Namespaces(t *testing.T) {
 		require.Nil(t, ns.DeletedAt)
 	})
 
-	t.Run("Create in partition", func(t *testing.T) {
+	t.Run("Create in partition on namespace", func(t *testing.T) {
+		// make partition first
+		_, _, err := c.Partitions().Create(context.Background(), &Partition{Name: "baz"}, nil)
+		require.NoError(t, err)
+
+		ns, _, err := namespaces.Create(&Namespace{
+			Name: "foo",
+			Meta: map[string]string{
+				"foo": "bar",
+			},
+			Partition: "baz",
+		}, &WriteOptions{Token: "root"})
+		require.NoError(t, err)
+		require.NotNil(t, ns)
+		require.Equal(t, "foo", ns.Name)
+		require.Len(t, ns.Meta, 1)
+		require.Nil(t, ns.ACLs)
+		require.Equal(t, "baz", ns.Partition)
+	})
+
+	t.Run("Create in partition in write options", func(t *testing.T) {
 		// make partition first
 		_, _, err := c.Partitions().Create(context.Background(), &Partition{Name: "baz"}, nil)
 		require.NoError(t, err)
