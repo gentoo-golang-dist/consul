@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 )
@@ -551,6 +553,118 @@ func TestTokenWriter_Update_Success(t *testing.T) {
 	require.Equal(t, token.ExpirationTime, updated.ExpirationTime)
 	require.Equal(t, token.CreateTime, updated.CreateTime)
 	require.NotEqual(t, token.Hash, updated.Hash)
+}
+
+func TestTokenWriter_Delete(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		store := testStateStore(t)
+
+		token := &structs.ACLToken{
+			AccessorID: generateID(t),
+			SecretID:   generateID(t),
+			Local:      true,
+		}
+		require.NoError(t, store.ACLTokenSet(0, token))
+
+		aclCache := NewMockACLCache(t)
+		aclCache.On("RemoveIdentityWithSecretToken", token.SecretID).Return()
+
+		var deletedIDs []string
+		writer := NewTokenWriter(TokenWriterConfig{
+			LocalTokensEnabled: true,
+			ACLCache:           aclCache,
+			Store:              store,
+			RaftApply: func(msgType structs.MessageType, msg interface{}) (interface{}, error) {
+				if msgType != structs.ACLTokenDeleteRequestType {
+					return nil, fmt.Errorf("unexpected message type: %v", msgType)
+				}
+
+				req, ok := msg.(*structs.ACLTokenBatchDeleteRequest)
+				if !ok {
+					return nil, fmt.Errorf("unexpected message: %T", msg)
+				}
+				deletedIDs = req.TokenIDs
+
+				return nil, nil
+			},
+		})
+		err := writer.Delete(token.SecretID, false)
+		require.NoError(t, err)
+		require.Equal(t, []string{token.AccessorID}, deletedIDs)
+	})
+
+	t.Run("local tokens disabled", func(t *testing.T) {
+		store := testStateStore(t)
+
+		token := &structs.ACLToken{
+			AccessorID: generateID(t),
+			SecretID:   generateID(t),
+			Local:      true,
+		}
+
+		require.NoError(t, store.ACLTokenSet(0, token))
+		writer := NewTokenWriter(TokenWriterConfig{
+			LocalTokensEnabled: false,
+			Store:              store,
+		})
+
+		err := writer.Delete(token.SecretID, false)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "Cannot upsert tokens within this datacenter")
+	})
+
+	t.Run("global token in non-primary datacenter", func(t *testing.T) {
+		store := testStateStore(t)
+
+		token := &structs.ACLToken{
+			AccessorID: generateID(t),
+			SecretID:   generateID(t),
+			Local:      false,
+		}
+		require.NoError(t, store.ACLTokenSet(0, token))
+
+		writer := NewTokenWriter(TokenWriterConfig{
+			LocalTokensEnabled:  true,
+			InPrimaryDatacenter: false,
+			Store:               store,
+		})
+
+		err := writer.Delete(token.SecretID, false)
+		require.Error(t, err)
+		require.Equal(t, ErrCannotWriteGlobalToken, err)
+	})
+
+	t.Run("token not found", func(t *testing.T) {
+		store := testStateStore(t)
+
+		writer := NewTokenWriter(TokenWriterConfig{
+			LocalTokensEnabled: true,
+			Store:              store,
+		})
+		err := writer.Delete(generateID(t), false)
+		require.Error(t, err)
+		require.True(t, errors.Is(err, acl.ErrNotFound))
+	})
+
+	t.Run("logout requires token to be created by login", func(t *testing.T) {
+		store := testStateStore(t)
+
+		token := &structs.ACLToken{
+			AccessorID: generateID(t),
+			SecretID:   generateID(t),
+			Local:      true,
+		}
+		require.NoError(t, store.ACLTokenSet(0, token))
+
+		writer := NewTokenWriter(TokenWriterConfig{
+			LocalTokensEnabled: true,
+			Store:              store,
+		})
+		err := writer.Delete(token.SecretID, true)
+		require.Error(t, err)
+		require.True(t, errors.Is(err, acl.ErrPermissionDenied))
+		require.Contains(t, err.Error(), "wasn't created via login")
+	})
 }
 
 func raftApplyACLTokenSet(store *state.Store) RaftApplyFn {

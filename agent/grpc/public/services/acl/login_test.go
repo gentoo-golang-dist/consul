@@ -41,7 +41,7 @@ func TestServer_Login_Success(t *testing.T) {
 		Return(token, nil)
 
 	server := NewServer(Config{
-		ACLsEnabled: noopACLsEnabled,
+		ACLsEnabled: true,
 		Logger:      hclog.NewNullLogger(),
 		LoadAuthMethod: func(methodName string, entMeta *acl.EnterpriseMeta) (*structs.ACLAuthMethod, Validator, error) {
 			return authMethod, validator, nil
@@ -78,7 +78,7 @@ func TestServer_Login_LoadAuthMethodErrors(t *testing.T) {
 	for desc, tc := range testCases {
 		t.Run(desc, func(t *testing.T) {
 			server := NewServer(Config{
-				ACLsEnabled: noopACLsEnabled,
+				ACLsEnabled: true,
 				Logger:      hclog.NewNullLogger(),
 				LoadAuthMethod: func(methodName string, entMeta *acl.EnterpriseMeta) (*structs.ACLAuthMethod, Validator, error) {
 					return nil, nil, tc.error
@@ -98,7 +98,7 @@ func TestServer_Login_LoadAuthMethodErrors(t *testing.T) {
 
 func TestServer_Login_ValidateEnterpriseRequest(t *testing.T) {
 	server := NewServer(Config{
-		ACLsEnabled:               noopACLsEnabled,
+		ACLsEnabled:               true,
 		Logger:                    hclog.NewNullLogger(),
 		ValidateEnterpriseRequest: func(*acl.EnterpriseMeta, bool) error { return errors.New("BOOM") },
 		ForwardRPC:                noopForwardRPC,
@@ -113,7 +113,7 @@ func TestServer_Login_ValidateEnterpriseRequest(t *testing.T) {
 
 func TestServer_Login_ACLsDisabled(t *testing.T) {
 	server := NewServer(Config{
-		ACLsEnabled:               func() bool { return false },
+		ACLsEnabled:               false,
 		Logger:                    hclog.NewNullLogger(),
 		ValidateEnterpriseRequest: noopValidateEnterpriseRequest,
 		ForwardRPC:                noopForwardRPC,
@@ -129,7 +129,7 @@ func TestServer_Login_ACLsDisabled(t *testing.T) {
 
 func TestServer_Login_LocalTokensDisabled(t *testing.T) {
 	server := NewServer(Config{
-		ACLsEnabled:               noopACLsEnabled,
+		ACLsEnabled:               true,
 		Logger:                    hclog.NewNullLogger(),
 		ValidateEnterpriseRequest: noopValidateEnterpriseRequest,
 		ForwardRPC:                noopForwardRPC,
@@ -149,7 +149,7 @@ func TestServer_Login_ValidateLoginError(t *testing.T) {
 		Return(nil, errors.New("BOOM"))
 
 	server := NewServer(Config{
-		ACLsEnabled: noopACLsEnabled,
+		ACLsEnabled: true,
 		Logger:      hclog.NewNullLogger(),
 		LoadAuthMethod: func(methodName string, entMeta *acl.EnterpriseMeta) (*structs.ACLAuthMethod, Validator, error) {
 			return &structs.ACLAuthMethod{}, validator, nil
@@ -191,7 +191,7 @@ func TestServer_Login_TokenForVerifiedIdentityErrors(t *testing.T) {
 				Return(nil, tc.error)
 
 			server := NewServer(Config{
-				ACLsEnabled: noopACLsEnabled,
+				ACLsEnabled: true,
 				Logger:      hclog.NewNullLogger(),
 				LoadAuthMethod: func(methodName string, entMeta *acl.EnterpriseMeta) (*structs.ACLAuthMethod, Validator, error) {
 					return &structs.ACLAuthMethod{}, validator, nil
@@ -221,7 +221,7 @@ func TestServer_Login_RPCForwarding(t *testing.T) {
 		Return(&structs.ACLToken{AccessorID: "leader response"}, nil)
 
 	dc2 := NewServer(Config{
-		ACLsEnabled: noopACLsEnabled,
+		ACLsEnabled: true,
 		Logger:      hclog.NewNullLogger(),
 		LoadAuthMethod: func(methodName string, entMeta *acl.EnterpriseMeta) (*structs.ACLAuthMethod, Validator, error) {
 			return &structs.ACLAuthMethod{}, validator, nil
@@ -231,11 +231,12 @@ func TestServer_Login_RPCForwarding(t *testing.T) {
 		ForwardRPC:                noopForwardRPC,
 		NewLogin:                  func() Login { return login },
 	})
+
 	leaderConn, err := grpc.Dial(testutils.RunTestServer(t, dc2).String(), grpc.WithInsecure())
 	require.NoError(t, err)
 
 	dc1 := NewServer(Config{
-		ACLsEnabled: noopACLsEnabled,
+		ACLsEnabled: true,
 		Logger:      hclog.NewNullLogger(),
 		ForwardRPC: func(info structs.RPCInfo, fn func(*grpc.ClientConn) error) (bool, error) {
 			if dc := info.RequestDatacenter(); dc != "dc2" {
@@ -252,20 +253,4 @@ func TestServer_Login_RPCForwarding(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "leader response", rsp.Token.AccessorId)
-}
-
-func noopForwardRPC(structs.RPCInfo, func(*grpc.ClientConn) error) (bool, error) {
-	return false, nil
-}
-
-func noopValidateEnterpriseRequest(*acl.EnterpriseMeta, bool) error {
-	return nil
-}
-
-func noopLocalTokensEnabled() bool {
-	return true
-}
-
-func noopACLsEnabled() bool {
-	return true
 }

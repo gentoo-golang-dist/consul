@@ -2080,39 +2080,18 @@ func (a *ACL) Logout(args *structs.ACLLogoutRequest, reply *bool) error {
 
 	defer metrics.MeasureSince([]string{"acl", "logout"}, time.Now())
 
-	_, token, err := a.srv.fsm.State().ACLTokenGetBySecret(nil, args.Token, nil)
-	if err != nil {
-		return err
-
-	} else if token == nil {
-		return acl.ErrNotFound
-
-	} else if token.AuthMethod == "" {
-		// Can't "logout" of a token that wasn't a result of login.
-		return acl.ErrPermissionDenied
-
-	} else if !a.srv.InPrimaryDatacenter() && !token.Local {
-		// global token writes must be forwarded to the primary DC
+	// No need to check expiration time because it's being deleted.
+	err := a.srv.aclTokenWriter().Delete(args.Token, true)
+	switch {
+	case errors.Is(err, auth.ErrCannotWriteGlobalToken):
+		// Writes to global tokens must be forwarded to the primary DC.
 		args.Datacenter = a.srv.config.PrimaryDatacenter
 		return a.srv.forwardDC("ACL.Logout", a.srv.config.PrimaryDatacenter, args, reply)
+	case err != nil:
+		return err
 	}
-
-	// No need to check expiration time because it's being deleted.
-
-	req := &structs.ACLTokenBatchDeleteRequest{
-		TokenIDs: []string{token.AccessorID},
-	}
-
-	_, err = a.srv.raftApply(structs.ACLTokenDeleteRequestType, req)
-	if err != nil {
-		return fmt.Errorf("Failed to apply token delete request: %v", err)
-	}
-
-	// Purge the identity from the cache to prevent using the previous definition of the identity
-	a.srv.ACLResolver.cache.RemoveIdentityWithSecretToken(token.SecretID)
 
 	*reply = true
-
 	return nil
 }
 

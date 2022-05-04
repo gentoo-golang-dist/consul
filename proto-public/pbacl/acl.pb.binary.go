@@ -36,3 +36,13 @@ func (msg *LoginToken) MarshalBinary() ([]byte, error) {
 func (msg *LoginToken) UnmarshalBinary(b []byte) error {
 	return proto.Unmarshal(b, msg)
 }
+
+// MarshalBinary implements encoding.BinaryMarshaler
+func (msg *LogoutRequest) MarshalBinary() ([]byte, error) {
+	return proto.Marshal(msg)
+}
+
+// UnmarshalBinary implements encoding.BinaryUnmarshaler
+func (msg *LogoutRequest) UnmarshalBinary(b []byte) error {
+	return proto.Unmarshal(b, msg)
+}

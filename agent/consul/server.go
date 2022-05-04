@@ -675,16 +675,19 @@ func NewServer(config *Config, flat Deps, publicGRPCServer *grpc.Server) (*Serve
 
 	// Initialize public gRPC server - register services on public gRPC server.
 	s.publicACLServer = aclgrpc.NewServer(aclgrpc.Config{
-		ACLsEnabled: func() bool { return s.config.ACLsEnabled },
+		ACLsEnabled: s.config.ACLsEnabled,
 		ForwardRPC: func(info structs.RPCInfo, fn func(*grpc.ClientConn) error) (bool, error) {
 			return s.ForwardGRPC(s.grpcConnPool, info, fn)
 		},
+		InPrimaryDatacenter: s.InPrimaryDatacenter(),
 		LoadAuthMethod: func(methodName string, entMeta *acl.EnterpriseMeta) (*structs.ACLAuthMethod, aclgrpc.Validator, error) {
 			return s.loadAuthMethod(methodName, entMeta)
 		},
 		LocalTokensEnabled:        s.LocalTokensEnabled,
 		Logger:                    logger.Named("grpc-api.acl"),
 		NewLogin:                  func() aclgrpc.Login { return s.aclLogin() },
+		NewTokenWriter:            func() aclgrpc.TokenWriter { return s.aclTokenWriter() },
+		PrimaryDatacenter:         s.config.PrimaryDatacenter,
 		ValidateEnterpriseRequest: s.validateEnterpriseRequest,
 	})
 	s.publicACLServer.Register(s.publicGRPCServer)

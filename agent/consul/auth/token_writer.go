@@ -13,6 +13,10 @@ import (
 	"github.com/hashicorp/consul/lib"
 )
 
+// ErrCannotWriteGlobalToken indicates that writing a token failed because
+// the token is global and this is a non-primary datacenter.
+var ErrCannotWriteGlobalToken = errors.New("Cannot upsert global tokens within this datacenter")
+
 // NewTokenWriter creates a new token writer.
 func NewTokenWriter(cfg TokenWriterConfig) *TokenWriter {
 	return &TokenWriter{cfg}
@@ -209,6 +213,32 @@ func (w *TokenWriter) Update(token *structs.ACLToken) (*structs.ACLToken, error)
 	return w.write(token, match, false)
 }
 
+// Delete the ACL token with the given SecretID from the state store.
+func (w *TokenWriter) Delete(secretID string, fromLogout bool) error {
+	_, token, err := w.Store.ACLTokenGetBySecret(nil, secretID, nil)
+	switch {
+	case err != nil:
+		return err
+	case token == nil:
+		return acl.ErrNotFound
+	case token.AuthMethod == "" && fromLogout:
+		return fmt.Errorf("%w: token wasn't created via login", acl.ErrPermissionDenied)
+	}
+
+	if err := w.checkCanWriteToken(token); err != nil {
+		return err
+	}
+
+	if _, err := w.RaftApply(structs.ACLTokenDeleteRequestType, &structs.ACLTokenBatchDeleteRequest{
+		TokenIDs: []string{token.AccessorID},
+	}); err != nil {
+		return fmt.Errorf("Failed to apply token delete request: %w", err)
+	}
+
+	w.ACLCache.RemoveIdentityWithSecretToken(token.SecretID)
+	return nil
+}
+
 func validateTokenID(id string) error {
 	if structs.ACLIDReserved(id) {
 		return fmt.Errorf("UUIDs with the prefix %q are reserved", structs.ACLReservedPrefix)
@@ -225,7 +255,7 @@ func (w *TokenWriter) checkCanWriteToken(token *structs.ACLToken) error {
 	}
 
 	if !w.InPrimaryDatacenter && !token.Local {
-		return fmt.Errorf("Cannot upsert global tokens within this datacenter")
+		return ErrCannotWriteGlobalToken
 	}
 
 	return nil

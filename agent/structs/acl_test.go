@@ -92,7 +92,7 @@ func TestStructs_ACLServiceIdentities_Deduplicate(t *testing.T) {
 		{ServiceName: "db", Datacenters: []string{"dc3"}},
 	}
 
-	require.Equal(t, ACLServiceIdentities{
+	require.ElementsMatch(t, ACLServiceIdentities{
 		{ServiceName: "web", Datacenters: []string{"dc1", "dc2"}},
 		{ServiceName: "db", Datacenters: []string{"dc3"}},
 	}, identities.Deduplicate())

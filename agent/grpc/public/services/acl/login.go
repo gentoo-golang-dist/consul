@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/auth"
 	"github.com/hashicorp/consul/agent/grpc/public"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbacl"
 )
 
@@ -21,8 +20,8 @@ func (s *Server) Login(ctx context.Context, req *pbacl.LoginRequest) (*pbacl.Log
 	logger := s.Logger.Named("login").With("request_id", public.TraceID())
 	logger.Trace("request received")
 
-	if !s.ACLsEnabled() {
-		return nil, status.Error(codes.FailedPrecondition, acl.ErrDisabled.Error())
+	if err := s.requireACLsEnabled(logger); err != nil {
+		return nil, err
 	}
 
 	entMeta := acl.NewEnterpriseMetaWithPartition(req.Partition, req.Namespace)
@@ -32,32 +31,21 @@ func (s *Server) Login(ctx context.Context, req *pbacl.LoginRequest) (*pbacl.Log
 		return nil, status.Errorf(codes.Internal, err.Error())
 	}
 
-	// For private/internal gRPC handlers, protoc-gen-rpc-glue generates the
-	// requisite methods to satisfy the structs.RPCInfo interface using fields
-	// from the pbcommon package. This service is public, so we can't use those
-	// fields in our proto definition. Instead, we construct our RPCInfo manually.
-	var rpcInfo struct {
-		structs.WriteRequest      // Ensure RPCs are forwarded to the leader.
-		structs.DCSpecificRequest // Ensure RPCs are forwarded to the correct datacenter.
-	}
-	rpcInfo.Datacenter = req.Datacenter
-
+	// Forward request to leader in the correct datacenter.
 	var rsp *pbacl.LoginResponse
-	handled, err := s.ForwardRPC(&rpcInfo, func(conn *grpc.ClientConn) error {
-		logger.Trace("forwarding RPC")
+	handled, err := s.forwardWriteDC(req.Datacenter, func(conn *grpc.ClientConn) error {
 		var err error
 		rsp, err = pbacl.NewACLServiceClient(conn).Login(ctx, req)
 		return err
-	})
+	}, logger)
 	if handled || err != nil {
 		return rsp, err
 	}
 
 	// This is also validated by the TokenWriter, but doing it early saves any
 	// work done by the validator (e.g. roundtrip to the Kubernetes API server).
-	if !s.LocalTokensEnabled() {
-		logger.Warn("login attempt prevented because we're in a non-primary datacenter and token replication is disabled")
-		return nil, status.Error(codes.FailedPrecondition, "token replication is required for auth methods to function")
+	if err := s.requireLocalTokens(logger); err != nil {
+		return nil, err
 	}
 
 	authMethod, validator, err := s.LoadAuthMethod(req.AuthMethod, &entMeta)

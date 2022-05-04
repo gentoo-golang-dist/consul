@@ -2,12 +2,17 @@ syntax = "proto3";
 
 package acl;
 
+import "google/protobuf/empty.proto";
+
 option go_package = "github.com/hashicorp/consul/proto-public/pbacl";
 
 service ACLService {
   // Login exchanges the presented bearer token for a Consul ACL token using a
   // configured auth method.
   rpc Login(LoginRequest) returns (LoginResponse) {}
+
+  // Logout destroys the given ACL token once the caller is done with it.
+  rpc Logout(LogoutRequest) returns (google.protobuf.Empty) {}
 }
 
 message LoginRequest {
@@ -46,4 +51,12 @@ message LoginToken {
 
   // secret_id is a UUID presented as a credential by clients.
   string secret_id = 2;
+}
+
+message LogoutRequest {
+  // token is the ACL token's secret ID.
+  string token = 1;
+
+  // datacenter is the target datacenter in which the request will be processed.
+  string datacenter = 2;
 }
