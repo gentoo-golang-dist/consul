@@ -6,11 +6,14 @@ package state
 import (
 	"testing"
 
+	"github.com/hashicorp/consul/agent/structs"
+
+	"github.com/hashicorp/consul/proto/pbnamespace"
+
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/proto/pbpeering"
 )
@@ -1010,7 +1013,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 			Name: "ap1",
 			Services: []structs.ExportedService{
 				{
-					Name:      "*",
+					Name:      structs.WildcardSpecifier,
 					Namespace: "finance",
 					Consumers: []structs.ServiceConsumer{
 						{
@@ -1113,8 +1116,8 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 			Name: "ap1",
 			Services: []structs.ExportedService{
 				{
-					Name:      "*",
-					Namespace: "*",
+					Name:      structs.WildcardSpecifier,
+					Namespace: structs.WildcardSpecifier,
 					Consumers: []structs.ServiceConsumer{
 						{
 							PeerName: "my-peering",
@@ -1157,5 +1160,340 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Empty(t, exported)
+	})
+}
+
+func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
+	// the tests will:
+	// - setup peering, services, nodes and config entries in the state store
+	// - verify peered services result is populated correctly for different config entries
+	// - delete the config entry for exported service
+	// - verify peered services result is empty
+	s := NewStateStore(nil)
+
+	var lastIdx uint64
+
+	lastIdx++
+	peer1ap1 := &pbpeering.Peering{
+		Name:      "peer1",
+		Partition: "ap1",
+	}
+	require.NoError(t, s.PeeringWrite(lastIdx, peer1ap1))
+
+	lastIdx++
+	peer2ap1 := &pbpeering.Peering{
+		Name:      "peer2",
+		Partition: "ap2",
+	}
+	require.NoError(t, s.PeeringWrite(lastIdx, peer2ap1))
+
+	// peer3 is also in ap1 so that we can verify multiple peer exports later
+	lastIdx++
+	peer3ap1 := &pbpeering.Peering{
+		Name:      "peer3",
+		Partition: "ap1",
+	}
+	require.NoError(t, s.PeeringWrite(lastIdx, peer3ap1))
+
+	{
+		q := Query{Value: "peer1", EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition("ap1")}
+		_, p, err := s.PeeringRead(nil, q)
+		require.NoError(t, err)
+		require.NotNil(t, p)
+	}
+	{
+		q := Query{Value: "peer2", EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition("ap2")}
+		_, p, err := s.PeeringRead(nil, q)
+		require.NoError(t, err)
+		require.NotNil(t, p)
+	}
+
+	// create partitions
+	lastIdx++
+	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "ap1"}))
+	lastIdx++
+	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "ap2"}))
+
+	// create namespaces
+	lastIdx++
+	require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Name: "api", Partition: "ap1"}, true))
+	lastIdx++
+	require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Name: "db", Partition: "ap2"}, true))
+
+	// create a node for the ap1 partition
+	fooNode := &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "ap1"}
+	lastIdx++
+	require.NoError(t, s.EnsureNode(lastIdx, fooNode))
+
+	// create a node for the ap2 partition
+	barNode := &structs.Node{Node: "bar", Address: "127.0.0.1", Partition: "ap2"}
+	lastIdx++
+	require.NoError(t, s.EnsureNode(lastIdx, barNode))
+
+	// setup 'api' namespace with services called 'api' and 'web'
+	apiMeta := acl.NewEnterpriseMetaWithPartition("ap1", "api")
+	apiSvc := structs.NodeService{ID: "api", Service: "api", Port: 6000, EnterpriseMeta: apiMeta}
+	webSvc := structs.NodeService{ID: "web", Service: "web", Port: 6001, EnterpriseMeta: apiMeta}
+
+	lastIdx++
+	require.NoError(t, s.EnsureService(lastIdx, fooNode.Node, &apiSvc))
+	lastIdx++
+	require.NoError(t, s.EnsureService(lastIdx, fooNode.Node, &webSvc))
+
+	// setup 'db' namespace with services called 'mysql', 'redis' and 'mongo'
+	dbMeta := acl.NewEnterpriseMetaWithPartition("ap2", "db")
+	mysqlSvc := structs.NodeService{ID: "mysql", Service: "mysql", Port: 6002, EnterpriseMeta: dbMeta}
+	redisSvc := structs.NodeService{ID: "redis", Service: "redis", Port: 6003, EnterpriseMeta: dbMeta}
+	mongoSvc := structs.NodeService{ID: "mongo", Service: "mongo", Port: 6004, EnterpriseMeta: dbMeta}
+
+	lastIdx++
+	require.NoError(t, s.EnsureService(lastIdx, barNode.Node, &mysqlSvc))
+	lastIdx++
+	require.NoError(t, s.EnsureService(lastIdx, barNode.Node, &redisSvc))
+	lastIdx++
+	require.NoError(t, s.EnsureService(lastIdx, barNode.Node, &mongoSvc))
+
+	// add a service to the default namespace so that we can verify its export when using wildcards
+	defaultMeta := *structs.NodeEnterpriseMetaInPartition("ap1")
+	defaultSvc := structs.NodeService{ID: "default", Service: "default", Port: 6005, EnterpriseMeta: defaultMeta}
+	lastIdx++
+	require.NoError(t, s.EnsureService(lastIdx, fooNode.Node, &defaultSvc))
+
+	ws := memdb.NewWatchSet()
+
+	runStep(t, "no peered services", func(t *testing.T) {
+		idx, peers, err := s.PeeringsForService(ws, "web", apiMeta)
+		require.NoError(t, err)
+		require.Equal(t, uint64(0), idx) // index of the config entries table
+		require.Empty(t, peers)
+	})
+
+	runStep(t, "export service with exact names", func(t *testing.T) {
+		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
+		entry := &structs.ExportedServicesConfigEntry{
+			Name: "ap1-exports-exact",
+			Services: []structs.ExportedService{
+				{
+					Name:      "web",
+					Namespace: "api",
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer1",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: entryMeta,
+		}
+		lastIdx++
+		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
+		require.True(t, watchFired(ws))
+		ws = memdb.NewWatchSet()
+
+		// web should be exported to peer1
+		{
+			expect := []*pbpeering.Peering{
+				{
+					Name:      "peer1",
+					Partition: "ap1",
+				},
+			}
+			idx, got, err := s.PeeringsForService(ws, "web", apiMeta)
+			require.NoError(t, err)
+			require.Equal(t, lastIdx, idx)
+			require.Len(t, got, 1)
+			require.Equal(t, expect[0].Name, got[0].Name)
+			require.Equal(t, expect[0].Partition, got[0].Partition)
+		}
+
+		// api should not be exported
+		{
+			idx, got, err := s.PeeringsForService(ws, "api", apiMeta)
+			require.NoError(t, err)
+			require.Equal(t, lastIdx, idx)
+			require.Empty(t, got)
+		}
+		// cleanup the config entry
+		lastIdx++
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-exact", &entryMeta))
+	})
+
+	runStep(t, "config entry with wildcard service name and exact namespace", func(t *testing.T) {
+		// this should result in all services in the db namespace being exported to peer2
+		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap2")
+		entry := &structs.ExportedServicesConfigEntry{
+			Name: "ap2-exports-wildcard",
+			Services: []structs.ExportedService{
+				{
+					Name:      structs.WildcardSpecifier,
+					Namespace: "db",
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer2",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: entryMeta,
+		}
+		lastIdx++
+		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
+		require.True(t, watchFired(ws))
+		ws = memdb.NewWatchSet()
+
+		// all services in the db namespace should be exported to peer2
+		expect := []*pbpeering.Peering{
+			{
+				Name:      "peer2",
+				Partition: "ap2",
+			},
+		}
+		for _, svcName := range []string{"mysql", "redis", "mongo"} {
+			idx, got, err := s.PeeringsForService(ws, svcName, dbMeta)
+			require.NoError(t, err)
+			require.Equal(t, lastIdx, idx)
+			require.Len(t, got, 1)
+			require.Equal(t, expect[0].Name, got[0].Name)
+			require.Equal(t, expect[0].Partition, got[0].Partition)
+		}
+		// web should not be exported in ap2 -- this is an important test because we need to ensure that in the presence
+		// of a wildcard rule, we don't "leak" services to other peers. In order to prevent this from happening, the
+		// PeeringsForService must validate service names otherwise, any name will match the wildcard and return results.
+		{
+			tx := s.db.ReadTxn()
+			defer tx.Abort()
+			idx, got, err := s.PeeringsForService(ws, "web", dbMeta)
+			require.NoError(t, err)
+			// expect the max index of the services table in some form or another
+			require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
+			require.Empty(t, got)
+		}
+		// cleanup the config entry
+		lastIdx++
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap2-exports-wildcard", &entryMeta))
+	})
+	runStep(t, "config entry with wildcard service name and wildcard namespace", func(t *testing.T) {
+		// this should result in all services in all namespaces in ap1 being exported to peer1 and peer2
+		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
+		entry := &structs.ExportedServicesConfigEntry{
+			Name: "ap1-exports-all",
+			Services: []structs.ExportedService{
+				{
+					Name:      structs.WildcardSpecifier,
+					Namespace: structs.WildcardSpecifier,
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer1",
+						},
+						{
+							PeerName: "peer3",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: entryMeta,
+		}
+		lastIdx++
+		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
+
+		// all services in all namespaces in ap1 partition should be exported to peer1 and peer2
+		expect := []*pbpeering.Peering{
+			{
+				Name:      "peer1",
+				Partition: "ap1",
+			},
+			{
+				Name:      "peer3",
+				Partition: "ap1",
+			},
+		}
+		for _, svc := range []struct {
+			name string
+			meta acl.EnterpriseMeta
+		}{
+			{"web", apiMeta},
+			{"api", apiMeta},
+			{"default", defaultMeta},
+		} {
+			idx, got, err := s.PeeringsForService(ws, svc.name, svc.meta)
+			require.NoError(t, err)
+			require.Equal(t, lastIdx, idx)
+			require.Len(t, got, 2)
+			require.Equal(t, expect[0].Name, got[0].Name)
+			require.Equal(t, expect[0].Partition, got[0].Partition)
+			require.Equal(t, expect[1].Name, got[1].Name)
+			require.Equal(t, expect[1].Partition, got[1].Partition)
+		}
+		// cleanup the config entry
+		lastIdx++
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-all", &entryMeta))
+	})
+	runStep(t, "deleting the service clears results", func(t *testing.T) {
+		lastIdx++
+		require.NoError(t, s.DeleteService(lastIdx, barNode.Node, "mysql", &dbMeta, ""))
+		idx, peers, err := s.PeeringsForService(ws, "mysql", dbMeta)
+		require.NoError(t, err)
+		tx := s.db.ReadTxn()
+		defer tx.Abort()
+		// expect the max index of the config entries table
+		require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
+		require.Empty(t, peers)
+	})
+	runStep(t, "deleting the config entry clears results", func(t *testing.T) {
+		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
+		entry := &structs.ExportedServicesConfigEntry{
+			Name: "ap1-exports-all",
+			Services: []structs.ExportedService{
+				{
+					Name:      structs.WildcardSpecifier,
+					Namespace: structs.WildcardSpecifier,
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer1",
+						},
+						{
+							PeerName: "peer3",
+						},
+					},
+				},
+			},
+			EnterpriseMeta: entryMeta,
+		}
+		lastIdx++
+		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
+
+		// verify exports
+		expect := []*pbpeering.Peering{
+			{
+				Name:      "peer1",
+				Partition: "ap1",
+			},
+			{
+				Name:      "peer3",
+				Partition: "ap1",
+			},
+		}
+		{
+			idx, got, err := s.PeeringsForService(ws, "api", apiMeta)
+			require.NoError(t, err)
+			require.Equal(t, lastIdx, idx)
+			require.Len(t, got, 2)
+			require.Equal(t, expect[0].Name, got[0].Name)
+			require.Equal(t, expect[0].Partition, got[0].Partition)
+			require.Equal(t, expect[1].Name, got[1].Name)
+			require.Equal(t, expect[1].Partition, got[1].Partition)
+		}
+
+		// delete the config entry
+		lastIdx++
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-all", &entryMeta))
+
+		// verify that the exports are gone
+		{
+			idx, got, err := s.PeeringsForService(ws, "api", apiMeta)
+			require.NoError(t, err)
+			require.Equal(t, lastIdx, idx)
+			require.Empty(t, got)
+		}
 	})
 }
