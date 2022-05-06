@@ -15,7 +15,12 @@ import (
 	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/cache"
+	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
 	"github.com/hashicorp/consul/agent/xds/serverlessplugin"
 	"github.com/hashicorp/consul/agent/xds/xdscommon"
@@ -23,10 +28,45 @@ import (
 )
 
 func TestServerlessPluginFromSnapshot(t *testing.T) {
+	serviceDefaults := &structs.ServiceConfigEntry{
+		Kind:     structs.ServiceDefaults,
+		Name:     "db",
+		Protocol: "http",
+		Meta: map[string]string{
+			"serverless.consul.hashicorp.com/v1alpha1/lambda/enabled":             "true",
+			"serverless.consul.hashicorp.com/v1alpha1/lambda/arn":                 "lambda-arn",
+			"serverless.consul.hashicorp.com/v1alpha1/lambda/payload-passthrough": "true",
+			"serverless.consul.hashicorp.com/v1alpha1/lambda/region":              "us-east-1",
+		},
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "zip",
+			Namespace: "bar",
+		},
+	}
+	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
+		DestinationName:      "db",
+		DestinationNamespace: "bar",
+		DestinationPartition: "zip",
+		LocalBindPort:        9191,
+	})
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, serviceDefaults)
 	tests := []struct {
 		name   string
 		create func(t testinf.T) *proxycfg.ConfigSnapshot
 	}{
+		{
+			name: "lambda-connect-proxy",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []cache.UpdateEvent{
+					{
+						CorrelationID: "discovery-chain:" + dbUID.String(),
+						Result: &structs.DiscoveryChainResponse{
+							Chain: dbChain,
+						},
+					},
+				})
+			},
+		},
 		{
 			name: "lambda-terminating-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {

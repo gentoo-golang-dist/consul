@@ -8,7 +8,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/cache"
+	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 )
 
@@ -74,6 +79,74 @@ func TestMakePluginConfiguration_TerminatingGateway(t *testing.T) {
 			"db-part/default/db":  dbService,
 			"cache":               cacheService,
 			"default/api-ns/api":  apiService,
+		},
+	}
+
+	require.Equal(t, expected, MakePluginConfiguration(snap))
+}
+
+func TestMakePluginConfiguration_ConnectProxy(t *testing.T) {
+	dbService := api.CompoundServiceName{
+		Name:      "db",
+		Partition: "zip",
+		Namespace: "bar",
+	}
+	cacheService := api.CompoundServiceName{
+		Name:      "cache",
+		Partition: "zap",
+		Namespace: "foo",
+	}
+
+	lambdaMeta := map[string]string{
+		"serverless.consul.hashicorp.com/v1alpha1/lambda/enabled":             "true",
+		"serverless.consul.hashicorp.com/v1alpha1/lambda/arn":                 "lambda-arn",
+		"serverless.consul.hashicorp.com/v1alpha1/lambda/payload-passthrough": "true",
+		"serverless.consul.hashicorp.com/v1alpha1/lambda/region":              "us-east-1",
+	}
+	serviceDefaults := &structs.ServiceConfigEntry{
+		Kind:     structs.ServiceDefaults,
+		Name:     "db",
+		Protocol: "http",
+		Meta:     lambdaMeta,
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "zip",
+			Namespace: "bar",
+		},
+	}
+	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
+		DestinationName:      "db",
+		DestinationNamespace: "bar",
+		DestinationPartition: "zip",
+		LocalBindPort:        9191,
+	})
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, serviceDefaults)
+
+	snap := proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []cache.UpdateEvent{
+		{
+			CorrelationID: "discovery-chain:" + dbUID.String(),
+			Result: &structs.DiscoveryChainResponse{
+				Chain: dbChain,
+			},
+		},
+	})
+	expected := PluginConfiguration{
+		Kind: api.ServiceKindConnectProxy,
+		ServiceConfigs: map[api.CompoundServiceName]ServiceConfig{
+			dbService: {
+				Kind: api.ServiceKindConnectProxy,
+				Meta: lambdaMeta,
+			},
+			cacheService: {
+				Kind: api.ServiceKindConnectProxy,
+			},
+		},
+		SNIToServiceName: map[string]api.CompoundServiceName{
+			"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":    dbService,
+			"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": cacheService,
+		},
+		EnvoyIDToServiceName: map[string]api.CompoundServiceName{
+			"zip/bar/db":    dbService,
+			"zap/foo/cache": cacheService,
 		},
 	}
 
