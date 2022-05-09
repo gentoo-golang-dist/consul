@@ -20,8 +20,8 @@ import (
 const retryTimeout = 20 * time.Second
 const retryFrequency = 500 * time.Millisecond
 
-// Test health check GRPC call using Current Servers and Latest GA Clients
-func TestCurrentServersWithLatestGAClients(t *testing.T) {
+// Test health check GRPC call using Target Servers and Latest GA Clients
+func TestTargetServersWithLatestGAClients(t *testing.T) {
 	numServers := 3
 	cluster, err := serversCluster(t, numServers, *targetImage)
 	require.NoError(t, err)
@@ -72,6 +72,7 @@ func TestCurrentServersWithLatestGAClients(t *testing.T) {
 
 // Test health check GRPC call using Mixed (majority latest) Servers and Latest GA Clients
 func TestMixedServersMajorityLatestGAClient(t *testing.T) {
+	t.Parallel()
 	var configs []node.Config
 	configs = append(configs,
 		node.Config{
@@ -141,8 +142,8 @@ func TestMixedServersMajorityLatestGAClient(t *testing.T) {
 	}
 }
 
-// Test health check GRPC call using Mixed (majority current) Servers and Latest GA Clients
-func TestMixedServersMajorityCurrentGAClient(t *testing.T) {
+// Test health check GRPC call using Mixed (majority target) Servers and Latest GA Clients
+func TestMixedServersMajorityTargetGAClient(t *testing.T) {
 	var configs []node.Config
 	for i := 0; i < 2; i++ {
 		configs = append(configs,
