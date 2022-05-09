@@ -917,7 +917,7 @@ jobs:
           environment:
             <<: *ENVIRONMENT
       - run: *install-gotestsum
-      - run: docker build -t consul:local -f ./build-support/docker/Consul-Dev.dockerfile .
+      - run: docker build -t hashicorp/consul-enterprise:local -f ./build-support/docker/Consul-Dev.dockerfile .
       - run:
           name: Compatibility Integration Tests
           command: |
@@ -928,7 +928,7 @@ jobs:
             mkdir -p /tmp/test-results/
             docker run consul:local consul version
             cd ./test/integration/consul-container
-            gotestsum -- -timeout=30m ./$subtests_pipe_sepr --tags "${GOTAGS}" --target-version local --latest-version latest
+            gotestsum -- -timeout=30m ./$subtests_pipe_sepr --tags "${GOTAGS}" --target-version local --latest-version 1.11-ent
             ls -lrt
           environment:
             # this is needed because of incompatibility between RYUK container and circleci
@@ -937,7 +937,7 @@ jobs:
             COMPOSE_INTERACTIVE_NO_CLI: 1
             # tput complains if this isn't set to something.
             TERM: ansi
-            GOTAGS: "" #GO TAGS for enterprise integration tests
+            GOTAGS: "consulent" #GO TAGS for enterprise integration tests
       - store_artifacts:
           path: ./test/integration/consul-container/upgrade/workdir/logs
           destination: container-logs
