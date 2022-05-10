@@ -44,7 +44,7 @@ func TestServer_Enterprise_JoinLAN_Partitions_Flood(t *testing.T) {
 		foo1 = topology.PartitionClients["foo"][0]
 	)
 
-	runStep(t, "make sure the serf joins have finished", func(t *testing.T) {
+	testutil.RunStep(t, "make sure the serf joins have finished", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			// basic canonical memberships
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 1, 1)
@@ -58,26 +58,26 @@ func TestServer_Enterprise_JoinLAN_Partitions_Flood(t *testing.T) {
 		})
 	})
 
-	runStep(t, "wait until first server is wired for partition gossip", func(t *testing.T) {
+	testutil.RunStep(t, "wait until first server is wired for partition gossip", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			require.Len(r, s1.gossipPartitions.ListSerfPartitions(), 2)
 		})
 	})
 
-	runStep(t, "lan join new server", func(t *testing.T) {
+	testutil.RunStep(t, "lan join new server", func(t *testing.T) {
 		// Do just a LAN join for the new server and make sure it
 		// gets flood joined to the foo partition.
 		joinLAN(t, s2, s1)
 		waitForLeaderEstablishment(t, s1, s2)
 	})
 
-	runStep(t, "wait until new server is wired for partition gossip", func(t *testing.T) {
+	testutil.RunStep(t, "wait until new server is wired for partition gossip", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			require.Len(r, s2.gossipPartitions.ListSerfPartitions(), 2)
 		})
 	})
 
-	runStep(t, "verify the flood worked", func(t *testing.T) {
+	testutil.RunStep(t, "verify the flood worked", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			// basic canonical memberships
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 2, 2)
@@ -142,7 +142,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 		addrBeta1               = joinAddrLAN(beta1)
 	)
 
-	runStep(t, "make sure the serf joins have finished", func(t *testing.T) {
+	testutil.RunStep(t, "make sure the serf joins have finished", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			// basic canonical memberships
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 2, 2)
@@ -207,7 +207,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 		})
 	})
 
-	runStep(t, "crossing default and non-default partitions in a join fails", func(t *testing.T) {
+	testutil.RunStep(t, "crossing default and non-default partitions in a join fails", func(t *testing.T) {
 		_, err := default1.JoinLAN([]string{addrFoo1}, &acl.EnterpriseMeta{Partition: "foo"})
 		testutil.RequireErrorContains(t, err, `target partition "foo" must match client agent partition "default"`)
 
@@ -215,7 +215,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 		testutil.RequireErrorContains(t, err, `Failed to join`)
 	})
 
-	runStep(t, "crossing different non-default partitions in a join fails", func(t *testing.T) {
+	testutil.RunStep(t, "crossing different non-default partitions in a join fails", func(t *testing.T) {
 		_, err := bar1.JoinLAN([]string{addrFoo1}, &acl.EnterpriseMeta{Partition: "bar"})
 		testutil.RequireErrorContains(t, err, `Failed to join`)
 
@@ -223,7 +223,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 		testutil.RequireErrorContains(t, err, `target partition "default" must match client agent partition "bar"`)
 	})
 
-	runStep(t, "crossing different segments in a join fails", func(t *testing.T) {
+	testutil.RunStep(t, "crossing different segments in a join fails", func(t *testing.T) {
 		_, err := alpha1.JoinLAN([]string{addrBeta1}, nil)
 		// The representation of the server present in one segment is trying to
 		// get merged into another segment during a bad push/pull.
@@ -231,7 +231,7 @@ func TestServer_Enterprise_JoinLAN_CrossingSegmentsOrPartitionsIsInvalid(t *test
 			`Server member 'server1' part of wrong segment 'beta', there must be a bad cross-segment client join happening`)
 	})
 
-	runStep(t, "crossing partitions and segments in a join fails", func(t *testing.T) {
+	testutil.RunStep(t, "crossing partitions and segments in a join fails", func(t *testing.T) {
 		// partition -> segment
 		_, err := foo1.JoinLAN([]string{addrBeta1}, &acl.EnterpriseMeta{Partition: "foo"})
 		testutil.RequireErrorContains(t, err, `Failed to join`)
@@ -358,7 +358,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		nodeClientBeta2    = "default/" + beta2.config.NodeName
 	)
 
-	runStep(t, "make sure the serf joins have finished", func(t *testing.T) {
+	testutil.RunStep(t, "make sure the serf joins have finished", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			// basic canonical memberships
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 5, 5)
@@ -554,7 +554,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		})
 	})
 
-	runStep(t, "leave one of each kind of client", func(t *testing.T) {
+	testutil.RunStep(t, "leave one of each kind of client", func(t *testing.T) {
 		assert.NoError(t, default2.Leave())
 		assert.NoError(t, foo2.Leave())
 		assert.NoError(t, bar2.Leave())
@@ -562,7 +562,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		assert.NoError(t, beta2.Leave())
 	})
 
-	runStep(t, "shutdown the left clients", func(t *testing.T) {
+	testutil.RunStep(t, "shutdown the left clients", func(t *testing.T) {
 		assert.NoError(t, default2.Shutdown())
 		assert.NoError(t, foo2.Shutdown())
 		assert.NoError(t, bar2.Shutdown())
@@ -570,7 +570,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		assert.NoError(t, beta2.Shutdown())
 	})
 
-	runStep(t, "make sure the serf client leaves have finished", func(t *testing.T) {
+	testutil.RunStep(t, "make sure the serf client leaves have finished", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			// basic canonical memberships
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 5, 4)
@@ -647,12 +647,12 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		})
 	})
 
-	runStep(t, "leave and shutdown a server", func(t *testing.T) {
+	testutil.RunStep(t, "leave and shutdown a server", func(t *testing.T) {
 		assert.NoError(t, s3.Leave())
 		assert.NoError(t, s3.Shutdown())
 	})
 
-	runStep(t, "make sure the serf server leave has finished", func(t *testing.T) {
+	testutil.RunStep(t, "make sure the serf server leave has finished", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			// basic canonical memberships
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 5, 3)
@@ -719,7 +719,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		})
 	})
 
-	runStep(t, "shutdown all clients", func(t *testing.T) {
+	testutil.RunStep(t, "shutdown all clients", func(t *testing.T) {
 		assert.NoError(t, default1.Shutdown())
 		assert.NoError(t, foo1.Shutdown())
 		assert.NoError(t, bar1.Shutdown())
@@ -727,7 +727,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		assert.NoError(t, beta1.Shutdown())
 	})
 
-	runStep(t, "use a server to force leave prune everything serially", func(t *testing.T) {
+	testutil.RunStep(t, "use a server to force leave prune everything serially", func(t *testing.T) {
 		assert.NoError(t, s1.RemoveFailedNode(default1.config.NodeName, true, default1.AgentEnterpriseMeta()))
 		assert.NoError(t, s1.RemoveFailedNode(foo1.config.NodeName, true, foo1.AgentEnterpriseMeta()))
 		assert.NoError(t, s1.RemoveFailedNode(bar1.config.NodeName, true, bar1.AgentEnterpriseMeta()))
@@ -735,7 +735,7 @@ func TestServer_Enterprise_JoinLAN_then_Leave_PartitionsAndSegments(t *testing.T
 		assert.NoError(t, s1.RemoveFailedNode(beta1.config.NodeName, true, beta1.AgentEnterpriseMeta()))
 	})
 
-	runStep(t, "make sure the serf clients are left and pruned", func(t *testing.T) {
+	testutil.RunStep(t, "make sure the serf clients are left and pruned", func(t *testing.T) {
 		retry.Run(t, func(r *retry.R) {
 			requireSerfMembersCount(r, s1.LANMembersInAgentPartition(), 4, 2)
 			requireSerfMembersCount(r, s2.LANMembersInAgentPartition(), 4, 2)

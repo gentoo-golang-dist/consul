@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,7 +25,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 
 	entries := c.ConfigEntries()
 
-	runStep(t, "set and get", func(t *testing.T) {
+	testutil.RunStep(t, "set and get", func(t *testing.T) {
 		exports := &ExportedServicesConfigEntry{
 			Name: defaultPartition,
 			Meta: map[string]string{
@@ -52,7 +53,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 		require.Equal(t, exports, result)
 	})
 
-	runStep(t, "update", func(t *testing.T) {
+	testutil.RunStep(t, "update", func(t *testing.T) {
 		updated := &ExportedServicesConfigEntry{
 			Name: defaultPartition,
 			Services: []ExportedService{
@@ -92,7 +93,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 		require.Equal(t, updated, result)
 	})
 
-	runStep(t, "list", func(t *testing.T) {
+	testutil.RunStep(t, "list", func(t *testing.T) {
 		entries, qm, err := entries.List(ExportedServices, nil)
 		require.NoError(t, err)
 		require.NotNil(t, qm)
@@ -100,7 +101,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 		require.Len(t, entries, 1)
 	})
 
-	runStep(t, "delete", func(t *testing.T) {
+	testutil.RunStep(t, "delete", func(t *testing.T) {
 		wm, err := entries.Delete(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, wm)

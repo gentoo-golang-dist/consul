@@ -905,7 +905,7 @@ func TestNamespaceRPC_CRUD_Namespace_Authz(t *testing.T) {
 
 	testrpc.WaitForLeader(t, s1.RPC, "dc1")
 
-	runStep(t, "create partitions with stuff", func(t *testing.T) {
+	testutil.RunStep(t, "create partitions with stuff", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 		for _, name := range []string{"part1", "part2"} {
 			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
@@ -1524,7 +1524,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		return r.ID
 	}
 
-	runStep(t, "create partitions with stuff", func(t *testing.T) {
+	testutil.RunStep(t, "create partitions with stuff", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 		for _, name := range []string{"part1", "part2"} {
 			_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
@@ -1552,7 +1552,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		createPartitionedRole(t, "part1", "default", "node-read-some", []string{policyIDPart1ReadNode})
 	})
 
-	runStep(t, "create and mark a partition as deleted", func(t *testing.T) {
+	testutil.RunStep(t, "create and mark a partition as deleted", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
@@ -2227,7 +2227,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 	})
 
 	t.Run("Try to update a marked-as-deleted namespace", func(t *testing.T) {
-		runStep(t, "create a namespace", func(t *testing.T) {
+		testutil.RunStep(t, "create a namespace", func(t *testing.T) {
 			var out pbnamespace.Namespace
 			args := pbnamespace.NamespaceWriteRequest{
 				Namespace: &pbnamespace.Namespace{
@@ -2239,7 +2239,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			err := msgpackrpc.CallWithCodec(codec, "Namespace.Write", &args, &out)
 			require.NoError(t, err)
 		})
-		runStep(t, "mark the namespace as deleted", func(t *testing.T) {
+		testutil.RunStep(t, "mark the namespace as deleted", func(t *testing.T) {
 			var out struct{}
 			args := pbnamespace.NamespaceDeleteRequest{
 				Name:             "deleted",
@@ -2249,7 +2249,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 			err := msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &args, &out)
 			require.NoError(t, err)
 		})
-		runStep(t, "update that namespace", func(t *testing.T) {
+		testutil.RunStep(t, "update that namespace", func(t *testing.T) {
 			var out pbnamespace.Namespace
 			args := pbnamespace.NamespaceWriteRequest{
 				Namespace: &pbnamespace.Namespace{
@@ -2327,7 +2327,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 	// inject some namespaces that we can read back
 	insertTestNamespaces(t, s1, "")
 
-	runStep(t, "create one retained partition", func(t *testing.T) {
+	testutil.RunStep(t, "create one retained partition", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
@@ -2343,7 +2343,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 		insertTestNamespaces(t, s1, "part1")
 	})
 
-	runStep(t, "create and mark a partition as deleted", func(t *testing.T) {
+	testutil.RunStep(t, "create and mark a partition as deleted", func(t *testing.T) {
 		partitionClient := testPartitionClient(t, s1)
 
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
@@ -2447,7 +2447,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 
 		require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, "dc1", "foo"+suffix, nil))
 
-		runStep(t, "the first time", func(t *testing.T) {
+		testutil.RunStep(t, "the first time", func(t *testing.T) {
 			var out struct{}
 			args := pbnamespace.NamespaceDeleteRequest{
 				Name:             "foo" + suffix,
@@ -2461,7 +2461,7 @@ func TestNamespaceRPC_Delete(t *testing.T) {
 			require.NoError(t, err)
 			require.False(t, ns.IsActive())
 		})
-		runStep(t, "again", func(t *testing.T) {
+		testutil.RunStep(t, "again", func(t *testing.T) {
 			var out struct{}
 			args := pbnamespace.NamespaceDeleteRequest{
 				Name:             "foo" + suffix,

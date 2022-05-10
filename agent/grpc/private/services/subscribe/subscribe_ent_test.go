@@ -11,6 +11,7 @@ import (
 	"github.com/golang/protobuf/ptypes/duration"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/prototest"
+	"github.com/hashicorp/consul/sdk/testutil"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
@@ -31,7 +32,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 	ids := newCounter()
 
 	var req *structs.RegisterRequest
-	runStep(t, "register some services", func(t *testing.T) {
+	testutil.RunStep(t, "register some services", func(t *testing.T) {
 		err := backend.store.NamespaceWrite(ids.Next("ns1"), &pbnamespace.Namespace{Name: "ns1"}, false)
 		require.NoError(t, err)
 		err = backend.store.NamespaceWrite(ids.Next("ns2"), &pbnamespace.Namespace{Name: "ns2"}, false)
@@ -90,7 +91,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 	chEvents := make(chan eventOrError, 0)
 	var snapshotEvents []*pbsubscribe.Event
 
-	runStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {
+	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {
 		streamClient := pbsubscribe.NewStateChangeSubscriptionClient(conn)
 		streamHandle, err := streamClient.Subscribe(ctx, &pbsubscribe.SubscribeRequest{
 			Topic:     pbsubscribe.Topic_ServiceHealth,
@@ -105,7 +106,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 		}
 	})
 
-	runStep(t, "receive the initial snapshot of events", func(t *testing.T) {
+	testutil.RunStep(t, "receive the initial snapshot of events", func(t *testing.T) {
 		expected := []*pbsubscribe.Event{
 			{
 				Index: ids.For("reg3"),
@@ -187,7 +188,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 		prototest.AssertDeepEqual(t, expected, snapshotEvents)
 	})
 
-	runStep(t, "update the registration by adding a check", func(t *testing.T) {
+	testutil.RunStep(t, "update the registration by adding a check", func(t *testing.T) {
 		req.Check = &structs.HealthCheck{
 			Node:        "node2",
 			CheckID:     "check1",

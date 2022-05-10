@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/sdk/testutil"
 
 	"github.com/hashicorp/consul/proto/pbnamespace"
 
@@ -922,14 +923,14 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 
 	ws := memdb.NewWatchSet()
 
-	runStep(t, "no exported services", func(t *testing.T) {
+	testutil.RunStep(t, "no exported services", func(t *testing.T) {
 		idx, exported, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Empty(t, exported)
 	})
 
-	runStep(t, "config entry with exact service names", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with exact service names", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "ap1"}))
 
@@ -992,7 +993,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 	financeMeta := acl.NewEnterpriseMetaWithPartition("ap1", "finance")
 	apiMeta := acl.NewEnterpriseMetaWithPartition("ap1", "api")
 
-	runStep(t, "config entry with wildcard service name picks up service in namespace", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with wildcard service name picks up service in namespace", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "ap1"}))
 
@@ -1043,7 +1044,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.Equal(t, expect, got)
 	})
 
-	runStep(t, "config entry with wildcard service names picks up new registrations", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with wildcard service names picks up new registrations", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{ID: "payments", Service: "payments", Port: 5000, EnterpriseMeta: financeMeta}))
 
@@ -1080,7 +1081,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.ElementsMatch(t, expect, got)
 	})
 
-	runStep(t, "config entry with wildcard service names picks up service deletions", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with wildcard service names picks up service deletions", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.DeleteService(lastIdx, "foo", "billing", &financeMeta, ""))
 
@@ -1103,7 +1104,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.ElementsMatch(t, expect, got)
 	})
 
-	runStep(t, "config entry with wildcard namespaces discovers across all namespaces", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with wildcard namespaces discovers across all namespaces", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{Node: "foo", Address: "127.0.0.1", Partition: "ap1"}))
 
@@ -1154,7 +1155,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.ElementsMatch(t, expect, got)
 	})
 
-	runStep(t, "deleting the config entry clears exported services", func(t *testing.T) {
+	testutil.RunStep(t, "deleting the config entry clears exported services", func(t *testing.T) {
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", structs.NodeEnterpriseMetaInPartition("ap1")))
 		idx, exported, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
@@ -1261,14 +1262,14 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 
 	ws := memdb.NewWatchSet()
 
-	runStep(t, "no peered services", func(t *testing.T) {
+	testutil.RunStep(t, "no peered services", func(t *testing.T) {
 		idx, peers, err := s.PeeringsForService(ws, "web", apiMeta)
 		require.NoError(t, err)
 		require.Equal(t, uint64(0), idx) // index of the config entries table
 		require.Empty(t, peers)
 	})
 
-	runStep(t, "export service with exact names", func(t *testing.T) {
+	testutil.RunStep(t, "export service with exact names", func(t *testing.T) {
 		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1-exports-exact",
@@ -1318,7 +1319,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-exact", &entryMeta))
 	})
 
-	runStep(t, "config entry with wildcard service name and exact namespace", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with wildcard service name and exact namespace", func(t *testing.T) {
 		// this should result in all services in the db namespace being exported to peer2
 		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap2")
 		entry := &structs.ExportedServicesConfigEntry{
@@ -1372,7 +1373,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap2-exports-wildcard", &entryMeta))
 	})
-	runStep(t, "config entry with wildcard service name and wildcard namespace", func(t *testing.T) {
+	testutil.RunStep(t, "config entry with wildcard service name and wildcard namespace", func(t *testing.T) {
 		// this should result in all services in all namespaces in ap1 being exported to peer1 and peer2
 		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
 		entry := &structs.ExportedServicesConfigEntry{
@@ -1428,7 +1429,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-all", &entryMeta))
 	})
-	runStep(t, "deleting the service clears results", func(t *testing.T) {
+	testutil.RunStep(t, "deleting the service clears results", func(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.DeleteService(lastIdx, barNode.Node, "mysql", &dbMeta, ""))
 		idx, peers, err := s.PeeringsForService(ws, "mysql", dbMeta)
@@ -1439,7 +1440,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
 		require.Empty(t, peers)
 	})
-	runStep(t, "deleting the config entry clears results", func(t *testing.T) {
+	testutil.RunStep(t, "deleting the config entry clears results", func(t *testing.T) {
 		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1-exports-all",

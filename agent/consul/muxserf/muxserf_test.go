@@ -56,24 +56,24 @@ func TestSerf_Join_withMux(t *testing.T) {
 	fooS2, err := serf.Create(fooConf2)
 	require.NoError(t, err)
 
-	runStep(t, "join default pool together", func(t *testing.T) {
+	testutil.RunStep(t, "join default pool together", func(t *testing.T) {
 		num, err := serfJoin(t, defaultS2, muxConf.Name, muxAddr)
 		require.NoError(t, err)
 		require.Equal(t, 1, num)
 	})
 
-	runStep(t, "join foo pool together", func(t *testing.T) {
+	testutil.RunStep(t, "join foo pool together", func(t *testing.T) {
 		num, err := serfJoin(t, fooS2, muxConf.Name, muxAddr)
 		require.NoError(t, err)
 		require.Equal(t, 1, num)
 	})
 
-	runStep(t, "check the default pool hosts", func(t *testing.T) {
+	testutil.RunStep(t, "check the default pool hosts", func(t *testing.T) {
 		require.Len(t, defaultS1.Members(), 2)
 		require.Len(t, defaultS2.Members(), 2)
 	})
 
-	runStep(t, "check the foo pool hosts", func(t *testing.T) {
+	testutil.RunStep(t, "check the foo pool hosts", func(t *testing.T) {
 		require.Len(t, fooS1.Members(), 2)
 		require.Len(t, fooS2.Members(), 2)
 	})
@@ -269,11 +269,4 @@ func testNodeName(t *testing.T, name string) string {
 		return suffix
 	}
 	return name + "--" + suffix
-}
-
-func runStep(t *testing.T, name string, fn func(t *testing.T)) {
-	t.Helper()
-	if !t.Run(name, fn) {
-		t.FailNow()
-	}
 }

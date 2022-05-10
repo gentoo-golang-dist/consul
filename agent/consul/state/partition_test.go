@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 func insertTestPartitions(t *testing.T, s *Store) {
@@ -109,7 +110,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 	lastIdx++
 	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: pbpartition.DefaultName}))
 
-	runStep(t, "inserts fire read watch", func(t *testing.T) {
+	testutil.RunStep(t, "inserts fire read watch", func(t *testing.T) {
 		// set up a watch
 		ws := memdb.NewWatchSet()
 
@@ -133,7 +134,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 		require.Empty(t, partition.Description)
 	})
 
-	runStep(t, "updates fire read watch", func(t *testing.T) {
+	testutil.RunStep(t, "updates fire read watch", func(t *testing.T) {
 		// set up a watch
 		ws := memdb.NewWatchSet()
 
@@ -163,7 +164,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 		require.Equal(t, "blah", partition.Description)
 	})
 
-	runStep(t, "deletes fire read watch", func(t *testing.T) {
+	testutil.RunStep(t, "deletes fire read watch", func(t *testing.T) {
 		// set up a watch
 		ws := memdb.NewWatchSet()
 
@@ -299,7 +300,7 @@ func testStateStore_Partition_List_Watches(
 	lastIdx++
 	require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: pbpartition.DefaultName}))
 
-	runStep(t, "inserts fire list watch", func(t *testing.T) {
+	testutil.RunStep(t, "inserts fire list watch", func(t *testing.T) {
 		// set up a watch
 		ws := memdb.NewWatchSet()
 
@@ -329,7 +330,7 @@ func testStateStore_Partition_List_Watches(
 		}
 	})
 
-	runStep(t, "updates fire list watch", func(t *testing.T) {
+	testutil.RunStep(t, "updates fire list watch", func(t *testing.T) {
 		// set up a watch
 		ws := memdb.NewWatchSet()
 
@@ -363,7 +364,7 @@ func testStateStore_Partition_List_Watches(
 		}
 	})
 
-	runStep(t, "deletes fire list watch", func(t *testing.T) {
+	testutil.RunStep(t, "deletes fire list watch", func(t *testing.T) {
 		// set up a watch
 		ws := memdb.NewWatchSet()
 

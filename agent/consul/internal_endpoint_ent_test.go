@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
@@ -633,7 +634,7 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly_Partitions(t *testin
 	// Start one segmented client and one partition client.
 	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1, true)
 
-	runStep(t, "try request with LocalOnly set to true", func(t *testing.T) {
+	testutil.RunStep(t, "try request with LocalOnly set to true", func(t *testing.T) {
 		var out structs.KeyringResponses
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
 			Operation: structs.KeyringList,
@@ -647,7 +648,7 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly_Partitions(t *testin
 		}, stringifyKeyringResponses(out))
 	})
 
-	runStep(t, "try same request again but with LocalOnly set to false", func(t *testing.T) {
+	testutil.RunStep(t, "try same request again but with LocalOnly set to false", func(t *testing.T) {
 		var out structs.KeyringResponses
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
 			Operation: structs.KeyringList,
@@ -692,7 +693,7 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly_SegmentsAndWAN(t *te
 	// Try to join
 	joinWAN(t, s2, s1)
 
-	runStep(t, "try request with LocalOnly set to true", func(t *testing.T) {
+	testutil.RunStep(t, "try request with LocalOnly set to true", func(t *testing.T) {
 		var out structs.KeyringResponses
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
 			Operation: structs.KeyringList,
@@ -705,7 +706,7 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly_SegmentsAndWAN(t *te
 		}, stringifyKeyringResponses(out))
 	})
 
-	runStep(t, "try same request again but with LocalOnly set to false", func(t *testing.T) {
+	testutil.RunStep(t, "try same request again but with LocalOnly set to false", func(t *testing.T) {
 		var out structs.KeyringResponses
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.KeyringOperation", &structs.KeyringRequest{
 			Operation: structs.KeyringList,

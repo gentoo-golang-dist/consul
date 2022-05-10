@@ -1350,7 +1350,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		require.Len(r, parts, 3)
 	})
 
-	runStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
+	testutil.RunStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
 		// sign a JWT token
 		now := time.Now()
 		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
@@ -1429,7 +1429,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		}
 	})
 
-	runStep(t, "good JWT", func(t *testing.T) {
+	testutil.RunStep(t, "good JWT", func(t *testing.T) {
 		// sign a JWT token
 		now := time.Now()
 		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
@@ -1606,7 +1606,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	runStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
+	testutil.RunStep(t, "JWT that doesn't match the agent config partition should fail", func(t *testing.T) {
 		// sign a JWT token
 		now := time.Now()
 		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
@@ -1685,7 +1685,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 		}
 	})
 
-	runStep(t, "good JWT", func(t *testing.T) {
+	testutil.RunStep(t, "good JWT", func(t *testing.T) {
 		// sign a JWT token
 		now := time.Now()
 		token, err := oidcauthtest.SignJWT(priv, jwt.Claims{
@@ -1874,11 +1874,4 @@ func TestAgent_AutoEncrypt_Partitioned(t *testing.T) {
 	require.Empty(t, x509Cert.Subject.CommonName)
 	require.Len(t, x509Cert.URIs, 1)
 	require.Equal(t, id.URI(), x509Cert.URIs[0])
-}
-
-func runStep(t *testing.T, name string, fn func(t *testing.T)) {
-	t.Helper()
-	if !t.Run(name, fn) {
-		t.FailNow()
-	}
 }

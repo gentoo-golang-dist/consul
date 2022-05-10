@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 )
 
@@ -111,7 +112,7 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 
 	partitionClient := pbpartition.NewPartitionServiceClient(conn)
 
-	runStep(t, "forward a write", func(t *testing.T) {
+	testutil.RunStep(t, "forward a write", func(t *testing.T) {
 		// Do the grpc Write call to server2
 		req := pbpartition.PartitionWriteRequest{
 			Partition: &pbpartition.Partition{
@@ -130,7 +131,7 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 		require.Equal(t, partition.Description, req.Partition.Description)
 	})
 
-	runStep(t, "forward a delete", func(t *testing.T) {
+	testutil.RunStep(t, "forward a delete", func(t *testing.T) {
 		// Do the grpc Delete call to server2
 		req := pbpartition.PartitionDeleteRequest{
 			Name: "foo",

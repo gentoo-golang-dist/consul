@@ -488,7 +488,7 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 		})
 	}
 
-	runStep(t, "wait for entries to be present on both sides", func(t *testing.T) {
+	testutil.RunStep(t, "wait for entries to be present on both sides", func(t *testing.T) {
 		t.Run("primary", func(t *testing.T) {
 			waitForEntries(t, s1)
 		})
@@ -497,7 +497,7 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 		})
 	})
 
-	runStep(t, "delete the namespace", func(t *testing.T) {
+	testutil.RunStep(t, "delete the namespace", func(t *testing.T) {
 		deleteRequest := pbnamespace.NamespaceDeleteRequest{
 			Name:             "ns1",
 			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
@@ -726,7 +726,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	runStep(t, "delete namespace in default partition", func(t *testing.T) {
+	testutil.RunStep(t, "delete namespace in default partition", func(t *testing.T) {
 		// now delete the namespace
 		deleteRequest := pbnamespace.NamespaceDeleteRequest{
 			Name:             "foo",
@@ -808,7 +808,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.NotEmpty(t, rcoord)
 	})
 
-	runStep(t, "delete namespace via deleting partition", func(t *testing.T) {
+	testutil.RunStep(t, "delete namespace via deleting partition", func(t *testing.T) {
 		// now delete the partition
 		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name:         "part1",
@@ -898,7 +898,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Empty(t, rcoord)
 	})
 
-	runStep(t, "verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
+	testutil.RunStep(t, "verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
 		jd := func(v interface{}) string {
 			b, _ := json.Marshal(v)
 			return string(b)
@@ -1434,7 +1434,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 		require.Len(r, nsList, 1)
 	})
 
-	runStep(t, "neutral configuration is neutral", func(t *testing.T) {
+	testutil.RunStep(t, "neutral configuration is neutral", func(t *testing.T) {
 		state := s1.fsm.State()
 
 		canJoin, err := state.CanJoinDatacenters(nil)
@@ -1447,7 +1447,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 	})
 
 	var areaID types.AreaID
-	runStep(t, "adding a network area voids partitions from functioning", func(t *testing.T) {
+	testutil.RunStep(t, "adding a network area voids partitions from functioning", func(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
 			Datacenter: "dc1",
 			Op:         structs.AreaCreate,
@@ -1484,7 +1484,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 		require.NoError(t, err, "partition deletes work when while datacenters are WAN federated")
 	})
 
-	runStep(t, "removing that area restores neutrality", func(t *testing.T) {
+	testutil.RunStep(t, "removing that area restores neutrality", func(t *testing.T) {
 		var reply types.AreaID
 		require.NoError(t, msgpackrpc.CallWithCodec(codec1, "Operator.AreaApply", &structs.AreaRequest{
 			Datacenter: "dc1",
@@ -1524,7 +1524,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 	defer os.RemoveAll(dir2)
 	waitForLeaderEstablishment(t, s2)
 
-	runStep(t, "traditional serf wan federation voids partitions from functioning", func(t *testing.T) {
+	testutil.RunStep(t, "traditional serf wan federation voids partitions from functioning", func(t *testing.T) {
 		// Try to join.
 		joinWAN(t, s2, s1)
 		testrpc.WaitForLeader(t, s1.RPC, "dc1")
@@ -1562,7 +1562,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 		require.NoError(t, err, "partition deletes work when while datacenters are WAN federated")
 	})
 
-	runStep(t, "severing ties with the secondary datacenter restores neutrality", func(t *testing.T) {
+	testutil.RunStep(t, "severing ties with the secondary datacenter restores neutrality", func(t *testing.T) {
 		require.NoError(t, s2.Leave())
 		require.NoError(t, s2.Shutdown())
 
@@ -1597,7 +1597,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 	defer os.RemoveAll(dir3)
 	waitForLeaderEstablishment(t, s3)
 
-	runStep(t, "creating a partition voids all WAN stuff from working", func(t *testing.T) {
+	testutil.RunStep(t, "creating a partition voids all WAN stuff from working", func(t *testing.T) {
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
 			Partition: &pbpartition.Partition{Name: "part1"},
 		})
@@ -1651,7 +1651,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 		require.True(t, canPartition)
 	})
 
-	runStep(t, "delete the partition to restore neutrality", func(t *testing.T) {
+	testutil.RunStep(t, "delete the partition to restore neutrality", func(t *testing.T) {
 		_, err := partitionClient.Delete(context.Background(), &pbpartition.PartitionDeleteRequest{
 			Name: "part1",
 		})
@@ -1690,7 +1690,7 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 	blockBackgroundThread()
 	defer unblockBackgroundThreadOnce()
 
-	runStep(t, "test racing to creating a partition and WAN joining", func(t *testing.T) {
+	testutil.RunStep(t, "test racing to creating a partition and WAN joining", func(t *testing.T) {
 		// Do the insert, knowing that the WAN will remain operational.
 		_, err := partitionClient.Write(context.Background(), &pbpartition.PartitionWriteRequest{
 			Partition: &pbpartition.Partition{Name: "part1"},

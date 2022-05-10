@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	libserf "github.com/hashicorp/consul/lib/serf"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
@@ -95,7 +96,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		assert.Equal(r, 4, len(m3))
 	})
 
-	runStep(t, "initial client reconcile", func(t *testing.T) {
+	testutil.RunStep(t, "initial client reconcile", func(t *testing.T) {
 		// Make sure the clients get registered by reconcile.
 		retry.Run(t, func(r *retry.R) {
 			_, segNode, err := s1.fsm.State().GetNode(c1.config.NodeName, nil, "")
@@ -108,7 +109,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		})
 	})
 
-	runStep(t, "leave the segment and partition nodes", func(t *testing.T) {
+	testutil.RunStep(t, "leave the segment and partition nodes", func(t *testing.T) {
 		// Make the client leave then make sure it gets pulled out of the catalog.
 		require.NoError(t, c1.Leave(), "segment")
 		require.NoError(t, c3.Leave(), "partition")
@@ -124,7 +125,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		})
 	})
 
-	runStep(t, "join with same names in the default segment/partition", func(t *testing.T) {
+	testutil.RunStep(t, "join with same names in the default segment/partition", func(t *testing.T) {
 		// Now join it with the same name in another segment.
 		joinLAN(t, c2, s1)
 		joinLAN(t, c4, s1)
@@ -148,7 +149,7 @@ func TestLeader_Reconcile_Enterprise(t *testing.T) {
 		require.NotNil(r, node, "client not registered")
 	})
 
-	runStep(t, "second client reconcile", func(t *testing.T) {
+	testutil.RunStep(t, "second client reconcile", func(t *testing.T) {
 		// Make sure the clients get registered again.
 		retry.Run(t, func(r *retry.R) {
 			// c1 and c2 have the same name so there's no point in querying it twice

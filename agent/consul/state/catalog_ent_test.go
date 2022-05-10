@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/types"
 )
 
@@ -1093,7 +1094,7 @@ func TestStateStore_Enterprise_ensureNoNodeWithSimilarNameTxn(t *testing.T) {
 		Partition: "gamma",
 	}
 
-	runStep(t, "Lets conflict with node1 (has an ID)", func(t *testing.T) {
+	testutil.RunStep(t, "Lets conflict with node1 (has an ID)", func(t *testing.T) {
 		require.Error(t, ensureNoNodeWithSimilarNameTxn(tx, node, false),
 			"Should return an error since another name with similar name exists")
 		require.Error(t, ensureNoNodeWithSimilarNameTxn(tx, node, true),
@@ -1102,14 +1103,14 @@ func TestStateStore_Enterprise_ensureNoNodeWithSimilarNameTxn(t *testing.T) {
 
 	node.Node = "NoDe2"
 
-	runStep(t, "Lets conflict with node without ID", func(t *testing.T) {
+	testutil.RunStep(t, "Lets conflict with node without ID", func(t *testing.T) {
 		require.Error(t, ensureNoNodeWithSimilarNameTxn(tx, node, false),
 			"Should return an error since another name with similar name exists")
 		require.NoError(t, ensureNoNodeWithSimilarNameTxn(tx, node, true),
 			"Should not clash with another similar node name without ID")
 	})
 
-	runStep(t, "Set node1's Serf health to failing and replace it", func(t *testing.T) {
+	testutil.RunStep(t, "Set node1's Serf health to failing and replace it", func(t *testing.T) {
 		// Set node1's Serf health to failing and replace it.
 		newNode := &structs.Node{
 			ID:        makeRandomNodeID(t),
@@ -1129,7 +1130,7 @@ func TestStateStore_Enterprise_ensureNoNodeWithSimilarNameTxn(t *testing.T) {
 		require.NoError(t, ensureNoNodeWithSimilarNameTxn(tx, newNode, false))
 	})
 
-	runStep(t, "nodes with the same name can coexist in different partitions", func(t *testing.T) {
+	testutil.RunStep(t, "nodes with the same name can coexist in different partitions", func(t *testing.T) {
 		node := &structs.Node{
 			ID:        makeRandomNodeID(t),
 			Node:      "NOdE1", // Name is similar but case is different
@@ -2668,7 +2669,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		require.NoError(t, s.EnsureRegistration(10, req))
 
-		runStep(t, "make sure we have it in the store", func(t *testing.T) {
+		testutil.RunStep(t, "make sure we have it in the store", func(t *testing.T) {
 			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
@@ -2689,7 +2690,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		// Delete a shadow node in the default partition
 		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
-		runStep(t, "make sure it did not clean up the node in all partitions", func(t *testing.T) {
+		testutil.RunStep(t, "make sure it did not clean up the node in all partitions", func(t *testing.T) {
 			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
@@ -2710,7 +2711,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		// Delete the node in the gamma partition
 		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}, ""))
 
-		runStep(t, "make sure it is gone", func(t *testing.T) {
+		testutil.RunStep(t, "make sure it is gone", func(t *testing.T) {
 			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)

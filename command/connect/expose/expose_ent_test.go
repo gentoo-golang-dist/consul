@@ -7,11 +7,13 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/testrpc"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestConnectExpose_Enterprise(t *testing.T) {
@@ -50,7 +52,7 @@ func TestConnectExpose_Enterprise(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	runStep(t, "add service", func(t *testing.T) {
+	testutil.RunStep(t, "add service", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		c := New(ui)
 		args := []string{
@@ -109,7 +111,7 @@ func TestConnectExpose_Enterprise(t *testing.T) {
 		require.Equal(t, ixns[0], &expect)
 	})
 
-	runStep(t, "add host for existing service", func(t *testing.T) {
+	testutil.RunStep(t, "add host for existing service", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		c := New(ui)
 		args := []string{
@@ -151,7 +153,7 @@ func TestConnectExpose_Enterprise(t *testing.T) {
 		require.Equal(t, expected, entry)
 	})
 
-	runStep(t, "add second service", func(t *testing.T) {
+	testutil.RunStep(t, "add second service", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		c := New(ui)
 		args := []string{
@@ -196,11 +198,4 @@ func TestConnectExpose_Enterprise(t *testing.T) {
 		expected.ModifyIndex = entry.GetModifyIndex()
 		require.Equal(t, expected, entry)
 	})
-}
-
-func runStep(t *testing.T, name string, fn func(t *testing.T)) {
-	t.Helper()
-	if !t.Run(name, fn) {
-		t.FailNow()
-	}
 }
