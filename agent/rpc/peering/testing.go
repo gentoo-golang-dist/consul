@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpeering"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 // same certificate that appears in our connect tests
@@ -52,7 +53,7 @@ var validPeerID = "peer1"
 
 // TestPeering is a test utility for generating a pbpeering.Peering with valid
 // data along with the peerName, state and index.
-func TestPeering(peerName string, state pbpeering.PeeringState) *pbpeering.Peering {
+func TestPeering(peerName string, state pbpeering.PeeringState, meta map[string]string) *pbpeering.Peering {
 	return &pbpeering.Peering{
 		Name:                peerName,
 		PeerCAPems:          []string{validCA},
@@ -61,6 +62,7 @@ func TestPeering(peerName string, state pbpeering.PeeringState) *pbpeering.Peeri
 		State:               state,
 		// uncomment once #1613 lands
 		// PeerID: validPeerID
+		Meta: meta,
 	}
 }
 
@@ -191,9 +193,8 @@ func (t *incrementalTime) Now() time.Time {
 	return t.base.Add(time.Duration(t.next) * time.Second)
 }
 
+// TODO: remove this function after all usages have been switched over
 func runStep(t *testing.T, name string, fn func(t *testing.T)) {
 	t.Helper()
-	if !t.Run(name, fn) {
-		t.FailNow()
-	}
+	testutil.RunStep(t, name, fn)
 }
