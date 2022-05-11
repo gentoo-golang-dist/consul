@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/tlsutil"
@@ -316,13 +317,23 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 	conf := consul.DefaultConfig()
 	dir := testutil.TempDir(t, "consul")
 
+	ports := freeport.GetN(t, 3) // {rpc, serf_lan, serf_wan}
+
 	conf.Bootstrap = true
 	conf.Datacenter = "dc1"
 	conf.DataDir = dir
-	conf.RPCAddr = &net.TCPAddr{IP: []byte{127, 0, 0, 1}, Port: 2345}
+	conf.RPCAddr = &net.TCPAddr{IP: []byte{127, 0, 0, 1}, Port: ports[0]}
 	conf.RaftConfig.ElectionTimeout = 200 * time.Millisecond
 	conf.RaftConfig.LeaderLeaseTimeout = 100 * time.Millisecond
 	conf.RaftConfig.HeartbeatTimeout = 200 * time.Millisecond
+
+	conf.SerfLANConfig.MemberlistConfig.BindAddr = "127.0.0.1"
+	conf.SerfLANConfig.MemberlistConfig.BindPort = ports[1]
+	conf.SerfLANConfig.MemberlistConfig.AdvertisePort = ports[1]
+	conf.SerfWANConfig.MemberlistConfig.BindAddr = "127.0.0.1"
+	conf.SerfWANConfig.MemberlistConfig.BindPort = ports[2]
+	conf.SerfWANConfig.MemberlistConfig.AdvertisePort = ports[2]
+
 	nodeID, err := uuid.GenerateUUID()
 	if err != nil {
 		t.Fatal(err)
