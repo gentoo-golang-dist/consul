@@ -926,9 +926,9 @@ jobs:
             echo "$subtests"
             subtests_pipe_sepr=$(echo "$subtests" | xargs | sed 's/ /|/g')
             mkdir -p /tmp/test-results/
-            docker run consul:local consul version
+            docker run hashicorp/consul-enterprise:local consul version
             cd ./test/integration/consul-container
-            gotestsum -- -timeout=30m ./$subtests_pipe_sepr --tags "${GOTAGS}" --target-version local --latest-version 1.11-ent
+            gotestsum -- -timeout=30m ./$subtests_pipe_sepr --tags "${GOTAGS}" --target-version local --latest-version latest
             ls -lrt
           environment:
             # this is needed because of incompatibility between RYUK container and circleci
