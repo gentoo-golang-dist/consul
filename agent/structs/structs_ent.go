@@ -323,6 +323,17 @@ func ServiceNameFromString(input string) ServiceName {
 	}
 }
 
+// Less implements sort.Interface.
+func (s ServiceList) Less(i, j int) bool {
+	a, b := s[i], s[j]
+
+	if !a.EnterpriseMeta.IsSame(&b.EnterpriseMeta) {
+		return a.EnterpriseMeta.LessThan(&b.EnterpriseMeta)
+	}
+
+	return a.Name < b.Name
+}
+
 func (cid CheckID) String() string {
 	return ServiceIDString(string(cid.ID), &cid.EnterpriseMeta)
 }

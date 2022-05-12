@@ -5,6 +5,7 @@ package structs
 
 import (
 	"fmt"
+	"math/rand"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -167,4 +168,112 @@ func TestIntention_HasWildcardDestination(t *testing.T) {
 		}
 		require.False(t, ixn.HasWildcardDestination())
 	})
+}
+
+func TestServiceList_Sort_Enterprise(t *testing.T) {
+	type testcase struct {
+		name   string
+		list   []ServiceName
+		expect []ServiceName
+	}
+
+	run := func(t *testing.T, tc testcase) {
+		t.Run("written order", func(t *testing.T) {
+			ServiceList(tc.list).Sort()
+			require.Equal(t, tc.expect, tc.list)
+		})
+		t.Run("random order", func(t *testing.T) {
+			rand.Shuffle(len(tc.list), func(i, j int) {
+				tc.list[i], tc.list[j] = tc.list[j], tc.list[i]
+			})
+			ServiceList(tc.list).Sort()
+			require.Equal(t, tc.expect, tc.list)
+		})
+	}
+
+	sn := func(ap, ns, name string) ServiceName {
+		entMeta := acl.NewEnterpriseMetaWithPartition(ap, ns)
+		return NewServiceName(name, &entMeta)
+	}
+
+	// NOTE: we only have to test things with partitions and namespaces since
+	// the standard test handles general sorting by service name.
+
+	cases := []testcase{
+		{
+			name: "just namespaces",
+			list: []ServiceName{
+				sn("part", "food", "api"),
+				sn("part", "zip", "api"),
+				sn("part", "ba", "api"),
+				sn("part", "foo", "api"),
+				sn("part", "bar", "api"),
+				sn("part", "foo", "api"),
+				sn("part", "bar", "api"),
+				sn("part", "barrier", "api"),
+			},
+			expect: []ServiceName{
+				sn("part", "ba", "api"),
+				sn("part", "bar", "api"),
+				sn("part", "bar", "api"),
+				sn("part", "barrier", "api"),
+				sn("part", "foo", "api"),
+				sn("part", "foo", "api"),
+				sn("part", "food", "api"),
+				sn("part", "zip", "api"),
+			},
+		},
+		{
+			name: "just partitions",
+			list: []ServiceName{
+				sn("food", "ns", "api"),
+				sn("zip", "ns", "api"),
+				sn("ba", "ns", "api"),
+				sn("foo", "ns", "api"),
+				sn("bar", "ns", "api"),
+				sn("foo", "ns", "api"),
+				sn("bar", "ns", "api"),
+				sn("barrier", "ns", "api"),
+			},
+			expect: []ServiceName{
+				sn("ba", "ns", "api"),
+				sn("bar", "ns", "api"),
+				sn("bar", "ns", "api"),
+				sn("barrier", "ns", "api"),
+				sn("foo", "ns", "api"),
+				sn("foo", "ns", "api"),
+				sn("food", "ns", "api"),
+				sn("zip", "ns", "api"),
+			},
+		},
+		{
+			name: "all",
+			list: []ServiceName{
+				sn("a2", "b2", "c1"),
+				sn("a1", "b1", "c1"),
+				sn("a1", "b2", "c2"),
+				sn("a2", "b1", "c1"),
+				sn("a1", "b1", "c2"),
+				sn("a2", "b1", "c2"),
+				sn("a2", "b2", "c2"),
+				sn("a1", "b2", "c1"),
+			},
+			expect: []ServiceName{
+				sn("a1", "b1", "c1"),
+				sn("a1", "b1", "c2"),
+				sn("a1", "b2", "c1"),
+				sn("a1", "b2", "c2"),
+				sn("a2", "b1", "c1"),
+				sn("a2", "b1", "c2"),
+				sn("a2", "b2", "c1"),
+				sn("a2", "b2", "c2"),
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
