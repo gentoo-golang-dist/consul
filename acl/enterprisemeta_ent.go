@@ -245,6 +245,10 @@ func (m *EnterpriseMeta) UnsetPartition() {
 	m.Partition = ""
 }
 
+func (m *EnterpriseMeta) OverridePartition(partition string) {
+	m.Partition = partition
+}
+
 func NewEnterpriseMetaWithPartition(partition, ns string) EnterpriseMeta {
 	return EnterpriseMeta{Partition: partition, Namespace: ns}
 }
