@@ -13,6 +13,7 @@ import (
 
 // Reference imports to suppress errors if they are not otherwise used.
 var _ structs.RPCInfo
+var _ time.Month
 
 // AllowStaleRead implements structs.RPCInfo
 func (msg *PartitionWriteRequest) AllowStaleRead() bool {
