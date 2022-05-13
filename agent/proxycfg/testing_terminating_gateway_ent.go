@@ -242,30 +242,26 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 		// ========
 		agentcache.UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + web.String(),
-			Result: &structs.IndexedConfigEntries{
-				Kind:    structs.ServiceResolver,
-				Entries: nil,
+			Result: &structs.ConfigEntryResponse{
+				Entry: nil,
 			},
 		},
 		agentcache.UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + api.String(),
-			Result: &structs.IndexedConfigEntries{
-				Kind:    structs.ServiceResolver,
-				Entries: nil,
+			Result: &structs.ConfigEntryResponse{
+				Entry: nil,
 			},
 		},
 		agentcache.UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + db.String(),
-			Result: &structs.IndexedConfigEntries{
-				Kind:    structs.ServiceResolver,
-				Entries: nil,
+			Result: &structs.ConfigEntryResponse{
+				Entry: nil,
 			},
 		},
 		agentcache.UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + cache.String(),
-			Result: &structs.IndexedConfigEntries{
-				Kind:    structs.ServiceResolver,
-				Entries: nil,
+			Result: &structs.ConfigEntryResponse{
+				Entry: nil,
 			},
 		})
 
@@ -278,16 +274,14 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceRe
 	return TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t,
 		agentcache.UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + web.String(),
-			Result: &structs.IndexedConfigEntries{
-				Kind: structs.ServiceResolver,
-				Entries: []structs.ConfigEntry{
-					&structs.ServiceResolverConfigEntry{
-						Kind: structs.ServiceResolver,
-						Name: web.String(),
-						Subsets: map[string]structs.ServiceResolverSubset{
-							"canary1": {},
-							"canary2": {},
-						},
+			Result: &structs.ConfigEntryResponse{
+				Entry: &structs.ServiceResolverConfigEntry{
+					Kind:           structs.ServiceResolver,
+					Name:           web.String(),
+					EnterpriseMeta: web.EnterpriseMeta,
+					Subsets: map[string]structs.ServiceResolverSubset{
+						"canary1": {},
+						"canary2": {},
 					},
 				},
 			},
