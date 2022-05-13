@@ -1138,24 +1138,18 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 		},
 	}
 
-	fooDBResolver := &structs.IndexedConfigEntries{
-		Kind: structs.ServiceResolver,
-		Entries: []structs.ConfigEntry{
-			&structs.ServiceResolverConfigEntry{
-				Name:           "db",
-				Kind:           structs.ServiceResolver,
-				EnterpriseMeta: fooMeta,
-				Redirect: &structs.ServiceResolverRedirect{
-					Service:    "db",
-					Datacenter: "dc2",
-				},
+	fooDBResolver := &structs.ConfigEntryResponse{
+		Entry: &structs.ServiceResolverConfigEntry{
+			Name:           "db",
+			Kind:           structs.ServiceResolver,
+			EnterpriseMeta: fooMeta,
+			Redirect: &structs.ServiceResolverRedirect{
+				Service:    "db",
+				Datacenter: "dc2",
 			},
 		},
 	}
-	barDBResolver := &structs.IndexedConfigEntries{
-		Kind:    structs.ServiceResolver,
-		Entries: []structs.ConfigEntry{},
-	}
+	barDBResolver := &structs.ConfigEntryResponse{}
 
 	type verificationStage struct {
 		requiredWatches map[string]verifyWatchRequest
@@ -1419,7 +1413,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.True(t, snap.TerminatingGateway.ServiceResolversSet[barDB])
 
 						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 1)
-						require.Equal(t, fooDBResolver.Entries[0], snap.TerminatingGateway.ServiceResolvers[fooDB])
+						require.Equal(t, fooDBResolver.Entry, snap.TerminatingGateway.ServiceResolvers[fooDB])
 					},
 				},
 				{
