@@ -94,6 +94,7 @@ func TestAPI_ACLToken_TokenReadExpanded_NamespaceDefaults(t *testing.T) {
 		Name:        "acls",
 		Description: "This namespace has ACL config attached",
 	}, nil)
+	require.NoError(t, err)
 
 	acl := c.ACL()
 	nsWrite := &WriteOptions{Namespace: "acls"}
@@ -111,6 +112,7 @@ func TestAPI_ACLToken_TokenReadExpanded_NamespaceDefaults(t *testing.T) {
 			},
 		},
 	}, nsWrite)
+	require.NoError(t, err)
 
 	_, _, err = c.Namespaces().Update(&Namespace{
 		Name:        "acls",
@@ -124,6 +126,7 @@ func TestAPI_ACLToken_TokenReadExpanded_NamespaceDefaults(t *testing.T) {
 			},
 		},
 	}, nil)
+	require.NoError(t, err)
 
 	created, wm, err := acl.TokenCreate(&ACLToken{
 		Description: "token created",
