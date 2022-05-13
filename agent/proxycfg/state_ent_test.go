@@ -104,7 +104,7 @@ func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedServi
 
 func genVerifyResolverWatch_Enterprise(expectedService, expectedNamespace, expectedDatacenter, expectedKind string) verifyWatchRequest {
 	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.ConfigEntriesName, cacheType)
+		require.Equal(t, cachetype.ConfigEntryListName, cacheType)
 
 		reqReal, ok := request.(*structs.ConfigEntryQuery)
 		require.True(t, ok)
