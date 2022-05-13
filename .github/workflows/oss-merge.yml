@@ -1,0 +1,49 @@
+name: Upstream Assistant Runner
+on:
+  repository_dispatch:
+    types: [oss-merge]
+jobs:
+  upstream-assistant:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.client_payload.git-ref }}
+      - name: Trigger Merge
+        uses: docker://hashicorpconsul/upstream-assistant:v0.3.0
+        with:
+          args: update -no-pr -no-push -from-repo git@github.com:hashicorp/consul -from-branch ${{ github.event.client_payload.git-ref }} -to-branch ${{ github.event.client_payload.git-ref }}
+      # creates a PR only if there are differences
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v4
+        id: cpr
+        if: always()
+        env:
+          SHA: ${{github.event.client_payload.git-sha}}
+        with:
+          token: ${{secrets.ELEVATED_GITHUB_TOKEN }}
+          commit-message: upstream merge of ${SHA::7}
+          title: "Upstream Assistant: OSS to ENT merge of OSS Commit(s) ${SHA::7}"
+          branch: ci/merge/${{ github.event.client_payload.git-ref }}
+          delete-branch: true
+          labels: |
+              upstream-assistant
+          draft: false
+          reviewer: "hashicorp/consul-core-reviewers"
+          base: ${{ github.event.client_payload.git-ref }}
+          body: "Automated upstream merge from Consul OSS triggered by the [Upstream Assistant Runner](https://github.com/hashicorp/consul-enterprise/blob/main/.github/workflows/upstream-assistant.yaml) GitHub action"
+      - uses: peter-evans/enable-pull-request-automerge@v2
+        with:
+          token: ${{secrets.ELEVATED_GITHUB_TOKEN }}
+          pull-request-number: ${{ steps.cpr.outputs.pull-request-number }}
+      - name: Slack Notification
+        id: slack
+        if: ${{ failure() }}
+        uses: slackapi/slack-github-action@main
+        with:
+          payload: "{\"message\":\"The following automated merge from OSS to ENT failed. Please review this <Pull Request|${{ steps.cpr.outputs.pull-request-url }}> for additional information.\n <Action Logs|${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}> \"}"
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.CONSUL_CORE_SLACK_WEBHOOK }}
