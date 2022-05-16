@@ -58,7 +58,7 @@ require (
 	github.com/hashicorp/raft-autopilot-enterprise v0.1.2
 	github.com/hashicorp/raft-boltdb/v2 v2.2.2
 	github.com/hashicorp/sentinel v0.16.0
-	github.com/hashicorp/serf v0.9.7
+	github.com/hashicorp/serf v0.9.8
 	github.com/hashicorp/vault/api v1.0.5-0.20200717191844-f687267c8086
 	github.com/hashicorp/vault/sdk v0.1.14-0.20200519221838-e0cfd64bc267
 	github.com/hashicorp/yamux v0.0.0-20210826001029-26ff87cf9493
