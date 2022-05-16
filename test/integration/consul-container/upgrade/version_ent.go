@@ -6,4 +6,4 @@ package upgrade
 import "flag"
 
 var targetImage = flag.String("target-version", "local", "docker image to be used as UUT (unit under test)")
-var latestImage = flag.String("latest-version", "1.11-ent", "docker image to be used as latest")
+var latestImage = flag.String("latest-version", "latest", "docker image to be used as latest")

@@ -13,7 +13,6 @@ import (
 
 // Test partition crud using Current Clients and Latest GA Servers
 func TestLatestGAServersWithCurrentClients_PartitionCRUD(t *testing.T) {
-	t.Parallel()
 	numServers := 3
 	Cluster, err := serversCluster(t, numServers, *latestImage)
 	require.NoError(t, err)
