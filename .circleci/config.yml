@@ -1223,17 +1223,6 @@ jobs:
           path: *TEST_RESULTS_DIR
       - run: *notify-slack-failure
 
-  # only runs on main: checks latest commit to see if the PR associated has a backport/* or docs* label to cherry-pick
-  cherry-picker:
-    docker:
-      - image: docker.mirror.hashicorp.services/alpine:3.12
-    steps:
-      - run: apk add --no-cache --no-progress git bash curl ncurses jq openssh-client
-      - checkout
-      - *add-private-rw-ssh-key # GitHub deploy key with write permissions on consul-enterprise
-      - run: .circleci/scripts/cherry-picker.sh
-      - run: *notify-slack-failure
-
   # run vault integration tests of consul storage backend against the docker image built from a consul-enterprise commit
   vault-integ-test:
     machine: true
@@ -1585,16 +1574,6 @@ workflows:
       - ember-coverage:
           requires:
             - ember-build-ent
-  workflow-automation:
-    unless: << pipeline.parameters.trigger-load-test >>
-    jobs:
-      - cherry-picker:
-          context: team-consul
-          filters:
-            branches:
-              only:
-                - main
-                - /release\/\d+\.\d+\.x$/
 
   docker-build-and-publish:
     jobs:
