@@ -1,0 +1,23 @@
+name: OSS --> ENT Merge
+on:
+  repository_dispatch:
+    types: [oss-merge]
+jobs:
+  oss-ent-merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+        with:
+          token: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+      - run: |
+          git fetch --prune --unshallow
+          git remote add oss-remote https://github.com/hashicorp/consul
+          git fetch oss-remote
+          git checkout oss-remote/${{ github.event.client_payload.git-ref }}
+          git checkout -b oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
+          git push -f --set-upstream origin oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
+          hub pull-request   -b ${{ github.event.client_payload.git-ref }} -h oss/${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}} -a ${{ github.event.client_payload.git-actor }}  --no-edit   -m "[${{ github.event.client_payload.git-ref }}] OSS to ENT merge of (${SHA::7})" -m "${{ github.event.client_payload.git-ref }} upstream merge of (${SHA::7})"  --labels "oss-merge"
+        env:
+          GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+          SHA: ${{github.event.client_payload.git-sha}}
