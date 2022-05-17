@@ -1,0 +1,22 @@
+name: Upstream Assistant Runner
+on:
+  repository_dispatch:
+    types: [oss-merge]
+jobs:
+  upstream-assistant:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+        with:
+          token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+        env:
+          SHA: ${{github.event.client_payload.git-sha}}
+      - run: |
+          git fetch --prune --unshallow
+          git remote add oss-remote https://github.com/dhiaayachi/test-action
+          git fetch oss-remote
+          git checkout oss-remote/${{ github.event.client_payload.git-ref }}
+          git checkout -b oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
+          git push -f --set-upstream origin oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
+          hub pull-request   -b ${{ github.event.client_payload.git-ref }} -h oss/${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}} --reviewer ${{ github.event.client_payload.git-actor }}  --no-edit   -m "OSS to ENT merge of OSS Commit(s) ${SHA::7}" -m " upstream merge of ${SHA::7}"  --labels "oss-merge"
