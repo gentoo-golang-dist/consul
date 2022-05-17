@@ -14,7 +14,7 @@ jobs:
           SHA: ${{github.event.client_payload.git-sha}}
       - run: |
           git fetch --prune --unshallow
-          git remote add oss-remote https://github.com/hasicorp/consul
+          git remote add oss-remote https://github.com/hashicorp/consul
           git fetch oss-remote
           git checkout oss-remote/${{ github.event.client_payload.git-ref }}
           git checkout -b oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
