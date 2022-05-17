@@ -9,7 +9,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v2
         with:
-          token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+          token: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
         env:
           SHA: ${{github.event.client_payload.git-sha}}
       - run: |
@@ -21,4 +21,4 @@ jobs:
           git push -f --set-upstream origin oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
           hub pull-request   -b ${{ github.event.client_payload.git-ref }} -h oss/${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}} --reviewer ${{ github.event.client_payload.git-actor }}  --no-edit   -m "OSS to ENT merge of OSS Commit(s) ${SHA::7}" -m " upstream merge of ${SHA::7}"  --labels "oss-merge"
         env:
-          GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
