@@ -10,8 +10,6 @@ jobs:
         uses: actions/checkout@v2
         with:
           token: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
-        env:
-          SHA: ${{github.event.client_payload.git-sha}}
       - run: |
           git fetch --prune --unshallow
           git remote add oss-remote https://github.com/hashicorp/consul
@@ -19,6 +17,7 @@ jobs:
           git checkout oss-remote/${{ github.event.client_payload.git-ref }}
           git checkout -b oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
           git push -f --set-upstream origin oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
-          hub pull-request   -b ${{ github.event.client_payload.git-ref }} -h oss/${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}} --reviewer ${{ github.event.client_payload.git-actor }}  --no-edit   -m "OSS to ENT merge of OSS Commit(s) ${SHA::7}" -m " upstream merge of ${SHA::7}"  --labels "oss-merge"
+          hub pull-request   -b ${{ github.event.client_payload.git-ref }} -h oss/${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}} -a ${{ github.event.client_payload.git-actor }}  --no-edit   -m "[${{ github.event.client_payload.git-ref }}] OSS to ENT merge of (${SHA::7})" -m "${{ github.event.client_payload.git-ref }} upstream merge of (${SHA::7})"  --labels "oss-merge"
         env:
           GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+          SHA: ${{github.event.client_payload.git-sha}}
