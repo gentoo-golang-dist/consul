@@ -3,4 +3,4 @@
 
 package node
 
-const consulImage = "hashicorp/consul"
+const consulImage = "consul"
