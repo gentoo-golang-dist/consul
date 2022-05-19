@@ -9,7 +9,6 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 
-	"github.com/hashicorp/consul/agent/cache"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/logging"
@@ -32,7 +31,7 @@ func (s *handlerMeshGateway) initializeEntWatches(ctx context.Context) error {
 	return nil
 }
 
-func (s *handlerMeshGateway) handleEntUpdate(logger hclog.Logger, ctx context.Context, u cache.UpdateEvent, snap *ConfigSnapshot) error {
+func (s *handlerMeshGateway) handleEntUpdate(logger hclog.Logger, ctx context.Context, u UpdateEvent, snap *ConfigSnapshot) error {
 	switch u.CorrelationID {
 	case exportingPartitionsWatchID:
 		resp, ok := u.Result.(*structs.IndexedPartitionNames)

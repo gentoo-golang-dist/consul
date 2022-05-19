@@ -7,7 +7,6 @@ import (
 	"github.com/mitchellh/go-testing-interface"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -22,7 +21,7 @@ func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 		api     = structs.NewServiceName("api", &barMeta)
 	)
 
-	baseEvents := []cache.UpdateEvent{
+	baseEvents := []UpdateEvent{
 		{
 			CorrelationID: rootsWatchID,
 			Result:        roots,
@@ -98,7 +97,7 @@ func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 func TestConfigSnapshotMeshGateway_Partitions(t testing.T) *ConfigSnapshot {
 	roots, _ := TestCerts_Enterprise(t)
 
-	baseEvents := []cache.UpdateEvent{
+	baseEvents := []UpdateEvent{
 		{
 			CorrelationID: rootsWatchID,
 			Result:        roots,

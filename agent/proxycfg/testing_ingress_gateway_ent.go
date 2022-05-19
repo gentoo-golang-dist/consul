@@ -7,7 +7,6 @@ import (
 	"github.com/mitchellh/go-testing-interface"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/structs"
@@ -34,7 +33,7 @@ func TestConfigSnapshotIngress_Enterprise(t testing.T) *ConfigSnapshot {
 				},
 			},
 		}
-	}, []cache.UpdateEvent{
+	}, []UpdateEvent{
 		{
 			CorrelationID: gatewayServicesWatchID,
 			Result: &structs.IndexedGatewayServices{
@@ -125,7 +124,7 @@ func TestConfigSnapshotIngressGatewaySDS_NamespaceKitchenSink_Enterprise(t testi
 				},
 			},
 		}
-	}, []cache.UpdateEvent{
+	}, []UpdateEvent{
 		{
 			CorrelationID: gatewayServicesWatchID,
 			Result: &structs.IndexedGatewayServices{

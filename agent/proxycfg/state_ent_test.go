@@ -139,8 +139,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 	indexedRoots, issuedCert := TestCerts(t)
 
-	rootWatchEvent := func() cache.UpdateEvent {
-		return cache.UpdateEvent{
+	rootWatchEvent := func() UpdateEvent {
+		return UpdateEvent{
 			CorrelationID: rootsWatchID,
 			Result:        indexedRoots,
 			Err:           nil,
@@ -149,7 +149,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 	type verificationStage struct {
 		requiredWatches map[string]verifyWatchRequest
-		events          []cache.UpdateEvent
+		events          []UpdateEvent
 		verifySnapshot  func(t testing.TB, snap *ConfigSnapshot)
 	}
 
@@ -319,7 +319,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 				}),
 			},
-			events: []cache.UpdateEvent{
+			events: []UpdateEvent{
 				rootWatchEvent(),
 				{
 					CorrelationID: leafWatchID,
@@ -522,7 +522,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 				},
 				{
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						rootWatchEvent(),
 						{
 							CorrelationID: serviceListWatchID,
@@ -551,7 +551,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: exportingPartitionsWatchID,
 							Result: &structs.IndexedPartitionNames{
@@ -582,7 +582,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
 						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: datacentersWatchID,
 							Result:        &[]string{"dc1", "dc2"},
@@ -613,7 +613,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
 						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: exportingPartitionsWatchID,
 							Result: &structs.IndexedPartitionNames{
@@ -700,7 +700,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 				// Valid snapshot after roots, leaf, and intentions
 				{
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						rootWatchEvent(),
 						{
 							CorrelationID: leafWatchID,
@@ -743,7 +743,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						leafWatchID:       genVerifyLeafWatch("api", "dc1"),
 						intentionsWatchID: genVerifyIntentionWatch("api", "dc1"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: intentionUpstreamsID,
 							Result: &structs.IndexedServiceList{
@@ -794,7 +794,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 							OverrideMeshGateway:    structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeRemote},
 						}),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "discovery-chain:ap1/default/db",
 							Result: &structs.DiscoveryChainResponse{
@@ -812,7 +812,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					requiredWatches: map[string]verifyWatchRequest{
 						"upstream-target:db.default.ap1.dc1:ap1/default/db": genVerifyServiceWatch("db", "", "dc1", true),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "upstream-target:db.default.ap1.dc1:ap1/default/db",
 							Result: &structs.IndexedCheckServiceNodes{
@@ -948,7 +948,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 							OverrideMeshGateway:    structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeRemote},
 						}),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "discovery-chain:ap1/default/db",
 							Result: &structs.DiscoveryChainResponse{
@@ -985,7 +985,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						leafWatchID:       genVerifyLeafWatch("api", "dc1"),
 						intentionsWatchID: genVerifyIntentionWatch("api", "dc1"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: intentionUpstreamsID,
 							Result: &structs.IndexedServiceList{
@@ -1017,7 +1017,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			state, err := newState(&tc.ns, "", stateConfig{
 				logger: testutil.Logger(t),
 				cache:  cn,
-				health: &health.Client{Cache: cn, CacheName: cachetype.HealthServicesName},
+				health: &HealthWrapper{&health.Client{Cache: cn, CacheName: cachetype.HealthServicesName}},
 				source: &structs.QuerySource{
 					Datacenter: tc.sourceDC,
 				},
@@ -1081,8 +1081,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	indexedRoots, issuedCert := TestCerts(t)
 
-	rootWatchEvent := func() cache.UpdateEvent {
-		return cache.UpdateEvent{
+	rootWatchEvent := func() UpdateEvent {
+		return UpdateEvent{
 			CorrelationID: rootsWatchID,
 			Result:        indexedRoots,
 			Err:           nil,
@@ -1153,7 +1153,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 
 	type verificationStage struct {
 		requiredWatches map[string]verifyWatchRequest
-		events          []cache.UpdateEvent
+		events          []UpdateEvent
 		verifySnapshot  func(t testing.TB, snap *ConfigSnapshot)
 	}
 
@@ -1183,7 +1183,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
 							"terminating-gateway", "", "dc1", barMeta, false),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						rootWatchEvent(),
 						{
 							CorrelationID: meshConfigEntryID,
@@ -1211,7 +1211,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 				},
 				{
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -1263,7 +1263,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						"external-service:ap1/foo/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", fooMeta, false),
 						"external-service:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", barMeta, false),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "external-service:ap1/foo/db",
 							Result: &structs.IndexedCheckServiceNodes{
@@ -1311,7 +1311,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						serviceIntentionsIDPrefix + "ap1/foo/db": genVerifyIntentionWatch_Enterprise("db", "foo", "dc1"),
 						serviceIntentionsIDPrefix + "ap1/bar/db": genVerifyIntentionWatch_Enterprise("db", "bar", "dc1"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: serviceIntentionsIDPrefix + "ap1/foo/db",
 							Result:        fooDBIxnMatch,
@@ -1345,7 +1345,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						"service-leaf:ap1/foo/db": genVerifyLeafWatch_Enterprise("db", "foo", "dc1"),
 						"service-leaf:ap1/bar/db": genVerifyLeafWatch_Enterprise("db", "bar", "dc1"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "service-leaf:ap1/foo/db",
 							Result:        issuedCert,
@@ -1365,7 +1365,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						serviceConfigIDPrefix + "ap1/foo/db": genVerifyResolvedConfigWatch_Enterprise("db", "foo", "dc1"),
 						serviceConfigIDPrefix + "ap1/bar/db": genVerifyResolvedConfigWatch_Enterprise("db", "bar", "dc1"),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: serviceConfigIDPrefix + "ap1/foo/db",
 							Result:        fooDBConfig,
@@ -1391,7 +1391,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						serviceResolverIDPrefix + "ap1/foo/db": genVerifyResolverWatch_Enterprise("db", "foo", "dc1", structs.ServiceResolver),
 						serviceResolverIDPrefix + "ap1/bar/db": genVerifyResolverWatch_Enterprise("db", "bar", "dc1", structs.ServiceResolver),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: serviceResolverIDPrefix + "ap1/foo/db",
 							Result:        fooDBResolver,
@@ -1417,7 +1417,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 				},
 				{
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -1480,7 +1480,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
 							"ingress-gateway", "", "dc1", fooMeta, false),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						rootWatchEvent(),
 						{
 							CorrelationID: meshConfigEntryID,
@@ -1530,7 +1530,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							},
 						),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -1594,7 +1594,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							Datacenter:           "dc1",
 						}),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "discovery-chain:ap2/baz/db",
 							Result: &structs.DiscoveryChainResponse{
@@ -1621,7 +1621,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						"upstream-target:db.baz.ap2.dc1:ap2/baz/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", bazMeta, true),
 						"upstream-target:db.bar.ap1.dc1:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", barMeta, true),
 					},
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: "upstream-target:db.baz.ap2.dc1:ap2/baz/db",
 							Result: &structs.IndexedCheckServiceNodes{
@@ -1700,7 +1700,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					},
 				},
 				{
-					events: []cache.UpdateEvent{
+					events: []UpdateEvent{
 						{
 							CorrelationID: gatewayServicesWatchID,
 							Result: &structs.IndexedGatewayServices{
@@ -1735,7 +1735,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			state, err := newState(&tc.ns, "", stateConfig{
 				logger: testutil.Logger(t),
 				cache:  cn,
-				health: &health.Client{Cache: cn, CacheName: cachetype.HealthServicesName},
+				health: &HealthWrapper{&health.Client{Cache: cn, CacheName: cachetype.HealthServicesName}},
 				source: &structs.QuerySource{
 					Datacenter: tc.sourceDC,
 				},

@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/proxycfg"
@@ -57,7 +56,7 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 		{
 			name: "lambda-connect-proxy",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []cache.UpdateEvent{
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
 					{
 						CorrelationID: "discovery-chain:" + dbUID.String(),
 						Result: &structs.DiscoveryChainResponse{

@@ -7,7 +7,6 @@ import (
 	"github.com/mitchellh/go-testing-interface"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/structs"
@@ -21,7 +20,7 @@ func TestConfigSnapshot_Partitions(
 	t testing.T,
 	mgwEnabled bool,
 	nsFn func(ns *structs.NodeService),
-	extraUpdates []cache.UpdateEvent,
+	extraUpdates []UpdateEvent,
 ) *ConfigSnapshot {
 	roots, leaf := TestCerts_Enterprise(t)
 
@@ -79,7 +78,7 @@ func TestConfigSnapshot_Partitions(
 		cacheChain = discoverychain.TestCompileConfigEntries(t, "cache", "foo", "zap", "dc1", connect.TestClusterID+".consul", nil, cacheConfigEntry)
 	)
 
-	baseEvents := []cache.UpdateEvent{
+	baseEvents := []UpdateEvent{
 		{
 			CorrelationID: rootsWatchID,
 			Result:        roots,
@@ -137,7 +136,7 @@ func TestConfigSnapshot_Partitions(
 	}
 
 	if mgwEnabled {
-		baseEvents = testSpliceEvents(baseEvents, []cache.UpdateEvent{
+		baseEvents = testSpliceEvents(baseEvents, []UpdateEvent{
 			{
 				CorrelationID: "mesh-gateway:zip.dc1:" + dbUID.String(),
 				Result: &structs.IndexedNodesWithGateways{
@@ -199,7 +198,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 			})
 	)
 
-	baseEvents := []cache.UpdateEvent{
+	baseEvents := []UpdateEvent{
 		{
 			CorrelationID: rootsWatchID,
 			Result:        roots,

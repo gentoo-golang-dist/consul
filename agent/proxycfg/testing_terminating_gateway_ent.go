@@ -7,11 +7,10 @@ import (
 	"github.com/mitchellh/go-testing-interface"
 
 	"github.com/hashicorp/consul/acl"
-	agentcache "github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T, extraUpdateEvents ...agentcache.UpdateEvent) *ConfigSnapshot {
+func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T, extraUpdateEvents ...UpdateEvent) *ConfigSnapshot {
 	var (
 		web   = structs.NewServiceName("web", &acl.EnterpriseMeta{Namespace: "web-ns", Partition: "web-part"})
 		api   = structs.NewServiceName("api", &acl.EnterpriseMeta{Namespace: "api-ns"})
@@ -97,7 +96,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 	}
 
 	updateEvents := append(extraUpdateEvents,
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: gatewayServicesWatchID,
 			Result: &structs.IndexedGatewayServices{
 				Services: []*structs.GatewayService{
@@ -121,32 +120,32 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 			},
 		},
 		// ========
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: externalServiceIDPrefix + web.String(),
 			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: webNodes,
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: externalServiceIDPrefix + api.String(),
 			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: apiNodes,
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: externalServiceIDPrefix + db.String(),
 			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: dbNodes,
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: externalServiceIDPrefix + cache.String(),
 			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: cacheNodes,
 			},
 		},
 		// ========
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceConfigIDPrefix + web.String(),
 			Result: &structs.ServiceConfigResponse{
 				ProxyConfig: map[string]interface{}{"protocol": "http"},
@@ -159,26 +158,26 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 				},
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceConfigIDPrefix + api.String(),
 			Result: &structs.ServiceConfigResponse{
 				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceConfigIDPrefix + db.String(),
 			Result: &structs.ServiceConfigResponse{
 				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceConfigIDPrefix + cache.String(),
 			Result: &structs.ServiceConfigResponse{
 				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
 			},
 		},
 		// ========
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + web.String(),
 			Result: &structs.IndexedIntentionMatches{
 				Matches: []structs.Intentions{
@@ -186,7 +185,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 				},
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + api.String(),
 			Result: &structs.IndexedIntentionMatches{
 				Matches: []structs.Intentions{
@@ -194,7 +193,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 				},
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + db.String(),
 			Result: &structs.IndexedIntentionMatches{
 				Matches: []structs.Intentions{
@@ -202,7 +201,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 				},
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + cache.String(),
 			Result: &structs.IndexedIntentionMatches{
 				Matches: []structs.Intentions{
@@ -211,28 +210,28 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 			},
 		},
 		// ========
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceLeafIDPrefix + web.String(),
 			Result: &structs.IssuedCert{
 				CertPEM:       golden(t, "test-leaf-cert"),
 				PrivateKeyPEM: golden(t, "test-leaf-key"),
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceLeafIDPrefix + api.String(),
 			Result: &structs.IssuedCert{
 				CertPEM:       golden(t, "alt-test-leaf-cert"),
 				PrivateKeyPEM: golden(t, "alt-test-leaf-key"),
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceLeafIDPrefix + db.String(),
 			Result: &structs.IssuedCert{
 				CertPEM:       golden(t, "db-test-leaf-cert"),
 				PrivateKeyPEM: golden(t, "db-test-leaf-key"),
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceLeafIDPrefix + cache.String(),
 			Result: &structs.IssuedCert{
 				CertPEM:       golden(t, "cache-test-leaf-cert"),
@@ -240,25 +239,25 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 			},
 		},
 		// ========
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + web.String(),
 			Result: &structs.ConfigEntryResponse{
 				Entry: nil,
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + api.String(),
 			Result: &structs.ConfigEntryResponse{
 				Entry: nil,
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + db.String(),
 			Result: &structs.ConfigEntryResponse{
 				Entry: nil,
 			},
 		},
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + cache.String(),
 			Result: &structs.ConfigEntryResponse{
 				Entry: nil,
@@ -272,7 +271,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceRe
 	web := structs.NewServiceName("web", &acl.EnterpriseMeta{Namespace: "web-ns", Partition: "web-part"})
 
 	return TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t,
-		agentcache.UpdateEvent{
+		UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + web.String(),
 			Result: &structs.ConfigEntryResponse{
 				Entry: &structs.ServiceResolverConfigEntry{
