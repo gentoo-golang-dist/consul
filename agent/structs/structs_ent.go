@@ -83,6 +83,10 @@ func NodeEnterpriseMetaInDefaultPartition() *acl.EnterpriseMeta {
 	return NodeEnterpriseMetaInPartition(acl.DefaultPartitionName)
 }
 
+func (n *Node) OverridePartition(partition string) {
+	n.Partition = partition
+}
+
 func (n *Node) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	if ctx == nil {
 		return
