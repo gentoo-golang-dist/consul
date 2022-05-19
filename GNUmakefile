@@ -22,7 +22,7 @@ MOG_VERSION='v0.3.0'
 ###
 PROTOC_GO_INJECT_TAG_VERSION='v1.3.0'
 
-GOTAGS ?=
+GOTAGS ?= consulent
 GOPATH=$(shell go env GOPATH)
 MAIN_GOPATH=$(shell go env GOPATH | cut -d: -f1)
 
@@ -59,7 +59,7 @@ CONSUL_IMAGE_VERSION?=latest
 # CI Variables #
 ################
 CI_DEV_DOCKER_NAMESPACE?=hashicorpdev
-CI_DEV_DOCKER_IMAGE_NAME?=consul
+CI_DEV_DOCKER_IMAGE_NAME?=consul-enterprise
 CI_DEV_DOCKER_WORKDIR?=bin/
 ################
 
@@ -159,7 +159,7 @@ dev-docker: linux
 	@docker pull consul:$(CONSUL_IMAGE_VERSION) >/dev/null
 	@echo "Building Consul Development container - $(CONSUL_DEV_IMAGE)"
 	#  'consul:local' tag is needed to run the integration tests
-	@DOCKER_DEFAULT_PLATFORM=linux/amd64 docker build $(NOCACHE) $(QUIET) -t '$(CONSUL_DEV_IMAGE)' -t 'consul:local' --build-arg CONSUL_IMAGE_VERSION=$(CONSUL_IMAGE_VERSION) $(CURDIR)/pkg/bin/linux_amd64 -f $(CURDIR)/build-support/docker/Consul-Dev.dockerfile
+	@DOCKER_DEFAULT_PLATFORM=linux/amd64 docker build $(NOCACHE) $(QUIET) -t '$(CONSUL_DEV_IMAGE)' -t 'hashicorp/consul-enterprise:local' --build-arg CONSUL_IMAGE_VERSION=$(CONSUL_IMAGE_VERSION) $(CURDIR)/pkg/bin/linux_amd64 -f $(CURDIR)/build-support/docker/Consul-Dev.dockerfile
 
 # In CircleCI, the linux binary will be attached from a previous step at bin/. This make target
 # should only run in CI and not locally.
@@ -174,7 +174,7 @@ ci.dev-docker:
 	--label CIRCLE_BUILD_URL=$(CIRCLE_BUILD_URL) \
 	$(CI_DEV_DOCKER_WORKDIR) -f $(CURDIR)/build-support/docker/Consul-Dev.dockerfile
 	@echo $(DOCKER_PASS) | docker login -u="$(DOCKER_USER)" --password-stdin
-	@echo "Pushing dev image to: https://cloud.docker.com/u/hashicorpdev/repository/docker/hashicorpdev/consul"
+	@echo "Pushing dev image to: https://cloud.docker.com/u/hashicorpdev/repository/docker/hashicorpdev/${CI_DEV_DOCKER_IMAGE_NAME}"
 	@docker push $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):$(GIT_COMMIT)
 ifeq ($(CIRCLE_BRANCH), main)
 	@docker tag $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):$(GIT_COMMIT) $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):latest
@@ -197,7 +197,7 @@ cov: other-consul dev-build
 	cd api && go test -tags '$(GOTAGS)' ./... -coverprofile=../coverage.api.part
 	grep -h -v "mode: set" coverage.{sdk,api}.part >> coverage.out
 	rm -f coverage.{sdk,api}.part
-	go tool cover -html=coverage.out
+	GOFLAGS='-tags=consulent,consulprem' go tool cover -html=coverage.out
 
 test: other-consul dev-build lint test-internal
 
@@ -352,11 +352,20 @@ endif
 test-connect-ca-providers:
 ifeq ("$(CIRCLECI)","true")
 # Run in CI
-	gotestsum --format=short-verbose --junitfile "$(TEST_RESULTS_DIR)/gotestsum-report.xml" -- -cover -coverprofile=coverage.txt ./agent/connect/ca
+	gotestsum \
+		--format=short-verbose \
+		--junitfile "$(TEST_RESULTS_DIR)/gotestsum-report.xml" \
+		-- -tags '$(GOTAGS)' -cover -coverprofile=coverage.txt ./agent/connect/ca
 # Run leader tests that require Vault
-	gotestsum --format=short-verbose --junitfile "$(TEST_RESULTS_DIR)/gotestsum-report-leader.xml" -- -cover -coverprofile=coverage-leader.txt -run Vault ./agent/consul
+	gotestsum \
+		--format=short-verbose \
+		--junitfile "$(TEST_RESULTS_DIR)/gotestsum-report-leader.xml" \
+		-- -tags '$(GOTAGS)' -cover -coverprofile=coverage-leader.txt -run Vault ./agent/consul
 # Run agent tests that require Vault
-	gotestsum --format=short-verbose --junitfile "$(TEST_RESULTS_DIR)/gotestsum-report-agent.xml" -- -cover -coverprofile=coverage-agent.txt -run Vault ./agent
+	gotestsum \
+		--format=short-verbose \
+		--junitfile "$(TEST_RESULTS_DIR)/gotestsum-report-agent.xml" \
+		-- -tags '$(GOTAGS)' -cover -coverprofile=coverage-agent.txt -run Vault ./agent
 else
 # Run locally
 	@echo "Running /agent/connect/ca tests in verbose mode"
