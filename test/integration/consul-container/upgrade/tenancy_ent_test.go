@@ -18,7 +18,9 @@ import (
 func TestLatestGAServersWithCurrentClients_PartitionCRUD(t *testing.T) {
 	testLatestGAServersWithCurrentClients_TenancyCRUD(t, "Partitions",
 		func(t *testing.T, client *api.Client) {
-			ctx := context.Background()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
 			// CRUD partitions
 			partition, _, err := client.Partitions().Read(ctx, "default", nil)
 			require.NoError(t, err)
@@ -44,21 +46,23 @@ func TestLatestGAServersWithCurrentClients_PartitionCRUD(t *testing.T) {
 			require.Equal(t, "foo-part part", partition.Description)
 		},
 		func(t *testing.T, client *api.Client) {
-			ctx := context.Background()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
 			//Read partition again
 			retry.RunWith(LongFailer(), t, func(r *retry.R) {
 				partition, _, err := client.Partitions().Read(ctx, "default", nil)
-				require.NoError(t, err)
-				require.NotNil(t, partition)
-				require.Equal(t, "default", partition.Name)
+				require.NoError(r, err)
+				require.NotNil(r, partition)
+				require.Equal(r, "default", partition.Name)
 			})
 
 			retry.RunWith(LongFailer(), t, func(r *retry.R) {
 				partition, _, err := client.Partitions().Read(ctx, "foo-part", nil)
-				require.NoError(t, err)
-				require.NotNil(t, partition)
-				require.Equal(t, "foo-part", partition.Name)
-				require.Equal(t, "foo-part part", partition.Description)
+				require.NoError(r, err)
+				require.NotNil(r, partition)
+				require.Equal(r, "foo-part", partition.Name)
+				require.Equal(r, "foo-part part", partition.Description)
 			})
 		},
 	)
@@ -95,16 +99,16 @@ func TestLatestGAServersWithCurrentClients_NamespaceCRUD(t *testing.T) {
 		func(t *testing.T, client *api.Client) {
 			retry.RunWith(LongFailer(), t, func(r *retry.R) {
 				namespace, _, err := client.Namespaces().Read("default", nil)
-				require.NoError(t, err)
-				require.NotNil(t, namespace)
-				require.Equal(t, "default", namespace.Name)
+				require.NoError(r, err)
+				require.NotNil(r, namespace)
+				require.Equal(r, "default", namespace.Name)
 			})
 			retry.RunWith(LongFailer(), t, func(r *retry.R) {
 				namespace, _, err := client.Namespaces().Read("foo-ns", nil)
-				require.NoError(t, err)
-				require.NotNil(t, namespace)
-				require.Equal(t, "foo-ns", namespace.Name)
-				require.Equal(t, "foo-ns ns", namespace.Description)
+				require.NoError(r, err)
+				require.NotNil(r, namespace)
+				require.Equal(r, "foo-ns", namespace.Name)
+				require.Equal(r, "foo-ns ns", namespace.Description)
 			})
 		},
 	)
@@ -122,13 +126,13 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 	)
 
 	Cluster := serversCluster(t, numServers, *latestImage)
-	Clients := clientsCreate(t, numClients, *latestImage)
+	Clients := clientsCreate(t, numClients, *latestImage, Cluster.EncryptKey)
 
 	require.NoError(t, Cluster.AddNodes(Clients))
 
 	client := Clients[0].GetClient()
 
-	waitForLeader(t, Cluster)
+	waitForLeader(t, Cluster, client)
 	waitForMembers(t, client, 5)
 
 	testutil.RunStep(t, "Create "+tenancyName, func(t *testing.T) {
@@ -159,13 +163,14 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 				require.NoError(t, err)
 				require.NotEqual(t, selfBefore["Config"]["Version"], selfAfter["Config"]["Version"])
 
-				waitForLeader(t, Cluster)
+				waitForLeader(t, Cluster, nil)
 				waitForMembers(t, Clients[0].GetClient(), 5)
 			}
 		}
 
 		//get the client again as it changed after upgrade.
-		client = Clients[0].GetClient()
+		client := Clients[0].GetClient()
+		waitForLeader(t, Cluster, client)
 
 		// upgrade the leader
 		conf := leader.GetConfig()
@@ -179,8 +184,8 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		require.NoError(t, err)
 		require.NotEqual(t, selfBefore["Config"]["Version"], selfAfter["Config"]["Version"])
 
-		waitForLeader(t, Cluster)
-		waitForMembers(t, Clients[0].GetClient(), 5)
+		waitForLeader(t, Cluster, client)
+		waitForMembers(t, client, 5)
 
 		// Read data again
 		readFn(t, client)
@@ -197,17 +202,19 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 		//Create a cluster from scratch
 		Cluster := serversCluster(t, numServers, *targetImage)
-		Clients := clientsCreate(t, numClients, *latestImage)
+		Clients := clientsCreate(t, numClients, *latestImage, Cluster.EncryptKey)
 
 		require.NoError(t, Cluster.AddNodes(Clients))
 
 		client := Clients[0].GetClient()
 
-		waitForLeader(t, Cluster)
+		waitForLeader(t, Cluster, client)
 		waitForMembers(t, client, 5)
 
 		//Restore the saved snapshot
 		require.NoError(t, client.Snapshot().Restore(nil, snapshot))
+
+		waitForLeader(t, Cluster, client)
 
 		//make sure we still have the right data
 		readFn(t, client)
