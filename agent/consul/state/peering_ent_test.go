@@ -1476,18 +1476,6 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 			require.Equal(t, expect[0].Name, got[0].Name)
 			require.Equal(t, expect[0].Partition, got[0].Partition)
 		}
-		// web should not be exported in ap2 -- this is an important test because we need to ensure that in the presence
-		// of a wildcard rule, we don't "leak" services to other peers. In order to prevent this from happening, the
-		// PeeringsForService must validate service names otherwise, any name will match the wildcard and return results.
-		{
-			tx := s.db.ReadTxn()
-			defer tx.Abort()
-			idx, got, err := s.PeeringsForService(ws, "web", dbMeta)
-			require.NoError(t, err)
-			// expect the max index of the services table in some form or another
-			require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
-			require.Empty(t, got)
-		}
 		// cleanup the config entry
 		lastIdx++
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap2", entry.GetEnterpriseMeta()))
@@ -1546,17 +1534,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", entry.GetEnterpriseMeta()))
 	})
-	testutil.RunStep(t, "deleting the service clears results", func(t *testing.T) {
-		lastIdx++
-		require.NoError(t, s.DeleteService(lastIdx, barNode.Node, "mysql", &dbMeta, ""))
-		idx, peers, err := s.PeeringsForService(ws, "mysql", dbMeta)
-		require.NoError(t, err)
-		tx := s.db.ReadTxn()
-		defer tx.Abort()
-		// expect the max index of the config entries table
-		require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
-		require.Empty(t, peers)
-	})
+
 	testutil.RunStep(t, "deleting the config entry clears results", func(t *testing.T) {
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1",
