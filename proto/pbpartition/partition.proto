@@ -5,59 +5,58 @@ syntax = "proto3";
 
 package partition;
 
-option go_package = "github.com/hashicorp/consul/proto/pbpartition";
-
-import "google/protobuf/timestamp.proto";
-
-import "proto/pbcommon/common.proto";
 import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "proto/pbcommon/common.proto";
 
 // TODO(partitions): add docs
+// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 service PartitionService {
-    rpc Read(PartitionReadRequest) returns (PartitionResponse);
-    rpc Write(PartitionWriteRequest) returns (Partition);
-    rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty);
-    rpc List(PartitionListRequest) returns (PartitionListResponse);
+  rpc Read(PartitionReadRequest) returns (PartitionResponse);
+  rpc Write(PartitionWriteRequest) returns (Partition);
+  rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty);
+  rpc List(PartitionListRequest) returns (PartitionListResponse);
 }
 
 // Partition is the definition of a Partition
 message Partition {
-    // Name is the name of the Partition. It must be unique and
-    // must be a DNS hostname. There are also other reserved names
-    // that may not be used.
-    string Name = 1;
+  // Name is the name of the Partition. It must be unique and
+  // must be a DNS hostname. There are also other reserved names
+  // that may not be used.
+  string Name = 1;
 
-    // Description is where the user puts any information they want
-    // about the partition. It is not used internally.
-    string Description = 2;
+  // Description is where the user puts any information they want
+  // about the partition. It is not used internally.
+  string Description = 2;
 
-    // DeletedAt is the time when the Partition was marked for deletion
-    // This is nullable so that we can omit if empty when encoding in JSON
-   // mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
-    google.protobuf.Timestamp DeletedAt = 3;
+  // DeletedAt is the time when the Partition was marked for deletion
+  // This is nullable so that we can omit if empty when encoding in JSON
+  // mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+  google.protobuf.Timestamp DeletedAt = 3;
 
-    // CreateIndex is the Raft index at which the Partition was created
-    // @gotags: bexpr:"-"
-    uint64 CreateIndex = 4;
+  // CreateIndex is the Raft index at which the Partition was created
+  // @gotags: bexpr:"-"
+  uint64 CreateIndex = 4;
 
-    // ModifyIndex is the latest Raft index at which the Partition was modified.
-    // @gotags: bexpr:"-"
-    uint64 ModifyIndex = 5;
- }
+  // ModifyIndex is the latest Raft index at which the Partition was modified.
+  // @gotags: bexpr:"-"
+  uint64 ModifyIndex = 5;
+}
 
 // PartitionWriteRequest is the RPC request structure to be passed to the
 // Write method. It is used to both create or update a Partition.
 //
 // @consul-rpc-glue: WriteRequest,TargetDatacenter
 message PartitionWriteRequest {
-   // Partition definition
-   Partition Partition = 1;
+  // Partition definition
+  Partition Partition = 1;
 
-   // WriteRequest is a container for fields used to perform write operations.
-   common.WriteRequest WriteRequest = 2;
+  // WriteRequest is a container for fields used to perform write operations.
+  common.WriteRequest WriteRequest = 2;
 
-   // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 3;
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  common.TargetDatacenter TargetDatacenter = 3;
 }
 
 // PartitionReadRequest is the RPC request struct to be passed to the
@@ -65,14 +64,14 @@ message PartitionWriteRequest {
 //
 // @consul-rpc-glue: ReadRequest,TargetDatacenter
 message PartitionReadRequest {
-   // Name of the Partition to read
-   string Name = 1;
+  // Name of the Partition to read
+  string Name = 1;
 
-   // ReadRequest is a container for fields used to perform read operations.
-   common.ReadRequest ReadRequest = 2;
+  // ReadRequest is a container for fields used to perform read operations.
+  common.ReadRequest ReadRequest = 2;
 
-   // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 3;
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  common.TargetDatacenter TargetDatacenter = 3;
 }
 
 // PartitionDeleteRequest is the RPC request struct to be passed to the
@@ -80,14 +79,14 @@ message PartitionReadRequest {
 //
 // @consul-rpc-glue: WriteRequest,TargetDatacenter
 message PartitionDeleteRequest {
-   // Name of the Partition to delete
-   string Name = 1;
+  // Name of the Partition to delete
+  string Name = 1;
 
-   // WriteRequest is a container for fields used to perform write operations.
-   common.WriteRequest WriteRequest = 2;
+  // WriteRequest is a container for fields used to perform write operations.
+  common.WriteRequest WriteRequest = 2;
 
-   // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 3;
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  common.TargetDatacenter TargetDatacenter = 3;
 }
 
 // PartitionListRequest is the RPC request struct to be passed to the
@@ -95,29 +94,29 @@ message PartitionDeleteRequest {
 //
 // @consul-rpc-glue: ReadRequest,TargetDatacenter
 message PartitionListRequest {
-   // ReadRequest is a container for fields used to perform read operations.
-   common.ReadRequest ReadRequest = 1;
+  // ReadRequest is a container for fields used to perform read operations.
+  common.ReadRequest ReadRequest = 1;
 
-   // TargetDatacenter represents the datacenter where the RPC should be performed.
-   common.TargetDatacenter TargetDatacenter = 2;
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  common.TargetDatacenter TargetDatacenter = 2;
 }
 
 // PartitionResponse is the type to return from the Read RPC.
 message PartitionResponse {
-   // Partition is the definition of the Partition.
-   Partition Partition = 1;
+  // Partition is the definition of the Partition.
+  Partition Partition = 1;
 
-   // QueryMeta is a container for information about how the query
-   // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2;
+  // QueryMeta is a container for information about how the query
+  // was serviced including the a Raft index, staleness etc.
+  common.QueryMeta QueryMeta = 2;
 }
 
 // PartitionListResponse is the response to a PartitionListRequest.
 message PartitionListResponse {
-   // Partitions is a list of Partition definitions.
-   repeated Partition Partitions = 1;
+  // Partitions is a list of Partition definitions.
+  repeated Partition Partitions = 1;
 
-   // QueryMeta is a container for information about how the query
-   // was serviced including the a Raft index, staleness etc.
-   common.QueryMeta QueryMeta = 2;
+  // QueryMeta is a container for information about how the query
+  // was serviced including the a Raft index, staleness etc.
+  common.QueryMeta QueryMeta = 2;
 }

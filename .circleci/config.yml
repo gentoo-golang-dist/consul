@@ -309,6 +309,9 @@ jobs:
             echo "Generated code was not updated correctly"
             exit 1
           fi
+      - run:
+          name: "Protobuf Lint"
+          command: make proto-lint
 
   go-test-arm64:
     machine:
@@ -325,7 +328,7 @@ jobs:
       - checkout
       - *add-private-ssh-key
       - run:
-         command: |
+          command: |
             sudo rm -rf /usr/local/go
             wget https://dl.google.com/go/go${GO_VERSION}.linux-arm64.tar.gz
             sudo tar -C /usr/local -xzvf go${GO_VERSION}.linux-arm64.tar.gz
@@ -1390,7 +1393,7 @@ workflows:
   # verify-ci is a no-op workflow that must run on every PR. It is used in a
   # branch protection rule to detect when CI workflows are not running.
   verify-ci:
-    jobs: [ noop ]
+    jobs: [noop]
 
   go-tests:
     unless: << pipeline.parameters.trigger-load-test >>
@@ -1417,24 +1420,24 @@ workflows:
       - go-test:
           name: "go-test"
           context: *consul_exec_contexts
-          requires: [ dev-build ]
+          requires: [dev-build]
           go-tags: "consulent consulprem consuldev"
       - go-test:
           name: "go-test-oss"
           context: *consul_exec_contexts
-          requires: [ dev-build ]
+          requires: [dev-build]
           go-tags: ""
       - go-test-lib:
           name: "go-test-api go1.17"
           path: api
           go-version: "1.17"
-          requires: [ dev-build ]
+          requires: [dev-build]
           context: *consul_exec_contexts
       - go-test-lib:
           name: "go-test-api go1.18"
           path: api
           go-version: "1.18"
-          requires: [ dev-build ]
+          requires: [dev-build]
           context: *consul_exec_contexts
       - go-test-lib:
           name: "go-test-sdk go1.17"
