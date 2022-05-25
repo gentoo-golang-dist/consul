@@ -260,5 +260,5 @@ jobs:
             docker.io/hashicorp/${{env.repo}}:${{env.dockerversion}}
             public.ecr.aws/hashicorp/${{env.repo}}:${{env.dockerversion}}
           dev_tags: |
-            docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}-dev
+            docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}-${{ github.sha }}
