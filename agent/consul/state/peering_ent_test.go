@@ -922,6 +922,11 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 
 	id := p.ID
 
+	newSN := func(ap, ns, name string) structs.ServiceName {
+		entMeta := acl.NewEnterpriseMetaWithPartition(ap, ns)
+		return structs.NewServiceName(name, &entMeta)
+	}
+
 	ws := memdb.NewWatchSet()
 
 	ensureConfigEntry := func(t *testing.T, entry structs.ConfigEntry) {
@@ -992,6 +997,10 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:           "mysql",
 					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "db"),
 				},
+			},
+			ConnectProtocol: map[structs.ServiceName]string{
+				newSN("ap1", "cache", "redis"): "tcp",
+				newSN("ap1", "db", "mysql"):    "tcp",
 			},
 		}
 
@@ -1090,6 +1099,11 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					EnterpriseMeta: financeMeta,
 				},
 			},
+			ConnectProtocol: map[structs.ServiceName]string{
+				newSN("ap1", "finance", "billing"):  "http",
+				newSN("ap1", "finance", "resolver"): "http",
+				newSN("ap1", "finance", "splitter"): "http",
+			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
 		require.NoError(t, err)
@@ -1119,11 +1133,11 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 			Services: []structs.ServiceName{
 				{
 					Name:           "billing",
-					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+					EnterpriseMeta: financeMeta,
 				},
 				{
 					Name:           "payments",
-					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+					EnterpriseMeta: financeMeta,
 				},
 				// NOTE: no payments-proxy here
 			},
@@ -1136,6 +1150,12 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:           "splitter",
 					EnterpriseMeta: financeMeta,
 				},
+			},
+			ConnectProtocol: map[structs.ServiceName]string{
+				newSN("ap1", "finance", "billing"):  "http",
+				newSN("ap1", "finance", "payments"): "http",
+				newSN("ap1", "finance", "resolver"): "http",
+				newSN("ap1", "finance", "splitter"): "http",
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
@@ -1158,7 +1178,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 			Services: []structs.ServiceName{
 				{
 					Name:           "payments",
-					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+					EnterpriseMeta: financeMeta,
 				},
 				// NOTE: no payments-proxy here
 			},
@@ -1167,6 +1187,10 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:           "resolver",
 					EnterpriseMeta: financeMeta,
 				},
+			},
+			ConnectProtocol: map[structs.ServiceName]string{
+				newSN("ap1", "finance", "payments"): "http",
+				newSN("ap1", "finance", "resolver"): "http",
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)
@@ -1209,11 +1233,11 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 			Services: []structs.ServiceName{
 				{
 					Name:           "web",
-					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "api"),
+					EnterpriseMeta: apiMeta,
 				},
 				{
 					Name:           "payments",
-					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "finance"),
+					EnterpriseMeta: financeMeta,
 				},
 				// NOTE: no payments-proxy here
 			},
@@ -1226,6 +1250,12 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:           "resolver",
 					EnterpriseMeta: financeMeta,
 				},
+			},
+			ConnectProtocol: map[structs.ServiceName]string{
+				newSN("ap1", "api", "web"):                        "http",
+				newSN("ap1", "finance", "payments"):               "http",
+				newSN("ap1", "api", "initially-ignored-splitter"): "http",
+				newSN("ap1", "finance", "resolver"):               "http",
 			},
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id)

@@ -9,6 +9,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestPeeredServiceSNI_Enterprise(t *testing.T) {
+	require.Equal(t, "api.billing.ap42.webstuff.external."+testTrustDomainSuffix1,
+		PeeredServiceSNI("api", "billing", "ap42", "webstuff", testTrustDomainSuffix1))
+}
+
 func TestGatewaySNI_Enterprise(t *testing.T) {
 	type testCase struct {
 		name        string
