@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/testrpc"
 )
@@ -66,11 +67,11 @@ func TestHTTP_Peering_Read_Partitioned(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.Code)
 
 		// TODO(peering): replace with API types
-		var pbresp pbpeering.Peering
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&pbresp))
+		var apiResp api.Peering
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&apiResp))
 
-		require.Equal(t, foo.Peering.Name, pbresp.Name)
-		require.Equal(t, foo.Peering.Partition, pbresp.Partition)
+		require.Equal(t, foo.Peering.Name, apiResp.Name)
+		require.Equal(t, foo.Peering.Partition, apiResp.Partition)
 	})
 
 	t.Run("read bar from part1", func(t *testing.T) {
@@ -80,12 +81,11 @@ func TestHTTP_Peering_Read_Partitioned(t *testing.T) {
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, http.StatusOK, resp.Code)
 
-		// TODO(peering): replace with API types
-		var pbresp pbpeering.Peering
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&pbresp))
+		var apiResp api.Peering
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&apiResp))
 
-		require.Equal(t, bar.Peering.Name, pbresp.Name)
-		require.Equal(t, bar.Peering.Partition, pbresp.Partition)
+		require.Equal(t, bar.Peering.Name, apiResp.Name)
+		require.Equal(t, bar.Peering.Partition, apiResp.Partition)
 	})
 
 	t.Run("foo in part1 not found", func(t *testing.T) {
@@ -227,11 +227,10 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, http.StatusOK, resp.Code)
 
-		// TODO(peering): replace with API types
-		var pbresp []*pbpeering.Peering
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&pbresp))
+		var apiResp []*api.Peering
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&apiResp))
 
-		require.Len(t, pbresp, 1)
+		require.Len(t, apiResp, 1)
 	})
 
 	t.Run("part1 should get 2 results", func(t *testing.T) {
@@ -241,11 +240,10 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, http.StatusOK, resp.Code)
 
-		// TODO(peering): replace with API types
-		var pbresp []*pbpeering.Peering
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&pbresp))
+		var apiResp []*api.Peering
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&apiResp))
 
-		require.Len(t, pbresp, 2)
+		require.Len(t, apiResp, 2)
 	})
 
 	t.Run("part2 should get no results", func(t *testing.T) {
@@ -255,10 +253,9 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, http.StatusOK, resp.Code)
 
-		// TODO(peering): replace with API types
-		var pbresp []*pbpeering.Peering
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&pbresp))
+		var apiResp []*api.Peering
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&apiResp))
 
-		require.Len(t, pbresp, 0)
+		require.Len(t, apiResp, 0)
 	})
 }
