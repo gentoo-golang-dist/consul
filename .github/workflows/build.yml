@@ -262,3 +262,25 @@ jobs:
           dev_tags: |
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}-${{ github.sha }}
+
+  build-docker-redhat:
+    name: Docker Build UBI Image for RedHat
+    needs:
+      - get-product-version
+      - build
+    runs-on: ubuntu-latest
+    env:
+      repo: ${{github.event.repository.name}}
+      version: ${{needs.get-product-version.outputs.product-version}}
+
+    steps:
+      - uses: actions/checkout@v2
+      - name: Replace + in version
+        run: |
+          echo "dockerversion=$(echo ${{ needs.get-product-version.outputs.product-version }} | sed 's/+ent/-ent/g')" >> $GITHUB_ENV
+      - uses: hashicorp/actions-docker-build@v1
+        with:
+          version: ${{env.dockerversion}}
+          target: ubi
+          arch: amd64
+          redhat_tag: scan.connect.redhat.com/ospid-612d0116eb34b736524936b2/${{env.repo}}:${{env.dockerversion}}-ubi
