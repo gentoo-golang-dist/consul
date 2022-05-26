@@ -4,6 +4,7 @@ on:
     types: [oss-merge]
 jobs:
   oss-ent-merge:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
