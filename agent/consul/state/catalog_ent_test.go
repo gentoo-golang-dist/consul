@@ -1712,7 +1712,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		// make sure we have it in the store
 		validateService := func(t *testing.T) {
 			t.Helper()
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+			idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			require.Equal(t, "foo", ns.Namespace)
@@ -1757,7 +1757,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		// make sure we have it in the store
 		validateService := func(t *testing.T) {
 			t.Helper()
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+			idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			require.Equal(t, "gamma", ns.Partition)
@@ -1797,7 +1797,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+		idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "foo", ns.Namespace)
@@ -1854,7 +1854,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+		idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "gamma", ns.Partition)
@@ -1926,7 +1926,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(10, req2))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+		idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8080, ns.Port)
@@ -1935,7 +1935,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		require.Equal(t, "redis", ns.Service)
 		require.Equal(t, uint64(9), idx)
 
-		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
+		idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, 8081, ns.Port)
@@ -1967,7 +1967,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo"},
 		}))
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"}, "")
+			idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8080, ns.Port)
@@ -1997,13 +1997,13 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			{Namespace: "some"},
 			{Partition: "foo"},
 		} {
-			_, ns, err := s.NodeService("node1", "redis1", entMeta, "")
+			_, ns, err := s.NodeService(nil, "node1", "redis1", entMeta, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)
 		}
 
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"}, "")
+			idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "foo", Namespace: "some"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8080, ns.Port)
@@ -2014,7 +2014,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 		}
 
 		{
-			idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "bar", Namespace: "some"}, "")
+			idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "bar", Namespace: "some"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 			assert.Equal(t, 8081, ns.Port)
@@ -2349,7 +2349,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+		idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "default", ns.Partition)
@@ -2385,7 +2385,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
-		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+		idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 		require.Equal(t, uint64(20), idx)
@@ -2443,7 +2443,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(9, req))
 
 		// make sure we have it in the store
-		idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+		idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 		require.Equal(t, "gamma", ns.Partition)
@@ -2480,7 +2480,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 
 		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}, ""))
 
-		idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+		idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 		require.Equal(t, uint64(20), idx)
@@ -2568,11 +2568,11 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(10, req))
 
 		// make sure we have it in the store
-		_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+		_, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
-		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
+		_, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.NotNil(t, ns)
 
@@ -2587,11 +2587,11 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
 		// make sure we have it in the store
-		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
+		_, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "foo"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 
-		_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
+		_, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Namespace: "bar"}, "")
 		require.NoError(t, err)
 		require.Nil(t, ns)
 
@@ -2670,11 +2670,11 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.EnsureRegistration(10, req))
 
 		testutil.RunStep(t, "make sure we have it in the store", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+			_, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
+			_, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
@@ -2691,11 +2691,11 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.DeleteNode(20, "node1", nil, ""))
 
 		testutil.RunStep(t, "make sure it did not clean up the node in all partitions", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+			_, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
+			_, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.NotNil(t, ns)
 
@@ -2712,11 +2712,11 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 		require.NoError(t, s.DeleteNode(20, "node1", &acl.EnterpriseMeta{Partition: "gamma"}, ""))
 
 		testutil.RunStep(t, "make sure it is gone", func(t *testing.T) {
-			_, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
+			_, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "foo"}, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)
 
-			_, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
+			_, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: "gamma", Namespace: "bar"}, "")
 			require.NoError(t, err)
 			require.Nil(t, ns)
 
@@ -2783,7 +2783,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
+	idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, partition, ns.Partition)
@@ -2851,7 +2851,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 
 	require.NoError(t, s.DeleteService(20, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, ""))
 
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
+	idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.Nil(t, ns)
 	require.Equal(t, uint64(20), idx)
@@ -2897,7 +2897,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
+	idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
@@ -2962,7 +2962,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.NoError(t, s.EnsureRegistration(9, req))
 
 	// make sure we have it in the store
-	idx, ns, err := s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
+	idx, ns, err := s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	require.Equal(t, partition, ns.Partition)
@@ -3032,7 +3032,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	require.NoError(t, s.DeleteCheck(20, "node1", "redis-chk", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, ""))
 
 	// ensure the service is still there
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
+	idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this call only uses the overall indices and ignores most of the per-service indexes. It seems odd
@@ -3083,7 +3083,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	)
 
 	// make sure the service in bar wasn't touched
-	idx, ns, err = s.NodeService("node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
+	idx, ns, err = s.NodeService(nil, "node1", "redis1", &acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}, "")
 	require.NoError(t, err)
 	require.NotNil(t, ns)
 	// this was the idx the bar registration was made at. The modifications in foo shouldn't
@@ -3540,12 +3540,12 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("NodeService", func(t *testing.T) {
 		t.Run("wildcard-no-service-found", func(t *testing.T) {
-			_, _, err := s.NodeService("test-node", "redis", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
+			_, _, err := s.NodeService(nil, "test-node", "redis", structs.WildcardEnterpriseMetaInDefaultPartition(), "")
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "cannot query using wildcard namespace")
 		})
 		t.Run("found", func(t *testing.T) {
-			_, service, err := s.NodeService("test-node", "redis", &fooMeta, "")
+			_, service, err := s.NodeService(nil, "test-node", "redis", &fooMeta, "")
 			require.NoError(t, err)
 			require.NotNil(t, service)
 			require.Equal(t, "foo", service.EnterpriseMeta.Namespace)

@@ -248,7 +248,7 @@ func TestTxn_Apply_Enterprise(t *testing.T) {
 		t.Fatalf("bad: %v", err)
 	}
 
-	_, s, err := state.NodeService("foo", "svc-foo", &fooMeta, "")
+	_, s, err := state.NodeService(nil, "foo", "svc-foo", &fooMeta, "")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

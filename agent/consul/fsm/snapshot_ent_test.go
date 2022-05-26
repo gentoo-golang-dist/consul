@@ -295,11 +295,11 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	require.NotNil(t, entry)
 
 	// check that the services were restored
-	_, svc, err := fsm.state.NodeService("test-node", "test-service", &fooMeta, "")
+	_, svc, err := fsm.state.NodeService(nil, "test-node", "test-service", &fooMeta, "")
 	require.NoError(t, err)
 	require.NotNil(t, svc)
 
-	_, svc, err = fsm.state.NodeService("test-node", "test-service", &barMeta, "")
+	_, svc, err = fsm.state.NodeService(nil, "test-node", "test-service", &barMeta, "")
 	require.NoError(t, err)
 	require.NotNil(t, svc)
 

@@ -344,7 +344,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 		require.Nil(t, rcfg)
 
 		// ensure that the service was removed
-		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta, "")
+		_, rsvc, err := store.NodeService(nil, svcNode, svcName, &fooMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rsvc)
 
@@ -788,7 +788,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Nil(t, rcfg)
 
 		// ensure that the service was removed
-		_, rsvc, err := store.NodeService(svcNode, svcName, &fooMeta, "")
+		_, rsvc, err := store.NodeService(nil, svcNode, svcName, &fooMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rsvc)
 
@@ -878,7 +878,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Nil(t, rcfg)
 
 		// ensure that the service was removed
-		_, rsvc, err := store.NodeService(svcNode, svcName, &partMeta, "")
+		_, rsvc, err := store.NodeService(nil, svcNode, svcName, &partMeta, "")
 		require.NoError(t, err)
 		require.Nil(t, rsvc)
 

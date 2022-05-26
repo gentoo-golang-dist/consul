@@ -1014,7 +1014,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			cn := newTestCacheNotifier()
-			state, err := newState(&tc.ns, "", stateConfig{
+			proxyID := ProxyID{ServiceID: tc.ns.CompoundServiceID()}
+			state, err := newState(proxyID, &tc.ns, testSource, "", stateConfig{
 				logger: testutil.Logger(t),
 				cache:  cn,
 				health: &HealthWrapper{&health.Client{Cache: cn, CacheName: cachetype.HealthServicesName}},
@@ -1732,7 +1733,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			cn := newTestCacheNotifier()
-			state, err := newState(&tc.ns, "", stateConfig{
+			proxyID := ProxyID{ServiceID: tc.ns.CompoundServiceID()}
+			state, err := newState(proxyID, &tc.ns, testSource, "", stateConfig{
 				logger: testutil.Logger(t),
 				cache:  cn,
 				health: &HealthWrapper{&health.Client{Cache: cn, CacheName: cachetype.HealthServicesName}},
