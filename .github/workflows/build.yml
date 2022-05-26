@@ -283,4 +283,5 @@ jobs:
           version: ${{env.dockerversion}}
           target: ubi
           arch: amd64
+          zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_amd64.zip
           redhat_tag: scan.connect.redhat.com/ospid-612d0116eb34b736524936b2/${{env.repo}}:${{env.dockerversion}}-ubi
