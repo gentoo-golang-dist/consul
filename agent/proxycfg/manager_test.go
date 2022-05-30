@@ -388,7 +388,6 @@ func testManager_BasicLifecycle(
 	// And it should block with nothing sent on it yet
 	assertWatchChanBlocks(t, wCh)
 
-	// TODO: swap this for a registration.
 	require.NoError(t, m.Register(webProxyID, webProxy, testSource, "my-token", false))
 
 	// We should see the initial config delivered but not until after the
