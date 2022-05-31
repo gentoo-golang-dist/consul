@@ -4,8 +4,8 @@ on:
   push:
     # Sequence of patterns matched against refs/heads
     branches:
-      # Push events on the private-gh-runners branch
-      - private-gh-runners
+      # Push events on the main branch
+      - main
 
 env:
   PKG_NAME: consul
