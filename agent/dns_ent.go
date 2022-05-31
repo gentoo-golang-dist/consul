@@ -23,7 +23,7 @@ func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsCo
 
 	switch n {
 	// 6: covers service lookups with <namespace>.ns.<partition>.ap.<datacenter>.dc
-	// 4: covers node lookups with                   <partition>.ap.<datacenter>.dc
+	// 4: covers node lookups with any 2 pairings of ns, ap, datacenter
 	case 6, 4:
 		for i := 0; i < n; i += 2 {
 			switch labels[i+1] {

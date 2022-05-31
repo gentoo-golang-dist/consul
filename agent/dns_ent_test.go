@@ -4,10 +4,8 @@
 package agent
 
 import (
+	"fmt"
 	"testing"
-	// "fmt"
-	// "net/http"
-	// "net/http/httptest"
 
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/require"
@@ -296,47 +294,81 @@ func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
 }
 
 func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
-	// Somehow set up:
-	// - A server agent, joined with
-	// - A client agent in a non-default partition called "clientAgentInNonDefaultPartition"
-	//
-	// If a query is made against clientAgentInNonDefaultPartition, it should automatically
-	// return nodes in the same partition (without an ACL token) for a node lookup that doesn't
-	// explicitly specify the admin partition.
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 
-	// Register a node0.
-	// {
-	// 	args := &structs.RegisterRequest{
-	// 		Datacenter: "dc1",
-	// 		Node:       "node1",
-	// 		Address:    "127.0.0.1",
-	// 		EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
-	// 	}
+	t.Parallel()
 
-	// 	var out struct{}
-	// 	if err := a.RPC("Catalog.Register", args, &out); err != nil {
-	// 		t.Fatalf("err: %v", err)
-	// 	}
-	// }
+	// Create a server.
+	server := NewTestAgent(t, "")
+	defer server.Shutdown()
+	testrpc.WaitForTestAgent(t, server.RPC, "dc1")
 
-	// m := new(dns.Msg)
-	// m.SetQuestion("node1.node.consul.", dns.TypeANY)
+	_, err := upsertTestPartition(server.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
 
-	// c := new(dns.Client)
-	// in, _, err := c.Exchange(m, clientAgentInNonDefaultPartition.DNSAddr())
-	// require.NoError(t, err)
-	// require.Len(t, in.Answer, 2)
-	// require.Len(t, in.Extra, 0)
+	// Create a client in the 'alpha' partition
+	entMeta := acl.EnterpriseMeta{Partition: "alpha"}
+	clientInNonDefaultPartition := NewTestAgent(t, `
+	  partition = "alpha"
+	  bootstrap = false
+	  server = false
+	`)
+	defer clientInNonDefaultPartition.Shutdown()
+	addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
+	_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+	require.NoError(t, err)
+	testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
 
-	// aRec, ok := in.Answer[0].(*dns.A)
-	// require.True(t, ok, "First answer is not an A record")
-	// require.Equal(t, "127.0.0.1", aRec.A.String())
-	// require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+	//Register a node1, also in the 'alpha' partition.
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "node1",
+			Address:    "127.0.0.1",
+			NodeMeta: map[string]string{
+				"key": "value",
+			},
+			EnterpriseMeta: entMeta,
+		}
 
-	// txt, ok := in.Answer[1].(*dns.TXT)
-	// require.True(t, ok, "Second answer is not a TXT record")
-	// require.Len(t, txt.Txt, 1)
-	// require.Equal(t, "key=value", txt.Txt[0])
+		var out struct{}
+		if err := server.RPC("Catalog.Register", args, &out); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Query the client agent in the 'alpha' partition, without specifying partition.
+	// Should return a valid response.
+	m := new(dns.Msg)
+	m.SetQuestion("node1.node.consul.", dns.TypeANY)
+
+	c := new(dns.Client)
+	in, _, err := c.Exchange(m, clientInNonDefaultPartition.DNSAddr())
+	require.NoError(t, err)
+	require.Len(t, in.Answer, 2)
+	require.Empty(t, in.Extra)
+
+	aRec, ok := in.Answer[0].(*dns.A)
+	require.True(t, ok, "First answer is not an A record")
+	require.Equal(t, "127.0.0.1", aRec.A.String())
+	require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+	txt, ok := in.Answer[1].(*dns.TXT)
+	require.True(t, ok, "Second answer is not a TXT record")
+	require.Len(t, txt.Txt, 1)
+	require.Equal(t, "key=value", txt.Txt[0])
+
+	// Query the server (which is in the default partition). Should return empty response.
+	m = new(dns.Msg)
+	m.SetQuestion("node1.node.consul.", dns.TypeANY)
+
+	c = new(dns.Client)
+	in, _, err = c.Exchange(m, server.DNSAddr())
+	require.NoError(t, err)
+	require.Empty(t, in.Answer)
+	require.Empty(t, in.Extra)
 }
 
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
