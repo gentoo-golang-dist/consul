@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/mitchellh/copystructure"
 	"github.com/stretchr/testify/require"
 
@@ -212,9 +213,11 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
 							UID("default/bar/db"): {},
 						},
-						UpstreamConfig:       upstreamMap,
-						PassthroughUpstreams: map[UpstreamID]map[string]map[string]struct{}{},
-						PassthroughIndices:   map[string]indexedTarget{},
+						UpstreamConfig:          upstreamMap,
+						PassthroughUpstreams:    map[UpstreamID]map[string]map[string]struct{}{},
+						PassthroughIndices:      map[string]indexedTarget{},
+						WatchedPeerTrustBundles: map[string]context.CancelFunc{},
+						PeerTrustBundles:        map[string]*pbpeering.PeeringTrustBundle{},
 					},
 					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
@@ -268,9 +271,11 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
 							UID("default/bar/db"): {},
 						},
-						UpstreamConfig:       upstreamMap,
-						PassthroughUpstreams: map[UpstreamID]map[string]map[string]struct{}{},
-						PassthroughIndices:   map[string]indexedTarget{},
+						UpstreamConfig:          upstreamMap,
+						PassthroughUpstreams:    map[UpstreamID]map[string]map[string]struct{}{},
+						PassthroughIndices:      map[string]indexedTarget{},
+						WatchedPeerTrustBundles: map[string]context.CancelFunc{},
+						PeerTrustBundles:        map[string]*pbpeering.PeeringTrustBundle{},
 					},
 					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
