@@ -165,7 +165,7 @@ jobs:
 
   build-darwin:
     needs: get-product-version
-    runs-on: [self-hosted, macos-latest]
+    runs-on: [self-hosted, macos]
     strategy:
       matrix:
         include:
@@ -326,7 +326,7 @@ jobs:
     needs:
       - get-product-version
       - build-darwin
-    runs-on: [self-hosted, macos-latest]
+    runs-on: [self-hosted, macos]
     strategy:
       matrix:
         arch: ["amd64", "arm64"]
