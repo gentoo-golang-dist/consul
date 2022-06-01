@@ -12,7 +12,7 @@ env:
 
 jobs:
   get-product-version:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     outputs:
       product-version: ${{ steps.get-product-version.outputs.product-version }}
       pre-version: ${{ steps.get-product-version.outputs.pre-version }}
@@ -41,7 +41,7 @@ jobs:
 
   generate-metadata-file:
     needs: get-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     outputs:
       filepath: ${{ steps.generate-metadata-file.outputs.filepath }}
     steps:
@@ -61,7 +61,7 @@ jobs:
 
   build:
     needs: get-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         include:
@@ -165,7 +165,7 @@ jobs:
 
   build-darwin:
     needs: get-product-version
-    runs-on: macos
+    runs-on: [self-hosted, macos-latest]
     strategy:
       matrix:
         include:
@@ -230,7 +230,7 @@ jobs:
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: ["arm", "arm64", "386", "amd64"]
@@ -281,7 +281,7 @@ jobs:
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     env:
       repo: ${{github.event.repository.name}}
       version: ${{needs.get-product-version.outputs.product-version}}
@@ -303,7 +303,7 @@ jobs:
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: ["386", "amd64"]
@@ -326,7 +326,7 @@ jobs:
     needs:
       - get-product-version
       - build-darwin
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos-latest]
     strategy:
       matrix:
         arch: ["amd64", "arm64"]
@@ -348,7 +348,7 @@ jobs:
 
   verify-linux-packages-deb:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: [ "amd64", "arm", "arm64", "i386" ]
@@ -368,7 +368,7 @@ jobs:
 
   verify-linux-packages-rpm:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: [ "aarch64", "arm", "i386", "x86_64" ]
