@@ -4383,6 +4383,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 					ModifyIndex: 7,
 				},
 				FromWildcard: true,
+				ServiceKind:  structs.GatewayServiceKindService,
 			},
 		}
 		require.Equal(t, expect, gs)
@@ -4638,6 +4639,7 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 					ModifyIndex: 7,
 				},
 				FromWildcard: true,
+				ServiceKind:  structs.GatewayServiceKindService,
 			},
 		}
 		require.Equal(t, expect, gs)
@@ -4789,7 +4791,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 		wsFoo = memdb.NewWatchSet()
 		idx, nodes, err := s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
-		require.Equal(t, uint64(6), idx)
+		require.Equal(t, uint64(8), idx)
 
 		require.Len(t, nodes, 1)
 		require.Equal(t, "east-node", nodes[0].Node.Node)
@@ -4832,7 +4834,7 @@ func TestStateStore_Enterprise_Catalog_CheckConnectServiceNodes_Terminating(t *t
 		// foo namespace should not have been affected
 		idx, nodes, err = s.CheckConnectServiceNodes(wsFoo, "mysql", &fooMeta, "")
 		require.NoError(t, err)
-		require.Equal(t, uint64(6), idx)
+		require.Equal(t, uint64(8), idx)
 
 		require.Len(t, nodes, 1)
 		require.Equal(t, "east-node", nodes[0].Node.Node)
@@ -5125,7 +5127,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 		wsFoo = memdb.NewWatchSet()
 		idx, nodes, err := s.CheckIngressServiceNodes(wsFoo, "mysql", &fooMeta)
 		require.NoError(t, err)
-		require.Equal(t, uint64(6), idx)
+		require.Equal(t, uint64(8), idx)
 
 		require.Len(t, nodes, 1)
 		require.Equal(t, "east-node", nodes[0].Node.Node)
@@ -5134,7 +5136,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 		wsBar = memdb.NewWatchSet()
 		idx, nodes, err = s.CheckIngressServiceNodes(wsBar, "mysql", &barMeta)
 		require.NoError(t, err)
-		require.Equal(t, uint64(8), idx)
+		require.Equal(t, uint64(9), idx)
 		require.Len(t, nodes, 0)
 	})
 
@@ -5166,7 +5168,7 @@ func TestStateStore_Enterprise_Catalog_CheckIngressServiceNodes(t *testing.T) {
 		// foo namespace should not have been affected
 		idx, nodes, err = s.CheckIngressServiceNodes(wsFoo, "mysql", &fooMeta)
 		require.NoError(t, err)
-		require.Equal(t, uint64(6), idx)
+		require.Equal(t, uint64(8), idx)
 
 		require.Len(t, nodes, 1)
 		require.Equal(t, "east-node", nodes[0].Node.Node)
