@@ -13,18 +13,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/cache"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
-	"github.com/hashicorp/consul/agent/rpcclient/health"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
-func genVerifyGatewayWatch_Enterprise(expectedDatacenter, expectedPartition string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.InternalServiceDumpName, cacheType)
+func recordWatchesEnterprise(sc *stateConfig, wr *watchRecorder) {
+	sc.dataSources.ExportingPartitions = typedWatchRecorder[*structs.ServiceSpecificRequest]{wr}
+}
 
+func genVerifyGatewayWatch_Enterprise(expectedDatacenter, expectedPartition string) verifyWatchRequest {
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ServiceDumpRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
@@ -34,9 +34,7 @@ func genVerifyGatewayWatch_Enterprise(expectedDatacenter, expectedPartition stri
 	}
 }
 func genVerifyExportsWatch(expectedPartition, expectedName string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.ExportingPartitionsName, cacheType)
-
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ServiceSpecificRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedName, reqReal.ServiceName)
@@ -49,9 +47,7 @@ func genVerifyLeafWatch_Enterprise(expectedService string, expectedNamespace str
 }
 
 func genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace, expectedDatacenter string, expectedDNSSANs []string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.ConnectCALeafName, cacheType)
-
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*cachetype.ConnectCALeafRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
@@ -62,9 +58,7 @@ func genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace
 }
 
 func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.IntentionMatchName, cacheType)
-
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.IntentionQueryRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
@@ -77,9 +71,7 @@ func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespac
 }
 
 func genVerifyResolvedConfigWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.ResolvedServiceConfigName, cacheType)
-
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ServiceConfigRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
@@ -88,10 +80,8 @@ func genVerifyResolvedConfigWatch_Enterprise(expectedService string, expectedNam
 	}
 }
 
-func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedService, expectedFilter, expectedDatacenter string, entMeta acl.EnterpriseMeta, connect bool) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, expectedCacheType, cacheType)
-
+func genVerifyServiceSpecificRequest_Enterprise(expectedService, expectedFilter, expectedDatacenter string, entMeta acl.EnterpriseMeta, connect bool) verifyWatchRequest {
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ServiceSpecificRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
@@ -103,9 +93,7 @@ func genVerifyServiceSpecificRequest_Enterprise(expectedCacheType, expectedServi
 }
 
 func genVerifyResolverWatch_Enterprise(expectedService, expectedNamespace, expectedDatacenter, expectedKind string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.ConfigEntryName, cacheType)
-
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ConfigEntryQuery)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
@@ -116,9 +104,7 @@ func genVerifyResolverWatch_Enterprise(expectedService, expectedNamespace, expec
 }
 
 func genVerifyConfigEntryWatch_Enterprise(expectedKind, expectedName, expectedNamespace, expectedDatacenter string) verifyWatchRequest {
-	return func(t testing.TB, cacheType string, request cache.Request) {
-		require.Equal(t, cachetype.ConfigEntryName, cacheType)
-
+	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ConfigEntryQuery)
 		require.True(t, ok)
 		require.Equal(t, expectedKind, reqReal.Kind)
@@ -126,10 +112,6 @@ func genVerifyConfigEntryWatch_Enterprise(expectedKind, expectedName, expectedNa
 		require.Equal(t, expectedNamespace, reqReal.NamespaceOrDefault())
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 	}
-}
-
-func genVerifyServiceWatch_Enterprise(expectedService, expectedFilter, expectedDatacenter string, entMeta acl.EnterpriseMeta, connect bool) verifyWatchRequest {
-	return genVerifyServiceSpecificRequest_Enterprise(cachetype.HealthServicesName, expectedService, expectedFilter, expectedDatacenter, entMeta, connect)
 }
 
 // This test is mostly duplicate of TestState_WatchesAndUpdates but sets services in alternative namespaces
@@ -243,11 +225,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 		stage0 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
-				rootsWatchID:      genVerifyRootsWatch("dc1"),
-				leafWatchID:       genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
 				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
 				meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
-				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
 				"discovery-chain:default/bar/api": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api",
 					EvaluateInDatacenter: "dc1",
@@ -318,6 +297,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						Mode: meshGatewayProxyConfigValue,
 					},
 				}),
+				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
+				rootsWatchID: genVerifyDCSpecificWatch("dc1"),
+				leafWatchID:  genVerifyLeafWatch_Enterprise("web", "foo", "dc1"),
 			},
 			events: []UpdateEvent{
 				rootWatchEvent(),
@@ -431,12 +413,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 		stage1 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
-				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceWatch_Enterprise("api", "", "dc1", barMeta, true),
-				"upstream-target:api-west.default.west.dc1:west/default/api-west":                            genVerifyServiceWatch_Enterprise("api-west", "", "dc1", westMeta, true),
-				"upstream-target:api-east.default.east.dc1:east/default/api-east":                            genVerifyServiceWatch_Enterprise("api-east", "", "dc1", eastMeta, true),
-				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-remote", "", "dc2", barMeta, true),
-				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceWatch_Enterprise("api-failover-local", "", "dc2", barMeta, true),
-				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceWatch_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
+				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceSpecificRequest_Enterprise("api", "", "dc1", barMeta, true),
+				"upstream-target:api-west.default.west.dc1:west/default/api-west":                            genVerifyServiceSpecificRequest_Enterprise("api-west", "", "dc1", westMeta, true),
+				"upstream-target:api-east.default.east.dc1:east/default/api-east":                            genVerifyServiceSpecificRequest_Enterprise("api-east", "", "dc1", eastMeta, true),
+				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceSpecificRequest_Enterprise("api-failover-remote", "", "dc2", barMeta, true),
+				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceSpecificRequest_Enterprise("api-failover-local", "", "dc2", barMeta, true),
+				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceSpecificRequest_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
 				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch_Enterprise("dc2", "default"),
 				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch_Enterprise("dc1", "default"),
 			},
@@ -484,10 +466,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:               genVerifyRootsWatch("dc1"),
-						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
+						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
+						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
 						exportingPartitionsWatchID: genVerifyExportsWatch("ap1", "mesh-gateway"),
-
 						// Datacenters are not watched by gateways in non-default partitions
 						// datacentersWatchID:         verifyDatacentersWatch,
 					},
@@ -511,10 +492,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:               genVerifyRootsWatch("dc1"),
-						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
-						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
+						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
+						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "gateway without root is not valid")
@@ -546,10 +527,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:               genVerifyRootsWatch("dc1"),
-						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
-						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
+						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
+						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 					},
 					events: []UpdateEvent{
 						{
@@ -575,12 +556,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:               genVerifyRootsWatch("dc1"),
-						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
-						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
+						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
+						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
 						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 					},
 					events: []UpdateEvent{
 						{
@@ -605,13 +586,13 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:               genVerifyRootsWatch("dc1"),
-						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
-						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
+						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
+						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
 						"mesh-gateway:ap2.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap2"),
 						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 					},
 					events: []UpdateEvent{
 						{
@@ -638,12 +619,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:               genVerifyRootsWatch("dc1"),
-						serviceListWatchID:         genVerifyListServicesWatch("dc1"),
-						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 						datacentersWatchID:         verifyDatacentersWatch,
+						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
+						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
 						"mesh-gateway:ap1.dc1":     genVerifyGatewayWatch_Enterprise("dc1", "ap1"),
 						"mesh-gateway:dc2":         genVerifyGatewayWatch_Enterprise("dc2", "default"),
+						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
 					},
 				},
 			},
@@ -677,12 +658,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				// Empty on initialization
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID: genVerifyRootsWatch("dc1"),
-						intentionUpstreamsID: genVerifyServiceSpecificRequest(intentionUpstreamsID,
-							"api", "", "dc1", false),
-						leafWatchID:       genVerifyLeafWatch("api", "dc1"),
-						intentionsWatchID: genVerifyIntentionWatch("api", "dc1"),
-						meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
+						intentionsWatchID:    genVerifyIntentionWatch("api", "dc1"),
+						intentionUpstreamsID: genVerifyServiceSpecificRequest("api", "", "dc1", false),
+						meshConfigEntryID:    genVerifyMeshConfigWatch("dc1"),
+						rootsWatchID:         genVerifyDCSpecificWatch("dc1"),
+						leafWatchID:          genVerifyLeafWatch("api", "dc1"),
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "proxy without roots/leaf/intentions is not valid")
@@ -737,11 +717,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				// Receiving an intention should lead to spinning up a discovery chain watch
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID: genVerifyRootsWatch("dc1"),
-						intentionUpstreamsID: genVerifyServiceSpecificRequest(intentionUpstreamsID,
-							"api", "", "dc1", false),
-						leafWatchID:       genVerifyLeafWatch("api", "dc1"),
-						intentionsWatchID: genVerifyIntentionWatch("api", "dc1"),
+						intentionsWatchID:    genVerifyIntentionWatch("api", "dc1"),
+						intentionUpstreamsID: genVerifyServiceSpecificRequest("api", "", "dc1", false),
+						rootsWatchID:         genVerifyDCSpecificWatch("dc1"),
+						leafWatchID:          genVerifyLeafWatch("api", "dc1"),
 					},
 					events: []UpdateEvent{
 						{
@@ -810,7 +789,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"upstream-target:db.default.ap1.dc1:ap1/default/db": genVerifyServiceWatch("db", "", "dc1", true),
+						"upstream-target:db.default.ap1.dc1:ap1/default/db": genVerifyServiceSpecificRequest("db", "", "dc1", true),
 					},
 					events: []UpdateEvent{
 						{
@@ -979,11 +958,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				// Empty list of upstreams should clean everything up
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID: genVerifyRootsWatch("dc1"),
-						intentionUpstreamsID: genVerifyServiceSpecificRequest(intentionUpstreamsID,
-							"api", "", "dc1", false),
-						leafWatchID:       genVerifyLeafWatch("api", "dc1"),
-						intentionsWatchID: genVerifyIntentionWatch("api", "dc1"),
+						intentionsWatchID:    genVerifyIntentionWatch("api", "dc1"),
+						intentionUpstreamsID: genVerifyServiceSpecificRequest("api", "", "dc1", false),
+						rootsWatchID:         genVerifyDCSpecificWatch("dc1"),
+						leafWatchID:          genVerifyLeafWatch("api", "dc1"),
 					},
 					events: []UpdateEvent{
 						{
@@ -1013,12 +991,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			cn := newTestCacheNotifier()
 			proxyID := ProxyID{ServiceID: tc.ns.CompoundServiceID()}
-			state, err := newState(proxyID, &tc.ns, testSource, "", stateConfig{
+
+			sc := stateConfig{
 				logger: testutil.Logger(t),
-				cache:  cn,
-				health: &HealthWrapper{&health.Client{Cache: cn, CacheName: cachetype.HealthServicesName}},
 				source: &structs.QuerySource{
 					Datacenter: tc.sourceDC,
 				},
@@ -1026,7 +1002,10 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Domain:    "consul.",
 					AltDomain: "alt.consul.",
 				},
-			})
+			}
+			wr := recordWatches(&sc)
+
+			state, err := newState(proxyID, &tc.ns, testSource, "", sc)
 
 			// verify building the initial state worked
 			require.NoError(t, err)
@@ -1051,13 +1030,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				require.True(t, t.Run(fmt.Sprintf("stage-%d", idx), func(t *testing.T) {
 					for correlationId, verifier := range stage.requiredWatches {
 						require.True(t, t.Run(correlationId, func(t *testing.T) {
-							// verify that the watch was initiated
-							cacheType, request := cn.verifyWatch(t, correlationId)
-
-							// run the verifier if any
-							if verifier != nil {
-								verifier(t, cacheType, request)
-							}
+							wr.verify(t, correlationId, verifier)
 						}))
 					}
 
@@ -1179,10 +1152,9 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:      genVerifyRootsWatch("dc1"),
-						meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
-						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
-							"terminating-gateway", "", "dc1", barMeta, false),
+						meshConfigEntryID:      genVerifyMeshConfigWatch("dc1"),
+						rootsWatchID:           genVerifyDCSpecificWatch("dc1"),
+						gatewayServicesWatchID: genVerifyGatewayServiceWatch("terminating-gateway", "dc1"),
 					},
 					events: []UpdateEvent{
 						rootWatchEvent(),
@@ -1261,8 +1233,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"external-service:ap1/foo/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", fooMeta, false),
-						"external-service:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", barMeta, false),
+						"external-service:ap1/foo/db": genVerifyServiceSpecificRequest_Enterprise("db", "", "dc1", fooMeta, false),
+						"external-service:ap1/bar/db": genVerifyServiceSpecificRequest_Enterprise("db", "", "dc1", barMeta, false),
 					},
 					events: []UpdateEvent{
 						{
@@ -1475,11 +1447,10 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			stages: []verificationStage{
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						rootsWatchID:         genVerifyRootsWatch("dc1"),
-						meshConfigEntryID:    genVerifyMeshConfigWatch("dc1"),
-						gatewayConfigWatchID: genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "foo", "dc1"),
-						gatewayServicesWatchID: genVerifyServiceSpecificRequest_Enterprise(gatewayServicesWatchID,
-							"ingress-gateway", "", "dc1", fooMeta, false),
+						meshConfigEntryID:      genVerifyMeshConfigWatch("dc1"),
+						gatewayConfigWatchID:   genVerifyConfigEntryWatch_Enterprise(structs.IngressGateway, "ingress-gateway", "foo", "dc1"),
+						rootsWatchID:           genVerifyDCSpecificWatch("dc1"),
+						gatewayServicesWatchID: genVerifyGatewayServiceWatch("ingress-gateway", "dc1"),
 					},
 					events: []UpdateEvent{
 						rootWatchEvent(),
@@ -1567,19 +1538,6 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
-							"ingress-gateway", "foo", "dc1",
-							[]string{
-								"*.ingress.baz.consul.",
-								"*.ingress.baz.dc1.consul.",
-								"*.ingress.baz.alt.consul.",
-								"*.ingress.baz.dc1.alt.consul.",
-								"*.ingress.bar.consul.",
-								"*.ingress.bar.dc1.consul.",
-								"*.ingress.bar.alt.consul.",
-								"*.ingress.bar.dc1.alt.consul.",
-							},
-						),
 						"discovery-chain:ap2/baz/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
 							EvaluateInDatacenter: "dc1",
@@ -1594,6 +1552,19 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							EvaluateInPartition:  "ap1",
 							Datacenter:           "dc1",
 						}),
+						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
+							"ingress-gateway", "foo", "dc1",
+							[]string{
+								"*.ingress.baz.consul.",
+								"*.ingress.baz.dc1.consul.",
+								"*.ingress.baz.alt.consul.",
+								"*.ingress.baz.dc1.alt.consul.",
+								"*.ingress.bar.consul.",
+								"*.ingress.bar.dc1.consul.",
+								"*.ingress.bar.alt.consul.",
+								"*.ingress.bar.dc1.alt.consul.",
+							},
+						),
 					},
 					events: []UpdateEvent{
 						{
@@ -1619,8 +1590,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						"upstream-target:db.baz.ap2.dc1:ap2/baz/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", bazMeta, true),
-						"upstream-target:db.bar.ap1.dc1:ap1/bar/db": genVerifyServiceWatch_Enterprise("db", "", "dc1", barMeta, true),
+						"upstream-target:db.baz.ap2.dc1:ap2/baz/db": genVerifyServiceSpecificRequest_Enterprise("db", "", "dc1", bazMeta, true),
+						"upstream-target:db.bar.ap1.dc1:ap1/bar/db": genVerifyServiceSpecificRequest_Enterprise("db", "", "dc1", barMeta, true),
 					},
 					events: []UpdateEvent{
 						{
@@ -1732,12 +1703,10 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			cn := newTestCacheNotifier()
 			proxyID := ProxyID{ServiceID: tc.ns.CompoundServiceID()}
-			state, err := newState(proxyID, &tc.ns, testSource, "", stateConfig{
+
+			sc := stateConfig{
 				logger: testutil.Logger(t),
-				cache:  cn,
-				health: &HealthWrapper{&health.Client{Cache: cn, CacheName: cachetype.HealthServicesName}},
 				source: &structs.QuerySource{
 					Datacenter: tc.sourceDC,
 				},
@@ -1745,7 +1714,10 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 					Domain:    "consul.",
 					AltDomain: "alt.consul.",
 				},
-			})
+			}
+			wr := recordWatches(&sc)
+
+			state, err := newState(proxyID, &tc.ns, testSource, "", sc)
 
 			// verify building the initial state worked
 			require.NoError(t, err)
@@ -1769,13 +1741,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				require.True(t, t.Run(fmt.Sprintf("stage-%d", idx), func(t *testing.T) {
 					for correlationId, verifier := range stage.requiredWatches {
 						require.True(t, t.Run(correlationId, func(t *testing.T) {
-							// verify that the watch was initiated
-							cacheType, request := cn.verifyWatch(t, correlationId)
-
-							// run the verifier if any
-							if verifier != nil {
-								verifier(t, cacheType, request)
-							}
+							wr.verify(t, correlationId, verifier)
 						}))
 					}
 

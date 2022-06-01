@@ -21,6 +21,8 @@ import (
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/agent/proxycfg"
+	proxycfgglue "github.com/hashicorp/consul/agent/proxycfg-glue"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
@@ -473,4 +475,8 @@ func (a *Agent) ListSerfPartitions() ([]string, error) {
 		return nil, fmt.Errorf("Must be a server to list serf partitions")
 	}
 	return srv.ListSerfPartitions()
+}
+
+func (a *Agent) fillEnterpriseProxyDataSources(ds *proxycfg.DataSources) {
+	ds.ExportingPartitions = proxycfgglue.CacheExportingPartitions(a.cache)
 }

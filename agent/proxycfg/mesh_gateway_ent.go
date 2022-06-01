@@ -9,7 +9,6 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 
-	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/logging"
 )
@@ -17,7 +16,7 @@ import (
 const exportingPartitionsWatchID = "exporting-partitions"
 
 func (s *handlerMeshGateway) initializeEntWatches(ctx context.Context) error {
-	err := s.cache.Notify(ctx, cachetype.ExportingPartitionsName, &structs.ServiceSpecificRequest{
+	err := s.dataSources.ExportingPartitions.Notify(ctx, &structs.ServiceSpecificRequest{
 		Datacenter:     s.source.Datacenter,
 		QueryOptions:   structs.QueryOptions{Token: s.token},
 		ServiceName:    s.service,
@@ -47,7 +46,7 @@ func (s *handlerMeshGateway) handleEntUpdate(logger hclog.Logger, ctx context.Co
 
 			if _, ok := snap.MeshGateway.WatchedGateways[gk.String()]; !ok {
 				ctx, cancel := context.WithCancel(ctx)
-				err := s.cache.Notify(ctx, cachetype.InternalServiceDumpName, &structs.ServiceDumpRequest{
+				err := s.dataSources.InternalServiceDump.Notify(ctx, &structs.ServiceDumpRequest{
 					Datacenter:     s.source.Datacenter,
 					QueryOptions:   structs.QueryOptions{Token: s.token},
 					ServiceKind:    structs.ServiceKindMeshGateway,

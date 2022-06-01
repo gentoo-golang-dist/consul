@@ -327,3 +327,19 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 		},
 	}
 }
+
+type TestDataSourcesEnterprise struct {
+	ExportingPartitions *TestDataSource[*structs.ServiceSpecificRequest, *structs.IndexedPartitionNames]
+}
+
+func (t *TestDataSources) buildEnterpriseSources() {
+	t.ExportingPartitions = NewTestDataSource[*structs.ServiceSpecificRequest, *structs.IndexedPartitionNames]()
+}
+
+func (t *TestDataSources) fillEnterpriseDataSources(ds *DataSources) {
+	ds.ExportingPartitions = t.ExportingPartitions
+}
+
+func testConfigSnapshotFixtureEnterprise(sc *stateConfig) {
+	sc.dataSources.ExportingPartitions = &noopDataSource[*structs.ServiceSpecificRequest]{}
+}

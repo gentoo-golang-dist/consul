@@ -92,17 +92,17 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		},
 	}
 
-	rootsCacheKey := testGenCacheKey(&structs.DCSpecificRequest{
+	rootsReq := &structs.DCSpecificRequest{
 		Datacenter:   "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token"},
-	})
-	leafCacheKey := testGenCacheKey(&cachetype.ConnectCALeafRequest{
+	}
+	leafReq := &cachetype.ConnectCALeafRequest{
 		Datacenter:     "dc1",
 		Token:          "my-token",
 		Service:        "web",
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
-	})
-	intentionCacheKey := testGenCacheKey(&structs.IntentionQueryRequest{
+	}
+	intentionReq := &structs.IntentionQueryRequest{
 		Datacenter:   "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token"},
 		Match: &structs.IntentionQueryMatch{
@@ -115,16 +115,16 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				},
 			},
 		},
-	})
-	meshCacheKey := testGenCacheKey(&structs.ConfigEntryQuery{
+	}
+	meshConfigReq := &structs.ConfigEntryQuery{
 		Datacenter:     "dc1",
 		QueryOptions:   structs.QueryOptions{Token: "my-token"},
 		Kind:           structs.MeshConfig,
 		Name:           structs.MeshConfigMesh,
 		EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
-	})
+	}
 
-	dbChainCacheKey := testGenCacheKey(&structs.DiscoveryChainRequest{
+	dbChainReq := &structs.DiscoveryChainRequest{
 		Name:                 "db",
 		EvaluateInDatacenter: "dc1",
 		EvaluateInNamespace:  "bar",
@@ -134,9 +134,9 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		OverrideConnectTimeout: 1 * time.Second,
 		Datacenter:             "dc1",
 		QueryOptions:           structs.QueryOptions{Token: "my-token"},
-	})
+	}
 
-	dbHealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
+	dbHealthReq := &structs.ServiceSpecificRequest{
 		Datacenter:   "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token", Filter: ""},
 		ServiceName:  "db",
@@ -145,8 +145,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			Partition: acl.DefaultPartitionName,
 		},
 		Connect: true,
-	})
-	db_v1_HealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
+	}
+	db_v1_HealthReq := &structs.ServiceSpecificRequest{
 		Datacenter: "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token",
 			Filter: "Service.Meta.version == v1",
@@ -157,8 +157,8 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			Namespace: "bar",
 			Partition: acl.DefaultPartitionName,
 		},
-	})
-	db_v2_HealthCacheKey := testGenCacheKey(&structs.ServiceSpecificRequest{
+	}
+	db_v2_HealthReq := &structs.ServiceSpecificRequest{
 		Datacenter: "dc1",
 		QueryOptions: structs.QueryOptions{Token: "my-token",
 			Filter: "Service.Meta.version == v2",
@@ -169,18 +169,18 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			Namespace: "bar",
 			Partition: acl.DefaultPartitionName,
 		},
-	})
+	}
 
 	// Create test cases using some of the common data above.
 	tests := []*testcase_BasicLifecycle{
 		{
 			name: "simple-default-resolver",
-			setup: func(t *testing.T, types *TestCacheTypes) {
+			setup: func(t *testing.T, dataSources *TestDataSources) {
 				// Note that we deliberately leave the 'geo-cache' prepared query to time out
-				types.health.Set(dbHealthCacheKey, &structs.IndexedCheckServiceNodes{
+				dataSources.Health.Set(dbHealthReq, &structs.IndexedCheckServiceNodes{
 					Nodes: TestUpstreamNodes_Enterprise(t, "default"),
 				})
-				types.compiledChain.Set(dbChainCacheKey, &structs.DiscoveryChainResponse{
+				dataSources.CompiledDiscoveryChain.Set(dbChainReq, &structs.DiscoveryChainResponse{
 					Chain: dbDefaultChain(),
 				})
 			},
@@ -227,15 +227,15 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		},
 		{
 			name: "chain-resolver-with-version-split",
-			setup: func(t *testing.T, types *TestCacheTypes) {
+			setup: func(t *testing.T, dataSources *TestDataSources) {
 				// Note that we deliberately leave the 'geo-cache' prepared query to time out
-				types.health.Set(db_v1_HealthCacheKey, &structs.IndexedCheckServiceNodes{
+				dataSources.Health.Set(db_v1_HealthReq, &structs.IndexedCheckServiceNodes{
 					Nodes: TestUpstreamNodes_Enterprise(t, "default"),
 				})
-				types.health.Set(db_v2_HealthCacheKey, &structs.IndexedCheckServiceNodes{
+				dataSources.Health.Set(db_v2_HealthReq, &structs.IndexedCheckServiceNodes{
 					Nodes: TestUpstreamNodesAlternate_Enterprise(t, "default"),
 				})
-				types.compiledChain.Set(dbChainCacheKey, &structs.DiscoveryChainResponse{
+				dataSources.CompiledDiscoveryChain.Set(dbChainReq, &structs.DiscoveryChainResponse{
 					Chain: dbSplitChain(),
 				})
 			},
@@ -288,15 +288,13 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			require.NotNil(t, tt.setup)
 			require.NotNil(t, tt.expectSnap)
 
-			// Use a mocked cache to make life simpler
-			types := NewTestCacheTypes(t)
-
 			// Setup initial values
-			types.roots.Set(rootsCacheKey, roots)
-			types.leaf.Set(leafCacheKey, leaf)
-			types.intentions.Set(intentionCacheKey, TestIntentions())
-			types.configEntry.Set(meshCacheKey, &structs.ConfigEntryResponse{Entry: nil})
-			tt.setup(t, types)
+			dataSources := NewTestDataSources()
+			dataSources.Intentions.Set(intentionReq, TestIntentions())
+			dataSources.ConfigEntry.Set(meshConfigReq, &structs.ConfigEntryResponse{Entry: nil})
+			dataSources.CARoots.Set(rootsReq, roots)
+			dataSources.LeafCertificate.Set(leafReq, leaf)
+			tt.setup(t, dataSources)
 
 			expectSnapCopy, err := copystructure.Copy(tt.expectSnap)
 			require.NoError(t, err)
@@ -304,8 +302,9 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			webProxyCopy, err := copystructure.Copy(webProxy)
 			require.NoError(t, err)
 
-			testManager_BasicLifecycle(t, types,
-				rootsCacheKey, leafCacheKey,
+			testManager_BasicLifecycle(t,
+				dataSources,
+				rootsReq, leafReq,
 				roots,
 				webProxyCopy.(*structs.NodeService),
 				expectSnapCopy.(*ConfigSnapshot),
