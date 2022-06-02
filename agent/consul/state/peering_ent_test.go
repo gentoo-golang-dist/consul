@@ -1276,11 +1276,22 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 }
 
 func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
-	// the tests will:
+	// The tests will:
 	// - setup peering, services, nodes and config entries in the state store
 	// - verify peered services result is populated correctly for different config entries
 	// - delete the config entry for exported service
 	// - verify peered services result is empty
+	//
+	// Layout:
+	// - ap1 partition:
+	//		api namespace:
+	//			api service
+	//			web service
+	// - ap2 partition:
+	//		db namespace:
+	//			mysql service
+	//			redis service
+	//			mongo service
 	s := NewStateStore(nil)
 
 	var lastIdx uint64
@@ -1381,9 +1392,8 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 	})
 
 	testutil.RunStep(t, "export service with exact names", func(t *testing.T) {
-		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
 		entry := &structs.ExportedServicesConfigEntry{
-			Name: "ap1-exports-exact",
+			Name: "ap1",
 			Services: []structs.ExportedService{
 				{
 					Name:      "web",
@@ -1395,9 +1405,9 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					},
 				},
 			},
-			EnterpriseMeta: entryMeta,
 		}
 		lastIdx++
+		require.NoError(t, entry.Normalize())
 		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
@@ -1427,14 +1437,12 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		}
 		// cleanup the config entry
 		lastIdx++
-		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-exact", &entryMeta))
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", entry.GetEnterpriseMeta()))
 	})
 
 	testutil.RunStep(t, "config entry with wildcard service name and exact namespace", func(t *testing.T) {
-		// this should result in all services in the db namespace being exported to peer2
-		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap2")
 		entry := &structs.ExportedServicesConfigEntry{
-			Name: "ap2-exports-wildcard",
+			Name: "ap2",
 			Services: []structs.ExportedService{
 				{
 					Name:      structs.WildcardSpecifier,
@@ -1446,9 +1454,9 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					},
 				},
 			},
-			EnterpriseMeta: entryMeta,
 		}
 		lastIdx++
+		require.NoError(t, entry.Normalize())
 		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
 		require.True(t, watchFired(ws))
 		ws = memdb.NewWatchSet()
@@ -1468,27 +1476,13 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 			require.Equal(t, expect[0].Name, got[0].Name)
 			require.Equal(t, expect[0].Partition, got[0].Partition)
 		}
-		// web should not be exported in ap2 -- this is an important test because we need to ensure that in the presence
-		// of a wildcard rule, we don't "leak" services to other peers. In order to prevent this from happening, the
-		// PeeringsForService must validate service names otherwise, any name will match the wildcard and return results.
-		{
-			tx := s.db.ReadTxn()
-			defer tx.Abort()
-			idx, got, err := s.PeeringsForService(ws, "web", dbMeta)
-			require.NoError(t, err)
-			// expect the max index of the services table in some form or another
-			require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
-			require.Empty(t, got)
-		}
 		// cleanup the config entry
 		lastIdx++
-		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap2-exports-wildcard", &entryMeta))
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap2", entry.GetEnterpriseMeta()))
 	})
 	testutil.RunStep(t, "config entry with wildcard service name and wildcard namespace", func(t *testing.T) {
-		// this should result in all services in all namespaces in ap1 being exported to peer1 and peer2
-		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
 		entry := &structs.ExportedServicesConfigEntry{
-			Name: "ap1-exports-all",
+			Name: "ap1",
 			Services: []structs.ExportedService{
 				{
 					Name:      structs.WildcardSpecifier,
@@ -1503,9 +1497,9 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					},
 				},
 			},
-			EnterpriseMeta: entryMeta,
 		}
 		lastIdx++
+		require.NoError(t, entry.Normalize())
 		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
 
 		// all services in all namespaces in ap1 partition should be exported to peer1 and peer2
@@ -1538,23 +1532,12 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 		}
 		// cleanup the config entry
 		lastIdx++
-		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-all", &entryMeta))
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", entry.GetEnterpriseMeta()))
 	})
-	testutil.RunStep(t, "deleting the service clears results", func(t *testing.T) {
-		lastIdx++
-		require.NoError(t, s.DeleteService(lastIdx, barNode.Node, "mysql", &dbMeta, ""))
-		idx, peers, err := s.PeeringsForService(ws, "mysql", dbMeta)
-		require.NoError(t, err)
-		tx := s.db.ReadTxn()
-		defer tx.Abort()
-		// expect the max index of the config entries table
-		require.Equal(t, catalogServicesMaxIndex(tx, &dbMeta, ""), idx)
-		require.Empty(t, peers)
-	})
+
 	testutil.RunStep(t, "deleting the config entry clears results", func(t *testing.T) {
-		entryMeta := *structs.DefaultEnterpriseMetaInPartition("ap1")
 		entry := &structs.ExportedServicesConfigEntry{
-			Name: "ap1-exports-all",
+			Name: "ap1",
 			Services: []structs.ExportedService{
 				{
 					Name:      structs.WildcardSpecifier,
@@ -1569,9 +1552,9 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					},
 				},
 			},
-			EnterpriseMeta: entryMeta,
 		}
 		lastIdx++
+		require.NoError(t, entry.Normalize())
 		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
 
 		// verify exports
@@ -1598,7 +1581,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 
 		// delete the config entry
 		lastIdx++
-		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1-exports-all", &entryMeta))
+		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", entry.GetEnterpriseMeta()))
 
 		// verify that the exports are gone
 		{

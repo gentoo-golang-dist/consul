@@ -289,17 +289,3 @@ func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (ui
 	}
 	return maxIdx, resp, nil
 }
-
-// getExportedServicesMatchServicesNames returns a list of service names that are considered matches when
-// found in a list of exported-services config entries. A match is one of:
-//   - the service name and namespace both match
-//   - the service name is a wildcard and the namespace matches
-//   - the service name is a wildcard and the namespace is a wildcard
-// This value can be used to filter exported-services config entries for a given service name.
-func getExportedServicesMatchServiceNames(serviceName string, entMeta *acl.EnterpriseMeta) []structs.ServiceName {
-	return []structs.ServiceName{
-		structs.NewServiceName(serviceName, entMeta),
-		structs.NewServiceName(structs.WildcardSpecifier, entMeta),
-		structs.NewServiceName(structs.WildcardSpecifier, entMeta.WithWildcardNamespace()),
-	}
-}

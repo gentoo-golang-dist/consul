@@ -4,11 +4,12 @@
 package acl
 
 import (
-	"github.com/stretchr/testify/assert"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
-func TestEqualPartitions(t *testing.T) {
+func TestEqualTenancy(t *testing.T) {
 	type testcase struct {
 		a, b   string
 		expect bool
@@ -28,14 +29,29 @@ func TestEqualPartitions(t *testing.T) {
 		t.Run(tc.a+" eq? "+tc.b, func(t *testing.T) {
 			assert.Equal(t, tc.expect, EqualPartitions(tc.a, tc.b))
 			assert.Equal(t, tc.expect, EqualPartitions(tc.b, tc.a))
+
+			assert.Equal(t, tc.expect, EqualNamespaces(tc.a, tc.b))
+			assert.Equal(t, tc.expect, EqualNamespaces(tc.b, tc.a))
 		})
 	}
 }
 
-func TestIsDefaultPartition(t *testing.T) {
-	assert.True(t, IsDefaultPartition(""))
-	assert.True(t, IsDefaultPartition("default"))
-	assert.True(t, IsDefaultPartition("DeFaUlT"))
-	assert.False(t, IsDefaultPartition("foo"))
-	assert.False(t, IsDefaultPartition("bar"))
+func TestIsDefaultTenancy(t *testing.T) {
+	type testcase struct {
+		in     string
+		expect bool
+	}
+	cases := []testcase{
+		{"", true},
+		{"default", true},
+		{"DeFaUlT", true},
+		{"FoO", false},
+		{"bar", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.in, func(t *testing.T) {
+			assert.Equal(t, tc.expect, IsDefaultPartition(tc.in))
+			assert.Equal(t, tc.expect, IsDefaultNamespace(tc.in))
+		})
+	}
 }

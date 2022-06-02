@@ -111,6 +111,17 @@ func (m *EnterpriseMeta) InDefaultPartition() bool {
 	return m.PartitionOrDefault() == DefaultPartitionName
 }
 
+func EqualNamespaces(a, b string) bool {
+	if IsDefaultNamespace(a) && IsDefaultNamespace(b) {
+		return true
+	}
+	return strings.EqualFold(a, b)
+}
+
+func IsDefaultNamespace(ns string) bool {
+	return ns == "" || strings.EqualFold(ns, DefaultNamespaceName)
+}
+
 func (m *EnterpriseMeta) NamespaceOrDefault() string {
 	if m == nil || m.Namespace == "" {
 		return DefaultNamespaceName

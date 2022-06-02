@@ -1720,7 +1720,7 @@ func TestStore_ExportingPartitions(t *testing.T) {
 	}
 }
 
-func TestStore_ExportedServices_Enterprise(t *testing.T) {
+func TestStore_peersForService(t *testing.T) {
 	// tests will always query for a service with:
 	// - name: "foo"
 	// - namespace: "ns"
@@ -1731,271 +1731,158 @@ func TestStore_ExportedServices_Enterprise(t *testing.T) {
 
 	type testCase struct {
 		name   string
-		write  []structs.ConfigEntry
-		expect []*structs.ExportedServicesConfigEntry
+		write  structs.ConfigEntry
+		expect []string
 	}
 
 	cases := []testCase{
 		{
 			name:   "empty everything",
-			write:  []structs.ConfigEntry{},
-			expect: []*structs.ExportedServicesConfigEntry{},
+			expect: nil,
 		},
 		{
-			name: "no matching exported services for same partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      "not-" + queryName,
-							Namespace: "not-" + queryNamespace,
+			name: "service is not exported",
+			write: &structs.ExportedServicesConfigEntry{
+				Name: queryPartition,
+				Services: []structs.ExportedService{
+					{
+						Name:      "not-" + queryName,
+						Namespace: queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "zip",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
+					{
+						Name:      structs.WildcardSpecifier,
+						Namespace: "not-" + queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "zap",
+							},
+						},
+					},
 				},
 			},
-			expect: []*structs.ExportedServicesConfigEntry{},
+			expect: nil,
 		},
 		{
-			name: "no matching exported services for different partition",
-			write: []structs.ConfigEntry{
-				&structs.ProxyConfigEntry{Name: "foo"},
-				&structs.ProxyConfigEntry{Name: "bar"},
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: queryNamespace,
+			name: "only collect peer names not partitions",
+			write: &structs.ExportedServicesConfigEntry{
+				Name: queryPartition,
+				Services: []structs.ExportedService{
+					{
+						Name:      queryName,
+						Namespace: queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "zip",
+							},
+							{
+								Partition: "bad",
+							},
+							{
+								PeerName: "zap",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("not-" + queryPartition),
 				},
 			},
-			expect: []*structs.ExportedServicesConfigEntry{},
+			expect: []string{"zip", "zap"},
 		},
 		{
-			name: "exact match service name and namespace for same partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: queryNamespace,
+			name: "wildcard namespace matches",
+			write: &structs.ExportedServicesConfigEntry{
+				Name: queryPartition,
+				Services: []structs.ExportedService{
+					{
+						Name:      "not-" + queryName,
+						Namespace: queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "zip",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce2",
-					Services: []structs.ExportedService{
-						{
-							Name:      "not-" + queryName,
-							Namespace: "not-" + queryNamespace,
+					{
+						Name:      structs.WildcardSpecifier,
+						Namespace: structs.WildcardSpecifier,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "bar",
+							},
+							{
+								PeerName: "baz",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{
-				{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: queryNamespace,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
 				},
 			},
+			expect: []string{"bar", "baz"},
 		},
 		{
-			name: "exact match service name and namespace for different partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: queryNamespace,
+			name: "wildcard name takes precedence over wildcard namespace",
+			write: &structs.ExportedServicesConfigEntry{
+				Name: queryPartition,
+				Services: []structs.ExportedService{
+					{
+						Name:      structs.WildcardSpecifier,
+						Namespace: queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "zip",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("not-" + queryPartition),
+					{
+						Name:      structs.WildcardSpecifier,
+						Namespace: structs.WildcardSpecifier,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "bar",
+							},
+						},
+					},
 				},
 			},
-			expect: []*structs.ExportedServicesConfigEntry{},
+			expect: []string{"zip"},
 		},
 		{
-			name: "wildcard match on service name and exact match on namespace for same partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      structs.WildcardSpecifier,
-							Namespace: queryNamespace,
+			name: "exact name takes precedence over wildcards",
+			write: &structs.ExportedServicesConfigEntry{
+				Name: queryPartition,
+				Services: []structs.ExportedService{
+					{
+						Name:      queryName,
+						Namespace: queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "baz",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce2",
-					Services: []structs.ExportedService{
-						{
-							Name:      "not-" + queryName,
-							Namespace: queryNamespace,
+					{
+						Name:      structs.WildcardSpecifier,
+						Namespace: queryNamespace,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "zip",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{
-				{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      structs.WildcardSpecifier,
-							Namespace: queryNamespace,
+					{
+						Name:      structs.WildcardSpecifier,
+						Namespace: structs.WildcardSpecifier,
+						Consumers: []structs.ServiceConsumer{
+							{
+								PeerName: "bar",
+							},
 						},
 					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
 				},
 			},
-		},
-		{
-			name: "wildcard match on service name and exact match on namespace for different partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: queryNamespace,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("not-" + queryPartition),
-				},
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce2",
-					Services: []structs.ExportedService{
-						{
-							Name:      structs.WildcardSpecifier,
-							Namespace: queryNamespace,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("not-" + queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{},
-		},
-		{
-			name: "exact match service name and wildcard match on namespace for same partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce2",
-					Services: []structs.ExportedService{
-						{
-							Name:      "not-" + queryName,
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{
-				{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      "foo",
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-			},
-		},
-		{
-			name: "exact match service name and wildcard match on namespace for different partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      queryName,
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("not-" + queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{},
-		},
-		{
-			name: "wildcard match service name and wildcard namespace for same partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      structs.WildcardSpecifier,
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce2",
-					Services: []structs.ExportedService{
-						{
-							Name:      "not-" + queryName,
-							Namespace: "not-" + queryNamespace,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{
-				{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      structs.WildcardSpecifier,
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(queryPartition),
-				},
-			},
-		},
-		{
-			name: "wildcard match service name and wildcard namespace for different partition",
-			write: []structs.ConfigEntry{
-				&structs.ExportedServicesConfigEntry{
-					Name: "ce1",
-					Services: []structs.ExportedService{
-						{
-							Name:      structs.WildcardSpecifier,
-							Namespace: structs.WildcardSpecifier,
-						},
-					},
-					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("not-" + queryPartition),
-				},
-			},
-			expect: []*structs.ExportedServicesConfigEntry{},
+			expect: []string{"baz"},
 		},
 	}
 
@@ -2008,45 +1895,36 @@ func TestStore_ExportedServices_Enterprise(t *testing.T) {
 			lastIdx++
 			require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: queryPartition}))
 			lastIdx++
-			require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: "not-" + queryPartition}))
+			require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{Name: queryPartition}))
 
-			// Create Namespaces in each Partition
-			for _, ap := range []string{queryPartition, "not-" + queryPartition} {
-				lastIdx++
-				require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Name: queryNamespace, Partition: ap}, true))
-				lastIdx++
-				require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Name: "not-" + queryNamespace, Partition: ap}, true))
-			}
+			// Write the entry.
+			if tc.write != nil {
+				require.NoError(t, tc.write.Normalize())
+				require.NoError(t, tc.write.Validate())
 
-			// Write the entries.
-			for _, entry := range tc.write {
 				lastIdx++
-				require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
+				require.NoError(t, s.EnsureConfigEntry(lastIdx, tc.write))
 			}
 
 			// Read the entries back.
 			tx := s.db.ReadTxn()
 			defer tx.Abort()
-			entMeta := structs.DefaultEnterpriseMetaInPartition(queryPartition)
-			idx, entries, err := getExportedServiceConfigEntriesTxn(tx, nil, queryName, entMeta)
+
+			entMeta := acl.NewEnterpriseMetaWithPartition(queryPartition, queryNamespace)
+			idx, peers, err := peersForServiceTxn(tx, nil, queryName, &entMeta)
 			require.NoError(t, err)
 
-			// this is a little weird, but when there are no results, the index returned should be the max index for the
+			// This is a little weird, but when there are no results, the index returned should be the max index for the
 			// config entries table so that the caller can watch for changes to it
-			if len(entries) == 0 {
+			if len(peers) == 0 {
 				require.Equal(t, maxIndexTxn(tx, tableConfigEntries), idx)
 			} else {
 				require.Equal(t, lastIdx, idx)
 			}
 
 			// Verify the result.
-			require.Len(t, entries, len(tc.expect))
-			for idx, got := range entries {
-				// ignore raft fields
-				got.ModifyIndex = 0
-				got.CreateIndex = 0
-				require.Equal(t, tc.expect[idx], got)
-			}
+			require.Len(t, peers, len(tc.expect))
+			require.Equal(t, tc.expect, peers)
 		})
 	}
 }

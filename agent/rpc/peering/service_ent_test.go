@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/proto/pbpeering"
@@ -159,4 +162,81 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			run(t, tc)
 		})
 	}
+}
+
+// This test ensures we can handle requests for a service in a non-default namespace.
+func TestPeeringService_TrustBundleListByService_Namespaced(t *testing.T) {
+	s := newTestServer(t, nil)
+	store := s.Server.FSM().State()
+
+	var lastIdx uint64 = 10
+
+	p := &pbpeering.Peering{
+		Name:                "foo",
+		Partition:           "default",
+		State:               pbpeering.PeeringState_INITIAL,
+		PeerServerName:      "test",
+		PeerServerAddresses: []string{"addr1"},
+	}
+	lastIdx++
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(lastIdx, p))
+
+	lastIdx++
+	require.NoError(t, store.PeeringTrustBundleWrite(lastIdx, &pbpeering.PeeringTrustBundle{
+		TrustDomain: "foo.com",
+		PeerName:    "foo",
+		Partition:   "default",
+		RootPEMs:    []string{"foo-root-1"},
+	}))
+
+	lastIdx++
+	require.NoError(t, store.EnsureNode(lastIdx, &structs.Node{
+		Node: "my-node", Address: "127.0.0.1",
+	}))
+
+	lastIdx++
+	require.NoError(t, store.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Name: "my-ns"}, false))
+
+	entMeta := acl.NewEnterpriseMetaWithPartition("default", "my-ns")
+
+	lastIdx++
+	require.NoError(t, store.EnsureService(lastIdx, "my-node", &structs.NodeService{
+		ID:             "api",
+		Service:        "api",
+		Port:           8000,
+		EnterpriseMeta: entMeta,
+	}))
+
+	entry := structs.ExportedServicesConfigEntry{
+		Name: "default",
+		Services: []structs.ExportedService{
+			{
+				Name:      "api",
+				Namespace: "my-ns",
+				Consumers: []structs.ServiceConsumer{
+					{PeerName: "foo"},
+				},
+			},
+			{
+				Name:      "api",
+				Namespace: "other-ns",
+				Consumers: []structs.ServiceConsumer{
+					{PeerName: "bad"},
+				},
+			},
+		},
+	}
+	lastIdx++
+	require.NoError(t, store.EnsureConfigEntry(lastIdx, &entry))
+
+	client := pbpeering.NewPeeringServiceClient(s.ClientConn(t))
+
+	req := pbpeering.TrustBundleListByServiceRequest{
+		ServiceName: "api",
+		Namespace:   "my-ns",
+	}
+	resp, err := client.TrustBundleListByService(context.Background(), &req)
+	require.NoError(t, err)
+	require.Len(t, resp.Bundles, 1)
+	require.Equal(t, []string{"foo-root-1"}, resp.Bundles[0].RootPEMs)
 }
