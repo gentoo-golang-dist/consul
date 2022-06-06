@@ -15,38 +15,6 @@ jobs:
       - run: |
           git fetch --prune --unshallow
           ./.github/scripts/merge.sh "${BASE_BRANCH}" "${MERGE_BRANCH}"
-          ret="$?"
-          if [[ "$ret" -ne 0 ]]; then
-            if [[ "$ret" -eq 126 ]]; then
-              echo "Merge failed, creating a draft PR"
-              git fetch oss-remote
-              git checkout "${OSS_BRANCH}"
-              git checkout -b "${OSS_LOCAL_BRANCH}"
-              git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
-              hub pull-request --draft -b "${BASE_BRANCH}" -h "${OSS_LOCAL_BRANCH}" -a "${ACTOR}"  --no-edit \
-                -m "[${BASE_BRANCH}] OSS to ENT merge of (${SHA::7})" \
-                -m " !!!!!! DO NOT MERGE !!!!!! " \
-                -m "${BASE_BRANCH} upstream merge of (${SHA::7})" \
-                -m "Merge failed, Please fix the conflicts using github UI or using the following commands:" \
-                -m "```bash" \
-                -m "git checkout ${BASE_BRANCH}" \
-                -m "git pull" \
-                -m "git checkout "${OSS_LOCAL_BRANCH}" \
-                -m "git merge ${BASE_BRANCH}" \
-                -m "# fix conflicts and commit" \
-                -m "git push origin "${OSS_LOCAL_BRANCH}" \
-                -m "```"
-            elif [[ "$ret" -eq 127 ]]; then
-              echo "no changes to merge!!"
-            else
-              echo "failed to merge $ret code returned"
-            fi
-          else
-            hub pull-request   -b "${BASE_BRANCH}" -h "${MERGE_BRANCH}" -a ${ACTOR} \
-              --no-edit   -m "[${BASE_BRANCH}] OSS to ENT merge of (${SHA::7})" \
-              -m "${BASE_BRANCH} upstream merge of (${SHA::7})"  -m " !!!!!! DO NOT MERGE !!!!!! "  --labels "oss-merge"
-          fi
-        #TODO: Auto merge need to be added
         env:
           BASE_BRANCH: ${{ github.event.client_payload.git-ref }}
           OSS_BRANCH:  oss-remote/${{ github.event.client_payload.git-ref }}
