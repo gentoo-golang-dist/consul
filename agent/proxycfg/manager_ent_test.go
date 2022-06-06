@@ -4,13 +4,13 @@
 package proxycfg
 
 import (
-	"context"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/mitchellh/copystructure"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/proto/pbpeering"
 
 	"github.com/hashicorp/consul/acl"
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
@@ -202,22 +202,19 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
 							UID("default/bar/db"): dbDefaultChain(),
 						},
-						WatchedDiscoveryChains: map[UpstreamID]context.CancelFunc{},
-						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
 							UID("default/bar/db"): {
 								"db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 							},
 						},
-						WatchedGateways: nil, // Clone() clears this out
 						WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
 							UID("default/bar/db"): {},
 						},
-						UpstreamConfig:          upstreamMap,
-						PassthroughUpstreams:    map[UpstreamID]map[string]map[string]struct{}{},
-						PassthroughIndices:      map[string]indexedTarget{},
-						WatchedPeerTrustBundles: map[string]context.CancelFunc{},
-						PeerTrustBundles:        map[string]*pbpeering.PeeringTrustBundle{},
+						UpstreamConfig:        upstreamMap,
+						PassthroughUpstreams:  map[UpstreamID]map[string]map[string]struct{}{},
+						PassthroughIndices:    map[string]indexedTarget{},
+						PeerTrustBundles:      map[string]*pbpeering.PeeringTrustBundle{},
+						PeerUpstreamEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					},
 					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
@@ -259,23 +256,20 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 						DiscoveryChain: map[UpstreamID]*structs.CompiledDiscoveryChain{
 							UID("default/bar/db"): dbSplitChain(),
 						},
-						WatchedDiscoveryChains: map[UpstreamID]context.CancelFunc{},
-						WatchedUpstreams:       nil, // Clone() clears this out
 						WatchedUpstreamEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
 							UID("default/bar/db"): {
 								"v1.db.bar.default.dc1": TestUpstreamNodes_Enterprise(t, "default"),
 								"v2.db.bar.default.dc1": TestUpstreamNodesAlternate_Enterprise(t, "default"),
 							},
 						},
-						WatchedGateways: nil, // Clone() clears this out
 						WatchedGatewayEndpoints: map[UpstreamID]map[string]structs.CheckServiceNodes{
 							UID("default/bar/db"): {},
 						},
-						UpstreamConfig:          upstreamMap,
-						PassthroughUpstreams:    map[UpstreamID]map[string]map[string]struct{}{},
-						PassthroughIndices:      map[string]indexedTarget{},
-						WatchedPeerTrustBundles: map[string]context.CancelFunc{},
-						PeerTrustBundles:        map[string]*pbpeering.PeeringTrustBundle{},
+						UpstreamConfig:        upstreamMap,
+						PassthroughUpstreams:  map[UpstreamID]map[string]map[string]struct{}{},
+						PassthroughIndices:    map[string]indexedTarget{},
+						PeerTrustBundles:      map[string]*pbpeering.PeeringTrustBundle{},
+						PeerUpstreamEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					},
 					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
@@ -301,7 +295,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 			dataSources.LeafCertificate.Set(leafReq, leaf)
 			tt.setup(t, dataSources)
 
-			expectSnapCopy, err := copystructure.Copy(tt.expectSnap)
+			expectSnapCopy, err := tt.expectSnap.Clone()
 			require.NoError(t, err)
 
 			webProxyCopy, err := copystructure.Copy(webProxy)
@@ -312,7 +306,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 				rootsReq, leafReq,
 				roots,
 				webProxyCopy.(*structs.NodeService),
-				expectSnapCopy.(*ConfigSnapshot),
+				expectSnapCopy,
 			)
 		})
 	}
