@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eu pipefail
 
 # Configure Git
 git config --global user.email "github-team-consul-core@hashicorp.com"
@@ -36,7 +36,6 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
       git checkout --ours agent/bindata_assetfs.go
       git add agent/bindata_assetfs.go
     fi
-    echo
   fi
 
   # resolve version/version.go by taking oss
@@ -56,7 +55,7 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
 
   # If we can commit all the changes without conflict, we have resolved everything automatically
   if ! git commit --no-edit; then
-   return 1
+   exit 126
   fi
 fi
 # check that there are actually changes to merge by comparing the
