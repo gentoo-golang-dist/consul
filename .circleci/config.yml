@@ -920,7 +920,7 @@ jobs:
           command: |
             mkdir -p /tmp/test-results/
             cd ./test/integration/consul-container
-            docker run --rm consul:local consul version
+            docker run --rm hashicorp/consul-enterprise:local consul version
             gotestsum \
               --format=short-verbose \
               --debug \
