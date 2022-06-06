@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
 	"github.com/hashicorp/consul/agent/xds/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -47,38 +46,6 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
 		{
-			// currently the only enterprise specific thing that happens in the listeners
-			// is that we need to retrieve the health checks associated with the
-			// destination service. Arguably this should really be done within the proxycfg
-			// package with setting up a watch. For now though this ensures that the right
-			// service id with the correct namespace is used in the check fetcher request.
-			name: "enterprise-expose-paths-from-checks",
-			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotExposeConfig(t, func(ns *structs.NodeService) {
-					ns.EnterpriseMeta.Namespace = "foo"
-					ns.Proxy.Expose.Checks = true
-				})
-			},
-			generatorSetup: func(g *ResourceGenerator) {
-				g.CheckFetcher = httpCheckFetcherFunc(func(sid structs.ServiceID) []structs.CheckType {
-					entMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
-					if sid != structs.NewServiceID("web", &entMeta) {
-						return nil
-					}
-					return []structs.CheckType{}
-				})
-			},
-			serverSetup: func(s *Server) {
-				s.CheckFetcher = httpCheckFetcherFunc(func(sid structs.ServiceID) []structs.CheckType {
-					entMeta := structs.NewEnterpriseMetaInDefaultPartition("foo")
-					if sid != structs.NewServiceID("web", &entMeta) {
-						return nil
-					}
-					return []structs.CheckType{}
-				})
-			},
-		},
-		{
 			name:   "enterprise-ingress-with-sds-namespace-kitchen-sink",
 			create: proxycfg.TestConfigSnapshotIngressGatewaySDS_NamespaceKitchenSink_Enterprise,
 		},
@@ -104,7 +71,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 					setupTLSRootsAndLeaf(t, snap)
 
 					// Need server just for logger dependency
-					g := newResourceGenerator(testutil.Logger(t), nil, nil, false)
+					g := newResourceGenerator(testutil.Logger(t), nil, false)
 					g.ProxyFeatures = sf
 					if tt.generatorSetup != nil {
 						tt.generatorSetup(g)
