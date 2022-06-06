@@ -63,6 +63,6 @@ fi
 # merge branch to the current checked out branch
 if (git diff ${BRANCH} --exit-code > /dev/null); then
   echo "there are no changes to merge"
-  return 0
+  exit 0
 fi
 git push origin "${git_merge_branch}"
