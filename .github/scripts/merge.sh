@@ -56,6 +56,8 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
   # If we can commit all the changes without conflict, we have resolved everything automatically
   if ! git commit --no-edit; then
     echo "Merge failed, creating a draft PR"
+    git merge --abort
+    git clean -xfd
     git fetch oss-remote
     git checkout "${OSS_BRANCH}"
     git checkout -b "${OSS_LOCAL_BRANCH}"
