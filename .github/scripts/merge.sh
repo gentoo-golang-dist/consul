@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eu pipefail
+set -euo pipefail
 
 # Configure Git
 git config --global user.email "github-team-consul-core@hashicorp.com"

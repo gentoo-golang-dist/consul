@@ -17,7 +17,7 @@ jobs:
           ./.github/scripts/merge.sh "${BASE_BRANCH}" "${MERGE_BRANCH}"
           ret="$?"
           if [[ "$ret" -ne 0 ]]; then
-            if [[ "$ret" -e 126 ]]; then
+            if [[ "$ret" -eq 126 ]]; then
               echo "Merge failed, creating a draft PR"
               git fetch oss-remote
               git checkout "${OSS_BRANCH}"
@@ -36,7 +36,7 @@ jobs:
                 -m "# fix conflicts and commit" \
                 -m "git push origin "${OSS_LOCAL_BRANCH}" \
                 -m "```"
-            elif [[ "$ret" -e 127 ]]; then
+            elif [[ "$ret" -eq 127 ]]; then
               echo "no changes to merge!!"
             else
               echo "failed to merge $ret code returned"
