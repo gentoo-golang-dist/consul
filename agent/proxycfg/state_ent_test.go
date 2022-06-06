@@ -469,6 +469,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
 						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
 						exportingPartitionsWatchID: genVerifyExportsWatch("ap1", "mesh-gateway"),
+						exportedServiceListWatchID: genVerifyDCSpecificWatch("dc1"),
 						// Datacenters are not watched by gateways in non-default partitions
 						// datacentersWatchID:         verifyDatacentersWatch,
 					},
@@ -496,6 +497,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						serviceListWatchID:         genVerifyDCSpecificWatch("dc1"),
 						rootsWatchID:               genVerifyDCSpecificWatch("dc1"),
 						exportingPartitionsWatchID: genVerifyExportsWatch("default", "mesh-gateway"),
+						exportedServiceListWatchID: genVerifyDCSpecificWatch("dc1"),
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 						require.False(t, snap.Valid(), "gateway without root is not valid")
@@ -511,6 +513,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 								Services: make(structs.ServiceList, 0),
 							},
 							Err: nil,
+						},
+						{
+							CorrelationID: exportedServiceListWatchID,
+							Result: &structs.IndexedExportedServiceList{
+								Services: nil,
+							},
 						},
 					},
 					verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
