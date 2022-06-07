@@ -270,7 +270,7 @@ func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
 		require.Equal(t, "key=value", txt.Txt[0])
 	})
 
-	// Query ignores a namespace included in the path (since nodes aren't namespace scoped)
+	// Query invalid with a namespace included in the path (since nodes aren't namespace scoped)
 	t.Run("alpha-partition-specified-and-irrelevant-namespace", func(t *testing.T) {
 		m := new(dns.Msg)
 		m.SetQuestion("node1.node.ns1.ns.alpha.ap.dc1.dc.consul.", dns.TypeANY)
@@ -278,18 +278,8 @@ func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
 		c := new(dns.Client)
 		in, _, err := c.Exchange(m, a.DNSAddr())
 		require.NoError(t, err)
-		require.Len(t, in.Answer, 2)
+		require.Len(t, in.Answer, 0)
 		require.Len(t, in.Extra, 0)
-
-		aRec, ok := in.Answer[0].(*dns.A)
-		require.True(t, ok, "First answer is not an A record")
-		require.Equal(t, "127.0.0.5", aRec.A.String())
-		require.Equal(t, uint32(0), aRec.Hdr.Ttl)
-
-		txt, ok := in.Answer[1].(*dns.TXT)
-		require.True(t, ok, "Second answer is not a TXT record")
-		require.Len(t, txt.Txt, 1)
-		require.Equal(t, "key=value", txt.Txt[0])
 	})
 }
 

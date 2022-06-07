@@ -857,7 +857,12 @@ func (d *DNSServer) dispatch(remoteAddr net.Addr, req, resp *dns.Msg, maxRecursi
 		if !d.parseDatacenterAndEnterpriseMeta(querySuffixes, cfg, &datacenter, &entMeta) {
 			return invalid()
 		}
-		// TODO: do we need something to check if entMeta is invalid (namespace is set)?
+
+		// Namespace should not be set for node queries
+		ns := entMeta.NamespaceOrEmpty()
+		if ns != "" && ns != acl.DefaultNamespaceName {
+			return invalid()
+		}
 
 		// Allow a "." in the node name, just join all the parts
 		node := strings.Join(queryParts, ".")
