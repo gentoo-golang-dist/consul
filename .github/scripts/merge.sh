@@ -67,14 +67,14 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
        -m " !!!!!! DO NOT MERGE !!!!!! " \
        -m "${BASE_BRANCH} upstream merge of (${SHA::7})" \
        -m "Merge failed, Please fix the conflicts using github UI or using the following commands:" \
-       -m "```bash" \
+       -m "\`\`\`bash" \
        -m "git checkout ${BASE_BRANCH}" \
        -m "git pull" \
-       -m "git checkout "${OSS_LOCAL_BRANCH}" \
+       -m "git checkout ${OSS_LOCAL_BRANCH}" \
        -m "git merge ${BASE_BRANCH}" \
        -m "# fix conflicts and commit" \
-       -m "git push origin "${OSS_LOCAL_BRANCH}" \
-       -m "```"
+       -m "git push origin ${OSS_LOCAL_BRANCH}" \
+       -m "\`\`\`"
   fi
 fi
 # check that there are actually changes to merge by comparing the
