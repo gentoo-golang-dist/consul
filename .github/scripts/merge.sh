@@ -75,6 +75,7 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
        -m "# fix conflicts and commit" \
        -m "git push origin ${OSS_LOCAL_BRANCH}" \
        -m "\`\`\`"
+    exit 0
   fi
 fi
 # check that there are actually changes to merge by comparing the
