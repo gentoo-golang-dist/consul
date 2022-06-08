@@ -773,7 +773,7 @@ func TestStore_Enterprise_IntentionMatchOne_table(t *testing.T) {
 					Namespace: query[0],
 					Name:      query[1],
 				}
-				_, matches, err := s.IntentionMatchOne(nil, entry, typ)
+				_, matches, err := s.IntentionMatchOne(nil, entry, typ, structs.IntentionTargetService)
 				require.NoError(t, err)
 
 				// Should have equal lengths
@@ -925,7 +925,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 			idx++
 		}
 
-		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision)
+		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision, structs.IntentionTargetService)
 		require.NoError(t, err)
 		require.Equal(t, tc.expect.idx, idx)
 
@@ -1118,7 +1118,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 			idx++
 		}
 
-		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision)
+		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision, structs.IntentionTargetService)
 		require.NoError(t, err)
 		require.Equal(t, tc.expect.idx, idx)
 
