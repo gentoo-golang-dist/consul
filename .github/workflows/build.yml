@@ -265,17 +265,7 @@ jobs:
           dev_tags: |
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}-${{ github.sha }}
-          smoke_test: .github/scripts/docker_smoke.sh
-      - name: Run verification in qemu docker for ${{ matrix.arch }} linux zip
-        if: ${{ matrix.arch == 'arm64' }}
-        run: |
-          docker run --platform=linux/arm64 -v $(pwd):/workdir -w /workdir  \
-            arm64v8/debian ./consul version
-      - name: Run verification in qemu docker for ${{ matrix.arch }} linux zip
-        if: ${{ matrix.arch == 'arm' }}
-        run: |
-          docker run --platform=linux/arm/v7 -v $(pwd):/workdir -w /workdir  \
-            arm32v7/debian ./consul version
+          smoke_test: .github/scripts/verify_docker.sh
 
   build-docker-redhat:
     name: Docker Build UBI Image for RedHat
@@ -299,7 +289,8 @@ jobs:
           arch: amd64
           zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_amd64.zip
           redhat_tag: scan.connect.redhat.com/ospid-612d0116eb34b736524936b2/${{env.repo}}:${{env.dockerversion}}-ubi
-          smoke_test: .github/scripts/docker_smoke.sh
+          smoke_test: .github/scripts/verify_docker.sh
+
   verify-linux:
     needs:
       - get-product-version
