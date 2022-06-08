@@ -2154,6 +2154,12 @@ type IndexedServices struct {
 	QueryMeta
 }
 
+// PeeredServiceName is a basic tuple of ServiceName and peer
+type PeeredServiceName struct {
+	ServiceName ServiceName
+	Peer        string
+}
+
 type ServiceName struct {
 	Name string
 	acl.EnterpriseMeta

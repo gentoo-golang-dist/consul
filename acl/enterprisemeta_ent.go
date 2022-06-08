@@ -194,6 +194,11 @@ func (m *EnterpriseMeta) MergeNoWildcard(other *EnterpriseMeta) {
 }
 
 func (m *EnterpriseMeta) Normalize() {
+	m.NormalizePartition()
+	m.NormalizeNamespace()
+}
+
+func (m *EnterpriseMeta) NormalizePartition() {
 	if m == nil {
 		return
 	}
@@ -202,6 +207,12 @@ func (m *EnterpriseMeta) Normalize() {
 		m.Partition = DefaultPartitionName
 	} else {
 		m.Partition = strings.ToLower(m.Partition)
+	}
+}
+
+func (m *EnterpriseMeta) NormalizeNamespace() {
+	if m == nil {
+		return
 	}
 
 	if m.Namespace == "" {
