@@ -6,6 +6,7 @@ on:
     branches:
       # Push events on the main branch
       - main
+      - oss/main-ec0d267a35b851b1d1a809ca8dfc09b750c9c39e
 
 env:
   PKG_NAME: consul
