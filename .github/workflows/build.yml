@@ -350,7 +350,9 @@ jobs:
         run: .github/scripts/verify_bin.sh ./consul v${{ env.version }}
 
   verify-linux-packages-deb:
-    needs: build
+    needs:
+      - build
+      - get-product-version
     runs-on: [self-hosted, linux]
     strategy:
       matrix:
@@ -385,7 +387,9 @@ jobs:
         run: ./.github/scripts/verify_artifact.sh ${{ env.pkg_name }} v${{ env.version }}
 
   verify-linux-packages-rpm:
-    needs: build
+    needs:
+      - build
+      - get-product-version
     runs-on: [self-hosted, linux]
     strategy:
       matrix:
