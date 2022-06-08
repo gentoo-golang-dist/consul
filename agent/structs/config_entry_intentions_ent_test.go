@@ -28,6 +28,101 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
 
 	cases := map[string]testcase{
+		// ===== PEERS =====
+		"cannot set source partition and peer": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "bar",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						Peer: "billing",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Partition: "notallowed",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Peer: cannot set Peer and Partition at the same time`,
+		},
+		"wildcard peer not allowed": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "bar",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						Peer: "*",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Partition: "notallowed",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Peer: cannot use wildcard '*' in peer`,
+		},
+		"peer cannot contain wildcard": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "bar",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name: "foo",
+						Peer: "*abc",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Partition: "notallowed",
+						},
+						Action: IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].Peer: cannot use wildcard '*' in peer`,
+		},
+		"source does not inherit the partition and namespace of the destination if peered": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "bar",
+					Partition: "ap1",
+				},
+				Sources: []*SourceIntention{
+					{
+						Name:   "foo",
+						Action: IntentionActionAllow,
+						// no namespace defined
+						Peer: "billing",
+					},
+				},
+			},
+			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
+				assert.Equal(t, acl.EnterpriseMeta{Partition: "ap1", Namespace: "bar"}, entry.EnterpriseMeta)
+				assert.Equal(t, []*SourceIntention{
+					{
+						Name: "foo",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: "default", // namespace is normalized
+							Partition: "",        // partition is not normalized
+						},
+						Peer:       "billing",
+						Action:     IntentionActionAllow,
+						Precedence: 9,
+						Type:       IntentionSourceConsul,
+					},
+				}, entry.Sources)
+			},
+		},
 		// ===== PARTITIONS =====
 		"empty dest or source partitions are normalized to the default": {
 			entry: &ServiceIntentionsConfigEntry{
@@ -438,8 +533,6 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				err = tc.entry.Normalize()
 			}
 			if tc.normalizeErr != "" {
-				// require.Error(t, err)
-				// require.Contains(t, err.Error(), tc.normalizeErr)
 				testutil.RequireErrorContains(t, err, tc.normalizeErr)
 				return
 			}
@@ -455,8 +548,6 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				err = tc.entry.Validate()
 			}
 			if tc.validateErr != "" {
-				// require.Error(t, err)
-				// require.Contains(t, err.Error(), tc.validateErr)
 				testutil.RequireErrorContains(t, err, tc.validateErr)
 				return
 			}
