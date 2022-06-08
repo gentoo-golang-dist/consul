@@ -1,0 +1,26 @@
+name: OSS --> ENT Merge
+on:
+  repository_dispatch:
+    types: [oss-merge]
+jobs:
+  oss-ent-merge:
+    #TODO: Remove this to apply to all release branches
+    if: ${{ github.event.client_payload.git-ref }} == "main"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+        with:
+          token: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+      - run: |
+          git fetch --prune --unshallow
+          ./.github/scripts/merge.sh "${BASE_BRANCH}" "${MERGE_BRANCH}"
+        env:
+          BASE_BRANCH: ${{ github.event.client_payload.git-ref }}
+          OSS_BRANCH:  oss-remote/${{ github.event.client_payload.git-ref }}
+          OSS_LOCAL_BRANCH:  oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
+          MERGE_BRANCH: oss/merge-${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}}
+          GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+          #TODO: when this is ready we will assign them to author. ${{ github.event.client_payload.git-actor }}
+          ACTOR: dhiaayachi
+          SHA: ${{github.event.client_payload.git-sha}}
