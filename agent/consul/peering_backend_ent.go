@@ -16,3 +16,11 @@ func (b *peeringBackend) enterpriseCheckPartitions(partition string) error {
 	}
 	return nil
 }
+
+func (b *peeringBackend) enterpriseCheckNamespaces(namespace string) error {
+	// if namespace is not default, check for license
+	if !acl.IsDefaultNamespace(namespace) {
+		return b.srv.licenseManager.FeatureCheck(license.FeatureNamespaces, false, true)
+	}
+	return nil
+}
