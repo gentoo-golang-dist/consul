@@ -1181,7 +1181,7 @@ const (
 
 	// ServiceKindDestination is a Destination  for the Connect feature.
 	// This service allows external traffic to exit the mesh through a terminating gateway
-	//based on centralized configuration.
+	// based on centralized configuration.
 	ServiceKindDestination ServiceKind = "destination"
 )
 
