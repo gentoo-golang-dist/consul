@@ -265,7 +265,8 @@ jobs:
           dev_tags: |
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}-${{ github.sha }}
-          smoke_test: .github/scripts/verify_docker.sh
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
 
   build-docker-redhat:
     name: Docker Build UBI Image for RedHat
@@ -289,7 +290,7 @@ jobs:
           arch: amd64
           zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_amd64.zip
           redhat_tag: scan.connect.redhat.com/ospid-612d0116eb34b736524936b2/${{env.repo}}:${{env.dockerversion}}-ubi
-          smoke_test: .github/scripts/verify_docker.sh
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
   verify-linux:
     needs:
