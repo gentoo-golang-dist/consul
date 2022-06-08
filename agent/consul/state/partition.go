@@ -250,11 +250,9 @@ func partitionListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbpartit
 		return 0, nil, fmt.Errorf("failed partition lookup: %v", err)
 	}
 
-	ws.Add(iter.WatchCh())
-
 	// Instead of watching iter.WatchCh() we only need to watch the index entry for the partition table
 	// This is sufficient to pick up any changes to partition.
-	idx := maxIndexTxn(tx, tablePartition)
+	idx := maxIndexWatchTxn(tx, ws, tablePartition)
 
 	var result []*pbpartition.Partition
 	for t := iter.Next(); t != nil; t = iter.Next() {

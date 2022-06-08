@@ -5,6 +5,7 @@ package state
 
 import (
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -145,6 +146,81 @@ func insertTestPeeringTrustBundlesPartitioned(t *testing.T, s *Store) {
 	require.NoError(t, tx.Commit())
 }
 
+func testIndexerTablePeering() map[string]indexerTestCase {
+	id := "432feb2f-5476-4ae2-b33c-e43640ca0e86"
+	encodedID := []byte{0x43, 0x2f, 0xeb, 0x2f, 0x54, 0x76, 0x4a, 0xe2, 0xb3, 0x3c, 0xe4, 0x36, 0x40, 0xca, 0xe, 0x86}
+
+	obj := &pbpeering.Peering{
+		Name:      "TheName",
+		Partition: "PartItioN",
+		ID:        id,
+		DeletedAt: structs.TimeToProto(time.Now()),
+	}
+
+	return map[string]indexerTestCase{
+		indexID: {
+			read: indexValue{
+				source:   "432feb2f-5476-4ae2-b33c-e43640ca0e86",
+				expected: encodedID,
+			},
+			write: indexValue{
+				source:   obj,
+				expected: encodedID,
+			},
+		},
+		indexName: {
+			read: indexValue{
+				source: Query{
+					Value:          "TheNAME",
+					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("pArTition"),
+				},
+				expected: []byte("partition\x00thename\x00"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("partition\x00thename\x00"),
+			},
+			prefix: []indexValue{
+				{
+					source:   *structs.DefaultEnterpriseMetaInPartition("pArTition"),
+					expected: []byte("partition\x00"),
+				},
+			},
+		},
+		indexDeleted: {
+			read: indexValue{
+				source: BoolQuery{
+					Value:          true,
+					EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("partITION"),
+				},
+				expected: []byte("\x01"),
+			},
+			write: indexValue{
+				source:   obj,
+				expected: []byte("\x01"),
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: BoolQuery{
+							Value:          false,
+							EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("partITION"),
+						},
+						expected: []byte("\x00"),
+					},
+					write: indexValue{
+						source: &pbpeering.Peering{
+							Name:      "TheName",
+							Partition: "PartItioN",
+						},
+						expected: []byte("\x00"),
+					},
+				},
+			},
+		},
+	}
+}
+
 func TestStateStore_PeeringRead_Partitioned(t *testing.T) {
 	s := NewStateStore(nil)
 	insertTestPeeringsPartitioned(t, s)
@@ -235,11 +311,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 		return ws
 	}
 
-	// NOTE: To minimize shared state leading to subtle bugs,
-	// use a unique Peering name for each subtest.
-	// Check that each subtest passes independently.
-
-	t.Run("insert respects partition", func(t *testing.T) {
+	testutil.RunStep(t, "insert respects partition", func(t *testing.T) {
 		// set up a watch for peering bar in default partition
 		ws := newWatch(t, Query{Value: "foo"})
 
@@ -262,61 +334,33 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 		require.True(t, watchFired(ws))
 	})
 
-	t.Run("update respects partition", func(t *testing.T) {
-		// initial insert
-		lastIdx++
-		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "bar",
-			Partition: "default",
-		})
-		require.NoError(t, err)
-		lastIdx++
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "bar",
-			Partition: "part1",
-		})
-		require.NoError(t, err)
-
-		// watch for bar peering in part1
-		q := Query{Value: "bar", EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"}}
+	testutil.RunStep(t, "update respects partition", func(t *testing.T) {
+		// watch for foo peering in part1
+		q := Query{Value: "foo", EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"}}
 		ws := newWatch(t, q)
 
 		// update in default doesn't fire watch
 		lastIdx++
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "bar",
+			Name:      "foo",
 			Partition: "default",
-			State:     pbpeering.PeeringState_FAILING,
+			DeletedAt: structs.TimeToProto(time.Now()),
 		})
 		require.NoError(t, err)
 		require.False(t, watchFired(ws))
 
 		// update in part1 fires watch
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "bar",
+			Name:      "foo",
 			Partition: "part1",
-			State:     pbpeering.PeeringState_FAILING,
+			DeletedAt: structs.TimeToProto(time.Now()),
 		})
 		require.NoError(t, err)
 		require.True(t, watchFired(ws))
 	})
 
-	t.Run("delete respects partition", func(t *testing.T) {
-		// initial insert
-		lastIdx++
-		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "baz",
-			Partition: "default",
-		})
-		require.NoError(t, err)
-		lastIdx++
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "baz",
-			Partition: "part1",
-		})
-		require.NoError(t, err)
-
-		q := Query{Value: "baz", EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"}}
+	testutil.RunStep(t, "delete respects partition", func(t *testing.T) {
+		q := Query{Value: "foo", EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"}}
 		ws := newWatch(t, q)
 
 		// delete in default partition doesn't fire watch
@@ -328,7 +372,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 		// delete in part1 partition fires watch
 		lastIdx++
 		err = s.PeeringDelete(lastIdx, Query{
-			Value: "baz",
+			Value: "foo",
 			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: "part1",
 			},
@@ -491,13 +535,13 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 		return ws
 	}
 
-	t.Run("insert respects partition", func(t *testing.T) {
+	testutil.RunStep(t, "insert respects partition", func(t *testing.T) {
 		ws := newWatch(t, acl.EnterpriseMeta{Partition: "part1"})
 
 		lastIdx++
 		// insert in default doesn't fire watch
 		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "bar",
+			Name:      "foo",
 			Partition: "default",
 		})
 		require.NoError(t, err)
@@ -506,52 +550,51 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 		lastIdx++
 		// insert in part1 fires watch
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			Name:      "bar",
+			Name:      "foo",
 			Partition: "part1",
 		})
 		require.NoError(t, err)
 		require.True(t, watchFired(ws))
 	})
 
-	t.Run("update respects partition", func(t *testing.T) {
+	testutil.RunStep(t, "update respects partition", func(t *testing.T) {
 		ws := newWatch(t, acl.EnterpriseMeta{Partition: "part1"})
 
 		// update in default doesn't fire watch
 		lastIdx++
-		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
+		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
 			Name:      "foo",
 			Partition: "default",
-			State:     pbpeering.PeeringState_FAILING,
-		})
-		require.NoError(t, err)
-		require.False(t, watchFired(ws))
+			DeletedAt: structs.TimeToProto(time.Now()),
+		}))
 
 		// update in part1 fires watch
 		lastIdx++
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
+		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
 			Name:      "foo",
 			Partition: "part1",
-			State:     pbpeering.PeeringState_FAILING,
-		})
-		require.NoError(t, err)
-		// updates wake up the list
+			DeletedAt: structs.TimeToProto(time.Now()),
+		}))
+
 		require.True(t, watchFired(ws))
 	})
 
-	t.Run("delete respects partition", func(t *testing.T) {
+	testutil.RunStep(t, "delete respects partition", func(t *testing.T) {
 		ws := newWatch(t, acl.EnterpriseMeta{Partition: "part1"})
 
 		// delete in default partition doesn't fire watch
+		lastIdx++
 		err := s.PeeringDelete(lastIdx, Query{
-			Value:          "initial",
+			Value:          "foo",
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "default"},
 		})
 		require.NoError(t, err)
 		require.False(t, watchFired(ws))
 
 		// deletes in part1 fires watch
+		lastIdx++
 		err = s.PeeringDelete(lastIdx, Query{
-			Value:          "initial",
+			Value:          "foo",
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1"},
 		})
 		require.NoError(t, err)
@@ -609,8 +652,13 @@ func TestStore_PeeringDelete_Partitioned(t *testing.T) {
 	s := NewStateStore(nil)
 	insertTestPeeringsPartitioned(t, s)
 
-	q := Query{Value: "foo"}
+	// Mark for deletion then delete "foo"
+	require.NoError(t, s.PeeringWrite(9, &pbpeering.Peering{
+		Name:      "foo",
+		DeletedAt: structs.TimeToProto(time.Now()),
+	}))
 
+	q := Query{Value: "foo"}
 	require.NoError(t, s.PeeringDelete(10, q))
 
 	_, p, err := s.PeeringRead(nil, q)
