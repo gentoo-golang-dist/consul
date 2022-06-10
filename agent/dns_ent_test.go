@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/miekg/dns"
@@ -212,6 +213,173 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 		require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
 		require.Equal(t, "198.18.1.3", aRec.A.String())
 	})
+}
+
+func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	_, err := upsertTestPartition(a.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, "", "dc1", "ns1", "alpha", nil)
+	require.NoError(t, err)
+
+	// Register a node.
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "node1",
+			Address:    "127.0.0.5",
+			NodeMeta: map[string]string{
+				"key": "value",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		}
+
+		var out struct{}
+		if err := a.RPC("Catalog.Register", args, &out); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	t.Run("alpha-partition-specified", func(t *testing.T) {
+		m := new(dns.Msg)
+		m.SetQuestion("node1.node.alpha.ap.dc1.dc.consul.", dns.TypeANY)
+
+		c := new(dns.Client)
+		in, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, in.Answer, 2)
+		require.Len(t, in.Extra, 0)
+
+		aRec, ok := in.Answer[0].(*dns.A)
+		require.True(t, ok, "First answer is not an A record")
+		require.Equal(t, "127.0.0.5", aRec.A.String())
+		require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+		txt, ok := in.Answer[1].(*dns.TXT)
+		require.True(t, ok, "Second answer is not a TXT record")
+		require.Len(t, txt.Txt, 1)
+		require.Equal(t, "key=value", txt.Txt[0])
+	})
+
+	t.Run("alpha-partition-specified-explicit-default-namespace", func(t *testing.T) {
+		m := new(dns.Msg)
+		m.SetQuestion("node1.node.default.ns.alpha.ap.dc1.dc.consul.", dns.TypeANY)
+
+		c := new(dns.Client)
+		in, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, in.Answer, 2)
+		require.Len(t, in.Extra, 0)
+
+		aRec, ok := in.Answer[0].(*dns.A)
+		require.True(t, ok, "First answer is not an A record")
+		require.Equal(t, "127.0.0.5", aRec.A.String())
+		require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+		txt, ok := in.Answer[1].(*dns.TXT)
+		require.True(t, ok, "Second answer is not a TXT record")
+		require.Len(t, txt.Txt, 1)
+		require.Equal(t, "key=value", txt.Txt[0])
+	})
+
+	// Query invalid with a namespace included in the path (since nodes aren't namespace scoped)
+	t.Run("alpha-partition-specified-and-irrelevant-namespace", func(t *testing.T) {
+		m := new(dns.Msg)
+		m.SetQuestion("node1.node.ns1.ns.alpha.ap.dc1.dc.consul.", dns.TypeANY)
+
+		c := new(dns.Client)
+		in, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, in.Answer, 0)
+		require.Len(t, in.Extra, 0)
+	})
+}
+
+func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	// Create a server.
+	server := NewTestAgent(t, "")
+	defer server.Shutdown()
+	testrpc.WaitForTestAgent(t, server.RPC, "dc1")
+
+	_, err := upsertTestPartition(server.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	// Create a client in the 'alpha' partition
+	entMeta := acl.EnterpriseMeta{Partition: "alpha"}
+	clientInNonDefaultPartition := NewTestAgent(t, `
+	  partition = "alpha"
+	  bootstrap = false
+	  server = false
+	`)
+	defer clientInNonDefaultPartition.Shutdown()
+	addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
+	_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+	require.NoError(t, err)
+	testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
+
+	//Register a node1, also in the 'alpha' partition.
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "node1",
+			Address:    "127.0.0.1",
+			NodeMeta: map[string]string{
+				"key": "value",
+			},
+			EnterpriseMeta: entMeta,
+		}
+
+		var out struct{}
+		if err := server.RPC("Catalog.Register", args, &out); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	}
+
+	// Query the client agent in the 'alpha' partition, without specifying partition.
+	// Should return a valid response.
+	m := new(dns.Msg)
+	m.SetQuestion("node1.node.consul.", dns.TypeANY)
+
+	c := new(dns.Client)
+	in, _, err := c.Exchange(m, clientInNonDefaultPartition.DNSAddr())
+	require.NoError(t, err)
+	require.Len(t, in.Answer, 2)
+	require.Empty(t, in.Extra)
+
+	aRec, ok := in.Answer[0].(*dns.A)
+	require.True(t, ok, "First answer is not an A record")
+	require.Equal(t, "127.0.0.1", aRec.A.String())
+	require.Equal(t, uint32(0), aRec.Hdr.Ttl)
+
+	txt, ok := in.Answer[1].(*dns.TXT)
+	require.True(t, ok, "Second answer is not a TXT record")
+	require.Len(t, txt.Txt, 1)
+	require.Equal(t, "key=value", txt.Txt[0])
+
+	// Query the server (which is in the default partition). Should return empty response.
+	m = new(dns.Msg)
+	m.SetQuestion("node1.node.consul.", dns.TypeANY)
+
+	c = new(dns.Client)
+	in, _, err = c.Exchange(m, server.DNSAddr())
+	require.NoError(t, err)
+	require.Empty(t, in.Answer)
+	require.Empty(t, in.Extra)
 }
 
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
