@@ -429,7 +429,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		tt := tt
 		t.Run(name, func(t *testing.T) {
 			t.Run("network filter", func(t *testing.T) {
-				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow)
+				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, nil)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -437,7 +437,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				require.JSONEq(t, goldenSimple(t, filepath.Join("rbac", "enterprise--"+name), gotJSON), gotJSON)
 			})
 			t.Run("http filter", func(t *testing.T) {
-				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow)
+				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, nil)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -805,8 +805,8 @@ func TestEnterprise_IxnSourceMatches(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(fmt.Sprintf("%s cmp %s", tc.tester, tc.against), func(t *testing.T) {
 			matches := ixnSourceMatches(
-				structs.ServiceNameFromString(tc.tester),
-				structs.ServiceNameFromString(tc.against),
+				rbacService{ServiceName: structs.ServiceNameFromString(tc.tester)},
+				rbacService{ServiceName: structs.ServiceNameFromString(tc.against)},
 			)
 			assert.Equal(t, tc.matches, matches)
 		})
@@ -816,28 +816,28 @@ func TestEnterprise_IxnSourceMatches(t *testing.T) {
 func TestCountWild(t *testing.T) {
 	tt := []struct {
 		name      string
-		sn        structs.ServiceName
+		sn        rbacService
 		count     int
 		mustPanic bool
 	}{
 		{
 			name:  "no wildcard",
-			sn:    structs.NewServiceName("api", structs.DefaultEnterpriseMetaInDefaultPartition()),
+			sn:    rbacService{ServiceName: structs.NewServiceName("api", structs.DefaultEnterpriseMetaInDefaultPartition())},
 			count: 0,
 		},
 		{
 			name:  "single wildcard",
-			sn:    structs.NewServiceName("*", structs.DefaultEnterpriseMetaInDefaultPartition()),
+			sn:    rbacService{ServiceName: structs.NewServiceName("*", structs.DefaultEnterpriseMetaInDefaultPartition())},
 			count: 1,
 		},
 		{
 			name:  "double wildcard",
-			sn:    structs.NewServiceName("*", structs.WildcardEnterpriseMetaInDefaultPartition()),
+			sn:    rbacService{ServiceName: structs.NewServiceName("*", structs.WildcardEnterpriseMetaInDefaultPartition())},
 			count: 2,
 		},
 		{
 			name:      "triple wildcard",
-			sn:        structs.NewServiceName("*", structs.WildcardEnterpriseMetaInPartition(acl.WildcardName)),
+			sn:        rbacService{ServiceName: structs.NewServiceName("*", structs.WildcardEnterpriseMetaInPartition(acl.WildcardName))},
 			mustPanic: true,
 		},
 	}
@@ -860,16 +860,31 @@ func TestMakeSpiffePattern(t *testing.T) {
 		partition string
 		namespace string
 		service   string
+
+		// following fields must all be set or left empty
+		peer              string
+		exportedPartition string
+		trustDomain       string
+
 		expect    string
 		mustPanic bool
 	}
 
 	run := func(t *testing.T, tc testCase) {
+		svc := rbacService{
+			ServiceName: structs.NewServiceName(tc.service, &acl.EnterpriseMeta{
+				Namespace: tc.namespace,
+				Partition: tc.partition,
+			}),
+			Peer:              tc.peer,
+			ExportedPartition: tc.exportedPartition,
+			TrustDomain:       tc.trustDomain,
+		}
 		if tc.mustPanic {
-			assert.Panics(t, func() { makeSpiffePattern(tc.partition, tc.namespace, tc.service) })
+			assert.Panics(t, func() { makeSpiffePattern(svc) })
 			return
 		}
-		got := makeSpiffePattern(tc.partition, tc.namespace, tc.service)
+		got := makeSpiffePattern(svc)
 		assert.Equal(t, tc.expect, got)
 	}
 
@@ -962,9 +977,9 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 	}
 
 	var (
-		nameWildWildWest = structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "*"})
-		nameWildWildEast = structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "east", Namespace: "*"})
-		nameWildFooWest  = structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "foo"})
+		nameWildWildWest = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "*"})}
+		nameWildWildEast = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "east", Namespace: "*"})}
+		nameWildFooWest  = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "foo"})}
 	)
 
 	// NOTE: these default=(allow|deny) wild=(allow|deny) path=(allow|deny)
@@ -1015,7 +1030,7 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 				},
 				{
 					Source: nameWildWildWest,
-					NotSources: []structs.ServiceName{
+					NotSources: []rbacService{
 						nameWildFooWest,
 					},
 					Action:      intentionActionAllow,
@@ -1037,7 +1052,7 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, tt.http)
+			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, tt.http, nil)
 			intentionDefaultAction := intentionActionFromBool(tt.intentionDefaultAllow)
 			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction)
 
