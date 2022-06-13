@@ -43,8 +43,6 @@ func (t *PartitionExistenceError) Error() string {
 const (
 	tableNamespace          = "namespace"
 	tableNamespaceDeletions = "namespace-deletions"
-
-	indexDeleted = "deleted"
 )
 
 func namespaceTableSchema() *memdb.TableSchema {
@@ -106,17 +104,6 @@ func indexDeletedFromNamespace(raw interface{}) ([]byte, error) {
 
 	var b indexBuilder
 	b.Raw([]byte{intFromBool(!ns.IsActive())})
-	return b.Bytes(), nil
-}
-
-func indexDeletedFromBoolQuery(raw interface{}) ([]byte, error) {
-	q, ok := raw.(BoolQuery)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for BoolQuery index", raw)
-	}
-
-	var b indexBuilder
-	b.Raw([]byte{intFromBool(q.Value)})
 	return b.Bytes(), nil
 }
 
@@ -405,11 +392,9 @@ func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamesp
 		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
 	}
 
-	ws.Add(iter.WatchCh())
-
 	// Instead of watching iter.WatchCh() we only need to watch the index entry for the namespace table
 	// This is sufficient to pick up any changes to namespaces.
-	idx := maxIndexTxn(tx, tableNamespace)
+	idx := maxIndexWatchTxn(tx, ws, tableNamespace)
 
 	var result []*pbnamespace.Namespace
 	for ns := iter.Next(); ns != nil; ns = iter.Next() {
