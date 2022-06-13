@@ -286,3 +286,99 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceRe
 			},
 		})
 }
+
+func TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations(t testing.T) *ConfigSnapshot {
+	roots, _ := TestCerts(t)
+
+	var (
+		externalIPTCP       = structs.NewServiceName("external-IP-TCP", &acl.EnterpriseMeta{Partition: "part1"})
+		externalHostnameTCP = structs.NewServiceName("external-hostname-TCP", &acl.EnterpriseMeta{Namespace: "ns2", Partition: "part2"})
+	)
+
+	tgtwyServices := []*structs.GatewayService{
+		{
+			Service:     externalIPTCP,
+			ServiceKind: structs.GatewayServiceKindDestination,
+		},
+		{
+			Service:     externalHostnameTCP,
+			ServiceKind: structs.GatewayServiceKindDestination,
+		},
+	}
+
+	updateEvents := []UpdateEvent{
+		{
+			CorrelationID: rootsWatchID,
+			Result:        roots,
+		},
+		{
+			CorrelationID: gatewayServicesWatchID,
+			Result: &structs.IndexedGatewayServices{
+				Services: nil,
+			},
+		},
+		{
+			CorrelationID: gatewayServicesWatchID,
+			Result: &structs.IndexedGatewayServices{
+				Services: tgtwyServices,
+			},
+		},
+		// no intentions defined for these services
+		{
+			CorrelationID: serviceIntentionsIDPrefix + externalIPTCP.String(),
+			Result: &structs.IndexedIntentionMatches{
+				Matches: []structs.Intentions{
+					nil,
+				},
+			},
+		},
+		{
+			CorrelationID: serviceIntentionsIDPrefix + externalHostnameTCP.String(),
+			Result: &structs.IndexedIntentionMatches{
+				Matches: []structs.Intentions{
+					nil,
+				},
+			},
+		},
+		// ========
+		{
+			CorrelationID: serviceLeafIDPrefix + externalIPTCP.String(),
+			Result: &structs.IssuedCert{
+				CertPEM:       "placeholder.crt",
+				PrivateKeyPEM: "placeholder.key",
+			},
+		},
+		{
+			CorrelationID: serviceLeafIDPrefix + externalHostnameTCP.String(),
+			Result: &structs.IssuedCert{
+				CertPEM:       "placeholder.crt",
+				PrivateKeyPEM: "placeholder.key",
+			},
+		},
+		// ========
+		{
+			CorrelationID: serviceConfigIDPrefix + externalIPTCP.String(),
+			Result: &structs.ServiceConfigResponse{
+				Mode:        structs.ProxyModeTransparent,
+				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
+				Destination: structs.DestinationConfig{
+					Address: "192.168.0.1",
+					Port:    80,
+				},
+			},
+		},
+		{
+			CorrelationID: serviceConfigIDPrefix + externalHostnameTCP.String(),
+			Result: &structs.ServiceConfigResponse{
+				Mode:        structs.ProxyModeTransparent,
+				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
+				Destination: structs.DestinationConfig{
+					Address: "*.hashicorp.com",
+					Port:    8089,
+				},
+			},
+		},
+	}
+
+	return TestConfigSnapshotTerminatingGateway(t, false, nil, updateEvents)
+}

@@ -54,6 +54,10 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 			name:   "enterprise-ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
+		{
+			name:   "enterprise-terminating-gateway-destination-partitioned",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations,
+		},
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
