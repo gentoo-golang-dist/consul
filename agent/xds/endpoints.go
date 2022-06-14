@@ -11,7 +11,6 @@ import (
 	"github.com/golang/protobuf/proto"
 	bexpr "github.com/hashicorp/go-bexpr"
 
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
@@ -169,6 +168,7 @@ func (s *ResourceGenerator) endpointsFromSnapshotMeshGateway(cfgSnap *proxycfg.C
 	keys := cfgSnap.MeshGateway.GatewayKeys()
 	resources := make([]proto.Message, 0, len(keys)+len(cfgSnap.MeshGateway.ServiceGroups))
 
+	endpointsPerRemoteGateway := make(map[string]structs.CheckServiceNodes)
 	for _, key := range keys {
 		if key.Matches(cfgSnap.Datacenter, cfgSnap.ProxyID.PartitionOrDefault()) {
 			continue // skip local
@@ -179,57 +179,13 @@ func (s *ResourceGenerator) endpointsFromSnapshotMeshGateway(cfgSnap *proxycfg.C
 			continue
 		}
 
-		// Mesh gateways in remote DCs are discovered in two ways:
-		//
-		//	1. Via an Internal.ServiceDump RPC in the remote DC (GatewayGroups).
-		//	2. In the federation state that is replicated from the primary DC (FedStateGateways).
-		//
-		// We determine which set to use based on whichever contains the highest
-		// raft ModifyIndex (and is therefore most up-to-date).
-		//
-		// Previously, GatewayGroups was always given presedence over FedStateGateways
-		// but this was problematic when using mesh gateways for WAN federation.
-		//
-		// Consider the following example:
-		//
-		//	- Primary and Secondary DCs are WAN Federated via local mesh gateways.
-		//
-		//	- Secondary DC's mesh gateway is running on an ephemeral compute instance
-		//	  and is abruptly terminated and rescheduled with a *new IP address*.
-		//
-		//	- Primary DC's mesh gateway is no longer able to connect to the Secondary
-		//	  DC as its proxy is configured with the old IP address. Therefore any RPC
-		//	  from the Primary to the Secondary DC will fail (including the one to
-		//	  discover the gateway's new IP address).
-		//
-		//	- Secondary DC performs its regular anti-entropy of federation state data
-		//	  to the Primary DC (this succeeds as there is still connectivity in this
-		//	  direction).
-		//
-		//	- At this point the Primary DC's mesh gateway should observe the new IP
-		//	  address and reconfigure its proxy, however as we always prioritised
-		//	  GatewayGroups this didn't happen and the connection remained severed.
-		maxModifyIndex := func(vals structs.CheckServiceNodes) uint64 {
-			var max uint64
-			for _, v := range vals {
-				if i := v.Service.RaftIndex.ModifyIndex; i > max {
-					max = i
-				}
-			}
-			return max
-		}
-
-		endpoints := cfgSnap.MeshGateway.GatewayGroups[key.String()]
-		fedStateEndpoints := cfgSnap.MeshGateway.FedStateGateways[key.String()]
-
-		if maxModifyIndex(fedStateEndpoints) > maxModifyIndex(endpoints) {
-			endpoints = fedStateEndpoints
-		}
-
+		endpoints := cfgSnap.GetMeshGatewayEndpoints(key)
 		if len(endpoints) == 0 {
 			s.Logger.Error("skipping mesh gateway endpoints because no definition found", "datacenter", key)
 			continue
 		}
+
+		endpointsPerRemoteGateway[key.String()] = endpoints
 
 		{ // standard connect
 			clusterName := connect.GatewaySNI(key.Datacenter, key.Partition, cfgSnap.Roots.TrustDomain)
@@ -299,6 +255,77 @@ func (s *ResourceGenerator) endpointsFromSnapshotMeshGateway(cfgSnap *proxycfg.C
 				LbEndpoints: allServersLbEndpoints,
 			}},
 		})
+	}
+
+	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in clusters.go
+	// so that the sets of endpoints generated matches the sets of clusters.
+	populatedExportedClusters := make(map[string]struct{}) // key=clusterName
+	for _, svc := range cfgSnap.MeshGateway.ExportedServicesSlice {
+		if _, ok := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]; !ok {
+			continue // not possible
+		}
+		chain, ok := cfgSnap.MeshGateway.DiscoveryChain[svc]
+		if !ok {
+			continue // ignore; not ready
+		}
+
+		chainEndpoints := make(map[string]structs.CheckServiceNodes)
+		for _, target := range chain.Targets {
+			if cfgSnap.Locality.Matches(target.Datacenter, target.Partition) {
+				// served locally
+				targetSvc := target.ServiceName()
+
+				endpoints, ok := cfgSnap.MeshGateway.ServiceGroups[targetSvc]
+				if !ok {
+					continue // ignore; not ready
+				}
+
+				if target.ServiceSubset == "" {
+					chainEndpoints[target.ID] = endpoints
+				} else {
+					resolver, ok := cfgSnap.MeshGateway.ServiceResolvers[targetSvc]
+					if !ok {
+						continue // ignore; not ready
+					}
+					subset, ok := resolver.Subsets[target.ServiceSubset]
+					if !ok {
+						continue // ignore; not ready
+					}
+
+					subsetEndpoints, err := s.filterSubsetEndpoints(&subset, endpoints)
+					if err != nil {
+						return nil, err
+					}
+					chainEndpoints[target.ID] = subsetEndpoints
+				}
+			} else {
+				// serve remotely
+				gk := proxycfg.GatewayKey{
+					Datacenter: target.Datacenter,
+					Partition:  target.Partition,
+				}
+				// TODO(peering): handle hostname endpoints logic
+				chainEndpoints[target.ID] = cfgSnap.GetMeshGatewayEndpoints(gk)
+			}
+		}
+
+		clusterEndpoints, err := s.endpointsFromExportedDiscoveryChainForMeshGateway(
+			svc,
+			chain,
+			chainEndpoints,
+			endpointsPerRemoteGateway,
+			cfgSnap,
+		)
+		if err != nil {
+			return nil, err
+		}
+		for _, endpoints := range clusterEndpoints {
+			if _, ok := populatedExportedClusters[endpoints.ClusterName]; ok {
+				continue
+			}
+			populatedExportedClusters[endpoints.ClusterName] = struct{}{}
+			resources = append(resources, endpoints)
+		}
 	}
 
 	// Generate the endpoints for each service and its subsets
@@ -534,6 +561,81 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 	return resources
 }
 
+func (s *ResourceGenerator) endpointsFromExportedDiscoveryChainForMeshGateway(
+	exportedSvc structs.ServiceName,
+	chain *structs.CompiledDiscoveryChain,
+	upstreamEndpoints map[string]structs.CheckServiceNodes,
+	gatewayEndpoints map[string]structs.CheckServiceNodes,
+	cfgSnap *proxycfg.ConfigSnapshot,
+) ([]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	if cfgSnap.Kind != structs.ServiceKindMeshGateway {
+		return nil, fmt.Errorf("invalid kind: %s", cfgSnap.Kind)
+	}
+	if chain == nil {
+		return nil, fmt.Errorf("missing discovery chain for %s", exportedSvc)
+	}
+
+	var resources []*envoy_endpoint_v3.ClusterLoadAssignment
+
+	// Find all resolver nodes.
+	for _, node := range chain.Nodes {
+		if node.Type != structs.DiscoveryGraphNodeTypeResolver {
+			continue
+		}
+		failover := node.Resolver.Failover
+		targetID := node.Resolver.Target
+
+		target := chain.Targets[targetID]
+
+		clusterName := meshGatewayExportedClusterNamePrefix + CustomizeClusterName(target.Name, chain)
+		s.Logger.Debug("generating endpoints for", "cluster", clusterName)
+
+		primaryGroup, valid := makeLoadAssignmentEndpointGroup(
+			chain.Targets,
+			upstreamEndpoints,
+			gatewayEndpoints,
+			targetID,
+			cfgSnap.Locality,
+		)
+		if !valid {
+			continue // skip the cluster if we're still populating the snapshot
+		}
+
+		var endpointGroups []loadAssignmentEndpointGroup
+
+		if failover != nil && len(failover.Targets) > 0 {
+			endpointGroups = make([]loadAssignmentEndpointGroup, 0, len(failover.Targets)+1)
+
+			endpointGroups = append(endpointGroups, primaryGroup)
+
+			for _, failTargetID := range failover.Targets {
+				failoverGroup, valid := makeLoadAssignmentEndpointGroup(
+					chain.Targets,
+					upstreamEndpoints,
+					gatewayEndpoints,
+					failTargetID,
+					cfgSnap.Locality,
+				)
+				if !valid {
+					continue // skip the failover target if we're still populating the snapshot
+				}
+				endpointGroups = append(endpointGroups, failoverGroup)
+			}
+		} else {
+			endpointGroups = append(endpointGroups, primaryGroup)
+		}
+
+		la := makeLoadAssignment(
+			clusterName,
+			endpointGroups,
+			cfgSnap.Locality,
+		)
+		resources = append(resources, la)
+	}
+
+	return resources, nil
+}
+
 type loadAssignmentEndpointGroup struct {
 	Endpoints      structs.CheckServiceNodes
 	OnlyPassing    bool
@@ -612,7 +714,7 @@ func makeLoadAssignmentEndpointGroup(
 		gatewayKey = localKey
 	}
 
-	if gatewayKey.IsEmpty() || (acl.EqualPartitions(localKey.Partition, target.Partition) && localKey.Datacenter == target.Datacenter) {
+	if gatewayKey.IsEmpty() || localKey.Matches(target.Datacenter, target.Partition) {
 		// Gateways are not needed if the request isn't for a remote DC or partition.
 		return loadAssignmentEndpointGroup{
 			Endpoints:   realEndpoints,

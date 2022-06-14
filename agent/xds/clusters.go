@@ -35,6 +35,10 @@ const (
 	dynamicForwardProxyClusterDNSCacheName = "dynamic_forward_proxy_cache_config"
 )
 
+const (
+	meshGatewayExportedClusterNamePrefix = "exported~"
+)
+
 // clustersFromSnapshot returns the xDS API representation of the "clusters" in the snapshot.
 func (s *ResourceGenerator) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 	if cfgSnap == nil {
@@ -331,6 +335,41 @@ func (s *ResourceGenerator) clustersFromSnapshotMeshGateway(cfgSnap *proxycfg.Co
 		return nil, err
 	}
 	clusters = append(clusters, c...)
+
+	// Generate per-target clusters for all exported discovery chains. Note
+	// that these MUST duplicate any clusters defined for normal TCP proxying
+	// by TLS-oblivious uses of the mesh gateway, as they use different TLS
+	// configurations and protocols.
+	//
+	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
+	// so that the sets of endpoints generated matches the sets of clusters.
+	createdExportedClusters := make(map[string]struct{}) // key=clusterName
+	for _, svc := range cfgSnap.MeshGateway.ExportedServicesSlice {
+		if _, ok := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]; !ok {
+			continue // not possible
+		}
+		chain, ok := cfgSnap.MeshGateway.DiscoveryChain[svc]
+		if !ok {
+			continue // ignore; not ready
+		}
+
+		exportClusters, err := s.makeExportedUpstreamClustersForDiscoveryChain(
+			svc,
+			chain,
+			cfgSnap,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, cluster := range exportClusters {
+			if _, ok := createdExportedClusters[cluster.Name]; ok {
+				continue
+			}
+			createdExportedClusters[cluster.Name] = struct{}{}
+			clusters = append(clusters, cluster)
+		}
+	}
 
 	return clusters, nil
 }
@@ -885,11 +924,13 @@ func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
 		// For imported services the SpiffeID is embedded in the proxy instances.
 		// Whereas for local services we can construct the SpiffeID from the chain target.
 		var targetSpiffeID string
+		var additionalSpiffeIDs []string
 		if uid.Peer != "" {
 			for _, e := range chainEndpoints[targetID] {
 				targetSpiffeID = e.Service.Connect.PeerMeta.SpiffeID[0]
+				additionalSpiffeIDs = e.Service.Connect.PeerMeta.SpiffeID[1:]
 
-				// Only grab the first because it is the same for all instances.
+				// Only grab the first instance because it is the same for all instances.
 				break
 			}
 		} else {
@@ -916,7 +957,7 @@ func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
 			}
 		}
 
-		spiffeIDs := []string{targetSpiffeID}
+		spiffeIDs := append([]string{targetSpiffeID}, additionalSpiffeIDs...)
 		seenIDs := map[string]struct{}{
 			targetSpiffeID: {},
 		}
@@ -1040,6 +1081,149 @@ func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
 	return out, nil
 }
 
+func (s *ResourceGenerator) makeExportedUpstreamClustersForDiscoveryChain(
+	exportedSvc structs.ServiceName,
+	chain *structs.CompiledDiscoveryChain,
+	cfgSnap *proxycfg.ConfigSnapshot,
+) ([]*envoy_cluster_v3.Cluster, error) {
+	if cfgSnap.Kind != structs.ServiceKindMeshGateway {
+		return nil, fmt.Errorf("invalid kind: %s", cfgSnap.Kind)
+	}
+	if chain == nil {
+		return nil, fmt.Errorf("cannot create upstream cluster without discovery chain for %s", exportedSvc)
+	}
+
+	var out []*envoy_cluster_v3.Cluster
+	for _, node := range chain.Nodes {
+		if node.Type != structs.DiscoveryGraphNodeTypeResolver {
+			continue
+		}
+		failover := node.Resolver.Failover
+		targetID := node.Resolver.Target
+
+		target := chain.Targets[targetID]
+
+		sni := target.SNI
+		clusterName := meshGatewayExportedClusterNamePrefix + CustomizeClusterName(target.Name, chain)
+
+		// Get the SpiffeID for upstream SAN validation.
+		//
+		// For imported services the SpiffeID is embedded in the proxy instances.
+		// Whereas for local services we can construct the SpiffeID from the chain target.
+		targetSpiffeID := connect.SpiffeIDService{
+			Host:       cfgSnap.Roots.TrustDomain,
+			Namespace:  target.Namespace,
+			Partition:  target.Partition,
+			Datacenter: target.Datacenter,
+			Service:    target.Service,
+		}.URI().String()
+
+		spiffeIDs := []string{targetSpiffeID}
+		seenIDs := map[string]struct{}{
+			targetSpiffeID: {},
+		}
+
+		if failover != nil {
+			// When failovers are present we need to add them as valid SANs to validate against.
+			// Envoy makes the failover decision independently based on the endpoint health it has available.
+			for _, tid := range failover.Targets {
+				target, ok := chain.Targets[tid]
+				if !ok {
+					continue
+				}
+
+				id := connect.SpiffeIDService{
+					Host:       cfgSnap.Roots.TrustDomain,
+					Namespace:  target.Namespace,
+					Partition:  target.Partition,
+					Datacenter: target.Datacenter,
+					Service:    target.Service,
+				}.URI().String()
+
+				// Failover targets might be subsets of the same service, so these are deduplicated.
+				if _, ok := seenIDs[id]; ok {
+					continue
+				}
+				seenIDs[id] = struct{}{}
+
+				spiffeIDs = append(spiffeIDs, id)
+			}
+		}
+		sort.Strings(spiffeIDs)
+
+		s.Logger.Trace("generating cluster for", "cluster", clusterName)
+		c := &envoy_cluster_v3.Cluster{
+			Name:                 clusterName,
+			AltStatName:          clusterName,
+			ConnectTimeout:       durationpb.New(node.Resolver.ConnectTimeout),
+			ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
+			CommonLbConfig: &envoy_cluster_v3.Cluster_CommonLbConfig{
+				HealthyPanicThreshold: &envoy_type_v3.Percent{
+					Value: 0, // disable panic threshold
+				},
+			},
+			EdsClusterConfig: &envoy_cluster_v3.Cluster_EdsClusterConfig{
+				EdsConfig: &envoy_core_v3.ConfigSource{
+					ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
+					ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
+						Ads: &envoy_core_v3.AggregatedConfigSource{},
+					},
+				},
+			},
+			// TODO(peering): make circuit breakers or outlier detection work?
+			// Having an empty config enables outlier detection with default config.
+			OutlierDetection: &envoy_cluster_v3.OutlierDetection{},
+		}
+
+		var lb *structs.LoadBalancer
+		if node.LoadBalancer != nil {
+			lb = node.LoadBalancer
+		}
+		if err := injectLBToCluster(lb, c); err != nil {
+			return nil, fmt.Errorf("failed to apply load balancer configuration to cluster %q: %v", clusterName, err)
+		}
+
+		proto := chain.Protocol
+		if proto == "" {
+			proto = "tcp"
+		}
+
+		if proto == "http2" || proto == "grpc" {
+			if err := s.setHttp2ProtocolOptions(c); err != nil {
+				return nil, err
+			}
+		}
+
+		if structs.IsProtocolHTTPLike(proto) {
+			// We only initiate TLS if we're doing an L7 proxy.
+			commonTLSContext := makeCommonTLSContext(
+				cfgSnap.Leaf(),
+				cfgSnap.RootPEMs(),
+				makeTLSParametersFromProxyTLSConfig(cfgSnap.MeshConfigTLSOutgoing()),
+			)
+
+			err := injectSANMatcher(commonTLSContext, spiffeIDs...)
+			if err != nil {
+				return nil, fmt.Errorf("failed to inject SAN matcher rules for cluster %q: %v", sni, err)
+			}
+
+			tlsContext := &envoy_tls_v3.UpstreamTlsContext{
+				CommonTlsContext: commonTLSContext,
+				Sni:              sni,
+			}
+			transportSocket, err := makeUpstreamTLSTransportSocket(tlsContext)
+			if err != nil {
+				return nil, err
+			}
+			c.TransportSocket = transportSocket
+		}
+
+		out = append(out, c)
+	}
+
+	return out, nil
+}
+
 // injectSANMatcher updates a TLS context so that it verifies the upstream SAN.
 func injectSANMatcher(tlsContext *envoy_tls_v3.CommonTlsContext, matchStrings ...string) error {
 	validationCtx, ok := tlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_ValidationContext)
@@ -1097,6 +1281,8 @@ type clusterOpts struct {
 	// isRemote determines whether the cluster is in a remote DC and we should prefer a WAN address
 	isRemote bool
 
+	isExported bool
+
 	// onlyPassing determines whether endpoints that do not have a passing status should be considered unhealthy
 	onlyPassing bool
 
@@ -1122,8 +1308,13 @@ func (s *ResourceGenerator) makeGatewayCluster(snap *proxycfg.ConfigSnapshot, op
 		opts.connectTimeout = time.Duration(cfg.ConnectTimeoutMs) * time.Millisecond
 	}
 
+	clusterName := opts.name
+	if opts.isExported {
+		clusterName = meshGatewayExportedClusterNamePrefix + clusterName
+	}
+
 	cluster := &envoy_cluster_v3.Cluster{
-		Name:           opts.name,
+		Name:           clusterName,
 		ConnectTimeout: durationpb.New(opts.connectTimeout),
 
 		// Having an empty config enables outlier detection with default config.

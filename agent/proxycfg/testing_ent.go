@@ -48,6 +48,52 @@ func TestLeafForCA_Enterprise(t testing.T, ca *structs.CARoot) *structs.IssuedCe
 	}
 }
 
+// TestCertsForMeshGateway_Enterprise generates a CA and Leaf suitable for returning as
+// mock CA root/leaf cache requests in a mesh-gateway for peering.
+func TestCertsForMeshGateway_Enterprise(t testing.T) (*structs.IndexedCARoots, *structs.IssuedCert) {
+	t.Helper()
+
+	ca := connect.TestCA(t, nil)
+	roots := &structs.IndexedCARoots{
+		ActiveRootID: ca.ID,
+		TrustDomain:  fmt.Sprintf("%s.consul", connect.TestClusterID),
+		Roots:        []*structs.CARoot{ca},
+	}
+	return roots, TestMeshGatewayLeafForCA_Enterprise(t, ca)
+}
+
+// TestMeshGatewayLeafForCA generates new mesh-gateway Leaf suitable for returning as mock CA
+// leaf cache response, signed by an existing CA.
+func TestMeshGatewayLeafForCA_Enterprise(t testing.T, ca *structs.CARoot) *structs.IssuedCert {
+	leafPEM, pkPEM := connect.TestMeshGatewayLeaf(t, "ap1", ca)
+
+	leafCert, err := connect.ParseCert(leafPEM)
+	require.NoError(t, err)
+
+	return &structs.IssuedCert{
+		SerialNumber:   connect.EncodeSerialNumber(leafCert.SerialNumber),
+		CertPEM:        leafPEM,
+		PrivateKeyPEM:  pkPEM,
+		Kind:           structs.ServiceKindMeshGateway,
+		KindURI:        leafCert.URIs[0].String(),
+		ValidAfter:     leafCert.NotBefore,
+		ValidBefore:    leafCert.NotAfter,
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
+	}
+}
+
+func TestUpstreamServiceNodes_Enterprise(t testing.T, service, namespace, partition string) structs.CheckServiceNodes {
+	nodes := TestUpstreamNodes(t, service)
+	for i := range nodes {
+		nodes[i].Node.Partition = partition
+		nodes[i].Service.EnterpriseMeta = acl.EnterpriseMeta{
+			Namespace: namespace,
+			Partition: partition,
+		}
+	}
+	return nodes
+}
+
 // TestUpstreamNodes returns a sample service discovery result useful to
 // mocking service discovery cache results.
 func TestUpstreamNodes_Enterprise(t testing.T, partition string) structs.CheckServiceNodes {
