@@ -31,10 +31,6 @@ import (
 )
 
 const (
-	defaultNamespaceDeletionRoundRate  rate.Limit = 5.0 / 60.0 // replication rounds per second - 1 round every 5 seconds
-	defaultNamespaceDeletionRoundBurst int        = 5          // number replication round bursts
-	defaultNamespaceDeletionApplyRate  rate.Limit = 10         // raft applies per second
-
 	namespaceBatchWriteSize                 = 128 // number of namespace writes to batch into a single request
 	namespaceReplicationRoutineName         = "namespace replication"
 	namespaceDeletionRoutineName            = "namespace deferred deletion"
@@ -157,7 +153,7 @@ func (s *Server) stopNamespaceReplication() {
 	s.leaderRoutineManager.Stop(namespaceReplicationRoutineName)
 }
 
-func (s *Server) startDeferredDeletion(ctx context.Context) {
+func (s *Server) startTenancyDeferredDeletion(ctx context.Context) {
 	s.leaderRoutineManager.Start(ctx, namespaceDeletionRoutineName, s.runNamespaceDeletions)
 	if s.InPrimaryDatacenter() {
 		// Partitions only can be created in the primary datacenter.
@@ -165,7 +161,7 @@ func (s *Server) startDeferredDeletion(ctx context.Context) {
 	}
 }
 
-func (s *Server) stopDeferredDeletion() {
+func (s *Server) stopTenancyDeferredDeletion() {
 	// will be a no-op when not started
 	s.leaderRoutineManager.Stop(namespaceDeletionRoutineName)
 	s.leaderRoutineManager.Stop(partitionDeletionRoutineName)
@@ -686,7 +682,7 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 	}
 
 	// delete partitioned nodes only after anything that might reference them in a namespace is gone
-	if err := s.deleteAllNodesInPartition(ctx, limiter, acl.EnterpriseMeta{Partition: partition}); err != nil {
+	if err := s.deleteAllNodes(ctx, limiter, acl.EnterpriseMeta{Partition: partition}, structs.DefaultPeerKeyword); err != nil {
 		partitionLogger.Error("Failed to remove Nodes for partition", "error", err)
 		canDelete = false
 	}
@@ -1056,61 +1052,6 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 	}
 
 	return merr
-}
-
-func (s *Server) deleteAllNodesInPartition(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
-	// Same as ACL batch upsert size
-	nodeBatchSizeBytes := 256 * 1024
-
-	_, nodes, err := s.fsm.State().NodeDump(nil, &entMeta, structs.TODOPeerKeyword)
-	if err != nil {
-		return err
-	}
-	if len(nodes) == 0 {
-		return nil
-	}
-
-	i := 0
-	for {
-		var ops structs.TxnOps
-		for batchSize := 0; batchSize < nodeBatchSizeBytes && i < len(nodes); i++ {
-			entry := nodes[i]
-
-			op := structs.TxnOp{
-				Node: &structs.TxnNodeOp{
-					Verb: api.NodeDelete,
-					Node: structs.Node{
-						Node:      entry.Node,
-						Partition: entry.Partition,
-					},
-				},
-			}
-			ops = append(ops, &op)
-
-			// Add entries to the transaction until it reaches the max batch size
-			batchSize += len(entry.Node) + len(entry.Partition)
-		}
-
-		// Send each batch as a TXN Req to avoid sending one at a time
-		req := structs.TxnRequest{
-			Datacenter: s.config.Datacenter,
-			Ops:        ops,
-		}
-		if len(req.Ops) > 0 {
-			if err := limiter.Wait(ctx); err != nil {
-				return err
-			}
-
-			_, err := s.raftApplyMsgpack(structs.TxnRequestType, &req)
-			if err != nil {
-				return err
-			}
-		} else {
-			break
-		}
-	}
-
-	return nil
 }
 
 func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {

@@ -342,7 +342,6 @@ func (s *Server) establishEnterpriseLeadership(ctx context.Context) error {
 		return err
 	}
 
-	s.startDeferredDeletion(ctx)
 	s.startNamespaceReplication(ctx)
 	s.startWANSerfMembershipSync(ctx)
 	s.startPartitionWANFederationToggleHelper(ctx)

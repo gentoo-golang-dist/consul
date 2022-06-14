@@ -6,18 +6,16 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/encoding/protojson"
-
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbpeering"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHTTP_Peering_Read_Partitioned(t *testing.T) {
@@ -147,19 +145,13 @@ func TestHTTP_Peering_Delete_Partitioned(t *testing.T) {
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, http.StatusOK, resp.Code)
 
-		req2, err := http.NewRequest("GET", "/v1/peering/foo", nil)
-		require.NoError(t, err)
-		resp2 := httptest.NewRecorder()
-		a.srv.h.ServeHTTP(resp2, req2)
-		require.Equal(t, http.StatusOK, resp.Code)
-
-		var p pbpeering.Peering
-		body, err := io.ReadAll(resp2.Body)
-		require.NoError(t, err)
-		require.NoError(t, protojson.Unmarshal(body, &p))
-
-		// The peering is marked for deletion.
-		require.False(t, p.IsActive())
+		retry.Run(t, func(r *retry.R) {
+			req2, err := http.NewRequest("GET", "/v1/peering/foo", nil)
+			require.NoError(r, err)
+			resp2 := httptest.NewRecorder()
+			a.srv.h.ServeHTTP(resp2, req2)
+			require.Equal(r, http.StatusNotFound, resp2.Code)
+		})
 	})
 
 	t.Run("delete bar from part1", func(t *testing.T) {
@@ -169,19 +161,13 @@ func TestHTTP_Peering_Delete_Partitioned(t *testing.T) {
 		a.srv.h.ServeHTTP(resp, req)
 		require.Equal(t, http.StatusOK, resp.Code)
 
-		req2, err := http.NewRequest("GET", "/v1/peering/bar?partition=part1", nil)
-		require.NoError(t, err)
-		resp2 := httptest.NewRecorder()
-		a.srv.h.ServeHTTP(resp2, req2)
-		require.Equal(t, http.StatusOK, resp.Code)
-
-		var p pbpeering.Peering
-		body, err := io.ReadAll(resp2.Body)
-		require.NoError(t, err)
-		require.NoError(t, protojson.Unmarshal(body, &p))
-
-		// The peering is marked for deletion.
-		require.False(t, p.IsActive())
+		retry.Run(t, func(r *retry.R) {
+			req2, err := http.NewRequest("GET", "/v1/peering/bar?partition=part1", nil)
+			require.NoError(r, err)
+			resp2 := httptest.NewRecorder()
+			a.srv.h.ServeHTTP(resp2, req2)
+			require.Equal(r, http.StatusNotFound, resp2.Code)
+		})
 	})
 }
 
