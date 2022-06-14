@@ -11,9 +11,10 @@ import (
 )
 
 const (
-	defaultNamespaceReplicationRate       = 1 // rpcs / sec
-	defaultNamespaceReplicationBurst      = 5
-	defaultNamespaceReplicationApplyLimit = 100 // ops / sec
+	defaultNamespaceReplicationRate                  = 1 // rpcs / sec
+	defaultNamespaceReplicationBurst                 = 5
+	defaultNamespaceReplicationApplyLimit            = 100        // ops / sec
+	defaultNamespaceDeletionRoundRate     rate.Limit = 5.0 / 60.0 // replication rounds per second - 1 round every 5 seconds
 )
 
 // NOTE: Many of these configurations are not exposed to users. These are
@@ -64,8 +65,8 @@ func DefaultEnterpriseConfig() *EnterpriseConfig {
 		NamespaceReplicationBurst:      defaultNamespaceReplicationBurst,
 		NamespaceReplicationApplyLimit: defaultNamespaceReplicationApplyLimit,
 		NamespaceDeletionRoundRate:     defaultNamespaceDeletionRoundRate,
-		NamespaceDeletionRoundBurst:    defaultNamespaceDeletionRoundBurst,
-		NamespaceDeletionApplyRate:     defaultNamespaceDeletionApplyRate,
+		NamespaceDeletionRoundBurst:    defaultDeletionRoundBurst,
+		NamespaceDeletionApplyRate:     defaultDeletionApplyRate,
 		ACLMSPDisableBootstrap:         false,
 	}
 }
