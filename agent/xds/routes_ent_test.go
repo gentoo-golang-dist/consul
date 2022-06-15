@@ -22,6 +22,12 @@ import (
 )
 
 func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
+	// TODO: we should move all of these to getEnterpriseGoldenTestCases
+	// eventually to test all of the xDS types at once with the same input,
+	// just as it would be triggered by our xDS server.
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
 
 	tests := []struct {
 		name               string
