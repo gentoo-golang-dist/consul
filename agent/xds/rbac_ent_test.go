@@ -17,16 +17,18 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/pbpeering"
 )
 
 func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 	type ixnOpts struct {
-		srcAP, srcNS, src string
-		action            structs.IntentionAction
+		srcPeer, srcAP, srcNS, src string
+		action                     structs.IntentionAction
 	}
 	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
 		t.Helper()
 		ixn := structs.TestIntention(t)
+		ixn.SourcePeer = opts.srcPeer
 		ixn.SourcePartition = opts.srcAP
 		ixn.SourceNS = opts.srcNS
 		ixn.SourceName = opts.src
@@ -54,6 +56,18 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 			return ixns[j].Precedence < ixns[i].Precedence
 		})
 		return structs.Intentions(ixns)
+	}
+	testPeerTrustBundle := map[string]*pbpeering.PeeringTrustBundle{
+		"peer1": {
+			PeerName:          "peer1",
+			TrustDomain:       "peer1.domain",
+			ExportedPartition: "peer1ap",
+		},
+		"peer2": {
+			PeerName:          "peer2",
+			TrustDomain:       "peer2.domain",
+			ExportedPartition: "peer2ap",
+		},
 	}
 
 	tests := map[string]struct {
@@ -132,6 +146,24 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				}),
 			),
 		},
+		"default-deny-one-allow-peered": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "foo", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-one-deny-peered": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "foo", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+			),
+		},
 		"default-deny-allow-three-partitioned": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
@@ -178,6 +210,52 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				}),
 			),
 		},
+		"default-deny-allow-three-peered": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				// Expect principals:
+				// - peer1.domain/peer1ap/foo/*
+				// - peer2.domain/peer2ap/foo/*
+				// - peer1.domain/peer1ap/*/* AND NOT peer(peer1)/foo/*
+				// First principal is NOT'ed since they share a source peer and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "peer1".
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "foo", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer2", srcNS: "*", src: "*",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-deny-three-peered": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				// Expect principals:
+				// - peer1.domain/peer1ap/foo/*
+				// - peer2.domain/peer2ap/foo/*
+				// - peer1.domain/peer1ap/*/* AND NOT peer(peer1)/foo/*
+				// First principal is NOT'ed since they share a source peer and namespace foo is already covered
+				// by the higher-precedence intention above. The third principal covers everything else in "peer1".
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "foo", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer2", srcNS: "*", src: "*",
+					action: structs.IntentionActionDeny,
+				}),
+			),
+		},
 		"default-deny-allow-deny-allow": {
 			intentionDefaultAllow: false,
 			intentions: sorted(
@@ -192,6 +270,40 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				testSourceIntention(ixnOpts{
 					srcNS: "*", src: "*",
 					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-deny-allow-allow-allow-partitioned-peered": {
+			intentionDefaultAllow: false,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "one", src: "web",
+					action: structs.IntentionActionAllow,
+				}),
+			),
+		},
+		"default-allow-deny-deny-deny-partitioned-peered": {
+			intentionDefaultAllow: true,
+			intentions: sorted(
+				testSourceIntention(ixnOpts{
+					srcNS: "one", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "web",
+					action: structs.IntentionActionDeny,
+				}),
+				testSourceIntention(ixnOpts{
+					srcAP: "other", srcNS: "one", src: "web",
+					action: structs.IntentionActionDeny,
 				}),
 			),
 		},
@@ -429,7 +541,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		tt := tt
 		t.Run(name, func(t *testing.T) {
 			t.Run("network filter", func(t *testing.T) {
-				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, nil)
+				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, testPeerTrustBundle)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -437,7 +549,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				require.JSONEq(t, goldenSimple(t, filepath.Join("rbac", "enterprise--"+name), gotJSON), gotJSON)
 			})
 			t.Run("http filter", func(t *testing.T) {
-				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, nil)
+				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testPeerTrustBundle)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -450,16 +562,18 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 
 func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 	type ixnOpts struct {
-		srcAP string
-		srcNS string
-		src   string
-		dstAP string
-		dstNS string
-		dst   string
+		srcPeer string
+		srcAP   string
+		srcNS   string
+		src     string
+		dstAP   string
+		dstNS   string
+		dst     string
 	}
 	testIntention := func(t *testing.T, opts ixnOpts) *structs.Intention {
 		t.Helper()
 		ixn := structs.TestIntention(t)
+		ixn.SourcePeer = opts.srcPeer
 		ixn.SourcePartition = opts.srcAP
 		ixn.SourceNS = opts.srcNS
 		ixn.SourceName = opts.src
@@ -518,6 +632,28 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 				}),
 			),
 		},
+		"two with no source match, same source peer and namespace": {
+			in: sorted(
+				testIntention(t, ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+			expect: sorted(
+				testIntention(t, ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "bar",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+		},
 		"two with no source match, diff source namespace": {
 			in: sorted(
 				testIntention(t, ixnOpts{
@@ -562,6 +698,50 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 				}),
 			),
 		},
+		"two with no source match, diff source peer": {
+			in: sorted(
+				testIntention(t, ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcPeer: "peer2", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+			expect: sorted(
+				testIntention(t, ixnOpts{
+					srcPeer: "peer1", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcPeer: "peer2", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+		},
+		"two with no source match, same peer and partition name": {
+			in: sorted(
+				testIntention(t, ixnOpts{
+					srcPeer: "billing", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "billing", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+			expect: sorted(
+				testIntention(t, ixnOpts{
+					srcPeer: "billing", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "foo",
+				}),
+				testIntention(t, ixnOpts{
+					srcAP: "billing", srcNS: "one", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+			),
+		},
 		"two with source match, service wildcard": {
 			in: sorted(
 				testIntention(t, ixnOpts{
@@ -598,7 +778,7 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 				}),
 			),
 		},
-		"four with one source match": {
+		"five with one source match": {
 			in: sorted(
 				testIntention(t, ixnOpts{
 					srcAP: "default", srcNS: "*", src: "*",
@@ -618,6 +798,11 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 					srcAP: "not-default", srcNS: "*", src: "*",
 					dstAP: "default", dstNS: "two", dst: "*",
 				}),
+				// different peer
+				testIntention(t, ixnOpts{
+					srcPeer: "remote", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
 			),
 			expect: sorted(
 				testIntention(t, ixnOpts{
@@ -630,6 +815,10 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 				}),
 				testIntention(t, ixnOpts{
 					srcAP: "not-default", srcNS: "*", src: "*",
+					dstAP: "default", dstNS: "two", dst: "*",
+				}),
+				testIntention(t, ixnOpts{
+					srcPeer: "remote", srcNS: "*", src: "*",
 					dstAP: "default", dstNS: "two", dst: "*",
 				}),
 			),
@@ -712,6 +901,133 @@ func TestEnterprise_SimplifyNotSourceSlice(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got := simplifyNotSourceSlice(makeServiceNameSlice(tc.in))
 			require.Equal(t, makeServiceNameSlice(tc.expect), got)
+		})
+	}
+}
+
+func TestEnterprise_SimplifyNotSourceSlice_Peered(t *testing.T) {
+	type testcase struct {
+		name   string
+		input  []rbacService
+		expect []rbacService
+	}
+	run := func(t *testing.T, tc testcase) {
+		t.Helper()
+		got := simplifyNotSourceSlice(tc.input)
+		require.ElementsMatch(t, got, tc.expect)
+	}
+	tcs := []testcase{
+		{
+			name: "peer and no peer no match",
+			input: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/web"),
+					Peer:        "peer1",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/*"),
+				},
+			},
+			expect: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/web"),
+					Peer:        "peer1",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/*"),
+				},
+			},
+		},
+		{
+			name: "different peers no match",
+			input: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/web"),
+					Peer:        "peer1",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/*"),
+					Peer:        "peer2",
+				},
+			},
+			expect: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/web"),
+					Peer:        "peer1",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/*"),
+					Peer:        "peer2",
+				},
+			},
+		},
+		{
+			name: "same peers match",
+			input: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/web"),
+					Peer:        "peer1",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/*"),
+					Peer:        "peer1",
+				},
+			},
+			expect: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("default/foo/*"),
+					Peer:        "peer1",
+				},
+			},
+		},
+		{
+			name: "peer and partition names overlap but no match",
+			input: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("billing/foo/web"),
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("foo/*"),
+					Peer:        "billing",
+				},
+			},
+			expect: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("billing/foo/web"),
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("foo/*"),
+					Peer:        "billing",
+				},
+			},
+		},
+		{
+			name: "3 peered 2 match",
+			input: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("*/*"),
+					Peer:        "billing",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("foo/*"),
+					Peer:        "billing",
+				},
+				{
+					ServiceName: structs.ServiceNameFromString("foo/web"),
+					Peer:        "billing",
+				},
+			},
+			expect: []rbacService{
+				{
+					ServiceName: structs.ServiceNameFromString("*/*"),
+					Peer:        "billing",
+				},
+			},
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
 		})
 	}
 }
@@ -813,6 +1129,79 @@ func TestEnterprise_IxnSourceMatches(t *testing.T) {
 	}
 }
 
+func TestEnterprise_IxnSourceMatches_Peered(t *testing.T) {
+	type testcase struct {
+		name            string
+		tester, against rbacService
+		matches         bool
+	}
+	run := func(t *testing.T, tc testcase) {
+		matches := ixnSourceMatches(tc.tester, tc.against)
+		assert.Equal(t, tc.matches, matches)
+	}
+	tcs := []testcase{
+		{
+			name:    "identical precedence wildcard service",
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/*")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/*")},
+			matches: false,
+		},
+		{
+			name:    "identical precedence wildcard service",
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/*")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/*")},
+			matches: false,
+		},
+		{
+			name:    "identical precedence wildcard service and namespace",
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("*/*")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("*/*")},
+			matches: false,
+		},
+		{
+			name:    "backwards precedence must not match", // exhaustively tested in TestEnterprise_IxnSourceMatches
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/*")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/web")},
+			matches: false,
+		},
+		{
+			name:    "matches against wildcard service name",
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/web")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/*")},
+			matches: true,
+		},
+		{
+			name:    "matches against wildcard service name and namespace",
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("ns/web")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("*/*")},
+			matches: true,
+		},
+		{
+			name:    "different peer against wildcard service name and namespace",
+			tester:  rbacService{Peer: "peer2", ServiceName: structs.ServiceNameFromString("ns/web")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("*/*")},
+			matches: false,
+		},
+		{
+			name:    "non-peered against peered wildcard service name and namespace",
+			tester:  rbacService{ServiceName: structs.ServiceNameFromString("default/ns/web")},
+			against: rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("*/*")},
+			matches: false,
+		},
+		{
+			name:    "peered against non-peered wildcard service name and namespace",
+			tester:  rbacService{Peer: "peer1", ServiceName: structs.ServiceNameFromString("default/ns/web")},
+			against: rbacService{ServiceName: structs.ServiceNameFromString("*/*")},
+			matches: false,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
 func TestCountWild(t *testing.T) {
 	tt := []struct {
 		name      string
@@ -836,8 +1225,15 @@ func TestCountWild(t *testing.T) {
 			count: 2,
 		},
 		{
-			name:      "triple wildcard",
+			name:      "triple wildcard on partition",
 			sn:        rbacService{ServiceName: structs.NewServiceName("*", structs.WildcardEnterpriseMetaInPartition(acl.WildcardName))},
+			mustPanic: true,
+		},
+		{
+			name: "triple wildcard on peer",
+			sn: rbacService{
+				ServiceName: structs.NewServiceName("*", structs.WildcardEnterpriseMetaInDefaultPartition()),
+				Peer:        "*"},
 			mustPanic: true,
 		},
 	}
@@ -901,6 +1297,11 @@ func TestMakeSpiffePattern(t *testing.T) {
 			mustPanic: true,
 		},
 		{
+			name:      "wildcard peer must panic",
+			peer:      structs.WildcardSpecifier,
+			mustPanic: true,
+		},
+		{
 			name:      "wildcard ns and service",
 			partition: "west",
 			namespace: structs.WildcardSpecifier,
@@ -934,6 +1335,26 @@ func TestMakeSpiffePattern(t *testing.T) {
 			namespace: "finance",
 			service:   "billing",
 			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+		},
+		{
+			name:              "peered spiffe overwrites default partition name",
+			partition:         pbpartition.DefaultName, // should be overwritten by exportedPartition
+			namespace:         "finance",
+			service:           "billing",
+			peer:              "fincorp",
+			exportedPartition: "fincorp-exports",
+			trustDomain:       "fincorp.com",
+			expect:            "^spiffe://fincorp.com/ap/fincorp-exports/ns/finance/dc/[^/]+/svc/billing$",
+		},
+		{
+			name:              "peered spiffe overwrites non-default partition name with omitted default",
+			partition:         "part1", // should be overwritten by exportedPartition
+			namespace:         "finance",
+			service:           "billing",
+			peer:              "fincorp",
+			exportedPartition: pbpartition.DefaultName,
+			trustDomain:       "fincorp.com",
+			expect:            "^spiffe://fincorp.com/ns/finance/dc/[^/]+/svc/billing$",
 		},
 	}
 
