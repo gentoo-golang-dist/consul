@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/prototest"
 
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
@@ -671,6 +672,78 @@ func TestStore_PeeringDelete_Partitioned(t *testing.T) {
 	_, p, err = s.PeeringRead(nil, q2)
 	require.NoError(t, err)
 	require.NotNil(t, p)
+}
+
+func TestStore_PeeringTrustBundleList_Partitioned(t *testing.T) {
+	s := NewStateStore(nil)
+	insertTestPeeringTrustBundlesPartitioned(t, s)
+
+	type testcase struct {
+		name    string
+		entMeta acl.EnterpriseMeta
+		expect  []*pbpeering.PeeringTrustBundle
+	}
+	run := func(t *testing.T, tc testcase) {
+		_, bundles, err := s.PeeringTrustBundleList(nil, tc.entMeta)
+		require.NoError(t, err)
+		prototest.AssertDeepEqual(t, tc.expect, bundles)
+	}
+	tcs := []testcase{
+		{
+			name:    "get two from default partition",
+			entMeta: acl.EnterpriseMeta{Partition: "default"},
+			expect: []*pbpeering.PeeringTrustBundle{
+				{
+					TrustDomain: "bar.com",
+					PeerName:    "bar",
+					Partition:   "default",
+					RootPEMs:    []string{"bar certificate bundle"},
+					CreateIndex: 2,
+					ModifyIndex: 2,
+				},
+				{
+					TrustDomain: "foo.com",
+					PeerName:    "foo",
+					Partition:   "default",
+					RootPEMs:    []string{"foo certificate bundle"},
+					CreateIndex: 1,
+					ModifyIndex: 1,
+				},
+			},
+		},
+		{
+			name:    "get two from part1",
+			entMeta: acl.EnterpriseMeta{Partition: "part1"},
+			expect: []*pbpeering.PeeringTrustBundle{
+				{
+					TrustDomain: "bar.com",
+					PeerName:    "bar",
+					Partition:   "part1",
+					RootPEMs:    []string{"bar (part1) certificate bundle"},
+					CreateIndex: 4,
+					ModifyIndex: 4,
+				},
+				{
+					TrustDomain: "foo.com",
+					PeerName:    "foo",
+					Partition:   "part1",
+					RootPEMs:    []string{"foo (part1) certificate bundle"},
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+		},
+		{
+			name:    "get non-existent list from part2",
+			entMeta: acl.EnterpriseMeta{Partition: "part2"},
+			expect:  nil,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
 
 func TestStore_PeeringTrustBundleRead_Partitioned(t *testing.T) {
