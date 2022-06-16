@@ -12,7 +12,7 @@ env:
 
 jobs:
   get-product-version:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     outputs:
       product-version: ${{ steps.get-product-version.outputs.product-version }}
       product-date: ${{ steps.get-product-version.outputs.product-date }}
@@ -46,7 +46,7 @@ jobs:
 
   generate-metadata-file:
     needs: get-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     outputs:
       filepath: ${{ steps.generate-metadata-file.outputs.filepath }}
     steps:
@@ -66,19 +66,19 @@ jobs:
 
   build:
     needs: get-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         include:
-          - {go: "1.18.1", goos: "linux", goarch: "386"}
-          - {go: "1.18.1", goos: "linux", goarch: "amd64"}
-          - {go: "1.18.1", goos: "linux", goarch: "arm"}
-          - {go: "1.18.1", goos: "linux", goarch: "arm64"}
-          - {go: "1.18.1", goos: "freebsd", goarch: "386"}
-          - {go: "1.18.1", goos: "freebsd", goarch: "amd64"}
-          - {go: "1.18.1", goos: "windows", goarch: "386"}
-          - {go: "1.18.1", goos: "windows", goarch: "amd64"}
-          - {go: "1.18.1", goos: "solaris", goarch: "amd64"}
+          - {go: "1.18.1", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.18.1", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.18.1", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.18.1", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.18.1", goos: "solaris", goarch: "amd64", gotags: "consulent"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
@@ -90,12 +90,18 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
 
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
+
       - name: Setup with node and yarn
         uses: actions/setup-node@v2
         with:
           node-version: '14'
-          cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -118,13 +124,14 @@ jobs:
           GOLDFLAGS: "${{needs.get-product-version.outputs.shared-ldflags}}"
         run: |
           mkdir dist out
-          go build -ldflags="$GOLDFLAGS" -o dist/ .
-          zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
+          [ "${{ matrix.goarch }}" == "arm" ] && export GOARM=5
+          go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
+          zip -r -j out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
       - name: Package
         if: ${{ matrix.goos == 'linux' }}
@@ -143,7 +150,6 @@ jobs:
           config_dir: ".release/linux/package"
           preinstall: ".release/linux/preinstall"
           postinstall: ".release/linux/postinstall"
-          preremove: ".release/linux/preremove"
           postremove: ".release/linux/postremove"
 
       - name: Set Package Names
@@ -166,9 +172,12 @@ jobs:
 
   build-darwin:
     needs: get-product-version
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos]
     strategy:
       matrix:
+        include:
+          - {go: "1.18.1", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
+          - {go: "1.18.1", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
         go: [ "1.18.1" ]
@@ -183,12 +192,18 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
 
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
+
       - name: Setup with node and yarn
         uses: actions/setup-node@v2
         with:
           node-version: '14'
-          cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -209,68 +224,84 @@ jobs:
           GOLDFLAGS: "${{ needs.get-product-version.outputs.shared-ldflags }}"
         run: |
           mkdir dist out
-          go build -ldflags="$GOLDFLAGS" -tags netcgo -o dist/ .
+          go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o dist/ .
           zip -r -j out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip dist/
 
       - uses: actions/upload-artifact@v2
         with:
-          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          path: out/${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          name: ${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          path: out/${{ env.PKG_NAME }}_${{needs.get-product-version.outputs.product-version}}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
 
   build-docker:
     name: Docker ${{ matrix.arch }} build
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: ["386", "amd64", "arm", "arm64"]
     env:
       repo: ${{github.event.repository.name}}
       version: ${{needs.get-product-version.outputs.product-version}}
-
     steps:
       - uses: actions/checkout@v2
+      - name: Replace + in version
+        run: |
+          echo "dockerversion=$(echo ${{ needs.get-product-version.outputs.product-version }} | sed 's/+ent/-ent/g')" >> $GITHUB_ENV
+      - name: Download artifact for arm verification
+        uses: actions/download-artifact@v2
+        if: ${{ matrix.arch == 'arm64' || matrix.arch == 'arm' }}
+        with:
+          name: ${{ env.PKG_NAME }}_${{env.version}}_linux_${{ matrix.arch }}.zip
+      - name: Unzip for ${{ matrix.arch }} linux zip
+        if: ${{ matrix.arch == 'arm64' || matrix.arch == 'arm' }}
+        run: |
+          unzip ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
       - name: Docker Build (Action)
         uses: hashicorp/actions-docker-build@v1
         with:
-          version: ${{env.version}}
+          version: ${{env.dockerversion}}
           target: default
           arch: ${{matrix.arch}}
+          zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_${{ matrix.arch }}.zip
           tags: |
-            docker.io/hashicorp/${{env.repo}}:${{env.version}}
-            public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}
+            docker.io/hashicorp/${{env.repo}}:${{env.dockerversion}}
+            public.ecr.aws/hashicorp/${{env.repo}}:${{env.dockerversion}}
           dev_tags: |
-            docker.io/hashicorppreview/${{ env.repo }}:${{ env.version }}
-            docker.io/hashicorppreview/${{ env.repo }}:${{ env.version }}-${{ github.sha }}
+            docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}
+            docker.io/hashicorppreview/${{ env.repo }}:${{ env.dockerversion }}-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
 
   build-docker-redhat:
     name: Docker Build UBI Image for RedHat
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     env:
       repo: ${{github.event.repository.name}}
       version: ${{needs.get-product-version.outputs.product-version}}
 
     steps:
       - uses: actions/checkout@v2
+      - name: Replace + in version
+        run: |
+          echo "dockerversion=$(echo ${{ needs.get-product-version.outputs.product-version }} | sed 's/+ent/-ent/g')" >> $GITHUB_ENV
       - uses: hashicorp/actions-docker-build@v1
         with:
-          version: ${{env.version}}
+          version: ${{env.dockerversion}}
           target: ubi
           arch: amd64
-          redhat_tag: scan.connect.redhat.com/ospid-60f9fdbec3a80eac643abedf/${{env.repo}}:${{env.version}}-ubi
+          redhat_tag: scan.connect.redhat.com/ospid-60f9f939c3a80eac643abede/${{env.repo}}:${{env.dockerversion}}-ubi
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
   verify-linux:
     needs:
       - get-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: ["386", "amd64", "arm", "arm64"]
@@ -302,7 +333,7 @@ jobs:
     needs:
       - get-product-version
       - build-darwin
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos]
     strategy:
       fail-fast: true
     env:
@@ -328,7 +359,7 @@ jobs:
     needs:
       - build
       - get-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: ["i386", "amd64", "arm", "arm64"]
@@ -346,7 +377,7 @@ jobs:
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
+          echo "pkg_name=consul-enterprise_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@v3
@@ -365,7 +396,7 @@ jobs:
     needs:
       - build
       - get-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         arch: ["i386", "x86_64", "arm", "aarch64"]
@@ -383,7 +414,7 @@ jobs:
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
+          echo "pkg_name=consul-enterprise-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@v3
