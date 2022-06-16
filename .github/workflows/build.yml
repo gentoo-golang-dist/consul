@@ -6,7 +6,6 @@ on:
     branches:
       # Push events on the main branch
       - main
-      - oss/main-ec0d267a35b851b1d1a809ca8dfc09b750c9c39e
 
 env:
   PKG_NAME: consul
@@ -378,7 +377,7 @@ jobs:
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul-enterprise_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV 
+          echo "pkg_name=consul-enterprise_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@v3
@@ -415,8 +414,8 @@ jobs:
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul-enterprise-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV 
-        
+          echo "pkg_name=consul-enterprise-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
+
       - name: Download workflow artifacts
         uses: actions/download-artifact@v3
         with:
