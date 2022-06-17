@@ -461,50 +461,55 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 		args.Service.Merge(&args.EnterpriseMeta)
 		args.Service.EnterpriseMeta.Normalize()
 
-		// TODO(peering): how to resolve this if imported? namespace will not exist in local partition
-		ns := args.Service.NamespaceOrDefault()
-		// ensure the namespace of the service being registered exists
-		if err := validateNamespaceExistenceInPartition(tx, args.Service.EnterpriseMeta, restore); err != nil {
-			return nil, err
-		}
-
-		ap := args.Service.PartitionOrDefault()
 		// ensure the partition of the service being registered exists
+		ap := args.Service.PartitionOrDefault()
 		if err := validatePartitionExistence(tx, ap); err != nil {
 			return nil, fmt.Errorf("cannot insert service into invalid partition: %v", err)
 		}
 		partitions[ap] = struct{}{}
 
+		// We allow importing resources into a namespace that doesn't exist locally because namespaces are not
+		// logically equivalent across clusters. The namespace is only used to help identify the imported resource.
+		// Ensure the namespace of the service being registered exists.
+		if args.Service.PeerName == "" {
+			if err := validateNamespaceExistenceInPartition(tx, args.Service.EnterpriseMeta, restore); err != nil {
+				return nil, err
+			}
+		}
+
 		// ensure we don't allow registering mesh-gateway services in non-default namespaces
+		ns := args.Service.NamespaceOrDefault()
 		if ns != pbnamespace.DefaultName && args.Service.Kind == structs.ServiceKindMeshGateway {
 			return nil, fmt.Errorf("Services with kind \"mesh-gateway\" can only be registered in the %q namespace", pbnamespace.DefaultName)
 		}
-
 		namespaces[ns] = &args.Service.EnterpriseMeta
 	}
 
 	validateCheck := func(chk *structs.HealthCheck) error {
 		chk.Merge(&args.EnterpriseMeta)
 		chk.EnterpriseMeta.Normalize()
-		ns := chk.NamespaceOrDefault()
-		// TODO(peering): how to resolve this if imported? namespace will not exist in local partition
-		// validate the namespace of the check being registered exists
-		if err := validateNamespaceExistenceInPartition(tx, chk.EnterpriseMeta, restore); err != nil {
-			return err
-		}
 
-		ap := chk.PartitionOrDefault()
 		// ensure the partition of the check being registered exists
+		ap := chk.PartitionOrDefault()
 		if err := validatePartitionExistence(tx, ap); err != nil {
 			return fmt.Errorf("cannot insert check into invalid partition: %v", err)
 		}
 		partitions[ap] = struct{}{}
 
+		// We allow importing resources into a namespace that doesn't exist locally because namespaces are not
+		// logically equivalent across clusters. The namespace is only used to help identify the imported resource.
+		if chk.PeerName == "" {
+			// Ensure the namespace of the check being registered exists
+			if err := validateNamespaceExistenceInPartition(tx, chk.EnterpriseMeta, restore); err != nil {
+				return err
+			}
+		}
+
 		// validate that node level checks only use the default namespace
 		if chk.ServiceID == "" && chk.ServiceName == "" && chk.NamespaceOrDefault() != pbnamespace.DefaultName {
 			return fmt.Errorf("Node level checks cannot exist outside of the %s namespace", pbnamespace.DefaultName)
 		} else if chk.ServiceID != "" || chk.ServiceName != "" {
-			namespaces[ns] = &chk.EnterpriseMeta
+			namespaces[chk.NamespaceOrDefault()] = &chk.EnterpriseMeta
 		}
 		return nil
 	}
