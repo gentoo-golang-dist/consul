@@ -11,8 +11,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-
-	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/acl/resolver"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
@@ -214,7 +213,7 @@ func TestHTTPHandlers_AuditReq_LogHeaderExtraction(t *testing.T) {
 			m := &delegateMock{}
 			m.On("ResolveTokenAndDefaultMeta", "test-token", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
 				Once().
-				Return(consul.ACLResolveResult{
+				Return(resolver.Result{
 					ACLIdentity: structs.ACLIdentity(&structs.ACLToken{
 						AccessorID: "bbf15964-b7ad-4f81-bdfe-9765c0cf8d06",
 						SecretID:   "20a5cf51-f36e-42bf-8ff6-6157cbfd5bd1",
@@ -260,7 +259,7 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 		d := &delegateMock{}
 		d.On("ResolveTokenAndDefaultMeta", "the-token", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
 			Once().
-			Return(consul.ACLResolveResult{ACLIdentity: tc.identity}, nil)
+			Return(resolver.Result{ACLIdentity: tc.identity}, nil)
 		h := HTTPHandlers{
 			agent: &Agent{
 				logger:   hclog.NewInterceptLogger(nil),

@@ -9,9 +9,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/acl/resolver"
 )
 
-func TestAuthorizerServiceReadEnt(t *testing.T, partition, namespace, serviceName string) acl.Authorizer {
+func TestAuthorizerServiceReadEnt(t *testing.T, partition, namespace, serviceName string) resolver.Result {
 	t.Helper()
 
 	aclRule := &acl.Policy{
@@ -39,5 +40,5 @@ func TestAuthorizerServiceReadEnt(t *testing.T, partition, namespace, serviceNam
 	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{aclRule}, nil)
 	require.NoError(t, err)
 
-	return authz
+	return resolver.Result{Authorizer: authz}
 }

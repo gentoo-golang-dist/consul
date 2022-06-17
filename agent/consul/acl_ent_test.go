@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/acl/resolver"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
@@ -905,9 +906,9 @@ func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.A
 	return authz
 }
 
-func buildAuthzResolver(t *testing.T, rules, nsName string, aclConfig *acl.Config) ACLResolveResult {
+func buildAuthzResolver(t *testing.T, rules, nsName string, aclConfig *acl.Config) resolver.Result {
 	authz := buildAuthz(t, rules, nsName, aclConfig)
-	return ACLResolveResult{Authorizer: authz}
+	return resolver.Result{Authorizer: authz}
 }
 
 func buildACLFilter(t *testing.T, rules, nsName string, aclConfig *acl.Config) *aclFilter {
@@ -2173,8 +2174,8 @@ func TestACL_Enterprise_vetCheckTxnOp(t *testing.T) {
 	aclConfig := newACLConfig(nil, logger)
 	defer aclConfig.Close()
 
-	svcAuthz := ACLResolveResult{Authorizer: buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)}
-	nodeAuthz := ACLResolveResult{Authorizer: buildAuthz(t, `node_prefix "" { policy = "write" }`, "", aclConfig)}
+	svcAuthz := resolver.Result{Authorizer: buildAuthz(t, `service "web" { policy = "write" } node_prefix "" { policy = "read" }`, "foo", aclConfig)}
+	nodeAuthz := resolver.Result{Authorizer: buildAuthz(t, `node_prefix "" { policy = "write" }`, "", aclConfig)}
 
 	t.Run("allowed", func(t *testing.T) {
 		svcCheckOp := &structs.TxnCheckOp{

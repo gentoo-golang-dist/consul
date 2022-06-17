@@ -53,7 +53,7 @@ type Backend interface {
 
 	Forward(info structs.RPCInfo, f func(*grpc.ClientConn) error) (handled bool, err error)
 
-	// TODO(acl-error-enhancements) This should be cleaned up when we cleanup ACLResolveResult
+	// TODO(acl-error-enhancements) This should be cleaned up when we cleanup resolver.Result
 	ResolveToken(secretID string) (ACLAuthorizer, error)
 
 	NamespaceWrite(req *pbnamespace.NamespaceWriteRequest) (*pbnamespace.Namespace, error)
@@ -62,7 +62,7 @@ type Backend interface {
 	Apply() Apply
 }
 
-// TODO(acl-error-enhancements) This should be removed up when we cleanup ACLResolveResult
+// TODO(acl-error-enhancements) This should be removed up when we cleanup resolver.Result
 type ACLAuthorizer interface {
 	Identity() structs.ACLIdentity
 	acl.Authorizer
