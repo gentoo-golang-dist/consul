@@ -56,6 +56,10 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 			name:   "cross-partition-transparent-proxy",
 			create: proxycfg.TestConfigSnapshotTransparentProxyCrossPartition,
 		},
+		{
+			name:   "enterprise-terminating-gateway-destination-partitioned",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations,
+		},
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
