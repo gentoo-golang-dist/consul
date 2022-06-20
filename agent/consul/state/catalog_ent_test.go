@@ -964,6 +964,350 @@ func testIndexerTableKindServiceNames() map[string]indexerTestCase {
 	}
 }
 
+func TestStateStore_validateRegisterRequestTxn(t *testing.T) {
+	maybeSkipEntTest(t)
+	s := testStateStore(t)
+
+	peerName := "my-peer"
+	metaGood := acl.NewEnterpriseMetaWithPartition("my-ap", "my-ns")
+	metaBadPartition := acl.NewEnterpriseMetaWithPartition("bad-ap", "my-ns")
+	metaBadNamespace := acl.NewEnterpriseMetaWithPartition("my-ap", "bad-ns")
+
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "my-ap"}))
+	require.NoError(t, s.NamespaceWrite(2, &pbnamespace.Namespace{Name: "my-ns", Partition: "my-ap"}, false))
+	require.NoError(t, s.EnsureNode(3, &structs.Node{Node: "the-node", Address: "127.0.0.1", Partition: "my-ap"}))
+	require.NoError(t, s.EnsureService(4, "the-node", &structs.NodeService{Service: "api", ID: "api-1", EnterpriseMeta: metaGood}))
+
+	type testCase struct {
+		name      string
+		input     structs.RegisterRequest
+		expectErr string
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		txn := s.db.ReadTxn()
+		defer txn.Abort()
+
+		_, err := validateRegisterRequestTxn(txn, &tc.input, false)
+		if tc.expectErr != "" {
+			testutil.RequireErrorContains(t, err, tc.expectErr)
+		} else {
+			require.NoError(t, err)
+		}
+	}
+
+	tt := []testCase{
+		{
+			name: "local node to non-existent partition",
+			input: structs.RegisterRequest{
+				Node:           "the-node",
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaBadPartition.PartitionOrDefault()),
+			},
+			expectErr: "cannot insert node into invalid partition",
+		},
+		{
+			name: "local service to non-existent partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: metaBadPartition,
+				},
+			},
+			expectErr: "cannot insert service into invalid partition",
+		},
+		{
+			name: "local service to non-existent namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: metaBadNamespace,
+				},
+			},
+			expectErr: `Namespace "bad-ns" does not exist in Partition "my-ap"`,
+		},
+		{
+			name: "local service to existing namespace and partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: metaGood,
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "mesh gateway to non-default namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Kind:           structs.ServiceKindMeshGateway,
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: metaGood,
+				},
+			},
+			expectErr: `Services with kind "mesh-gateway" can only be registered in the "default" namespace`,
+		},
+		{
+			name: "imported service to non-existent partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: metaBadPartition,
+					PeerName:       peerName,
+				},
+				PeerName: peerName,
+			},
+			expectErr: "cannot insert service into invalid partition",
+		},
+		{
+			name: "imported service to non-existent namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: metaBadNamespace,
+					PeerName:       peerName,
+				},
+				PeerName:       peerName,
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaBadNamespace.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "local check to non-existent partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "chk1",
+					EnterpriseMeta: metaBadPartition,
+				},
+			},
+			expectErr: "cannot insert check into invalid partition",
+		},
+		{
+			name: "local check to non-existent namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "chk1",
+					EnterpriseMeta: metaBadNamespace,
+				},
+			},
+			expectErr: `Namespace "bad-ns" does not exist in Partition "my-ap"`,
+		},
+		{
+			name: "imported check to non-existent namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "api-check",
+					ServiceName:    "api",
+					PeerName:       peerName,
+					EnterpriseMeta: metaBadNamespace,
+				},
+				PeerName:       peerName,
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaBadNamespace.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "local node check outside of default namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "node-check",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(metaGood.PartitionOrDefault(), "my-ns"),
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+			expectErr: `Node level checks cannot exist outside of the default namespace`,
+		},
+		{
+			name: "local node check to default namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "node-check",
+					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(metaGood.PartitionOrDefault(), acl.DefaultNamespaceName),
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "local service check to existing namespace and partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "api-check",
+					ServiceID:      "api-1",
+					EnterpriseMeta: metaGood,
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "local checks to non-existent partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Checks: structs.HealthChecks{
+					{
+						Node:           "the-node",
+						CheckID:        "chk1",
+						EnterpriseMeta: metaBadPartition,
+					},
+				},
+			},
+			expectErr: "cannot insert check into invalid partition",
+		},
+		{
+			name: "local checks to non-existent namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Checks: structs.HealthChecks{
+					{
+						Node:           "the-node",
+						CheckID:        "chk1",
+						EnterpriseMeta: metaBadNamespace,
+					},
+				},
+			},
+			expectErr: `Namespace "bad-ns" does not exist in Partition "my-ap"`,
+		},
+		{
+			name: "imported checks to non-existent namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Checks: structs.HealthChecks{
+					{
+						Node:           "the-node",
+						CheckID:        "api-check",
+						ServiceName:    "api",
+						PeerName:       peerName,
+						EnterpriseMeta: metaBadNamespace,
+					},
+				},
+				PeerName:       peerName,
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaBadNamespace.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "local node checks outside of default namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Checks: structs.HealthChecks{
+					{
+						Node:           "the-node",
+						CheckID:        "node-check",
+						EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(metaGood.PartitionOrDefault(), "my-ns"),
+					},
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+			expectErr: `Node level checks cannot exist outside of the default namespace`,
+		},
+		{
+			name: "local node checks to default namespace",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Checks: structs.HealthChecks{
+					{
+						Node:           "the-node",
+						CheckID:        "node-check",
+						EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(metaGood.PartitionOrDefault(), acl.DefaultNamespaceName),
+					},
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "local service checks to existing namespace and partition",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Checks: structs.HealthChecks{
+					{
+						Node:           "the-node",
+						CheckID:        "api-check",
+						ServiceID:      "api-1",
+						EnterpriseMeta: metaGood,
+					},
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+		},
+		{
+			name: "service and node into different partitions",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+			expectErr: `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		{
+			name: "service and check into different partitions",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+				},
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "api-check",
+					ServiceID:      "api-1",
+					EnterpriseMeta: metaGood,
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+			expectErr: `Cannot register services and checks for multiple partitions in one registration request`,
+		},
+		{
+			name: "service and check into different namespaces",
+			input: structs.RegisterRequest{
+				Node: "the-node",
+				Service: &structs.NodeService{
+					Service:        "db",
+					ID:             "db-1",
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: acl.DefaultNamespaceName},
+				},
+				Check: &structs.HealthCheck{
+					Node:           "the-node",
+					CheckID:        "api-check",
+					ServiceID:      "api-1",
+					EnterpriseMeta: metaGood,
+				},
+				EnterpriseMeta: *structs.NodeEnterpriseMetaInPartition(metaGood.PartitionOrDefault()),
+			},
+			expectErr: `Cannot register services and checks for multiple namespaces in one registration request`,
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
 func TestStateStore_Enterprise_GetNode(t *testing.T) {
 	maybeSkipEntTest(t)
 

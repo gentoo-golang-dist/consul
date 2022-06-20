@@ -1058,7 +1058,7 @@ func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate
 	// Same as ACL batch upsert size
 	serviceBatchSizeBytes := 256 * 1024
 
-	_, checkServiceNodes, err := s.fsm.State().ServiceDump(nil, "", false, &entMeta, structs.TODOPeerKeyword)
+	_, checkServiceNodes, err := s.fsm.State().ServiceDump(nil, "", false, &entMeta, structs.DefaultPeerKeyword)
 	if err != nil {
 		return err
 	}
