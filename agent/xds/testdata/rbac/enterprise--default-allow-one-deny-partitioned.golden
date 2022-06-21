@@ -19,7 +19,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ap/west/ns/foo/dc/[^/]+/svc/web$"
+                    "regex": "^spiffe://test.consul/ap/west/ns/foo/dc/[^/]+/svc/web$"
                   }
                 }
               }

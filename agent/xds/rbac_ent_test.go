@@ -57,18 +57,19 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		})
 		return structs.Intentions(ixns)
 	}
-	testPeerTrustBundle := map[string]*pbpeering.PeeringTrustBundle{
-		"peer1": {
+	testPeerTrustBundle := []*pbpeering.PeeringTrustBundle{
+		{
 			PeerName:          "peer1",
 			TrustDomain:       "peer1.domain",
 			ExportedPartition: "peer1ap",
 		},
-		"peer2": {
+		{
 			PeerName:          "peer2",
 			TrustDomain:       "peer2.domain",
 			ExportedPartition: "peer2ap",
 		},
 	}
+	testTrustDomain := "test.consul"
 
 	tests := map[string]struct {
 		intentionDefaultAllow bool
@@ -541,7 +542,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		tt := tt
 		t.Run(name, func(t *testing.T) {
 			t.Run("network filter", func(t *testing.T) {
-				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, testPeerTrustBundle)
+				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, testTrustDomain, testPeerTrustBundle)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -549,7 +550,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				require.JSONEq(t, goldenSimple(t, filepath.Join("rbac", "enterprise--"+name), gotJSON), gotJSON)
 			})
 			t.Run("http filter", func(t *testing.T) {
-				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testPeerTrustBundle)
+				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testTrustDomain, testPeerTrustBundle)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -1252,19 +1253,20 @@ func TestCountWild(t *testing.T) {
 
 func TestMakeSpiffePattern(t *testing.T) {
 	type testCase struct {
-		name      string
-		partition string
-		namespace string
-		service   string
+		name        string
+		partition   string
+		namespace   string
+		service     string
+		trustDomain string
 
 		// following fields must all be set or left empty
 		peer              string
 		exportedPartition string
-		trustDomain       string
 
 		expect    string
 		mustPanic bool
 	}
+	testTrustDomain := "test.consul"
 
 	run := func(t *testing.T, tc testCase) {
 		svc := rbacService{
@@ -1286,55 +1288,63 @@ func TestMakeSpiffePattern(t *testing.T) {
 
 	tt := []testCase{
 		{
-			name:      "wildcard namespace and exact service must panic",
-			namespace: structs.WildcardSpecifier,
-			service:   "api",
-			mustPanic: true,
+			name:        "wildcard namespace and exact service must panic",
+			namespace:   structs.WildcardSpecifier,
+			service:     "api",
+			trustDomain: testTrustDomain,
+			mustPanic:   true,
 		},
 		{
-			name:      "wildcard partition must panic",
-			partition: structs.WildcardSpecifier,
-			mustPanic: true,
+			name:        "wildcard partition must panic",
+			partition:   structs.WildcardSpecifier,
+			trustDomain: testTrustDomain,
+			mustPanic:   true,
 		},
 		{
-			name:      "wildcard peer must panic",
-			peer:      structs.WildcardSpecifier,
-			mustPanic: true,
+			name:        "wildcard peer must panic",
+			peer:        structs.WildcardSpecifier,
+			trustDomain: testTrustDomain,
+			mustPanic:   true,
 		},
 		{
-			name:      "wildcard ns and service",
-			partition: "west",
-			namespace: structs.WildcardSpecifier,
-			service:   structs.WildcardSpecifier,
-			expect:    "^spiffe://[^/]+/ap/west/ns/[^/]+/dc/[^/]+/svc/[^/]+$",
+			name:        "wildcard ns and service",
+			partition:   "west",
+			namespace:   structs.WildcardSpecifier,
+			service:     structs.WildcardSpecifier,
+			trustDomain: testTrustDomain,
+			expect:      "^spiffe://test.consul/ap/west/ns/[^/]+/dc/[^/]+/svc/[^/]+$",
 		},
 		{
-			name:      "wildcard svc",
-			partition: "west",
-			namespace: "finance",
-			service:   structs.WildcardSpecifier,
-			expect:    "^spiffe://[^/]+/ap/west/ns/finance/dc/[^/]+/svc/[^/]+$",
+			name:        "wildcard svc",
+			partition:   "west",
+			namespace:   "finance",
+			service:     structs.WildcardSpecifier,
+			trustDomain: testTrustDomain,
+			expect:      "^spiffe://test.consul/ap/west/ns/finance/dc/[^/]+/svc/[^/]+$",
 		},
 		{
-			name:      "all exact values",
-			partition: "west",
-			namespace: "finance",
-			service:   "billing",
-			expect:    "^spiffe://[^/]+/ap/west/ns/finance/dc/[^/]+/svc/billing$",
+			name:        "all exact values",
+			partition:   "west",
+			namespace:   "finance",
+			service:     "billing",
+			trustDomain: testTrustDomain,
+			expect:      "^spiffe://test.consul/ap/west/ns/finance/dc/[^/]+/svc/billing$",
 		},
 		{
-			name:      "default partition omitted",
-			partition: pbpartition.DefaultName,
-			namespace: "finance",
-			service:   "billing",
-			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+			name:        "default partition omitted",
+			partition:   pbpartition.DefaultName,
+			namespace:   "finance",
+			service:     "billing",
+			trustDomain: testTrustDomain,
+			expect:      "^spiffe://test.consul/ns/finance/dc/[^/]+/svc/billing$",
 		},
 		{
-			name:      "empty partition omitted",
-			partition: pbpartition.DefaultName,
-			namespace: "finance",
-			service:   "billing",
-			expect:    "^spiffe://[^/]+/ns/finance/dc/[^/]+/svc/billing$",
+			name:        "empty partition omitted",
+			partition:   pbpartition.DefaultName,
+			namespace:   "finance",
+			service:     "billing",
+			trustDomain: testTrustDomain,
+			expect:      "^spiffe://test.consul/ns/finance/dc/[^/]+/svc/billing$",
 		},
 		{
 			name:              "peered spiffe overwrites default partition name",
@@ -1390,6 +1400,7 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 	testSourceIntention := func(opts ixnOpts) *structs.Intention {
 		return testIntention(t, opts)
 	}
+	testTrustDomain := "test.consul"
 	sorted := func(ixns ...*structs.Intention) structs.Intentions {
 		sort.SliceStable(ixns, func(i, j int) bool {
 			return ixns[j].Precedence < ixns[i].Precedence
@@ -1398,9 +1409,12 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 	}
 
 	var (
-		nameWildWildWest = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "*"})}
-		nameWildWildEast = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "east", Namespace: "*"})}
-		nameWildFooWest  = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "foo"})}
+		nameWildWildWest = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "*"}),
+			TrustDomain: testTrustDomain}
+		nameWildWildEast = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "east", Namespace: "*"}),
+			TrustDomain: testTrustDomain}
+		nameWildFooWest = rbacService{ServiceName: structs.NewServiceName("*", &acl.EnterpriseMeta{Partition: "west", Namespace: "foo"}),
+			TrustDomain: testTrustDomain}
 	)
 
 	// NOTE: these default=(allow|deny) wild=(allow|deny) path=(allow|deny)
@@ -1473,7 +1487,7 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, tt.http, nil)
+			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, testTrustDomain, tt.http, nil)
 			intentionDefaultAction := intentionActionFromBool(tt.intentionDefaultAllow)
 			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction)
 

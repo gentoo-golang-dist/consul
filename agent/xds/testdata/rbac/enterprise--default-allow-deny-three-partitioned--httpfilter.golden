@@ -19,7 +19,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ap/west/ns/foo/dc/[^/]+/svc/[^/]+$"
+                    "regex": "^spiffe://test.consul/ap/west/ns/foo/dc/[^/]+/svc/[^/]+$"
                   }
                 }
               }
@@ -31,7 +31,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ap/east/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                    "regex": "^spiffe://test.consul/ap/east/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                   }
                 }
               }
@@ -46,7 +46,7 @@
                           "googleRe2": {
 
                           },
-                          "regex": "^spiffe://[^/]+/ap/west/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                          "regex": "^spiffe://test.consul/ap/west/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                         }
                       }
                     }
@@ -59,7 +59,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ap/west/ns/foo/dc/[^/]+/svc/[^/]+$"
+                            "regex": "^spiffe://test.consul/ap/west/ns/foo/dc/[^/]+/svc/[^/]+$"
                           }
                         }
                       }

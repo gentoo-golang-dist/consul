@@ -19,7 +19,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/cron$"
+                    "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
                   }
                 }
               }
@@ -31,7 +31,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/web$"
+                    "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
               }
@@ -43,7 +43,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/unsafe$"
+                    "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
                   }
                 }
               }
@@ -55,7 +55,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ns/wild-a/dc/[^/]+/svc/foo$"
+                    "regex": "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/foo$"
                   }
                 }
               }
@@ -67,7 +67,7 @@
                     "googleRe2": {
 
                     },
-                    "regex": "^spiffe://[^/]+/ap/other/ns/two/dc/[^/]+/svc/cron$"
+                    "regex": "^spiffe://test.consul/ap/other/ns/two/dc/[^/]+/svc/cron$"
                   }
                 }
               }
@@ -82,7 +82,7 @@
                           "googleRe2": {
 
                           },
-                          "regex": "^spiffe://[^/]+/ns/wild-b/dc/[^/]+/svc/[^/]+$"
+                          "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
                         }
                       }
                     }
@@ -95,7 +95,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/wild-b/dc/[^/]+/svc/bar$"
+                            "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/bar$"
                           }
                         }
                       }
@@ -114,7 +114,7 @@
                           "googleRe2": {
 
                           },
-                          "regex": "^spiffe://[^/]+/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                          "regex": "^spiffe://test.consul/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                         }
                       }
                     }
@@ -127,7 +127,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/web$"
+                            "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/web$"
                           }
                         }
                       }
@@ -141,7 +141,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/unsafe$"
+                            "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
                           }
                         }
                       }
@@ -155,7 +155,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/two/dc/[^/]+/svc/cron$"
+                            "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/cron$"
                           }
                         }
                       }
@@ -169,7 +169,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/web$"
+                            "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                           }
                         }
                       }
@@ -183,7 +183,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/unsafe$"
+                            "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/unsafe$"
                           }
                         }
                       }
@@ -197,7 +197,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/one/dc/[^/]+/svc/cron$"
+                            "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
                           }
                         }
                       }
@@ -211,7 +211,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/wild-b/dc/[^/]+/svc/[^/]+$"
+                            "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
                           }
                         }
                       }
@@ -225,7 +225,7 @@
                             "googleRe2": {
 
                             },
-                            "regex": "^spiffe://[^/]+/ns/wild-a/dc/[^/]+/svc/[^/]+$"
+                            "regex": "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/[^/]+$"
                           }
                         }
                       }
