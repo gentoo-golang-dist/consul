@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/stretchr/testify/require"
-
 	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/proto/prototest"
 )
@@ -24,6 +24,7 @@ func TestPeeringService_Read_Partition(t *testing.T) {
 	// Note that the state store holds reference to the underlying
 	// variables; do not modify them after writing.
 	p := &pbpeering.Peering{
+		ID:                  testUUID(t),
 		Name:                "foo",
 		Partition:           "default",
 		State:               pbpeering.PeeringState_INITIAL,
@@ -33,6 +34,7 @@ func TestPeeringService_Read_Partition(t *testing.T) {
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, p))
 	p1 := &pbpeering.Peering{
+		ID:                  testUUID(t),
 		Name:                "foo",
 		Partition:           "part1",
 		State:               pbpeering.PeeringState_INITIAL,
@@ -93,6 +95,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 	// Note that the state store holds reference to the underlying
 	// variables; do not modify them after writing.
 	p := &pbpeering.Peering{
+		ID:                  testUUID(t),
 		Name:                "foo",
 		Partition:           "default",
 		State:               pbpeering.PeeringState_INITIAL,
@@ -102,6 +105,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, p))
 	p1 := &pbpeering.Peering{
+		ID:                  testUUID(t),
 		Name:                "foo",
 		Partition:           "part1",
 		State:               pbpeering.PeeringState_INITIAL,
@@ -172,6 +176,7 @@ func TestPeeringService_TrustBundleListByService_Namespaced(t *testing.T) {
 	var lastIdx uint64 = 10
 
 	p := &pbpeering.Peering{
+		ID:                  testUUID(t),
 		Name:                "foo",
 		Partition:           "default",
 		State:               pbpeering.PeeringState_INITIAL,

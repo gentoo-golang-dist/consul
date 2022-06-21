@@ -7,18 +7,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/sdk/testutil"
-
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/prototest"
-
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/proto/pbpeering"
+	"github.com/hashicorp/consul/proto/prototest"
+	"github.com/hashicorp/consul/sdk/testutil"
+)
+
+const (
+	testPart1FooPeerID = "4b487c2b-155d-4488-8a1f-35d858a054f0"
 )
 
 func insertTestPeeringsPartitioned(t *testing.T, s *Store) {
@@ -30,7 +32,7 @@ func insertTestPeeringsPartitioned(t *testing.T, s *Store) {
 	err := tx.Insert(tablePeering, &pbpeering.Peering{
 		Name:        "foo",
 		Partition:   "default",
-		ID:          "9e650110-ac74-4c5a-a6a8-9348b2bed4e9",
+		ID:          testFooPeerID,
 		State:       pbpeering.PeeringState_INITIAL,
 		CreateIndex: 1,
 		ModifyIndex: 1,
@@ -40,7 +42,7 @@ func insertTestPeeringsPartitioned(t *testing.T, s *Store) {
 	err = tx.Insert(tablePeering, &pbpeering.Peering{
 		Name:        "bar",
 		Partition:   "default",
-		ID:          "5ebcff30-5509-4858-8142-a8e580f1863f",
+		ID:          testBarPeerID,
 		State:       pbpeering.PeeringState_FAILING,
 		CreateIndex: 2,
 		ModifyIndex: 2,
@@ -57,7 +59,7 @@ func insertTestPeeringsPartitioned(t *testing.T, s *Store) {
 	err = tx.Insert(tablePeering, &pbpeering.Peering{
 		Name:        "foo",
 		Partition:   "part1",
-		ID:          "224daf91-c295-4a5f-ac09-5ceccc516f2e",
+		ID:          testPart1FooPeerID,
 		State:       pbpeering.PeeringState_FAILING,
 		CreateIndex: 3,
 		ModifyIndex: 3,
@@ -234,7 +236,7 @@ func TestStateStore_PeeringRead_Partitioned(t *testing.T) {
 	run := func(t *testing.T, tc testcase) {
 		_, peering, err := s.PeeringRead(nil, tc.query)
 		require.NoError(t, err)
-		require.Equal(t, tc.expect, peering)
+		prototest.AssertDeepEqual(t, tc.expect, peering)
 	}
 	tcs := []testcase{
 		{
@@ -245,7 +247,7 @@ func TestStateStore_PeeringRead_Partitioned(t *testing.T) {
 			expect: &pbpeering.Peering{
 				Name:        "foo",
 				Partition:   "default",
-				ID:          "9e650110-ac74-4c5a-a6a8-9348b2bed4e9",
+				ID:          testFooPeerID,
 				State:       pbpeering.PeeringState_INITIAL,
 				CreateIndex: 1,
 				ModifyIndex: 1,
@@ -262,7 +264,7 @@ func TestStateStore_PeeringRead_Partitioned(t *testing.T) {
 			expect: &pbpeering.Peering{
 				Name:        "foo",
 				Partition:   "part1",
-				ID:          "224daf91-c295-4a5f-ac09-5ceccc516f2e",
+				ID:          testPart1FooPeerID,
 				State:       pbpeering.PeeringState_FAILING,
 				CreateIndex: 3,
 				ModifyIndex: 3,
@@ -296,6 +298,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 	// otherwise the first watch will be on the root node and fire regardless
 	// of partition.
 	err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
+		ID:        testUUID(),
 		Name:      "initial",
 		Partition: "default",
 	})
@@ -319,6 +322,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 		// insert foo peering in part1 shouldn't fire watch
 		lastIdx++
 		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testPart1FooPeerID,
 			Name:      "foo",
 			Partition: "part1",
 		})
@@ -328,6 +332,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 		// insert foo peering in default should fire watch
 		lastIdx++
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testFooPeerID,
 			Name:      "foo",
 			Partition: "default",
 		})
@@ -343,6 +348,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 		// update in default doesn't fire watch
 		lastIdx++
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testFooPeerID,
 			Name:      "foo",
 			Partition: "default",
 			DeletedAt: structs.TimeToProto(time.Now()),
@@ -352,6 +358,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 
 		// update in part1 fires watch
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testPart1FooPeerID,
 			Name:      "foo",
 			Partition: "part1",
 			DeletedAt: structs.TimeToProto(time.Now()),
@@ -399,8 +406,8 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 			Partition: tc.partition,
 		})
 		require.NoError(t, err)
-		require.Equal(t, tc.expect, got)
 		require.Equal(t, tc.idx, idx)
+		prototest.AssertDeepEqual(t, tc.expect, got)
 	}
 
 	tt := []testCase{
@@ -411,7 +418,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "bar",
 					Partition:   "default",
-					ID:          "5ebcff30-5509-4858-8142-a8e580f1863f",
+					ID:          testBarPeerID,
 					State:       pbpeering.PeeringState_FAILING,
 					CreateIndex: 2,
 					ModifyIndex: 2,
@@ -419,7 +426,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "foo",
 					Partition:   "default",
-					ID:          "9e650110-ac74-4c5a-a6a8-9348b2bed4e9",
+					ID:          testFooPeerID,
 					State:       pbpeering.PeeringState_INITIAL,
 					CreateIndex: 1,
 					ModifyIndex: 1,
@@ -434,7 +441,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "bar",
 					Partition:   "default",
-					ID:          "5ebcff30-5509-4858-8142-a8e580f1863f",
+					ID:          testBarPeerID,
 					State:       pbpeering.PeeringState_FAILING,
 					CreateIndex: 2,
 					ModifyIndex: 2,
@@ -442,7 +449,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "foo",
 					Partition:   "default",
-					ID:          "9e650110-ac74-4c5a-a6a8-9348b2bed4e9",
+					ID:          testFooPeerID,
 					State:       pbpeering.PeeringState_INITIAL,
 					CreateIndex: 1,
 					ModifyIndex: 1,
@@ -457,7 +464,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "foo",
 					Partition:   "part1",
-					ID:          "224daf91-c295-4a5f-ac09-5ceccc516f2e",
+					ID:          testPart1FooPeerID,
 					State:       pbpeering.PeeringState_FAILING,
 					CreateIndex: 3,
 					ModifyIndex: 3,
@@ -472,7 +479,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "foo",
 					Partition:   "part1",
-					ID:          "224daf91-c295-4a5f-ac09-5ceccc516f2e",
+					ID:          testPart1FooPeerID,
 					State:       pbpeering.PeeringState_FAILING,
 					CreateIndex: 3,
 					ModifyIndex: 3,
@@ -480,7 +487,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "bar",
 					Partition:   "default",
-					ID:          "5ebcff30-5509-4858-8142-a8e580f1863f",
+					ID:          testBarPeerID,
 					State:       pbpeering.PeeringState_FAILING,
 					CreateIndex: 2,
 					ModifyIndex: 2,
@@ -488,7 +495,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 				{
 					Name:        "foo",
 					Partition:   "default",
-					ID:          "9e650110-ac74-4c5a-a6a8-9348b2bed4e9",
+					ID:          testFooPeerID,
 					State:       pbpeering.PeeringState_INITIAL,
 					CreateIndex: 1,
 					ModifyIndex: 1,
@@ -516,11 +523,13 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 	// of partition.
 	lastIdx++
 	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
+		ID:        testUUID(),
 		Name:      "initial",
 		Partition: "default",
 	}))
 	lastIdx++
 	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
+		ID:        testUUID(),
 		Name:      "initial",
 		Partition: "part1",
 	}))
@@ -542,6 +551,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 		lastIdx++
 		// insert in default doesn't fire watch
 		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testFooPeerID,
 			Name:      "foo",
 			Partition: "default",
 		})
@@ -551,6 +561,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 		lastIdx++
 		// insert in part1 fires watch
 		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testPart1FooPeerID,
 			Name:      "foo",
 			Partition: "part1",
 		})
@@ -564,6 +575,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 		// update in default doesn't fire watch
 		lastIdx++
 		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testFooPeerID,
 			Name:      "foo",
 			Partition: "default",
 			DeletedAt: structs.TimeToProto(time.Now()),
@@ -572,6 +584,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 		// update in part1 fires watch
 		lastIdx++
 		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
+			ID:        testPart1FooPeerID,
 			Name:      "foo",
 			Partition: "part1",
 			DeletedAt: structs.TimeToProto(time.Now()),
@@ -605,7 +618,6 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 
 func TestStore_PeeringWrite_Partitioned(t *testing.T) {
 	s := NewStateStore(nil)
-	insertTestPeeringsPartitioned(t, s)
 	type testcase struct {
 		name  string
 		input *pbpeering.Peering
@@ -629,6 +641,7 @@ func TestStore_PeeringWrite_Partitioned(t *testing.T) {
 		{
 			name: "create baz in default",
 			input: &pbpeering.Peering{
+				ID:        testBarPeerID,
 				Name:      "baz",
 				Partition: "default",
 			},
@@ -636,6 +649,7 @@ func TestStore_PeeringWrite_Partitioned(t *testing.T) {
 		{
 			name: "update foo in part1",
 			input: &pbpeering.Peering{
+				ID:        testPart1FooPeerID,
 				Name:      "foo",
 				Partition: "part1",
 				State:     pbpeering.PeeringState_FAILING,
@@ -655,6 +669,7 @@ func TestStore_PeeringDelete_Partitioned(t *testing.T) {
 
 	// Mark for deletion then delete "foo"
 	require.NoError(t, s.PeeringWrite(9, &pbpeering.Peering{
+		ID:        testFooPeerID,
 		Name:      "foo",
 		DeletedAt: structs.TimeToProto(time.Now()),
 	}))
@@ -758,7 +773,7 @@ func TestStore_PeeringTrustBundleRead_Partitioned(t *testing.T) {
 	run := func(t *testing.T, tc testcase) {
 		_, ptb, err := s.PeeringTrustBundleRead(nil, tc.query)
 		require.NoError(t, err)
-		require.Equal(t, tc.expect, ptb)
+		prototest.AssertDeepEqual(t, tc.expect, ptb)
 	}
 	tcs := []testcase{
 		{
@@ -1026,10 +1041,13 @@ func TestStore_PeeringTrustBundleDelete_Partitioned(t *testing.T) {
 func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 	s := NewStateStore(nil)
 
+	peerID := testUUID()
+
 	var lastIdx uint64
 
 	lastIdx++
 	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
+		ID:        peerID,
 		Name:      "my-peering",
 		Partition: "ap1",
 	}))
@@ -1417,8 +1435,15 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 
 	var lastIdx uint64
 
+	var (
+		peerID1 = testUUID()
+		peerID2 = testUUID()
+		peerID3 = testUUID()
+	)
+
 	lastIdx++
 	peer1ap1 := &pbpeering.Peering{
+		ID:        peerID1,
 		Name:      "peer1",
 		Partition: "ap1",
 	}
@@ -1426,6 +1451,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 
 	lastIdx++
 	peer2ap1 := &pbpeering.Peering{
+		ID:        peerID2,
 		Name:      "peer2",
 		Partition: "ap2",
 	}
@@ -1434,6 +1460,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 	// peer3 is also in ap1 so that we can verify multiple peer exports later
 	lastIdx++
 	peer3ap1 := &pbpeering.Peering{
+		ID:        peerID3,
 		Name:      "peer3",
 		Partition: "ap1",
 	}
