@@ -66,16 +66,16 @@ func TestEnterprise_IntentionList(t *testing.T) {
 				Token: TestDefaultInitialManagementToken,
 			},
 		}
-		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
+		parsedSrc, err := parseIntentionStringComponent(v.src, nil, false)
 		require.NoError(t, err)
-		dstAP, dstNS, dstName, err := parseIntentionStringComponent(v.dst, nil)
+		parsedDst, err := parseIntentionStringComponent(v.dst, nil, false)
 		require.NoError(t, err)
-		req.Intention.SourcePartition = srcAP
-		req.Intention.SourceNS = srcNS
-		req.Intention.SourceName = srcName
-		req.Intention.DestinationPartition = dstAP
-		req.Intention.DestinationNS = dstNS
-		req.Intention.DestinationName = dstName
+		req.Intention.SourcePartition = parsedSrc.ap
+		req.Intention.SourceNS = parsedSrc.ns
+		req.Intention.SourceName = parsedSrc.name
+		req.Intention.DestinationPartition = parsedDst.ap
+		req.Intention.DestinationNS = parsedDst.ns
+		req.Intention.DestinationName = parsedDst.name
 		var reply string
 		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
 	}
@@ -607,16 +607,16 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 				Token: TestDefaultInitialManagementToken,
 			},
 		}
-		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
+		parsedSrc, err := parseIntentionStringComponent(v.src, nil, false)
 		require.NoError(t, err)
-		dstAP, dstNS, dstName, err := parseIntentionStringComponent(v.dst, nil)
+		parsedDst, err := parseIntentionStringComponent(v.dst, nil, false)
 		require.NoError(t, err)
-		req.Intention.SourcePartition = srcAP
-		req.Intention.SourceNS = srcNS
-		req.Intention.SourceName = srcName
-		req.Intention.DestinationPartition = dstAP
-		req.Intention.DestinationNS = dstNS
-		req.Intention.DestinationName = dstName
+		req.Intention.SourcePartition = parsedSrc.ap
+		req.Intention.SourceNS = parsedSrc.ns
+		req.Intention.SourceName = parsedSrc.name
+		req.Intention.DestinationPartition = parsedDst.ap
+		req.Intention.DestinationNS = parsedDst.ns
+		req.Intention.DestinationName = parsedDst.name
 		var reply string
 		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
 	}
@@ -1206,16 +1206,16 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 				Token: TestDefaultInitialManagementToken,
 			},
 		}
-		srcAP, srcNS, srcName, err := parseIntentionStringComponent(v.src, nil)
+		srcParsed, err := parseIntentionStringComponent(v.src, nil, false)
 		require.NoError(t, err)
-		dstAP, dstNS, dstName, err := parseIntentionStringComponent(v.dst, nil)
+		dstParsed, err := parseIntentionStringComponent(v.dst, nil, false)
 		require.NoError(t, err)
-		req.Intention.SourcePartition = srcAP
-		req.Intention.SourceNS = srcNS
-		req.Intention.SourceName = srcName
-		req.Intention.DestinationPartition = dstAP
-		req.Intention.DestinationNS = dstNS
-		req.Intention.DestinationName = dstName
+		req.Intention.SourcePartition = srcParsed.ap
+		req.Intention.SourceNS = srcParsed.ns
+		req.Intention.SourceName = srcParsed.name
+		req.Intention.DestinationPartition = dstParsed.ap
+		req.Intention.DestinationNS = dstParsed.ns
+		req.Intention.DestinationName = dstParsed.name
 		if !v.allow {
 			req.Intention.Action = structs.IntentionActionDeny
 		}
@@ -1447,6 +1447,76 @@ func TestEnterprise_IntentionPutExact(t *testing.T) {
 			require.Equal(t, "ap2", actual.DestinationPartition)
 			require.Empty(t, actual.ID) // new style
 		}
+	})
+}
+
+func TestEnterprise_IntentionGetExact_PeerIntentions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// set up partitions and namespaces
+	// insert test partition
+	for _, ap := range []string{"part1", "part2"} {
+		_, err := upsertTestPartition(a.rpcClientPartitions, "", ap, nil)
+		require.NoError(t, err)
+
+		// insert test namespaces within each partition
+		for _, ns := range []string{"ns1", "ns2"} {
+			_, err := upsertTestNamespaceInPartition(a.RPC, "", "dc1", ns, ap, nil)
+			require.NoError(t, err)
+		}
+	}
+
+	// create a peer intentions
+	configEntryIntention := structs.ServiceIntentionsConfigEntry{
+		Kind:           structs.ServiceIntentions,
+		Name:           "bar",
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns2", Partition: "part2"},
+		Sources: []*structs.SourceIntention{
+			{
+				Name:           "foo",
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
+				Peer:           "peer1",
+				Action:         structs.IntentionActionAllow,
+			},
+		},
+	}
+
+	req, err := http.NewRequest("PUT", "/v1/config", jsonReader(configEntryIntention))
+	require.NoError(t, err)
+	resp := httptest.NewRecorder()
+
+	obj, err := a.srv.ConfigApply(resp, req)
+	require.NoError(t, err)
+
+	applied, ok := obj.(bool)
+	require.True(t, ok)
+	require.True(t, applied)
+
+	t.Run("get peer intention", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/connect/intentions/exact?source=peer:peer1/ns1/foo&destination=part2/ns2/bar", nil)
+		require.NoError(t, err)
+
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.IntentionExact(resp, req)
+		require.NoError(t, err)
+		require.NotNil(t, obj)
+
+		value, ok := obj.(*structs.Intention)
+		require.True(t, ok)
+		require.Equal(t, "peer1", value.SourcePeer)
+		require.Equal(t, "ns1", value.SourceNS)
+		require.Equal(t, "", value.SourcePartition)
+		require.Equal(t, "foo", value.SourceName)
+		require.Equal(t, "bar", value.DestinationName)
+		require.Equal(t, "part2", value.DestinationPartition)
+		require.Equal(t, "ns2", value.DestinationNS)
 	})
 }
 
@@ -1798,6 +1868,8 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 		TestName     string
 		Input        string
 		EntMeta      *acl.EnterpriseMeta
+		AllowsPeers  bool
+		ExpectedPeer string
 		ExpectedAP   string
 		ExpectedNS   string
 		ExpectedName string
@@ -1865,19 +1937,49 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 			EntMeta:  &acl.EnterpriseMeta{Partition: "part1", Namespace: "default"},
 			Err:      true,
 		},
+		{
+			TestName:     "peer intention service",
+			Input:        "peer:peer1/ns1/foo",
+			EntMeta:      &acl.EnterpriseMeta{Namespace: "ns1"},
+			AllowsPeers:  true,
+			ExpectedPeer: "peer1",
+			ExpectedAP:   "",
+			ExpectedNS:   "ns1",
+			ExpectedName: "foo",
+		},
+		{
+			TestName:    "peer intention service replaces partitions",
+			Input:       "peer:peer1/part1/ns1/foo",
+			EntMeta:     &acl.EnterpriseMeta{Namespace: "ns1"},
+			AllowsPeers: true,
+			Err:         true,
+		},
+		{
+			TestName:    "does not extract peer if false",
+			Input:       "peer:peer1/part1/ns1/foo",
+			EntMeta:     &acl.EnterpriseMeta{Partition: "part1", Namespace: "ns1"},
+			AllowsPeers: false,
+			Err:         true,
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.TestName, func(t *testing.T) {
-			ap, ns, name, err := parseIntentionStringComponent(tc.Input, tc.EntMeta)
+			parsed, err := parseIntentionStringComponent(tc.Input, tc.EntMeta, tc.AllowsPeers)
 			if tc.Err {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
 
-				assert.Equal(t, tc.ExpectedAP, ap)
-				assert.Equal(t, tc.ExpectedNS, ns)
-				assert.Equal(t, tc.ExpectedName, name)
+				if tc.AllowsPeers {
+					assert.Equal(t, tc.ExpectedPeer, parsed.peer)
+					assert.Equal(t, "", parsed.ap)
+				} else {
+					assert.Equal(t, tc.ExpectedAP, parsed.ap)
+					assert.Equal(t, "", parsed.peer)
+				}
+				assert.Equal(t, tc.ExpectedNS, parsed.ns)
+				assert.Equal(t, tc.ExpectedName, parsed.name)
 			}
 		})
 	}
