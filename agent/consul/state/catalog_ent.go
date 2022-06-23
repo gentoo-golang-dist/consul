@@ -28,7 +28,7 @@ func addEnterpriseIndexTableKindServiceNames(table *memdb.TableSchema) {
 		Name:         indexKind,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer: indexerMulti{
+		Indexer: indexerMulti[enterpriseIndexable, enterpriseIndexable]{
 			readIndex:       indexWithEnterpriseIndexable(indexFromKindServiceNameKindOnly),
 			writeIndexMulti: indexWithWildcardNamespaceAndPartition(indexFromKindServiceNameKindOnly),
 		},
@@ -59,75 +59,75 @@ func indexFromKindServiceName(arg interface{}) ([]byte, error) {
 }
 
 func addEnterpriseIndexTableNodes(table *memdb.TableSchema) {
-	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexID].Indexer = indexerSingleWithPrefix[Query, *structs.Node, any]{
 		readIndex:   indexWithPartition(indexWithPeerName(indexFromQuery), validateNotWildcardPartition),
 		writeIndex:  indexWithPartitionNoOps(indexWithPeerName(indexFromNode)),
 		prefixIndex: prefixIndexFromQueryWithPeerNoNamespace,
 	}
 
-	table.Indexes[indexUUID].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexUUID].Indexer = indexerSingleWithPrefix[Query, *structs.Node, any]{
 		readIndex:   indexWithPartition(indexWithPeerName(indexFromUUIDQuery), validateNotWildcardPartition),
 		writeIndex:  indexWithPartitionNoOps(indexWithPeerName(indexIDFromNode)),
 		prefixIndex: prefixIndexFromUUIDQueryWithPeerNoNamespace,
 	}
 
-	table.Indexes[indexMeta].Indexer = indexerMulti{
+	table.Indexes[indexMeta].Indexer = indexerMulti[KeyValueQuery, *structs.Node]{
 		readIndex:       indexWithPartition(indexWithPeerName(indexFromKeyValueQuery), validateNotWildcardPartition),
 		writeIndexMulti: multiIndexWithPartitionNoOps(multiIndexWithPeerName(indexMetaFromNode)),
 	}
 }
 
 func addEnterpriseIndexTableServices(table *memdb.TableSchema) {
-	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexID].Indexer = indexerSingleWithPrefix[NodeServiceQuery, *structs.ServiceNode, any]{
 		readIndex:   indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromNodeServiceQuery, validateNotWildcardNamespace))),
 		writeIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromServiceNode))),
 		prefixIndex: prefixIndexFromQueryWithPeer,
 	}
 
-	table.Indexes[indexNode].Indexer = indexerSingle{
+	table.Indexes[indexNode].Indexer = indexerSingle[Query, nodeIdentifier]{
 		readIndex:  indexWithPartition(indexWithPeerName(indexFromQuery), validateNotWildcardPartition),
 		writeIndex: indexWithPartition(indexWithPeerName(indexFromNodeIdentity)),
 	}
 
-	table.Indexes[indexService].Indexer = indexerSingle{
+	table.Indexes[indexService].Indexer = indexerSingle[Query, *structs.ServiceNode]{
 		readIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery, validateNotWildcardNamespace))),
 		writeIndex: indexWithPartition(indexWithPeerName(indexWithNamespace(indexServiceNameFromServiceNode))),
 	}
 
-	table.Indexes[indexConnect].Indexer = indexerSingle{
+	table.Indexes[indexConnect].Indexer = indexerSingle[Query, *structs.ServiceNode]{
 		readIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery, validateNotWildcardNamespace))),
 		writeIndex: indexWithPartition(indexWithPeerName(indexWithNamespace(indexConnectNameFromServiceNode))),
 	}
 
-	table.Indexes[indexKind].Indexer = indexerMulti{
+	table.Indexes[indexKind].Indexer = indexerMulti[Query, *structs.ServiceNode]{
 		readIndex:       indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery))),
 		writeIndexMulti: multiIndexWithPartition(multiIndexWithPeerName(indexWithWildcardNamespaceOnly(indexKindFromServiceNode))),
 	}
 }
 
 func addEnterpriseIndexTableChecks(table *memdb.TableSchema) {
-	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexID].Indexer = indexerSingleWithPrefix[NodeCheckQuery, *structs.HealthCheck, any]{
 		readIndex:   indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromNodeCheckQuery))),
 		writeIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromHealthCheck))),
 		prefixIndex: prefixIndexFromQueryWithPeer,
 	}
 
-	table.Indexes[indexStatus].Indexer = indexerMulti{
+	table.Indexes[indexStatus].Indexer = indexerMulti[Query, *structs.HealthCheck]{
 		readIndex:       indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery))),
 		writeIndexMulti: multiIndexWithPartition(multiIndexWithPeerName(indexWithWildcardNamespaceOnly(indexStatusFromHealthCheck))),
 	}
 
-	table.Indexes[indexService].Indexer = indexerSingle{
+	table.Indexes[indexService].Indexer = indexerSingle[Query, *structs.HealthCheck]{
 		readIndex:  indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromQuery, validateNotWildcardNamespace))),
 		writeIndex: indexWithPartition(indexWithPeerName(indexWithNamespace(indexServiceNameFromHealthCheck))),
 	}
 
-	table.Indexes[indexNode].Indexer = indexerSingle{
+	table.Indexes[indexNode].Indexer = indexerSingle[Query, nodeIdentifier]{
 		readIndex:  indexWithPartition(indexWithPeerName(indexFromQuery), validateNotWildcardPartition),
 		writeIndex: indexWithPartition(indexWithPeerName(indexFromNodeIdentity)),
 	}
 
-	table.Indexes[indexNodeService].Indexer = indexerMulti{
+	table.Indexes[indexNodeService].Indexer = indexerMulti[NodeServiceQuery, *structs.HealthCheck]{
 		readIndex:       indexWithPartition(indexWithPeerName(indexWithNamespace(indexFromNodeServiceQuery))),
 		writeIndexMulti: multiIndexWithPartition(multiIndexWithPeerName(indexWithWildcardNamespaceOnly(indexNodeServiceFromHealthCheck))),
 	}

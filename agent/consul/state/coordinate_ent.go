@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -15,24 +15,19 @@ import (
 )
 
 func addEnterpriseIndexTableCoordinates(table *memdb.TableSchema) {
-	table.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexID].Indexer = indexerSingleWithPrefix[CoordinateQuery, *structs.Coordinate, any]{
 		readIndex:   indexFromCoordinateQueryEnterprise,
 		writeIndex:  indexFromCoordinateEnterprise,
 		prefixIndex: prefixIndexFromQueryNoNamespace,
 	}
 
-	table.Indexes[indexNode].Indexer = indexerSingle{
+	table.Indexes[indexNode].Indexer = indexerSingle[Query, *structs.Coordinate]{
 		readIndex:  indexWithPartition(indexFromQuery, validateNotWildcardPartition),
 		writeIndex: indexNodeFromCoordinateEnterprise,
 	}
 }
 
-func indexFromCoordinateEnterprise(raw interface{}) ([]byte, error) {
-	c, ok := raw.(*structs.Coordinate)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.Coordinate index", raw)
-	}
-
+func indexFromCoordinateEnterprise(c *structs.Coordinate) ([]byte, error) {
 	if c.Node == "" {
 		return nil, errMissingValueForIndex
 	}
@@ -44,12 +39,7 @@ func indexFromCoordinateEnterprise(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func indexNodeFromCoordinateEnterprise(raw interface{}) ([]byte, error) {
-	c, ok := raw.(*structs.Coordinate)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.Coordinate index", raw)
-	}
-
+func indexNodeFromCoordinateEnterprise(c *structs.Coordinate) ([]byte, error) {
 	if c.Node == "" {
 		return nil, errMissingValueForIndex
 	}
@@ -60,12 +50,7 @@ func indexNodeFromCoordinateEnterprise(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func indexFromCoordinateQueryEnterprise(raw interface{}) ([]byte, error) {
-	q, ok := raw.(CoordinateQuery)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for CoordinateQuery index", raw)
-	}
-
+func indexFromCoordinateQueryEnterprise(q CoordinateQuery) ([]byte, error) {
 	if q.Node == "" {
 		return nil, errMissingValueForIndex
 	}

@@ -170,12 +170,7 @@ func prefixIndexFromUUIDQueryWithPeerNoNamespace(arg interface{}) ([]byte, error
 
 // indexFromAuthMethodQuery builds an index key where Query.Value is lowercase, and is
 // a required value.
-func indexFromAuthMethodQuery(arg interface{}) ([]byte, error) {
-	q, ok := arg.(AuthMethodQuery)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for AuthMethodQuery index", arg)
-	}
-
+func indexFromAuthMethodQuery(q AuthMethodQuery) ([]byte, error) {
 	var b indexBuilder
 	b.String(strings.ToLower(q.Value))
 	b.String(strings.ToLower(q.AuthMethodEntMeta.NamespaceOrDefault()))

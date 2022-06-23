@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/golang/protobuf/proto"
-	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
@@ -53,7 +53,7 @@ func namespaceTableSchema() *memdb.TableSchema {
 				Name:         indexID,
 				AllowMissing: false,
 				Unique:       true,
-				Indexer: indexerSingleWithPrefix{
+				Indexer: indexerSingleWithPrefix[Query, *pbnamespace.Namespace, string]{
 					readIndex:   indexNamespaceFromQuery,
 					writeIndex:  indexFromNamespace,
 					prefixIndex: indexFromString,
@@ -63,7 +63,7 @@ func namespaceTableSchema() *memdb.TableSchema {
 				Name:         indexDeleted,
 				AllowMissing: false,
 				Unique:       false,
-				Indexer: indexerSingle{
+				Indexer: indexerSingle[BoolQuery, *pbnamespace.Namespace]{
 					readIndex:  indexDeletedFromBoolQuery,
 					writeIndex: indexDeletedFromNamespace,
 				},
@@ -72,36 +72,21 @@ func namespaceTableSchema() *memdb.TableSchema {
 	}
 }
 
-func indexNamespaceFromQuery(raw interface{}) ([]byte, error) {
-	q, ok := raw.(Query)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for Query index", raw)
-	}
-
+func indexNamespaceFromQuery(q Query) ([]byte, error) {
 	var b indexBuilder
 	b.String(q.PartitionOrDefault())
 	b.String(strings.ToLower(q.Value))
 	return b.Bytes(), nil
 }
 
-func indexFromNamespace(raw interface{}) ([]byte, error) {
-	ns, ok := raw.(*pbnamespace.Namespace)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for *pbnamespace.Namespace index", raw)
-	}
-
+func indexFromNamespace(ns *pbnamespace.Namespace) ([]byte, error) {
 	var b indexBuilder
 	b.String(ns.PartitionOrDefault())
 	b.String(strings.ToLower(ns.Name))
 	return b.Bytes(), nil
 }
 
-func indexDeletedFromNamespace(raw interface{}) ([]byte, error) {
-	ns, ok := raw.(*pbnamespace.Namespace)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for *pbnamespace.Namespace index", raw)
-	}
-
+func indexDeletedFromNamespace(ns *pbnamespace.Namespace) ([]byte, error) {
 	var b indexBuilder
 	b.Raw([]byte{intFromBool(!ns.IsActive())})
 	return b.Bytes(), nil
@@ -115,7 +100,7 @@ func namespaceDeletionsTableSchema() *memdb.TableSchema {
 				Name:         indexID,
 				AllowMissing: false,
 				Unique:       true,
-				Indexer: indexerSingle{
+				Indexer: indexerSingle[Query, *pbnamespace.NamespaceDeletionStatus]{
 					readIndex:  indexNamespaceFromQuery,
 					writeIndex: indexFromNamespaceDeletionStatus,
 				},
@@ -124,12 +109,7 @@ func namespaceDeletionsTableSchema() *memdb.TableSchema {
 	}
 }
 
-func indexFromNamespaceDeletionStatus(raw interface{}) ([]byte, error) {
-	ns, ok := raw.(*pbnamespace.NamespaceDeletionStatus)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for *pbnamespace.Namespace index", raw)
-	}
-
+func indexFromNamespaceDeletionStatus(ns *pbnamespace.NamespaceDeletionStatus) ([]byte, error) {
 	var b indexBuilder
 	b.String(ns.PartitionOrDefault())
 	b.String(strings.ToLower(ns.Name))

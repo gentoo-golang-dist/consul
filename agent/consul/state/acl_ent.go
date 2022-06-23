@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -19,20 +19,20 @@ const (
 )
 
 func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
-	table.Indexes[indexPolicies].Indexer = indexerMulti{
+	table.Indexes[indexPolicies].Indexer = indexerMulti[Query, *structs.ACLToken]{
 		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery),
 		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexPoliciesFromACLToken),
 	}
-	table.Indexes[indexRoles].Indexer = indexerMulti{
+	table.Indexes[indexRoles].Indexer = indexerMulti[Query, *structs.ACLToken]{
 		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery, validateNotWildcardNamespace),
 		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexRolesFromACLToken),
 	}
-	table.Indexes[indexLocality].Indexer = indexerMulti{
+	table.Indexes[indexLocality].Indexer = indexerMulti[BoolQuery, *structs.ACLToken]{
 		readIndex:       indexWithEnterpriseIndexable(indexFromBoolQuery),
 		writeIndexMulti: indexWithWildcardNamespace(indexLocalFromACLToken),
 	}
 
-	table.Indexes[indexAuthMethod].Indexer = indexerMulti{
+	table.Indexes[indexAuthMethod].Indexer = indexerMulti[AuthMethodQuery, *structs.ACLToken]{
 		readIndex:       indexWithEnterpriseIndexable(indexFromAuthMethodQuery),
 		writeIndexMulti: indexWithWildcardNamespace(indexAuthMethodFromACLToken),
 	}
@@ -41,7 +41,7 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 		Name:         indexNamespace,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer: indexerMulti{
+		Indexer: indexerMulti[enterpriseIndexable, enterpriseIndexable]{
 			readIndex:       indexWithEnterpriseIndexable(NilIndexer),
 			writeIndexMulti: indexWithWildcardNamespace(NilIndexer),
 		},
@@ -52,12 +52,12 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 	// take the namespace into account.
 }
 
-func NilIndexer(_ interface{}) ([]byte, error) {
+func NilIndexer(_ enterpriseIndexable) ([]byte, error) {
 	return nil, nil
 }
 
 func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
-	table.Indexes[indexName].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexName].Indexer = indexerSingleWithPrefix[Query, *structs.ACLPolicy, any]{
 		readIndex:   indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex:  indexWithEnterpriseIndexable(indexNameFromACLPolicy),
 		prefixIndex: prefixIndexFromQuery,
@@ -65,20 +65,20 @@ func addEnterpriseIndexTableACLPolicies(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableACLRoles(table *memdb.TableSchema) {
-	table.Indexes[indexName].Indexer = indexerSingleWithPrefix{
+	table.Indexes[indexName].Indexer = indexerSingleWithPrefix[Query, *structs.ACLRole, any]{
 		readIndex:   indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex:  indexWithEnterpriseIndexable(indexNameFromACLRole),
 		prefixIndex: prefixIndexFromQuery,
 	}
 
-	table.Indexes[indexPolicies].Indexer = indexerMulti{
+	table.Indexes[indexPolicies].Indexer = indexerMulti[Query, *structs.ACLRole]{
 		readIndex:       indexWithEnterpriseIndexable(indexFromUUIDQuery, validateNotWildcardNamespace),
 		writeIndexMulti: multiIndexWithEnterpriseIndexable(multiIndexPolicyFromACLRole),
 	}
 }
 
 func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
-	table.Indexes[indexAuthMethod].Indexer = indexerSingle{
+	table.Indexes[indexAuthMethod].Indexer = indexerSingle[Query, *structs.ACLBindingRule]{
 		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex: indexWithEnterpriseIndexable(indexAuthMethodFromACLBindingRule),
 	}
@@ -88,7 +88,7 @@ func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 		Name:         indexNamespace,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer: indexerMulti{
+		Indexer: indexerMulti[enterpriseIndexable, enterpriseIndexable]{
 			readIndex:       indexWithEnterpriseIndexable(NilIndexer),
 			writeIndexMulti: indexWithWildcardNamespace(NilIndexer),
 		},
@@ -96,7 +96,7 @@ func addEnterpriseIndexTableACLBindingRules(table *memdb.TableSchema) {
 }
 
 func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
-	table.Indexes[indexID].Indexer = indexerSingle{
+	table.Indexes[indexID].Indexer = indexerSingle[Query, *structs.ACLAuthMethod]{
 		readIndex:  indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
 		writeIndex: indexWithEnterpriseIndexable(indexNameFromACLAuthMethod),
 	}
@@ -105,7 +105,7 @@ func addEnterpriseIndexTableACLAuthMethods(table *memdb.TableSchema) {
 		Name:         indexNamespace,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer: indexerMulti{
+		Indexer: indexerMulti[enterpriseIndexable, enterpriseIndexable]{
 			readIndex:       indexWithEnterpriseIndexable(NilIndexer),
 			writeIndexMulti: indexWithWildcardNamespace(NilIndexer),
 		},
@@ -570,20 +570,15 @@ func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMet
 	return aclAuthMethodUpsertValidateEnterprise(tx, method, existing)
 }
 
-func indexAuthMethodFromACLToken(raw interface{}) ([]byte, error) {
-	p, ok := raw.(*structs.ACLToken)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for structs.ACLToken index", raw)
-	}
-
-	if p.AuthMethod == "" {
+func indexAuthMethodFromACLToken(t *structs.ACLToken) ([]byte, error) {
+	if t.AuthMethod == "" {
 		return nil, errMissingValueForIndex
 	}
 
 	var b indexBuilder
-	b.String(strings.ToLower(p.AuthMethod))
+	b.String(strings.ToLower(t.AuthMethod))
 
-	b.String(strings.ToLower(p.ACLAuthMethodEnterpriseMeta.ToEnterpriseMeta().NamespaceOrDefault()))
+	b.String(strings.ToLower(t.ACLAuthMethodEnterpriseMeta.ToEnterpriseMeta().NamespaceOrDefault()))
 
 	return b.Bytes(), nil
 }

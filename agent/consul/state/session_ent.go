@@ -20,48 +20,44 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func sessionIndexer() indexerSingleWithPrefix {
-	return indexerSingleWithPrefix{
-		readIndex:   readIndex(indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace)),
-		writeIndex:  writeIndex(indexWithEnterpriseIndexable(indexFromSession)),
-		prefixIndex: prefixIndex(prefixIndexFromQuery),
+func sessionIndexer() indexerSingleWithPrefix[Query, *structs.Session, any] {
+	return indexerSingleWithPrefix[Query, *structs.Session, any]{
+		readIndex:   indexWithEnterpriseIndexable(indexFromQuery, validateNotWildcardNamespace),
+		writeIndex:  indexWithEnterpriseIndexable(indexFromSession),
+		prefixIndex: prefixIndexFromQuery,
 	}
 }
 
-func nodeSessionsIndexer() indexerMulti {
-	return indexerMulti{
-		readIndex:       readIndex(indexWithEnterpriseIndexable(indexFromIDValueLowerCase)),
-		writeIndexMulti: writeIndexMulti(indexWithWildcardNamespace(indexNodeFromSession)),
+func nodeSessionsIndexer() indexerMulti[singleValueID, *structs.Session] {
+	return indexerMulti[singleValueID, *structs.Session]{
+		readIndex:       indexWithEnterpriseIndexable(indexFromIDValueLowerCase),
+		writeIndexMulti: indexWithWildcardNamespace(indexNodeFromSession),
 	}
 }
 
-func nodeChecksIndexer() indexerSingle {
-	return indexerSingle{
+func nodeChecksIndexer() indexerSingle[multiValueID, *sessionCheck] {
+	return indexerSingle[multiValueID, *sessionCheck]{
 		readIndex:  indexWithPartition(indexFromMultiValueID),
 		writeIndex: indexWithPartition(indexFromNodeCheckID),
 	}
 }
 
-func idCheckIndexer() indexerSingle {
-	return indexerSingle{
+func idCheckIndexer() indexerSingle[*sessionCheck, *sessionCheck] {
+	return indexerSingle[*sessionCheck, *sessionCheck]{
 		readIndex:  indexWithPartition(indexFromNodeCheckIDSession),
 		writeIndex: indexWithPartition(indexFromNodeCheckIDSession),
 	}
 }
 
-func sessionCheckIndexer() indexerSingle {
-	return indexerSingle{
+func sessionCheckIndexer() indexerSingle[Query, *sessionCheck] {
+	return indexerSingle[Query, *sessionCheck]{
 		readIndex:  indexFromQuery,
 		writeIndex: indexSessionCheckFromSession,
 	}
 }
 
 // indexFromNodeCheckID creates an index key from a sessionCheck structure
-func indexFromNodeCheckID(raw interface{}) ([]byte, error) {
-	e, ok := raw.(*sessionCheck)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T, does not implement *structs.Session", raw)
-	}
+func indexFromNodeCheckID(e *sessionCheck) ([]byte, error) {
 	// this is a special use case, we need to use the checkID enterprise meta to build the index.
 
 	var b indexBuilder

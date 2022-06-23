@@ -14,11 +14,11 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 )
 
-func kvsIndexer() indexerSingleWithPrefix {
-	return indexerSingleWithPrefix{
-		readIndex:   readIndex(indexWithEnterpriseIndexable(indexFromIDValue)),
-		writeIndex:  writeIndex(indexWithEnterpriseIndexable(indexFromIDValue)),
-		prefixIndex: prefixIndex(prefixIndexForIDValue),
+func kvsIndexer() indexerSingleWithPrefix[singleValueID, singleValueID, any] {
+	return indexerSingleWithPrefix[singleValueID, singleValueID, any]{
+		readIndex:   indexWithEnterpriseIndexable(indexFromIDValue),
+		writeIndex:  indexWithEnterpriseIndexable(indexFromIDValue),
+		prefixIndex: prefixIndexForIDValue,
 	}
 }
 
@@ -29,7 +29,7 @@ func prefixIndexForIDValue(arg interface{}) ([]byte, error) {
 	case string:
 		return []byte(v), nil
 	case singleValueID:
-		return indexWithEnterpriseIndexable(func(i interface{}) ([]byte, error) {
+		return indexWithEnterpriseIndexable(func(i enterpriseIndexable) ([]byte, error) {
 			var b indexBuilder
 			if v.IDValue() != "" {
 				// Omit null terminator, because we want to prefix match keys
@@ -37,7 +37,7 @@ func prefixIndexForIDValue(arg interface{}) ([]byte, error) {
 			}
 			prefix := bytes.Trim(b.Bytes(), "\x00")
 			return prefix, nil
-		})(arg)
+		})(v)
 	}
 	return nil, fmt.Errorf("unexpected type %T for singleValueID prefix index", arg)
 }

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
@@ -39,7 +39,7 @@ func indexFromConfigEntryKindOnly(raw interface{}) ([]byte, error) {
 }
 
 func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
-	schema.Indexes[indexID].Indexer = indexerSingleWithPrefix{
+	schema.Indexes[indexID].Indexer = indexerSingleWithPrefix[any, structs.ConfigEntry, any]{
 		readIndex:   indexFromConfigEntryKindName,
 		writeIndex:  indexFromConfigEntryEnterprise,
 		prefixIndex: indexFromConfigEntryKindName,
@@ -49,7 +49,7 @@ func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 		Name:         indexKind,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer: indexerMulti{
+		Indexer: indexerMulti[ConfigEntryKindQuery, configEntryIndexable]{
 			readIndex:       indexFromConfigEntryKindQueryEnterprise,
 			writeIndexMulti: indexWithWildcardNamespace(indexKindFromConfigEntry),
 		},
@@ -58,7 +58,7 @@ func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 		Name:         indexKindOnly,
 		AllowMissing: false,
 		Unique:       false,
-		Indexer: indexerSingle{
+		Indexer: indexerSingle[any, any]{
 			readIndex:  indexFromConfigEntryKindOnly,
 			writeIndex: indexFromConfigEntryKindOnly,
 		},
@@ -112,19 +112,14 @@ func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
 // indexFromConfigEntryEnterprise is an enterprise version of
 // indexFromConfigEntry which adds special handling for the
 // ProxyDefaults config entry, it can only exist in the default namespace.
-func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
-	c, ok := raw.(structs.ConfigEntry)
-	if !ok {
-		return nil, fmt.Errorf("type must be structs.ConfigEntry: %T", raw)
-	}
-
+func indexFromConfigEntryEnterprise(c structs.ConfigEntry) ([]byte, error) {
 	if c.GetName() == "" || c.GetKind() == "" {
 		return nil, errMissingValueForIndex
 	}
 
 	ei, ok := c.(enterpriseIndexable)
 	if !ok {
-		return nil, fmt.Errorf("type must be enterpriseIndexable: %T", raw)
+		return nil, fmt.Errorf("type must be enterpriseIndexable: %T", c)
 	}
 
 	if (c.GetKind() == structs.ProxyDefaults ||
@@ -145,12 +140,7 @@ func indexFromConfigEntryEnterprise(raw interface{}) ([]byte, error) {
 // indexFromConfigEntryKindQueryEnterprise is an enterprise version of
 // indexFromConfigEntryKindQuery which adds special handling for the
 // ProxyDefaults config entry, it can only exist in the default namespace.
-func indexFromConfigEntryKindQueryEnterprise(raw interface{}) ([]byte, error) {
-	q, ok := raw.(ConfigEntryKindQuery)
-	if !ok {
-		return nil, fmt.Errorf("type must be ConfigEntryKindQuery: %T", raw)
-	}
-
+func indexFromConfigEntryKindQueryEnterprise(q ConfigEntryKindQuery) ([]byte, error) {
 	var b indexBuilder
 	b.String(q.PartitionOrDefault())
 	ns := q.NamespaceOrDefault()

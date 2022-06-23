@@ -11,10 +11,9 @@ import (
 	"github.com/hashicorp/consul/proto/pbpeering"
 )
 
-func indexPeeringFromQuery(raw interface{}) ([]byte, error) {
-	q, ok := raw.(Query)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for Query index", raw)
+func indexPeeringFromQuery(q Query) ([]byte, error) {
+	if q.Value == "" {
+		return nil, errMissingValueForIndex
 	}
 
 	var b indexBuilder
@@ -23,12 +22,7 @@ func indexPeeringFromQuery(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func indexFromPeering(raw interface{}) ([]byte, error) {
-	p, ok := raw.(*pbpeering.Peering)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for pbpeering.Peering index", raw)
-	}
-
+func indexFromPeering(p *pbpeering.Peering) ([]byte, error) {
 	if p.Name == "" {
 		return nil, errMissingValueForIndex
 	}
@@ -39,12 +33,7 @@ func indexFromPeering(raw interface{}) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func indexFromPeeringTrustBundle(raw interface{}) ([]byte, error) {
-	ptb, ok := raw.(*pbpeering.PeeringTrustBundle)
-	if !ok {
-		return nil, fmt.Errorf("unexpected type %T for pbpeering.PeeringTrustBundle index", raw)
-	}
-
+func indexFromPeeringTrustBundle(ptb *pbpeering.PeeringTrustBundle) ([]byte, error) {
 	if ptb.PeerName == "" {
 		return nil, errMissingValueForIndex
 	}
