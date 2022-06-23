@@ -137,6 +137,10 @@ func serviceIndexName(name string, entMeta *acl.EnterpriseMeta, peerName string)
 	return partitionedPeeredNamespacedIndexEntryName(fmt.Sprintf("service.%s", name), entMeta, peerName)
 }
 
+func nodeIndexName(name string, entMeta *acl.EnterpriseMeta, peerName string) string {
+	return partitionedAndPeeredIndexEntryName(fmt.Sprintf("node.%s", name), entMeta.PartitionOrDefault(), peerName)
+}
+
 // TODO(peering_indexes): remove in favor of direct calls to *IndexEntryName
 func serviceKindIndexName(kind structs.ServiceKind, entMeta *acl.EnterpriseMeta, peerName string) string {
 	base := "service_kind." + kind.Normalized()
@@ -150,7 +154,7 @@ func serviceKindIndexName(kind structs.ServiceKind, entMeta *acl.EnterpriseMeta,
 func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
 	ap := entMeta.PartitionOrDefault()
 
-	// overall nodes index
+	// update the overall index entry for snapshot and ListNodes RPC
 	if err := indexUpdateMaxTxn(tx, idx, tableNodes); err != nil {
 		return fmt.Errorf("failed updating index for nodes table: %w", err)
 	}
@@ -163,13 +167,22 @@ func catalogUpdateNodesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseM
 	return nil
 }
 
+// catalogUpdateNodeIndexes upserts the max index for a single node
+func catalogUpdateNodeIndexes(tx WriteTxn, idx uint64, nodeName string, entMeta *acl.EnterpriseMeta, peerName string) error {
+	if err := indexUpdateMaxTxn(tx, idx, nodeIndexName(nodeName, entMeta, peerName)); err != nil {
+		return fmt.Errorf("failed updating node index: %w", err)
+	}
+
+	return nil
+}
+
 // catalogUpdateServicesIndexes upserts the max index for the entire services table with varying levels
 // of granularity (no-op if `idx` is lower than what exists for that index key):
 // 	- all services
 // 	- all services in a specified partition and peer (including internal)
 // 	- all services in a specified partition, peer, and namespace
 func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
-	// overall services index
+	// update the overall index entry for snapshot
 	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
 		return fmt.Errorf("failed updating index for services table: %s", err)
 	}
@@ -217,10 +230,6 @@ func catalogUpdateServiceIndexes(tx WriteTxn, idx uint64, serviceName string, en
 }
 
 func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
-	if err := indexUpdateMaxTxn(tx, idx, indexServiceExtinction); err != nil {
-		return fmt.Errorf("failed updating missing service extinction index: %s", err)
-	}
-
 	// update the partition+peer index
 	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(indexServiceExtinction, entMeta.PartitionOrDefault(), peerName)); err != nil {
 		return fmt.Errorf("failed updating missing service extinction index: %s", err)
@@ -234,6 +243,13 @@ func catalogUpdateServiceExtinctionIndex(tx WriteTxn, idx uint64, entMeta *acl.E
 	return nil
 }
 
+func catalogUpdateNodeExtinctionIndex(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
+	if err := indexUpdateMaxTxn(tx, idx, partitionedAndPeeredIndexEntryName(indexNodeExtinction, entMeta.PartitionOrDefault(), peerName)); err != nil {
+		return fmt.Errorf("failed updating missing node extinction peered index: %w", err)
+	}
+	return nil
+}
+
 func catalogInsertNode(tx WriteTxn, node *structs.Node) error {
 	// ensure that the Partition is always non-empty within the state store
 	node.Partition = acl.PartitionOrDefault(node.Partition)
@@ -244,9 +260,11 @@ func catalogInsertNode(tx WriteTxn, node *structs.Node) error {
 	}
 
 	if err := catalogUpdateNodesIndexes(tx, node.ModifyIndex, node.GetEnterpriseMeta(), node.PeerName); err != nil {
-		return err
+		return fmt.Errorf("failed updating nodes indexes: %w", err)
 	}
-
+	if err := catalogUpdateNodeIndexes(tx, node.ModifyIndex, node.Node, node.GetEnterpriseMeta(), node.PeerName); err != nil {
+		return fmt.Errorf("failed updating node indexes: %w", err)
+	}
 	// Update the node's service indexes as the node information is included
 	// in health queries and we would otherwise miss node updates in some cases
 	// for those queries.
@@ -267,21 +285,38 @@ func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 	}
 
 	if err := catalogUpdateServicesIndexes(tx, svc.ModifyIndex, &svc.EnterpriseMeta, svc.PeerName); err != nil {
-		return err
+		return fmt.Errorf("failed updating services indexes: %w", err)
 	}
 
 	if err := catalogUpdateServiceIndexes(tx, svc.ModifyIndex, svc.ServiceName, &svc.EnterpriseMeta, svc.PeerName); err != nil {
-		return err
+		return fmt.Errorf("failed updating service indexes: %w", err)
 	}
 
 	if err := catalogUpdateServiceKindIndexes(tx, svc.ModifyIndex, svc.ServiceKind, &svc.EnterpriseMeta, svc.PeerName); err != nil {
-		return err
+		return fmt.Errorf("failed updating service-kind indexes: %w", err)
 	}
+
+	// Update the node indexes as the service information is included in node catalog queries.
+	if err := catalogUpdateNodesIndexes(tx, svc.ModifyIndex, &svc.EnterpriseMeta, svc.PeerName); err != nil {
+		return fmt.Errorf("failed updating nodes indexes: %w", err)
+	}
+	if err := catalogUpdateNodeIndexes(tx, svc.ModifyIndex, svc.Node, &svc.EnterpriseMeta, svc.PeerName); err != nil {
+		return fmt.Errorf("failed updating node indexes: %w", err)
+	}
+
 	return nil
 }
 
 func catalogNodesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
 	return maxIndexTxn(tx, partitionedAndPeeredIndexEntryName(tableNodes, entMeta.PartitionOrDefault(), peerName))
+}
+
+func catalogNodeMaxIndex(tx ReadTxn, nodeName string, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
+	return maxIndexTxn(tx, nodeIndexName(nodeName, entMeta, peerName))
+}
+
+func catalogNodeLastExtinctionIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
+	return maxIndexTxn(tx, partitionedAndPeeredIndexEntryName(indexNodeExtinction, entMeta.PartitionOrDefault(), peerName))
 }
 
 func catalogServicesMaxIndex(tx ReadTxn, entMeta *acl.EnterpriseMeta, peerName string) uint64 {
@@ -387,7 +422,7 @@ func catalogMaxIndexWatch(tx ReadTxn, ws memdb.WatchSet, entMeta *acl.Enterprise
 }
 
 func catalogUpdateCheckIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
-	// update the universal index entry
+	// update the overall index entry for snapshot
 	if err := indexUpdateMaxTxn(tx, idx, tableChecks); err != nil {
 		return fmt.Errorf("failed updating index for checks table: %w", err)
 	}

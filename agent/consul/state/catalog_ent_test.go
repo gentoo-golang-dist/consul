@@ -2161,6 +2161,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			// partition+peering specific
 			"kind_service_names.partition.default:typical":         9,
 			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:node.node1":           9,
 			"partition.default:peer.internal:services":             9,
 			"partition.default:peer.internal:service_kind.typical": 9,
 
@@ -2219,6 +2220,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			// partition+peering
 			"kind_service_names.partition.gamma:typical":         9,
 			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:node.node1":           9,
 			"partition.gamma:peer.internal:services":             9,
 			"partition.gamma:peer.internal:service_kind.typical": 9,
 
@@ -2470,6 +2472,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.partition.default:typical":         9,
 			"partition.default:peer.internal:checks":               10,
 			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:node.node1":           9,
 			"partition.default:peer.internal:services":             9,
 			"partition.default:peer.internal:service_kind.typical": 10,
 
@@ -2521,6 +2524,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.partition.default:typical":         9,
 			"partition.default:peer.internal:checks":               10,
 			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:node.node1":           9,
 			"partition.default:peer.internal:service_kind.typical": 10,
 			"partition.default:peer.internal:services":             9,
 
@@ -2598,6 +2602,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.partition.gamma:typical":         9,
 			"partition.gamma:peer.internal:checks":               10,
 			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:node.node1":           9,
 			"partition.gamma:peer.internal:services":             9,
 			"partition.gamma:peer.internal:service_kind.typical": 10,
 
@@ -2651,6 +2656,7 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.partition.gamma:typical":         9,
 			"partition.gamma:peer.internal:checks":               10,
 			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:node.node1":           9,
 			"partition.gamma:peer.internal:services":             9,
 			"partition.gamma:peer.internal:service_kind.typical": 10,
 
@@ -2713,6 +2719,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			// Partition+peering specific
 			"kind_service_names.partition.default:typical":         9,
 			"partition.default:peer.internal:nodes":                9,
+			"partition.default:peer.internal:node.node1":           9,
 			"partition.default:peer.internal:service_kind.typical": 9,
 			"partition.default:peer.internal:services":             9,
 
@@ -2742,12 +2749,12 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"checks":                     20,
 			"services":                   20,
 			"kind_service_names.typical": 20,
-			"service_last_extinction":    20,
 
 			// partition+peered
 			"kind_service_names.partition.default:typical":            20,
 			"partition.default:peer.internal:checks":                  20,
 			"partition.default:peer.internal:nodes":                   20,
+			"partition.default:peer.internal:node_last_extinction":    20,
 			"partition.default:peer.internal:services":                20,
 			"partition.default:peer.internal:service_kind.typical":    20,
 			"partition.default:peer.internal:service_last_extinction": 20,
@@ -2807,6 +2814,7 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			// partitioned+peered
 			"kind_service_names.partition.gamma:typical":         9,
 			"partition.gamma:peer.internal:nodes":                9,
+			"partition.gamma:peer.internal:node.node1":           9,
 			"partition.gamma:peer.internal:services":             9,
 			"partition.gamma:peer.internal:service_kind.typical": 9,
 
@@ -2837,12 +2845,12 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"nodes":                      20,
 			"services":                   20,
 			"kind_service_names.typical": 20,
-			"service_last_extinction":    20,
 
 			// partitioned+peered
 			"kind_service_names.partition.gamma:typical":            20,
 			"partition.gamma:peer.internal:checks":                  20,
 			"partition.gamma:peer.internal:nodes":                   20,
+			"partition.gamma:peer.internal:node_last_extinction":    20,
 			"partition.gamma:peer.internal:services":                20,
 			"partition.gamma:peer.internal:namespace.foo:services":  20,
 			"partition.gamma:peer.internal:service_kind.typical":    20,
@@ -3152,6 +3160,7 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 		// partitioned+peered
 		partitionPrefix + peeringPrefix + "checks":               9,
 		partitionPrefix + peeringPrefix + "nodes":                9,
+		partitionPrefix + peeringPrefix + "node.node1":           9,
 		partitionPrefix + peeringPrefix + "services":             9,
 		partitionPrefix + peeringPrefix + "service_kind.typical": 9,
 
@@ -3211,13 +3220,13 @@ func testStateStore_Enterprise_Catalog_DeleteService(t *testing.T, partition str
 	// all of these indexes should have been set
 	assertMaxIndexes(t, tx, map[string]uint64{
 		"checks":                     20,
-		"nodes":                      9,
+		"nodes":                      20,
 		"services":                   20,
 		"kind_service_names.typical": 20,
-		"service_last_extinction":    20,
 
 		partitionPrefix + peeringPrefix + "checks":                  20,
-		partitionPrefix + peeringPrefix + "nodes":                   9,
+		partitionPrefix + peeringPrefix + "nodes":                   20,
+		partitionPrefix + peeringPrefix + "node.node1":              20,
 		partitionPrefix + peeringPrefix + "services":                20,
 		partitionPrefix + peeringPrefix + "service_kind.typical":    20,
 		partitionPrefix + peeringPrefix + "service_last_extinction": 20,
@@ -3330,6 +3339,7 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 
 		// partitioned+peered
 		partitionPrefix + peeringPrefix + "nodes":                9,
+		partitionPrefix + peeringPrefix + "node.node1":           9,
 		partitionPrefix + peeringPrefix + "services":             9,
 		partitionPrefix + peeringPrefix + "checks":               9,
 		partitionPrefix + peeringPrefix + "service_kind.typical": 9,
@@ -3395,12 +3405,13 @@ func testStateStore_Enterprise_Catalog_DeleteCheck(t *testing.T, partition strin
 	// all of these indexes should have been set
 	assertMaxIndexes(t, tx, map[string]uint64{
 		"checks":                     20,
-		"nodes":                      9,
+		"nodes":                      10,
 		"services":                   10,
 		"kind_service_names.typical": 10,
 
 		// partitioned+peered
-		partitionPrefix + peeringPrefix + "nodes":                9,
+		partitionPrefix + peeringPrefix + "nodes":                10,
+		partitionPrefix + peeringPrefix + "node.node1":           10,
 		partitionPrefix + peeringPrefix + "services":             10,
 		partitionPrefix + peeringPrefix + "service_kind.typical": 20,
 
