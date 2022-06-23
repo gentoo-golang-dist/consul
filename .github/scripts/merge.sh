@@ -63,9 +63,8 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git checkout -b "${OSS_LOCAL_BRANCH}"
     git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
     hub pull-request --draft -b "${BASE_BRANCH}" -h "${OSS_LOCAL_BRANCH}" -a "${ACTOR}"  --no-edit \
-       -m "[${BASE_BRANCH}] OSS to ENT merge of (${SHA::7})" \
-       -m " !!!!!! DO NOT MERGE !!!!!! " \
-       -m "${BASE_BRANCH} upstream merge of (${SHA::7})" \
+       -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
+       -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})" \
        -m "Merge failed, Please fix the conflicts using github UI or using the following commands:" \
        -m "\`\`\`bash" \
        -m "git checkout ${BASE_BRANCH}" \
@@ -85,7 +84,7 @@ if (git diff ${BRANCH} --exit-code > /dev/null); then
   exit 0
 fi
 git push origin "${git_merge_branch}"
-#TODO: Auto merge need to be added
 hub pull-request   -b "${BASE_BRANCH}" -h "${MERGE_BRANCH}" -a ${ACTOR} \
-   --no-edit   -m "[${BASE_BRANCH}] OSS to ENT merge of (${SHA::7})" \
-   -m "${BASE_BRANCH} upstream merge of (${SHA::7})"  -m " !!!!!! DO NOT MERGE !!!!!! "  --labels "oss-merge"
+   --no-edit   -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
+   -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})"  --labels "oss-merge"
+gh pr merge --auto --merge
