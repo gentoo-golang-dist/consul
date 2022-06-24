@@ -5,15 +5,18 @@ package upgrade
 
 import (
 	"context"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
-	libcluster "github.com/hashicorp/consul/integration/consul-container/libs/cluster"
-	"github.com/hashicorp/consul/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+
+	libcluster "github.com/hashicorp/consul/integration/consul-container/libs/cluster"
+	"github.com/hashicorp/consul/integration/consul-container/libs/node"
+	"github.com/hashicorp/consul/integration/consul-container/libs/utils"
 )
 
 // Test partition crud using Current Clients and Latest GA Servers
@@ -127,15 +130,23 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		numClients = 2
 	)
 
-	Cluster := serversCluster(t, numServers, *utils.LatestImage)
-	Clients := clientsCreate(t, numClients, *utils.LatestImage, Cluster.EncryptKey)
+	var (
+		Cluster *libcluster.Cluster
+		Clients []node.Node
 
-	require.NoError(t, Cluster.AddNodes(Clients))
+		client *api.Client
+	)
+	testutil.RunStep(t, "Create initial cluster", func(t *testing.T) {
+		Cluster = serversCluster(t, numServers, *utils.LatestImage)
+		Clients = clientsCreate(t, numClients, *utils.LatestImage, Cluster.EncryptKey)
 
-	client := Clients[0].GetClient()
+		require.NoError(t, Cluster.AddNodes(Clients))
 
-	libcluster.WaitForLeader(t, Cluster, client)
-	libcluster.WaitForMembers(t, client, 5)
+		client = Clients[0].GetClient()
+
+		libcluster.WaitForLeader(t, Cluster, client)
+		libcluster.WaitForMembers(t, client, 5)
+	})
 
 	testutil.RunStep(t, "Create "+tenancyName, func(t *testing.T) {
 		createFn(t, client)
@@ -143,8 +154,12 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 	ctx := context.Background()
 
-	snapshot, _, err := client.Snapshot().Save(nil)
-	require.NoError(t, err)
+	var snapshot io.ReadCloser
+	testutil.RunStep(t, "Save snapshot", func(t *testing.T) {
+		var err error
+		snapshot, _, err = client.Snapshot().Save(nil)
+		require.NoError(t, err)
+	})
 
 	testutil.RunStep(t, "Check "+tenancyName+" after upgrade", func(t *testing.T) {
 		// Upgrade nodes
@@ -194,9 +209,11 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 	})
 
 	// Terminate the cluster for the snapshot test
-	require.NoError(t, Cluster.Terminate())
+	testutil.RunStep(t, "Terminate the cluster", func(t *testing.T) {
+		require.NoError(t, Cluster.Terminate())
+	})
 
-	testutil.RunStep(t, "Snapshot restore", func(t *testing.T) {
+	testutil.RunStep(t, "Restore saved snapshot", func(t *testing.T) {
 		const (
 			numServers = 3
 			numClients = 2
