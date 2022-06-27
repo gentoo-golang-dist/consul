@@ -337,46 +337,11 @@ func (s *ResourceGenerator) clustersFromSnapshotMeshGateway(cfgSnap *proxycfg.Co
 	clusters = append(clusters, c...)
 
 	// Generate per-target clusters for all exported discovery chains.
-	//
-	// NOTE: Despite the mesh gateway already having one cluster per service
-	// (and subset) in the local datacenter we cannot reliably use those to
-	// send inbound peered traffic targeting a discovery chain.
-	//
-	// For starters, none of those add TLS so they'd be unusable for http-like
-	// L7 protocols.
-	//
-	// Additionally, those other clusters are all thin wrappers around simple
-	// catalog resolutions and are largely not impacted by various
-	// customizations related to a service-resolver, such as configuring the
-	// failover section.
-	//
-	// Instead we create brand new clusters solely to accept incoming peered
-	// traffic and give them a unique cluster prefix name to avoid collisions
-	// to keep the two use cases separate.
-	//
-	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
-	// so that the sets of endpoints generated matches the sets of clusters.
-	createdExportedClusters := make(map[string]struct{}) // key=clusterName
-	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
-		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
-
-		exportClusters, err := s.makeExportedUpstreamClustersForDiscoveryChain(
-			svc,
-			chain,
-			cfgSnap,
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		for _, cluster := range exportClusters {
-			if _, ok := createdExportedClusters[cluster.Name]; ok {
-				continue
-			}
-			createdExportedClusters[cluster.Name] = struct{}{}
-			clusters = append(clusters, cluster)
-		}
+	c, err = s.makeExportedUpstreamClustersForMeshGateway(cfgSnap)
+	if err != nil {
+		return nil, err
 	}
+	clusters = append(clusters, c...)
 
 	return clusters, nil
 }
@@ -1086,6 +1051,52 @@ func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
 	}
 
 	return out, nil
+}
+
+func (s *ResourceGenerator) makeExportedUpstreamClustersForMeshGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+	// NOTE: Despite the mesh gateway already having one cluster per service
+	// (and subset) in the local datacenter we cannot reliably use those to
+	// send inbound peered traffic targeting a discovery chain.
+	//
+	// For starters, none of those add TLS so they'd be unusable for http-like
+	// L7 protocols.
+	//
+	// Additionally, those other clusters are all thin wrappers around simple
+	// catalog resolutions and are largely not impacted by various
+	// customizations related to a service-resolver, such as configuring the
+	// failover section.
+	//
+	// Instead we create brand new clusters solely to accept incoming peered
+	// traffic and give them a unique cluster prefix name to avoid collisions
+	// to keep the two use cases separate.
+	//
+	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
+	// so that the sets of endpoints generated matches the sets of clusters.
+	var clusters []proto.Message
+
+	createdExportedClusters := make(map[string]struct{}) // key=clusterName
+	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
+		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
+
+		exportClusters, err := s.makeExportedUpstreamClustersForDiscoveryChain(
+			svc,
+			chain,
+			cfgSnap,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, cluster := range exportClusters {
+			if _, ok := createdExportedClusters[cluster.Name]; ok {
+				continue
+			}
+			createdExportedClusters[cluster.Name] = struct{}{}
+			clusters = append(clusters, cluster)
+		}
+	}
+
+	return clusters, nil
 }
 
 func (s *ResourceGenerator) makeExportedUpstreamClustersForDiscoveryChain(

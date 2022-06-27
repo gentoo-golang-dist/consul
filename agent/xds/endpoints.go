@@ -257,73 +257,15 @@ func (s *ResourceGenerator) endpointsFromSnapshotMeshGateway(cfgSnap *proxycfg.C
 		})
 	}
 
-	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in clusters.go
-	// so that the sets of endpoints generated matches the sets of clusters.
-	populatedExportedClusters := make(map[string]struct{}) // key=clusterName
-	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
-		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
-
-		chainEndpoints := make(map[string]structs.CheckServiceNodes)
-		for _, target := range chain.Targets {
-			if cfgSnap.Locality.Matches(target.Datacenter, target.Partition) {
-				// served locally
-				targetSvc := target.ServiceName()
-
-				endpoints, ok := cfgSnap.MeshGateway.ServiceGroups[targetSvc]
-				if !ok {
-					continue // ignore; not ready
-				}
-
-				if target.ServiceSubset == "" {
-					chainEndpoints[target.ID] = endpoints
-				} else {
-					resolver, ok := cfgSnap.MeshGateway.ServiceResolvers[targetSvc]
-					if !ok {
-						continue // ignore; not ready
-					}
-					subset, ok := resolver.Subsets[target.ServiceSubset]
-					if !ok {
-						continue // ignore; not ready
-					}
-
-					subsetEndpoints, err := s.filterSubsetEndpoints(&subset, endpoints)
-					if err != nil {
-						return nil, err
-					}
-					chainEndpoints[target.ID] = subsetEndpoints
-				}
-			} else {
-				// serve remotely
-				gk := proxycfg.GatewayKey{
-					Datacenter: target.Datacenter,
-					Partition:  target.Partition,
-				}
-				// TODO(peering): handle hostname endpoints logic
-				chainEndpoints[target.ID] = cfgSnap.GetMeshGatewayEndpoints(gk)
-			}
-		}
-
-		clusterEndpoints, err := s.endpointsFromExportedDiscoveryChainForMeshGateway(
-			svc,
-			chain,
-			chainEndpoints,
-			endpointsPerRemoteGateway,
-			cfgSnap,
-		)
-		if err != nil {
-			return nil, err
-		}
-		for _, endpoints := range clusterEndpoints {
-			if _, ok := populatedExportedClusters[endpoints.ClusterName]; ok {
-				continue
-			}
-			populatedExportedClusters[endpoints.ClusterName] = struct{}{}
-			resources = append(resources, endpoints)
-		}
-	}
-
 	// Generate the endpoints for each service and its subsets
 	e, err := s.endpointsFromServicesAndResolvers(cfgSnap, cfgSnap.MeshGateway.ServiceGroups, cfgSnap.MeshGateway.ServiceResolvers)
+	if err != nil {
+		return nil, err
+	}
+	resources = append(resources, e...)
+
+	// Generate the endpoints for exported discovery chain targets.
+	e, err = s.makeExportedUpstreamEndpointsForMeshGateway(cfgSnap, endpointsPerRemoteGateway)
 	if err != nil {
 		return nil, err
 	}
@@ -553,6 +495,79 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 	}
 
 	return resources
+}
+
+func (s *ResourceGenerator) makeExportedUpstreamEndpointsForMeshGateway(
+	cfgSnap *proxycfg.ConfigSnapshot,
+	endpointsPerRemoteGateway map[string]structs.CheckServiceNodes,
+) ([]proto.Message, error) {
+	var resources []proto.Message
+
+	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in clusters.go
+	// so that the sets of endpoints generated matches the sets of clusters.
+	populatedExportedClusters := make(map[string]struct{}) // key=clusterName
+	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
+		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
+
+		chainEndpoints := make(map[string]structs.CheckServiceNodes)
+		for _, target := range chain.Targets {
+			if cfgSnap.Locality.Matches(target.Datacenter, target.Partition) {
+				// served locally
+				targetSvc := target.ServiceName()
+
+				endpoints, ok := cfgSnap.MeshGateway.ServiceGroups[targetSvc]
+				if !ok {
+					continue // ignore; not ready
+				}
+
+				if target.ServiceSubset == "" {
+					chainEndpoints[target.ID] = endpoints
+				} else {
+					resolver, ok := cfgSnap.MeshGateway.ServiceResolvers[targetSvc]
+					if !ok {
+						continue // ignore; not ready
+					}
+					subset, ok := resolver.Subsets[target.ServiceSubset]
+					if !ok {
+						continue // ignore; not ready
+					}
+
+					subsetEndpoints, err := s.filterSubsetEndpoints(&subset, endpoints)
+					if err != nil {
+						return nil, err
+					}
+					chainEndpoints[target.ID] = subsetEndpoints
+				}
+			} else {
+				// serve remotely
+				gk := proxycfg.GatewayKey{
+					Datacenter: target.Datacenter,
+					Partition:  target.Partition,
+				}
+				// TODO(peering): handle hostname endpoints logic
+				chainEndpoints[target.ID] = cfgSnap.GetMeshGatewayEndpoints(gk)
+			}
+		}
+
+		clusterEndpoints, err := s.endpointsFromExportedDiscoveryChainForMeshGateway(
+			svc,
+			chain,
+			chainEndpoints,
+			endpointsPerRemoteGateway,
+			cfgSnap,
+		)
+		if err != nil {
+			return nil, err
+		}
+		for _, endpoints := range clusterEndpoints {
+			if _, ok := populatedExportedClusters[endpoints.ClusterName]; ok {
+				continue
+			}
+			populatedExportedClusters[endpoints.ClusterName] = struct{}{}
+			resources = append(resources, endpoints)
+		}
+	}
+	return resources, nil
 }
 
 func (s *ResourceGenerator) endpointsFromExportedDiscoveryChainForMeshGateway(
