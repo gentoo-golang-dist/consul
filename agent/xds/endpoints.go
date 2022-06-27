@@ -390,13 +390,13 @@ func makePipeEndpoint(path string) *envoy_endpoint_v3.LbEndpoint {
 }
 
 func (s *ResourceGenerator) endpointsFromDiscoveryChain(
-	uid proxycfg.UpstreamID, // proxycfg.NewUpstreamIDFromServiceName(exportedSvc)
+	uid proxycfg.UpstreamID,
 	chain *structs.CompiledDiscoveryChain,
-	gatewayKey proxycfg.GatewayKey, // cfgSnap.Locality
+	gatewayKey proxycfg.GatewayKey,
 	upstreamConfigMap map[string]interface{},
 	upstreamEndpoints map[string]structs.CheckServiceNodes,
 	gatewayEndpoints map[string]structs.CheckServiceNodes,
-	forMeshGateway bool, // true
+	forMeshGateway bool,
 ) ([]proto.Message, error) {
 	if chain == nil {
 		if forMeshGateway {
