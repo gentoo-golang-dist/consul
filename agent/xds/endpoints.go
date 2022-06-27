@@ -480,13 +480,15 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 			continue // skip the cluster if we're still populating the snapshot
 		}
 
-		var endpointGroups []loadAssignmentEndpointGroup
+		var numFailoverTargets int
+		if failover != nil {
+			numFailoverTargets = len(failover.Targets)
+		}
+
+		endpointGroups := make([]loadAssignmentEndpointGroup, 0, numFailoverTargets+1)
+		endpointGroups = append(endpointGroups, primaryGroup)
 
 		if failover != nil && len(failover.Targets) > 0 {
-			endpointGroups = make([]loadAssignmentEndpointGroup, 0, len(failover.Targets)+1)
-
-			endpointGroups = append(endpointGroups, primaryGroup)
-
 			for _, failTargetID := range failover.Targets {
 				failoverGroup, valid := makeLoadAssignmentEndpointGroup(
 					chain.Targets,
@@ -500,8 +502,6 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 				}
 				endpointGroups = append(endpointGroups, failoverGroup)
 			}
-		} else {
-			endpointGroups = append(endpointGroups, primaryGroup)
 		}
 
 		la := makeLoadAssignment(
