@@ -413,6 +413,26 @@ type configSnapshotMeshGateway struct {
 	PeeringTrustBundlesSet bool
 }
 
+// MeshGatewayValidExportedServices ensures that the following data is present
+// if it exists for a service before it returns that in the set of services to
+// expose.
+//
+// - peering info
+// - discovery chain
+func (c *ConfigSnapshot) MeshGatewayValidExportedServices() []structs.ServiceName {
+	out := make([]structs.ServiceName, 0, len(c.MeshGateway.ExportedServicesSlice))
+	for _, svc := range c.MeshGateway.ExportedServicesSlice {
+		if _, ok := c.MeshGateway.ExportedServicesWithPeers[svc]; !ok {
+			continue // not possible
+		}
+		if _, ok := c.MeshGateway.DiscoveryChain[svc]; !ok {
+			continue // ignore; not ready
+		}
+		out = append(out, svc)
+	}
+	return out
+}
+
 func (c *ConfigSnapshot) GetMeshGatewayEndpoints(key GatewayKey) structs.CheckServiceNodes {
 	// Mesh gateways in remote DCs are discovered in two ways:
 	//

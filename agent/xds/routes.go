@@ -135,14 +135,8 @@ func (s *ResourceGenerator) routesForMeshGateway(cfgSnap *proxycfg.ConfigSnapsho
 	}
 
 	var resources []proto.Message
-	for _, svc := range cfgSnap.MeshGateway.ExportedServicesSlice {
-		if _, ok := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]; !ok {
-			continue // not possible
-		}
-		chain, ok := cfgSnap.MeshGateway.DiscoveryChain[svc]
-		if !ok {
-			continue // ignore; not ready
-		}
+	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
+		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
 
 		if !structs.IsProtocolHTTPLike(chain.Protocol) {
 			continue

@@ -344,14 +344,8 @@ func (s *ResourceGenerator) clustersFromSnapshotMeshGateway(cfgSnap *proxycfg.Co
 	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
 	// so that the sets of endpoints generated matches the sets of clusters.
 	createdExportedClusters := make(map[string]struct{}) // key=clusterName
-	for _, svc := range cfgSnap.MeshGateway.ExportedServicesSlice {
-		if _, ok := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]; !ok {
-			continue // not possible
-		}
-		chain, ok := cfgSnap.MeshGateway.DiscoveryChain[svc]
-		if !ok {
-			continue // ignore; not ready
-		}
+	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
+		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
 
 		exportClusters, err := s.makeExportedUpstreamClustersForDiscoveryChain(
 			svc,

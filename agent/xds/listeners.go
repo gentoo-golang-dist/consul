@@ -1419,8 +1419,11 @@ func (s *ResourceGenerator) makeMeshGatewayListener(name, addr string, port int,
 	l := makePortListener(name, addr, port, envoy_core_v3.TrafficDirection_UNSPECIFIED)
 	l.ListenerFilters = []*envoy_listener_v3.ListenerFilter{tlsInspector}
 
-	for _, svc := range cfgSnap.MeshGateway.ExportedServicesSlice {
-		filterChain, err := s.makeMeshGatewayPeerFilterChain(cfgSnap, svc)
+	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
+		peerNames := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]
+		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
+
+		filterChain, err := s.makeMeshGatewayPeerFilterChain(cfgSnap, svc, peerNames, chain)
 		if err != nil {
 			return nil, err
 		} else if filterChain == nil {
@@ -1507,16 +1510,12 @@ func (s *ResourceGenerator) makeMeshGatewayListener(name, addr string, port int,
 	return l, nil
 }
 
-func (s *ResourceGenerator) makeMeshGatewayPeerFilterChain(cfgSnap *proxycfg.ConfigSnapshot, svc structs.ServiceName) (*envoy_listener_v3.FilterChain, error) {
-	peerNames, ok := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]
-	if !ok {
-		return nil, nil // not possible
-	}
-	chain, ok := cfgSnap.MeshGateway.DiscoveryChain[svc]
-	if !ok {
-		return nil, nil // ignore; not ready
-	}
-
+func (s *ResourceGenerator) makeMeshGatewayPeerFilterChain(
+	cfgSnap *proxycfg.ConfigSnapshot,
+	svc structs.ServiceName,
+	peerNames []string,
+	chain *structs.CompiledDiscoveryChain,
+) (*envoy_listener_v3.FilterChain, error) {
 	var (
 		useHTTPFilter = structs.IsProtocolHTTPLike(chain.Protocol)
 		// RDS, Envoy's Route Discovery Service, is only used for HTTP services.
