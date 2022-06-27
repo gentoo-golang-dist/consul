@@ -1299,8 +1299,6 @@ type clusterOpts struct {
 	// isRemote determines whether the cluster is in a remote DC and we should prefer a WAN address
 	isRemote bool
 
-	isExported bool
-
 	// onlyPassing determines whether endpoints that do not have a passing status should be considered unhealthy
 	onlyPassing bool
 
@@ -1326,13 +1324,8 @@ func (s *ResourceGenerator) makeGatewayCluster(snap *proxycfg.ConfigSnapshot, op
 		opts.connectTimeout = time.Duration(cfg.ConnectTimeoutMs) * time.Millisecond
 	}
 
-	clusterName := opts.name
-	if opts.isExported {
-		clusterName = meshGatewayExportedClusterNamePrefix + clusterName
-	}
-
 	cluster := &envoy_cluster_v3.Cluster{
-		Name:           clusterName,
+		Name:           opts.name,
 		ConnectTimeout: durationpb.New(opts.connectTimeout),
 
 		// Having an empty config enables outlier detection with default config.
