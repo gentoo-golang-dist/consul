@@ -53,22 +53,31 @@ func (s *ResourceGenerator) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.
 	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in clusters.go
 	// so that the sets of endpoints generated matches the sets of clusters.
 	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
-		upstreamCfg := cfgSnap.ConnectProxy.UpstreamConfig[uid]
+		upstream := cfgSnap.ConnectProxy.UpstreamConfig[uid]
 
-		explicit := upstreamCfg.HasLocalPortOrSocket()
+		explicit := upstream.HasLocalPortOrSocket()
 		if _, implicit := cfgSnap.ConnectProxy.IntentionUpstreams[uid]; !implicit && !explicit {
 			// Discovery chain is not associated with a known explicit or implicit upstream so it is skipped.
 			continue
 		}
 
-		es := s.endpointsFromDiscoveryChain(
+		var upstreamConfigMap map[string]interface{}
+		if upstream != nil {
+			upstreamConfigMap = upstream.Config
+		}
+
+		es, err := s.endpointsFromDiscoveryChain(
 			uid,
 			chain,
 			cfgSnap.Locality,
-			upstreamCfg,
+			upstreamConfigMap,
 			cfgSnap.ConnectProxy.WatchedUpstreamEndpoints[uid],
 			cfgSnap.ConnectProxy.WatchedGatewayEndpoints[uid],
+			false,
 		)
+		if err != nil {
+			return nil, err
+		}
 		resources = append(resources, es...)
 	}
 
@@ -340,14 +349,18 @@ func (s *ResourceGenerator) endpointsFromSnapshotIngressGateway(cfgSnap *proxycf
 				continue
 			}
 
-			es := s.endpointsFromDiscoveryChain(
+			es, err := s.endpointsFromDiscoveryChain(
 				uid,
 				cfgSnap.IngressGateway.DiscoveryChain[uid],
 				proxycfg.GatewayKey{Datacenter: cfgSnap.Datacenter, Partition: u.DestinationPartition},
-				&u,
+				u.Config,
 				cfgSnap.IngressGateway.WatchedUpstreamEndpoints[uid],
 				cfgSnap.IngressGateway.WatchedGatewayEndpoints[uid],
+				false,
 			)
+			if err != nil {
+				return nil, err
+			}
 			resources = append(resources, es...)
 			createdClusters[uid] = true
 		}
@@ -377,44 +390,46 @@ func makePipeEndpoint(path string) *envoy_endpoint_v3.LbEndpoint {
 }
 
 func (s *ResourceGenerator) endpointsFromDiscoveryChain(
-	uid proxycfg.UpstreamID,
+	uid proxycfg.UpstreamID, // proxycfg.NewUpstreamIDFromServiceName(exportedSvc)
 	chain *structs.CompiledDiscoveryChain,
-	gatewayKey proxycfg.GatewayKey,
-	upstream *structs.Upstream,
+	gatewayKey proxycfg.GatewayKey, // cfgSnap.Locality
+	upstreamConfigMap map[string]interface{},
 	upstreamEndpoints map[string]structs.CheckServiceNodes,
 	gatewayEndpoints map[string]structs.CheckServiceNodes,
-) []proto.Message {
+	forMeshGateway bool, // true
+) ([]proto.Message, error) {
+	if chain == nil {
+		if forMeshGateway {
+			return nil, fmt.Errorf("missing discovery chain for %s", uid)
+		}
+		return nil, nil
+	}
+
 	var resources []proto.Message
 
-	if chain == nil {
-		return resources
-	}
-
-	configMap := make(map[string]interface{})
-	if upstream != nil {
-		configMap = upstream.Config
-	}
-	cfg, err := structs.ParseUpstreamConfigNoDefaults(configMap)
-	if err != nil {
-		// Don't hard fail on a config typo, just warn. The parse func returns
-		// default config if there is an error so it's safe to continue.
-		s.Logger.Warn("failed to parse", "upstream", uid,
-			"error", err)
-	}
-
 	var escapeHatchCluster *envoy_cluster_v3.Cluster
-	if cfg.EnvoyClusterJSON != "" {
-		if chain.Default {
-			// If you haven't done anything to setup the discovery chain, then
-			// you can use the envoy_cluster_json escape hatch.
-			escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
-			if err != nil {
-				return resources
+	if !forMeshGateway {
+		cfg, err := structs.ParseUpstreamConfigNoDefaults(upstreamConfigMap)
+		if err != nil {
+			// Don't hard fail on a config typo, just warn. The parse func returns
+			// default config if there is an error so it's safe to continue.
+			s.Logger.Warn("failed to parse", "upstream", uid,
+				"error", err)
+		}
+
+		if cfg.EnvoyClusterJSON != "" {
+			if chain.Default {
+				// If you haven't done anything to setup the discovery chain, then
+				// you can use the envoy_cluster_json escape hatch.
+				escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
+				if err != nil {
+					return resources, nil
+				}
+			} else {
+				s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
+					"discovery chain", chain.ServiceName, "upstream", uid,
+					"envoy_cluster_json", chain.ServiceName)
 			}
-		} else {
-			s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
-				"discovery chain", chain.ServiceName, "upstream", uid,
-				"envoy_cluster_json", chain.ServiceName)
 		}
 	}
 
@@ -432,10 +447,13 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 		if escapeHatchCluster != nil {
 			clusterName = escapeHatchCluster.Name
 		}
+		if forMeshGateway {
+			clusterName = meshGatewayExportedClusterNamePrefix + clusterName
+		}
 		s.Logger.Debug("generating endpoints for", "cluster", clusterName)
 
 		// Determine if we have to generate the entire cluster differently.
-		failoverThroughMeshGateway := chain.WillFailoverThroughMeshGateway(node)
+		failoverThroughMeshGateway := chain.WillFailoverThroughMeshGateway(node) && !forMeshGateway
 
 		if failoverThroughMeshGateway {
 			actualTargetID := firstHealthyTarget(
@@ -494,7 +512,7 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 		resources = append(resources, la)
 	}
 
-	return resources
+	return resources, nil
 }
 
 func (s *ResourceGenerator) makeExportedUpstreamEndpointsForMeshGateway(
@@ -549,99 +567,27 @@ func (s *ResourceGenerator) makeExportedUpstreamEndpointsForMeshGateway(
 			}
 		}
 
-		clusterEndpoints, err := s.endpointsFromExportedDiscoveryChainForMeshGateway(
-			svc,
+		clusterEndpoints, err := s.endpointsFromDiscoveryChain(
+			proxycfg.NewUpstreamIDFromServiceName(svc),
 			chain,
+			cfgSnap.Locality,
+			nil,
 			chainEndpoints,
 			endpointsPerRemoteGateway,
-			cfgSnap,
+			true,
 		)
 		if err != nil {
 			return nil, err
 		}
 		for _, endpoints := range clusterEndpoints {
-			if _, ok := populatedExportedClusters[endpoints.ClusterName]; ok {
+			clusterName := getResourceName(endpoints)
+			if _, ok := populatedExportedClusters[clusterName]; ok {
 				continue
 			}
-			populatedExportedClusters[endpoints.ClusterName] = struct{}{}
+			populatedExportedClusters[clusterName] = struct{}{}
 			resources = append(resources, endpoints)
 		}
 	}
-	return resources, nil
-}
-
-func (s *ResourceGenerator) endpointsFromExportedDiscoveryChainForMeshGateway(
-	exportedSvc structs.ServiceName,
-	chain *structs.CompiledDiscoveryChain,
-	upstreamEndpoints map[string]structs.CheckServiceNodes,
-	gatewayEndpoints map[string]structs.CheckServiceNodes,
-	cfgSnap *proxycfg.ConfigSnapshot,
-) ([]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
-	if cfgSnap.Kind != structs.ServiceKindMeshGateway {
-		return nil, fmt.Errorf("invalid kind: %s", cfgSnap.Kind)
-	}
-	if chain == nil {
-		return nil, fmt.Errorf("missing discovery chain for %s", exportedSvc)
-	}
-
-	var resources []*envoy_endpoint_v3.ClusterLoadAssignment
-
-	// Find all resolver nodes.
-	for _, node := range chain.Nodes {
-		if node.Type != structs.DiscoveryGraphNodeTypeResolver {
-			continue
-		}
-		failover := node.Resolver.Failover
-		targetID := node.Resolver.Target
-
-		target := chain.Targets[targetID]
-
-		clusterName := meshGatewayExportedClusterNamePrefix + CustomizeClusterName(target.Name, chain)
-		s.Logger.Debug("generating endpoints for", "cluster", clusterName)
-
-		primaryGroup, valid := makeLoadAssignmentEndpointGroup(
-			chain.Targets,
-			upstreamEndpoints,
-			gatewayEndpoints,
-			targetID,
-			cfgSnap.Locality,
-		)
-		if !valid {
-			continue // skip the cluster if we're still populating the snapshot
-		}
-
-		var endpointGroups []loadAssignmentEndpointGroup
-
-		if failover != nil && len(failover.Targets) > 0 {
-			endpointGroups = make([]loadAssignmentEndpointGroup, 0, len(failover.Targets)+1)
-
-			endpointGroups = append(endpointGroups, primaryGroup)
-
-			for _, failTargetID := range failover.Targets {
-				failoverGroup, valid := makeLoadAssignmentEndpointGroup(
-					chain.Targets,
-					upstreamEndpoints,
-					gatewayEndpoints,
-					failTargetID,
-					cfgSnap.Locality,
-				)
-				if !valid {
-					continue // skip the failover target if we're still populating the snapshot
-				}
-				endpointGroups = append(endpointGroups, failoverGroup)
-			}
-		} else {
-			endpointGroups = append(endpointGroups, primaryGroup)
-		}
-
-		la := makeLoadAssignment(
-			clusterName,
-			endpointGroups,
-			cfgSnap.Locality,
-		)
-		resources = append(resources, la)
-	}
-
 	return resources, nil
 }
 
