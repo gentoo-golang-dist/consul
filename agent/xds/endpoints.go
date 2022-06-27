@@ -405,6 +405,10 @@ func (s *ResourceGenerator) endpointsFromDiscoveryChain(
 		return nil, nil
 	}
 
+	if upstreamConfigMap == nil {
+		upstreamConfigMap = make(map[string]interface{}) // TODO:needed?
+	}
+
 	var resources []proto.Message
 
 	var escapeHatchCluster *envoy_cluster_v3.Cluster

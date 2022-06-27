@@ -66,6 +66,9 @@
         }
       },
       "connectTimeout": "5s",
+      "circuitBreakers": {
+
+      },
       "outlierDetection": {
 
       },
@@ -121,6 +124,9 @@
         }
       },
       "connectTimeout": "5s",
+      "circuitBreakers": {
+
+      },
       "outlierDetection": {
 
       },
@@ -176,6 +182,9 @@
         }
       },
       "connectTimeout": "33s",
+      "circuitBreakers": {
+
+      },
       "outlierDetection": {
 
       },
