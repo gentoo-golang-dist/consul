@@ -525,8 +525,6 @@ func (s *ResourceGenerator) makeExportedUpstreamEndpointsForMeshGateway(
 ) ([]proto.Message, error) {
 	var resources []proto.Message
 
-	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in clusters.go
-	// so that the sets of endpoints generated matches the sets of clusters.
 	populatedExportedClusters := make(map[string]struct{}) // key=clusterName
 	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
 		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]

@@ -1106,9 +1106,6 @@ func (s *ResourceGenerator) makeExportedUpstreamClustersForMeshGateway(cfgSnap *
 	// Instead we create brand new clusters solely to accept incoming peered
 	// traffic and give them a unique cluster prefix name to avoid collisions
 	// to keep the two use cases separate.
-	//
-	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
-	// so that the sets of endpoints generated matches the sets of clusters.
 	var clusters []proto.Message
 
 	createdExportedClusters := make(map[string]struct{}) // key=clusterName
