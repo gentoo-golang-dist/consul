@@ -19,5 +19,6 @@ jobs:
           OSS_LOCAL_BRANCH:  oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
           MERGE_BRANCH: oss/merge-${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}}
           GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+          MERGE_APPROVE_TOKEN: ${{secrets.MERGE_APPROVE_TOKEN }}
           ACTOR: ${{ github.event.client_payload.git-actor }}
           SHA: ${{github.event.client_payload.git-sha}}

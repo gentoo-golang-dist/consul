@@ -87,5 +87,7 @@ git push origin "${git_merge_branch}"
 hub pull-request   -b "${BASE_BRANCH}" -h "${MERGE_BRANCH}" -a ${ACTOR} \
    --no-edit   -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
    -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})"  --labels "oss-merge"
+# use an alternative user to approve the PR as using the creator user is forbidden by github
+GITHUB_TOKEN=${MERGE_APPROVE_TOKEN}
 gh pr review --approve
 gh pr merge --auto --merge

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -1045,6 +1046,13 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 
 	var lastIdx uint64
 
+	ca := &structs.CAConfiguration{
+		Provider:  "consul",
+		ClusterID: connect.TestClusterID,
+	}
+	lastIdx++
+	require.NoError(t, s.CASetConfig(lastIdx, ca))
+
 	lastIdx++
 	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
 		ID:        peerID,
@@ -1077,10 +1085,18 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
 	}
 
+	newTarget := func(service, serviceSubset, namespace, partition, datacenter string) *structs.DiscoveryTarget {
+		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, partition, datacenter)
+		t.SNI = connect.TargetSNI(t, connect.TestTrustDomain)
+		t.Name = t.SNI
+		t.ConnectTimeout = 5 * time.Second // default
+		return t
+	}
+
 	testutil.RunStep(t, "no exported services", func(t *testing.T) {
 		expect := &structs.ExportedServiceList{}
 
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Equal(t, expect, got)
@@ -1137,13 +1153,23 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "db"),
 				},
 			},
-			ConnectProtocol: map[structs.ServiceName]string{
-				newSN("ap1", "cache", "redis"): "tcp",
-				newSN("ap1", "db", "mysql"):    "tcp",
+			DiscoChains: map[structs.ServiceName]structs.ExportedDiscoveryChainInfo{
+				newSN("ap1", "cache", "redis"): {
+					Protocol: "tcp",
+					TCPTargets: []*structs.DiscoveryTarget{
+						newTarget("redis", "", "cache", "ap1", "dc1"),
+					},
+				},
+				newSN("ap1", "db", "mysql"): {
+					Protocol: "tcp",
+					TCPTargets: []*structs.DiscoveryTarget{
+						newTarget("mysql", "", "db", "ap1", "dc1"),
+					},
+				},
 			},
 		}
 
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Equal(t, expect, got)
@@ -1228,23 +1254,19 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					EnterpriseMeta: financeMeta,
 				},
 			},
-			DiscoChains: []structs.ServiceName{
-				{
-					Name:           "resolver",
-					EnterpriseMeta: financeMeta,
+			DiscoChains: map[structs.ServiceName]structs.ExportedDiscoveryChainInfo{
+				newSN("ap1", "finance", "billing"): {
+					Protocol: "http",
 				},
-				{
-					Name:           "splitter",
-					EnterpriseMeta: financeMeta,
+				newSN("ap1", "finance", "resolver"): {
+					Protocol: "http",
 				},
-			},
-			ConnectProtocol: map[structs.ServiceName]string{
-				newSN("ap1", "finance", "billing"):  "http",
-				newSN("ap1", "finance", "resolver"): "http",
-				newSN("ap1", "finance", "splitter"): "http",
+				newSN("ap1", "finance", "splitter"): {
+					Protocol: "http",
+				},
 			},
 		}
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Equal(t, expect, got)
@@ -1280,24 +1302,22 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 				},
 				// NOTE: no payments-proxy here
 			},
-			DiscoChains: []structs.ServiceName{
-				{
-					Name:           "resolver",
-					EnterpriseMeta: financeMeta,
+			DiscoChains: map[structs.ServiceName]structs.ExportedDiscoveryChainInfo{
+				newSN("ap1", "finance", "billing"): {
+					Protocol: "http",
 				},
-				{
-					Name:           "splitter",
-					EnterpriseMeta: financeMeta,
+				newSN("ap1", "finance", "payments"): {
+					Protocol: "http",
 				},
-			},
-			ConnectProtocol: map[structs.ServiceName]string{
-				newSN("ap1", "finance", "billing"):  "http",
-				newSN("ap1", "finance", "payments"): "http",
-				newSN("ap1", "finance", "resolver"): "http",
-				newSN("ap1", "finance", "splitter"): "http",
+				newSN("ap1", "finance", "resolver"): {
+					Protocol: "http",
+				},
+				newSN("ap1", "finance", "splitter"): {
+					Protocol: "http",
+				},
 			},
 		}
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
 		require.Equal(t, lastIdx-1 /*skip payment proxy write*/, idx)
 		require.Equal(t, expect, got)
@@ -1321,83 +1341,16 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 				},
 				// NOTE: no payments-proxy here
 			},
-			DiscoChains: []structs.ServiceName{
-				{
-					Name:           "resolver",
-					EnterpriseMeta: financeMeta,
+			DiscoChains: map[structs.ServiceName]structs.ExportedDiscoveryChainInfo{
+				newSN("ap1", "finance", "payments"): {
+					Protocol: "http",
 				},
-			},
-			ConnectProtocol: map[structs.ServiceName]string{
-				newSN("ap1", "finance", "payments"): "http",
-				newSN("ap1", "finance", "resolver"): "http",
+				newSN("ap1", "finance", "resolver"): {
+					Protocol: "http",
+				},
 			},
 		}
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
-		require.NoError(t, err)
-		require.Equal(t, lastIdx, idx)
-		require.Equal(t, expect, got)
-	})
-
-	testutil.RunStep(t, "config entry with wildcard namespaces discovers across all namespaces", func(t *testing.T) {
-		lastIdx++
-		require.NoError(t, s.EnsureNode(lastIdx, &structs.Node{
-			Node: "foo", Address: "127.0.0.1", Partition: "ap1",
-		}))
-
-		// Service in different namespace to pick up
-		lastIdx++
-		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
-			ID: "web", Service: "web", Port: 6000, EnterpriseMeta: apiMeta,
-		}))
-
-		entry := &structs.ExportedServicesConfigEntry{
-			Name: "ap1",
-			Services: []structs.ExportedService{
-				{
-					Name:      structs.WildcardSpecifier,
-					Namespace: structs.WildcardSpecifier,
-					Consumers: []structs.ServiceConsumer{
-						{PeerName: "my-peering"},
-					},
-				},
-			},
-			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("ap1"),
-		}
-		ensureConfigEntry(t, entry)
-
-		require.True(t, watchFired(ws))
-		ws = memdb.NewWatchSet()
-
-		expect := &structs.ExportedServiceList{
-			Services: []structs.ServiceName{
-				{
-					Name:           "web",
-					EnterpriseMeta: apiMeta,
-				},
-				{
-					Name:           "payments",
-					EnterpriseMeta: financeMeta,
-				},
-				// NOTE: no payments-proxy here
-			},
-			DiscoChains: []structs.ServiceName{
-				{
-					Name:           "initially-ignored-splitter",
-					EnterpriseMeta: apiMeta,
-				},
-				{
-					Name:           "resolver",
-					EnterpriseMeta: financeMeta,
-				},
-			},
-			ConnectProtocol: map[structs.ServiceName]string{
-				newSN("ap1", "api", "web"):                        "http",
-				newSN("ap1", "finance", "payments"):               "http",
-				newSN("ap1", "api", "initially-ignored-splitter"): "http",
-				newSN("ap1", "finance", "resolver"):               "http",
-			},
-		}
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Equal(t, expect, got)
@@ -1407,7 +1360,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		expect := &structs.ExportedServiceList{}
 
 		require.NoError(t, s.DeleteConfigEntry(lastIdx, structs.ExportedServices, "ap1", structs.NodeEnterpriseMetaInPartition("ap1")))
-		idx, got, err := s.ExportedServicesForPeer(ws, id)
+		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
 		require.Equal(t, lastIdx, idx)
 		require.Equal(t, expect, got)
