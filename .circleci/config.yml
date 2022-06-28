@@ -12,6 +12,11 @@ parameters:
     description: "Boolean whether to run the load test workflow"
 
 references:
+  envoy-versions: &supported_envoy_versions
+    - &default_envoy_version "1.19.5"
+    - "1.20.4"
+    - "1.21.3"
+
   images:
     # When updating the Go version, remember to also update the versions in the
     # workflows section for go-test-lib jobs.
@@ -315,7 +320,7 @@ jobs:
             echo "Generated code was not updated correctly"
             exit 1
           fi
-      - run: 
+      - run:
           name: "Protobuf Lint"
           command: make proto-lint
 
@@ -964,14 +969,24 @@ jobs:
               hadolint $file || true
             done
 
-  envoy-integration-test-1_19_5: &ENVOY_TESTS
+  envoy-integration-test: &ENVOY_TESTS
     machine:
       image: *UBUNTU_CI_IMAGE
     parallelism: 4
     resource_class: medium
+    parameters:
+      envoy-version:
+        type: enum
+        enum: *supported_envoy_versions
+        default: *default_envoy_version
+      xds-target:
+        type: enum
+        enum: ["server", "client"]
+        default: "server"
     environment:
-      ENVOY_VERSION: "1.19.5"
-    steps: &ENVOY_INTEGRATION_TEST_STEPS
+      ENVOY_VERSION: << parameters.envoy-version >>
+      XDS_TARGET: << parameters.xds-target >>
+    steps:
       - *add-private-ssh-key
       - checkout
       # Get go binary from workspace
@@ -1012,21 +1027,6 @@ jobs:
           path: /tmp/jsonfile
       - run: *rerun-fails-report
       - run: *notify-slack-failure
-
-  envoy-integration-test-1_20_4:
-    <<: *ENVOY_TESTS
-    environment:
-      ENVOY_VERSION: "1.20.4"
-
-  envoy-integration-test-1_21_3:
-    <<: *ENVOY_TESTS
-    environment:
-      ENVOY_VERSION: "1.21.3"
-
-  envoy-integration-test-1_22_2:
-    <<: *ENVOY_TESTS
-    environment:
-      ENVOY_VERSION: "1.22.2"
 
   # run integration tests for the connect ca providers
   test-connect-ca-providers:
@@ -1348,26 +1348,14 @@ workflows:
           context: *consul_exec_contexts
           requires:
             - dev-build
-      - envoy-integration-test-1_19_5:
+      - envoy-integration-test:
           context: *consul_exec_contexts
           requires:
             - dev-build
-      - envoy-integration-test-1_20_4:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
-      - envoy-integration-test-1_21_3:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
-      - envoy-integration-test-1_22_2:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
-      - compatibility-integration-test:
-          context: *consul_exec_contexts
-          requires:
-            - dev-build
+          matrix:
+            parameters:
+              envoy-version: *supported_envoy_versions
+              xds-target: ["server", "client"]
       - noop
   frontend:
     unless: << pipeline.parameters.trigger-load-test >>
