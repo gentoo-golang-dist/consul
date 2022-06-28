@@ -894,9 +894,21 @@ func testIndexerTableServices() map[string]indexerTestCase {
 
 func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 	obj := ServiceVirtualIP{
-		Service: structs.ServiceName{
-			Name:           "foo",
-			EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+		Service: structs.PeeredServiceName{
+			ServiceName: structs.ServiceName{
+				Name:           "foo",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+			},
+		},
+		IP: net.ParseIP("127.0.0.1"),
+	}
+	peeredObj := ServiceVirtualIP{
+		Service: structs.PeeredServiceName{
+			Peer: "Billing",
+			ServiceName: structs.ServiceName{
+				Name:           "foo",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+			},
 		},
 		IP: net.ParseIP("127.0.0.1"),
 	}
@@ -904,15 +916,35 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 	return map[string]indexerTestCase{
 		indexID: {
 			read: indexValue{
-				source: structs.ServiceName{
-					Name:           "foo",
-					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				source: structs.PeeredServiceName{
+					ServiceName: structs.ServiceName{
+						Name:           "foo",
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+					},
 				},
-				expected: []byte("ap1/ns1/foo\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00foo\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1/ns1/foo\x00"),
+				expected: []byte("ap1\x00internal\x00ns1\x00foo\x00"),
+			},
+			extra: []indexerTestCase{
+				{
+					read: indexValue{
+						source: structs.PeeredServiceName{
+							Peer: "Billing",
+							ServiceName: structs.ServiceName{
+								Name:           "foo",
+								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+							},
+						},
+						expected: []byte("ap1\x00billing\x00ns1\x00foo\x00"),
+					},
+					write: indexValue{
+						source:   peeredObj,
+						expected: []byte("ap1\x00billing\x00ns1\x00foo\x00"),
+					},
+				},
 			},
 		},
 	}
