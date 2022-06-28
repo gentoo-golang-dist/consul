@@ -966,4 +966,3 @@ function create_peering {
   # echo "$output" >&3
   [ "$status" == 0 ]
 }
-
