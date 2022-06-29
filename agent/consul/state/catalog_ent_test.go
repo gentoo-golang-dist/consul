@@ -928,6 +928,22 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 				source:   obj,
 				expected: []byte("ap1\x00internal\x00ns1\x00foo\x00"),
 			},
+			prefix: []indexValue{
+				{
+					source: Query{
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "*"},
+					},
+					expected: []byte("ap1\x00internal\x00"),
+				},
+				{
+					source: Query{
+						Value:          "foo",
+						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+						PeerName:       "*", // test wildcard PeerName
+					},
+					expected: []byte("ap1\x00peer:"),
+				},
+			},
 			extra: []indexerTestCase{
 				{
 					read: indexValue{
@@ -938,11 +954,11 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 								EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 							},
 						},
-						expected: []byte("ap1\x00billing\x00ns1\x00foo\x00"),
+						expected: []byte("ap1\x00peer:billing\x00ns1\x00foo\x00"),
 					},
 					write: indexValue{
 						source:   peeredObj,
-						expected: []byte("ap1\x00billing\x00ns1\x00foo\x00"),
+						expected: []byte("ap1\x00peer:billing\x00ns1\x00foo\x00"),
 					},
 				},
 			},
