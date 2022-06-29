@@ -27,20 +27,37 @@ import (
 )
 
 func TestServerlessPluginFromSnapshot(t *testing.T) {
-	serviceDefaults := &structs.ServiceConfigEntry{
-		Kind:     structs.ServiceDefaults,
-		Name:     "db",
-		Protocol: "http",
-		Meta: map[string]string{
-			"serverless.consul.hashicorp.com/v1alpha1/lambda/enabled":             "true",
-			"serverless.consul.hashicorp.com/v1alpha1/lambda/arn":                 "lambda-arn",
-			"serverless.consul.hashicorp.com/v1alpha1/lambda/payload-passthrough": "true",
-			"serverless.consul.hashicorp.com/v1alpha1/lambda/region":              "us-east-1",
-		},
-		EnterpriseMeta: acl.EnterpriseMeta{
-			Partition: "zip",
-			Namespace: "bar",
-		},
+	// If opposite is true, the returned service defaults config entry will have
+	// payload-passthrough=true and invocation-mode=asynchronous.
+	// Otherwise payload-passthrough=false and invocation-mode=synchronous.
+	// This is used to test all the permutations.
+	makeServiceDefaults := func(opposite bool) *structs.ServiceConfigEntry {
+		payloadPassthrough := "true"
+		if opposite {
+			payloadPassthrough = "false"
+		}
+
+		invocationMode := "synchronous"
+		if opposite {
+			invocationMode = "asynchronous"
+		}
+
+		return &structs.ServiceConfigEntry{
+			Kind:     structs.ServiceDefaults,
+			Name:     "db",
+			Protocol: "http",
+			Meta: map[string]string{
+				"serverless.consul.hashicorp.com/v1alpha1/lambda/enabled":             "true",
+				"serverless.consul.hashicorp.com/v1alpha1/lambda/arn":                 "lambda-arn",
+				"serverless.consul.hashicorp.com/v1alpha1/lambda/payload-passthrough": payloadPassthrough,
+				"serverless.consul.hashicorp.com/v1alpha1/lambda/invocation-mode":     invocationMode,
+				"serverless.consul.hashicorp.com/v1alpha1/lambda/region":              "us-east-1",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "zip",
+				Namespace: "bar",
+			},
+		}
 	}
 	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
 		DestinationName:      "db",
@@ -48,7 +65,8 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 		DestinationPartition: "zip",
 		LocalBindPort:        9191,
 	})
-	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, serviceDefaults)
+	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(false))
+	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(true))
 	tests := []struct {
 		name   string
 		create func(t testinf.T) *proxycfg.ConfigSnapshot
@@ -60,7 +78,20 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 					{
 						CorrelationID: "discovery-chain:" + dbUID.String(),
 						Result: &structs.DiscoveryChainResponse{
-							Chain: dbChain,
+							Chain: dbChain1,
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "lambda-connect-proxy-opposite-meta",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "discovery-chain:" + dbUID.String(),
+						Result: &structs.DiscoveryChainResponse{
+							Chain: dbChain2,
 						},
 					},
 				})
