@@ -12,15 +12,34 @@
           ],
           "principals": [
             {
-              "authenticated": {
-                "principalName": {
-                  "safeRegex": {
-                    "googleRe2": {
+              "andIds": {
+                "ids": [
+                  {
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {
 
-                    },
-                    "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/web$"
+                          },
+                          "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "header": {
+                      "name": "x-forwarded-client-cert",
+                      "stringMatch": {
+                        "safeRegex": {
+                          "googleRe2": {
+
+                          },
+                          "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/web(?:,.*)?$"
+                        }
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           ]

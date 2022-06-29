@@ -12,15 +12,34 @@
           ],
           "principals": [
             {
-              "authenticated": {
-                "principalName": {
-                  "safeRegex": {
-                    "googleRe2": {
+              "andIds": {
+                "ids": [
+                  {
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {
 
-                    },
-                    "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
+                          },
+                          "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "header": {
+                      "name": "x-forwarded-client-cert",
+                      "stringMatch": {
+                        "safeRegex": {
+                          "googleRe2": {
+
+                          },
+                          "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+(?:,.*)?$"
+                        }
+                      }
+                    }
                   }
-                }
+                ]
               }
             },
             {
@@ -33,38 +52,77 @@
                           "googleRe2": {
 
                           },
-                          "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                          "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
                         }
                       }
                     }
                   },
                   {
-                    "notId": {
-                      "authenticated": {
-                        "principalName": {
-                          "safeRegex": {
-                            "googleRe2": {
+                    "andIds": {
+                      "ids": [
+                        {
+                          "header": {
+                            "name": "x-forwarded-client-cert",
+                            "stringMatch": {
+                              "safeRegex": {
+                                "googleRe2": {
 
-                            },
-                            "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
+                                },
+                                "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/[^/]+/dc/[^/]+/svc/[^/]+(?:,.*)?$"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "notId": {
+                            "header": {
+                              "name": "x-forwarded-client-cert",
+                              "stringMatch": {
+                                "safeRegex": {
+                                  "googleRe2": {
+
+                                  },
+                                  "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+(?:,.*)?$"
+                                }
+                              }
+                            }
                           }
                         }
-                      }
+                      ]
                     }
                   }
                 ]
               }
             },
             {
-              "authenticated": {
-                "principalName": {
-                  "safeRegex": {
-                    "googleRe2": {
+              "andIds": {
+                "ids": [
+                  {
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {
 
-                    },
-                    "regex": "^spiffe://peer2.domain/ap/peer2ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                          },
+                          "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "header": {
+                      "name": "x-forwarded-client-cert",
+                      "stringMatch": {
+                        "safeRegex": {
+                          "googleRe2": {
+
+                          },
+                          "regex": "^[^,]+;URI=spiffe://peer2.domain/ap/peer2ap/ns/[^/]+/dc/[^/]+/svc/[^/]+(?:,.*)?$"
+                        }
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           ]

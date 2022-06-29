@@ -538,11 +538,17 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		},
 	}
 
+	testLocalInfo := rbacLocalInfo{
+		trustDomain: testTrustDomain,
+		datacenter:  "dc1",
+		partition:   "default",
+	}
+
 	for name, tt := range tests {
 		tt := tt
 		t.Run(name, func(t *testing.T) {
 			t.Run("network filter", func(t *testing.T) {
-				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, testTrustDomain, testPeerTrustBundle)
+				filter, err := makeRBACNetworkFilter(tt.intentions, tt.intentionDefaultAllow, testLocalInfo, testPeerTrustBundle)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -550,7 +556,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				require.JSONEq(t, goldenSimple(t, filepath.Join("rbac", "enterprise--"+name), gotJSON), gotJSON)
 			})
 			t.Run("http filter", func(t *testing.T) {
-				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testTrustDomain, testPeerTrustBundle)
+				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testLocalInfo, testPeerTrustBundle)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -1485,11 +1491,17 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 		},
 	}
 
+	testLocalInfo := rbacLocalInfo{
+		trustDomain: testTrustDomain,
+		datacenter:  "dc1",
+		partition:   "default",
+	}
+
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, testTrustDomain, tt.http, nil)
+			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, testLocalInfo, tt.http, nil)
 			intentionDefaultAction := intentionActionFromBool(tt.intentionDefaultAllow)
-			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction)
+			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction, testLocalInfo)
 
 			require.Equal(t, tt.expect, rbacIxns)
 		})
