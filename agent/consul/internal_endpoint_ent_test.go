@@ -17,11 +17,13 @@ import (
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestInternal_InferNamespace(t *testing.T) {
@@ -586,13 +588,11 @@ func TestInternal_Enterprise_KeyringOperation_SegmentsAndWAN(t *testing.T) {
 	})
 
 	// Start a second server in another datacenter to test cross-dc queries
-	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+	_, s2 := testServerWithConfig(t, func(c *Config) {
 		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.SerfWANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.Datacenter = "dc2"
 	})
-	defer os.RemoveAll(dir2)
-	defer s2.Shutdown()
 
 	// Try to join
 	joinWAN(t, s2, s1)
@@ -682,13 +682,11 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly_SegmentsAndWAN(t *te
 	_, _ = testCreateEnterpriseKeyringClients(t, s1, keyBytes1, false)
 
 	// Start a second agent to test cross-dc queries
-	dir2, s2 := testServerWithConfig(t, func(c *Config) {
+	_, s2 := testServerWithConfig(t, func(c *Config) {
 		c.SerfLANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.SerfWANConfig.MemberlistConfig.SecretKey = keyBytes1
 		c.Datacenter = "dc2"
 	})
-	defer os.RemoveAll(dir2)
-	defer s2.Shutdown()
 
 	// Try to join
 	joinWAN(t, s2, s1)
@@ -723,7 +721,7 @@ func TestInternal_Enterprise_KeyringOperationList_LocalOnly_SegmentsAndWAN(t *te
 }
 
 func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte, withPartition bool) (*Server, rpc.ClientCodec) {
-	dir, srv := testServerWithConfig(t, func(c *Config) {
+	_, srv := testServerWithConfig(t, func(c *Config) {
 		c.Build = "1.7.3" // Ensure we can use Operator.SegmentAddr capability
 		c.SerfLANConfig.MemberlistConfig.SecretKey = secretKeyBytes
 		c.SerfWANConfig.MemberlistConfig.SecretKey = secretKeyBytes
@@ -732,15 +730,8 @@ func testCreateSingleSegmentServer(t *testing.T, secretKeyBytes []byte, withPart
 		seg.SerfConfig.MemberlistConfig.SecretKey = secretKeyBytes
 		c.Segments = []NetworkSegment{seg}
 	})
-	t.Cleanup(func() {
-		srv.Shutdown()
-		os.RemoveAll(dir)
-	})
 
 	codec := rpcClient(t, srv)
-	t.Cleanup(func() {
-		codec.Close()
-	})
 
 	waitForLeaderEstablishment(t, srv)
 
@@ -806,4 +797,193 @@ func stringifyKeyringResponses(kr structs.KeyringResponses) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func TestInternal_PeeredUpstreams_Partitioned(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	_, s1 := testServerWithConfig(t)
+	codec := rpcClient(t, s1)
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	// Services
+	//   api        partition: ap1,     local         namespace: default
+	//   web        partition: ap1,     peer: peer-a, namespace: peer-a-ns
+	//   web-proxy  partition: ap1,     peer: peer-a, namespace: peer-a-ns
+	//   db         partition: default, peer: peer-b, namespace: default
+	//   db-proxy   partition: default, peer: peer-b, namespace: default
+	registerLocalAndRemoteServicesVIPEnabledPartitioned(t, s1.fsm.State())
+
+	t.Run("default partition only returns peers in that partition", func(t *testing.T) {
+		args := structs.PartitionSpecificRequest{
+			Datacenter: "dc1",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: "ignored",
+			},
+		}
+		var out structs.IndexedPeeredServiceList
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.PeeredUpstreams", &args, &out))
+		expect := []structs.PeeredServiceName{
+			{
+				Peer:        "peer-b",
+				ServiceName: structs.NewServiceName("db", acl.DefaultEnterpriseMeta()),
+			},
+		}
+		require.Equal(t, expect, out.Services)
+	})
+
+	t.Run("non-default partition only returns peers in that partition", func(t *testing.T) {
+		args := structs.PartitionSpecificRequest{
+			Datacenter: "dc1",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "ap1",
+				Namespace: "ignored",
+			},
+		}
+		var out structs.IndexedPeeredServiceList
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.PeeredUpstreams", &args, &out))
+		expect := []structs.PeeredServiceName{
+			{
+				Peer:        "peer-a",
+				ServiceName: structs.NewServiceName("web", &acl.EnterpriseMeta{Partition: "ap1", Namespace: "peer-a-ns"}),
+			},
+		}
+		require.Equal(t, expect, out.Services)
+	})
+}
+
+func registerLocalAndRemoteServicesVIPEnabledPartitioned(t *testing.T, state *state.Store) {
+	t.Helper()
+
+	_, entry, err := state.SystemMetadataGet(nil, structs.SystemMetadataVirtualIPsEnabled)
+	require.NoError(t, err)
+	require.NotNil(t, entry)
+	require.Equal(t, "true", entry.Value)
+
+	// insert partition
+	require.NoError(t, state.PartitionWrite(10, &pbpartition.Partition{Name: "ap1"}))
+	ap1EntMeta := acl.EnterpriseMeta{
+		Partition: "ap1",
+	}
+
+	// Register a local connect-native service
+	{
+		require.NoError(t, state.EnsureRegistration(11, &structs.RegisterRequest{
+			Node:    "foo",
+			Address: "127.0.0.1",
+			Service: &structs.NodeService{
+				Service: "api",
+				Connect: structs.ServiceConnect{
+					Native: true,
+				},
+			},
+			EnterpriseMeta: ap1EntMeta,
+		}))
+		// Should be assigned VIP
+		psn := structs.PeeredServiceName{ServiceName: structs.NewServiceName("api", &ap1EntMeta)}
+		vip, err := state.VirtualIPForService(psn)
+		require.NoError(t, err)
+		require.Equal(t, "240.0.0.1", vip)
+	}
+
+	// Register an imported service and its proxy in partition "ap1"
+	{
+		require.NoError(t, state.EnsureRegistration(11, &structs.RegisterRequest{
+			Node:           "bar",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindTypical,
+				Service: "web",
+				ID:      "web-1",
+			},
+			PeerName: "peer-a",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: "peer-a-ns", // remote namespace
+				Partition: "ap1",       // local partition
+			},
+		}))
+		require.NoError(t, state.EnsureRegistration(12, &structs.RegisterRequest{
+			Node:    "bar",
+			Address: "127.0.0.2",
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				ID:      "web-proxy",
+				Service: "web-proxy",
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "web",
+				},
+			},
+			PeerName: "peer-a",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: "peer-a-ns", // remote namespace
+				Partition: "ap1",       // local partition
+			},
+		}))
+		// Should be assigned one VIP for the real service name
+		psn := structs.PeeredServiceName{
+			Peer: "peer-a",
+			ServiceName: structs.NewServiceName("web",
+				&acl.EnterpriseMeta{
+					Namespace: "peer-a-ns",
+					Partition: "ap1",
+				}),
+		}
+		vip, err := state.VirtualIPForService(psn)
+		require.NoError(t, err)
+		require.Equal(t, "240.0.0.2", vip)
+		// web-proxy should not have a VIP
+		psn = structs.PeeredServiceName{
+			Peer: "peer-a",
+			ServiceName: structs.NewServiceName("web-proxy",
+				&acl.EnterpriseMeta{
+					Namespace: "peer-a-ns",
+					Partition: "ap1",
+				}),
+		}
+		vip, err = state.VirtualIPForService(psn)
+		require.NoError(t, err)
+		require.Empty(t, vip)
+	}
+
+	// Register an imported service and its proxy from peer-b in default partition
+	{
+		require.NoError(t, state.EnsureRegistration(11, &structs.RegisterRequest{
+			Node:           "gir",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindTypical,
+				Service: "db",
+				ID:      "db-1",
+			},
+			PeerName: "peer-b",
+		}))
+		require.NoError(t, state.EnsureRegistration(12, &structs.RegisterRequest{
+			Node:    "gir",
+			Address: "127.0.0.3",
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindConnectProxy,
+				ID:      "db-proxy",
+				Service: "db-proxy",
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "db",
+				},
+			},
+			PeerName: "peer-b",
+		}))
+		// Should be assigned one VIP for the real service name
+		psn := structs.PeeredServiceName{Peer: "peer-b", ServiceName: structs.NewServiceName("db", nil)}
+		vip, err := state.VirtualIPForService(psn)
+		require.NoError(t, err)
+		require.Equal(t, "240.0.0.3", vip)
+		// db-proxy should not have a VIP
+		psn = structs.PeeredServiceName{Peer: "peer-b", ServiceName: structs.NewServiceName("db-proxy", nil)}
+		vip, err = state.VirtualIPForService(psn)
+		require.NoError(t, err)
+		require.Empty(t, vip)
+	}
+
 }
