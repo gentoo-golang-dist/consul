@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/ptypes/duration"
+
 	"github.com/hashicorp/consul/proto/pbcommon"
 	"github.com/hashicorp/consul/proto/prototest"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -94,9 +95,13 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {
 		streamClient := pbsubscribe.NewStateChangeSubscriptionClient(conn)
 		streamHandle, err := streamClient.Subscribe(ctx, &pbsubscribe.SubscribeRequest{
-			Topic:     pbsubscribe.Topic_ServiceHealth,
-			Key:       "redis",
-			Namespace: "ns2",
+			Topic: pbsubscribe.Topic_ServiceHealth,
+			Subject: &pbsubscribe.SubscribeRequest_NamedSubject{
+				NamedSubject: &pbsubscribe.NamedSubject{
+					Key:       "redis",
+					Namespace: "ns2",
+				},
+			},
 		})
 		require.NoError(t, err)
 

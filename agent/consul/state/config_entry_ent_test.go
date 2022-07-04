@@ -1613,6 +1613,7 @@ func testIndexerTableConfigEntries() map[string]indexerTestCase {
 				expected: [][]byte{
 					[]byte("ap1\x00ns1\x00service-defaults\x00"),
 					[]byte("ap1\x00*\x00service-defaults\x00"),
+					[]byte("*\x00*\x00service-defaults\x00"),
 				},
 			},
 		},
