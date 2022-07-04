@@ -103,19 +103,11 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 		Service:        "web",
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 	}
-	intentionReq := &structs.IntentionQueryRequest{
-		Datacenter:   "dc1",
-		QueryOptions: structs.QueryOptions{Token: "my-token"},
-		Match: &structs.IntentionQueryMatch{
-			Type: structs.IntentionMatchDestination,
-			Entries: []structs.IntentionMatchEntry{
-				{
-					Namespace: "foo",
-					Partition: acl.DefaultPartitionName,
-					Name:      "web",
-				},
-			},
-		},
+	intentionReq := &structs.ServiceSpecificRequest{
+		Datacenter:     "dc1",
+		QueryOptions:   structs.QueryOptions{Token: "my-token"},
+		ServiceName:    "web",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(acl.DefaultPartitionName, "foo"),
 	}
 	meshConfigReq := &structs.ConfigEntryQuery{
 		Datacenter:     "dc1",
@@ -219,7 +211,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					},
 					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
-					Intentions:             TestIntentions().Matches[0],
+					Intentions:             TestIntentions(),
 					IntentionsSet:          true,
 				},
 				Datacenter: "dc1",
@@ -275,7 +267,7 @@ func TestManager_BasicLifecycle_Enterprise(t *testing.T) {
 					},
 					PreparedQueryEndpoints: map[UpstreamID]structs.CheckServiceNodes{},
 					WatchedServiceChecks:   map[structs.ServiceID][]structs.CheckType{},
-					Intentions:             TestIntentions().Matches[0],
+					Intentions:             TestIntentions(),
 					IntentionsSet:          true,
 				},
 				Datacenter: "dc1",

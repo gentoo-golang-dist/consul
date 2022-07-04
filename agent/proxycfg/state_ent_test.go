@@ -60,14 +60,11 @@ func genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace
 
 func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
 	return func(t testing.TB, request any) {
-		reqReal, ok := request.(*structs.IntentionQueryRequest)
+		reqReal, ok := request.(*structs.ServiceSpecificRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
-		require.NotNil(t, reqReal.Match)
-		require.Equal(t, structs.IntentionMatchDestination, reqReal.Match.Type)
-		require.Len(t, reqReal.Match.Entries, 1)
-		require.Equal(t, expectedNamespace, reqReal.Match.Entries[0].Namespace)
-		require.Equal(t, expectedService, reqReal.Match.Entries[0].Name)
+		require.Equal(t, expectedNamespace, reqReal.Namespace)
+		require.Equal(t, expectedService, reqReal.ServiceName)
 	}
 }
 
@@ -729,7 +726,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						require.True(t, snap.Valid(), "proxy with roots/leaf/intentions is valid")
 						require.Equal(t, indexedRoots, snap.Roots)
 						require.Equal(t, issuedCert, snap.Leaf())
-						require.Equal(t, TestIntentions().Matches[0], snap.ConnectProxy.Intentions)
+						require.Equal(t, TestIntentions(), snap.ConnectProxy.Intentions)
 						require.True(t, snap.MeshGateway.isEmpty())
 						require.True(t, snap.IngressGateway.isEmpty())
 						require.True(t, snap.TerminatingGateway.isEmpty())
@@ -1093,33 +1090,25 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	fooDB := structs.NewServiceName("db", &fooMeta)
 	barDB := structs.NewServiceName("db", &barMeta)
 
-	fooDBIxnMatch := &structs.IndexedIntentionMatches{
-		Matches: []structs.Intentions{
-			[]*structs.Intention{
-				{
-					ID:              "abc-123",
-					SourceNS:        "default",
-					SourceName:      "api",
-					DestinationNS:   "foo",
-					DestinationName: "db",
-					Action:          structs.IntentionActionAllow,
-				},
-			},
+	fooDBIxnMatch := structs.Intentions{
+		{
+			ID:              "abc-123",
+			SourceNS:        "default",
+			SourceName:      "api",
+			DestinationNS:   "foo",
+			DestinationName: "db",
+			Action:          structs.IntentionActionAllow,
 		},
 	}
 
-	barDBIxnMatch := &structs.IndexedIntentionMatches{
-		Matches: []structs.Intentions{
-			[]*structs.Intention{
-				{
-					ID:              "abc-123",
-					SourceNS:        "default",
-					SourceName:      "api",
-					DestinationNS:   "bar",
-					DestinationName: "db",
-					Action:          structs.IntentionActionAllow,
-				},
-			},
+	barDBIxnMatch := structs.Intentions{
+		{
+			ID:              "abc-123",
+			SourceNS:        "default",
+			SourceName:      "api",
+			DestinationNS:   "bar",
+			DestinationName: "db",
+			Action:          structs.IntentionActionAllow,
 		},
 	}
 
@@ -1327,12 +1316,12 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						{
 							dbIxn, ok := snap.TerminatingGateway.Intentions[fooDB]
 							require.True(t, ok)
-							require.Equal(t, fooDBIxnMatch.Matches[0], dbIxn)
+							require.Equal(t, fooDBIxnMatch, dbIxn)
 						}
 						{
 							dbIxn, ok := snap.TerminatingGateway.Intentions[barDB]
 							require.True(t, ok)
-							require.Equal(t, barDBIxnMatch.Matches[0], dbIxn)
+							require.Equal(t, barDBIxnMatch, dbIxn)
 						}
 					},
 				},

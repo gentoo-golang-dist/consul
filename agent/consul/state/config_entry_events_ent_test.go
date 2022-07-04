@@ -164,3 +164,54 @@ func TestIngressGatewaySnapshot_Enterprise(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceIntentionsSnapshot_Enterprise(t *testing.T) {
+	const index uint64 = 123
+
+	store := testStateStore(t)
+
+	partition1 := &pbpartition.Partition{Name: "partition-1"}
+	partition2 := &pbpartition.Partition{Name: "partition-2"}
+	require.NoError(t, store.PartitionWrite(index, partition1))
+	require.NoError(t, store.PartitionWrite(index, partition2))
+
+	entry1 := &structs.ServiceIntentionsConfigEntry{
+		Name:           "web",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(partition1.Name, acl.DefaultNamespaceName),
+	}
+	entry2 := &structs.ServiceIntentionsConfigEntry{
+		Name:           "web",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(partition2.Name, acl.DefaultNamespaceName),
+	}
+	require.NoError(t, store.EnsureConfigEntry(index, entry1))
+	require.NoError(t, store.EnsureConfigEntry(index, entry2))
+
+	testCases := map[string]struct {
+		subject   stream.Subject
+		numEvents int
+	}{
+		"named entry and partition": {
+			subject: EventSubjectConfigEntry{
+				Name:           "web",
+				EnterpriseMeta: &acl.EnterpriseMeta{Partition: partition1.Name},
+			},
+			numEvents: 1,
+		},
+		"wildcard": {
+			subject:   stream.SubjectWildcard,
+			numEvents: 2,
+		},
+	}
+	for desc, tc := range testCases {
+		t.Run(desc, func(t *testing.T) {
+			buf := &snapshotAppender{}
+
+			idx, err := store.ServiceIntentionsSnapshot(stream.SubscribeRequest{Subject: tc.subject}, buf)
+			require.NoError(t, err)
+			require.Equal(t, index, idx)
+
+			require.Len(t, buf.events, 1)
+			require.Len(t, buf.events[0], tc.numEvents)
+		})
+	}
+}
