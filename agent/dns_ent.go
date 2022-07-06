@@ -18,42 +18,52 @@ func getEnterpriseDNSConfig(conf *config.RuntimeConfig) enterpriseDNSConfig {
 	return enterpriseDNSConfig{PreferNamespace: conf.EnterpriseRuntimeConfig.DNSPreferNamespace}
 }
 
-func (d *DNSServer) parseDatacenterAndEnterpriseMeta(labels []string, cfg *dnsConfig, datacenter *string, entMeta *acl.EnterpriseMeta) bool {
+// parseLocality can parse namespace, partition, peer name, or datacenter from a DNS query's labels.
+// Peer name is parsed from the same query part that datacenter is, so given this ambiguity
+// we parse a "peerOrDatacenter". The caller or RPC handler are responsible for disambiguating.
+func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocality, bool) {
 	n := len(labels)
+
+	locality := queryLocality{
+		EnterpriseMeta: d.defaultEnterpriseMeta,
+	}
 
 	switch n {
 	// 6: covers service lookups with <namespace>.ns.<partition>.ap.<datacenter>.dc
-	// 4: covers node lookups with any 2 pairings of ns, ap, datacenter
+	// 4: covers node lookups with any 2 pairings of ns, ap, dc.
 	case 6, 4:
 		for i := 0; i < n; i += 2 {
 			switch labels[i+1] {
 			case "ns":
-				entMeta.Namespace = labels[i]
+				locality.EnterpriseMeta.Namespace = labels[i]
 			case "ap":
-				entMeta.Partition = labels[i]
+				locality.EnterpriseMeta.Partition = labels[i]
 			case "dc":
-				*datacenter = labels[i]
+				locality.datacenter = labels[i]
 			default:
-				return false
+				return queryLocality{}, false
 			}
 		}
-		return true
+		return locality, true
+
 	case 2:
-		*datacenter = labels[1]
-		entMeta.Namespace = labels[0]
-		return true
+		locality.peerOrDatacenter = labels[1]
+		locality.EnterpriseMeta.Namespace = labels[0]
+		return locality, true
+
 	case 1:
 		if cfg.PreferNamespace {
-			entMeta.Namespace = labels[0]
+			locality.EnterpriseMeta.Namespace = labels[0]
 		} else {
-			*datacenter = labels[0]
+			locality.peerOrDatacenter = labels[0]
 		}
-		return true
+		return locality, true
+
 	case 0:
-		return true
+		return locality, true
 	}
 
-	return false
+	return queryLocality{}, false
 }
 
 func serviceCanonicalDNSName(name, kind, datacenter, domain string, entMeta *acl.EnterpriseMeta) string {
