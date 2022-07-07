@@ -89,9 +89,7 @@ func TestConfigSnapshot_Partitions(
 		},
 		{
 			CorrelationID: intentionsWatchID,
-			Result: &structs.IndexedIntentionMatches{
-				Matches: nil, // no intentions defined
-			},
+			Result:        structs.Intentions{}, // no intentions defined
 		},
 		{
 			CorrelationID: svcChecksWatchIDPrefix + webSN,
@@ -209,9 +207,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 		},
 		{
 			CorrelationID: intentionsWatchID,
-			Result: &structs.IndexedIntentionMatches{
-				Matches: nil, // no intentions defined
-			},
+			Result:        structs.Intentions{}, // no intentions defined
 		},
 		{
 			CorrelationID: svcChecksWatchIDPrefix + webSN,

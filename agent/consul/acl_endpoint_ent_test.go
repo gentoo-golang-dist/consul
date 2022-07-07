@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/structs/aclfilter"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -978,7 +979,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 
 		expected := &structs.ACLToken{}
 		*expected = *nsToken
-		expected.SecretID = redactedToken
+		expected.SecretID = aclfilter.RedactedToken
 
 		require.Equal(t, expected, resp.Token)
 	})

@@ -51,7 +51,7 @@ func addEnterpriseIndexTableConfigEntries(schema *memdb.TableSchema) {
 		Unique:       false,
 		Indexer: indexerMulti[ConfigEntryKindQuery, configEntryIndexable]{
 			readIndex:       indexFromConfigEntryKindQueryEnterprise,
-			writeIndexMulti: indexWithWildcardNamespace(indexKindFromConfigEntry),
+			writeIndexMulti: indexWithWildcardNamespaceAndPartition(indexKindFromConfigEntry),
 		},
 	}
 	schema.Indexes[indexKindOnly] = &memdb.IndexSchema{

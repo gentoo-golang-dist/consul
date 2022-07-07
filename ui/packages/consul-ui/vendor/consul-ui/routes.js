@@ -41,6 +41,16 @@
             path: '/',
           },
         },
+        edit: {
+          _options: {
+            path: '/:name'
+          },
+          addresses: {
+            _options: {
+              path: '/addresses',
+            },
+          },
+        },
       },
       services: {
         _options: { path: '/services' },
@@ -54,7 +64,7 @@
               kind: 'kind',
               searchproperty: {
                 as: 'searchproperty',
-                empty: [['Name', 'Tags', 'PeerName']],
+                empty: [['Partition', 'Name', 'Tags', 'PeerName']],
               },
               search: {
                 as: 'filter',

@@ -34,7 +34,7 @@ func insertTestPeeringsPartitioned(t *testing.T, s *Store) {
 		Name:        "foo",
 		Partition:   "default",
 		ID:          testFooPeerID,
-		State:       pbpeering.PeeringState_INITIAL,
+		State:       pbpeering.PeeringState_PENDING,
 		CreateIndex: 1,
 		ModifyIndex: 1,
 	})
@@ -249,7 +249,7 @@ func TestStateStore_PeeringRead_Partitioned(t *testing.T) {
 				Name:        "foo",
 				Partition:   "default",
 				ID:          testFooPeerID,
-				State:       pbpeering.PeeringState_INITIAL,
+				State:       pbpeering.PeeringState_PENDING,
 				CreateIndex: 1,
 				ModifyIndex: 1,
 			},
@@ -428,7 +428,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 					Name:        "foo",
 					Partition:   "default",
 					ID:          testFooPeerID,
-					State:       pbpeering.PeeringState_INITIAL,
+					State:       pbpeering.PeeringState_PENDING,
 					CreateIndex: 1,
 					ModifyIndex: 1,
 				},
@@ -451,7 +451,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 					Name:        "foo",
 					Partition:   "default",
 					ID:          testFooPeerID,
-					State:       pbpeering.PeeringState_INITIAL,
+					State:       pbpeering.PeeringState_PENDING,
 					CreateIndex: 1,
 					ModifyIndex: 1,
 				},
@@ -497,7 +497,7 @@ func TestStore_PeeringList_Partitioned(t *testing.T) {
 					Name:        "foo",
 					Partition:   "default",
 					ID:          testFooPeerID,
-					State:       pbpeering.PeeringState_INITIAL,
+					State:       pbpeering.PeeringState_PENDING,
 					CreateIndex: 1,
 					ModifyIndex: 1,
 				},
@@ -633,9 +633,7 @@ func TestStore_PeeringWrite_Partitioned(t *testing.T) {
 		_, p, err := s.PeeringRead(nil, q)
 		require.NoError(t, err)
 		require.NotNil(t, p)
-		if tc.input.State == 0 {
-			require.Equal(t, pbpeering.PeeringState_INITIAL, p.State)
-		}
+		require.Equal(t, tc.input.State, p.State)
 		require.Equal(t, tc.input.Name, p.Name)
 	}
 	tcs := []testcase{
@@ -645,6 +643,7 @@ func TestStore_PeeringWrite_Partitioned(t *testing.T) {
 				ID:        testBarPeerID,
 				Name:      "baz",
 				Partition: "default",
+				State:     pbpeering.PeeringState_PENDING,
 			},
 		},
 		{
