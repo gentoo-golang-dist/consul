@@ -38,7 +38,7 @@ func TestHTTP_Peering_Read_Partitioned(t *testing.T) {
 		Peering: &pbpeering.Peering{
 			Name:                "foo",
 			Partition:           "default",
-			State:               pbpeering.PeeringState_INITIAL,
+			State:               pbpeering.PeeringState_ESTABLISHING,
 			PeerCAPems:          nil,
 			PeerServerName:      "fooservername",
 			PeerServerAddresses: []string{"addr1"},
@@ -117,7 +117,7 @@ func TestHTTP_Peering_Delete_Partitioned(t *testing.T) {
 		Peering: &pbpeering.Peering{
 			Name:                "foo",
 			Partition:           "default",
-			State:               pbpeering.PeeringState_INITIAL,
+			State:               pbpeering.PeeringState_ESTABLISHING,
 			PeerCAPems:          nil,
 			PeerServerName:      "fooservername",
 			PeerServerAddresses: []string{"addr1"},
@@ -191,7 +191,7 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 		Peering: &pbpeering.Peering{
 			Name:                "foo",
 			Partition:           "default",
-			State:               pbpeering.PeeringState_INITIAL,
+			State:               pbpeering.PeeringState_ESTABLISHING,
 			PeerCAPems:          nil,
 			PeerServerName:      "fooservername",
 			PeerServerAddresses: []string{"addr1"},
@@ -203,7 +203,7 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 		Peering: &pbpeering.Peering{
 			Name:                "foo",
 			Partition:           "part1",
-			State:               pbpeering.PeeringState_INITIAL,
+			State:               pbpeering.PeeringState_ESTABLISHING,
 			PeerCAPems:          nil,
 			PeerServerName:      "fooservername",
 			PeerServerAddresses: []string{"addr1"},
