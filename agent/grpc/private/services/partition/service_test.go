@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/sync/errgroup"
 	gogrpc "google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/acl"
@@ -361,42 +360,17 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 
 	testrpc.WaitForLeader(t, server.RPC, conf.Datacenter)
 
-	backend := consul.NewPartitionBackend(server, deps.GRPCConnPool)
-	handler := &partition.Service{Backend: backend, Logger: hclog.New(nil)}
-
-	grpcServer := gogrpc.NewServer()
-	pbpartition.RegisterPartitionServiceServer(grpcServer, handler)
-
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	t.Cleanup(func() { lis.Close() })
-
-	g := new(errgroup.Group)
-	g.Go(func() error {
-		return grpcServer.Serve(lis)
-	})
-	t.Cleanup(func() {
-		if grpcServer.Stop(); err != nil {
-			t.Logf("grpc server shutdown: %v", err)
-		}
-		if err := g.Wait(); err != nil {
-			t.Logf("grpc server error: %v", err)
-		}
-	})
-
 	createTestPartitions(t, server.FSM().State())
 
 	return testServer{
-		Backend: backend,
+		Backend: server.GetPartitionBackend(),
 		Server:  server,
-		Addr:    lis.Addr(),
 	}
 }
 
 type testServer struct {
 	Backend partition.Backend
 	Server  *consul.Server
-	Addr    net.Addr
 }
 
 func (s testServer) ClientConn(t *testing.T) *gogrpc.ClientConn {
@@ -404,10 +378,33 @@ func (s testServer) ClientConn(t *testing.T) *gogrpc.ClientConn {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 
-	conn, err := gogrpc.DialContext(ctx, s.Addr.String(), gogrpc.WithInsecure())
+	rpcAddr := s.Server.Listener.Addr().String()
+
+	conn, err := gogrpc.DialContext(ctx, rpcAddr,
+		gogrpc.WithContextDialer(newServerDialer(rpcAddr)),
+		gogrpc.WithInsecure(),
+		gogrpc.WithBlock())
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.Close() })
 	return conn
+}
+
+func newServerDialer(serverAddr string) func(context.Context, string) (net.Conn, error) {
+	return func(ctx context.Context, addr string) (net.Conn, error) {
+		d := net.Dialer{}
+		conn, err := d.DialContext(ctx, "tcp", serverAddr)
+		if err != nil {
+			return nil, err
+		}
+
+		_, err = conn.Write([]byte{byte(pool.RPCGRPC)})
+		if err != nil {
+			conn.Close()
+			return nil, err
+		}
+
+		return conn, nil
+	}
 }
 
 func createTestPartitions(t *testing.T, store *state.Store) {

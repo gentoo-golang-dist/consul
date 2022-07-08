@@ -441,3 +441,8 @@ func getSerfMemberEnterpriseMeta(member serf.Member) *acl.EnterpriseMeta {
 		serfMemberPartitionOrDefault(member),
 	)
 }
+
+// GetPartitionBackend is a test helper.
+func (s *Server) GetPartitionBackend() partition.Backend {
+	return s.partitionBackend
+}

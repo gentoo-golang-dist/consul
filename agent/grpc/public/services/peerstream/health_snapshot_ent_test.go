@@ -1,7 +1,7 @@
 //go:build consulent
 // +build consulent
 
-package peering
+package peerstream
 
 import (
 	"testing"
