@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/command/helpers"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
@@ -818,7 +819,7 @@ func TestParseConfigEntry_Enterprise(t *testing.T) {
 
 		testbody := func(t *testing.T, body string, expect api.ConfigEntry) {
 			t.Helper()
-			got, err := parseConfigEntry(body)
+			got, err := helpers.ParseConfigEntry(body)
 			if tc.expectErr != "" {
 				require.Nil(t, got)
 				require.Error(t, err)
