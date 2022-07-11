@@ -49,7 +49,7 @@ type S3LibrarianConfig struct {
 	// enable bucket versioning http://docs.aws.amazon.com/AmazonS3/latest/dev/UsingBucket.html#bucket-config-options-intro
 	StaticSnapshotName string
 
-	// Forces path style BUCKET/KEY vs. BUCKET.KEY for object creation.  Required by certain S3 compatible storage
+	// Forces path style ENDPOINT/BUCKET/KEY vs. BUCKET.ENDPOINT/KEY for object creation.  Required by certain S3 compatible storage
 	// platforms that don't support virtual bucket addressing
 	ForcePathStyle bool
 
