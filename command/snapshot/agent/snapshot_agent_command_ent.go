@@ -82,6 +82,7 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.S3.KeyPrefix, "aws-s3-key-prefix", "")
 	c.flags.Var(&c.cmdConfig.S3.ServerSideEncryption, "aws-s3-server-side-encryption", "")
 	c.flags.Var(&c.cmdConfig.S3.StaticSnapshotName, "aws-s3-static-snapshot-name", "")
+	c.flags.Var(&c.cmdConfig.S3.ForcePathStyle, "aws-s3-force-path-style", "")
 	c.flags.Var(&c.cmdConfig.S3.EnableKMS, "aws-s3-enable-kms", "")
 	c.flags.Var(&c.cmdConfig.S3.KMSKey, "aws-s3-kms-key", "")
 
@@ -445,6 +446,8 @@ Note that despite the AWS references, any S3-compatible endpoint can be specifie
   -aws-s3-static-snapshot-name    Static file name to use for snapshot files. If
                                   this is set, snapshots are always saved with the
                                   same name, and are not versioned or rotated.
+
+  -aws-force-path-style           Enables path style addressing for S3 buckets instead of the default virtual style
 
   -aws-s3-enable-kms              Enables using Amazon KMS for encrypting snapshots
 
