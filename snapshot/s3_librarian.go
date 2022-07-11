@@ -49,6 +49,10 @@ type S3LibrarianConfig struct {
 	// enable bucket versioning http://docs.aws.amazon.com/AmazonS3/latest/dev/UsingBucket.html#bucket-config-options-intro
 	StaticSnapshotName string
 
+	// Forces path style BUCKET/KEY vs. BUCKET.KEY for object creation.  Required by certain S3 compatible storage
+	// platforms that don't support virtual bucket addressing
+	ForcePathStyle bool
+
 	// When ServerSideEncryption is set, snapshots are saved to S3 with AES-256 encryption
 	ServerSideEncryption bool
 
@@ -134,8 +138,9 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 // generateAWSConfig returns an aws.Config for the given S3LibrarianConfig
 func generateAWSConfig(config *S3LibrarianConfig) *aws.Config {
 	return &aws.Config{
-		Region:   &config.Region,
-		Endpoint: &config.Endpoint,
+		Region:           &config.Region,
+		Endpoint:         &config.Endpoint,
+		S3ForcePathStyle: &config.ForcePathStyle,
 		Credentials: credentials.NewChainCredentials(
 			[]credentials.Provider{
 				&credentials.StaticProvider{
