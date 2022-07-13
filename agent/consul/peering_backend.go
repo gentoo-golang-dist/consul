@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	"github.com/hashicorp/consul/agent/consul/stream"
-	"github.com/hashicorp/consul/agent/grpc/public/services/peerstream"
+	"github.com/hashicorp/consul/agent/grpc-external/services/peerstream"
 	"github.com/hashicorp/consul/agent/rpc/peering"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpeering"
@@ -69,6 +69,9 @@ func (b *PeeringBackend) GetServerAddresses() ([]string, error) {
 			continue // skip server that isn't exporting public gRPC properly
 		}
 		addrs = append(addrs, node.Address+":"+grpcPortStr)
+	}
+	if len(addrs) == 0 {
+		return nil, fmt.Errorf("a grpc bind port must be specified in the configuration for all servers")
 	}
 	return addrs, nil
 }
