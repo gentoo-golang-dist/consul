@@ -16,7 +16,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/grpc/private/services/partition"
+	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
@@ -440,4 +440,9 @@ func getSerfMemberEnterpriseMeta(member serf.Member) *acl.EnterpriseMeta {
 	return structs.NodeEnterpriseMetaInPartition(
 		serfMemberPartitionOrDefault(member),
 	)
+}
+
+// GetPartitionBackend is a test helper.
+func (s *Server) GetPartitionBackend() partition.Backend {
+	return s.partitionBackend
 }
