@@ -22,7 +22,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/consul/muxserf"
-	"github.com/hashicorp/consul/agent/grpc/private/services/partition"
+	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"

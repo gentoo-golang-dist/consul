@@ -21,11 +21,5 @@ func getEnterpriseGoldenTestCases() []goldenTestCase {
 				return proxycfg.TestConfigSnapshot_Partitions(t, true, nil, nil)
 			},
 		},
-		{
-			name: "enterprise-mesh-gateway-with-exported-peered-services-http-with-splitter-crossing-partitions",
-			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotPeeredMeshGateway_WithCrossPartitionChain(t)
-			},
-		},
 	}
 }

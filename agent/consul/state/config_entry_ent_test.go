@@ -861,11 +861,75 @@ func TestStore_ConfigEntry_SnapshotRestore_Namespaced(t *testing.T) {
 }
 
 func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
+	ensureConfigEntry := func(s *Store, idx uint64, entry structs.ConfigEntry) error {
+		if err := entry.Normalize(); err != nil {
+			return err
+		}
+		if err := entry.Validate(); err != nil {
+			return err
+		}
+		return s.EnsureConfigEntry(0, entry)
+	}
+
 	type tcase struct {
 		entries        []structs.ConfigEntry
+		opAdd          structs.ConfigEntry
+		opDelete       configentry.KindName
 		op             func(t *testing.T, s *Store) error
 		expectErr      string
 		expectGraphErr bool
+	}
+
+	EMPTY_KN := configentry.KindName{}
+
+	run := func(t *testing.T, tc tcase) {
+		s := testConfigStateStore(t)
+		require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "ap1"}))
+		require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "ap2"}))
+		require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, false))
+		require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "bar"}, false))
+
+		for _, entry := range tc.entries {
+			require.NoError(t, ensureConfigEntry(s, 1, entry))
+		}
+
+		nOps := 0
+		if tc.opAdd != nil {
+			nOps++
+		}
+		if tc.opDelete != EMPTY_KN {
+			nOps++
+		}
+		if tc.op != nil {
+			nOps++
+		}
+		require.Equal(t, 1, nOps, "exactly one operation is required")
+
+		var err error
+		switch {
+		case tc.opAdd != nil:
+			err = ensureConfigEntry(s, 0, tc.opAdd)
+		case tc.opDelete != EMPTY_KN:
+			kn := tc.opDelete
+			err = s.DeleteConfigEntry(0, kn.Kind, kn.Name, &kn.EnterpriseMeta)
+		case tc.op != nil:
+			err = tc.op(t, s)
+		default:
+			t.Fatal("not possible")
+		}
+
+		if tc.expectErr != "" {
+			require.Error(t, err)
+			require.Contains(t, err.Error(), tc.expectErr)
+			_, ok := err.(*structs.ConfigEntryGraphError)
+			if tc.expectGraphErr {
+				require.True(t, ok, "%T is not a *ConfigEntryGraphError", err)
+			} else {
+				require.False(t, ok, "did not expect a *ConfigEntryGraphError here: %v", err)
+			}
+		} else {
+			require.NoError(t, err)
+		}
 	}
 
 	// defaultMeta := structs.EnterpriseMeta{Namespace: "default"}
@@ -967,14 +1031,19 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		}
 	}
 
-	proxyConfig := func(protocol string) *structs.ProxyConfigEntry {
+	proxyConfigWithPartition := func(partition, protocol string) *structs.ProxyConfigEntry {
 		return &structs.ProxyConfigEntry{
-			Kind: structs.ProxyDefaults,
-			Name: structs.ProxyConfigGlobal,
+			Kind:           structs.ProxyDefaults,
+			Name:           structs.ProxyConfigGlobal,
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
 			Config: map[string]interface{}{
 				"protocol": protocol,
 			},
 		}
+	}
+
+	proxyConfig := func(protocol string) *structs.ProxyConfigEntry {
+		return proxyConfigWithPartition("default", protocol)
 	}
 
 	serviceRouter := func(service, namespace string, routes ...structs.ServiceRoute) *structs.ServiceRouterConfigEntry {
@@ -1021,11 +1090,8 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 					serviceHTTPPathRoute("/other", routeToNamespace("bar")),
 				),
 			},
-			op: func(t *testing.T, s *Store) error {
-				// deleting bar/web's resolver should be fine
-				return s.DeleteConfigEntry(0, structs.ServiceResolver, "main",
-					&acl.EnterpriseMeta{Namespace: "bar"})
-			},
+			// deleting bar/web's resolver should be fine
+			opDelete: configentry.NewKindName(structs.ServiceResolver, "main", &acl.EnterpriseMeta{Namespace: "bar"}),
 		},
 		// ensures we don't pickup the default proto for the same named
 		// service in the default namespace
@@ -1035,10 +1101,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("main", "default", "http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceSplitter("main", "foo", setupSubsetSplit)
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          serviceSplitter("main", "foo", setupSubsetSplit),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1050,10 +1113,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("main", "foo", "http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceSplitter("main", "foo", setupSubsetSplit)
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd: serviceSplitter("main", "foo", setupSubsetSplit),
 		},
 		// basic test for namespaced defaults/splitter/resolver
 		"splitter works with http protocol (from proxy-defaults)": {
@@ -1061,10 +1121,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				proxyConfig("http"),
 				genResolver("main", "foo", versionedSubsetsOpt()),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceSplitter("main", "foo", setupSubsetSplit)
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd: serviceSplitter("main", "foo", setupSubsetSplit),
 		},
 		// ensures that validating the router finds the correct
 		// service defaults and fails it.
@@ -1073,10 +1130,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("main", "foo", "tcp"),
 				serviceDefaults("main", "bar", "tcp"),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar"))),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1087,10 +1141,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("main", "foo", "http"),
 				serviceDefaults("main", "bar", "tcp"),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar"))),
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
@@ -1109,9 +1160,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 					}
 				}),
 			},
-			op: func(t *testing.T, s *Store) error {
-				return s.DeleteConfigEntry(0, structs.ServiceDefaults, "main", &fooMeta)
-			},
+			opDelete:       configentry.NewKindName(structs.ServiceDefaults, "main", &fooMeta),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1123,9 +1172,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				genResolver("main", "foo", versionedSubsetsOpt()),
 				serviceSplitter("main", "foo", setupSubsetSplit),
 			},
-			op: func(t *testing.T, s *Store) error {
-				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
-			},
+			opDelete:       configentry.NewKindName(structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition()),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1136,9 +1183,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				genResolver("main", "foo", versionedSubsetsOpt()),
 				serviceSplitter("main", "foo", setupSubsetSplit),
 			},
-			op: func(t *testing.T, s *Store) error {
-				return s.DeleteConfigEntry(0, structs.ProxyDefaults, structs.ProxyConfigGlobal, nil)
-			},
+			opDelete: configentry.NewKindName(structs.ProxyDefaults, structs.ProxyConfigGlobal, nil),
 		},
 		"cannot change to tcp protocol after splitter created": {
 			entries: []structs.ConfigEntry{
@@ -1146,10 +1191,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				genResolver("main", "foo", versionedSubsetsOpt()),
 				serviceSplitter("main", "foo", setupSubsetSplit),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceDefaults("main", "foo", "tcp")
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          serviceDefaults("main", "foo", "tcp"),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1159,9 +1201,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				genResolver("main", "foo", versionedSubsetsOpt()),
 				serviceRouter("main", "foo", serviceHTTPPathRoute("/v1", routeToSubset("v1"))),
 			},
-			op: func(t *testing.T, s *Store) error {
-				return s.DeleteConfigEntry(0, structs.ServiceDefaults, "main", &fooMeta)
-			},
+			opDelete:       configentry.NewKindName(structs.ServiceDefaults, "main", &fooMeta),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1171,10 +1211,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				genResolver("main", "foo", versionedSubsetsOpt()),
 				serviceRouter("main", "foo", serviceHTTPPathRoute("/v1", routeToSubset("v1"))),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceDefaults("main", "foo", "tcp")
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          serviceDefaults("main", "foo", "tcp"),
 			expectErr:      "does not permit advanced routing or splitting behavior",
 			expectGraphErr: true,
 		},
@@ -1184,15 +1221,12 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("main", "foo", "http"),
 				serviceDefaults("other", "bar", "tcp"),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
-					splitter.Splits = []structs.ServiceSplit{
-						{Weight: 90},
-						{Weight: 10, Service: "other", Namespace: "bar"},
-					}
-				})
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd: serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
+				splitter.Splits = []structs.ServiceSplit{
+					{Weight: 90},
+					{Weight: 10, Service: "other", Namespace: "bar"},
+				}
+			}),
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
@@ -1201,10 +1235,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("main", "foo", "http"),
 				serviceDefaults("main", "bar", "tcp"),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar")))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          serviceRouter("main", "foo", serviceHTTPPathRoute("/other", routeToNamespace("bar"))),
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
@@ -1215,10 +1246,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("other", "bar", "tcp"),
 				genResolver("main", "foo"),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := genResolver("main", "foo", failoverOpt("other", "bar", ""))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          genResolver("main", "foo", failoverOpt("other", "bar", "")),
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
@@ -1229,10 +1257,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				serviceDefaults("other", "bar", "tcp"),
 				genResolver("main", "foo"),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          genResolver("main", "foo", redirectOpt("other", "bar", "")),
 			expectErr:      "uses inconsistent protocols",
 			expectGraphErr: true,
 		},
@@ -1241,19 +1266,13 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			entries: []structs.ConfigEntry{
 				genResolver("other", "bar", versionedSubsetsOpt()),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v2"))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd: genResolver("main", "foo", redirectOpt("other", "bar", "v2")),
 		},
 		"cannot redirect to a subset that does not exist": {
 			entries: []structs.ConfigEntry{
 				genResolver("other", "bar", versionedSubsetsOpt()),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := genResolver("main", "foo", redirectOpt("other", "bar", "v3"))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          genResolver("main", "foo", redirectOpt("other", "bar", "v3")),
 			expectErr:      `does not have a subset named "v3"`,
 			expectGraphErr: true,
 		},
@@ -1262,10 +1281,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			entries: []structs.ConfigEntry{
 				genResolver("other", "bar", redirectOpt("main", "foo", "")),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := genResolver("main", "foo", redirectOpt("other", "bar", ""))
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd:          genResolver("main", "foo", redirectOpt("other", "bar", "")),
 			expectErr:      `detected circular resolver redirect`,
 			expectGraphErr: true,
 		},
@@ -1278,47 +1294,256 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 					}
 				}),
 			},
-			op: func(t *testing.T, s *Store) error {
-				entry := serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
-					splitter.Splits = []structs.ServiceSplit{
-						{Weight: 100, Service: "other", Namespace: "bar"},
-					}
-				})
-				return s.EnsureConfigEntry(0, entry)
-			},
+			opAdd: serviceSplitter("main", "foo", func(splitter *structs.ServiceSplitterConfigEntry) {
+				splitter.Splits = []structs.ServiceSplit{
+					{Weight: 100, Service: "other", Namespace: "bar"},
+				}
+			}),
 			expectErr:      `detected circular reference`,
 			expectGraphErr: true,
+		},
+		// /////////////////////////////////////////////////
+		"can peer export cross-dc redirect": {
+			entries: []structs.ConfigEntry{
+				&structs.ServiceResolverConfigEntry{
+					Kind: "service-resolver",
+					Name: "main",
+					Redirect: &structs.ServiceResolverRedirect{
+						Datacenter: "dc3",
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{Partition: "ap2"}},
+				}},
+			},
+		},
+		"can peer export cross-dc failover": {
+			entries: []structs.ConfigEntry{
+				&structs.ServiceResolverConfigEntry{
+					Kind: "service-resolver",
+					Name: "main",
+					Failover: map[string]structs.ServiceResolverFailover{
+						"*": {
+							Datacenters: []string{"dc3"},
+						},
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{Partition: "ap2"}},
+				}},
+			},
+		},
+		"cannot peer export cross-partition redirect": {
+			entries: []structs.ConfigEntry{
+				&structs.ServiceResolverConfigEntry{
+					Kind: "service-resolver",
+					Name: "main",
+					Redirect: &structs.ServiceResolverRedirect{
+						Service:   "other",
+						Partition: "ap2",
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+				}},
+			},
+			expectErr: `contains cross-partition resolver redirect`,
+		},
+		"cannot peer export cross-partition redirect via wildcard": {
+			entries: []structs.ConfigEntry{
+				&structs.ServiceResolverConfigEntry{
+					Kind: "service-resolver",
+					Name: "main",
+					Redirect: &structs.ServiceResolverRedirect{
+						Service:   "other",
+						Partition: "ap2",
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "*",
+					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+				}},
+			},
+			expectErr: `contains cross-partition resolver redirect`,
+		},
+		"can partition export cross-partition redirect": {
+			entries: []structs.ConfigEntry{
+				&structs.ServiceResolverConfigEntry{
+					Kind: "service-resolver",
+					Name: "main",
+					Redirect: &structs.ServiceResolverRedirect{
+						Service:   "other",
+						Partition: "ap2",
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{Partition: "ap2"}},
+				}},
+			},
+		},
+		"cannot peer export cross-partition split": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				proxyConfigWithPartition("ap1", "http"),
+				&structs.ServiceSplitterConfigEntry{
+					Kind: "service-splitter",
+					Name: "main",
+					Splits: []structs.ServiceSplit{
+						{
+							Weight:    60,
+							Service:   "main",
+							Partition: "ap1",
+						},
+						{
+							Weight:  40,
+							Service: "other",
+						},
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+				}},
+			},
+			expectErr: `contains cross-partition split destination`,
+		},
+		"cannot peer export cross-partition split via wildcard": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				proxyConfigWithPartition("ap1", "http"),
+				&structs.ServiceSplitterConfigEntry{
+					Kind: "service-splitter",
+					Name: "main",
+					Splits: []structs.ServiceSplit{
+						{
+							Weight:    60,
+							Service:   "main",
+							Partition: "ap1",
+						},
+						{
+							Weight:  40,
+							Service: "other",
+						},
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "*",
+					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+				}},
+			},
+			expectErr: `contains cross-partition split destination`,
+		},
+		"can peer export cross-partition split": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				proxyConfigWithPartition("ap1", "http"),
+				&structs.ServiceSplitterConfigEntry{
+					Kind: "service-splitter",
+					Name: "main",
+					Splits: []structs.ServiceSplit{
+						{
+							Weight:    60,
+							Service:   "main",
+							Partition: "ap1",
+						},
+						{
+							Weight:  40,
+							Service: "other",
+						},
+					},
+				},
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{Partition: "ap2"}},
+				}},
+			},
+		},
+		"cannot peer export cross-partition route": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				proxyConfigWithPartition("ap1", "http"),
+				serviceRouter("main", "default", serviceHTTPPathRoute("/", &structs.ServiceRouteDestination{
+					Service:   "main",
+					Partition: "ap1",
+				})),
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+				}},
+			},
+			expectErr: `contains cross-partition route destination`,
+		},
+		"cannot peer export cross-partition route via wildcard": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				proxyConfigWithPartition("ap1", "http"),
+				serviceRouter("main", "default", serviceHTTPPathRoute("/", &structs.ServiceRouteDestination{
+					Service:   "main",
+					Partition: "ap1",
+				})),
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "*",
+					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+				}},
+			},
+			expectErr: `contains cross-partition route destination`,
+		},
+		"can peer export cross-partition route": {
+			entries: []structs.ConfigEntry{
+				proxyConfig("http"),
+				proxyConfigWithPartition("ap1", "http"),
+				serviceRouter("main", "default", serviceHTTPPathRoute("/", &structs.ServiceRouteDestination{
+					Service:   "main",
+					Partition: "ap1",
+				})),
+			},
+			opAdd: &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{{
+					Name:      "main",
+					Consumers: []structs.ServiceConsumer{{Partition: "ap2"}},
+				}},
+			},
 		},
 	}
 
 	for name, tc := range cases {
-		name := name
-		tc := tc
-
 		t.Run(name, func(t *testing.T) {
-			s := testConfigStateStore(t)
-			require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "foo"}, false))
-			require.NoError(t, s.NamespaceWrite(1, &pbnamespace.Namespace{Name: "bar"}, false))
-
-			for _, entry := range tc.entries {
-				// ensure we normalize the entries - this would normally be done in RPC code
-				require.NoError(t, entry.Normalize())
-				require.NoError(t, s.EnsureConfigEntry(1, entry))
-			}
-
-			err := tc.op(t, s)
-			if tc.expectErr != "" {
-				require.Error(t, err)
-				require.Contains(t, err.Error(), tc.expectErr)
-				_, ok := err.(*structs.ConfigEntryGraphError)
-				if tc.expectGraphErr {
-					require.True(t, ok, "%T is not a *ConfigEntryGraphError", err)
-				} else {
-					require.False(t, ok, "did not expect a *ConfigEntryGraphError here: %v", err)
-				}
-			} else {
-				require.NoError(t, err)
-			}
+			run(t, tc)
 		})
 	}
 }
