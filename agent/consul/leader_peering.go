@@ -17,7 +17,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/grpc/public/services/peerstream"
+	"github.com/hashicorp/consul/agent/grpc-external/services/peerstream"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/logging"
@@ -250,6 +250,10 @@ func (s *Server) establishStream(ctx context.Context, logger hclog.Logger, peer 
 		stream, err := client.StreamResources(retryCtx)
 		if err != nil {
 			return err
+		}
+
+		if peer.PeerID == "" {
+			return fmt.Errorf("expected PeerID to be non empty; the wrong end of peering is being dialed")
 		}
 
 		streamReq := peerstream.HandleStreamRequest{

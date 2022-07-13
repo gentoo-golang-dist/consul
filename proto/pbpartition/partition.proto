@@ -3,6 +3,11 @@
 
 syntax = "proto3";
 
+// TODO: ideally we would have prefixed this package as
+// "hashicorp.consul.internal.partition" before releasing but now correcting this will
+// require a grpc passthrough service shim since the package name is part of
+// the rpc method dispatch and editing it naively would break backwards
+// compatibility.
 package partition;
 
 import "google/protobuf/empty.proto";
@@ -53,10 +58,10 @@ message PartitionWriteRequest {
   Partition Partition = 1;
 
   // WriteRequest is a container for fields used to perform write operations.
-  common.WriteRequest WriteRequest = 2;
+  hashicorp.consul.internal.common.WriteRequest WriteRequest = 2;
 
   // TargetDatacenter represents the datacenter where the RPC should be performed.
-  common.TargetDatacenter TargetDatacenter = 3;
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 3;
 }
 
 // PartitionReadRequest is the RPC request struct to be passed to the
@@ -68,10 +73,10 @@ message PartitionReadRequest {
   string Name = 1;
 
   // ReadRequest is a container for fields used to perform read operations.
-  common.ReadRequest ReadRequest = 2;
+  hashicorp.consul.internal.common.ReadRequest ReadRequest = 2;
 
   // TargetDatacenter represents the datacenter where the RPC should be performed.
-  common.TargetDatacenter TargetDatacenter = 3;
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 3;
 }
 
 // PartitionDeleteRequest is the RPC request struct to be passed to the
@@ -83,10 +88,10 @@ message PartitionDeleteRequest {
   string Name = 1;
 
   // WriteRequest is a container for fields used to perform write operations.
-  common.WriteRequest WriteRequest = 2;
+  hashicorp.consul.internal.common.WriteRequest WriteRequest = 2;
 
   // TargetDatacenter represents the datacenter where the RPC should be performed.
-  common.TargetDatacenter TargetDatacenter = 3;
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 3;
 }
 
 // PartitionListRequest is the RPC request struct to be passed to the
@@ -95,10 +100,10 @@ message PartitionDeleteRequest {
 // @consul-rpc-glue: ReadRequest,TargetDatacenter
 message PartitionListRequest {
   // ReadRequest is a container for fields used to perform read operations.
-  common.ReadRequest ReadRequest = 1;
+  hashicorp.consul.internal.common.ReadRequest ReadRequest = 1;
 
   // TargetDatacenter represents the datacenter where the RPC should be performed.
-  common.TargetDatacenter TargetDatacenter = 2;
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 2;
 }
 
 // PartitionResponse is the type to return from the Read RPC.
@@ -108,7 +113,7 @@ message PartitionResponse {
 
   // QueryMeta is a container for information about how the query
   // was serviced including the a Raft index, staleness etc.
-  common.QueryMeta QueryMeta = 2;
+  hashicorp.consul.internal.common.QueryMeta QueryMeta = 2;
 }
 
 // PartitionListResponse is the response to a PartitionListRequest.
@@ -118,5 +123,5 @@ message PartitionListResponse {
 
   // QueryMeta is a container for information about how the query
   // was serviced including the a Raft index, staleness etc.
-  common.QueryMeta QueryMeta = 2;
+  hashicorp.consul.internal.common.QueryMeta QueryMeta = 2;
 }
