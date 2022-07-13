@@ -3,7 +3,7 @@
 
 syntax = "proto3";
 
-package namespace;
+package hashicorp.consul.internal.namespace;
 
 import "google/protobuf/timestamp.proto";
 import "proto/pbacl/acl.proto";
