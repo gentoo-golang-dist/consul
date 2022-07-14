@@ -115,7 +115,7 @@ func TestServiceServiceList_Enterprise(t *testing.T) {
 
 			dataSource := ServerServiceList(ServerDataSourceDeps{
 				Datacenter:     datacenter,
-				ACLResolver:    staticResolver{acl.ManageAll()},
+				ACLResolver:    newStaticResolver(acl.ManageAll()),
 				ViewStore:      store,
 				EventPublisher: publisher,
 				Logger:         logger,
