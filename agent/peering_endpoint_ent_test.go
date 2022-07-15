@@ -4,19 +4,86 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/agent/config"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 )
+
+type mockPeeringServiceClient struct {
+	mock.Mock
+}
+
+func (m *mockPeeringServiceClient) GenerateToken(ctx context.Context, in *pbpeering.GenerateTokenRequest, opts ...grpc.CallOption) (*pbpeering.GenerateTokenResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.GenerateTokenResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) Establish(ctx context.Context, in *pbpeering.EstablishRequest, opts ...grpc.CallOption) (*pbpeering.EstablishResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.EstablishResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) PeeringRead(ctx context.Context, in *pbpeering.PeeringReadRequest, opts ...grpc.CallOption) (*pbpeering.PeeringReadResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.PeeringReadResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) PeeringList(ctx context.Context, in *pbpeering.PeeringListRequest, opts ...grpc.CallOption) (*pbpeering.PeeringListResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.PeeringListResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) PeeringDelete(ctx context.Context, in *pbpeering.PeeringDeleteRequest, opts ...grpc.CallOption) (*pbpeering.PeeringDeleteResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.PeeringDeleteResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) PeeringWrite(ctx context.Context, in *pbpeering.PeeringWriteRequest, opts ...grpc.CallOption) (*pbpeering.PeeringWriteResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.PeeringWriteResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) TrustBundleListByService(ctx context.Context, in *pbpeering.TrustBundleListByServiceRequest, opts ...grpc.CallOption) (*pbpeering.TrustBundleListByServiceResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.TrustBundleListByServiceResponse)
+	return resp, ret.Error(1)
+}
+
+func (m *mockPeeringServiceClient) TrustBundleRead(ctx context.Context, in *pbpeering.TrustBundleReadRequest, opts ...grpc.CallOption) (*pbpeering.TrustBundleReadResponse, error) {
+	ret := m.Called(ctx, in, opts)
+
+	resp := ret.Get(0).(*pbpeering.TrustBundleReadResponse)
+	return resp, ret.Error(1)
+}
 
 func TestHTTP_Peering_Read_Partitioned(t *testing.T) {
 	if testing.Short() {
@@ -261,5 +328,109 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 		require.NoError(t, json.NewDecoder(resp.Body).Decode(&apiResp))
 
 		require.Len(t, apiResp, 0)
+	})
+}
+
+func TestHTTP_Peering_Establish_Partitions(t *testing.T) {
+	token := structs.PeeringToken{
+		CA:              []string{validCA},
+		ServerName:      "server.dc1.consul",
+		ServerAddresses: []string{fmt.Sprintf("1.2.3.4:%d", 443)},
+		PeerID:          "a0affd3e-f1c8-4bb9-9168-90fd902c441d",
+	}
+	tokenJSON, _ := json.Marshal(&token)
+	tokenB64 := base64.StdEncoding.EncodeToString(tokenJSON)
+
+	expected := &pbpeering.EstablishRequest{
+		PeerName:     "cluster2",
+		PeeringToken: tokenB64,
+		Partition:    "foo",
+		Datacenter:   "dc1",
+	}
+
+	runTest := func(t *testing.T, req *http.Request) {
+		t.Helper()
+		var m mockPeeringServiceClient
+		m.On("Establish", mock.Anything, expected, mock.Anything).
+			Return(new(pbpeering.EstablishResponse), nil).
+			Once()
+
+		handlers := HTTPHandlers{
+			agent: &Agent{
+				rpcClientPeering: &m,
+				config: &config.RuntimeConfig{
+					Datacenter: "dc1",
+				},
+			},
+		}
+
+		resp, err := handlers.PeeringEstablish(nil, req)
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+
+		m.AssertExpectations(t)
+	}
+
+	t.Run("body", func(t *testing.T) {
+		body := &api.PeeringEstablishRequest{
+			PeerName:     "cluster2",
+			PeeringToken: tokenB64,
+			Partition:    "foo",
+		}
+
+		bodyBytes, err := json.Marshal(body)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/v1/peering/establish", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+
+		runTest(t, req)
+	})
+
+	t.Run("query-param", func(t *testing.T) {
+		body := &api.PeeringEstablishRequest{
+			PeerName:     "cluster2",
+			PeeringToken: tokenB64,
+		}
+
+		bodyBytes, err := json.Marshal(body)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/v1/peering/establish?partition=foo", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+
+		runTest(t, req)
+	})
+
+	t.Run("header", func(t *testing.T) {
+		body := &api.PeeringEstablishRequest{
+			PeerName:     "cluster2",
+			PeeringToken: tokenB64,
+		}
+
+		bodyBytes, err := json.Marshal(body)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/v1/peering/establish", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+		req.Header.Add("X-Consul-Partition", "foo")
+
+		runTest(t, req)
+	})
+
+	t.Run("body-precedence", func(t *testing.T) {
+		body := &api.PeeringEstablishRequest{
+			PeerName:     "cluster2",
+			PeeringToken: tokenB64,
+			Partition:    "foo",
+		}
+
+		bodyBytes, err := json.Marshal(body)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/v1/peering/establish?partition=bar", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+
+		runTest(t, req)
 	})
 }
