@@ -81,8 +81,8 @@ func TestHealthSnapshot_Enterprise(t *testing.T) {
 				},
 			},
 			expect: &healthSnapshot{
-				Nodes: map[types.NodeID]*nodeSnapshot{
-					"abc-123": {
+				Nodes: map[string]*nodeSnapshot{
+					"abc": {
 						Node: newNode("abc-123", "abc", "imported", "my-peer"),
 						Services: map[structs.ServiceID]*serviceSnapshot{
 							structs.NewServiceID("xyz-123", expectEntMeta): {
@@ -100,14 +100,14 @@ func TestHealthSnapshot_Enterprise(t *testing.T) {
 			name: "multiple",
 			in: []structs.CheckServiceNode{
 				{
-					Node:    newNode("abc-123", "abc", "original", ""),
+					Node:    newNode("", "abc", "original", ""),
 					Service: newService("xyz-123", 8080, "original", ""),
 					Checks: structs.HealthChecks{
 						newCheck("abc", "xyz-123", "original", ""),
 					},
 				},
 				{
-					Node:    newNode("abc-123", "abc", "original", ""),
+					Node:    newNode("", "abc", "original", ""),
 					Service: newService("xyz-789", 8181, "original", ""),
 					Checks: structs.HealthChecks{
 						newCheck("abc", "xyz-789", "original", ""),
@@ -122,9 +122,9 @@ func TestHealthSnapshot_Enterprise(t *testing.T) {
 				},
 			},
 			expect: &healthSnapshot{
-				Nodes: map[types.NodeID]*nodeSnapshot{
-					"abc-123": {
-						Node: newNode("abc-123", "abc", "imported", "my-peer"),
+				Nodes: map[string]*nodeSnapshot{
+					"abc": {
+						Node: newNode("", "abc", "imported", "my-peer"),
 						Services: map[structs.ServiceID]*serviceSnapshot{
 							structs.NewServiceID("xyz-123", expectEntMeta): {
 								Service: newService("xyz-123", 8080, "imported", "my-peer"),
@@ -140,7 +140,7 @@ func TestHealthSnapshot_Enterprise(t *testing.T) {
 							},
 						},
 					},
-					"def-456": {
+					"def": {
 						Node: newNode("def-456", "def", "imported", "my-peer"),
 						Services: map[structs.ServiceID]*serviceSnapshot{
 							structs.NewServiceID("xyz-456", expectEntMeta): {
