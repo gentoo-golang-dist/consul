@@ -21,9 +21,11 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -3064,4 +3066,91 @@ func TestAgent_Self_VersionHasEnt(t *testing.T) {
 			require.Contains(t, out["Config"]["Version"], "ent")
 		})
 	}
+}
+
+func TestAgent_ForceLeave_MultipleSegment(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	ports := freeport.GetN(t, 2)
+	hclConfig := `
+		bind_addr = "127.0.0.1"
+		advertise_addr = "127.0.0.1"
+		datacenter = "dc1"
+		bootstrap = true
+		server = true
+		performance {
+			raft_multiplier = 1
+		}
+		segments = [{ name = "alpha"
+					  port = ` + fmt.Sprintf("%d", ports[0]) + ` },
+                    { name = "beta"
+					  port = ` + fmt.Sprintf("%d", ports[1]) + ` }
+                   ] `
+
+	a1 := NewTestAgent(t, hclConfig)
+	defer a1.Shutdown()
+	testrpc.WaitForLeader(t, a1.RPC, "dc1")
+
+	a2 := NewTestAgent(t, `
+		node_name = "a2"
+		server = false
+		bootstrap = false
+		segment = "alpha"
+		leave_on_terminate = false
+	`)
+
+	a3 := NewTestAgent(t, `
+		server = false
+		bootstrap = false
+		segment = "beta"
+	`)
+	defer a3.Shutdown()
+
+	// Join a2 to alpha
+	addr := fmt.Sprintf("127.0.0.1:%d", ports[0])
+	_, err := a2.JoinLAN([]string{addr}, nil)
+	require.NoError(t, err)
+
+	// Join a3 to beta
+	addr = fmt.Sprintf("127.0.0.1:%d", ports[1])
+	_, err = a3.JoinLAN([]string{addr}, nil)
+	require.NoError(t, err)
+
+	// 2 nodes in each segment
+	retry.Run(t, func(r *retry.R) {
+		m, _ := a2.LANMembers(consul.LANMemberFilter{Segment: "alpha"})
+		require.Equal(r, 2, len(m))
+		m, _ = a3.LANMembers(consul.LANMemberFilter{Segment: "beta"})
+		require.Equal(r, 2, len(m))
+	})
+
+	err = a2.Shutdown()
+	require.NoError(t, err)
+	retry.Run(t, func(r *retry.R) {
+		select {
+		case <-a2.ShutdownCh():
+		default:
+			r.Fatalf("should be closed")
+		}
+	})
+
+	// Force leave node from a different segment should fail at client agent
+	req, _ := http.NewRequest("PUT", fmt.Sprintf("/v1/agent/force-leave/%s?prune", a2.Config.NodeName), nil)
+	_, err = a3.srv.AgentForceLeave(nil, req)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "No node found with name")
+
+	// Force leave must succeed at server agents
+	obj, err := a1.srv.AgentForceLeave(nil, req)
+	require.NoError(t, err)
+	require.Nil(t, obj)
+
+	retry.Run(t, func(r *retry.R) {
+		m, err := a1.LANMembers(consul.LANMemberFilter{Segment: "alpha"})
+		require.NoError(r, err)
+		require.Equal(r, 1, len(m))
+	})
 }
