@@ -36,8 +36,11 @@ import (
 // If there are no instances in the event, we consider that to be a de-registration.
 func makeServiceResponse(
 	logger hclog.Logger,
+	mst *MutableStatus,
 	update cache.UpdateEvent,
 ) (*pbpeerstream.ReplicationMessage_Response, error) {
+	serviceName := strings.TrimPrefix(update.CorrelationID, subExportedService)
+	sn := structs.ServiceNameFromString(serviceName)
 	csn, ok := update.Result.(*pbservice.IndexedCheckServiceNodes)
 	if !ok {
 		return nil, fmt.Errorf("invalid type for service response: %T", update.Result)
@@ -51,9 +54,6 @@ func makeServiceResponse(
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal: %w", err)
 	}
-
-	serviceName := strings.TrimPrefix(update.CorrelationID, subExportedService)
-
 	// If no nodes are present then it's due to one of:
 	// 1. The service is newly registered or exported and yielded a transient empty update.
 	// 2. All instances of the service were de-registered.
@@ -61,7 +61,9 @@ func makeServiceResponse(
 	//
 	// We don't distinguish when these three things occurred, but it's safe to send a DELETE Op in all cases, so we do that.
 	// Case #1 is a no-op for the importing peer.
-	if len(export.Nodes) == 0 {
+	if len(csn.Nodes) == 0 {
+		mst.RemoveExportedService(sn)
+
 		return &pbpeerstream.ReplicationMessage_Response{
 			ResourceURL: pbpeerstream.TypeURLExportedService,
 			// TODO(peering): Nonce management
@@ -70,6 +72,8 @@ func makeServiceResponse(
 			Operation:  pbpeerstream.Operation_OPERATION_DELETE,
 		}, nil
 	}
+
+	mst.TrackExportedService(sn)
 
 	// If there are nodes in the response, we push them as an UPSERT operation.
 	return &pbpeerstream.ReplicationMessage_Response{
@@ -213,7 +217,6 @@ func (s *Server) handleUpsert(
 			return fmt.Errorf("did not increment imported services count for service=%q: %w", sn.String(), err)
 		}
 
-		logger.Trace("incrementing imported services count", "service_name", sn.String())
 		mutableStatus.TrackImportedService(sn)
 
 		return nil
@@ -461,11 +464,9 @@ func (s *Server) handleDelete(
 
 		err := s.handleUpdateService(peerName, partition, sn, nil)
 		if err != nil {
-			logger.Error("did not decrement imported services count", "service_name", sn.String(), "error", err)
 			return err
 		}
 
-		logger.Trace("decrementing imported services count", "service_name", sn.String())
 		mutableStatus.RemoveImportedService(sn)
 
 		return nil

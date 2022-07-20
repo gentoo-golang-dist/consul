@@ -616,7 +616,7 @@ func insertTestPeeringData(t *testing.T, store *state.Store, peer string, lastId
 }
 
 // TODO(peering): once we move away from leader only request for PeeringList, move this test to consul/server_test maybe
-func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
+func TestLeader_Peering_ImportedExportedServicesCount(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -747,10 +747,11 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 	/// finished adding services
 
 	type testCase struct {
-		name                          string
-		description                   string
-		exportedService               structs.ExportedServicesConfigEntry
-		expectedImportedServicesCount uint64
+		name                       string
+		description                string
+		exportedService            structs.ExportedServicesConfigEntry
+		expectedImportedServsCount uint64
+		expectedExportedServsCount uint64
 	}
 
 	testCases := []testCase{
@@ -770,7 +771,8 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 					},
 				},
 			},
-			expectedImportedServicesCount: 4, // 3 services from above + the "consul" service
+			expectedImportedServsCount: 4, // 3 services from above + the "consul" service
+			expectedExportedServsCount: 4, // 3 services from above + the "consul" service
 		},
 		{
 			name:        "no sync",
@@ -778,7 +780,8 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 			exportedService: structs.ExportedServicesConfigEntry{
 				Name: "default",
 			},
-			expectedImportedServicesCount: 0, // we want to see this decremented from 4 --> 0
+			expectedImportedServsCount: 0, // we want to see this decremented from 4 --> 0
+			expectedExportedServsCount: 0, // we want to see this decremented from 4 --> 0
 		},
 		{
 			name:        "just a, b services",
@@ -804,7 +807,8 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 					},
 				},
 			},
-			expectedImportedServicesCount: 2,
+			expectedImportedServsCount: 2,
+			expectedExportedServsCount: 2,
 		},
 		{
 			name:        "unexport b service",
@@ -822,7 +826,8 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 					},
 				},
 			},
-			expectedImportedServicesCount: 1,
+			expectedImportedServsCount: 1,
+			expectedExportedServsCount: 1,
 		},
 		{
 			name:        "export c service",
@@ -848,7 +853,8 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 					},
 				},
 			},
-			expectedImportedServicesCount: 2,
+			expectedImportedServsCount: 2,
+			expectedExportedServsCount: 2,
 		},
 	}
 
@@ -866,11 +872,34 @@ func TestLeader_Peering_ImportedServicesCount(t *testing.T) {
 			lastIdx++
 			require.NoError(t, s1.fsm.State().EnsureConfigEntry(lastIdx, &tc.exportedService))
 
+			// Check that imported services count on S2 are what we expect
 			retry.Run(t, func(r *retry.R) {
-				resp2, err := peeringClient2.PeeringList(ctx, &pbpeering.PeeringListRequest{})
+				// on Read
+				resp, err := peeringClient2.PeeringRead(ctx, &pbpeering.PeeringReadRequest{Name: "my-peer-s1"})
 				require.NoError(r, err)
+				require.NotNil(r, resp.Peering)
+				require.Equal(r, tc.expectedImportedServsCount, resp.Peering.ImportedServiceCount)
+
+				// on List
+				resp2, err2 := peeringClient2.PeeringList(ctx, &pbpeering.PeeringListRequest{})
+				require.NoError(r, err2)
 				require.NotEmpty(r, resp2.Peerings)
-				require.Equal(r, tc.expectedImportedServicesCount, resp2.Peerings[0].ImportedServiceCount)
+				require.Equal(r, tc.expectedExportedServsCount, resp2.Peerings[0].ImportedServiceCount)
+			})
+
+			// Check that exported services count on S1 are what we expect
+			retry.Run(t, func(r *retry.R) {
+				// on Read
+				resp, err := peeringClient.PeeringRead(ctx, &pbpeering.PeeringReadRequest{Name: "my-peer-s2"})
+				require.NoError(r, err)
+				require.NotNil(r, resp.Peering)
+				require.Equal(r, tc.expectedImportedServsCount, resp.Peering.ExportedServiceCount)
+
+				// on List
+				resp2, err2 := peeringClient.PeeringList(ctx, &pbpeering.PeeringListRequest{})
+				require.NoError(r, err2)
+				require.NotEmpty(r, resp2.Peerings)
+				require.Equal(r, tc.expectedExportedServsCount, resp2.Peerings[0].ExportedServiceCount)
 			})
 		})
 	}
