@@ -49,27 +49,27 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					CheckID:        "CheckId",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00node\x00checkid\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00node\x00checkid\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00ns1\x00node\x00checkid\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00node\x00checkid\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00internal\x00ns1\x00"),
+					expected: []byte("ap1\x00~\x00ns1\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 				{
 					source: Query{
 						Value:          "nOdE",
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00internal\x00ns1\x00node\x00"),
+					expected: []byte("ap1\x00~\x00ns1\x00node\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -106,13 +106,13 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "PASSING",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00passing\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00passing\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ap1\x00internal\x00ns1\x00passing\x00"),
-					[]byte("ap1\x00internal\x00*\x00passing\x00"),
+					[]byte("ap1\x00~\x00ns1\x00passing\x00"),
+					[]byte("ap1\x00~\x00*\x00passing\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -141,11 +141,11 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "ServiceName",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00servicename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00servicename\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -171,13 +171,13 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Service:        "SeRvIcE",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00node\x00service\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00node\x00service\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: obj,
 				expected: [][]byte{
-					[]byte("ap1\x00internal\x00ns1\x00node\x00service\x00"),
-					[]byte("ap1\x00internal\x00*\x00node\x00service\x00"),
+					[]byte("ap1\x00~\x00ns1\x00node\x00service\x00"),
+					[]byte("ap1\x00~\x00*\x00node\x00service\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -207,11 +207,11 @@ func testIndexerTableChecks() map[string]indexerTestCase {
 					Value:          "NoDe",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00node\x00"),
+				expected: []byte("ap1\x00~\x00node\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00node\x00"),
+				expected: []byte("ap1\x00~\x00node\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -367,36 +367,36 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Value:          "NoDeId",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: []byte("ap1\x00internal\x00nodeid\x00"),
+				expected: []byte("ap1\x00~\x00nodeid\x00"),
 			},
 			write: indexValue{
 				source: &structs.Node{
 					Node:      "NoDeId",
 					Partition: "Ap1",
 				},
-				expected: []byte("ap1\x00internal\x00nodeid\x00"),
+				expected: []byte("ap1\x00~\x00nodeid\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*acl.EnterpriseMeta)(nil),
-					expected: []byte("default\x00internal\x00"),
+					expected: []byte("default\x00~\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00internal\x00nodeid\x00"),
+					expected: []byte("ap1\x00~\x00nodeid\x00"),
 				},
 				{
 					source: Query{
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -443,7 +443,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Value:          uuid,
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: append([]byte("ap1\x00internal\x00"), uuidBuf...),
+				expected: append([]byte("ap1\x00~\x00"), uuidBuf...),
 			},
 			write: indexValue{
 				source: &structs.Node{
@@ -451,36 +451,36 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Node:      "NoDeId",
 					Partition: "Ap1",
 				},
-				expected: append([]byte("ap1\x00internal\x00"), uuidBuf...),
+				expected: append([]byte("ap1\x00~\x00"), uuidBuf...),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*acl.EnterpriseMeta)(nil),
-					expected: []byte("default\x00internal\x00"),
+					expected: []byte("default\x00~\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 				{
 					source: Query{
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 				{ // partial length
 					source: Query{
 						Value:          uuid[:6],
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: append([]byte("ap1\x00internal\x00"), uuidBuf[:3]...),
+					expected: append([]byte("ap1\x00~\x00"), uuidBuf[:3]...),
 				},
 				{ // full length
 					source: Query{
 						Value:          uuid,
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: append([]byte("ap1\x00internal\x00"), uuidBuf...),
+					expected: append([]byte("ap1\x00~\x00"), uuidBuf...),
 				},
 			},
 			extra: []indexerTestCase{
@@ -537,7 +537,7 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					Value:          "VaLuE",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1"},
 				},
-				expected: []byte("ap1\x00internal\x00KeY\x00VaLuE\x00"),
+				expected: []byte("ap1\x00~\x00KeY\x00VaLuE\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.Node{
@@ -549,8 +549,8 @@ func testIndexerTableNodes() map[string]indexerTestCase {
 					},
 				},
 				expected: [][]byte{
-					[]byte("ap1\x00internal\x00MaP-kEy-1\x00mAp-VaL-1\x00"),
-					[]byte("ap1\x00internal\x00mAp-KeY-2\x00MaP-vAl-2\x00"),
+					[]byte("ap1\x00~\x00MaP-kEy-1\x00mAp-VaL-1\x00"),
+					[]byte("ap1\x00~\x00mAp-KeY-2\x00MaP-vAl-2\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -610,37 +610,37 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Service:        "SeRvIcE",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00nodeid\x00service\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00nodeid\x00service\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00ns1\x00nodeid\x00service\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00nodeid\x00service\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source:   (*acl.EnterpriseMeta)(nil),
-					expected: []byte("default\x00internal\x00default\x00"),
+					expected: []byte("default\x00~\x00default\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: pbnamespace.WildcardName},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 				{
 					source:   acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
-					expected: []byte("ap1\x00internal\x00ns1\x00"),
+					expected: []byte("ap1\x00~\x00ns1\x00"),
 				},
 				{
 					source: Query{
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00internal\x00ns1\x00"),
+					expected: []byte("ap1\x00~\x00ns1\x00"),
 				},
 				{
 					source: Query{
 						Value:          "NoDeId",
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
-					expected: []byte("ap1\x00internal\x00ns1\x00nodeid\x00"),
+					expected: []byte("ap1\x00~\x00ns1\x00nodeid\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -684,11 +684,11 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "NoDeId",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00nodeid\x00"),
+				expected: []byte("ap1\x00~\x00nodeid\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00nodeid\x00"),
+				expected: []byte("ap1\x00~\x00nodeid\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -713,11 +713,11 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "ServiceName",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00servicename\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00ns1\x00servicename\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00servicename\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -742,7 +742,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "ConnectName",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00connectname\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00connectname\x00"),
 			},
 			write: indexValue{
 				source: &structs.ServiceNode{
@@ -750,7 +750,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					ServiceConnect: structs.ServiceConnect{Native: true},
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00connectname\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00connectname\x00"),
 			},
 			extra: []indexerTestCase{
 				{
@@ -763,7 +763,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 							},
 							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
-						expected: []byte("ap1\x00internal\x00ns1\x00connectname\x00"),
+						expected: []byte("ap1\x00~\x00ns1\x00connectname\x00"),
 					},
 				},
 				{
@@ -826,7 +826,7 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					Value:          "connect-proxy",
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00connect-proxy\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00connect-proxy\x00"),
 			},
 			writeMulti: indexValueMulti{
 				source: &structs.ServiceNode{
@@ -834,8 +834,8 @@ func testIndexerTableServices() map[string]indexerTestCase {
 					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 				},
 				expected: [][]byte{
-					[]byte("ap1\x00internal\x00ns1\x00connect-proxy\x00"),
-					[]byte("ap1\x00internal\x00*\x00connect-proxy\x00"),
+					[]byte("ap1\x00~\x00ns1\x00connect-proxy\x00"),
+					[]byte("ap1\x00~\x00*\x00connect-proxy\x00"),
 				},
 			},
 			extra: []indexerTestCase{
@@ -847,8 +847,8 @@ func testIndexerTableServices() map[string]indexerTestCase {
 							EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 						},
 						expected: [][]byte{
-							[]byte("ap1\x00internal\x00ns1\x00\x00"),
-							[]byte("ap1\x00internal\x00*\x00\x00"),
+							[]byte("ap1\x00~\x00ns1\x00\x00"),
+							[]byte("ap1\x00~\x00*\x00\x00"),
 						},
 					},
 				},
@@ -922,18 +922,18 @@ func testIndexerTableServiceVirtualIPs() map[string]indexerTestCase {
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
 					},
 				},
-				expected: []byte("ap1\x00internal\x00ns1\x00foo\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00foo\x00"),
 			},
 			write: indexValue{
 				source:   obj,
-				expected: []byte("ap1\x00internal\x00ns1\x00foo\x00"),
+				expected: []byte("ap1\x00~\x00ns1\x00foo\x00"),
 			},
 			prefix: []indexValue{
 				{
 					source: Query{
 						EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "*"},
 					},
-					expected: []byte("ap1\x00internal\x00"),
+					expected: []byte("ap1\x00~\x00"),
 				},
 				{
 					source: Query{
@@ -2207,17 +2207,17 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partition+peering specific
-			"kind_service_names.partition.default:typical":         9,
-			"partition.default:peer.internal:nodes":                9,
-			"partition.default:peer.internal:node.node1":           9,
-			"partition.default:peer.internal:services":             9,
-			"partition.default:peer.internal:service_kind.typical": 9,
+			"kind_service_names.partition.default:typical":  9,
+			"partition.default:peer.~:nodes":                9,
+			"partition.default:peer.~:node.node1":           9,
+			"partition.default:peer.~:services":             9,
+			"partition.default:peer.~:service_kind.typical": 9,
 
 			// partition+peering+namespace
-			"kind_service_names.partition.default:namespace.foo:typical":         9,
-			"partition.default:peer.internal:namespace.foo:services":             9,
-			"partition.default:peer.internal:namespace.foo:service.redis":        9,
-			"partition.default:peer.internal:namespace.foo:service_kind.typical": 9,
+			"kind_service_names.partition.default:namespace.foo:typical":  9,
+			"partition.default:peer.~:namespace.foo:services":             9,
+			"partition.default:peer.~:namespace.foo:service.redis":        9,
+			"partition.default:peer.~:namespace.foo:service_kind.typical": 9,
 		},
 			"partition.default:namespace",
 		)
@@ -2266,17 +2266,17 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partition+peering
-			"kind_service_names.partition.gamma:typical":         9,
-			"partition.gamma:peer.internal:nodes":                9,
-			"partition.gamma:peer.internal:node.node1":           9,
-			"partition.gamma:peer.internal:services":             9,
-			"partition.gamma:peer.internal:service_kind.typical": 9,
+			"kind_service_names.partition.gamma:typical":  9,
+			"partition.gamma:peer.~:nodes":                9,
+			"partition.gamma:peer.~:node.node1":           9,
+			"partition.gamma:peer.~:services":             9,
+			"partition.gamma:peer.~:service_kind.typical": 9,
 
 			// partition+peering+namespace
-			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
-			"partition.gamma:peer.internal:namespace.foo:services":             9,
-			"partition.gamma:peer.internal:namespace.foo:service.redis":        9,
-			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 9,
+			"kind_service_names.partition.gamma:namespace.foo:typical":  9,
+			"partition.gamma:peer.~:namespace.foo:services":             9,
+			"partition.gamma:peer.~:namespace.foo:service.redis":        9,
+			"partition.gamma:peer.~:namespace.foo:service_kind.typical": 9,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2517,19 +2517,19 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partition+peering
-			"kind_service_names.partition.default:typical":         9,
-			"partition.default:peer.internal:checks":               10,
-			"partition.default:peer.internal:nodes":                9,
-			"partition.default:peer.internal:node.node1":           9,
-			"partition.default:peer.internal:services":             9,
-			"partition.default:peer.internal:service_kind.typical": 10,
+			"kind_service_names.partition.default:typical":  9,
+			"partition.default:peer.~:checks":               10,
+			"partition.default:peer.~:nodes":                9,
+			"partition.default:peer.~:node.node1":           9,
+			"partition.default:peer.~:services":             9,
+			"partition.default:peer.~:service_kind.typical": 10,
 
 			// partition+peering+namespace
-			"kind_service_names.partition.default:namespace.foo:typical":         9,
-			"partition.default:peer.internal:namespace.foo:checks":               10,
-			"partition.default:peer.internal:namespace.foo:services":             9,
-			"partition.default:peer.internal:namespace.foo:service.web":          10,
-			"partition.default:peer.internal:namespace.foo:service_kind.typical": 10,
+			"kind_service_names.partition.default:namespace.foo:typical":  9,
+			"partition.default:peer.~:namespace.foo:checks":               10,
+			"partition.default:peer.~:namespace.foo:services":             9,
+			"partition.default:peer.~:namespace.foo:service.web":          10,
+			"partition.default:peer.~:namespace.foo:service_kind.typical": 10,
 		},
 			"partition.default:namespace",
 		)
@@ -2569,19 +2569,19 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partition+peering specific
-			"kind_service_names.partition.default:typical":         9,
-			"partition.default:peer.internal:checks":               10,
-			"partition.default:peer.internal:nodes":                9,
-			"partition.default:peer.internal:node.node1":           9,
-			"partition.default:peer.internal:service_kind.typical": 10,
-			"partition.default:peer.internal:services":             9,
+			"kind_service_names.partition.default:typical":  9,
+			"partition.default:peer.~:checks":               10,
+			"partition.default:peer.~:nodes":                9,
+			"partition.default:peer.~:node.node1":           9,
+			"partition.default:peer.~:service_kind.typical": 10,
+			"partition.default:peer.~:services":             9,
 
 			// partition+peering+namespace
-			"kind_service_names.partition.default:namespace.foo:typical":         9,
-			"partition.default:peer.internal:namespace.foo:checks":               10,
-			"partition.default:peer.internal:namespace.foo:services":             9,
-			"partition.default:peer.internal:namespace.foo:service.web":          10,
-			"partition.default:peer.internal:namespace.foo:service_kind.typical": 10,
+			"kind_service_names.partition.default:namespace.foo:typical":  9,
+			"partition.default:peer.~:namespace.foo:checks":               10,
+			"partition.default:peer.~:namespace.foo:services":             9,
+			"partition.default:peer.~:namespace.foo:service.web":          10,
+			"partition.default:peer.~:namespace.foo:service_kind.typical": 10,
 		},
 			"partition.default:namespace",
 		)
@@ -2647,19 +2647,19 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partition+peering
-			"kind_service_names.partition.gamma:typical":         9,
-			"partition.gamma:peer.internal:checks":               10,
-			"partition.gamma:peer.internal:nodes":                9,
-			"partition.gamma:peer.internal:node.node1":           9,
-			"partition.gamma:peer.internal:services":             9,
-			"partition.gamma:peer.internal:service_kind.typical": 10,
+			"kind_service_names.partition.gamma:typical":  9,
+			"partition.gamma:peer.~:checks":               10,
+			"partition.gamma:peer.~:nodes":                9,
+			"partition.gamma:peer.~:node.node1":           9,
+			"partition.gamma:peer.~:services":             9,
+			"partition.gamma:peer.~:service_kind.typical": 10,
 
 			// partition+peering+namespace
-			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
-			"partition.gamma:peer.internal:namespace.foo:checks":               10,
-			"partition.gamma:peer.internal:namespace.foo:services":             9,
-			"partition.gamma:peer.internal:namespace.foo:service.web":          10,
-			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 10,
+			"kind_service_names.partition.gamma:namespace.foo:typical":  9,
+			"partition.gamma:peer.~:namespace.foo:checks":               10,
+			"partition.gamma:peer.~:namespace.foo:services":             9,
+			"partition.gamma:peer.~:namespace.foo:service.web":          10,
+			"partition.gamma:peer.~:namespace.foo:service_kind.typical": 10,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2701,19 +2701,19 @@ func TestStateStore_Enterprise_Catalog_EnsureRegistration(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partition+peering
-			"kind_service_names.partition.gamma:typical":         9,
-			"partition.gamma:peer.internal:checks":               10,
-			"partition.gamma:peer.internal:nodes":                9,
-			"partition.gamma:peer.internal:node.node1":           9,
-			"partition.gamma:peer.internal:services":             9,
-			"partition.gamma:peer.internal:service_kind.typical": 10,
+			"kind_service_names.partition.gamma:typical":  9,
+			"partition.gamma:peer.~:checks":               10,
+			"partition.gamma:peer.~:nodes":                9,
+			"partition.gamma:peer.~:node.node1":           9,
+			"partition.gamma:peer.~:services":             9,
+			"partition.gamma:peer.~:service_kind.typical": 10,
 
 			// partition+peering+namespace
-			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
-			"partition.gamma:peer.internal:namespace.foo:checks":               10,
-			"partition.gamma:peer.internal:namespace.foo:services":             9,
-			"partition.gamma:peer.internal:namespace.foo:service.web":          10,
-			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 10,
+			"kind_service_names.partition.gamma:namespace.foo:typical":  9,
+			"partition.gamma:peer.~:namespace.foo:checks":               10,
+			"partition.gamma:peer.~:namespace.foo:services":             9,
+			"partition.gamma:peer.~:namespace.foo:service.web":          10,
+			"partition.gamma:peer.~:namespace.foo:service_kind.typical": 10,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2765,17 +2765,17 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// Partition+peering specific
-			"kind_service_names.partition.default:typical":         9,
-			"partition.default:peer.internal:nodes":                9,
-			"partition.default:peer.internal:node.node1":           9,
-			"partition.default:peer.internal:service_kind.typical": 9,
-			"partition.default:peer.internal:services":             9,
+			"kind_service_names.partition.default:typical":  9,
+			"partition.default:peer.~:nodes":                9,
+			"partition.default:peer.~:node.node1":           9,
+			"partition.default:peer.~:service_kind.typical": 9,
+			"partition.default:peer.~:services":             9,
 
 			// Partition+peering+namespace specific
-			"kind_service_names.partition.default:namespace.foo:typical":         9,
-			"partition.default:peer.internal:namespace.foo:services":             9,
-			"partition.default:peer.internal:namespace.foo:service.redis":        9,
-			"partition.default:peer.internal:namespace.foo:service_kind.typical": 9,
+			"kind_service_names.partition.default:namespace.foo:typical":  9,
+			"partition.default:peer.~:namespace.foo:services":             9,
+			"partition.default:peer.~:namespace.foo:service.redis":        9,
+			"partition.default:peer.~:namespace.foo:service_kind.typical": 9,
 		},
 			"partition.default:namespace",
 		)
@@ -2799,20 +2799,20 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"kind_service_names.typical": 20,
 
 			// partition+peered
-			"kind_service_names.partition.default:typical":            20,
-			"partition.default:peer.internal:checks":                  20,
-			"partition.default:peer.internal:nodes":                   20,
-			"partition.default:peer.internal:node_last_extinction":    20,
-			"partition.default:peer.internal:services":                20,
-			"partition.default:peer.internal:service_kind.typical":    20,
-			"partition.default:peer.internal:service_last_extinction": 20,
+			"kind_service_names.partition.default:typical":     20,
+			"partition.default:peer.~:checks":                  20,
+			"partition.default:peer.~:nodes":                   20,
+			"partition.default:peer.~:node_last_extinction":    20,
+			"partition.default:peer.~:services":                20,
+			"partition.default:peer.~:service_kind.typical":    20,
+			"partition.default:peer.~:service_last_extinction": 20,
 
 			// partition+peer+namespaced
-			"kind_service_names.partition.default:namespace.foo:typical":            20,
-			"partition.default:peer.internal:namespace.foo:checks":                  20,
-			"partition.default:peer.internal:namespace.foo:services":                20,
-			"partition.default:peer.internal:namespace.foo:service_kind.typical":    20,
-			"partition.default:peer.internal:namespace.foo:service_last_extinction": 20,
+			"kind_service_names.partition.default:namespace.foo:typical":     20,
+			"partition.default:peer.~:namespace.foo:checks":                  20,
+			"partition.default:peer.~:namespace.foo:services":                20,
+			"partition.default:peer.~:namespace.foo:service_kind.typical":    20,
+			"partition.default:peer.~:namespace.foo:service_last_extinction": 20,
 		},
 			"partition.default:namespace",
 		)
@@ -2860,17 +2860,17 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"kind_service_names.typical": 9,
 
 			// partitioned+peered
-			"kind_service_names.partition.gamma:typical":         9,
-			"partition.gamma:peer.internal:nodes":                9,
-			"partition.gamma:peer.internal:node.node1":           9,
-			"partition.gamma:peer.internal:services":             9,
-			"partition.gamma:peer.internal:service_kind.typical": 9,
+			"kind_service_names.partition.gamma:typical":  9,
+			"partition.gamma:peer.~:nodes":                9,
+			"partition.gamma:peer.~:node.node1":           9,
+			"partition.gamma:peer.~:services":             9,
+			"partition.gamma:peer.~:service_kind.typical": 9,
 
 			// partitioned+peered+namespaced
-			"kind_service_names.partition.gamma:namespace.foo:typical":         9,
-			"partition.gamma:peer.internal:namespace.foo:services":             9,
-			"partition.gamma:peer.internal:namespace.foo:service.redis":        9,
-			"partition.gamma:peer.internal:namespace.foo:service_kind.typical": 9,
+			"kind_service_names.partition.gamma:namespace.foo:typical":  9,
+			"partition.gamma:peer.~:namespace.foo:services":             9,
+			"partition.gamma:peer.~:namespace.foo:service.redis":        9,
+			"partition.gamma:peer.~:namespace.foo:service_kind.typical": 9,
 		},
 			"partition",
 			"partition.gamma:namespace",
@@ -2895,20 +2895,20 @@ func TestStateStore_Enterprise_Catalog_DeleteNode(t *testing.T) {
 			"kind_service_names.typical": 20,
 
 			// partitioned+peered
-			"kind_service_names.partition.gamma:typical":            20,
-			"partition.gamma:peer.internal:checks":                  20,
-			"partition.gamma:peer.internal:nodes":                   20,
-			"partition.gamma:peer.internal:node_last_extinction":    20,
-			"partition.gamma:peer.internal:services":                20,
-			"partition.gamma:peer.internal:namespace.foo:services":  20,
-			"partition.gamma:peer.internal:service_kind.typical":    20,
-			"partition.gamma:peer.internal:service_last_extinction": 20,
+			"kind_service_names.partition.gamma:typical":     20,
+			"partition.gamma:peer.~:checks":                  20,
+			"partition.gamma:peer.~:nodes":                   20,
+			"partition.gamma:peer.~:node_last_extinction":    20,
+			"partition.gamma:peer.~:services":                20,
+			"partition.gamma:peer.~:namespace.foo:services":  20,
+			"partition.gamma:peer.~:service_kind.typical":    20,
+			"partition.gamma:peer.~:service_last_extinction": 20,
 
 			// partitioned+peered+namespaced
-			"kind_service_names.partition.gamma:namespace.foo:typical":            20,
-			"partition.gamma:peer.internal:namespace.foo:checks":                  20,
-			"partition.gamma:peer.internal:namespace.foo:service_kind.typical":    20,
-			"partition.gamma:peer.internal:namespace.foo:service_last_extinction": 20,
+			"kind_service_names.partition.gamma:namespace.foo:typical":     20,
+			"partition.gamma:peer.~:namespace.foo:checks":                  20,
+			"partition.gamma:peer.~:namespace.foo:service_kind.typical":    20,
+			"partition.gamma:peer.~:namespace.foo:service_last_extinction": 20,
 		},
 			"partition",
 			"partition.gamma:namespace",
