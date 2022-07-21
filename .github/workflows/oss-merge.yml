@@ -1,4 +1,4 @@
-name: OSS --> ENT Merge
+name: OSS → ENT Merge
 on:
   repository_dispatch:
     types: [oss-merge]

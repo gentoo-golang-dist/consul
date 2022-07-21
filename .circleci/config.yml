@@ -989,7 +989,7 @@ jobs:
       ENVOY_VERSION: << parameters.envoy-version >>
       XDS_TARGET: << parameters.xds-target >>
       AWS_LAMBDA_REGION: us-west-2
-    steps: &ENVOY_INTEGRATION_TEST_STEPS
+    steps:
       - *add-private-ssh-key
       - checkout
       - assume-role:

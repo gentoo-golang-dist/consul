@@ -62,18 +62,24 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git checkout "${OSS_BRANCH}"
     git checkout -b "${OSS_LOCAL_BRANCH}"
     git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
-    hub pull-request --draft -b "${BASE_BRANCH}" -h "${OSS_LOCAL_BRANCH}" -a "${ACTOR}"  --no-edit \
-       -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
-       -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})" \
-       -m "Merge failed, Please fix the conflicts using github UI or using the following commands:" \
-       -m "\`\`\`bash" \
-       -m "git checkout ${BASE_BRANCH}" \
-       -m "git pull" \
-       -m "git checkout ${OSS_LOCAL_BRANCH}" \
-       -m "git merge ${BASE_BRANCH}" \
-       -m "# fix conflicts and commit" \
-       -m "git push origin ${OSS_LOCAL_BRANCH}" \
-       -m "\`\`\`"
+    hub pull-request \
+      --draft \
+      --no-edit \
+      --labels "oss-merge" \
+      -b "${BASE_BRANCH}" \
+      -h "${OSS_LOCAL_BRANCH}" \
+      -a "${ACTOR}" \
+      -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
+      -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})" \
+      -m "Merge failed, Please fix the conflicts using github UI or using the following commands:" \
+      -m "\`\`\`bash" \
+      -m "git checkout ${BASE_BRANCH}" \
+      -m "git pull" \
+      -m "git checkout ${OSS_LOCAL_BRANCH}" \
+      -m "git merge ${BASE_BRANCH}" \
+      -m "# fix conflicts and commit" \
+      -m "git push origin ${OSS_LOCAL_BRANCH}" \
+      -m "\`\`\`"
     exit 0
   fi
 fi
@@ -84,9 +90,14 @@ if (git diff ${BRANCH} --exit-code > /dev/null); then
   exit 0
 fi
 git push origin "${git_merge_branch}"
-hub pull-request   -b "${BASE_BRANCH}" -h "${MERGE_BRANCH}" -a ${ACTOR} \
-   --no-edit   -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
-   -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})"  --labels "oss-merge"
+hub pull-request \
+  --no-edit \
+  --labels "oss-merge" \
+  -b "${BASE_BRANCH}" \
+  -h "${MERGE_BRANCH}" \
+  -a ${ACTOR} \
+  -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
+  -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})"
 # use an alternative user to approve the PR as using the creator user is forbidden by github
 GITHUB_TOKEN=${MERGE_APPROVE_TOKEN}
 gh pr review --approve
