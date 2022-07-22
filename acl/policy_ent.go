@@ -143,6 +143,10 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 		return fmt.Errorf("Invalid namespace acl policy: mesh rules are not allowed in namespaced policies")
 	}
 
+	if p.PolicyRules.Peering != "" {
+		return fmt.Errorf("Invalid namespace acl policy: peering rules are not allowed in namespaced policies")
+	}
+
 	if p.PolicyRules.Operator != "" {
 		return fmt.Errorf("Invalid namespace acl policy: operator rules are not allowed in namespaced policies")
 	}
@@ -270,6 +274,10 @@ func (p *PolicyRules) anyReadAccess() bool {
 	}
 
 	if p.Mesh == PolicyRead || p.Mesh == PolicyWrite {
+		return true
+	}
+
+	if p.Peering == PolicyRead || p.Peering == PolicyWrite {
 		return true
 	}
 

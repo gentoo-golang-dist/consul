@@ -671,6 +671,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 					Keyring:  PolicyDeny,
 					Operator: PolicyDeny,
 					Mesh:     PolicyDeny,
+					Peering:  PolicyDeny,
 					Agents: []*AgentRule{
 						{Node: "bar", Policy: PolicyDeny},
 					},
@@ -755,6 +756,7 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 								Keyring:  PolicyDeny,
 								Operator: PolicyDeny,
 								Mesh:     PolicyDeny,
+								Peering:  PolicyDeny,
 								Agents: []*AgentRule{
 									{Node: "bar", Policy: PolicyDeny},
 								},

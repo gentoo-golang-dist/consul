@@ -16,6 +16,8 @@ const (
 
 	EnterpriseACLPolicyGlobalManagement = `
 partition_prefix "" {
+	mesh = "write"
+	peering = "write"
 	namespace "default" {
 		node_prefix "" {
 			policy = "write"

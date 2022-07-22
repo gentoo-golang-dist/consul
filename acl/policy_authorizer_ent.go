@@ -565,24 +565,47 @@ func (n *namespaceAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) Enf
 
 // MeshRead determines if the read-only Consul mesh functions can be used.
 func (n *namespaceAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecision {
-	// mesh rules are only allowed in the default namespace
+	// Mesh rules are only allowed in the default namespace.
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.MeshRead(ctx)
 	}
-	// default to OperatorRead access
+	// Default to OperatorRead access.
 	return authz.OperatorRead(ctx)
 }
 
 // MeshWrite determines if the state-changing Consul mesh functions can be used.
 func (n *namespaceAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecision {
-	// mesh rules are only allowed in the default namespace
+	// Mesh rules are only allowed in the default namespace.
 	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.MeshWrite(ctx)
 	}
 
-	// default to OperatorWrite access
+	// Default to OperatorWrite access.
+	return authz.OperatorWrite(ctx)
+}
+
+// PeeringRead determines if the read-only Consul peering functions can be used.
+func (n *namespaceAuthorizer) PeeringRead(ctx *AuthorizerContext) EnforcementDecision {
+	// Peering rules are only allowed in the default namespace.
+	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	if authz != nil {
+		return authz.PeeringRead(ctx)
+	}
+	// Default to OperatorRead access.
+	return authz.OperatorRead(ctx)
+}
+
+// PeeringWrite determines if the state-changing Consul peering functions can be used.
+func (n *namespaceAuthorizer) PeeringWrite(ctx *AuthorizerContext) EnforcementDecision {
+	// Peering rules are only allowed in the default namespace.
+	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	if authz != nil {
+		return authz.PeeringWrite(ctx)
+	}
+
+	// Default to OperatorWrite access.
 	return authz.OperatorWrite(ctx)
 }
 
@@ -1214,7 +1237,7 @@ func (p *partitionAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecisi
 			return decision
 		}
 	}
-	// default to OperatorRead access
+	// Default to OperatorRead access.
 	return p.OperatorRead(ctx)
 }
 
@@ -1232,7 +1255,42 @@ func (p *partitionAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecis
 		}
 	}
 
-	// default to OperatorWrite access
+	// Default to OperatorWrite access.
+	return p.OperatorWrite(ctx)
+}
+
+// PeeringRead determines if the read-only Consul peering functions can be used.
+func (p *partitionAuthorizer) PeeringRead(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.PeeringRead(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.PeeringRead(ctx); decision != Default {
+			return decision
+		}
+	}
+	// Default to OperatorRead access.
+	return p.OperatorRead(ctx)
+}
+
+// PeeringWrite determines if the state-changing Consul peering functions can be used.
+func (p *partitionAuthorizer) PeeringWrite(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.PeeringWrite(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.PeeringWrite(ctx); decision != Default {
+			return decision
+		}
+	}
+
+	// Default to OperatorWrite access.
 	return p.OperatorWrite(ctx)
 }
 

@@ -17,6 +17,7 @@ const allTheRules = `
 	acl = "read"
 	operator = "read"
 	mesh = "read"
+	peering = "read"
 	keyring = "read"
 	
 	agent "foo" {
@@ -459,6 +460,7 @@ var allTheRulesPolicy *Policy = &Policy{
 		ACL:      PolicyRead,
 		Operator: PolicyRead,
 		Mesh:     PolicyRead,
+		Peering:  PolicyRead,
 		Keyring:  PolicyRead,
 		Agents: []*AgentRule{
 			{
@@ -1276,6 +1278,19 @@ func TestPolicySourceParseEnt(t *testing.T) {
 		"Mesh-in-Namespace-Prefix": {
 			Rules: `namespace_prefix "foo" { mesh = "read"}`,
 			Err:   "mesh rules are not allowed in namespaced policies",
+		},
+		"Peering-in-Namespace": {
+			Rules: `namespace "foo" { peering = "read"}`,
+			Err:   "peering rules are not allowed in namespaced policies",
+		},
+		"Peering-in-Implicit-Namespace": {
+			Rules:           `peering = "read"`,
+			PolicyNamespace: "foo",
+			Err:             "peering rules are not allowed in namespaced policies",
+		},
+		"Peering-in-Namespace-Prefix": {
+			Rules: `namespace_prefix "foo" { peering = "read"}`,
+			Err:   "peering rules are not allowed in namespaced policies",
 		},
 		"Keyring-in-Namespace": {
 			Rules: `namespace "foo" { keyring = "read"}`,
