@@ -143,6 +143,8 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 		store := server1.FSM().State()
 		_, partition, err := store.PartitionRead(nil, req.Name)
 		require.NoError(t, err)
-		require.False(t, partition.IsActive())
+
+		wasDeleted := (partition == nil) || !partition.IsActive()
+		require.True(t, wasDeleted)
 	})
 }
