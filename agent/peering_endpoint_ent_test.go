@@ -16,6 +16,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/token"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -332,20 +333,19 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 }
 
 func TestHTTP_Peering_Establish_Partitions(t *testing.T) {
-	token := structs.PeeringToken{
+	tok := structs.PeeringToken{
 		CA:              []string{validCA},
 		ServerName:      "server.dc1.consul",
 		ServerAddresses: []string{fmt.Sprintf("1.2.3.4:%d", 443)},
 		PeerID:          "a0affd3e-f1c8-4bb9-9168-90fd902c441d",
 	}
-	tokenJSON, _ := json.Marshal(&token)
+	tokenJSON, _ := json.Marshal(&tok)
 	tokenB64 := base64.StdEncoding.EncodeToString(tokenJSON)
 
 	expected := &pbpeering.EstablishRequest{
 		PeerName:     "cluster2",
 		PeeringToken: tokenB64,
 		Partition:    "foo",
-		Datacenter:   "dc1",
 	}
 
 	runTest := func(t *testing.T, req *http.Request) {
@@ -361,6 +361,7 @@ func TestHTTP_Peering_Establish_Partitions(t *testing.T) {
 				config: &config.RuntimeConfig{
 					Datacenter: "dc1",
 				},
+				tokens: &token.Store{},
 			},
 		}
 
