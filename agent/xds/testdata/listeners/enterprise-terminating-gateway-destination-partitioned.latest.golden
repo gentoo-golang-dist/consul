@@ -14,7 +14,7 @@
         {
           "filterChainMatch": {
             "serverNames": [
-              "destination~external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+              "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
             ]
           },
           "filters": [
@@ -33,7 +33,7 @@
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
                 "statPrefix": "upstream.external-IP-TCP.default.part1.dc1",
-                "cluster": "destination~external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+                "cluster": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
               }
             }
           ],
@@ -68,7 +68,7 @@
         {
           "filterChainMatch": {
             "serverNames": [
-              "destination~external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+              "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
             ]
           },
           "filters": [
@@ -87,7 +87,7 @@
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
                 "statPrefix": "upstream.external-hostname-TCP.ns2.part2.dc1",
-                "cluster": "destination~external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+                "cluster": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
               }
             }
           ],

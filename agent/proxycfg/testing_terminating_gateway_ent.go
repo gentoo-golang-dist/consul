@@ -337,8 +337,8 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations(t testing.T)
 				Mode:        structs.ProxyModeTransparent,
 				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
 				Destination: structs.DestinationConfig{
-					Address: "192.168.0.1",
-					Port:    80,
+					Addresses: []string{"192.168.0.1"},
+					Port:      80,
 				},
 			},
 		},
@@ -348,8 +348,8 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations(t testing.T)
 				Mode:        structs.ProxyModeTransparent,
 				ProxyConfig: map[string]interface{}{"protocol": "tcp"},
 				Destination: structs.DestinationConfig{
-					Address: "api.hashicorp.com",
-					Port:    8089,
+					Addresses: []string{"api.hashicorp.com"},
+					Port:      8089,
 				},
 			},
 		},

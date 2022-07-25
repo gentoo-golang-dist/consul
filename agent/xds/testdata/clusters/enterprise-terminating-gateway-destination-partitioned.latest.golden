@@ -3,11 +3,11 @@
   "resources": [
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "destination~external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "name": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
       "type": "STATIC",
       "connectTimeout": "5s",
       "loadAssignment": {
-        "clusterName": "destination~external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+        "clusterName": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
           {
             "lbEndpoints": [
@@ -31,11 +31,11 @@
     },
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "destination~external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "name": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
       "type": "LOGICAL_DNS",
       "connectTimeout": "5s",
       "loadAssignment": {
-        "clusterName": "destination~external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+        "clusterName": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
           {
             "lbEndpoints": [
