@@ -45,14 +45,6 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git add version/version.go
   fi
 
-  # try to resolve go.sum/vendor automatically with `make update-vendor`
-  # if there is a go.mod error we can't resolve it automatically
-  if ! (echo "$conflicts" | grep -q "go.mod")  && (echo "$conflicts" | grep -q "go.sum"); then
-    echo "Running go mod tidy..."
-    go mod tidy
-    git add go.sum
-  fi
-
   # If we can commit all the changes without conflict, we have resolved everything automatically
   if ! git commit --no-edit; then
     echo "Merge failed, creating a draft PR"
