@@ -16,9 +16,11 @@ func TestLoadLicense(t *testing.T) {
 	d := t.TempDir()
 	lic1 := filepath.Join(d, "one.lic")
 	lic2 := filepath.Join(d, "two.lic")
+	licLinebreaks := filepath.Join(d, "linebreaks.lic")
 
 	require.NoError(t, ioutil.WriteFile(lic1, []byte("one"), 0600))
 	require.NoError(t, ioutil.WriteFile(lic2, []byte("two"), 0600))
+	require.NoError(t, ioutil.WriteFile(licLinebreaks, []byte("one\ntwo\r\nthree\r\n\r\n"), 0600))
 
 	type testCase struct {
 		blobVar    string
@@ -47,6 +49,10 @@ func TestLoadLicense(t *testing.T) {
 		"read-error": {
 			pathConfig: "/not/found",
 			err:        "error reading from license file \"/not/found\": open /not/found: no such file or directory",
+		},
+		"read-with-linebreaks": {
+			pathConfig: licLinebreaks,
+			expected:   "onetwothree",
 		},
 		"no-license": {},
 	}
