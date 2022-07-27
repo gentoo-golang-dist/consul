@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	"github.com/hashicorp/go-uuid"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -129,6 +131,124 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 				},
 				"consul.usage.test.consul.state.nodes;datacenter=dc1;partition=beta": {
 					Name:  "consul.usage.test.consul.state.nodes",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "beta"},
+					},
+				},
+			},
+		},
+	}
+
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tcase)
+		})
+	}
+}
+
+func TestUsageReporter_emitPeeringUsage_Enterprise(t *testing.T) {
+	type testCase struct {
+		modfiyStateStore func(t *testing.T, s *state.Store)
+		expectedGauges   map[string]metrics.GaugeValue
+	}
+
+	run := func(t *testing.T, tcase testCase) {
+		// Only have a single interval for the test
+		sink := metrics.NewInmemSink(1*time.Minute, 1*time.Minute)
+		cfg := metrics.DefaultConfig("consul.usage.test")
+		cfg.EnableHostname = false
+		metrics.NewGlobal(cfg, sink)
+
+		mockStateProvider := &mockStateProvider{}
+		s, err := newStateStore()
+		require.NoError(t, err)
+		if tcase.modfiyStateStore != nil {
+			tcase.modfiyStateStore(t, s)
+		}
+		mockStateProvider.On("State").Return(s)
+
+		reporter, err := NewUsageMetricsReporter(
+			new(Config).
+				WithStateProvider(mockStateProvider).
+				WithLogger(testutil.Logger(t)).
+				WithDatacenter("dc1").
+				WithGetMembersFunc(noopGetMembers),
+		)
+		require.NoError(t, err)
+
+		reporter.runOnce()
+
+		intervals := sink.Data()
+		require.Len(t, intervals, 1)
+		intv := intervals[0]
+
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.peerings;")
+		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
+	}
+
+	cases := map[string]testCase{
+		"empty-state": {
+			expectedGauges: map[string]metrics.GaugeValue{
+				"consul.usage.test.consul.state.peerings;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.consul.state.peerings",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+			},
+		},
+		"peerings": {
+			modfiyStateStore: func(t *testing.T, s *state.Store) {
+				// register two partitions
+				next := uint64(1)
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "alpha"}))
+				next++
+				require.NoError(t, s.PartitionWrite(next, &pbpartition.Partition{Name: "beta"}))
+				next++
+				require.NoError(t, s.EnsureNode(next, &structs.Node{Node: "foo", Address: "127.0.0.1"}))
+				id, err := uuid.GenerateUUID()
+				require.NoError(t, err)
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "foo", ID: id}))
+				next++
+				id, err = uuid.GenerateUUID()
+				require.NoError(t, err)
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "bar", ID: id}))
+				next++
+				id, err = uuid.GenerateUUID()
+				require.NoError(t, err)
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "baz", ID: id}))
+				next++
+				id, err = uuid.GenerateUUID()
+				require.NoError(t, err)
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "strange", ID: id, Partition: "alpha"}))
+				next++
+				id, err = uuid.GenerateUUID()
+				require.NoError(t, err)
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "charmed", ID: id, Partition: "beta"}))
+			},
+			expectedGauges: map[string]metrics.GaugeValue{
+				"consul.usage.test.consul.state.peerings;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.consul.state.peerings",
+					Value: 3,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				"consul.usage.test.consul.state.peerings;datacenter=dc1;partition=alpha": {
+					Name:  "consul.usage.test.consul.state.peerings",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+					},
+				},
+				"consul.usage.test.consul.state.peerings;datacenter=dc1;partition=beta": {
+					Name:  "consul.usage.test.consul.state.peerings",
 					Value: 1,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
