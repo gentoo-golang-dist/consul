@@ -258,8 +258,8 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			Service:        "api",
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
-		require.NoError(t, defaultAgent.State.AddService(fooWeb, TestDefaultInitialManagementToken))
-		require.NoError(t, defaultAgent.State.AddService(fooApi, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(fooWeb, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(fooApi, nil, TestDefaultInitialManagementToken))
 
 		ap1Web := &structs.NodeService{
 			Service:        "web",
@@ -269,8 +269,8 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			Service:        "api",
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
 		}
-		require.NoError(t, ap1Agent.State.AddService(ap1Web, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(ap1Api, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(ap1Web, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(ap1Api, nil, TestDefaultInitialManagementToken))
 
 		ap1FooWeb := &structs.NodeService{
 			Service:        "web",
@@ -280,8 +280,8 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			Service:        "api",
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
-		require.NoError(t, ap1Agent.State.AddService(ap1FooWeb, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(ap1FooApi, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(ap1FooWeb, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(ap1FooApi, nil, TestDefaultInitialManagementToken))
 	}
 
 	webReadFoo, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `namespace "foo" { service "web" { policy = "read" } }`)
@@ -985,10 +985,10 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			Service:        "web",
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
-		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
-		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(&svcAp1, svcWriteAp1.SecretID))
-		require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, svcWriteAp1Foo.SecretID))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcFoo, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcBar, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1, nil, svcWriteAp1.SecretID))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1Foo, nil, svcWriteAp1Foo.SecretID))
 	}
 	populateServices()
 
@@ -1198,10 +1198,10 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"},
 		}
 
-		require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
-		require.NoError(t, defaultAgent.State.AddService(&svcBar, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(&svcAp1, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcFoo, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcBar, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1Foo, nil, TestDefaultInitialManagementToken))
 	}
 
 	// END SETUP
@@ -1461,8 +1461,8 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ServiceName:    "api",
 			EnterpriseMeta: fooMeta,
 		}
-		require.NoError(t, defaultAgent.State.AddService(&fooSvc1, TestDefaultInitialManagementToken))
-		require.NoError(t, defaultAgent.State.AddService(&fooSvc2, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(&fooSvc1, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, defaultAgent.State.AddServiceWithChecks(&fooSvc2, nil, TestDefaultInitialManagementToken))
 		require.NoError(t, defaultAgent.State.AddCheck(&fooChk1, TestDefaultInitialManagementToken))
 		require.NoError(t, defaultAgent.State.AddCheck(&fooChk2, TestDefaultInitialManagementToken))
 
@@ -1493,8 +1493,8 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ServiceName:    "api",
 			EnterpriseMeta: ap1Meta,
 		}
-		require.NoError(t, ap1Agent.State.AddService(&ap1Svc1, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(&ap1Svc2, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&ap1Svc1, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&ap1Svc2, nil, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk1, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddCheck(&ap1Chk2, TestDefaultInitialManagementToken))
 
@@ -1525,8 +1525,8 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ServiceName:    "api",
 			EnterpriseMeta: ap1FooMeta,
 		}
-		require.NoError(t, ap1Agent.State.AddService(&ap1FooSvc1, TestDefaultInitialManagementToken))
-		require.NoError(t, ap1Agent.State.AddService(&ap1FooSvc2, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&ap1FooSvc1, nil, TestDefaultInitialManagementToken))
+		require.NoError(t, ap1Agent.State.AddServiceWithChecks(&ap1FooSvc2, nil, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddCheck(&ap1FooChk1, TestDefaultInitialManagementToken))
 		require.NoError(t, ap1Agent.State.AddCheck(&ap1FooChk2, TestDefaultInitialManagementToken))
 	}
@@ -1747,9 +1747,9 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 	}
 
 	// initialize some services for registering checks with
-	require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
-	require.NoError(t, ap1Agent.State.AddService(&svcAp1, svcWriteAp1.SecretID))
-	require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, svcWriteAp1Foo.SecretID))
+	require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcFoo, nil, TestDefaultInitialManagementToken))
+	require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1, nil, svcWriteAp1.SecretID))
+	require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1Foo, nil, svcWriteAp1Foo.SecretID))
 
 	apiHealthCheckReg := api.AgentCheckRegistration{
 		ID:                "api:health",
@@ -2031,9 +2031,9 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 	}
 
 	// initialize some services for registering checks with
-	require.NoError(t, defaultAgent.State.AddService(&svcFoo, TestDefaultInitialManagementToken))
-	require.NoError(t, ap1Agent.State.AddService(&svcAp1, svcWriteAp1.SecretID))
-	require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, svcWriteAp1Foo.SecretID))
+	require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcFoo, nil, TestDefaultInitialManagementToken))
+	require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1, nil, svcWriteAp1.SecretID))
+	require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1Foo, nil, svcWriteAp1Foo.SecretID))
 
 	populateChecks := func() {
 		require.NoError(t, defaultAgent.State.AddCheck(&structs.HealthCheck{
@@ -2298,9 +2298,9 @@ func TestAgent_Enterprise_CheckUpdates(t *testing.T) {
 	}
 
 	// initialize some services for registering checks with
-	require.NoError(t, defaultAgent.State.AddService(&svcFoo, webWriteFoo.SecretID))
-	require.NoError(t, ap1Agent.State.AddService(&svcAp1, webWriteAp1.SecretID))
-	require.NoError(t, ap1Agent.State.AddService(&svcAp1Foo, webWriteAp1Foo.SecretID))
+	require.NoError(t, defaultAgent.State.AddServiceWithChecks(&svcFoo, nil, webWriteFoo.SecretID))
+	require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1, nil, webWriteAp1.SecretID))
+	require.NoError(t, ap1Agent.State.AddServiceWithChecks(&svcAp1Foo, nil, webWriteAp1Foo.SecretID))
 
 	// initialize the TTL check - we cannot just add it to the state like we do for the service
 	// because we need it to also setup the TTL check tracking etc. We could mimic all those things
