@@ -104,6 +104,99 @@ func TestStateStore_Usage_NodeUsage_Delete_Enterprise(t *testing.T) {
 	require.Equal(t, 1, usage.Nodes)
 }
 
+func TestStateStore_Usage_PeeringUsage_Enterprise(t *testing.T) {
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	type testcase struct {
+		createAnyPartitions bool
+		expectEmpty         map[string]int
+		expectFull          map[string]int
+	}
+
+	run := func(t *testing.T, tc testcase) {
+		s := testStateStore(t)
+
+		if tc.createAnyPartitions {
+			require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: pbpartition.DefaultName}))
+			require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "foo"}))
+			require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "bar"}))
+		}
+
+		// No nodes have been registered, and thus no usage entry exists
+		idx, usage, err := s.PeeringUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(0), idx)
+		require.Equal(t, 0, usage.Peerings)
+		require.Equal(t, tc.expectEmpty, usage.PartitionPeerings)
+
+		if tc.createAnyPartitions {
+			testRegisterPeeringWithPartition(t, s, 0, "test-peering1", pbpartition.DefaultName)
+			testRegisterPeeringWithPartition(t, s, 1, "test-peering2", pbpartition.DefaultName)
+			testRegisterPeeringWithPartition(t, s, 2, "test-peering3", "bar")
+		} else {
+			testRegisterPeering(t, s, 0, "test-peering1")
+			testRegisterPeering(t, s, 1, "test-peering2")
+			testRegisterPeering(t, s, 2, "test-peering3")
+		}
+
+		idx, usage, err = s.PeeringUsage()
+		require.NoError(t, err)
+		require.Equal(t, uint64(2), idx)
+		require.Equal(t, 3, usage.Peerings, 3)
+		require.Equal(t, tc.expectFull, usage.PartitionPeerings)
+	}
+
+	cases := map[string]testcase{
+		"no partitions": {
+			createAnyPartitions: false,
+			expectEmpty: map[string]int{
+				"default": 0,
+			},
+			expectFull: map[string]int{
+				"default": 3,
+			},
+		},
+		"with partitions": {
+			createAnyPartitions: true,
+			expectEmpty: map[string]int{
+				"default": 0,
+				"foo":     0,
+				"bar":     0,
+			},
+			expectFull: map[string]int{
+				"default": 2,
+				"bar":     1,
+				"foo":     0,
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
+func TestStateStore_Usage_PeeringUsage_Delete_Enterprise(t *testing.T) {
+	s := testStateStore(t)
+
+	testRegisterPeering(t, s, 0, "test-peering1")
+	peering2 := testRegisterPeering(t, s, 1, "test-peering2")
+
+	idx, usage, err := s.PeeringUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), idx)
+	require.Equal(t, 2, usage.Peerings)
+
+	require.NoError(t, s.PeeringTerminateByID(2, peering2.ID))
+	idx, usage, err = s.PeeringUsage()
+	require.NoError(t, err)
+	require.Equal(t, uint64(2), idx)
+	require.Equal(t, 2, usage.Peerings)
+}
+
 func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 	maybeSkipEntTest(t)
 	t.Parallel()

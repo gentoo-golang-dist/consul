@@ -6,11 +6,12 @@ package state
 import (
 	"fmt"
 
-	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/pbpeering"
 )
 
 type EnterpriseServiceUsage struct {
@@ -26,6 +27,11 @@ type EnterpriseServiceUsage struct {
 
 type EnterpriseNodeUsage struct {
 	PartitionNodes map[string]int
+}
+
+type EnterprisePeeringUsage struct {
+	// A map of partitions to number of peerings in the partition.
+	PartitionPeerings map[string]int
 }
 
 type EnterpriseKVUsage struct {
@@ -48,6 +54,18 @@ func addEnterpriseNodeUsage(usageDeltas map[string]int, change memdb.Change) {
 
 	svc := changeObject(change).(*structs.Node)
 	usageDeltas[partitionedIndexEntryName(tableNodes, svc.PartitionOrDefault())] += delta
+}
+
+func addEnterprisePeeringUsage(usageDeltas map[string]int, change memdb.Change) {
+	var delta int
+	if change.Created() {
+		delta = 1
+	} else if change.Deleted() {
+		delta = -1
+	}
+
+	peering := changeObject(change).(*pbpeering.Peering)
+	usageDeltas[partitionedIndexEntryName(tablePeering, peering.PartitionOrDefault())] += delta
 }
 
 // addEnterpriseServiceInstanceUsage updates the usageDeltas for
@@ -133,6 +151,29 @@ func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) 
 
 	usage.EnterpriseNodeUsage = EnterpriseNodeUsage{
 		PartitionNodes: partitionNodes,
+	}
+	return usage, nil
+}
+
+func compileEnterprisePeeringUsage(tx ReadTxn, usage PeeringUsage) (PeeringUsage, error) {
+	partitionNames, err := listPartitionNamesIncludeDefault(tx)
+	if err != nil {
+		return PeeringUsage{}, err
+	}
+
+	partitionPeerings := make(map[string]int)
+
+	for _, partition := range partitionNames {
+		peerings, err := firstUsageEntry(tx, partitionedIndexEntryName(tablePeering, partition))
+		if err != nil {
+			return PeeringUsage{}, fmt.Errorf("failed partition %q peerings lookup: %s", partition, err)
+		}
+
+		partitionPeerings[partition] = peerings.Count
+	}
+
+	usage.EnterprisePeeringUsage = EnterprisePeeringUsage{
+		PartitionPeerings: partitionPeerings,
 	}
 	return usage, nil
 }

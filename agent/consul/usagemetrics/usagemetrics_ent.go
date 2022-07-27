@@ -24,6 +24,18 @@ func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
 	}
 }
 
+func (u *UsageMetricsReporter) emitPeeringUsage(peeringUsage state.PeeringUsage) {
+	for partition, peeringCount := range peeringUsage.PartitionPeerings {
+		metrics.SetGaugeWithLabels(
+			[]string{"consul", "state", "peerings"},
+			float32(peeringCount),
+			append(u.metricLabels,
+				metrics.Label{Name: "partition", Value: partition},
+			),
+		)
+	}
+}
+
 func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 	type partAndSeg struct {
 		partition string
