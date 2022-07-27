@@ -334,7 +334,7 @@ func TestPeeringService_Establish_validPeeringInPartition(t *testing.T) {
 
 	respE, errE := client.Establish(ctx, establishReq)
 	require.Error(t, errE)
-	require.Contains(t, errE.Error(), "cannot create a peering within the same partition (ENT) or cluster (OSS)")
+	require.Contains(t, errE.Error(), "cannot create a peering within the same partition")
 	require.Nil(t, respE)
 }
 
