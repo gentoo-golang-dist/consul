@@ -59,6 +59,7 @@ func testStateStore(t *testing.T) *Store {
 	return s
 }
 
+// testRegisterPeering registers a peering into the state store.
 func testRegisterPeering(t *testing.T, s *Store, idx uint64, name string) *pbpeering.Peering {
 	uuid, err := uuid.GenerateUUID()
 	require.NoError(t, err)
