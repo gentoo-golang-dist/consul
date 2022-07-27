@@ -148,7 +148,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv1, "")
+	a.State.AddServiceWithChecks(srv1, nil, "")
 	args.Service = srv1
 	if err := a.RPC("Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
@@ -166,7 +166,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv2, "")
+	a.State.AddServiceWithChecks(srv2, nil, "")
 
 	srv2_mod := new(structs.NodeService)
 	*srv2_mod = *srv2
@@ -188,7 +188,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv3, "")
+	a.State.AddServiceWithChecks(srv3, nil, "")
 
 	// Exists remote (delete)
 	srv4 := &structs.NodeService{
@@ -220,7 +220,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv5, "")
+	a.State.AddServiceWithChecks(srv5, nil, "")
 
 	srv5_mod := new(structs.NodeService)
 	*srv5_mod = *srv5
@@ -371,7 +371,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv1, "")
+	a.State.AddServiceWithChecks(srv1, nil, "")
 	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
 		Datacenter: "dc1",
 		Node:       a.Config.NodeName,
@@ -392,7 +392,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv2, "")
+	a.State.AddServiceWithChecks(srv2, nil, "")
 
 	srv2_mod := clone(srv2)
 	srv2_mod.Port = 9000
@@ -416,7 +416,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv3, "")
+	a.State.AddServiceWithChecks(srv3, nil, "")
 
 	// Exists remote (delete)
 	srv4 := &structs.NodeService{
@@ -573,7 +573,7 @@ func TestAgent_ServiceWatchCh_Namespaced(t *testing.T) {
 		Tags:    []string{"tag1"},
 		Port:    6100,
 	}
-	require.NoError(t, a.State.AddService(srv1, ""))
+	require.NoError(t, a.State.AddServiceWithChecks(srv1, nil, ""))
 
 	verifyState := func(ss *local.ServiceState) {
 		require.NotNil(t, ss)
@@ -595,7 +595,7 @@ func TestAgent_ServiceWatchCh_Namespaced(t *testing.T) {
 	go func() {
 		srv2 := srv1
 		srv2.Port = 6200
-		require.NoError(t, a.State.AddService(srv2, ""))
+		require.NoError(t, a.State.AddServiceWithChecks(srv2, nil, ""))
 	}()
 
 	// We should observe WatchCh close
@@ -671,7 +671,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv1, "")
+	a.State.AddServiceWithChecks(srv1, nil, "")
 
 	// register a local service with tag override disabled
 	srv2 := &structs.NodeService{
@@ -686,7 +686,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv2, "")
+	a.State.AddServiceWithChecks(srv2, nil, "")
 
 	// make sure they are both in the catalog
 	if err := a.State.SyncChanges(); err != nil {
@@ -797,7 +797,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 			Tags:    []string{"primary"},
 			Port:    5000,
 		}
-		a.State.AddService(srv, "")
+		a.State.AddServiceWithChecks(srv, nil, "")
 
 		chk := &structs.HealthCheck{
 			Node:      a.Config.NodeName,
@@ -847,7 +847,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 			Tags:    []string{"primary"},
 			Port:    5000,
 		}
-		a.State.AddService(srv, "")
+		a.State.AddServiceWithChecks(srv, nil, "")
 
 		chk1 := &structs.HealthCheck{
 			Node:      a.Config.NodeName,
@@ -937,7 +937,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddService(srv1, userToken.SecretID); err != nil {
+	if err := a.State.AddServiceWithChecks(srv1, nil, userToken.SecretID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -953,7 +953,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddService(srv2, userToken.SecretID); err != nil {
+	if err := a.State.AddServiceWithChecks(srv2, nil, userToken.SecretID); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1076,7 +1076,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		Address:        "127.0.0.1",
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.State.AddService(&svc, ""); err != nil {
+	if err := a.State.AddServiceWithChecks(&svc, nil, ""); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if err := a.State.SyncFull(); err != nil {
@@ -1386,7 +1386,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv1, "root")
+	a.State.AddServiceWithChecks(srv1, nil, "root")
 	srv2 := &structs.NodeService{
 		ID:      "api",
 		Service: "api",
@@ -1398,7 +1398,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	a.State.AddService(srv2, "root")
+	a.State.AddServiceWithChecks(srv2, nil, "root")
 
 	if err := a.State.SyncFull(); err != nil {
 		t.Fatalf("err: %v", err)
@@ -1919,14 +1919,14 @@ func TestState_ServiceTokens_Namespaced(t *testing.T) {
 	})
 
 	t.Run("empty string when there is no token", func(t *testing.T) {
-		err := l.AddService(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, "")
+		err := l.AddServiceWithChecks(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, nil, "")
 		require.NoError(t, err)
 
 		require.Equal(t, "", l.ServiceToken(id))
 	})
 
 	t.Run("returns configured token", func(t *testing.T) {
-		err := l.AddService(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, "abc123")
+		err := l.AddServiceWithChecks(&structs.NodeService{ID: "redis", EnterpriseMeta: fooMeta}, nil, "abc123")
 		require.NoError(t, err)
 
 		require.Equal(t, "abc123", l.ServiceToken(id))
@@ -1983,7 +1983,7 @@ func TestAgent_CheckCriticalTime_Namespaced(t *testing.T) {
 
 	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	svc := &structs.NodeService{ID: "redis", Service: "redis", Port: 8000, EnterpriseMeta: fooMeta}
-	l.AddService(svc, "")
+	l.AddServiceWithChecks(svc, nil, "")
 
 	// Add a passing check and make sure it's not critical.
 	checkID := types.CheckID("redis:1")
@@ -2072,8 +2072,8 @@ func TestAgent_AliasCheck_Namespaced(t *testing.T) {
 	l.TriggerSyncChanges = func() {}
 
 	// Add checks
-	require.NoError(t, l.AddService(&structs.NodeService{Service: "s1"}, ""))
-	require.NoError(t, l.AddService(&structs.NodeService{Service: "s2"}, ""))
+	require.NoError(t, l.AddServiceWithChecks(&structs.NodeService{Service: "s1"}, nil, ""))
+	require.NoError(t, l.AddServiceWithChecks(&structs.NodeService{Service: "s2"}, nil, ""))
 	require.NoError(t, l.AddCheck(&structs.HealthCheck{CheckID: types.CheckID("c1"), ServiceID: "s1"}, ""))
 	require.NoError(t, l.AddCheck(&structs.HealthCheck{CheckID: types.CheckID("c2"), ServiceID: "s2"}, ""))
 
@@ -2224,9 +2224,9 @@ func TestState_Notify_Namespaced(t *testing.T) {
 	drainCh(notifyCh)
 
 	// Add a service
-	err := state.AddService(&structs.NodeService{
+	err := state.AddServiceWithChecks(&structs.NodeService{
 		Service: "web",
-	}, "fake-token-web")
+	}, nil, "fake-token-web")
 	require.NoError(t, err)
 
 	// Should have a notification
@@ -2234,10 +2234,10 @@ func TestState_Notify_Namespaced(t *testing.T) {
 	drainCh(notifyCh)
 
 	// Re-Add same service
-	err = state.AddService(&structs.NodeService{
+	err = state.AddServiceWithChecks(&structs.NodeService{
 		Service: "web",
 		Port:    4444,
-	}, "fake-token-web")
+	}, nil, "fake-token-web")
 	require.NoError(t, err)
 
 	// Should have a notification
@@ -2255,9 +2255,9 @@ func TestState_Notify_Namespaced(t *testing.T) {
 	state.StopNotify(notifyCh)
 
 	// Add a service
-	err = state.AddService(&structs.NodeService{
+	err = state.AddServiceWithChecks(&structs.NodeService{
 		Service: "web",
-	}, "fake-token-web")
+	}, nil, "fake-token-web")
 	require.NoError(t, err)
 
 	// Should NOT have a notification
@@ -2286,7 +2286,7 @@ func TestAliasNotifications_local_Namespaced(t *testing.T) {
 		Address: "127.0.0.10",
 		Port:    8080,
 	}
-	a.State.AddService(srv, "")
+	a.State.AddServiceWithChecks(srv, nil, "")
 
 	scID := "socat-sidecar-proxy"
 	sc := &structs.NodeService{
@@ -2296,7 +2296,7 @@ func TestAliasNotifications_local_Namespaced(t *testing.T) {
 		Address: "127.0.0.10",
 		Port:    9090,
 	}
-	a.State.AddService(sc, "")
+	a.State.AddServiceWithChecks(sc, nil, "")
 
 	tcpID := types.CheckID("service:socat-tcp")
 	chk0 := &structs.HealthCheck{
