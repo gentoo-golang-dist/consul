@@ -1,6 +1,6 @@
 schema = "1"
 
-project "consul" {
+project "consul-enterprise" {
   team = "consul core"
   slack {
     # feed-consul-ci
@@ -8,7 +8,7 @@ project "consul" {
   }
   github {
     organization = "hashicorp"
-    repository = "consul"
+    repository = "consul-enterprise"
     release_branches = [
       "main",
       "release/1.9.x",
