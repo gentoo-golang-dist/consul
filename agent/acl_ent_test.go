@@ -194,11 +194,11 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 
 	// Try to register over a service without write privs to the existing
 	// service.
-	a.State.AddService(&structs.NodeService{
+	a.State.AddServiceWithChecks(&structs.NodeService{
 		ID:             "my-service",
 		Service:        "other",
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
-	}, "")
+	}, nil, "")
 	err = a.vetServiceRegister(serviceRWFooSecret, &structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
@@ -228,11 +228,11 @@ func TestACL_Enterprise_vetServiceUpdateWithAuthorizer(t *testing.T) {
 	require.Contains(t, err.Error(), "Unknown service")
 
 	// Update with write privs
-	a.State.AddService(&structs.NodeService{
+	a.State.AddServiceWithChecks(&structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
-	}, "")
+	}, nil, "")
 
 	// Should be able to update in the namespace
 	err = vetServiceUpdate(serviceRWFooSecret, fooID)
@@ -308,11 +308,11 @@ func TestACL_Enterprise_vetCheckRegisterWithAuthorizer(t *testing.T) {
 
 	// Try to register over a service check without write privs to the
 	// existing service.
-	a.State.AddService(&structs.NodeService{
+	a.State.AddServiceWithChecks(&structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
 		EnterpriseMeta: fooMeta,
-	}, "")
+	}, nil, "")
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID:        types.CheckID("my-check"),
 		ServiceID:      "my-service",
@@ -362,11 +362,11 @@ func TestACL_Enterprise_vetCheckUpdateWithAuthorizer(t *testing.T) {
 	require.Contains(t, err.Error(), "Unknown check")
 
 	// Update service check with write privs.
-	a.State.AddService(&structs.NodeService{
+	a.State.AddServiceWithChecks(&structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
 		EnterpriseMeta: fooMeta,
-	}, "")
+	}, nil, "")
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID:        types.CheckID("my-service-check"),
 		ServiceID:      "my-service",
