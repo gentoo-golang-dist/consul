@@ -5,7 +5,6 @@ package consul
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -1341,20 +1340,6 @@ func TestKVSessionDeletion_Namespaces(t *testing.T) {
 			r.Fatalf("wrong session found in default ns, expected %s, got %s", session1, sessions[0].ID)
 		}
 	})
-}
-
-func testUUID() string {
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		panic(fmt.Errorf("failed to read random bytes: %v", err))
-	}
-
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%12x",
-		buf[0:4],
-		buf[4:6],
-		buf[6:8],
-		buf[8:10],
-		buf[10:16])
 }
 
 func TestLeader_CreateDefaultPartition(t *testing.T) {

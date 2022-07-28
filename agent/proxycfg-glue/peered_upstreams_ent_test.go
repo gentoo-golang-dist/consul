@@ -59,7 +59,8 @@ func TestServerPeeredUpstreams_Enterprise(t *testing.T) {
 
 	eventCh := make(chan proxycfg.UpdateEvent)
 	dataSource := ServerPeeredUpstreams(ServerDataSourceDeps{
-		GetStore: func() Store { return store },
+		GetStore:    func() Store { return store },
+		ACLResolver: newStaticResolver(acl.ManageAll()),
 	})
 	require.NoError(t, dataSource.Notify(ctx, &structs.PartitionSpecificRequest{
 		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("partition-1", acl.DefaultNamespaceName),
