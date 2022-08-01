@@ -348,10 +348,12 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 		}))
 	}
 
-	require.NoError(t, fsm.state.PeeringWrite(35, &pbpeering.Peering{
-		ID:        "1fabcd52-1d46-49b0-b1d8-71559aee47f5",
-		Name:      "baz",
-		Partition: "bar",
+	require.NoError(t, fsm.state.PeeringWrite(35, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        "1fabcd52-1d46-49b0-b1d8-71559aee47f5",
+			Name:      "baz",
+			Partition: "bar",
+		},
 	}))
 
 	require.NoError(t, fsm.state.PeeringTrustBundleWrite(36, &pbpeering.PeeringTrustBundle{

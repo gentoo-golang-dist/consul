@@ -28,7 +28,7 @@ func testRegisterPeeringWithPartition(t *testing.T, s *Store, idx uint64, name, 
 	uuid, err := uuid.GenerateUUID()
 	require.NoError(t, err)
 	peering := &pbpeering.Peering{Name: name, ID: uuid, Partition: partition}
-	err = s.PeeringWrite(idx, peering)
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{Peering: peering})
 	require.NoError(t, err)
 	return peering
 }

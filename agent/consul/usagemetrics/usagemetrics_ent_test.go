@@ -212,23 +212,23 @@ func TestUsageReporter_emitPeeringUsage_Enterprise(t *testing.T) {
 				require.NoError(t, s.EnsureNode(next, &structs.Node{Node: "foo", Address: "127.0.0.1"}))
 				id, err := uuid.GenerateUUID()
 				require.NoError(t, err)
-				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "foo", ID: id}))
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.PeeringWriteRequest{Peering: &pbpeering.Peering{Name: "foo", ID: id}}))
 				next++
 				id, err = uuid.GenerateUUID()
 				require.NoError(t, err)
-				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "bar", ID: id}))
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.PeeringWriteRequest{Peering: &pbpeering.Peering{Name: "bar", ID: id}}))
 				next++
 				id, err = uuid.GenerateUUID()
 				require.NoError(t, err)
-				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "baz", ID: id}))
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.PeeringWriteRequest{Peering: &pbpeering.Peering{Name: "baz", ID: id}}))
 				next++
 				id, err = uuid.GenerateUUID()
 				require.NoError(t, err)
-				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "strange", ID: id, Partition: "alpha"}))
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.PeeringWriteRequest{Peering: &pbpeering.Peering{Name: "strange", ID: id, Partition: "alpha"}}))
 				next++
 				id, err = uuid.GenerateUUID()
 				require.NoError(t, err)
-				require.NoError(t, s.PeeringWrite(next, &pbpeering.Peering{Name: "charmed", ID: id, Partition: "beta"}))
+				require.NoError(t, s.PeeringWrite(next, &pbpeering.PeeringWriteRequest{Peering: &pbpeering.Peering{Name: "charmed", ID: id, Partition: "beta"}}))
 			},
 			expectedGauges: map[string]metrics.GaugeValue{
 				"consul.usage.test.consul.state.peerings;datacenter=dc1;partition=default": {

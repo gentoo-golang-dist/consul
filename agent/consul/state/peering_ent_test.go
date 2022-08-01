@@ -298,10 +298,12 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 	// Set up an initial write so the radix tree can watch on "default/"
 	// otherwise the first watch will be on the root node and fire regardless
 	// of partition.
-	err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
-		ID:        testUUID(),
-		Name:      "initial",
-		Partition: "default",
+	err := s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        testUUID(),
+			Name:      "initial",
+			Partition: "default",
+		},
 	})
 	require.NoError(t, err)
 
@@ -322,20 +324,24 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 
 		// insert foo peering in part1 shouldn't fire watch
 		lastIdx++
-		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testPart1FooPeerID,
-			Name:      "foo",
-			Partition: "part1",
+		err := s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testPart1FooPeerID,
+				Name:      "foo",
+				Partition: "part1",
+			},
 		})
 		require.NoError(t, err)
 		require.False(t, watchFired(ws))
 
 		// insert foo peering in default should fire watch
 		lastIdx++
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testFooPeerID,
-			Name:      "foo",
-			Partition: "default",
+		err = s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testFooPeerID,
+				Name:      "foo",
+				Partition: "default",
+			},
 		})
 		require.NoError(t, err)
 		require.True(t, watchFired(ws))
@@ -348,21 +354,25 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 
 		// update in default doesn't fire watch
 		lastIdx++
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testFooPeerID,
-			Name:      "foo",
-			Partition: "default",
-			DeletedAt: structs.TimeToProto(time.Now()),
+		err = s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testFooPeerID,
+				Name:      "foo",
+				Partition: "default",
+				DeletedAt: structs.TimeToProto(time.Now()),
+			},
 		})
 		require.NoError(t, err)
 		require.False(t, watchFired(ws))
 
 		// update in part1 fires watch
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testPart1FooPeerID,
-			Name:      "foo",
-			Partition: "part1",
-			DeletedAt: structs.TimeToProto(time.Now()),
+		err = s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testPart1FooPeerID,
+				Name:      "foo",
+				Partition: "part1",
+				DeletedAt: structs.TimeToProto(time.Now()),
+			},
 		})
 		require.NoError(t, err)
 		require.True(t, watchFired(ws))
@@ -523,16 +533,20 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 	// otherwise the first watch will be on the root node and fire regardless
 	// of partition.
 	lastIdx++
-	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
-		ID:        testUUID(),
-		Name:      "initial",
-		Partition: "default",
+	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        testUUID(),
+			Name:      "initial",
+			Partition: "default",
+		},
 	}))
 	lastIdx++
-	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
-		ID:        testUUID(),
-		Name:      "initial",
-		Partition: "part1",
+	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        testUUID(),
+			Name:      "initial",
+			Partition: "part1",
+		},
 	}))
 
 	newWatch := func(t *testing.T, entMeta acl.EnterpriseMeta) memdb.WatchSet {
@@ -551,20 +565,24 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 
 		lastIdx++
 		// insert in default doesn't fire watch
-		err := s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testFooPeerID,
-			Name:      "foo",
-			Partition: "default",
+		err := s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testFooPeerID,
+				Name:      "foo",
+				Partition: "default",
+			},
 		})
 		require.NoError(t, err)
 		require.False(t, watchFired(ws))
 
 		lastIdx++
 		// insert in part1 fires watch
-		err = s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testPart1FooPeerID,
-			Name:      "foo",
-			Partition: "part1",
+		err = s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testPart1FooPeerID,
+				Name:      "foo",
+				Partition: "part1",
+			},
 		})
 		require.NoError(t, err)
 		require.True(t, watchFired(ws))
@@ -575,20 +593,24 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 
 		// update in default doesn't fire watch
 		lastIdx++
-		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testFooPeerID,
-			Name:      "foo",
-			Partition: "default",
-			DeletedAt: structs.TimeToProto(time.Now()),
+		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testFooPeerID,
+				Name:      "foo",
+				Partition: "default",
+				DeletedAt: structs.TimeToProto(time.Now()),
+			},
 		}))
 
 		// update in part1 fires watch
 		lastIdx++
-		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
-			ID:        testPart1FooPeerID,
-			Name:      "foo",
-			Partition: "part1",
-			DeletedAt: structs.TimeToProto(time.Now()),
+		require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+			Peering: &pbpeering.Peering{
+				ID:        testPart1FooPeerID,
+				Name:      "foo",
+				Partition: "part1",
+				DeletedAt: structs.TimeToProto(time.Now()),
+			},
 		}))
 
 		require.True(t, watchFired(ws))
@@ -624,7 +646,9 @@ func TestStore_PeeringWrite_Partitioned(t *testing.T) {
 		input *pbpeering.Peering
 	}
 	run := func(t *testing.T, tc testcase) {
-		require.NoError(t, s.PeeringWrite(10, tc.input))
+		require.NoError(t, s.PeeringWrite(10, &pbpeering.PeeringWriteRequest{
+			Peering: tc.input,
+		}))
 
 		q := Query{
 			Value:          tc.input.Name,
@@ -668,10 +692,12 @@ func TestStore_PeeringDelete_Partitioned(t *testing.T) {
 	insertTestPeeringsPartitioned(t, s)
 
 	// Mark for deletion then delete "foo"
-	require.NoError(t, s.PeeringWrite(9, &pbpeering.Peering{
-		ID:        testFooPeerID,
-		Name:      "foo",
-		DeletedAt: structs.TimeToProto(time.Now()),
+	require.NoError(t, s.PeeringWrite(9, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        testFooPeerID,
+			Name:      "foo",
+			DeletedAt: structs.TimeToProto(time.Now()),
+		},
 	}))
 
 	q := Query{Value: "foo"}
@@ -1053,10 +1079,12 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 	require.NoError(t, s.CASetConfig(lastIdx, ca))
 
 	lastIdx++
-	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.Peering{
-		ID:        peerID,
-		Name:      "my-peering",
-		Partition: "ap1",
+	require.NoError(t, s.PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        peerID,
+			Name:      "my-peering",
+			Partition: "ap1",
+		},
 	}))
 
 	_, p, err := s.PeeringRead(nil, Query{
@@ -1394,27 +1422,33 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 	)
 
 	lastIdx++
-	peer1ap1 := &pbpeering.Peering{
-		ID:        peerID1,
-		Name:      "peer1",
-		Partition: "ap1",
+	peer1ap1 := &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        peerID1,
+			Name:      "peer1",
+			Partition: "ap1",
+		},
 	}
 	require.NoError(t, s.PeeringWrite(lastIdx, peer1ap1))
 
 	lastIdx++
-	peer2ap1 := &pbpeering.Peering{
-		ID:        peerID2,
-		Name:      "peer2",
-		Partition: "ap2",
+	peer2ap1 := &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        peerID2,
+			Name:      "peer2",
+			Partition: "ap2",
+		},
 	}
 	require.NoError(t, s.PeeringWrite(lastIdx, peer2ap1))
 
 	// peer3 is also in ap1 so that we can verify multiple peer exports later
 	lastIdx++
-	peer3ap1 := &pbpeering.Peering{
-		ID:        peerID3,
-		Name:      "peer3",
-		Partition: "ap1",
+	peer3ap1 := &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			ID:        peerID3,
+			Name:      "peer3",
+			Partition: "ap1",
+		},
 	}
 	require.NoError(t, s.PeeringWrite(lastIdx, peer3ap1))
 

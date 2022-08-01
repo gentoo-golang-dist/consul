@@ -175,36 +175,25 @@ func TestHTTP_Peering_Delete_Partitioned(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	tokenReqs := []*pbpeering.GenerateTokenRequest{
+		{
+			PeerName: "foo",
+		},
+		{
+			PeerName:  "bar",
+			Partition: "part1",
+		},
+	}
+	for _, req := range tokenReqs {
+		bodyBytes, err := json.Marshal(req)
+		require.NoError(t, err)
 
-	// Insert peerings directly to state store.
-	// Note that the state store holds reference to the underlying
-	// variables; do not modify them after writing.
-	foo := &pbpeering.PeeringWriteRequest{
-		Peering: &pbpeering.Peering{
-			Name:                "foo",
-			Partition:           "default",
-			State:               pbpeering.PeeringState_ESTABLISHING,
-			PeerCAPems:          nil,
-			PeerServerName:      "fooservername",
-			PeerServerAddresses: []string{"addr1"},
-		},
+		req, err := http.NewRequest("POST", "/v1/peering/token", bytes.NewReader(bodyBytes))
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+		a.srv.h.ServeHTTP(resp, req)
+		require.Equal(t, http.StatusOK, resp.Code, "expected 200, got %d: %v", resp.Code, resp.Body.String())
 	}
-	_, err := a.rpcClientPeering.PeeringWrite(ctx, foo)
-	require.NoError(t, err)
-	bar := &pbpeering.PeeringWriteRequest{
-		Peering: &pbpeering.Peering{
-			Name:                "bar",
-			Partition:           "part1",
-			State:               pbpeering.PeeringState_ACTIVE,
-			PeerCAPems:          nil,
-			PeerServerName:      "barpart1servername",
-			PeerServerAddresses: []string{"addr1"},
-		},
-	}
-	_, err = a.rpcClientPeering.PeeringWrite(ctx, bar)
-	require.NoError(t, err)
 
 	t.Run("delete token but infer default partition", func(t *testing.T) {
 		req, err := http.NewRequest("DELETE", "/v1/peering/foo", nil)

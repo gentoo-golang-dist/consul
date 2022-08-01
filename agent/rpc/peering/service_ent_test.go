@@ -32,7 +32,7 @@ func TestPeeringService_Read_Partition(t *testing.T) {
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
 	}
-	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, p))
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, &pbpeering.PeeringWriteRequest{Peering: p}))
 	p1 := &pbpeering.Peering{
 		ID:                  testUUID(t),
 		Name:                "foo",
@@ -42,7 +42,7 @@ func TestPeeringService_Read_Partition(t *testing.T) {
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
 	}
-	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, p1))
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, &pbpeering.PeeringWriteRequest{Peering: p1}))
 
 	client := pbpeering.NewPeeringServiceClient(s.ClientConn(t))
 
@@ -103,7 +103,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
 	}
-	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, p))
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, &pbpeering.PeeringWriteRequest{Peering: p}))
 	p1 := &pbpeering.Peering{
 		ID:                  testUUID(t),
 		Name:                "foo",
@@ -113,7 +113,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
 	}
-	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, p1))
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, &pbpeering.PeeringWriteRequest{Peering: p1}))
 
 	client := pbpeering.NewPeeringServiceClient(s.ClientConn(t))
 
@@ -184,7 +184,7 @@ func TestPeeringService_TrustBundleListByService_Namespaced(t *testing.T) {
 		PeerServerAddresses: []string{"addr1"},
 	}
 	lastIdx++
-	require.NoError(t, s.Server.FSM().State().PeeringWrite(lastIdx, p))
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(lastIdx, &pbpeering.PeeringWriteRequest{Peering: p}))
 
 	lastIdx++
 	require.NoError(t, store.PeeringTrustBundleWrite(lastIdx, &pbpeering.PeeringTrustBundle{
