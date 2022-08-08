@@ -5011,10 +5011,13 @@ func TestStateStore_Enterprise_Catalog_IngressGatewayServices(t *testing.T) {
 		redisReq := &structs.RegisterRequest{
 			Node: "test-node",
 			Service: &structs.NodeService{
-				ID:             "redis",
-				Service:        "redis",
-				Port:           8080,
-				Address:        "198.18.0.2",
+				ID:      "redis",
+				Service: "redis",
+				Port:    8080,
+				Address: "198.18.0.2",
+				Connect: structs.ServiceConnect{
+					Native: true,
+				},
 				EnterpriseMeta: fooMeta,
 			},
 			EnterpriseMeta: fooMeta,
