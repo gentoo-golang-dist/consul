@@ -12,10 +12,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hashicorp/memberlist"
-
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 
 	apool "github.com/hashicorp/consul/agent/consul/area"
@@ -143,6 +142,8 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 
 	// feature flag: advertise support for service-intentions
 	config.Tags["ft_si"] = "1"
+
+	addSerfMetricsLabels(config, true, "", "", string(areaID))
 
 	// add all the enterprise serf tags
 	addEnterpriseSerfTags(config.Tags, s.config.AgentEnterpriseMeta())

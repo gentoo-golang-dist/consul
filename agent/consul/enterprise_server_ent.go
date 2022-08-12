@@ -12,13 +12,14 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/armon/go-metrics"
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 	"golang.org/x/time/rate"
 
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/area"
 	"github.com/hashicorp/consul/agent/consul/muxserf"
@@ -118,9 +119,10 @@ func (s *Server) setupSerfLAN(config *Config) error {
 
 	// first create the primary listener
 	nt, err := memberlist.NewNetTransport(&memberlist.NetTransportConfig{
-		BindAddrs: []string{configLAN.MemberlistConfig.BindAddr},
-		BindPort:  configLAN.MemberlistConfig.BindPort,
-		Logger:    memberlistLogger.StandardLoggerIntercept(&hclog.StandardLoggerOptions{InferLevels: true}),
+		BindAddrs:    []string{configLAN.MemberlistConfig.BindAddr},
+		BindPort:     configLAN.MemberlistConfig.BindPort,
+		Logger:       memberlistLogger.StandardLoggerIntercept(&hclog.StandardLoggerOptions{InferLevels: true}),
+		MetricLabels: []metrics.Label{{Name: "network", Value: "lan"}},
 	})
 	if err != nil {
 		return err

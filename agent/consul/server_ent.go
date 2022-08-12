@@ -446,3 +446,39 @@ func getSerfMemberEnterpriseMeta(member serf.Member) *acl.EnterpriseMeta {
 func (s *Server) GetPartitionBackend() partition.Backend {
 	return s.partitionBackend
 }
+
+func addSerfMetricsLabels(conf *serf.Config, wan bool, segment string, partition string, areaID string) {
+	conf.MetricLabels = []metrics.Label{}
+
+	networkLabel := metrics.Label{
+		Name: "network",
+	}
+	if wan {
+		networkLabel.Value = "wan"
+	} else {
+		networkLabel.Value = "lan"
+	}
+	conf.MetricLabels = append(conf.MetricLabels, networkLabel)
+
+	if wan {
+		if areaID != "" {
+			// Add network area labels to wan network
+			conf.MetricLabels = append(conf.MetricLabels, metrics.Label{
+				Name:  "area",
+				Value: areaID,
+			})
+		}
+	} else {
+		// Add additional labels to lan network
+		conf.MetricLabels = append(conf.MetricLabels, []metrics.Label{
+			{
+				Name:  "segment",
+				Value: segment,
+			},
+			{
+				Name:  "partition",
+				Value: partition,
+			},
+		}...)
+	}
+}
