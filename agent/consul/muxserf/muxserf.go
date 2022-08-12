@@ -102,14 +102,14 @@ func (t *Transport) handleStreamConn(ctx context.Context, conn net.Conn) {
 
 	newConn, partition, err := memberlist.RemoveLabelHeaderFromStream(conn)
 	if err != nil {
-		t.logger.Error("failed to receive partitioned stream", "from", memberlist.LogConn(conn), "error", err)
+		t.logger.Error("failed to receive partitioned stream", "remote", memberlist.LogConn(conn), "error", err)
 		conn.Close()
 		return
 	}
 
 	serfPart := t.serfForPartition(partition)
 	if serfPart == nil {
-		t.logger.Warn("discarding stream with unknown partition", "partition", partition, "from", memberlist.LogConn(conn))
+		t.logger.Warn("discarding stream with unknown partition", "partition", partition, "remote", memberlist.LogConn(conn))
 		conn.Close()
 		return
 	}
