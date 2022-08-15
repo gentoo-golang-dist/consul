@@ -21,10 +21,10 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 		t.Helper()
 		var buf bytes.Buffer
 		for _, s := range canRead {
-			buf.WriteString(fmt.Sprintf("namespace %q {service %q { policy = \"read\" }}\n", s.NamespaceOrDefault(), s.ID))
+			buf.WriteString(fmt.Sprintf("partition %q {namespace %q {service %q { policy = \"read\" }}}\n", s.PartitionOrDefault(), s.NamespaceOrDefault(), s.ID))
 		}
 		for _, s := range canWrite {
-			buf.WriteString(fmt.Sprintf("namespace %q {service %q { policy = \"write\" }}\n", s.NamespaceOrDefault(), s.ID))
+			buf.WriteString(fmt.Sprintf("partition %q {namespace %q {service %q { policy = \"write\" }}}\n", s.PartitionOrDefault(), s.NamespaceOrDefault(), s.ID))
 		}
 
 		policy, err := acl.NewPolicyFromSource(buf.String(), acl.SyntaxCurrent, nil, nil)
@@ -46,10 +46,12 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 
 	fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	barMeta := acl.EnterpriseMeta{Namespace: "bar"}
+	bazMeta := acl.EnterpriseMeta{Partition: "baz"}
 	testFoo := NewServiceID("test", &fooMeta)
 	testBar := NewServiceID("test", &barMeta)
 	otherFoo := NewServiceID("other", &fooMeta)
 	otherBar := NewServiceID("other", &barMeta)
+	otherBaz := NewServiceID("other", &bazMeta)
 
 	defaultDenyTestCase := testACL{
 		name:     "deny",
@@ -93,15 +95,19 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 	}
 
 	writeWithLinksImpliedServiceDeniedTestCase := testACL{
-		name:     "write-with-links-svc-implied-denied",
-		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo, otherBar}) },
+		name: "write-with-links-svc-implied-denied",
+		create: func(t *testing.T) acl.Authorizer {
+			return newServiceACL(t, nil, []ServiceID{testFoo, otherBar, otherBar, otherBaz})
+		},
 		canRead:  true,
 		canWrite: false,
 	}
 
 	writeWithLinksImpliedServiceAllowedTestCase := testACL{
-		name:     "write-with-links-svc-implied-allowed",
-		create:   func(t *testing.T) acl.Authorizer { return newServiceACL(t, nil, []ServiceID{testFoo, testBar}) },
+		name: "write-with-links-svc-implied-allowed",
+		create: func(t *testing.T) acl.Authorizer {
+			return newServiceACL(t, nil, []ServiceID{testFoo, testBar, otherBar, otherBaz})
+		},
 		canRead:  true,
 		canWrite: true,
 	}
@@ -164,6 +170,31 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 				readAllowedTestCase,
 				writeWithLinksDeniedTestCase,
 				writeWithLinksAllowedTestCase,
+			},
+		},
+		"resolver with failover targets": {
+			entry: &ServiceResolverConfigEntry{
+				Kind:           ServiceResolver,
+				Name:           "test",
+				EnterpriseMeta: fooMeta,
+				Failover: map[string]ServiceResolverFailover{
+					"*": {
+						Targets: []ServiceResolverFailoverTarget{
+							{Service: "other", Namespace: "bar"},
+							{Service: "other", Partition: "baz"},
+							{Namespace: "bar"},
+							{Peer: "ap1"},
+						},
+					},
+				},
+			},
+			expectServices: []ServiceID{otherBar, otherBaz, testBar},
+			expectACLs: []testACL{
+				defaultDenyTestCase,
+				wrongNamespaceReadDeniedTestCase,
+				readAllowedTestCase,
+				writeWithLinksImpliedServiceDeniedTestCase,
+				writeWithLinksImpliedServiceAllowedTestCase,
 			},
 		},
 		"resolver with failover links implied service": {
@@ -691,6 +722,17 @@ func TestValidateWithPartition(t *testing.T) {
 			Name:           "test",
 			EnterpriseMeta: partMeta,
 			Redirect: &ServiceResolverRedirect{
+				Namespace: "bar",
+			},
+		}
+		require.Error(t, config.Validate(), "Redirect.Namespace defined without Redirect.Service")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
 				Service:    "other",
 				Namespace:  "bar",
 				Datacenter: "dc1",
@@ -711,6 +753,18 @@ func TestValidateWithPartition(t *testing.T) {
 			},
 		}
 		require.Error(t, config.Validate(), "Cross-datacenter and cross-partition redirect is not allowed")
+	}
+
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Namespace: "bar",
+			},
+		}
+		require.Error(t, config.Validate(), "Redirect: Namespace requires Consul Enterprise")
 	}
 	{
 		config := ServiceResolverConfigEntry{
@@ -738,7 +792,7 @@ func TestValidateWithPartition(t *testing.T) {
 			},
 		}
 
-		require.NoError(t, config.Validate())
+		require.NoError(t, config.Validate(), "Failover to another namespace is allowed")
 	}
 	{
 		config := ServiceResolverConfigEntry{
@@ -751,6 +805,54 @@ func TestValidateWithPartition(t *testing.T) {
 			},
 		}
 		require.NoError(t, config.Validate())
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Targets: []ServiceResolverFailoverTarget{
+						{Partition: "ap1", Namespace: "ns1"},
+					},
+				},
+			},
+		}
+		require.NoError(t, config.Validate(), "Cross-partition and namespace failovers are allowed")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {Namespace: "ns1"},
+			},
+		}
+		require.NoError(t, config.Validate(), "Cross namespace failover is allowed")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Targets: []ServiceResolverFailoverTarget{{Partition: "ap1", Datacenter: "dc2"}},
+				},
+			},
+		}
+		require.Error(t, config.Validate(), "Partition is not allowed with Datacenter")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Targets: []ServiceResolverFailoverTarget{{Partition: "ap1", Datacenter: "dc2"}},
+				},
+			},
+		}
+		require.Error(t, config.Validate(), "Partition is not allowed with Peer")
 	}
 	{
 		config := ServiceRouterConfigEntry{
@@ -788,5 +890,4 @@ func TestValidateWithPartition(t *testing.T) {
 		}
 		require.NoError(t, config.Validate(), "Cross-partition split is allowed")
 	}
-
 }

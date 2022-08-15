@@ -44,6 +44,12 @@ func (redir *ServiceResolverRedirect) GetEnterpriseMeta(base *acl.EnterpriseMeta
 	return mergeMeta(redir.Namespace, redir.Partition, base)
 }
 
+// ValidateEnterprise validates that enterprise fields are only set
+// with enterprise binaries.
+func (redir *ServiceResolverRedirect) ValidateEnterprise() error {
+	return nil
+}
+
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
 // fields in the ServiceResolverFailover.
 func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
@@ -52,6 +58,28 @@ func (failover *ServiceResolverFailover) GetEnterpriseMeta(base *acl.EnterpriseM
 	}
 
 	return mergeMeta(failover.Namespace, base.PartitionOrDefault(), base)
+}
+
+// ValidateEnterprise validates that enterprise fields are only set
+// with enterprise binaries.
+func (redir *ServiceResolverFailover) ValidateEnterprise() error {
+	return nil
+}
+
+// GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
+// fields in the ServiceResolverFailoverTarget
+func (target *ServiceResolverFailoverTarget) GetEnterpriseMeta(base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
+	if target == nil {
+		return base
+	}
+
+	return mergeMeta(target.Namespace, target.Partition, base)
+}
+
+// ValidateEnterprise validates that enterprise fields are only set
+// with enterprise binaries.
+func (redir *ServiceResolverFailoverTarget) ValidateEnterprise() error {
+	return nil
 }
 
 // GetEnterpriseMeta is used to synthesize the EnterpriseMeta struct from
