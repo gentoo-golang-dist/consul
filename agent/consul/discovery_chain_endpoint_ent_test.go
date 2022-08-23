@@ -57,8 +57,8 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 		return &resp, nil
 	}
 
-	newTarget := func(service, serviceSubset, namespace, partition, datacenter string) *structs.DiscoveryTarget {
-		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, partition, datacenter)
+	newTarget := func(opts structs.DiscoveryTargetOpts) *structs.DiscoveryTarget {
+		t := structs.NewDiscoveryTarget(opts)
 		t.SNI = connect.TargetSNI(t, connect.TestClusterID+".consul")
 		t.Name = t.SNI
 		t.ConnectTimeout = 5 * time.Second // default
@@ -87,7 +87,12 @@ func TestDiscoveryChainEndpoint_Enterprise(t *testing.T) {
 				},
 			},
 			Targets: map[string]*structs.DiscoveryTarget{
-				"web.foo.default.dc1": newTarget("web", "", "foo", "default", "dc1"),
+				"web.foo.default.dc1": newTarget(structs.DiscoveryTargetOpts{
+					Service:    "web",
+					Namespace:  "foo",
+					Partition:  "default",
+					Datacenter: "dc1",
+				}),
 			},
 		},
 	}
