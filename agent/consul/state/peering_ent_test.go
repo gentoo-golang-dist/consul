@@ -1112,8 +1112,8 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		require.NoError(t, s.EnsureConfigEntry(lastIdx, entry))
 	}
 
-	newTarget := func(service, serviceSubset, namespace, partition, datacenter string) *structs.DiscoveryTarget {
-		t := structs.NewDiscoveryTarget(service, serviceSubset, namespace, partition, datacenter)
+	newTarget := func(opts structs.DiscoveryTargetOpts) *structs.DiscoveryTarget {
+		t := structs.NewDiscoveryTarget(opts)
 		t.SNI = connect.TargetSNI(t, connect.TestTrustDomain)
 		t.Name = t.SNI
 		t.ConnectTimeout = 5 * time.Second // default
@@ -1184,13 +1184,23 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 				newSN("ap1", "cache", "redis"): {
 					Protocol: "tcp",
 					TCPTargets: []*structs.DiscoveryTarget{
-						newTarget("redis", "", "cache", "ap1", "dc1"),
+						newTarget(structs.DiscoveryTargetOpts{
+							Service:    "redis",
+							Namespace:  "cache",
+							Partition:  "ap1",
+							Datacenter: "dc1",
+						}),
 					},
 				},
 				newSN("ap1", "db", "mysql"): {
 					Protocol: "tcp",
 					TCPTargets: []*structs.DiscoveryTarget{
-						newTarget("mysql", "", "db", "ap1", "dc1"),
+						newTarget(structs.DiscoveryTargetOpts{
+							Service:    "mysql",
+							Namespace:  "db",
+							Partition:  "ap1",
+							Datacenter: "dc1",
+						}),
 					},
 				},
 			},

@@ -46,6 +46,16 @@ func TestUpstreamIDFromTargetID_Enterprise(t *testing.T) {
 				},
 			},
 		},
+		"peered": {
+			tid: "foo.ns1.default.external.cluster-01",
+			expect: UpstreamID{
+				Name: "foo",
+				Peer: "cluster-01",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "ns1",
+				},
+			},
+		},
 	}
 
 	for name, tc := range cases {
