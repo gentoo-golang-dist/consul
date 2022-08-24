@@ -23,6 +23,7 @@ func TestCompile_Enterprise(t *testing.T) {
 		"split":                    testcase_SplitEnterprise(),
 		"resolver":                 testcase_ResolverEnterprise(),
 		"router-splitter-resolver": testcase_RouterSplitterResolver(),
+		"target failover":          testcase_Failover_TargetsEnterprise(),
 	}
 
 	for name, tc := range cases {
@@ -108,7 +109,102 @@ func testcase_DefaultChainEnterprise() compileTestCase {
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"main.foo.zip.dc1": newTarget("main", "", "foo", "zip", "dc1", nil),
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+		},
+	}
+	return compileTestCase{entries: entries, expect: expect}
+}
+
+func testcase_Failover_TargetsEnterprise() compileTestCase {
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	entries := newEntries()
+
+	entries.AddProxyDefaults(&structs.ProxyConfigEntry{
+		Kind:           structs.ProxyDefaults,
+		Name:           structs.ProxyConfigGlobal,
+		EnterpriseMeta: fooZipMeta,
+	})
+
+	entries.AddResolvers(
+		&structs.ServiceResolverConfigEntry{
+			Kind:           "service-resolver",
+			Name:           "main",
+			EnterpriseMeta: fooZipMeta,
+			Failover: map[string]structs.ServiceResolverFailover{
+				"*": {
+					Targets: []structs.ServiceResolverFailoverTarget{
+						{Partition: "ap1"},
+						{Namespace: "ns1"},
+						{Peer: "cluster-01", Namespace: "ns1"},
+						{Peer: "cluster-02"},
+					},
+				},
+			},
+		},
+	)
+
+	expect := &structs.CompiledDiscoveryChain{
+		Protocol:  "tcp",
+		StartNode: "resolver:main.foo.zip.dc1",
+		Nodes: map[string]*structs.DiscoveryGraphNode{
+			"resolver:main.foo.zip.dc1": {
+				Type: structs.DiscoveryGraphNodeTypeResolver,
+				Name: "main.foo.zip.dc1",
+				Resolver: &structs.DiscoveryResolver{
+					ConnectTimeout: 5 * time.Second,
+					Target:         "main.foo.zip.dc1",
+					Failover: &structs.DiscoveryFailover{
+						Targets: []string{
+							"main.foo.ap1.dc1",
+							"main.ns1.zip.dc1",
+							"main.ns1.default.external.cluster-01",
+							"main.default.default.external.cluster-02",
+						},
+					},
+				},
+			},
+		},
+		Targets: map[string]*structs.DiscoveryTarget{
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"main.foo.ap1.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "ap1",
+				Datacenter: "dc1",
+			}, nil),
+			"main.ns1.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "ns1",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"main.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Namespace: "ns1",
+				Peer:      "cluster-01",
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
+			"main.default.default.external.cluster-02": newTarget(structs.DiscoveryTargetOpts{
+				Service: "main",
+				Peer:    "cluster-02",
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
 		},
 	}
 	return compileTestCase{entries: entries, expect: expect}
@@ -199,9 +295,24 @@ func testcase_RouteEnterprise() compileTestCase {
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"main.foo.zip.dc1":  newTarget("main", "", "foo", "zip", "dc1", nil),
-			"other.foo.zip.dc1": newTarget("other", "", "foo", "zip", "dc1", nil),
-			"other.bar.zap.dc1": newTarget("other", "", "bar", "zap", "dc1", nil),
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"other.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"other.bar.zap.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "bar",
+				Partition:  "zap",
+				Datacenter: "dc1",
+			}, nil),
 		},
 	}
 
@@ -310,9 +421,24 @@ func testcase_SplitEnterprise() compileTestCase {
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"main.foo.zip.dc1":  newTarget("main", "", "foo", "zip", "dc1", nil),
-			"other.foo.zip.dc1": newTarget("other", "", "foo", "zip", "dc1", nil),
-			"other.bar.zap.dc1": newTarget("other", "", "bar", "zap", "dc1", nil),
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"other.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"other.bar.zap.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "bar",
+				Partition:  "zap",
+				Datacenter: "dc1",
+			}, nil),
 		},
 	}
 
@@ -388,8 +514,18 @@ func testcase_ResolverEnterprise() compileTestCase {
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"other.bar.zap.dc1":  newTarget("other", "", "bar", "zap", "dc1", nil),
-			"backup.baz.zap.dc1": newTarget("backup", "", "baz", "zap", "dc1", nil),
+			"other.bar.zap.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "bar",
+				Partition:  "zap",
+				Datacenter: "dc1",
+			}, nil),
+			"backup.baz.zap.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "backup",
+				Namespace:  "baz",
+				Partition:  "zap",
+				Datacenter: "dc1",
+			}, nil),
 		},
 	}
 
@@ -735,9 +871,24 @@ func testcase_RouterSplitterResolver() compileTestCase {
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"other.baz.zop.dc1":    newTarget("other", "", "baz", "zop", "dc1", nil),
-			"other.foo.zip.dc1":    newTarget("other", "", "foo", "zip", "dc1", nil),
-			"tertiary.bar.zap.dc1": newTarget("tertiary", "", "bar", "zap", "dc1", nil),
+			"other.baz.zop.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "baz",
+				Partition:  "zop",
+				Datacenter: "dc1",
+			}, nil),
+			"other.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "other",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"tertiary.bar.zap.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "tertiary",
+				Namespace:  "bar",
+				Partition:  "zap",
+				Datacenter: "dc1",
+			}, nil),
 		},
 	}
 
