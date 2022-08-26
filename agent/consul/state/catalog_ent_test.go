@@ -3820,10 +3820,11 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			_, services, err := s.Services(nil, &fooMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 4)
-			require.Contains(t, services, "redis")
-			require.Contains(t, services, "api")
-			require.Contains(t, services, "api-sidecar-proxy")
-			require.Contains(t, services, "db")
+			var got []string
+			for _, s := range services {
+				got = append(got, s.ServiceName)
+			}
+			require.ElementsMatch(t, []string{"redis", "api", "api-sidecar-proxy", "db"}, got)
 		})
 	})
 
@@ -3838,7 +3839,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			_, services, err := s.ServicesByNodeMeta(nil, testMetaFilter, &barMeta, "")
 			require.NoError(t, err)
 			require.Len(t, services, 1)
-			require.Contains(t, services, "redis")
+			require.Equal(t, "redis", services[0].ServiceName)
 		})
 	})
 
