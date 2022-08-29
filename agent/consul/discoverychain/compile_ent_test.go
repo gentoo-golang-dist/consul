@@ -24,6 +24,7 @@ func TestCompile_Enterprise(t *testing.T) {
 		"resolver":                 testcase_ResolverEnterprise(),
 		"router-splitter-resolver": testcase_RouterSplitterResolver(),
 		"target failover":          testcase_Failover_TargetsEnterprise(),
+		"redirect to cluster peer": testcase_Redirect_ClusterPeerEnterprise(),
 	}
 
 	for name, tc := range cases {
@@ -529,6 +530,58 @@ func testcase_ResolverEnterprise() compileTestCase {
 		},
 	}
 
+	return compileTestCase{entries: entries, expect: expect}
+}
+
+func testcase_Redirect_ClusterPeerEnterprise() compileTestCase {
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	entries := newEntries()
+
+	entries.AddProxyDefaults(&structs.ProxyConfigEntry{
+		Kind:           structs.ProxyDefaults,
+		Name:           structs.ProxyConfigGlobal,
+		EnterpriseMeta: fooZipMeta,
+	})
+
+	entries.AddResolvers(
+		&structs.ServiceResolverConfigEntry{
+			Kind:           "service-resolver",
+			Name:           "main",
+			EnterpriseMeta: fooZipMeta,
+			Redirect: &structs.ServiceResolverRedirect{
+				Peer:      "cluster-01",
+				Namespace: "ns1",
+				Service:   "blah",
+			},
+		},
+	)
+
+	expect := &structs.CompiledDiscoveryChain{
+		Protocol:  "tcp",
+		StartNode: "resolver:blah.ns1.default.external.cluster-01",
+		Nodes: map[string]*structs.DiscoveryGraphNode{
+			"resolver:blah.ns1.default.external.cluster-01": {
+				Type: structs.DiscoveryGraphNodeTypeResolver,
+				Name: "blah.ns1.default.external.cluster-01",
+				Resolver: &structs.DiscoveryResolver{
+					Default:        true,
+					ConnectTimeout: 5 * time.Second,
+					Target:         "blah.ns1.default.external.cluster-01",
+				},
+			},
+		},
+		Targets: map[string]*structs.DiscoveryTarget{
+			"blah.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "blah",
+				Namespace: "ns1",
+				Peer:      "cluster-01",
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
+		},
+	}
 	return compileTestCase{entries: entries, expect: expect}
 }
 

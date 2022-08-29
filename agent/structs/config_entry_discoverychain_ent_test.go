@@ -733,6 +733,53 @@ func TestValidateWithPartition(t *testing.T) {
 			Name:           "test",
 			EnterpriseMeta: partMeta,
 			Redirect: &ServiceResolverRedirect{
+				Service:   "other",
+				Peer:      "cluster-01",
+				Namespace: "ns1",
+			},
+		}
+		require.NoError(t, config.Validate())
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Peer:      "cluster-01",
+				Partition: "ap1",
+			},
+		}
+		require.EqualError(t, config.Validate(), "Redirect.Partition cannot be set with Redirect.Peer")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Partition: "ap1",
+			},
+		}
+		require.EqualError(t, config.Validate(), "Redirect.Partition defined without Redirect.Service")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Namespace: "ns1",
+			},
+		}
+		require.EqualError(t, config.Validate(), "Redirect.Namespace defined without Redirect.Service")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
 				Service:    "other",
 				Namespace:  "bar",
 				Datacenter: "dc1",
