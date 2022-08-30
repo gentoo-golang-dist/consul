@@ -359,6 +359,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 				ID:        testFooPeerID,
 				Name:      "foo",
 				Partition: "default",
+				State:     pbpeering.PeeringState_DELETING,
 				DeletedAt: structs.TimeToProto(time.Now()),
 			},
 		})
@@ -371,6 +372,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 				ID:        testPart1FooPeerID,
 				Name:      "foo",
 				Partition: "part1",
+				State:     pbpeering.PeeringState_DELETING,
 				DeletedAt: structs.TimeToProto(time.Now()),
 			},
 		})
@@ -598,6 +600,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 				ID:        testFooPeerID,
 				Name:      "foo",
 				Partition: "default",
+				State:     pbpeering.PeeringState_DELETING,
 				DeletedAt: structs.TimeToProto(time.Now()),
 			},
 		}))
@@ -609,6 +612,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 				ID:        testPart1FooPeerID,
 				Name:      "foo",
 				Partition: "part1",
+				State:     pbpeering.PeeringState_DELETING,
 				DeletedAt: structs.TimeToProto(time.Now()),
 			},
 		}))
@@ -696,6 +700,7 @@ func TestStore_PeeringDelete_Partitioned(t *testing.T) {
 		Peering: &pbpeering.Peering{
 			ID:        testFooPeerID,
 			Name:      "foo",
+			State:     pbpeering.PeeringState_DELETING,
 			DeletedAt: structs.TimeToProto(time.Now()),
 		},
 	}))
