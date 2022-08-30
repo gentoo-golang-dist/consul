@@ -110,6 +110,7 @@ type HumanConfig struct {
 		KeyPrefix            flags.StringValue `mapstructure:"s3_key_prefix"`
 		ServerSideEncryption flags.BoolValue   `mapstructure:"s3_server_side_encryption"`
 		StaticSnapshotName   flags.StringValue `mapstructure:"s3_static_snapshot_name"`
+		ForcePathStyle       flags.BoolValue   `mapstructure:"s3_force_path_style"`
 		EnableKMS            flags.BoolValue   `mapstructure:"s3_enable_kms"`
 		KMSKey               flags.StringValue `mapstructure:"s3_kms_key"`
 	} `mapstructure:"aws_storage"`
@@ -280,6 +281,7 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.S3.Bucket.Merge(&dst.S3.Bucket)
 	src.S3.KeyPrefix.Merge(&dst.S3.KeyPrefix)
 	src.S3.StaticSnapshotName.Merge(&dst.S3.StaticSnapshotName)
+	src.S3.ForcePathStyle.Merge(&dst.S3.ForcePathStyle)
 	src.S3.ServerSideEncryption.Merge(&dst.S3.ServerSideEncryption)
 	src.S3.EnableKMS.Merge(&dst.S3.EnableKMS)
 	src.S3.KMSKey.Merge(&dst.S3.KMSKey)
