@@ -112,8 +112,8 @@ func TestAPI_ConfigEntries_IngressGateway_Enterprise(t *testing.T) {
 					Services: []IngressService{
 						{
 							Name:      "web",
-							Namespace: splitDefaultNamespace,
-							Partition: splitDefaultPartition,
+							Namespace: defaultNamespace,
+							Partition: defaultPartition,
 						},
 					},
 				},

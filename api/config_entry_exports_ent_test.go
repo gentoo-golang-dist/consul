@@ -27,11 +27,11 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 
 	testutil.RunStep(t, "set and get", func(t *testing.T) {
 		exports := &ExportedServicesConfigEntry{
-			Name: splitDefaultPartition,
+			Name: defaultPartition,
 			Meta: map[string]string{
 				"gir": "zim",
 			},
-			Partition: splitDefaultPartition,
+			Partition: defaultPartition,
 		}
 
 		_, wm, err := entries.Set(exports, nil)
@@ -39,7 +39,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 		require.NotNil(t, wm)
 		require.NotEqual(t, 0, wm.RequestTime)
 
-		entry, qm, err := entries.Get(ExportedServices, splitDefaultPartition, nil)
+		entry, qm, err := entries.Get(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, qm)
 		require.NotEqual(t, 0, qm.RequestTime)
@@ -55,11 +55,11 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 
 	testutil.RunStep(t, "update", func(t *testing.T) {
 		updated := &ExportedServicesConfigEntry{
-			Name: splitDefaultPartition,
+			Name: defaultPartition,
 			Services: []ExportedService{
 				{
 					Name:      "db",
-					Namespace: splitDefaultNamespace,
+					Namespace: defaultNamespace,
 					Consumers: []ServiceConsumer{
 						{
 							Partition: "alpha",
@@ -71,7 +71,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 				"foo": "bar",
 				"gir": "zim",
 			},
-			Partition: splitDefaultPartition,
+			Partition: defaultPartition,
 		}
 
 		_, wm, err := entries.Set(updated, nil)
@@ -79,7 +79,7 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 		require.NotNil(t, wm)
 		require.NotEqual(t, 0, wm.RequestTime)
 
-		entry, qm, err := entries.Get(ExportedServices, splitDefaultPartition, nil)
+		entry, qm, err := entries.Get(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, qm)
 		require.NotEqual(t, 0, qm.RequestTime)
@@ -102,13 +102,13 @@ func TestAPI_ConfigEntries_ExportedServices_Enterprise(t *testing.T) {
 	})
 
 	testutil.RunStep(t, "delete", func(t *testing.T) {
-		wm, err := entries.Delete(ExportedServices, splitDefaultPartition, nil)
+		wm, err := entries.Delete(ExportedServices, defaultPartition, nil)
 		require.NoError(t, err)
 		require.NotNil(t, wm)
 		require.NotEqual(t, 0, wm.RequestTime)
 
 		// verify deletion
-		_, _, err = entries.Get(MeshConfig, splitDefaultPartition, nil)
+		_, _, err = entries.Get(MeshConfig, defaultPartition, nil)
 		require.Error(t, err)
 	})
 }
