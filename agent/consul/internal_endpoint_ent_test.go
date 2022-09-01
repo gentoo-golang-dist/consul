@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -438,6 +439,118 @@ func TestInternal_Enterprise_ACLs(t *testing.T) {
 
 		require.ElementsMatch(t, expected, actual)
 	})
+}
+
+func TestInternal_ServiceDump_Enterprise_Peered(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	_, srv := testServerWithConfig(t)
+	codec := rpcClient(t, srv)
+
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+
+	// Insert partition ap1
+	require.NoError(t, srv.fsm.State().PartitionWrite(1, &pbpartition.Partition{Name: "ap1"}))
+
+	// Insert a peer in default partition
+	require.NoError(t, srv.fsm.State().PeeringWrite(2, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name: "default-peer",
+			ID:   testUUID(),
+		}}))
+	// Insert a peer in ap1 partition
+	require.NoError(t, srv.fsm.State().PeeringWrite(3, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name:      "ap1-peer",
+			ID:        testUUID(),
+			Partition: "ap1",
+		}}))
+
+	// Insert node and service data as if it came from default-peer
+	require.NoError(t, srv.fsm.State().EnsureNode(4, &structs.Node{Node: "node", Address: "127.0.0.1", PeerName: "default-peer"}))
+	require.NoError(t, srv.fsm.State().EnsureService(5, "node",
+		&structs.NodeService{
+			ID:       "web",
+			Service:  "web",
+			Address:  "127.0.0.1",
+			Port:     5000,
+			PeerName: "default-peer",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: "foo", // this is an external namespace
+			},
+		}))
+
+	// Insert node and service data as if it came from ap1-peer
+	require.NoError(t, srv.fsm.State().EnsureNode(6,
+		&structs.Node{
+			Node:      "node",
+			Address:   "127.0.0.1",
+			PeerName:  "ap1-peer",
+			Partition: "ap1",
+		}))
+	require.NoError(t, srv.fsm.State().EnsureService(7, "node",
+		&structs.NodeService{
+			ID:       "db",
+			Service:  "db",
+			Address:  "127.0.0.1",
+			Port:     5000,
+			PeerName: "ap1-peer",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: "foo", // this is an external namespace
+				Partition: "ap1", // peering stream replaces the external partition with the local one
+			},
+		}))
+
+	t.Run("peered request with default namespace returns imported services in foo namespace", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter:     "dc1",
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
+			PeerName:       "default-peer",
+		}
+		var reply structs.IndexedNodesWithGateways
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+		require.Len(t, reply.ImportedNodes, 1)
+		require.Equal(t, "web", reply.ImportedNodes[0].Service.Service)
+	})
+
+	t.Run("peered request with foo namespace returns imported services in foo namespace", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter:     "dc1",
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
+			PeerName:       "default-peer",
+		}
+		var reply structs.IndexedNodesWithGateways
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+		require.Len(t, reply.ImportedNodes, 1)
+		require.Equal(t, "web", reply.ImportedNodes[0].Service.Service)
+	})
+
+	t.Run("peered request with ap1 partition returns imported services from correct peer", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter:     "dc1",
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "ap1"},
+			PeerName:       "ap1-peer",
+		}
+		var reply structs.IndexedNodesWithGateways
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+		require.Len(t, reply.ImportedNodes, 1)
+		require.Equal(t, "db", reply.ImportedNodes[0].Service.Service)
+	})
+
+	t.Run("non-peered request still returns imported services from correct peer", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter: "dc1",
+		}
+		var reply structs.IndexedNodesWithGateways
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+		require.Len(t, reply.ImportedNodes, 1)
+		require.Equal(t, "web", reply.ImportedNodes[0].Service.Service)
+		require.Len(t, reply.Nodes, 1)
+		require.Equal(t, "consul", reply.Nodes[0].Service.Service)
+	})
+
 }
 
 func TestInferOIDCKind(t *testing.T) {
