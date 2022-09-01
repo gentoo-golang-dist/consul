@@ -539,6 +539,18 @@ func TestInternal_ServiceDump_Enterprise_Peered(t *testing.T) {
 		require.Equal(t, "db", reply.ImportedNodes[0].Service.Service)
 	})
 
+	t.Run("non-peered request still returns imported services from correct peer", func(t *testing.T) {
+		req := structs.ServiceDumpRequest{
+			Datacenter: "dc1",
+		}
+		var reply structs.IndexedNodesWithGateways
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Internal.ServiceDump", &req, &reply))
+		require.Len(t, reply.ImportedNodes, 1)
+		require.Equal(t, "web", reply.ImportedNodes[0].Service.Service)
+		require.Len(t, reply.Nodes, 1)
+		require.Equal(t, "consul", reply.Nodes[0].Service.Service)
+	})
+
 }
 
 func TestInferOIDCKind(t *testing.T) {
