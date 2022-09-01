@@ -54,7 +54,7 @@ func TestConfigSnapshotMeshGateway_Namespaces(t testing.T) *ConfigSnapshot {
 		},
 		{
 			CorrelationID: "mesh-gateway:dc2",
-			Result: &structs.IndexedNodesWithGateways{
+			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: TestGatewayNodesDC2(t),
 			},
 		},
@@ -127,13 +127,13 @@ func TestConfigSnapshotMeshGateway_Partitions(t testing.T) *ConfigSnapshot {
 		},
 		{
 			CorrelationID: "mesh-gateway:dc2",
-			Result: &structs.IndexedNodesWithGateways{
+			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: TestGatewayNodesDC2(t),
 			},
 		},
 		{
 			CorrelationID: "mesh-gateway:zip.dc1",
-			Result: &structs.IndexedNodesWithGateways{
+			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: TestGatewayNode_Enterprise(t, "zip"),
 			},
 		},

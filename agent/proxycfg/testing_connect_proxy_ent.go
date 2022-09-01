@@ -109,7 +109,7 @@ func TestConfigSnapshot_Partitions(
 		},
 		{
 			CorrelationID: "mesh-gateway:zip.dc1:" + dbUID.String(),
-			Result: &structs.IndexedNodesWithGateways{
+			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: nil,
 			},
 		},
@@ -127,7 +127,7 @@ func TestConfigSnapshot_Partitions(
 		},
 		{
 			CorrelationID: "mesh-gateway:zap.dc1:" + cacheUID.String(),
-			Result: &structs.IndexedNodesWithGateways{
+			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: nil,
 			},
 		},
@@ -137,14 +137,14 @@ func TestConfigSnapshot_Partitions(
 		baseEvents = testSpliceEvents(baseEvents, []UpdateEvent{
 			{
 				CorrelationID: "mesh-gateway:zip.dc1:" + dbUID.String(),
-				Result: &structs.IndexedNodesWithGateways{
+				Result: &structs.IndexedCheckServiceNodes{
 					// remote mgw mode means the partition of the destination
 					Nodes: TestGatewayNode_Enterprise(t, "zip"),
 				},
 			},
 			{
 				CorrelationID: "mesh-gateway:dc1:" + cacheUID.String(),
-				Result: &structs.IndexedNodesWithGateways{
+				Result: &structs.IndexedCheckServiceNodes{
 					// local mgw mode means the partition of the caller
 					Nodes: TestGatewayNodeAlternate_Enterprise(t, "default"),
 				},
@@ -227,7 +227,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 		},
 		{
 			CorrelationID: "mesh-gateway:dc1:" + dbUID.String(),
-			Result: &structs.IndexedNodesWithGateways{
+			Result: &structs.IndexedCheckServiceNodes{
 				Nodes: TestGatewayNode_Enterprise(t, "default"),
 			},
 		},
