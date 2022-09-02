@@ -15,5 +15,11 @@ func (e *MeshConfigEntry) validateEnterpriseMeta() error {
 			"through the default namespace", e.Namespace)
 	}
 
+	peerThroughMeshGatewaysIsEnabled := e.Peering != nil && e.Peering.PeerThroughMeshGateways
+	if peerThroughMeshGatewaysIsEnabled && e.PartitionOrDefault() != acl.DefaultPartitionName {
+		return fmt.Errorf("invalid partition %q, enabling \"PeerThroughMeshGateways\" can "+
+			"only be enabled in the default partition", e.Partition)
+	}
+
 	return nil
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
-func TestMeshConfigEntry_Normalize_Namespaces(t *testing.T) {
+func TestMeshConfigEntry_Normalize_Enterprise(t *testing.T) {
 	cases := []struct {
 		name     string
 		entry    MeshConfigEntry
@@ -39,7 +39,7 @@ func TestMeshConfigEntry_Normalize_Namespaces(t *testing.T) {
 	}
 }
 
-func TestMeshConfigEntry_Validate_Namespaces(t *testing.T) {
+func TestMeshConfigEntry_Validate_Enterprise(t *testing.T) {
 	cases := []struct {
 		name      string
 		entry     MeshConfigEntry
@@ -51,6 +51,21 @@ func TestMeshConfigEntry_Validate_Namespaces(t *testing.T) {
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "custom"},
 			},
 			expectErr: `invalid namespace "custom", cluster can only be set globally through the default namespace`,
+		},
+		{
+			name: "invalid partition for peering over mesh gateways",
+			entry: MeshConfigEntry{
+				Peering:        &PeeringMeshConfig{PeerThroughMeshGateways: true},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "custom"},
+			},
+			expectErr: `invalid partition "custom", enabling "PeerThroughMeshGateways" can only be enabled in the default partition`,
+		},
+		{
+			name: "valid partition for peering over mesh gateways",
+			entry: MeshConfigEntry{
+				Peering:        &PeeringMeshConfig{PeerThroughMeshGateways: true},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: acl.DefaultPartitionName},
+			},
 		},
 	}
 
