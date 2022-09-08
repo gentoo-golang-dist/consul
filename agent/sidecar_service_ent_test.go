@@ -53,7 +53,7 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 				Kind:                       structs.ServiceKindConnectProxy,
 				ID:                         "web1-sidecar-proxy",
 				Service:                    "web-sidecar-proxy",
-				Port:                       21000,
+				Port:                       0,
 				LocallyRegisteredAsSidecar: true,
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "web",
@@ -104,7 +104,7 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 				Kind:                       structs.ServiceKindConnectProxy,
 				ID:                         "web1-sidecar-proxy",
 				Service:                    "web-sidecar-proxy",
-				Port:                       21000,
+				Port:                       0,
 				LocallyRegisteredAsSidecar: true,
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "web",
@@ -134,7 +134,7 @@ func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {
 			err := ns.Validate()
 			require.NoError(t, err, "Invalid test case - NodeService must validate")
 
-			gotNS, _, _, err := a.sidecarServiceFromNodeService(ns, "")
+			gotNS, _, _, err := sidecarServiceFromNodeService(ns, "")
 
 			require.NoError(t, err)
 			require.Equal(t, tt.wantNS, gotNS)
