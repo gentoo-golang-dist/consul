@@ -15,7 +15,19 @@ func sidecarServiceID(serviceID string) string {
 }
 
 func serviceIDFromSidecarID(sidecarServiceID string) string {
-	return strings.Split(sidecarServiceID, "-")[0]
+	// we only want to un-append "-sidecar-proxy" from the very end
+	// so we reverse the string, remove only the first "yxorp-racedis-"
+	// and then reverse the string again to get the result
+	reverse := ""
+	for _, v := range sidecarServiceID {
+		reverse = string(v) + reverse
+	}
+	revID := strings.Replace(reverse, "yxorp-racedis-", "", 1)
+	serviceID := ""
+	for _, v := range revID {
+		serviceID = string(v) + serviceID
+	}
+	return serviceID
 }
 
 // sidecarServiceFromNodeService returns a *structs.NodeService representing a
