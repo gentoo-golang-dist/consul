@@ -133,7 +133,7 @@ func addEnterpriseConfigEntryUsage(usageDeltas map[string]int, change memdb.Chan
 }
 
 func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) {
-	partitionNames, err := listPartitionNamesIncludeDefault(tx)
+	partitionNames, err := listPartitionNamesIncludeDefault(nil, tx)
 	if err != nil {
 		return NodeUsage{}, err
 	}
@@ -141,7 +141,7 @@ func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) 
 	partitionNodes := make(map[string]int)
 
 	for _, partition := range partitionNames {
-		nodes, err := firstUsageEntry(tx, partitionedIndexEntryName(tableNodes, partition))
+		nodes, err := firstUsageEntry(nil, tx, partitionedIndexEntryName(tableNodes, partition))
 		if err != nil {
 			return NodeUsage{}, fmt.Errorf("failed partition %q nodes lookup: %s", partition, err)
 		}
@@ -156,7 +156,7 @@ func compileEnterpriseNodeUsage(tx ReadTxn, usage NodeUsage) (NodeUsage, error) 
 }
 
 func compileEnterprisePeeringUsage(tx ReadTxn, usage PeeringUsage) (PeeringUsage, error) {
-	partitionNames, err := listPartitionNamesIncludeDefault(tx)
+	partitionNames, err := listPartitionNamesIncludeDefault(nil, tx)
 	if err != nil {
 		return PeeringUsage{}, err
 	}
@@ -164,7 +164,7 @@ func compileEnterprisePeeringUsage(tx ReadTxn, usage PeeringUsage) (PeeringUsage
 	partitionPeerings := make(map[string]int)
 
 	for _, partition := range partitionNames {
-		peerings, err := firstUsageEntry(tx, partitionedIndexEntryName(tablePeering, partition))
+		peerings, err := firstUsageEntry(nil, tx, partitionedIndexEntryName(tablePeering, partition))
 		if err != nil {
 			return PeeringUsage{}, fmt.Errorf("failed partition %q peerings lookup: %s", partition, err)
 		}
@@ -178,8 +178,8 @@ func compileEnterprisePeeringUsage(tx ReadTxn, usage PeeringUsage) (PeeringUsage
 	return usage, nil
 }
 
-func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage, error) {
-	partitionNames, err := listPartitionNamesIncludeDefault(tx)
+func compileEnterpriseServiceUsage(ws memdb.WatchSet, tx ReadTxn, usage ServiceUsage) (ServiceUsage, error) {
+	partitionNames, err := listPartitionNamesIncludeDefault(ws, tx)
 	if err != nil {
 		return ServiceUsage{}, err
 	}
@@ -195,7 +195,7 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 		namespaceServices := make(map[string]int)
 		namespaceConnectKindInstances := make(map[string]map[string]int)
 
-		_, namespaces, err := namespaceListTxn(tx, nil, partition)
+		_, namespaces, err := namespaceListTxn(tx, ws, partition)
 		if err != nil {
 			return ServiceUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
 		}
@@ -203,19 +203,19 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 		for _, ns := range namespaces {
 			entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns.Name)
 
-			namespaceInstanceUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(tableServices, &entMeta))
+			namespaceInstanceUsage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName(tableServices, &entMeta))
 			if err != nil {
 				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
-			namespaceNamesUsage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &entMeta))
+			namespaceNamesUsage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &entMeta))
 			if err != nil {
 				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
 			serviceKindInstances := make(map[string]int)
 			for _, kind := range allConnectKind {
-				usage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(connectUsageTableName(kind), &entMeta))
+				usage, err := firstUsageEntry(ws, tx, partitionedAndNamespacedIndexEntryName(connectUsageTableName(kind), &entMeta))
 				if err != nil {
 					return ServiceUsage{}, fmt.Errorf("failed services lookup: %s", err)
 				}
@@ -242,7 +242,7 @@ func compileEnterpriseServiceUsage(tx ReadTxn, usage ServiceUsage) (ServiceUsage
 }
 
 func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
-	partitionNames, err := listPartitionNamesIncludeDefault(tx)
+	partitionNames, err := listPartitionNamesIncludeDefault(nil, tx)
 	if err != nil {
 		return KVUsage{}, err
 	}
@@ -264,7 +264,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 			}
 			entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns.Name)
 
-			namespaceKVUsage, err := firstUsageEntry(tx, namespacedIndexEntryName(entMeta.Namespace, "kvs"))
+			namespaceKVUsage, err := firstUsageEntry(nil, tx, namespacedIndexEntryName(entMeta.Namespace, "kvs"))
 			if err != nil {
 				return KVUsage{}, fmt.Errorf("failed namespace lookup %q in partition %q kvs lookup: %w", ns.Name, partition, err)
 			}
@@ -280,7 +280,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 }
 
 func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (ConfigEntryUsage, error) {
-	partitionNames, err := listPartitionNamesIncludeDefault(tx)
+	partitionNames, err := listPartitionNamesIncludeDefault(nil, tx)
 	if err != nil {
 		return ConfigEntryUsage{}, err
 	}
@@ -304,7 +304,7 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 
 			for _, kind := range structs.AllConfigEntryKinds {
 				configEntryUsageTable := fmt.Sprintf("%s-%s", tableConfigEntries, kind)
-				usage, err := firstUsageEntry(tx, partitionedAndNamespacedIndexEntryName(configEntryUsageTable, &entMeta))
+				usage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName(configEntryUsageTable, &entMeta))
 				if err != nil {
 					return ConfigEntryUsage{}, fmt.Errorf("failed services lookup: %s", err)
 				}
@@ -323,8 +323,8 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 	return usage, nil
 }
 
-func listPartitionNamesIncludeDefault(tx ReadTxn) ([]string, error) {
-	_, partitions, err := partitionListTxn(tx, nil)
+func listPartitionNamesIncludeDefault(ws memdb.WatchSet, tx ReadTxn) ([]string, error) {
+	_, partitions, err := partitionListTxn(tx, ws)
 	if err != nil {
 		return nil, err
 	}
