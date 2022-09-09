@@ -10,24 +10,15 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func sidecarServiceID(serviceID string) string {
-	return serviceID + "-sidecar-proxy"
+const sidecarIDSuffix = "-sidecar-proxy"
+
+func sidecarIDFromServiceID(serviceID string) string {
+	return serviceID + sidecarIDSuffix
 }
 
-func serviceIDFromSidecarID(sidecarServiceID string) string {
-	// we only want to un-append "-sidecar-proxy" from the very end
-	// so we reverse the string, remove only the first "yxorp-racedis-"
-	// and then reverse the string again to get the result
-	reverse := ""
-	for _, v := range sidecarServiceID {
-		reverse = string(v) + reverse
-	}
-	revID := strings.Replace(reverse, "yxorp-racedis-", "", 1)
-	serviceID := ""
-	for _, v := range revID {
-		serviceID = string(v) + serviceID
-	}
-	return serviceID
+// reverses the sidecarIDFromServiceID operation
+func serviceIDFromSidecarID(sidecarID string) string {
+	return strings.TrimSuffix(sidecarID, sidecarIDSuffix)
 }
 
 // sidecarServiceFromNodeService returns a *structs.NodeService representing a
@@ -60,7 +51,7 @@ func sidecarServiceFromNodeService(ns *structs.NodeService, token string) (*stru
 
 	// Override the ID which must always be consistent for a given outer service
 	// ID. We rely on this for lifecycle management of the nested definition.
-	sidecar.ID = sidecarServiceID(ns.ID)
+	sidecar.ID = sidecarIDFromServiceID(ns.ID)
 
 	// Set some meta we can use to disambiguate between service instances we added
 	// later and are responsible for deregistering.
