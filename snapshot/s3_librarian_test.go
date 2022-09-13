@@ -1,0 +1,318 @@
+//go:build consulent
+// +build consulent
+
+package snapshot
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"io/ioutil"
+	"os"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/aws/aws-sdk-go/service/s3"
+	"github.com/aws/aws-sdk-go/service/s3/s3manager"
+)
+
+type testS3 struct {
+	bucket               string
+	store                map[string]*bytes.Buffer
+	serverSideEncryption string
+	encKey               string
+}
+
+// See s3manager.Uploader.
+func (s *testS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, error) {
+	if *input.Bucket != s.bucket {
+		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
+	}
+
+	var value bytes.Buffer
+	if _, err := io.Copy(&value, input.Body); err != nil {
+		return nil, err
+	}
+	s.store[*input.Key] = &value
+	if input.ServerSideEncryption != nil {
+		s.serverSideEncryption = *input.ServerSideEncryption
+	}
+	if input.SSEKMSKeyId != nil {
+		s.encKey = *input.SSEKMSKeyId
+	}
+	return nil, nil
+}
+
+// See s3iface.S3API.
+func (s *testS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutput, error) {
+	if *input.Bucket != s.bucket {
+		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
+	}
+
+	if _, ok := s.store[*input.Key]; ok {
+		delete(s.store, *input.Key)
+	} else {
+		return nil, fmt.Errorf("object %q not found", *input.Key)
+	}
+	return nil, nil
+}
+
+// See s3iface.S3API.
+func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObjectsOutput, error) {
+	if *input.Bucket != s.bucket {
+		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
+	}
+	var paginatedResponse []*s3.ListObjectsOutput
+	var ret s3.ListObjectsOutput
+	ret.IsTruncated = new(bool)
+	for key := range s.store {
+		if strings.HasPrefix(key, *input.Prefix) {
+			var object s3.Object
+			object.Key = new(string)
+			*object.Key = key
+			ret.Contents = append(ret.Contents, &object)
+		}
+	}
+	paginatedResponse = append(paginatedResponse, &ret)
+	return paginatedResponse, nil
+}
+
+func TestS3Librarian(t *testing.T) {
+	dir, err := ioutil.TempDir("", "s3-librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
+	config := &S3LibrarianConfig{
+		Bucket:    "test-bucket",
+		KeyPrefix: "test-prefix",
+	}
+
+	proxy := &testS3{
+		bucket: "test-bucket",
+		store:  make(map[string]*bytes.Buffer),
+	}
+
+	l := &S3Librarian{
+		config: config,
+		proxy:  proxy,
+	}
+
+	// Create some snapshots.
+	var id SnapshotID
+	var expected SnapshotIDs
+	for id = 0; id < 10; id++ {
+		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
+		if err := createWithByteSlice(l, id, dir, contents); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		buf, ok := proxy.store[*l.makeKey(id)]
+		if !ok {
+			t.Fatalf("bad: %d", id)
+		}
+		if !bytes.Equal(contents, buf.Bytes()) {
+			t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
+		}
+
+		expected = append(expected, id)
+	}
+
+	// Make sure the IDs read back correctly.
+	ids, err := l.List()
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	sort.Sort(ids)
+	if !reflect.DeepEqual(ids, expected) {
+		t.Fatalf("bad: %v vs. %v", ids, expected)
+	}
+
+	// Delete the snapshots by rotating them out.
+	for id = 0; id < 10; id++ {
+		n, err := Rotate(l, 0 /*retain*/, 1 /*limit*/)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if n != 1 {
+			t.Fatalf("bad: %d", n)
+		}
+	}
+
+	// Make sure there are no more IDs.
+	ids, err = l.List()
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if len(ids) != 0 {
+		t.Fatalf("bad: %v", ids)
+	}
+}
+
+func TestS3LibrarianWithEncryption(t *testing.T) {
+	dir, err := ioutil.TempDir("", "s3-librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
+	cases := []struct {
+		config         S3LibrarianConfig
+		expectedEnc    string
+		expectedEncKey string
+	}{
+		{
+			S3LibrarianConfig{
+				Bucket:               "test-bucket",
+				KeyPrefix:            "test-prefix",
+				ServerSideEncryption: true,
+			},
+			"AES256",
+			"",
+		},
+		{
+			S3LibrarianConfig{
+				Bucket:    "test-bucket",
+				KeyPrefix: "test-prefix",
+				EnableKMS: true,
+			},
+			"aws:kms",
+			"",
+		},
+		{
+			S3LibrarianConfig{
+				Bucket:    "test-bucket",
+				KeyPrefix: "test-prefix",
+				EnableKMS: true,
+				KMSKey:    "mytestkey",
+			},
+			"aws:kms",
+			"mytestkey",
+		},
+	}
+
+	for _, tc := range cases {
+		proxy := &testS3{
+			bucket: "test-bucket",
+			store:  make(map[string]*bytes.Buffer),
+		}
+
+		l := &S3Librarian{
+			config: &tc.config,
+			proxy:  proxy,
+		}
+
+		// Create one snapshot, and  verify that the id is correct, and that the server side encryption header has the right value
+		var id SnapshotID = 1111
+		var expected SnapshotID = 1111
+
+		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
+		if err := createWithByteSlice(l, id, dir, contents); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+
+		buf, ok := proxy.store[*l.makeKey(id)]
+		if !ok {
+			t.Fatalf("bad: %d", id)
+		}
+		if !bytes.Equal(contents, buf.Bytes()) {
+			t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
+		}
+
+		// Make sure the ID read back correctly.
+		ids, err := l.List()
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(ids) != 1 {
+			t.Fatalf("Expected exactly one id, got %v", ids)
+		}
+
+		if ids[0] != expected {
+			t.Fatalf("Expected id to be %v but got %v", expected, ids[0])
+		}
+
+		// Make sure that the encryption header had the right value
+		if proxy.serverSideEncryption != tc.expectedEnc {
+			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
+		}
+
+		// Make sure that the encryption key had the right value
+		if proxy.encKey != tc.expectedEncKey {
+			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
+		}
+	}
+}
+
+func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
+	dir, err := ioutil.TempDir("", "s3-librarian")
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer os.RemoveAll(dir)
+
+	config := &S3LibrarianConfig{
+		Bucket:             "test-bucket",
+		StaticSnapshotName: "test-snapshot.snap",
+	}
+
+	proxy := &testS3{
+		bucket: "test-bucket",
+		store:  make(map[string]*bytes.Buffer),
+	}
+
+	l := &S3Librarian{
+		config: config,
+		proxy:  proxy,
+	}
+
+	// Create one snapshot, and verify that the s3 snapshot is named according to what StaticSnapshotName is set to
+	var id SnapshotID = 1111
+	expectedName := "test-snapshot.snap"
+
+	contents := []byte(fmt.Sprintf("[ snap %d ]", id))
+	if err := createWithByteSlice(l, id, dir, contents); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	buf, ok := proxy.store[expectedName]
+	if !ok {
+		t.Fatalf("expected s3 key to be : %v", expectedName)
+	}
+	if !bytes.Equal(contents, buf.Bytes()) {
+		t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
+	}
+
+	// id.List should panic
+	defer func() {
+		if r := recover(); r == nil {
+			t.Errorf("Expect list method to panic when static snapshots are enabled")
+		}
+	}()
+	l.List()
+}
+
+func TestAWSConfig(t *testing.T) {
+	config := &S3LibrarianConfig{
+		Region:          "test-region",
+		Endpoint:        "test-endpoint",
+		AccessKeyID:     "test-access-key-id",
+		SecretAccessKey: "test-secret-key",
+	}
+
+	awsConfig := generateAWSConfig(config)
+	require.Equal(t, awsConfig.Region, &config.Region)
+	require.Equal(t, awsConfig.Endpoint, &config.Endpoint)
+
+	creds, err := awsConfig.Credentials.Get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	require.Equal(t, creds.AccessKeyID, config.AccessKeyID)
+	require.Equal(t, creds.SecretAccessKey, config.SecretAccessKey)
+}
