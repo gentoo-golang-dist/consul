@@ -29,9 +29,10 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 	}
 
 	switch n {
-	// 6: covers service lookups with <namespace>.ns.<partition>.ap.<datacenter>.dc
-	// 4: covers node lookups with any 2 pairings of ns, ap, dc.
-	case 6, 4:
+	case 2, 4, 6:
+		// Support the following formats:
+		// - [.<namespace>.ns][.<partition>.ap][.<datacenter>.dc]
+		// - <namespace>.<datacenter>
 		for i := 0; i < n; i += 2 {
 			switch labels[i+1] {
 			case "ns":
@@ -41,14 +42,19 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 			case "dc":
 				locality.datacenter = labels[i]
 			default:
-				return queryLocality{}, false
+				// The only case in which labels[i+1] is allowed to be a value
+				// other than ns, ap, or dc is if n == 2 to support the format:
+				// <namespace>.<datacenter>.
+				if n == 2 {
+					locality.peerOrDatacenter = labels[1]
+					locality.EnterpriseMeta.Namespace = labels[0]
+					return locality, true
+				} else {
+					return queryLocality{}, false
+				}
 			}
 		}
-		return locality, true
 
-	case 2:
-		locality.peerOrDatacenter = labels[1]
-		locality.EnterpriseMeta.Namespace = labels[0]
 		return locality, true
 
 	case 1:

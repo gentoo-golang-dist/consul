@@ -84,25 +84,32 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 	})
 
 	t.Run("foo-namespace", func(t *testing.T) {
-		m := new(dns.Msg)
-		m.SetQuestion("db.service.foo.dc1.consul.", dns.TypeSRV)
+		questions := []string{
+			"db.service.foo.dc1.consul.",
+			"db.service.foo.ns.consul.",
+		}
+		for _, question := range questions {
+			m := new(dns.Msg)
 
-		c := new(dns.Client)
-		in, _, err := c.Exchange(m, a.DNSAddr())
-		require.NoError(t, err)
+			m.SetQuestion(question, dns.TypeSRV)
 
-		require.Len(t, in.Answer, 1)
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.NoError(t, err)
 
-		srvRec, ok := in.Answer[0].(*dns.SRV)
-		require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
-		require.Equal(t, uint16(54321), srvRec.Port)
-		require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
+			require.Len(t, in.Answer, 1)
 
-		require.Len(t, in.Extra, 1)
-		aRec, ok := in.Extra[0].(*dns.A)
-		require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
-		require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
-		require.Equal(t, "198.18.1.3", aRec.A.String())
+			srvRec, ok := in.Answer[0].(*dns.SRV)
+			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
+			require.Equal(t, uint16(54321), srvRec.Port)
+			require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
+
+			require.Len(t, in.Extra, 1)
+			aRec, ok := in.Extra[0].(*dns.A)
+			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
+			require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
+			require.Equal(t, "198.18.1.3", aRec.A.String())
+		}
 	})
 
 	t.Run("foo-ns-ptr", func(t *testing.T) {
@@ -170,6 +177,25 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 		require.NoError(t, a.RPC("Catalog.Register", args, &out))
 	}
 
+	// Register a service "db" in partition "alpha", namespace "default"
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "foo",
+			Address:    "198.18.1.1",
+			Service: &structs.NodeService{
+				Service:        "db",
+				Address:        "198.18.1.5",
+				Port:           33333,
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		}
+
+		var out struct{}
+		require.NoError(t, a.RPC("Catalog.Register", args, &out))
+	}
+
 	t.Run("default-partition", func(t *testing.T) {
 		m := new(dns.Msg)
 		m.SetQuestion("db.service.consul.", dns.TypeSRV)
@@ -192,26 +218,61 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 		require.Equal(t, "198.18.1.1", aRec.A.String())
 	})
 
-	t.Run("alpha-partition", func(t *testing.T) {
-		m := new(dns.Msg)
-		m.SetQuestion("db.service.foo.ns.alpha.ap.dc1.dc.consul.", dns.TypeSRV)
+	t.Run("alpha-partition-foo-ns", func(t *testing.T) {
+		questions := []string{
+			"db.service.foo.ns.alpha.ap.dc1.dc.consul.",
+			"db.service.foo.ns.alpha.ap.consul.",
+		}
+		for _, question := range questions {
+			m := new(dns.Msg)
+			m.SetQuestion(question, dns.TypeSRV)
 
-		c := new(dns.Client)
-		in, _, err := c.Exchange(m, a.DNSAddr())
-		require.NoError(t, err)
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.NoError(t, err)
 
-		require.Len(t, in.Answer, 1)
+			require.Len(t, in.Answer, 1)
 
-		srvRec, ok := in.Answer[0].(*dns.SRV)
-		require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
-		require.Equal(t, uint16(54321), srvRec.Port)
-		require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
+			srvRec, ok := in.Answer[0].(*dns.SRV)
+			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
+			require.Equal(t, uint16(54321), srvRec.Port)
+			require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
 
-		require.Len(t, in.Extra, 1)
-		aRec, ok := in.Extra[0].(*dns.A)
-		require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
-		require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
-		require.Equal(t, "198.18.1.3", aRec.A.String())
+			require.Len(t, in.Extra, 1)
+			aRec, ok := in.Extra[0].(*dns.A)
+			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
+			require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
+			require.Equal(t, "198.18.1.3", aRec.A.String())
+		}
+	})
+
+	t.Run("alpha-partition-default-ns", func(t *testing.T) {
+		questions := []string{
+			"db.service.default.ns.alpha.ap.dc1.dc.consul.",
+			"db.service.default.ns.alpha.ap.consul.",
+			"db.service.alpha.ap.consul.",
+		}
+		for _, question := range questions {
+			m := new(dns.Msg)
+			m.SetQuestion(question, dns.TypeSRV)
+
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.NoError(t, err)
+
+			require.Len(t, in.Answer, 1)
+
+			srvRec, ok := in.Answer[0].(*dns.SRV)
+			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
+			require.Equal(t, uint16(33333), srvRec.Port)
+			require.Equal(t, srvRec.Target, "c6120105.addr.dc1.consul.")
+
+			require.Len(t, in.Extra, 1)
+			aRec, ok := in.Extra[0].(*dns.A)
+			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
+			require.Equal(t, "c6120105.addr.dc1.consul.", aRec.Hdr.Name)
+			require.Equal(t, "198.18.1.5", aRec.A.String())
+		}
 	})
 }
 
