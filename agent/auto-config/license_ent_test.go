@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-hclog"
-	licensing "github.com/hashicorp/go-licensing/v2"
+	licensing "github.com/hashicorp/go-licensing/v3"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )

@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing/v2"
+	"github.com/hashicorp/go-licensing/v3"
 )
 
 const (
@@ -106,6 +106,7 @@ type LicensingConfig struct {
 	AdditionalPublicKey     ed25519.PublicKey
 	ExpirationCheckInterval time.Duration
 	TemporaryLicensePackage string
+	BuildDate               time.Time
 }
 
 func New(logger hclog.Logger, conf *LicensingConfig) (*LicenseManager, error) {
@@ -121,11 +122,15 @@ func New(logger hclog.Logger, conf *LicensingConfig) (*LicenseManager, error) {
 		keys = append(keys, base64.StdEncoding.EncodeToString(conf.AdditionalPublicKey))
 	}
 
-	validator, err := licensing.NewValidator(
-		keys,
-		ProductName,
-		"",
-		ValidateConsulLicense)
+	opts := licensing.ValidatorOptions{
+		StringKeys:      keys,
+		ProductName:     ProductName,
+		InstallationID:  "",
+		ExtraValidation: ValidateConsulLicense,
+		BuildDate:       conf.BuildDate,
+	}
+
+	validator, err := licensing.NewValidatorFromOptions(opts)
 
 	if err != nil {
 		return nil, err

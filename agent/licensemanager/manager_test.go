@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing/v2"
+	"github.com/hashicorp/go-licensing/v3"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ed25519"
 )
@@ -63,19 +63,22 @@ func genLicenseConsulTest(t *testing.T, installId, pkg string, issue, validFrom,
 	return signLicense(t, lic)
 }
 
-func genLicense(t *testing.T, duration time.Duration, flags map[string]interface{}) string {
+func genLicense(t *testing.T, duration time.Duration, evaluation bool, flags map[string]interface{}) string {
 	t.Helper()
 	now := time.Now()
 
+	expiration := now.Add(duration)
 	lic := &licensing.License{
-		LicenseID:      "testing",
-		CustomerID:     "testing",
-		IssueTime:      now,
-		StartTime:      now,
-		ExpirationTime: now.Add(duration),
-		Product:        ProductName,
-		InstallationID: "*",
-		Flags:          flags,
+		LicenseID:         "testing",
+		CustomerID:        "testing",
+		IssueTime:         now,
+		StartTime:         now,
+		ExpirationTime:    expiration,
+		TerminationTime:   expiration.Add(time.Hour * 24),
+		IgnoreTermination: !evaluation,
+		Product:           ProductName,
+		InstallationID:    "*",
+		Flags:             flags,
 	}
 
 	return signLicense(t, lic)
@@ -92,7 +95,7 @@ func newManager(t *testing.T, initialLicense string, cfg *LicensingConfig) *Lice
 
 func TestManager_Configure(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
-		lic := genLicense(t, time.Minute, allModules)
+		lic := genLicense(t, time.Minute, false, allModules)
 		logger := hclog.NewNullLogger()
 		mgr, err := New(logger, &LicensingConfig{
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
@@ -105,11 +108,55 @@ func TestManager_Configure(t *testing.T) {
 		require.NotNil(t, parsed)
 	})
 
-	t.Run("expired", func(t *testing.T) {
-		lic := genLicense(t, time.Nanosecond, allModules)
+	t.Run("ok, evaluation license", func(t *testing.T) {
+		lic := genLicense(t, time.Minute, true, allModules)
 		logger := hclog.NewNullLogger()
 		mgr, err := New(logger, &LicensingConfig{
 			ExpirationCheckInterval: defaultExpirationCheckInterval,
+		})
+
+		require.NoError(t, err)
+
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.NoError(t, err)
+		require.NotNil(t, parsed)
+	})
+
+	t.Run("expired, but build date before expiration", func(t *testing.T) {
+		lic := genLicense(t, -time.Nanosecond, false, allModules)
+		logger := hclog.NewNullLogger()
+		mgr, err := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+			BuildDate:               time.Now().Add(-time.Minute * 60),
+		})
+
+		require.NoError(t, err)
+
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.NoError(t, err)
+		require.NotNil(t, parsed)
+	})
+
+	t.Run("expired, no build date", func(t *testing.T) {
+		lic := genLicense(t, -time.Nanosecond, false, allModules)
+		logger := hclog.NewNullLogger()
+		mgr, err := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+		})
+
+		require.NoError(t, err)
+
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.NoError(t, err)
+		require.NotNil(t, parsed)
+	})
+
+	t.Run("expired, and build date post expiration", func(t *testing.T) {
+		lic := genLicense(t, -time.Nanosecond, false, allModules)
+		logger := hclog.NewNullLogger()
+		mgr, err := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+			BuildDate:               time.Now().Add(time.Minute * 60),
 		})
 
 		require.NoError(t, err)
@@ -119,6 +166,35 @@ func TestManager_Configure(t *testing.T) {
 		require.Nil(t, parsed)
 	})
 
+	t.Run("evaluation license, grace period", func(t *testing.T) {
+		lic := genLicense(t, -time.Nanosecond, true, allModules)
+		logger := hclog.NewNullLogger()
+		mgr, err := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+			BuildDate:               time.Now().Add(-time.Minute * 60),
+		})
+
+		require.NoError(t, err)
+
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.NoError(t, err)
+		require.NotNil(t, parsed)
+	})
+
+	t.Run("evaluation license, post-termination", func(t *testing.T) {
+		lic := genLicense(t, -time.Hour*100, true, allModules)
+		logger := hclog.NewNullLogger()
+		mgr, err := New(logger, &LicensingConfig{
+			ExpirationCheckInterval: defaultExpirationCheckInterval,
+			BuildDate:               time.Now().Add(-time.Hour * 101),
+		})
+
+		require.NoError(t, err)
+
+		parsed, err := mgr.Configure(lic, nil, nil)
+		require.Error(t, err)
+		require.Nil(t, parsed)
+	})
 }
 
 func TestManager_Temporary(t *testing.T) {

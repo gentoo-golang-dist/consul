@@ -17,7 +17,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/go-licensing/v2"
+	"github.com/hashicorp/go-licensing/v3"
 )
 
 const (

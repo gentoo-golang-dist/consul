@@ -452,6 +452,7 @@ func newDefaultDeps(t *testing.T, c *consul.Config) consul.Deps {
 
 	mgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
+		BuildDate:               time.Date(2000, 1, 1, 0, 0, 1, 0, time.UTC),
 	})
 
 	require.NoError(t, err)

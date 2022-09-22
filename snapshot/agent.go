@@ -96,6 +96,9 @@ type AgentConfig struct {
 	// snapshot agent.
 	LicensePath string
 
+	// Build Date is the date the software was built (actually last git commit)
+	BuildDate time.Time
+
 	// licensePollInterval determines how often we poll for the license when the
 	// previous request was successful. This mainly just exists to make testing easier.
 	licensePollInterval time.Duration
@@ -133,6 +136,7 @@ type Agent struct {
 func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
 	lmgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
+		BuildDate:               config.BuildDate,
 	})
 
 	if err != nil {

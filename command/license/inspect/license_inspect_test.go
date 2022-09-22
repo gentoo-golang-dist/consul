@@ -8,7 +8,7 @@ import (
 	"time"
 
 	licensemanager "github.com/hashicorp/consul/agent/licensemanager"
-	sharedlicensing "github.com/hashicorp/go-licensing/v2"
+	sharedlicensing "github.com/hashicorp/go-licensing/v3"
 	"github.com/mitchellh/cli"
 	"github.com/sebdah/goldie/v2"
 	"github.com/stretchr/testify/require"

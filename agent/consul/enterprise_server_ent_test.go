@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	licensing "github.com/hashicorp/go-licensing/v2"
+	licensing "github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
@@ -35,6 +35,7 @@ func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) Ente
 
 	mgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
+		BuildDate:               time.Date(2000, 1, 1, 0, 0, 1, 0, time.UTC),
 	})
 
 	require.NoError(t, err)

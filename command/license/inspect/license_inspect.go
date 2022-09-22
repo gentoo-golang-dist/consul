@@ -8,7 +8,7 @@ import (
 
 	consullicense "github.com/hashicorp/consul-licensing/license"
 	licensemanager "github.com/hashicorp/consul/agent/licensemanager"
-	sharedlicensing "github.com/hashicorp/go-licensing/v2"
+	sharedlicensing "github.com/hashicorp/go-licensing/v3"
 	"github.com/mitchellh/cli"
 )
 

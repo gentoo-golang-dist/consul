@@ -26,6 +26,7 @@ func initEnterpriseBaseDeps(d BaseDeps, cfg *config.RuntimeConfig) (BaseDeps, er
 	var err error
 	entDeps.LicenseManager, err = licensemanager.New(d.Logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
+		BuildDate:               cfg.BuildDate,
 		AdditionalPublicKey:     additionalLicensePublicKey,
 	})
 

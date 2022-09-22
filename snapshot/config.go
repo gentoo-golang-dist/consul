@@ -11,11 +11,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/consul/version"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/mitchellh/mapstructure"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logging"
-	"github.com/hashicorp/go-hclog"
-	"github.com/mitchellh/mapstructure"
 )
 
 // Config specifies the complete configuration for a snapshot agent.
@@ -133,6 +136,8 @@ func DefaultConfig() *Config {
 		defaultHTTPAddr = "127.0.0.1:8500"
 	}
 
+	buildDate, _ := time.Parse(time.RFC3339, version.BuildDate)
+
 	return &Config{
 		HTTPAddr: defaultHTTPAddr,
 		Logger: logging.Config{
@@ -146,6 +151,7 @@ func DefaultConfig() *Config {
 			DeregisterAfter: 72 * time.Hour,
 			LockKey:         "consul-snapshot/lock",
 			MaxFailures:     3,
+			BuildDate:       buildDate,
 		},
 		Local: LocalLibrarianConfig{
 			Path: ".",

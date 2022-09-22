@@ -324,8 +324,8 @@ github.com/grpc-ecosystem/grpc-gateway v1.9.0/go.mod h1:vNeuVxBJEsws4ogUvrchl83t
 github.com/grpc-ecosystem/grpc-gateway v1.16.0/go.mod h1:BDjrQk3hbvj6Nolgz8mAMFbcEtjT1g+wF4CSlocrBnw=
 github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706 h1:1ZEjnveDe20yFa6lSkfdQZm5BR/b271n0MsB5R2L3us=
 github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706/go.mod h1:1Cs8FlmD1BfSQXJGcFLSV5FuIx1AbJP+EJGdxosoS2g=
-github.com/hashicorp/consul-licensing v0.1.0 h1:ynAnOvPvCUkjjlQxCKoHdUOrYrxdvSjL6n+rjzslqyg=
-github.com/hashicorp/consul-licensing v0.1.0/go.mod h1:E1hnbpXLSmtI15SJFoZYirHefseb2eEMt4twCpDxI60=
+github.com/hashicorp/consul-licensing v0.2.0 h1:AEYDoMGe4ktdM8Z3tIEl9n5xqyAWk9oo/ezZI+ic074=
+github.com/hashicorp/consul-licensing v0.2.0/go.mod h1:wnoDIyk68Np0fFMWjlKMNRgqcVhN5QnAnXi5J9S/+J0=
 github.com/hashicorp/consul-net-rpc v0.0.0-20220307172752-3602954411b4 h1:Com/5n/omNSBusX11zdyIYtidiqewLIanchbm//McZA=
 github.com/hashicorp/consul-net-rpc v0.0.0-20220307172752-3602954411b4/go.mod h1:vWEAHAeAqfOwB3pSgHMQpIu8VH1jL+Ltg54Tw0wt/NI=
 github.com/hashicorp/errwrap v0.0.0-20180715044906-d6c0cd880357/go.mod h1:YH+1FKiLXxHSkmPseP+kNlulaMuP3n2brvKWEqk/Jc4=
@@ -356,8 +356,8 @@ github.com/hashicorp/go-immutable-radix v1.0.0/go.mod h1:0y9vanUI8NX6FsYoO3zeMjh
 github.com/hashicorp/go-immutable-radix v1.3.0 h1:8exGP7ego3OmkfksihtSouGMZ+hQrhxx+FVELeXpVPE=
 github.com/hashicorp/go-immutable-radix v1.3.0/go.mod h1:0y9vanUI8NX6FsYoO3zeMjhV/C5i9g4Q3DwcSNZ4P60=
 github.com/hashicorp/go-kms-wrapping/entropy v0.1.0/go.mod h1:d1g9WGtAunDNpek8jUIEJnBlbgKS1N2Q61QkHiZyR1g=
-github.com/hashicorp/go-licensing/v2 v2.0.0 h1:8gpiXfOtTiKyI+wb1rfEwZ90iHVu0IZypZTYm029/KY=
-github.com/hashicorp/go-licensing/v2 v2.0.0/go.mod h1:A6Cm70u8Cm1Lwmh4hAojZWQm+MiR9VuD92VhS3qbyKY=
+github.com/hashicorp/go-licensing/v3 v3.0.0 h1:R24YXJ7tMrv6KUcZWO0D3aVl6LE5Ifdq8SfVbteaGgg=
+github.com/hashicorp/go-licensing/v3 v3.0.0/go.mod h1:1i4RzSwgrF7Yo0ZPYIuyIgjCiQHTKvKZFpxqtsQbHHI=
 github.com/hashicorp/go-memdb v1.3.2 h1:RBKHOsnSszpU6vxq80LzC2BaQjuuvoyaQbkLTf7V7g8=
 github.com/hashicorp/go-memdb v1.3.2/go.mod h1:Mluclgwib3R93Hk5fxEfiRhB+6Dar64wWh71LpNSe3g=
 github.com/hashicorp/go-msgpack v0.5.3/go.mod h1:ahLV/dePpqEmjfWmKiqvPkv/twdG7iPBM1vqhUKIvfM=

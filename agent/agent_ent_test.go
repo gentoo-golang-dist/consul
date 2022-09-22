@@ -24,7 +24,7 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/jsonpb"
-	"github.com/hashicorp/go-licensing/v2"
+	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/square/go-jose.v2/jwt"
@@ -90,19 +90,22 @@ func licenseAgent(t *testing.T, hcl string) *TestAgent {
 	return a
 }
 
-func genLicense(t *testing.T, duration time.Duration, flags map[string]interface{}) string {
+func genLicense(t *testing.T, duration time.Duration, evaluation bool, flags map[string]interface{}) string {
 	t.Helper()
 	now := time.Now()
 
+	expiration := now.Add(duration)
 	lic := &licensing.License{
-		LicenseID:      "testing",
-		CustomerID:     "testing",
-		IssueTime:      now,
-		StartTime:      now,
-		ExpirationTime: now.Add(duration),
-		Product:        "consul",
-		InstallationID: "*",
-		Flags:          flags,
+		LicenseID:         "testing",
+		CustomerID:        "testing",
+		IssueTime:         now,
+		StartTime:         now,
+		ExpirationTime:    expiration,
+		TerminationTime:   expiration.Add(time.Hour * 24),
+		IgnoreTermination: !evaluation,
+		Product:           "consul",
+		InstallationID:    "*",
+		Flags:             flags,
 	}
 
 	return signLicense(t, lic)
@@ -188,6 +191,62 @@ func TestAgent_MissingLicensing(t *testing.T) {
 		err := a.Start(t)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "client agents require start_join or retry_join configuration to be able to automatically retrieve the license from the servers")
+	})
+}
+
+func TestAgent_LicenseTerminationBehavior(t *testing.T) {
+	if licensemanager.BuiltinLicense {
+		t.Skip("test not applicable for builds with builtin licensing")
+	}
+
+	_, licensePath := moveLicenseToTempDir(t)
+
+	// Prod license that is post termination, with no build date, should continue to work
+	prodLic := genLicense(t, -time.Hour*25, false, allModules)
+	require.NoError(t, ioutil.WriteFile(licensePath, []byte(prodLic), 0600))
+
+	t.Run("server", func(t *testing.T) {
+		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
+		err := a.Start(t)
+		require.NoError(t, err)
+	})
+
+	t.Run("client", func(t *testing.T) {
+		a := TestAgent{HCL: fmt.Sprintf(`server = false bootstrap = false license_path="%s"`, licensePath)}
+		err := a.Start(t)
+		require.NoError(t, err)
+	})
+
+	// Eval license that is post termination should not work
+	evalLic := genLicense(t, -time.Hour*25, true, allModules)
+	require.NoError(t, ioutil.WriteFile(licensePath, []byte(evalLic), 0600))
+
+	t.Run("server", func(t *testing.T) {
+		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
+		err := a.Start(t)
+		require.Error(t, err)
+	})
+
+	t.Run("client", func(t *testing.T) {
+		a := TestAgent{HCL: fmt.Sprintf(`server = false bootstrap = false license_path="%s"`, licensePath)}
+		err := a.Start(t)
+		require.Error(t, err)
+	})
+
+	// Eval license that is post-expiration and pre-termination (0h > duration > -24h) should work
+	evalLic2 := genLicense(t, -time.Hour*12, true, allModules)
+	require.NoError(t, ioutil.WriteFile(licensePath, []byte(evalLic2), 0600))
+
+	t.Run("server", func(t *testing.T) {
+		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
+		err := a.Start(t)
+		require.NoError(t, err)
+	})
+
+	t.Run("client", func(t *testing.T) {
+		a := TestAgent{HCL: fmt.Sprintf(`server = false bootstrap = false license_path="%s"`, licensePath)}
+		err := a.Start(t)
+		require.NoError(t, err)
 	})
 }
 
@@ -412,7 +471,7 @@ func TestLicenseReload_BuiltinBinary_Client_ConfigLicense_NoConfig(t *testing.T)
 	original, licensePath := moveLicenseToTempDir(t)
 
 	// overwrite the on disk license with a custom one
-	signed := genLicense(t, time.Hour, allModules)
+	signed := genLicense(t, time.Hour, false, allModules)
 	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed), 0600))
 
 	a := licenseAgent(t, fmt.Sprintf(`
@@ -549,7 +608,7 @@ func TestLicenseReload_BuiltinBinary_Client_AutoLicense_Config(t *testing.T) {
 	})
 
 	// now write a new license to disk
-	signed := genLicense(t, time.Hour, allModules)
+	signed := genLicense(t, time.Hour, false, allModules)
 	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed), 0600))
 
 	// reloading the license with now specifying a license via config should
@@ -605,7 +664,7 @@ func TestLicenseReload_Server_ConfigLicense_Config(t *testing.T) {
 
 	_, licensePath := moveLicenseToTempDir(t)
 
-	signed := genLicense(t, time.Hour, allModules)
+	signed := genLicense(t, time.Hour, false, allModules)
 
 	a := licenseAgent(t, fmt.Sprintf(`
 	license_path = "%s"
@@ -643,7 +702,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 
 	original, licensePath := moveLicenseToTempDir(t)
 
-	signed1 := genLicense(t, time.Hour, allModules)
+	signed1 := genLicense(t, time.Hour, false, allModules)
 	// put the first generated license on disk, we don't want to use the real
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
@@ -690,7 +749,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig_NotJoined(t *testing.T) {
 
 	_, licensePath := moveLicenseToTempDir(t)
 
-	signed1 := genLicense(t, time.Hour, allModules)
+	signed1 := genLicense(t, time.Hour, false, allModules)
 	// put the first generated license on disk, we don't want to use the real
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
@@ -726,14 +785,14 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 
 	_, licensePath := moveLicenseToTempDir(t)
 
-	signed1 := genLicense(t, time.Hour, allModules)
+	signed1 := genLicense(t, time.Hour, false, allModules)
 	// put the first generated license on disk, we don't want to use the real
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
 	// happening)
 	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed1), 0600))
 
-	signed2 := genLicense(t, time.Hour, allModules)
+	signed2 := genLicense(t, time.Hour, false, allModules)
 
 	a := licenseAgent(t, fmt.Sprintf(`
 	server = false
@@ -823,7 +882,7 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 
 	original, licensePath := moveLicenseToTempDir(t)
 
-	signed1 := genLicense(t, time.Hour, allModules)
+	signed1 := genLicense(t, time.Hour, false, allModules)
 	// put the first generated license on disk, we don't want to use the real
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
@@ -886,7 +945,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 	require.Equal(t, original, signed)
 
 	// generate an update for the license
-	updateSigned := genLicense(t, time.Hour, allModules)
+	updateSigned := genLicense(t, time.Hour, false, allModules)
 	// put the first generated license on disk, we don't want to use the real
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't

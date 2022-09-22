@@ -95,6 +95,7 @@ func TestConfig(t *testing.T) {
 			MaxFailures:      11,
 			LocalScratchPath: "/snapshot/tmp/dir",
 			LicensePath:      "/path/to/license.hclic",
+			BuildDate:        time.Date(1970, time.January, 1, 0, 0, 1, 0, time.UTC),
 		},
 		Local: LocalLibrarianConfig{
 			Path: "my-path",
