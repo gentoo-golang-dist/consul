@@ -11,7 +11,8 @@ building the consul-enterprise source code must exists in `${GOPATH}/src/github.
 Or, just use go modules and host it outside your GOPATH. The above section is kept for interim time as some tooling is still not great outside GOPATH so some of us choose to keep to our old hacks. You choose!
 
 ## Licensing
-As of v1.1 Consul Enterprise now requires a license. The default build will produce
+
+As of v1.1, Consul Enterprise now requires a license. The default build will produce
 a binary that has no license and instead must have one supplied when it starts.
 Alternatively Go build tags can be specified to control what the binary is configured with for
 the builtin license.
@@ -52,7 +53,18 @@ The public key that gets built into the binary can be found here: [consul-dev-li
 
 The corresponding private key is here: [consul-dev-licenser.priv](agent/licensemanager/consul-dev-licenser.priv)
 
-In order to generate a license for Consul Enterprise the [`licenser`](https://github.com/hashicorp/licenser) program can be used. In the general case you can create a Consul license by running:
+To generate a license for Consul Enterprise, visit the [license.hashicorp.services](https://license.hashicorp.services/)
+site. After logging in, type your email address in the "New Customer" field in the top right of the page 
+and click the "Create" button. Then look up your email in the table of customers and click it. This will
+take you to a new page. On this page click the "New License" button to begin the license creation process.
+
+Your license should be for `Consul v2`. If you have questions, reach out on the 
+[`#tech-licensing`](https://app.slack.com/client/T024UT03C/C5M1GHY7P) Slack channel.
+Once you are satisfied with your license settings, click "Request" to request the license.
+This UI may be visited in the future in order to copy your license. For information on using
+the license, refer to the [Consul Licensing Documentation](https://www.consul.io/docs/enterprise/license/overview).
+
+Alternatively, a license may be generated using the [`licenser`](https://github.com/hashicorp/licenser) program. In the general case you can create a Consul license by running:
 
 ```
 licenser gen -customer=test \
