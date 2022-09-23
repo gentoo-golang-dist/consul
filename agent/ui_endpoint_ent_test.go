@@ -4,16 +4,20 @@
 package agent
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/testrpc"
 )
 
@@ -453,6 +457,277 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 					}
 				})
 			}
+		})
+	}
+}
+
+func TestUIExportedServices_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	// Given tenancies east/ns1, east/ns2, west/ns1
+	// east and west are both peered to peer-alpha
+	// only east is peered to peer-beta
+	// If I query east/peer-alpha, I should see services in east
+	// If I query west/peer-alpha, I should see services in west
+	// If I query east/peer-beta, I should see services in east
+	// If I query west/peer-beta, I should see no services
+
+	// START SETUP
+
+	t.Parallel()
+	a := StartTestAgent(t, TestAgent{Overrides: `peering = { test_allow_peer_registrations = true }`})
+	defer a.Shutdown()
+
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// insert east/ns1, east/ns2, west/ns1
+	insertTestPartition(t, a, "east")
+	insertTestPartition(t, a, "west")
+	_, err := upsertTestNamespaceInPartition(a.RPC, "", "dc1", "ns1", "east", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespaceInPartition(a.RPC, "", "dc1", "ns2", "east", nil)
+	require.NoError(t, err)
+	_, err = upsertTestNamespaceInPartition(a.RPC, "", "dc1", "ns1", "west", nil)
+	require.NoError(t, err)
+
+	requests := []*structs.RegisterRequest{
+		// register api service in east/ns1
+		{
+			Datacenter:     "dc1",
+			Node:           "node",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindTypical,
+				Service: "api-east-ns1",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "east",
+				Namespace: "ns1",
+			},
+		},
+		// register api service in east/ns2
+		{
+			Datacenter:     "dc1",
+			Node:           "node",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindTypical,
+				Service: "api-east-ns2",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "east",
+				Namespace: "ns2",
+			},
+		},
+		// register api service in west/ns1
+		{
+			Datacenter:     "dc1",
+			Node:           "node",
+			SkipNodeUpdate: true,
+			Service: &structs.NodeService{
+				Kind:    structs.ServiceKindTypical,
+				Service: "api-west-ns1",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "west",
+				Namespace: "ns1",
+			},
+		},
+	}
+	for _, args := range requests {
+		var out struct{}
+		require.NoError(t, a.RPC("Catalog.Register", args, &out))
+	}
+
+	// write "peer-alpha" for both east and west
+	// write "peer-beta" for east only
+	{
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		peerings := []*pbpeering.GenerateTokenRequest{
+			{
+				Partition: "east",
+				PeerName:  "peer-alpha",
+			},
+			{
+				Partition: "west",
+				PeerName:  "peer-alpha",
+			},
+			{
+				Partition: "east",
+				PeerName:  "peer-beta",
+			},
+		}
+		for _, req := range peerings {
+			_, err := a.rpcClientPeering.GenerateToken(ctx, req)
+			require.NoError(t, err)
+		}
+	}
+
+	// Export all east services to peer-alpha but only n1 services to peer-beta
+	{
+		args := &structs.ExportedServicesConfigEntry{
+			Name: "east",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "east",
+			},
+			Services: []structs.ExportedService{
+				{
+					Name:      "*",
+					Namespace: "*",
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer-alpha",
+						},
+					},
+				},
+				{
+					Name:      "*",
+					Namespace: "ns1",
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer-beta",
+						},
+					},
+				},
+			},
+		}
+		req := structs.ConfigEntryRequest{
+			Op:         structs.ConfigEntryUpsert,
+			Datacenter: "dc1",
+			Entry:      args,
+		}
+		var configOutput bool
+		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &configOutput))
+		require.True(t, configOutput)
+	}
+
+	// Export all west services to peer-alpha
+	{
+		args := &structs.ExportedServicesConfigEntry{
+			Name: "west",
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "west",
+			},
+			Services: []structs.ExportedService{
+				{
+					Name:      "*",
+					Namespace: "*",
+					Consumers: []structs.ServiceConsumer{
+						{
+							PeerName: "peer-alpha",
+						},
+					},
+				},
+			},
+		}
+		req := structs.ConfigEntryRequest{
+			Op:         structs.ConfigEntryUpsert,
+			Datacenter: "dc1",
+			Entry:      args,
+		}
+		var configOutput bool
+		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &configOutput))
+		require.True(t, configOutput)
+	}
+
+	// STOP SETUP
+
+	type testcase struct {
+		query  string
+		expect []*ServiceListingSummary
+	}
+	tcs := map[string]testcase{
+		"east exports all services to peer-alpha": {
+			query: "?partition=east&peer=peer-alpha",
+			expect: []*ServiceListingSummary{
+				{
+					ServiceSummary: ServiceSummary{
+						Kind:       structs.ServiceKindTypical,
+						Name:       "api-east-ns1",
+						Datacenter: "dc1",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: "ns1",
+							Partition: "east",
+						},
+					},
+				},
+				{
+					ServiceSummary: ServiceSummary{
+						Kind:       structs.ServiceKindTypical,
+						Name:       "api-east-ns2",
+						Datacenter: "dc1",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: "ns2",
+							Partition: "east",
+						},
+					},
+				},
+			},
+		},
+		"east exports ns1 services to peer-beta": {
+			query: "?partition=east&peer=peer-beta",
+			expect: []*ServiceListingSummary{
+				{
+					ServiceSummary: ServiceSummary{
+						Kind:       structs.ServiceKindTypical,
+						Name:       "api-east-ns1",
+						Datacenter: "dc1",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: "ns1",
+							Partition: "east",
+						},
+					},
+				},
+			},
+		},
+		"west exports one service to peer-alpha": {
+			query: "?partition=west&peer=peer-alpha",
+			expect: []*ServiceListingSummary{
+				{
+					ServiceSummary: ServiceSummary{
+						Kind:       structs.ServiceKindTypical,
+						Name:       "api-west-ns1",
+						Datacenter: "dc1",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: "ns1",
+							Partition: "west",
+						},
+					},
+				},
+			},
+		},
+		"west exports no services to peer-beta": {
+			query:  "?partition=west&peer=peer-beta",
+			expect: []*ServiceListingSummary{},
+		},
+	}
+
+	for name, tc := range tcs {
+		t.Run(name, func(t *testing.T) {
+			req, _ := http.NewRequest("GET", "/v1/internal/ui/exported-services"+tc.query, nil)
+			resp := httptest.NewRecorder()
+			a.srv.h.ServeHTTP(resp, req)
+			require.Equal(t, http.StatusOK, resp.Code)
+
+			decoder := json.NewDecoder(resp.Body)
+			var summary []*ServiceListingSummary
+			require.NoError(t, decoder.Decode(&summary))
+			assertIndex(t, resp)
+
+			require.Len(t, summary, len(tc.expect))
+
+			// internal accounting that users don't see can be blown away
+			for _, sum := range summary {
+				sum.transparentProxySet = false
+				sum.externalSourceSet = nil
+				sum.checks = nil
+			}
+			require.Equal(t, tc.expect, summary)
+
 		})
 	}
 }
