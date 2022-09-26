@@ -58,13 +58,14 @@ func genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace
 	}
 }
 
-func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string) verifyWatchRequest {
+func genVerifyIntentionWatch_Enterprise(expectedService string, expectedNamespace string, expectedDatacenter string, expectedPartition string) verifyWatchRequest {
 	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ServiceSpecificRequest)
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedNamespace, reqReal.Namespace)
 		require.Equal(t, expectedService, reqReal.ServiceName)
+		require.Equal(t, expectedPartition, reqReal.PartitionOrDefault())
 	}
 }
 
@@ -141,12 +142,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		stages   []verificationStage
 	}
 
-	newConnectProxyCase := func(meshGatewayProxyConfigValue structs.MeshGatewayMode) testCase {
+	newConnectProxyCase := func(meshGatewayProxyConfigValue structs.MeshGatewayMode, partition string) testCase {
 		ns := structs.NodeService{
 			Kind:           structs.ServiceKindConnectProxy,
 			ID:             "web-sidecar-proxy",
 			Service:        "web-sidecar-proxy",
-			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo", Partition: partition},
 			Address:        "10.0.1.1",
 			Port:           443,
 			Proxy: structs.ConnectProxyConfig{
@@ -223,53 +224,53 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 
 		stage0 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
-				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1"),
+				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1", partition),
 				meshConfigEntryID: genVerifyMeshConfigWatch("dc1"),
-				"discovery-chain:default/bar/api": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+				fmt.Sprintf("discovery-chain:%s/bar/api", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api",
 					EvaluateInDatacenter: "dc1",
 					EvaluateInNamespace:  "bar",
-					EvaluateInPartition:  "default",
+					EvaluateInPartition:  partition,
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
 					},
 				}),
-				"discovery-chain:default/bar/api-failover-remote?dc=dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+				fmt.Sprintf("discovery-chain:%s/bar/api-failover-remote?dc=dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-failover-remote",
 					EvaluateInDatacenter: "dc2",
 					EvaluateInNamespace:  "bar",
-					EvaluateInPartition:  "default",
+					EvaluateInPartition:  partition,
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeRemote,
 					},
 				}),
-				"discovery-chain:default/bar/api-failover-local?dc=dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+				fmt.Sprintf("discovery-chain:%s/bar/api-failover-local?dc=dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-failover-local",
 					EvaluateInDatacenter: "dc2",
 					EvaluateInNamespace:  "bar",
-					EvaluateInPartition:  "default",
+					EvaluateInPartition:  partition,
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeLocal,
 					},
 				}),
-				"discovery-chain:default/bar/api-failover-direct?dc=dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+				fmt.Sprintf("discovery-chain:%s/bar/api-failover-direct?dc=dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-failover-direct",
 					EvaluateInDatacenter: "dc2",
 					EvaluateInNamespace:  "bar",
-					EvaluateInPartition:  "default",
+					EvaluateInPartition:  partition,
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeNone,
 					},
 				}),
-				"discovery-chain:default/bar/api-dc2": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+				fmt.Sprintf("discovery-chain:%s/bar/api-dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-dc2",
 					EvaluateInDatacenter: "dc1",
 					EvaluateInNamespace:  "bar",
-					EvaluateInPartition:  "default",
+					EvaluateInPartition:  partition,
 					Datacenter:           "dc1",
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
@@ -316,45 +317,45 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result:        &structs.ConfigEntryResponse{},
 				},
 				{
-					CorrelationID: "discovery-chain:default/bar/api",
+					CorrelationID: fmt.Sprintf("discovery-chain:%s/bar/api", partition),
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", partition, "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}),
 					},
 					Err: nil,
 				},
 				{
-					CorrelationID: "discovery-chain:default/bar/api-failover-remote?dc=dc2",
+					CorrelationID: fmt.Sprintf("discovery-chain:%s/bar/api-failover-remote?dc=dc2", partition),
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", partition, "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
 						}),
 					},
 					Err: nil,
 				},
 				{
-					CorrelationID: "discovery-chain:default/bar/api-failover-local?dc=dc2",
+					CorrelationID: fmt.Sprintf("discovery-chain:%s/bar/api-failover-local?dc=dc2", partition),
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", partition, "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
 						}),
 					},
 					Err: nil,
 				},
 				{
-					CorrelationID: "discovery-chain:default/bar/api-failover-direct?dc=dc2",
+					CorrelationID: fmt.Sprintf("discovery-chain:%s/bar/api-failover-direct?dc=dc2", partition),
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", "default", "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", partition, "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
 						}),
 					},
 					Err: nil,
 				},
 				{
-					CorrelationID: "discovery-chain:default/bar/api-dc2",
+					CorrelationID: fmt.Sprintf("discovery-chain:%s/bar/api-dc2", partition),
 					Result: &structs.DiscoveryChainResponse{
-						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", "default", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", partition, "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
 						}, &structs.ServiceResolverConfigEntry{
 							Kind: structs.ServiceResolver,
@@ -364,7 +365,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 								Namespace:  "bar",
 								Datacenter: "dc2",
 							},
-							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
+							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar", Partition: partition},
 						}),
 					},
 					Err: nil,
@@ -405,21 +406,27 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			},
 		}
 
-		barMeta := acl.EnterpriseMeta{Partition: "default", Namespace: "bar"}
+		barMeta := acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}
 		westMeta := acl.EnterpriseMeta{Partition: "west", Namespace: "default"}
 		eastMeta := acl.EnterpriseMeta{Partition: "east", Namespace: "default"}
+		requiredWatches := map[string]verifyWatchRequest{
+			fmt.Sprintf("upstream-target:api.bar.%s.dc1:%s/bar/api", partition, partition):                                        genVerifyServiceSpecificRequest_Enterprise("api", "", "dc1", barMeta, true),
+			"upstream-target:api-west.default.west.dc1:west/default/api-west":                                                     genVerifyServiceSpecificRequest_Enterprise("api-west", "", "dc1", westMeta, true),
+			"upstream-target:api-east.default.east.dc1:east/default/api-east":                                                     genVerifyServiceSpecificRequest_Enterprise("api-east", "", "dc1", eastMeta, true),
+			fmt.Sprintf("upstream-target:api-failover-remote.bar.%s.dc2:%s/bar/api-failover-remote?dc=dc2", partition, partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-remote", "", "dc2", barMeta, true),
+			fmt.Sprintf("upstream-target:api-failover-local.bar.%s.dc2:%s/bar/api-failover-local?dc=dc2", partition, partition):   genVerifyServiceSpecificRequest_Enterprise("api-failover-local", "", "dc2", barMeta, true),
+			fmt.Sprintf("upstream-target:api-failover-direct.bar.%s.dc2:%s/bar/api-failover-direct?dc=dc2", partition, partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
+		}
 
+		if partition == "default" {
+			requiredWatches["mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2"] = genVerifyGatewayWatch_Enterprise("dc2", partition)
+			requiredWatches["mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2"] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+		} else {
+			requiredWatches[fmt.Sprintf("mesh-gateway:%s.dc2:%s/bar/api-failover-remote?dc=dc2", partition, partition)] = genVerifyGatewayWatch_Enterprise("dc2", partition)
+			requiredWatches[fmt.Sprintf("mesh-gateway:%s.dc1:%s/bar/api-failover-local?dc=dc2", partition, partition)] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+		}
 		stage1 := verificationStage{
-			requiredWatches: map[string]verifyWatchRequest{
-				"upstream-target:api.bar.default.dc1:default/bar/api":                                        genVerifyServiceSpecificRequest_Enterprise("api", "", "dc1", barMeta, true),
-				"upstream-target:api-west.default.west.dc1:west/default/api-west":                            genVerifyServiceSpecificRequest_Enterprise("api-west", "", "dc1", westMeta, true),
-				"upstream-target:api-east.default.east.dc1:east/default/api-east":                            genVerifyServiceSpecificRequest_Enterprise("api-east", "", "dc1", eastMeta, true),
-				"upstream-target:api-failover-remote.bar.default.dc2:default/bar/api-failover-remote?dc=dc2": genVerifyServiceSpecificRequest_Enterprise("api-failover-remote", "", "dc2", barMeta, true),
-				"upstream-target:api-failover-local.bar.default.dc2:default/bar/api-failover-local?dc=dc2":   genVerifyServiceSpecificRequest_Enterprise("api-failover-local", "", "dc2", barMeta, true),
-				"upstream-target:api-failover-direct.bar.default.dc2:default/bar/api-failover-direct?dc=dc2": genVerifyServiceSpecificRequest_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
-				"mesh-gateway:dc2:default/bar/api-failover-remote?dc=dc2":                                    genVerifyGatewayWatch_Enterprise("dc2", "default"),
-				"mesh-gateway:dc1:default/bar/api-failover-local?dc=dc2":                                     genVerifyGatewayWatch_Enterprise("dc1", "default"),
-			},
+			requiredWatches: requiredWatches,
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
 				require.True(t, snap.MeshGateway.isEmpty())
@@ -438,9 +445,15 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		}
 
 		if meshGatewayProxyConfigValue == structs.MeshGatewayModeLocal {
-			stage1.requiredWatches["mesh-gateway:dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
-			stage1.requiredWatches["mesh-gateway:dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
-			stage1.requiredWatches["mesh-gateway:dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", "default")
+			if partition == "default" {
+				stage1.requiredWatches["mesh-gateway:dc1:default/bar/api-dc2"] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+				stage1.requiredWatches["mesh-gateway:dc1:west/default/api-west"] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+				stage1.requiredWatches["mesh-gateway:dc1:east/default/api-east"] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+			} else {
+				stage1.requiredWatches[fmt.Sprintf("mesh-gateway:%s.dc1:%s/bar/api-dc2", partition, partition)] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+				stage1.requiredWatches[fmt.Sprintf("mesh-gateway:%s.dc1:west/default/api-west", partition)] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+				stage1.requiredWatches[fmt.Sprintf("mesh-gateway:%s.dc1:east/default/api-east", partition)] = genVerifyGatewayWatch_Enterprise("dc1", partition)
+			}
 		}
 
 		return testCase{
@@ -649,8 +662,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				},
 			},
 		},
-		"connect-proxy":                    newConnectProxyCase(structs.MeshGatewayModeDefault),
-		"connect-proxy-mesh-gateway-local": newConnectProxyCase(structs.MeshGatewayModeLocal),
+		"connect-proxy": newConnectProxyCase(structs.MeshGatewayModeDefault, "default"),
+		"connect-proxy-mesh-gateway-local-default-partition":     newConnectProxyCase(structs.MeshGatewayModeLocal, "default"),
+		"connect-proxy-mesh-gateway-local-non-default-partition": newConnectProxyCase(structs.MeshGatewayModeLocal, "test-partition"),
 		"transparent-proxy-handle-update": {
 			ns: structs.NodeService{
 				Kind:    structs.ServiceKindConnectProxy,
@@ -1293,8 +1307,8 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 				},
 				{
 					requiredWatches: map[string]verifyWatchRequest{
-						serviceIntentionsIDPrefix + "ap1/foo/db": genVerifyIntentionWatch_Enterprise("db", "foo", "dc1"),
-						serviceIntentionsIDPrefix + "ap1/bar/db": genVerifyIntentionWatch_Enterprise("db", "bar", "dc1"),
+						serviceIntentionsIDPrefix + "ap1/foo/db": genVerifyIntentionWatch_Enterprise("db", "foo", "dc1", "ap1"),
+						serviceIntentionsIDPrefix + "ap1/bar/db": genVerifyIntentionWatch_Enterprise("db", "bar", "dc1", "ap1"),
 					},
 					events: []UpdateEvent{
 						{
