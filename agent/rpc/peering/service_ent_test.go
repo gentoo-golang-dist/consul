@@ -5,8 +5,13 @@ package peering_test
 
 import (
 	"context"
+	"sort"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/agent/consul/state"
+	external "github.com/hashicorp/consul/agent/grpc-external"
 
 	"github.com/stretchr/testify/require"
 
@@ -15,6 +20,13 @@ import (
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/proto/prototest"
+)
+
+var (
+	testPolicyPeeringReadAllPartitionsID         = "b7ce3c35-cde9-42f2-ab6c-12f8c64b9d2b"
+	testTokenSecretPeeringReadAllPartitionsID    = "570bdefc-66fa-4c14-a5e0-e833d3ea6dc7"
+	testPolicyPeeringReadDefaultPartitionID      = "7fe0edcd-5c8a-4c8e-bb30-73acf7457ea5"
+	testTokenSecretPeeringReadDefaultPartitionID = "936e0a44-3b00-4342-8824-acd662755592"
 )
 
 func TestPeeringService_Read_Partition(t *testing.T) {
@@ -132,7 +144,12 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			require.Contains(t, err.Error(), tc.expectErr)
 			return
 		}
+
 		require.NoError(t, err)
+		peerLessByIndex := func(a, b int) bool {
+			return resp.Peerings[a].CreateIndex < resp.Peerings[b].CreateIndex
+		}
+		sort.Slice(resp.Peerings, peerLessByIndex)
 		prototest.AssertDeepEqual(t, tc.expect, resp)
 	}
 	tcs := []testcase{
@@ -141,6 +158,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			req:  &pbpeering.PeeringListRequest{},
 			expect: &pbpeering.PeeringListResponse{
 				Peerings: []*pbpeering.Peering{p},
+				Index:    10,
 			},
 			expectErr: "",
 		},
@@ -149,6 +167,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			req:  &pbpeering.PeeringListRequest{Partition: "default"},
 			expect: &pbpeering.PeeringListResponse{
 				Peerings: []*pbpeering.Peering{p},
+				Index:    10,
 			},
 			expectErr: "",
 		},
@@ -157,8 +176,104 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			req:  &pbpeering.PeeringListRequest{Partition: "part1"},
 			expect: &pbpeering.PeeringListResponse{
 				Peerings: []*pbpeering.Peering{p1},
+				Index:    11,
 			},
 			expectErr: "",
+		},
+		{
+			name: "wildcard queries return data from all partitions",
+			req:  &pbpeering.PeeringListRequest{Partition: "*"},
+			expect: &pbpeering.PeeringListResponse{
+				Peerings: []*pbpeering.Peering{p, p1},
+				Index:    11,
+			},
+			expectErr: "",
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
+func TestPeeringService_List_AclFilteredPartitions(t *testing.T) {
+	s := newTestServer(t, func(conf *consul.Config) {
+		conf.ACLsEnabled = true
+		conf.ACLResolverSettings.ACLDefaultPolicy = acl.PolicyDeny
+	})
+
+	store := s.Server.FSM().State()
+	upsertPartitionACLs(t, store)
+
+	// Insert peerings directly to state store.
+	// Note that the state store holds reference to the underlying
+	// variables; do not modify them after writing.
+	p := &pbpeering.Peering{
+		ID:                  testUUID(t),
+		Name:                "foo",
+		Partition:           "default",
+		State:               pbpeering.PeeringState_ESTABLISHING,
+		PeerCAPems:          nil,
+		PeerServerName:      "test",
+		PeerServerAddresses: []string{"addr1"},
+	}
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, &pbpeering.PeeringWriteRequest{Peering: p}))
+	p1 := &pbpeering.Peering{
+		ID:                  testUUID(t),
+		Name:                "foo",
+		Partition:           "part1",
+		State:               pbpeering.PeeringState_ESTABLISHING,
+		PeerCAPems:          nil,
+		PeerServerName:      "test",
+		PeerServerAddresses: []string{"addr1"},
+	}
+	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, &pbpeering.PeeringWriteRequest{Peering: p1}))
+
+	client := pbpeering.NewPeeringServiceClient(s.ClientConn(t))
+
+	type testcase struct {
+		name      string
+		req       *pbpeering.PeeringListRequest
+		token     string
+		expect    *pbpeering.PeeringListResponse
+		expectErr string
+	}
+	run := func(t *testing.T, tc testcase) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		ctx, err := external.ContextWithQueryOptions(ctx, structs.QueryOptions{Token: tc.token})
+		require.NoError(t, err)
+
+		resp, err := client.PeeringList(ctx, tc.req)
+		if err != nil && tc.expectErr != "" {
+			require.Contains(t, err.Error(), tc.expectErr)
+			return
+		}
+		require.NoError(t, err)
+
+		peerLessByIndex := func(a, b int) bool {
+			return resp.Peerings[a].CreateIndex < resp.Peerings[b].CreateIndex
+		}
+		sort.Slice(resp.Peerings, peerLessByIndex)
+		prototest.AssertDeepEqual(t, tc.expect, resp)
+	}
+	tcs := []testcase{
+		{
+			name:      "no wildcard access for default partition limited token",
+			req:       &pbpeering.PeeringListRequest{Partition: "*"},
+			token:     testTokenSecretPeeringReadDefaultPartitionID,
+			expectErr: "lacks permission 'peering:read'",
+		},
+		{
+			name:  "wildcard queries work for all-partition token",
+			req:   &pbpeering.PeeringListRequest{Partition: "*"},
+			token: testTokenSecretPeeringReadAllPartitionsID,
+			expect: &pbpeering.PeeringListResponse{
+				Peerings: []*pbpeering.Peering{p, p1},
+				Index:    11,
+			},
 		},
 	}
 	for _, tc := range tcs {
@@ -244,4 +359,45 @@ func TestPeeringService_TrustBundleListByService_Namespaced(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, resp.Bundles, 1)
 	require.Equal(t, []string{"foo-root-1"}, resp.Bundles[0].RootPEMs)
+}
+
+func upsertPartitionACLs(t *testing.T, store *state.Store) {
+
+	require.NoError(t, store.ACLPolicySet(1, &structs.ACLPolicy{
+		ID:   testPolicyPeeringReadAllPartitionsID,
+		Name: "peering-read-all",
+		Rules: `partition_prefix "" {
+	 peering = "read"
+	}`,
+		Syntax: acl.SyntaxCurrent,
+	}))
+
+	require.NoError(t, store.ACLTokenSet(2, &structs.ACLToken{
+		AccessorID:  "c3c4d609-4505-42ef-bb07-217d01b63446",
+		SecretID:    testTokenSecretPeeringReadAllPartitionsID,
+		Description: "peering-read-all",
+		Policies: []structs.ACLTokenPolicyLink{
+			{
+				ID: testPolicyPeeringReadAllPartitionsID,
+			},
+		},
+	}))
+
+	require.NoError(t, store.ACLPolicySet(3, &structs.ACLPolicy{
+		ID:     testPolicyPeeringReadDefaultPartitionID,
+		Name:   "partition-default-peering-read",
+		Rules:  `peering = "read"`,
+		Syntax: acl.SyntaxCurrent,
+	}))
+
+	require.NoError(t, store.ACLTokenSet(4, &structs.ACLToken{
+		AccessorID:  "e55dbfef-c7f5-4d47-ac27-b0ae49225e91",
+		SecretID:    testTokenSecretPeeringReadDefaultPartitionID,
+		Description: "partition-default-peering-read",
+		Policies: []structs.ACLTokenPolicyLink{
+			{
+				ID: testPolicyPeeringReadDefaultPartitionID,
+			},
+		},
+	}))
 }
