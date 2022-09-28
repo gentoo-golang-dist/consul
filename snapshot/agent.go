@@ -22,6 +22,8 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/logging"
+
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -473,6 +475,7 @@ func (a *Agent) runSnapshots(ctx context.Context, serviceID string) {
 		}
 	}()
 
+	monitorLeadershipTransferGroup := singleflight.Group{}
 LEADER_WAIT:
 	select {
 	case <-ctx.Done():
@@ -488,7 +491,10 @@ LEADER_WAIT:
 		if err := a.client.Agent().UpdateTTL(ttlID, "", api.HealthCritical); err != nil {
 			a.logger.Error("Failed to set agent TTL check to critical", "error", err)
 		}
-		go a.monitorLeadershipTransfer(ctx, serviceID)
+		monitorLeadershipTransferGroup.DoChan(serviceID, func() (interface{}, error) {
+			a.monitorLeadershipTransfer(ctx, serviceID, a.config.LockKey)
+			return nil, nil
+		})
 	}
 
 	// Wait to get the leader lock before running snapshots.
@@ -665,7 +671,7 @@ func (a *Agent) hasCheck(checkID string) bool {
 
 // monitorLeadershipTransfer will deregister this agent's snapshot check once a new agent
 // has acquired leadership
-func (a *Agent) monitorLeadershipTransfer(ctx context.Context, serviceID string) {
+func (a *Agent) monitorLeadershipTransfer(ctx context.Context, serviceID string, key string) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -673,9 +679,14 @@ func (a *Agent) monitorLeadershipTransfer(ctx context.Context, serviceID string)
 		default:
 		}
 
-		kv, _, err := a.client.KV().Get("consul-snapshot/lock", nil)
+		kv, _, err := a.client.KV().Get(key, nil)
 		if err != nil {
 			a.logger.Error("Error trying to fetch lock key", "error", err)
+			time.Sleep(retryTime)
+			continue
+		}
+		if kv == nil {
+			a.logger.Error("Error trying to fetch lock key", "error", "lock key not found")
 			time.Sleep(retryTime)
 			continue
 		}
@@ -684,6 +695,11 @@ func (a *Agent) monitorLeadershipTransfer(ctx context.Context, serviceID string)
 			s, _, err := a.client.Session().Info(kv.Session, nil)
 			if err != nil {
 				a.logger.Error("Error trying to fetch lock session", "error", err)
+				time.Sleep(retryTime)
+				continue
+			}
+			if s == nil {
+				a.logger.Error("Error trying to fetch lock session", "error", "session not found")
 				time.Sleep(retryTime)
 				continue
 			}
