@@ -229,10 +229,10 @@ func testSerfConfig(
 	// can be streamed via the monitor endpoint
 	serfLogger := logger.
 		NamedIntercept(logging.Serf).
-		StandardLoggerIntercept(&hclog.StandardLoggerOptions{InferLevels: true})
+		StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 	memberlistLogger := logger.
 		NamedIntercept(logging.Memberlist).
-		StandardLoggerIntercept(&hclog.StandardLoggerOptions{InferLevels: true})
+		StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true})
 
 	conf.MemberlistConfig.Logger = memberlistLogger
 	conf.Logger = serfLogger

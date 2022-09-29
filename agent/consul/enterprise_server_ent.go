@@ -121,7 +121,7 @@ func (s *Server) setupSerfLAN(config *Config) error {
 	nt, err := memberlist.NewNetTransport(&memberlist.NetTransportConfig{
 		BindAddrs:    []string{configLAN.MemberlistConfig.BindAddr},
 		BindPort:     configLAN.MemberlistConfig.BindPort,
-		Logger:       memberlistLogger.StandardLoggerIntercept(&hclog.StandardLoggerOptions{InferLevels: true}),
+		Logger:       memberlistLogger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true}),
 		MetricLabels: []metrics.Label{{Name: "network", Value: "lan"}},
 	})
 	if err != nil {
