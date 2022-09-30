@@ -17,6 +17,7 @@ import (
 	acl "github.com/hashicorp/consul/acl"
 	external "github.com/hashicorp/consul/agent/grpc-external"
 	"github.com/hashicorp/consul/agent/grpc-external/testutils"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto-public/pbdataplane"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -51,7 +52,9 @@ func TestGetEnvoyBootstrapParamsEnt_Success(t *testing.T) {
 			authz.Namespace = namespace
 		}).
 		Return(testutils.TestAuthorizerServiceReadEnt(t, partition, namespace, registerReq.Service.ID), nil)
-	ctx := external.ContextWithToken(context.Background(), testToken)
+	options := structs.QueryOptions{Token: testToken}
+	ctx, err := external.ContextWithQueryOptions(context.Background(), options)
+	require.NoError(t, err)
 
 	server := NewServer(Config{
 		GetStore:    func() StateStore { return store },
@@ -110,7 +113,9 @@ func TestGetEnvoyBootstrapParamsEnt_NotFoundError(t *testing.T) {
 				authz.Namespace = tc.req.Namespace
 			}).
 			Return(testutils.TestAuthorizerServiceReadEnt(t, partition, namespace, registerReq.Service.ID), nil)
-		ctx := external.ContextWithToken(context.Background(), testToken)
+		options := structs.QueryOptions{Token: testToken}
+		ctx, err := external.ContextWithQueryOptions(context.Background(), options)
+		require.NoError(t, err)
 
 		server := NewServer(Config{
 			GetStore:    func() StateStore { return store },
