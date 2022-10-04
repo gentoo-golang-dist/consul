@@ -1149,14 +1149,14 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:      "mysql",
 					Namespace: "db",
 					Consumers: []structs.ServiceConsumer{
-						{PeerName: "my-peering"},
+						{Peer: "my-peering"},
 					},
 				},
 				{
 					Name:      "redis",
 					Namespace: "cache",
 					Consumers: []structs.ServiceConsumer{
-						{PeerName: "my-peering"},
+						{Peer: "my-peering"},
 					},
 				},
 				{
@@ -1278,7 +1278,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					Name:      structs.WildcardSpecifier,
 					Namespace: "finance",
 					Consumers: []structs.ServiceConsumer{
-						{PeerName: "my-peering"},
+						{Peer: "my-peering"},
 					},
 				},
 			},
@@ -1549,7 +1549,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					Namespace: "api",
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer1",
+							Peer: "peer1",
 						},
 					},
 				},
@@ -1598,7 +1598,7 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					Namespace: "db",
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer2",
+							Peer: "peer2",
 						},
 					},
 				},
@@ -1638,10 +1638,10 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					Namespace: structs.WildcardSpecifier,
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer1",
+							Peer: "peer1",
 						},
 						{
-							PeerName: "peer3",
+							Peer: "peer3",
 						},
 					},
 				},
@@ -1693,10 +1693,10 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 					Namespace: structs.WildcardSpecifier,
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer1",
+							Peer: "peer1",
 						},
 						{
-							PeerName: "peer3",
+							Peer: "peer3",
 						},
 					},
 				},

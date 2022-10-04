@@ -1356,7 +1356,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				Name: "default",
 				Services: []structs.ExportedService{{
 					Name:      "main",
-					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+					Consumers: []structs.ServiceConsumer{{Peer: "my-peer"}},
 				}},
 			},
 			expectErr: `contains cross-partition resolver redirect`,
@@ -1376,7 +1376,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				Name: "default",
 				Services: []structs.ExportedService{{
 					Name:      "*",
-					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+					Consumers: []structs.ServiceConsumer{{Peer: "my-peer"}},
 				}},
 			},
 			expectErr: `contains cross-partition resolver redirect`,
@@ -1424,7 +1424,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				Name: "default",
 				Services: []structs.ExportedService{{
 					Name:      "main",
-					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+					Consumers: []structs.ServiceConsumer{{Peer: "my-peer"}},
 				}},
 			},
 			expectErr: `contains cross-partition split destination`,
@@ -1453,7 +1453,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				Name: "default",
 				Services: []structs.ExportedService{{
 					Name:      "*",
-					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+					Consumers: []structs.ServiceConsumer{{Peer: "my-peer"}},
 				}},
 			},
 			expectErr: `contains cross-partition split destination`,
@@ -1499,7 +1499,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				Name: "default",
 				Services: []structs.ExportedService{{
 					Name:      "main",
-					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+					Consumers: []structs.ServiceConsumer{{Peer: "my-peer"}},
 				}},
 			},
 			expectErr: `contains cross-partition route destination`,
@@ -1517,7 +1517,7 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				Name: "default",
 				Services: []structs.ExportedService{{
 					Name:      "*",
-					Consumers: []structs.ServiceConsumer{{PeerName: "my-peer"}},
+					Consumers: []structs.ServiceConsumer{{Peer: "my-peer"}},
 				}},
 			},
 			expectErr: `contains cross-partition route destination`,
@@ -1976,7 +1976,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "zip",
+								Peer: "zip",
 							},
 						},
 					},
@@ -1985,7 +1985,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: "not-" + queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "zap",
+								Peer: "zap",
 							},
 						},
 					},
@@ -2003,13 +2003,13 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "zip",
+								Peer: "zip",
 							},
 							{
 								Partition: "bad",
 							},
 							{
-								PeerName: "zap",
+								Peer: "zap",
 							},
 						},
 					},
@@ -2027,7 +2027,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "zip",
+								Peer: "zip",
 							},
 						},
 					},
@@ -2036,10 +2036,10 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: structs.WildcardSpecifier,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "bar",
+								Peer: "bar",
 							},
 							{
-								PeerName: "baz",
+								Peer: "baz",
 							},
 						},
 					},
@@ -2057,7 +2057,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "zip",
+								Peer: "zip",
 							},
 						},
 					},
@@ -2066,7 +2066,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: structs.WildcardSpecifier,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "bar",
+								Peer: "bar",
 							},
 						},
 					},
@@ -2084,7 +2084,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "baz",
+								Peer: "baz",
 							},
 						},
 					},
@@ -2093,7 +2093,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: queryNamespace,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "zip",
+								Peer: "zip",
 							},
 						},
 					},
@@ -2102,7 +2102,7 @@ func TestStore_peersForService(t *testing.T) {
 						Namespace: structs.WildcardSpecifier,
 						Consumers: []structs.ServiceConsumer{
 							{
-								PeerName: "bar",
+								Peer: "bar",
 							},
 						},
 					},

@@ -580,7 +580,7 @@ func TestUIExportedServices_Enterprise(t *testing.T) {
 					Namespace: "*",
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer-alpha",
+							Peer: "peer-alpha",
 						},
 					},
 				},
@@ -589,7 +589,7 @@ func TestUIExportedServices_Enterprise(t *testing.T) {
 					Namespace: "ns1",
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer-beta",
+							Peer: "peer-beta",
 						},
 					},
 				},
@@ -618,7 +618,7 @@ func TestUIExportedServices_Enterprise(t *testing.T) {
 					Namespace: "*",
 					Consumers: []structs.ServiceConsumer{
 						{
-							PeerName: "peer-alpha",
+							Peer: "peer-alpha",
 						},
 					},
 				},

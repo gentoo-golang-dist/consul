@@ -219,14 +219,14 @@ func TestPeeringService_TrustBundleListByService_Namespaced(t *testing.T) {
 				Name:      "api",
 				Namespace: "my-ns",
 				Consumers: []structs.ServiceConsumer{
-					{PeerName: "foo"},
+					{Peer: "foo"},
 				},
 			},
 			{
 				Name:      "api",
 				Namespace: "other-ns",
 				Consumers: []structs.ServiceConsumer{
-					{PeerName: "bad"},
+					{Peer: "bad"},
 				},
 			},
 		},
