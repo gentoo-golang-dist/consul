@@ -5,21 +5,26 @@ package peering_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"sort"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/consul/state"
 	external "github.com/hashicorp/consul/agent/grpc-external"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpeering"
 	"github.com/hashicorp/consul/proto/prototest"
+	"github.com/hashicorp/consul/sdk/freeport"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
 var (
@@ -400,4 +405,89 @@ func upsertPartitionACLs(t *testing.T, store *state.Store) {
 			},
 		},
 	}))
+}
+
+func TestPeeringService_RemoteInfo(t *testing.T) {
+	s1 := newTestServer(t, func(c *consul.Config) {
+		c.Datacenter = "dc1"
+		c.PrimaryDatacenter = "dc1"
+		c.GRPCTLSPort = freeport.GetOne(t)
+	})
+	client1 := pbpeering.NewPeeringServiceClient(s1.ClientConn(t))
+
+	s2 := newTestServer(t, func(c *consul.Config) {
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc2"
+		c.GRPCTLSPort = freeport.GetOne(t)
+	})
+	client2 := pbpeering.NewPeeringServiceClient(s2.ClientConn(t))
+
+	var tokenResp *pbpeering.GenerateTokenResponse
+	testutil.RunStep(t, "peering token has correct remote info", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+		// Generate a peering token for s2
+		var err error
+		tokenResp, err = client1.GenerateToken(ctx, &pbpeering.GenerateTokenRequest{
+			PeerName:  "my-peer-s2",
+			Partition: "test-part1",
+		})
+		require.NoError(t, err)
+
+		// Check individual values, ignoring the create/modify indexes.
+		tokenJSON, err := base64.StdEncoding.DecodeString(tokenResp.PeeringToken)
+		require.NoError(t, err)
+
+		var token structs.PeeringToken
+		require.NoError(t, json.Unmarshal(tokenJSON, &token))
+
+		require.Equal(t, "dc1", token.Remote.Datacenter)
+		require.Equal(t, "test-part1", token.Remote.Partition)
+	})
+
+	testutil.RunStep(t, "peering dialer has the correct remote info", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		_, err := client2.Establish(ctx, &pbpeering.EstablishRequest{
+			PeerName:     "my-peer-s1",
+			Partition:    "test-part2",
+			PeeringToken: tokenResp.PeeringToken,
+		})
+		require.NoError(t, err)
+
+		ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		// Read the expected peering at s2 to validate it
+		resp, err := client2.PeeringRead(ctx, &pbpeering.PeeringReadRequest{
+			Name:      "my-peer-s1",
+			Partition: "test-part2",
+		})
+		require.NoError(t, err)
+
+		require.Equal(t, "my-peer-s1", resp.Peering.Name)
+		require.Equal(t, "dc1", resp.Peering.Remote.Datacenter)
+		require.Equal(t, "test-part1", resp.Peering.Remote.Partition)
+	})
+
+	testutil.RunStep(t, "peering acceptor has the correct remote info", func(t *testing.T) {
+		// Retry fetching the until the peering is active in the acceptor.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+		var p *pbpeering.PeeringReadResponse
+		var err error
+		retry.Run(t, func(r *retry.R) {
+			p, err = client1.PeeringRead(ctx, &pbpeering.PeeringReadRequest{
+				Name:      "my-peer-s2",
+				Partition: "test-part1",
+			})
+			require.NoError(r, err)
+			require.Equal(r, pbpeering.PeeringState_ACTIVE, p.Peering.State)
+		})
+		// Ensure that the acceptor's remote info contains the dialer's dc.
+		require.NotNil(t, p)
+		require.Equal(t, "dc2", p.Peering.Remote.Datacenter)
+		require.Equal(t, "test-part2", p.Peering.Remote.Partition)
+	})
 }
