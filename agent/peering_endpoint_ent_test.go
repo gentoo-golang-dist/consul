@@ -323,8 +323,7 @@ func TestHTTP_Peering_List_Partitioned(t *testing.T) {
 
 func TestHTTP_Peering_Establish_Partitions(t *testing.T) {
 	tok := structs.PeeringToken{
-		CA:              []string{validCA},
-		ServerName:      "server.dc1.consul",
+		ServerName:      "server.dc1.peering.11111111-2222-3333-4444-555555555555.consul",
 		ServerAddresses: []string{fmt.Sprintf("1.2.3.4:%d", 443)},
 		PeerID:          "a0affd3e-f1c8-4bb9-9168-90fd902c441d",
 	}
