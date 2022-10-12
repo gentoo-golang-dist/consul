@@ -1,6 +1,6 @@
 schema = "1"
 
-project "consul" {
+project "consul-enterprise" {
   team = "consul core"
   slack {
     # feed-consul-ci
@@ -8,7 +8,7 @@ project "consul" {
   }
   github {
     organization = "hashicorp"
-    repository = "consul"
+    repository = "consul-enterprise"
     release_branches = [
       "main",
       "release/**",
@@ -263,16 +263,16 @@ event "promote-production-packaging" {
   }
 }
 
-event "post-publish-website" {
+event "update-ironbank" {
   depends = ["promote-production-packaging"]
-  action "post-publish-website" {
+  action "update-ironbank" {
     organization = "hashicorp"
     repository = "crt-workflows-common"
-    workflow = "post-publish-website"
+    workflow = "update-ironbank"
   }
 
   notification {
-    on = "always"
+    on = "fail"
   }
 }
 
