@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	DefaultPartitionName = "default"
-	DefaultNamespaceName = "default"
+	WildcardPartitionName = "*"
+	DefaultPartitionName  = "default"
+	DefaultNamespaceName  = "default"
 )
 
 // Config contains common Consul Enterprise specific
