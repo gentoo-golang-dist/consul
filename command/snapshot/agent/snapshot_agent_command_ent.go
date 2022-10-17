@@ -55,6 +55,12 @@ func (c *cmd) init() {
 	c.flags.Var(&c.configFiles, "config-file", "")
 	c.flags.Var(&c.configFiles, "config-dir", "")
 
+	// Login flags.
+	c.flags.Var(&c.cmdConfig.Login.AuthMethod, "login-auth-method", "")
+	c.flags.Var(&c.cmdConfig.Login.BearerToken, "login-bearer-token", "")
+	c.flags.Var(&c.cmdConfig.Login.BearerTokenFile, "login-bearer-token-file", "")
+	c.flags.Var(&c.cmdConfig.Login.Meta, "login-meta", "")
+
 	// Logging flags.
 	c.flags.Var(&c.cmdConfig.Log.Level, "log-level", "")
 	c.flags.Var(&c.cmdConfig.Log.LogJSON, "log-json", "")
@@ -113,7 +119,7 @@ func (c *cmd) Run(args []string) int {
 
 	// Config precedence is default -> config file(s) -> CLI flags.
 	config := snapshot.DefaultConfig()
-	if err := snapshot.MergeConfigPaths(config, []string(c.configFiles)); err != nil {
+	if err := snapshot.MergeConfigPaths(config, c.configFiles); err != nil {
 		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
 		return 1
 	}
@@ -205,7 +211,7 @@ func (c *cmd) Run(args []string) int {
 	}
 
 	// Initialize the snapshot agent.
-	agent, err := snapshot.NewAgent(&config.Agent, logger, client, librarian)
+	agent, err := snapshot.NewAgent(&config.Agent, logger, client, clientConf, librarian)
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
 		return 1
@@ -314,6 +320,12 @@ Config File Options:
       "cert_file": "",
       "key_file": "",
       "tls_server_name": "",
+      "login": {
+        "auth_method": "",
+        "bearer_token": "",
+        "bearer_token_file": "",
+        "meta": {},
+      },
       "log": {
         "level": "INFO",
         "enable_syslog": false,
@@ -382,29 +394,44 @@ Snapshot Options:
 
 Agent Options:
 
-  -deregister-after       An interval, after which if the agent is unhealthy it
-                          will be automatically deregistered from Consul service.
-                          discovery. This is a time with a unit suffix, which
-                          can be "s", "m", "h" for seconds, minutes, or hours.
-                          If 0 is provided, this will be disabled. Defaults to "72h".
+  -deregister-after           An interval, after which if the agent is unhealthy it
+                              will be automatically deregistered from Consul service.
+                              discovery. This is a time with a unit suffix, which
+                              can be "s", "m", "h" for seconds, minutes, or hours.
+                              If 0 is provided, this will be disabled. Defaults to "72h".
 
-  -log-level              Controls verbosity of snapshot agent logs. Valid options
-                          are "TRACE", "DEBUG", "INFO", "WARN", "ERR". Defaults
-                          to "INFO".
+  -log-level                  Controls verbosity of snapshot agent logs. Valid options
+                              are "TRACE", "DEBUG", "INFO", "WARN", "ERR". Defaults
+                              to "INFO".
 
-  -log-json               Output logs in JSON format. Defaults to false.
+  -log-json                   Output logs in JSON format. Defaults to false.
 
-  -service                The service name to used when registering the agent
-                          with Consul. Registering helps monitor running agents
-                          and the leader registers an additional health check to
-                          monitor that snapshots are taking place. Defaults to
-                          "consul-snapshot".
+  -service                    The service name to used when registering the agent
+                              with Consul. Registering helps monitor running agents
+                              and the leader registers an additional health check to
+                              monitor that snapshots are taking place. Defaults to
+                              "consul-snapshot".
 
-  -syslog                 This enables forwarding logs to syslog. Defaults to
-                          false.
+  -syslog                     This enables forwarding logs to syslog. Defaults to
+                              false.
 
-  -syslog-facility        Sets the facility to use for forwarding logs to syslog.
-                          Defaults to "LOCAL0".
+  -syslog-facility            Sets the facility to use for forwarding logs to syslog.
+                              Defaults to "LOCAL0".
+
+  -login-auth-method          Auth method name to use to log into Consul. If provided,
+                              the token obtained with this auth method
+                              will be used instead of a static token if it is provided.
+                              Currently, only "kubernetes" auth method type is supported.
+
+  -login-bearer-token         Bearer token to use to log into Consul. Used only
+                              if -login-auth-method is set.
+  
+  -login-bearer-token-file    A file container bearer token to use for logging into Consul.
+                              -login-bearer-token is ignored if this flag is provided.
+
+  -login-meta                 Metadata to set on the token, formatted as key=value.
+                              This flag may be provided multiple times.
+
 Local Storage Options:
 
   -local-path             Location to store snapshots locally. The default

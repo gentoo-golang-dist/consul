@@ -13,19 +13,21 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
-	"gotest.tools/v3/env"
-
+	"github.com/hashicorp/consul/agent/consul/authmethod/kubeauth"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/stretchr/testify/require"
+	"gotest.tools/v3/env"
 )
 
 const (
@@ -61,7 +63,7 @@ func TestAgent(t *testing.T) {
 	}
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
@@ -182,7 +184,7 @@ func TestAgent_TruncatedStream(t *testing.T) {
 			}
 			logger := testutil.Logger(t)
 			librarian := &testLibrarian{rotationEnabled: false} // disable rotation
-			agent, err := NewAgent(agentConfig, logger, client, librarian)
+			agent, err := NewAgent(agentConfig, logger, client, nil, librarian)
 			require.NoError(t, err)
 
 			ctx := testutil.TestContext(t)
@@ -226,7 +228,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 	defer cancel()
 	errCh1, errCh2 := make(chan error), make(chan error)
 	go func() {
-		agent, err := NewAgent(agentConfig, logger, client, l1)
+		agent, err := NewAgent(agentConfig, logger, client, clientConfig, l1)
 		if err != nil {
 			errCh1 <- err
 			return
@@ -234,7 +236,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 		errCh1 <- agent.Run(ctx)
 	}()
 	go func() {
-		agent, err := NewAgent(agentConfig, logger, client, l2)
+		agent, err := NewAgent(agentConfig, logger, client, clientConfig, l2)
 		if err != nil {
 			errCh2 <- err
 			return
@@ -319,7 +321,7 @@ func TestAgentRotationDisabled(t *testing.T) {
 	}
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: false}
-	agent, err := NewAgent(agentConfig, logger, client, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
@@ -373,11 +375,11 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 	defer cancel()
 	errCh := make(chan error)
 
-	a1, err := NewAgent(agentConfig, logger, c1, l1)
+	a1, err := NewAgent(agentConfig, logger, c1, nil, l1)
 	require.NoError(t, err)
-	a2, err := NewAgent(agentConfig, logger, c2, l2)
+	a2, err := NewAgent(agentConfig, logger, c2, nil, l2)
 	require.NoError(t, err)
-	a3, err := NewAgent(agentConfig, logger, c3, l3)
+	a3, err := NewAgent(agentConfig, logger, c3, nil, l3)
 	require.NoError(t, err)
 
 	// Run each agent in a goroutine so we can run checks in parallel.
@@ -639,7 +641,7 @@ func TestAgent_RetrieveLicenseErrorWithoutAclToken(t *testing.T) {
 
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
 	require.NoError(t, err)
 
 	// If the snapshot doesn't error out immediately checking for the license, something is wrong
@@ -669,6 +671,191 @@ func TestAgent_BuiltinLicense(t *testing.T) {
 		_, builtin := a.licenseManager.SignedLicense()
 		require.True(t, builtin)
 	})
+}
+
+func TestAgent_AuthMethod(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	s, err := testutil.NewTestServerConfigT(t, func(c *testutil.TestServerConfig) {
+		c.ACL = testutil.TestACLs{
+			Enabled:       true,
+			DefaultPolicy: "deny",
+			Tokens: testutil.TestTokens{
+				InitialManagement: TestDefaultInitialManagementToken,
+			},
+		}
+	})
+	require.NoError(t, err)
+	defer s.Stop()
+
+	clientConfig := api.DefaultConfig()
+	clientConfig.Address = s.HTTPAddr
+	clientConfig.HttpClient = s.HTTPClient
+	client, err := api.NewClient(clientConfig)
+	require.NoError(t, err)
+
+	// Build a basic agent with a fake librarian.
+	agentConfig := &AgentConfig{
+		Interval:    10 * time.Millisecond,
+		Retain:      5,
+		Service:     "consul-snapshot",
+		LockKey:     "consul-snapshot/lock",
+		MaxFailures: 3,
+		Login: LoginConfig{
+			AuthMethod:  "test-auth-method",
+			BearerToken: demoServiceAccountToken,
+			Meta:        map[string]string{"component": "snapshot-agent"},
+		},
+	}
+	logger := testutil.Logger(t)
+	librarian := &testLibrarian{rotationEnabled: true}
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	require.NoError(t, err)
+
+	setupLoginWithK8sAuthMethod(t, clientConfig)
+
+	// Run the agent in a goroutine so we can run checks in parallel.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errCh := make(chan error)
+	go func() {
+		errCh <- agent.Run(ctx)
+	}()
+
+	// Wait for snapshots to fill up the buffer.
+	retry.Run(t, func(r *retry.R) {
+		ids, err := librarian.List()
+		require.NoError(r, err)
+		require.Len(r, ids, 5)
+	})
+
+	// Stop the agent and make sure it doesn't exit with any errors.
+	cancel()
+	err = <-errCh
+	require.NoError(t, err)
+
+	// Check that we log out at shutdown
+	tokens, _, err := client.ACL().TokenList(&api.QueryOptions{Token: TestDefaultInitialManagementToken})
+	require.NoError(t, err)
+
+	for _, token := range tokens {
+		if strings.Contains(token.Description, "snapshot-agent") {
+			t.Errorf("expected to not find any snapshot agent tokens: %s", token.Description)
+		}
+	}
+}
+
+func TestAgent_AuthMethod_RetriesWithDelayedConsulServers(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	ports := freeport.GetN(t, 8)
+	var s *testutil.TestServer
+	go func() {
+		time.Sleep(1 * time.Second)
+		var err error
+		s, err = testutil.NewTestServerConfigT(t, func(c *testutil.TestServerConfig) {
+			c.ACL = testutil.TestACLs{
+				Enabled:       true,
+				DefaultPolicy: "deny",
+				Tokens: testutil.TestTokens{
+					InitialManagement: TestDefaultInitialManagementToken,
+				},
+			}
+			c.Ports = &testutil.TestPortConfig{
+				DNS:     ports[0],
+				HTTP:    ports[1],
+				HTTPS:   ports[2],
+				SerfLan: ports[3],
+				SerfWan: ports[4],
+				Server:  ports[5],
+				GRPC:    ports[6],
+				GRPCTLS: ports[7],
+			}
+		})
+		require.NoError(t, err)
+		s.WaitForLeader(t)
+		clientConfig := api.DefaultConfig()
+		clientConfig.Address = s.HTTPAddr
+		clientConfig.HttpClient = s.HTTPClient
+		setupLoginWithK8sAuthMethod(t, clientConfig)
+	}()
+	if s != nil {
+		defer s.Stop()
+	}
+
+	clientConfig := api.DefaultConfig()
+	clientConfig.Address = fmt.Sprintf("127.0.0.1:%d", ports[1])
+	client, err := api.NewClient(clientConfig)
+	require.NoError(t, err)
+
+	// Build a basic agent with a fake librarian.
+	agentConfig := &AgentConfig{
+		Interval:    10 * time.Millisecond,
+		Retain:      5,
+		Service:     "consul-snapshot",
+		LockKey:     "consul-snapshot/lock",
+		MaxFailures: 3,
+		Login: LoginConfig{
+			AuthMethod:  "test-auth-method",
+			BearerToken: demoServiceAccountToken,
+			Meta:        map[string]string{"component": "snapshot-agent"},
+		},
+	}
+	logger := testutil.Logger(t)
+	librarian := &testLibrarian{rotationEnabled: true}
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	require.NoError(t, err)
+
+	// Run the agent in a goroutine so we can run checks in parallel.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errCh := make(chan error)
+	go func() {
+		errCh <- agent.Run(ctx)
+	}()
+
+	// Wait for snapshots to fill up the buffer.
+	retry.Run(t, func(r *retry.R) {
+		ids, err := librarian.List()
+		require.NoError(r, err)
+		require.Len(r, ids, 5)
+	})
+
+	// Stop the agent and make sure it doesn't exit with any errors.
+	cancel()
+	err = <-errCh
+	require.NoError(t, err)
+
+	// Check that we log out at shutdown
+	tokens, _, err := client.ACL().TokenList(&api.QueryOptions{Token: TestDefaultInitialManagementToken})
+	require.NoError(t, err)
+
+	for _, token := range tokens {
+		if strings.Contains(token.Description, "snapshot-agent") {
+			t.Errorf("expected to not find any snapshot agent tokens: %s", token.Description)
+		}
+	}
+}
+
+func TestLoginParams_ReadsBearerTokenFile(t *testing.T) {
+	bearerTokenFile, err := os.CreateTemp("", "")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = os.Remove(bearerTokenFile.Name())
+	})
+	_, err = bearerTokenFile.WriteString("token")
+	require.NoError(t, err)
+
+	cfg := LoginConfig{
+		AuthMethod:      "test",
+		BearerTokenFile: bearerTokenFile.Name(),
+	}
+	aclLoginParams, err := cfg.LoginParams()
+	require.NoError(t, err)
+	require.Equal(t, "token", aclLoginParams.BearerToken)
 }
 
 func setupTestLicensedServer(t *testing.T) *api.Client {
@@ -716,7 +903,7 @@ func runTestAgent(t *testing.T, client *api.Client, configUpdate func(*AgentConf
 
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, nil, librarian)
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
@@ -790,3 +977,63 @@ func loadLicense(t *testing.T) string {
 	require.NoError(t, err)
 	return signed
 }
+
+func setupLoginWithK8sAuthMethod(t *testing.T, clientConfig *api.Config) {
+	// Create a new client so we can use it for auth method set up.
+	clientConfig.Token = TestDefaultInitialManagementToken
+	client, err := api.NewClient(clientConfig)
+	require.NoError(t, err)
+
+	kubeAPIServer := kubeauth.StartTestAPIServer(t)
+	kubeAPIServer.SetAllowedServiceAccount("default", "demo", "76091af4-4b56-11e9-ac4b-708b11801cbe", "", demoServiceAccountToken)
+	kubeAPIServer.AuthorizeJWT(demoServiceAccountToken)
+	t.Cleanup(kubeAPIServer.Stop)
+
+	_, _, err = client.ACL().AuthMethodCreate(&api.ACLAuthMethod{
+		Name: "test-auth-method",
+		Type: "kubernetes",
+		Config: map[string]interface{}{
+			"Host":              kubeAPIServer.Addr(),
+			"CACert":            kubeAPIServer.CACert(),
+			"ServiceAccountJWT": demoServiceAccountToken,
+		},
+	}, nil)
+	require.NoError(t, err)
+
+	const snapshotPolicyRules = `acl = "write"
+key "consul-snapshot/lock" {
+   policy = "write"
+}
+session_prefix "" {
+   policy = "write"
+}
+service "consul-snapshot" {
+   policy = "write"
+}`
+	_, _, err = client.ACL().PolicyCreate(&api.ACLPolicy{
+		Name:  "snapshot-agent-policy",
+		Rules: snapshotPolicyRules,
+	}, nil)
+	require.NoError(t, err)
+
+	_, _, err = client.ACL().RoleCreate(&api.ACLRole{
+		Name: "snapshot-agent-role",
+		Policies: []*api.ACLRolePolicyLink{
+			{
+				Name: "snapshot-agent-policy",
+			},
+		},
+	}, nil)
+	require.NoError(t, err)
+
+	_, _, err = client.ACL().BindingRuleCreate(&api.ACLBindingRule{
+		AuthMethod: "test-auth-method",
+		Selector:   "serviceaccount.name==\"demo\"",
+		BindName:   "snapshot-agent-role",
+		BindType:   api.BindingRuleBindTypeRole,
+	}, nil)
+	require.NoError(t, err)
+}
+
+// K8s jwt token for default/demo service account
+const demoServiceAccountToken = "eyJhbGciOiJSUzI1NiIsImtpZCI6IiJ9.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJkZWZhdWx0Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9zZWNyZXQubmFtZSI6ImRlbW8tdG9rZW4ta21iOW4iLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiZGVtbyIsImt1YmVybmV0ZXMuaW8vc2VydmljZWFjY291bnQvc2VydmljZS1hY2NvdW50LnVpZCI6Ijc2MDkxYWY0LTRiNTYtMTFlOS1hYzRiLTcwOGIxMTgwMWNiZSIsInN1YiI6InN5c3RlbTpzZXJ2aWNlYWNjb3VudDpkZWZhdWx0OmRlbW8ifQ.ZiAHjijBAOsKdum0Aix6lgtkLkGo9_Tu87dWQ5Zfwnn3r2FejEWDAnftTft1MqqnMzivZ9Wyyki5ZjQRmTAtnMPJuHC-iivqY4Wh4S6QWCJ1SivBv5tMZR79t5t8mE7R1-OHwst46spru1pps9wt9jsA04d3LpV0eeKYgdPTVaQKklxTm397kIMUugA6yINIBQ3Rh8eQqBgNwEmL4iqyYubzHLVkGkoP9MJikFI05vfRiHtYr-piXz6JFDzXMQj9rW6xtMmrBSn79ChbyvC5nz-Nj2rJPnHsb_0rDUbmXY5PpnMhBpdSH-CbZ4j8jsiib6DtaGJhVZeEQ1GjsFAZwQ"

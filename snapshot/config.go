@@ -85,7 +85,13 @@ type HumanConfig struct {
 	CertFile      flags.StringValue `mapstructure:"cert_file"`
 	KeyFile       flags.StringValue `mapstructure:"key_file"`
 	TLSServerName flags.StringValue `mapstructure:"tls_server_name"`
-	Log           struct {
+	Login         struct {
+		AuthMethod      flags.StringValue  `mapstructure:"auth_method"`
+		BearerToken     flags.StringValue  `mapstructure:"bearer_token"`
+		BearerTokenFile flags.StringValue  `mapstructure:"bearer_token_file"`
+		Meta            flags.FlagMapValue `mapstructure:"meta"`
+	}
+	Log struct {
 		Level          flags.StringValue `mapstructure:"level"`
 		LogJSON        flags.BoolValue   `mapstructure:"log_json"`
 		EnableSyslog   flags.BoolValue   `mapstructure:"enable_syslog"`
@@ -152,6 +158,9 @@ func DefaultConfig() *Config {
 			LockKey:         "consul-snapshot/lock",
 			MaxFailures:     3,
 			BuildDate:       buildDate,
+			Login: LoginConfig{
+				Meta: make(map[string]string),
+			},
 		},
 		Local: LocalLibrarianConfig{
 			Path: ".",
@@ -267,6 +276,10 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.CertFile.Merge(&dst.CertFile)
 	src.KeyFile.Merge(&dst.KeyFile)
 	src.TLSServerName.Merge(&dst.TLSServerName)
+	src.Login.AuthMethod.Merge(&dst.Agent.Login.AuthMethod)
+	src.Login.BearerToken.Merge(&dst.Agent.Login.BearerToken)
+	src.Login.BearerTokenFile.Merge(&dst.Agent.Login.BearerTokenFile)
+	src.Login.Meta.Merge(dst.Agent.Login.Meta)
 	src.Log.Level.Merge(&dst.Logger.LogLevel)
 	src.Log.LogJSON.Merge(&dst.Logger.LogJSON)
 	src.Log.EnableSyslog.Merge(&dst.Logger.EnableSyslog)

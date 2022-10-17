@@ -26,6 +26,13 @@ func TestConfig(t *testing.T) {
     "cert_file": "cert.pem",
     "key_file": "key.pem",
     "tls_server_name": "server.consul",
+    "login": {
+        "auth_method": "test-method",
+        "bearer_token": "token",
+        "meta": {
+           "key": "value"
+        }
+    },
     "log": {
         "level": "my-log-level",
         "log_json": true,
@@ -95,7 +102,14 @@ func TestConfig(t *testing.T) {
 			MaxFailures:      11,
 			LocalScratchPath: "/snapshot/tmp/dir",
 			LicensePath:      "/path/to/license.hclic",
-			BuildDate:        time.Date(1970, time.January, 1, 0, 0, 1, 0, time.UTC),
+			Login: LoginConfig{
+				AuthMethod:  "test-method",
+				BearerToken: "token",
+				Meta: map[string]string{
+					"key": "value",
+				},
+			},
+			BuildDate: time.Date(1970, time.January, 1, 0, 0, 1, 0, time.UTC),
 		},
 		Local: LocalLibrarianConfig{
 			Path: "my-path",

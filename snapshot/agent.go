@@ -101,6 +101,9 @@ type AgentConfig struct {
 	// Build Date is the date the software was built (actually last git commit)
 	BuildDate time.Time
 
+	// Login is the configuration needed to log in with an auth method.
+	Login LoginConfig
+
 	// licensePollInterval determines how often we poll for the license when the
 	// previous request was successful. This mainly just exists to make testing easier.
 	licensePollInterval time.Duration
@@ -108,6 +111,30 @@ type AgentConfig struct {
 	// licensePollIntervalErr determines how often we poll for the license when
 	// the previous request errored. This mainly just exists to make testing easier.
 	licensePollIntervalErr time.Duration
+}
+
+type LoginConfig struct {
+	AuthMethod      string
+	BearerToken     string
+	BearerTokenFile string
+	Meta            map[string]string
+}
+
+func (l *LoginConfig) LoginParams() (*api.ACLLoginParams, error) {
+	bearerToken := l.BearerToken
+	if l.BearerTokenFile != "" {
+		bearerTokenFileContents, err := os.ReadFile(l.BearerTokenFile)
+		if err != nil {
+			return nil, err
+		}
+		bearerToken = string(bearerTokenFileContents)
+	}
+
+	return &api.ACLLoginParams{
+		AuthMethod:  l.AuthMethod,
+		BearerToken: bearerToken,
+		Meta:        l.Meta,
+	}, nil
 }
 
 // Agent is a snapshot agent that can run as a daemon or in a one-shot mode for
@@ -122,6 +149,9 @@ type Agent struct {
 	// client is used to interact with Consul to take snapshots.
 	client *api.Client
 
+	// clientConfig is the config for the Consul API client.
+	clientConfig *api.Config
+
 	// librarian manages storage of snapshots.
 	librarian Librarian
 
@@ -135,7 +165,7 @@ type Agent struct {
 
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
-func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, librarian Librarian) (*Agent, error) {
+func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, clientConfig *api.Config, librarian Librarian) (*Agent, error) {
 	lmgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
 		BuildDate:               config.BuildDate,
@@ -156,6 +186,7 @@ func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, libr
 		config:         config,
 		logger:         logger.Named(logging.Snapshot),
 		client:         client,
+		clientConfig:   clientConfig,
 		librarian:      librarian,
 		licenseManager: lmgr,
 	}
@@ -192,6 +223,56 @@ func (a *Agent) register(serviceID string) error {
 func (a *Agent) Run(ctx context.Context) error {
 	selfShutdownCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
+	// Check if auth method is provided. If it is, we need to first log in to get the token.
+	if a.config.Login.AuthMethod != "" {
+		a.logger.Debug("Logging in with auth method", "name", a.config.Login.AuthMethod)
+		waiter := retry.Waiter{
+			MinFailures: 1,
+			MinWait:     1 * time.Second,
+			MaxWait:     5 * time.Minute,
+			Jitter:      retry.NewJitter(20),
+		}
+
+		// Give 5 minutes to log in, in case it takes a while for Consul servers
+		// to establish leadership and become healthy.
+		loginTimeoutCtx, cancel := context.WithTimeout(selfShutdownCtx, 5*time.Minute)
+		defer cancel()
+		err := waiter.RetryLoop(loginTimeoutCtx, func() error {
+			loginParams, err := a.config.Login.LoginParams()
+			if err != nil {
+				return err
+			}
+			token, _, err := a.client.ACL().Login(loginParams, nil)
+			if err != nil {
+				a.logger.Error("error logging in to Consul; retrying", "err", err)
+				return err
+			}
+			a.clientConfig.Token = token.SecretID
+			return nil
+		})
+		if err != nil {
+			a.logger.Error("error logging in to Consul", "err", err)
+			return err
+		}
+
+		a.logger.Info("Successfully logged in to Consul with auth method", "name", a.config.Login.AuthMethod)
+
+		// Make sure we log out when we exit.
+		defer func() {
+			_, err = a.client.ACL().Logout(nil)
+			if err != nil {
+				a.logger.Error("error logging out of Consul", "err", err)
+			}
+		}()
+
+		// Overwrite the client with the new token.
+		a.client, err = api.NewClient(a.clientConfig)
+		if err != nil {
+			a.logger.Error("error creating new API client for Consul", "err", err)
+			return err
+		}
+	}
 
 	// attempt to load a license via configuration
 	lic, err := licensemanager.LoadLicense(a.config.LicensePath)
