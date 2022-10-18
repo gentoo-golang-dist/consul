@@ -28,14 +28,6 @@ func (msg *NamespaceWriteRequest) HasTimedOut(start time.Time, rpcHoldTimeout ti
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *NamespaceWriteRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.WriteRequest == nil {
-		return 0
-	}
-	return msg.WriteRequest.Timeout(rpcHoldTimeout, a, b)
-}
-
 // IsRead implements structs.RPCInfo
 func (msg *NamespaceWriteRequest) IsRead() bool {
 	return false
@@ -95,14 +87,6 @@ func (msg *NamespaceReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout tim
 		return false, nil
 	}
 	return msg.QueryOptions.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *NamespaceReadRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.QueryOptions == nil {
-		return 0
-	}
-	return msg.QueryOptions.Timeout(rpcHoldTimeout, a, b)
 }
 
 // SetTokenSecret implements structs.RPCInfo
@@ -175,14 +159,6 @@ func (msg *NamespaceDeleteRequest) HasTimedOut(start time.Time, rpcHoldTimeout t
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *NamespaceDeleteRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.WriteRequest == nil {
-		return 0
-	}
-	return msg.WriteRequest.Timeout(rpcHoldTimeout, a, b)
-}
-
 // IsRead implements structs.RPCInfo
 func (msg *NamespaceDeleteRequest) IsRead() bool {
 	return false
@@ -242,14 +218,6 @@ func (msg *NamespaceListRequest) HasTimedOut(start time.Time, rpcHoldTimeout tim
 		return false, nil
 	}
 	return msg.QueryOptions.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *NamespaceListRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.QueryOptions == nil {
-		return 0
-	}
-	return msg.QueryOptions.Timeout(rpcHoldTimeout, a, b)
 }
 
 // SetTokenSecret implements structs.RPCInfo
@@ -400,14 +368,6 @@ func (msg *NamespaceDeletionStatusUpdate) HasTimedOut(start time.Time, rpcHoldTi
 		return false, nil
 	}
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *NamespaceDeletionStatusUpdate) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.WriteRequest == nil {
-		return 0
-	}
-	return msg.WriteRequest.Timeout(rpcHoldTimeout, a, b)
 }
 
 // IsRead implements structs.RPCInfo

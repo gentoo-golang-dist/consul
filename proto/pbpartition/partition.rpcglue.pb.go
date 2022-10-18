@@ -28,14 +28,6 @@ func (msg *PartitionWriteRequest) HasTimedOut(start time.Time, rpcHoldTimeout ti
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *PartitionWriteRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.WriteRequest == nil {
-		return 0
-	}
-	return msg.WriteRequest.Timeout(rpcHoldTimeout, a, b)
-}
-
 // IsRead implements structs.RPCInfo
 func (msg *PartitionWriteRequest) IsRead() bool {
 	return false
@@ -90,14 +82,6 @@ func (msg *PartitionReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout tim
 	return msg.ReadRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *PartitionReadRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.ReadRequest == nil {
-		return 0
-	}
-	return msg.ReadRequest.Timeout(rpcHoldTimeout, a, b)
-}
-
 // SetTokenSecret implements structs.RPCInfo
 func (msg *PartitionReadRequest) SetTokenSecret(s string) {
 	// TODO: initialize if nil
@@ -139,14 +123,6 @@ func (msg *PartitionDeleteRequest) HasTimedOut(start time.Time, rpcHoldTimeout t
 		return false, nil
 	}
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *PartitionDeleteRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.WriteRequest == nil {
-		return 0
-	}
-	return msg.WriteRequest.Timeout(rpcHoldTimeout, a, b)
 }
 
 // IsRead implements structs.RPCInfo
@@ -201,14 +177,6 @@ func (msg *PartitionListRequest) HasTimedOut(start time.Time, rpcHoldTimeout tim
 		return false, nil
 	}
 	return msg.ReadRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *PartitionListRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.ReadRequest == nil {
-		return 0
-	}
-	return msg.ReadRequest.Timeout(rpcHoldTimeout, a, b)
 }
 
 // SetTokenSecret implements structs.RPCInfo
