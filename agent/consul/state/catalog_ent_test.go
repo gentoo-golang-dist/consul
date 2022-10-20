@@ -5,6 +5,7 @@ package state
 
 import (
 	"net"
+	"strconv"
 	"testing"
 
 	"github.com/hashicorp/go-memdb"
@@ -306,7 +307,11 @@ func testIndexerTableGatewayServices() map[string]indexerTestCase {
 		},
 		Port: 50123,
 	}
-	encodedPort := string([]byte{0x96, 0x8f, 0x06, 0, 0, 0, 0, 0, 0, 0})
+	encodedPort := string([]byte{0x80, 0, 0, 0, 0, 0, 0xc3, 0xcb})
+	// On 32-bit systems the int encoding will be different
+	if strconv.IntSize == 32 {
+		encodedPort = string([]byte{0x80, 0, 0xc3, 0xcb})
+	}
 	return map[string]indexerTestCase{
 		indexID: {
 			read: indexValue{
