@@ -5,7 +5,7 @@ package version
 
 func init() {
 	// The main version number that is being run at the moment.
-	Version = "1.14.0"
+	Version = "1.15.0"
 
 	// https://semver.org/#spec-item-10
 	VersionMetadata = "ent"
