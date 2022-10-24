@@ -202,11 +202,11 @@ var errorRegex = regexp.MustCompile(`Unexpected response code: 500 \((.*)\)`)
 // This is used to present a nicer UI by splitting up *known* prefix sentences
 // from the rest of the text. e.g.
 //
-//    "Unexpected response code: 500 (Token verification failed: No id_token found in response.)"
+//	"Unexpected response code: 500 (Token verification failed: No id_token found in response.)"
 //
 // becomes:
 //
-//    "Token verification failed", "No id_token found in response."
+//	"Token verification failed", "No id_token found in response."
 func parseError(err error) (string, string) {
 	headers := []string{
 		"Provider login failed",     // oidcauth.ProviderLoginFailedError
