@@ -11,10 +11,10 @@ import (
 // EnterpriseMeta contains common Consul Enterprise specific metadata
 //
 // NOTES:
-// * We rely on this struct being "comparable" in the agent/local state
-//   Basically its used as a part of a struct that is used as a map key
-//   and we do equality operations on it with ==. The compiler SHOULD
-//   complain if incompatible fields are added but if it does, this is why.
+//   - We rely on this struct being "comparable" in the agent/local state
+//     Basically its used as a part of a struct that is used as a map key
+//     and we do equality operations on it with ==. The compiler SHOULD
+//     complain if incompatible fields are added but if it does, this is why.
 type EnterpriseMeta struct {
 	// Partition is the Consul Enterprise Admin Partition the data resides within - this is a layer of
 	// isolation above namespaces.
