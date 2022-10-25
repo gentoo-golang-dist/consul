@@ -267,8 +267,6 @@ func TestCheckHTTP_Enterprise(t *testing.T) {
 		{code: 429, status: api.HealthWarning},
 
 		// critical
-		{code: 150, status: api.HealthCritical},
-		{code: 199, status: api.HealthCritical},
 		{code: 300, status: api.HealthCritical},
 		{code: 400, status: api.HealthCritical},
 		{code: 500, status: api.HealthCritical},
